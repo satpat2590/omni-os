@@ -1,0 +1,20 @@
+#!/bin/bash
+# atma-classify: CLI for Atma's swappable two-stage hierarchical Soul Tree classifier.
+#
+#   scripts/atma-classify classify --title "Practice hiragana" [--json]
+#   scripts/atma-classify eval [--backend local] [--tree path.yaml] [--json]
+#   scripts/atma-classify backends [--json]
+#   scripts/atma-classify remap --tasks-json tasks.json --tree other.yaml [--json]
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+py="${OMNI_PYTHON:-}"
+for candidate in \
+    "$root/atma/api/.venv/bin/python" \
+    "$root/.omni-local/api/bin/python" \
+    "$(command -v python3 || true)"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || { echo "atma-classify: no Python interpreter found" >&2; exit 2; }
+export PYTHONPATH="$root/atma/api:$root/lib/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -m utils.classifiers.cli "$@"
