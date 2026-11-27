@@ -26,6 +26,8 @@ from typing import Optional
 import psycopg2
 import psycopg2.extras
 
+from . import board_graph
+
 MIGRATIONS = Path(__file__).resolve().parents[1] / "board"
 STATUSES = ("backlog", "ready", "in_progress", "review", "blocked", "done", "dropped")
 OPEN = ("backlog", "ready", "in_progress", "review", "blocked")
@@ -95,6 +97,11 @@ class Board:
         cur.execute("insert into board.events (card_id, os_user, actor, kind, data) values (%s, %s, %s, %s, %s)",
                     (cid, getpass.getuser(), self._actor_name(), kind, json.dumps(data or {})))
 
+    @staticmethod
+    def _all_edges(cur) -> list[tuple[int, int]]:
+        cur.execute("select card_id, depends_on_id from board.card_dependencies order by card_id, depends_on_id")
+        return [(r["card_id"], r["depends_on_id"]) for r in cur.fetchall()]
+
     # ---- schema
     def migrate(self) -> list:
         def go(cur):
@@ -135,9 +142,83 @@ class Board:
             card = cur.fetchone()
             if not card:
                 raise BoardError(f"no card OMNI-{cid}")
+            cur.execute("select depends_on_id from board.card_dependencies where card_id = %s order by depends_on_id", (cid,))
+            depends_on = [r["depends_on_id"] for r in cur.fetchall()]
+            cur.execute("select card_id from board.card_dependencies where depends_on_id = %s order by card_id", (cid,))
+            blocks = [r["card_id"] for r in cur.fetchall()]
             cur.execute("select at, account, os_user, actor, kind, data from board.events "
                         "where card_id = %s order by id", (cid,))
-            return dict(card, events=[dict(e) for e in cur.fetchall()])
+            events = [dict(e) for e in cur.fetchall()]
+            return dict(card, depends_on=depends_on, blocks=blocks, events=events)
+        return self._run(go)
+
+    def dependencies(self, card) -> dict:
+        cid = card_id(card)
+        def go(cur):
+            cur.execute("select id from board.cards where id = %s", (cid,))
+            if not cur.fetchone():
+                raise BoardError(f"no card OMNI-{cid}")
+            cur.execute(
+                "select c.id, c.status from board.card_dependencies d "
+                "join board.cards c on c.id = d.depends_on_id "
+                "where d.card_id = %s order by c.id",
+                (cid,),
+            )
+            dep_rows = [dict(r) for r in cur.fetchall()]
+            depends_on = [r["id"] for r in dep_rows]
+            dep_cards = {r["id"]: r for r in dep_rows}
+            dep_edges = [(cid, r["id"]) for r in dep_rows]
+            blocked_by = board_graph.blocking_deps(cid, dep_cards, dep_edges)
+            cur.execute(
+                "select card_id from board.card_dependencies where depends_on_id = %s order by card_id",
+                (cid,),
+            )
+            blocks = [r["card_id"] for r in cur.fetchall()]
+            return {"card_id": cid, "depends_on": depends_on, "blocks": blocks, "blocked_by": blocked_by}
+        return self._run(go)
+
+    def graph(self, statuses=OPEN, scope: Optional[str] = None) -> dict:
+        if scope and scope not in SCOPES:
+            raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+        def go(cur):
+            q = "select * from board.cards where status = any(%s)"
+            args = [list(statuses)]
+            if scope:
+                q += " and scope = %s"
+                args.append(scope)
+            cur.execute(q + " order by priority, id", args)
+            cards = [dict(r) for r in cur.fetchall()]
+            card_ids = {c["id"] for c in cards}
+            all_edges = self._all_edges(cur)
+            edges = [(c, d) for c, d in all_edges if c in card_ids and d in card_ids]
+            try:
+                order = board_graph.topological_order(cards, edges)
+            except ValueError:
+                order = [c["id"] for c in cards]
+            unblocks = board_graph.downstream_counts(cards, edges)
+            cur.execute("select * from board.cards order by priority, id")
+            all_cards = [dict(r) for r in cur.fetchall()]
+            runnable = [c["id"] for c in board_graph.runnable_cards(all_cards, all_edges) if c["id"] in card_ids]
+            return {
+                "cards": cards,
+                "edges": [{"card_id": c, "depends_on_id": d} for c, d in edges],
+                "order": order,
+                "unblocks": unblocks,
+                "runnable": runnable,
+            }
+        return self._run(go)
+
+    def next_cards(self, scope: Optional[str] = None) -> list:
+        if scope and scope not in SCOPES:
+            raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+        def go(cur):
+            cur.execute("select * from board.cards order by priority, id")
+            all_cards = [dict(r) for r in cur.fetchall()]
+            all_edges = self._all_edges(cur)
+            runnable = board_graph.runnable_cards(all_cards, all_edges)
+            if scope:
+                runnable = [c for c in runnable if c["scope"] == scope]
+            return runnable
         return self._run(go)
 
     # ---- writes
@@ -157,24 +238,87 @@ class Board:
             return card
         return self._run(go)
 
-    def claim(self, ref, branch: Optional[str] = None) -> dict:
+    def claim(self, ref, branch: Optional[str] = None, force: bool = False) -> dict:
         cid, me = card_id(ref), self._actor_name()
         def go(cur):
+            cur.execute("select * from board.cards where id = %s for update", (cid,))
+            now = cur.fetchone()
+            if not now:
+                raise BoardError(f"no card OMNI-{cid}")
+            if now["status"] in ("done", "dropped"):
+                raise BoardError(f"OMNI-{cid} is {now['status']}")
+            if now["assignee"] and now["assignee"] != me:
+                raise BoardError(f"OMNI-{cid} is claimed by {now['assignee']}; coordinate there, don't fork the work")
+            cur.execute(
+                "select c.id, c.status from board.card_dependencies d "
+                "join board.cards c on c.id = d.depends_on_id "
+                "where d.card_id = %s order by c.id",
+                (cid,),
+            )
+            dep_rows = [dict(r) for r in cur.fetchall()]
+            dep_cards = {r["id"]: r for r in dep_rows}
+            dep_edges = [(cid, r["id"]) for r in dep_rows]
+            blockers = board_graph.blocking_deps(cid, dep_cards, dep_edges)
+            if blockers and not force:
+                names = ", ".join(f"OMNI-{b}" for b in blockers)
+                raise BoardError(
+                    f"OMNI-{cid} is blocked by unfinished dependencies: {names} (finish them first, or use --force)"
+                )
             cur.execute("update board.cards set assignee = %s, claimed_at = coalesce(claimed_at, now()), "
                         "status = 'in_progress', branch = coalesce(%s, branch), updated_at = now() "
-                        "where id = %s and status not in ('done', 'dropped') "
-                        "and (assignee is null or assignee = %s) returning *", (me, branch, cid, me))
-            card = cur.fetchone()
-            if not card:
-                cur.execute("select status, assignee from board.cards where id = %s", (cid,))
-                now = cur.fetchone()
-                if not now:
-                    raise BoardError(f"no card OMNI-{cid}")
-                if now["assignee"]:
-                    raise BoardError(f"OMNI-{cid} is claimed by {now['assignee']}; coordinate there, don't fork the work")
-                raise BoardError(f"OMNI-{cid} is {now['status']}")
-            self._event(cur, cid, "claimed", {"branch": card["branch"]})
-            return dict(card)
+                        "where id = %s returning *", (me, branch, cid))
+            card = dict(cur.fetchone())
+            event_data: dict = {"branch": card["branch"]}
+            if blockers and force:
+                event_data["forced_deps"] = blockers
+            self._event(cur, cid, "claimed", event_data)
+            return card
+        return self._run(go)
+
+    def depend(self, card, depends_on) -> dict:
+        cid, dep_id = card_id(card), card_id(depends_on)
+        self._actor_name()
+        if cid == dep_id:
+            raise BoardError(f"OMNI-{cid} cannot depend on itself")
+        def go(cur):
+            cur.execute("lock table board.card_dependencies in share row exclusive mode")
+            cur.execute("select id from board.cards where id in (%s, %s)", (cid, dep_id))
+            found = {r["id"] for r in cur.fetchall()}
+            if cid not in found:
+                raise BoardError(f"no card OMNI-{cid}")
+            if dep_id not in found:
+                raise BoardError(f"no card OMNI-{dep_id}")
+            edges = self._all_edges(cur)
+            if board_graph.would_create_cycle(edges, cid, dep_id):
+                raise BoardError(f"cannot add dependency: OMNI-{cid} -> OMNI-{dep_id} would create a cycle")
+            cur.execute(
+                "insert into board.card_dependencies (card_id, depends_on_id) values (%s, %s) "
+                "on conflict do nothing returning card_id",
+                (cid, dep_id),
+            )
+            added = cur.fetchone() is not None
+            if added:
+                cur.execute("update board.cards set updated_at = now() where id = %s", (cid,))
+                self._event(cur, cid, "dep_added", {"depends_on": dep_id})
+            return {"card_id": cid, "depends_on_id": dep_id, "added": added}
+        return self._run(go)
+
+    def undepend(self, card, depends_on) -> dict:
+        cid, dep_id = card_id(card), card_id(depends_on)
+        self._actor_name()
+        def go(cur):
+            cur.execute("select id from board.cards where id = %s", (cid,))
+            if not cur.fetchone():
+                raise BoardError(f"no card OMNI-{cid}")
+            cur.execute(
+                "delete from board.card_dependencies where card_id = %s and depends_on_id = %s returning card_id",
+                (cid, dep_id),
+            )
+            removed = cur.fetchone() is not None
+            if removed:
+                cur.execute("update board.cards set updated_at = now() where id = %s", (cid,))
+                self._event(cur, cid, "dep_removed", {"depends_on": dep_id})
+            return {"card_id": cid, "depends_on_id": dep_id, "removed": removed}
         return self._run(go)
 
     def _holder_check(self, cur, cid: int, force: bool) -> dict:
@@ -289,6 +433,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     cl = sub.add_parser("claim", help="take a card; you alone move it until you release it")
     cl.add_argument("card")
     cl.add_argument("--branch")
+    cl.add_argument("--force", action="store_true", help="claim even if dependencies are unfinished (recorded)")
     rl = sub.add_parser("release")
     rl.add_argument("card")
     rl.add_argument("--note", default="")
@@ -311,12 +456,26 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     ed.add_argument("--body")
     ed.add_argument("--priority", type=int, choices=range(1, 6))
     ed.add_argument("--scope", choices=SCOPES)
+    dp = sub.add_parser("depend", help="declare that a card depends on another card")
+    dp.add_argument("card")
+    dp.add_argument("--on", required=True, dest="depends_on", help="dependency card that must finish first")
+    ud = sub.add_parser("undepend", help="remove a card dependency")
+    ud.add_argument("card")
+    ud.add_argument("--on", required=True, dest="depends_on", help="dependency card to remove")
+    gr = sub.add_parser("graph", help="inspect the card dependency DAG")
+    gr.add_argument("--status", nargs="+", choices=STATUSES)
+    gr.add_argument("--scope", choices=SCOPES)
+    gr.add_argument("--all", action="store_true", help="include done and dropped")
+    gr.add_argument("--format", choices=("text", "dot", "json"), default="text")
+    nx = sub.add_parser("next", help="runnable ready cards ranked by graph unblock priority")
+    nx.add_argument("--scope", choices=SCOPES)
 
 
 def _line(c: dict) -> str:
     who = f"  @{c['assignee']}" if c.get("assignee") else ""
     where = f"  [{c['branch']}]" if c.get("branch") else ""
-    return f"{key(c):<9} {c['status']:<12} p{c['priority']} {c['scope']:<8} {c['title']}{who}{where}"
+    unblocks = f"  (unblocks {c['unblocks']})" if c.get("unblocks") else ""
+    return f"{key(c):<9} {c['status']:<12} p{c['priority']} {c['scope']:<8} {c['title']}{who}{where}{unblocks}"
 
 
 def _print(result, as_json: bool) -> None:
@@ -326,12 +485,22 @@ def _print(result, as_json: bool) -> None:
         print("\n".join(_line(c) for c in result) if result else "(no cards)")
     elif "events" in result:
         print(_line(result))
+        if result.get("depends_on"):
+            print("  depends on: " + ", ".join(f"OMNI-{i}" for i in result["depends_on"]))
+        if result.get("blocks"):
+            print("  blocks:     " + ", ".join(f"OMNI-{i}" for i in result["blocks"]))
         if result.get("body"):
             print("\n" + result["body"].rstrip() + "\n")
         for e in result["events"]:
             detail = {k: v for k, v in (e["data"] or {}).items() if v not in (None, "", False)}
             print(f"  {str(e['at'])[:16]}  {e['actor']}@{e['account']}  {e['kind']}"
                   + (f"  {json.dumps(detail, ensure_ascii=False)}" if detail else ""))
+    elif "added" in result and "depends_on_id" in result:
+        note = "" if result["added"] else " (already set)"
+        print(f"OMNI-{result['card_id']} depends on OMNI-{result['depends_on_id']}{note}")
+    elif "removed" in result and "depends_on_id" in result:
+        note = "" if result["removed"] else " (was not set)"
+        print(f"OMNI-{result['card_id']} no longer depends on OMNI-{result['depends_on_id']}{note}")
     elif "title" in result:
         print(_line(result))
     else:
@@ -355,7 +524,7 @@ def run(opts, board: Optional[Board] = None) -> int:
             body = opts.body_file.read_text() if opts.body_file else opts.body
             result = board.add(opts.title, body, opts.scope, opts.priority, "ready" if opts.ready else "backlog")
         elif c == "claim":
-            result = board.claim(opts.card, opts.branch)
+            result = board.claim(opts.card, opts.branch, force=opts.force)
         elif c == "release":
             result = board.release(opts.card, opts.note, opts.force)
         elif c == "move":
@@ -366,6 +535,23 @@ def run(opts, board: Optional[Board] = None) -> int:
             result = board.link(opts.card, opts.branch, opts.pr)
         elif c == "edit":
             result = board.edit(opts.card, opts.title, opts.body, opts.priority, opts.scope)
+        elif c == "depend":
+            result = board.depend(opts.card, opts.depends_on)
+        elif c == "undepend":
+            result = board.undepend(opts.card, opts.depends_on)
+        elif c == "graph":
+            statuses = opts.status or (STATUSES if opts.all else OPEN)
+            g = board.graph(statuses, opts.scope)
+            edges = [(e["card_id"], e["depends_on_id"]) for e in g["edges"]]
+            if opts.json or opts.format == "json":
+                print(json.dumps(g, default=str, indent=2))
+            elif opts.format == "dot":
+                print(board_graph.render_dot(g["cards"], edges))
+            else:
+                print(board_graph.render_text(g["cards"], edges))
+            return 0
+        elif c == "next":
+            result = board.next_cards(opts.scope)
         else:
             raise BoardError(f"unknown board command {c}")
     except BoardError as exc:
