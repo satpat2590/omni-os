@@ -5,6 +5,8 @@
     python3 scripts/install_hooks.py --check    # verify hooksPath and executable hooks
     python3 scripts/install_hooks.py --uninstall
 """
+from __future__ import annotations
+
 import argparse
 import os
 import stat

@@ -88,13 +88,16 @@ jobs:
           import json, os, sys
           v = json.loads(sys.argv[1])
           tier = v["tier"]
+          n_files = len(v["changed_files"])
+          lines_changed = v["lines_changed"]
+          eligible = v["auto_merge_eligible"]
           badge = "auto-merge eligible" if tier == "auto" else "requires human / architectural review"
           lines = [
               f"### Review Tier: `{tier}` ({badge})",
               "",
-              f"- **Changed files:** {len(v[\"changed_files\"])}",
-              f"- **Lines changed:** {v[\"lines_changed\"]}",
-              f"- **Auto-merge eligible (once checks pass):** `{v[\"auto_merge_eligible\"]}`",
+              f"- **Changed files:** {n_files}",
+              f"- **Lines changed:** {lines_changed}",
+              f"- **Auto-merge eligible (once checks pass):** `{eligible}`",
           ]
           if v["reasons"]:
               lines.append("- **Reasons:**")

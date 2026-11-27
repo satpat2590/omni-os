@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """commit-msg hook: enforce Card: OMNI-<id> and Agent: <identity> trailers locally."""
+from __future__ import annotations
+
 import re
 import subprocess
 import sys

@@ -98,6 +98,31 @@ def test_install_hooks_install_check_uninstall(tmp_path: Path):
     # Uninstall is idempotent when already unset.
     assert install_hooks.uninstall(repo) == 0
 
+    # CLI subprocess invocation works under both sys.executable and system python3.
+    pythons = [sys.executable]
+    sys_py3 = shutil.which("python3")
+    if sys_py3 and Path(sys_py3).resolve() != Path(sys.executable).resolve():
+        pythons.append(sys_py3)
+    for py in pythons:
+        res_help = subprocess.run(
+            [py, str(ROOT / "scripts" / "install_hooks.py"), "--help"],
+            capture_output=True,
+            text=True,
+        )
+        assert res_help.returncode == 0, f"{py}: {res_help.stderr}"
+        res_inst = subprocess.run(
+            [py, str(ROOT / "scripts" / "install_hooks.py"), "--repo", str(repo)],
+            capture_output=True,
+            text=True,
+        )
+        assert res_inst.returncode == 0, f"{py}: {res_inst.stderr}"
+        res_chk = subprocess.run(
+            [py, str(ROOT / "scripts" / "install_hooks.py"), "--check", "--repo", str(repo)],
+            capture_output=True,
+            text=True,
+        )
+        assert res_chk.returncode == 0, f"{py}: {res_chk.stderr}"
+
 
 # ---------------------------------------------------------------------------
 # pre-commit hook
@@ -476,7 +501,7 @@ def test_review_gate_cli_and_wrapper_integration(tmp_path: Path):
     assert any("lines changed exceeds threshold" in r for r in big_verdict["reasons"])
 
 
-def test_ci_workflow_has_review_tier_job_and_preserves_existing_jobs():
+def test_ci_workflow_has_review_tier_job_and_preserves_existing_jobs(tmp_path: Path):
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     jobs = ci["jobs"]
     for required in ("tests", "hygiene", "traceability", "review-tier"):
@@ -486,3 +511,30 @@ def test_ci_workflow_has_review_tier_job_and_preserves_existing_jobs():
     step_runs = "\n".join(step.get("run", "") for step in review_tier["steps"])
     assert "scripts/review_gate.py" in step_runs
     assert "GITHUB_STEP_SUMMARY" in step_runs
+
+    # Execute the summary formatting python3 snippet under system python3 (and sys.executable)
+    # to ensure compatibility with Python 3.9+ (e.g., no backslashes inside f-string expressions).
+    snippet = step_runs.split("python3 -c '", 1)[1].rsplit("' \"$verdict\"", 1)[0]
+    sample = json.dumps(
+        {
+            "tier": "human",
+            "reasons": ["high-risk path (governance & CI/supply chain): .github/workflows/ci.yml"],
+            "changed_files": [".github/workflows/ci.yml"],
+            "lines_changed": 25,
+            "hygiene_ok": None,
+            "trailers_ok": None,
+            "auto_merge_eligible": False,
+        }
+    )
+    summary_file = tmp_path / "summary.md"
+    py = shutil.which("python3") or sys.executable
+    res = subprocess.run(
+        [py, "-c", snippet, sample],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "GITHUB_STEP_SUMMARY": str(summary_file)},
+    )
+    assert res.returncode == 0, res.stderr
+    written = summary_file.read_text(encoding="utf-8")
+    assert "Review Tier: `human`" in written
+    assert ".github/workflows/ci.yml" in written
