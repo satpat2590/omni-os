@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import classifier
-from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env
+from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env, owner_id
 
 SETTINGS = STATE / "desktop-settings.json"
 
@@ -133,11 +133,12 @@ def operation(action, data):
     from main import complete_task_record
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
+    uid = owner_id()
     if action == "add":
-        governance.create(TaskCreate(title=data["title"].strip()),1,1)
+        governance.create(TaskCreate(title=data["title"].strip()),uid,uid)
     elif action in ("edit","complete","archive"):
         tid = int(data["id"])
-        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=1 or assigned_to is null)",(tid,)):
+        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
             raise ValueError("This task is no longer active.")
         if action == "complete":
             complete_task_record(tid,None)
@@ -152,7 +153,7 @@ def operation(action, data):
     tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,
         t.classification->>'method' as classification_method,coalesce(sum(c.points),0)::int points
         from tasks t left join task_completions c on c.task_id=t.id
-        where t.assigned_to=1 or t.assigned_to is null group by t.id order by t.id desc""")
+        where t.assigned_to=%s or t.assigned_to is null group by t.id order by t.id desc""",(uid,))
     tags = db.query("select id,parent_tag_id,name,category from tags order by name,id")
     links = db.query("select task_id,tag_id from task_tags")
     return dict(platform,tasks=tasks,tree=tree(tasks,tags,links))

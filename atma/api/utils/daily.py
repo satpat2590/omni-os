@@ -1,12 +1,17 @@
 """Resolve uncertain, stale, or old fallback decisions without disturbing manual links."""
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from . import governance
 from .db import db
 from .taxonomy import CATALOG, REVISION, lookup, words
+
+
+def owner_id() -> int:
+    return int(os.environ.get("ATMA_OWNER_ID", "1"))
 
 
 def tag_paths():
@@ -86,18 +91,19 @@ def assisted(row, hint, complete, choices, profile=None):
 def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=None, share_context=False):
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
+    owner = owner_id()
     policy = hashlib.sha256(json.dumps([mode, profile, model, share_context], sort_keys=True).encode()).hexdigest()
     stats = dict(classified=0,pending=0,calls=0,errors=0,skipped=0)
     # v1 never recorded an explicit category hint. Only revisit its known catch-all.
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
-        WHERE (assigned_to=1 OR assigned_to IS NULL) AND (
+        WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification->>'method'='default' AND category='mental') OR
           (classification->>'policy_version'='2' AND
             (classification->>'method'='pending' OR
              ((classification->>'method'='needs_context' OR (%s AND classification->>'method'='nlp')) AND classification->>'policy' IS DISTINCT FROM %s)
              OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s) OR title IS DISTINCT FROM classification->>'input_title'
              OR description IS DISTINCT FROM classification->>'input_description')))
-        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(semantic is not None,policy,str(REVISION)))
+        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,semantic is not None,policy,str(REVISION)))
     for row in rows:
         old = row["classification"]
         ours = {old["tag_id"]} if old.get("tag_id") else set()
@@ -142,7 +148,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
             continue
         with db.cursor() as cur:
             cur.execute(governance.LOCK)
-            cur.execute("SELECT title,description,category,classification FROM tasks WHERE id=%s AND (assigned_to=1 OR assigned_to IS NULL) FOR UPDATE",(row["id"],))
+            cur.execute("SELECT title,description,category,classification FROM tasks WHERE id=%s AND (assigned_to=%s OR assigned_to IS NULL) FOR UPDATE",(row["id"],owner))
             current = cur.fetchone()
             if not current or any(current[k]!=row[k] for k in current):
                 stats["skipped"] += 1
