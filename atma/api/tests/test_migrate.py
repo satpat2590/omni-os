@@ -42,7 +42,7 @@ def test_the_base_schema_carries_no_domain_or_supabase_leftovers(make_database):
     assert "candidate_gates" not in tables
     assert _one(url, "select count(*) from pg_policies")[0][0] == 0
     with pytest.raises(psycopg2.errors.CheckViolation):
-        _one(url, "insert into tasks (title, category) values ('x', 'edoras')")
+        _one(url, "insert into tasks (title, category) values ('x', 'finance')")
 
 
 def test_an_existing_atma_database_needs_baseline_and_is_not_rebuilt(make_database):

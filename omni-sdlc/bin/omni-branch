@@ -10,14 +10,14 @@
 #     -> also push the branch to origin and set upstream
 #
 # Examples:
-#   omni-branch edoras argus fix-exit-overlay
-#   omni-branch omni paisa mindmap-layout --push
+#   omni-branch trading watcher fix-exit-overlay
+#   omni-branch omni researcher mindmap-layout --push
 #
 # Convention: work NEVER happens directly on main, and NEVER in the repo's live
 # working tree. Every change rides an agent-owned branch committed from a linked
 # worktree and enters main only through the merge lane (omni-merge-lane).
 #
-# Why a worktree: the live tree must stay on main. Edoras' pre-commit guard refuses
+# Why a worktree: the live tree must stay on main. A repo's pre-commit guard refuses
 # agent commits in the live working tree and audits each attempt (refused=1, an S2
 # alarm); a linked-worktree commit is permitted and audited tree=worktree refused=0.
 # Moving the live tree's HEAD onto an agent branch — what this tool used to do — is

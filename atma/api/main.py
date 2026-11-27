@@ -40,11 +40,23 @@ from utils.db import db  # noqa: E402
 DEFAULT_CATEGORIES = ("mental", "physical", "social", "financial")
 DEFAULT_DUE_SOON_HOURS = 24
 DEFAULT_STALE_DAYS = 7
+DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:5173")
+
+
+def cors_origins() -> List[str]:
+    """Allowed CORS origins: loopback defaults plus comma-separated ATMA_CORS_ORIGINS."""
+    origins = list(DEFAULT_CORS_ORIGINS)
+    for raw in os.getenv("ATMA_CORS_ORIGINS", "").split(","):
+        origin = raw.strip()
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
 
 # CORS for your frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://sbpatel.dev", "http://localhost:3000", "http://localhost:5173"],
+    allow_origins=cors_origins(),
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -296,7 +296,7 @@ async function load() {
   const cx = doms.reduce((s, n) => s + n.x, 0) / (doms.length || 1);
   const cy = doms.reduce((s, n) => s + n.y, 0) / (doms.length || 1);
   const warm = Math.max(0, ...doms.map(n => n.warmth || 0));
-  const center = { id: '__you', label: 'satyam', tier: 0, type: 'center',
+  const center = { id: '__you', label: 'you', tier: 0, type: 'center',
                    x: cx, y: cy, warmth: warm, task_count: doms.length };
   NODES.unshift(center);
   for (const d of doms) EDGES.push({ source: '__you', target: d.id, kind: 'core', weight: 1 });

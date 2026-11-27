@@ -3,7 +3,7 @@
 
 Architecture:
   Tier 0: You (center anchor)
-  Tier 1: Domains   (physical, mental, financial, social, edoras)
+  Tier 1: Domains   (physical, mental, financial, social, ...)
   Tier 2: Fields    (root tags: Health, Computer Science, Finance, ...)
   Tier 3: Subfields (child tags: Strength Training, NLP, Poetry, ...)
   Tier 4: Tasks     (leaves, only rendered at deep zoom by frontend)

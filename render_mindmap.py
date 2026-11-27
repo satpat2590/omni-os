@@ -19,8 +19,8 @@ PNG = OUT_DIR / "mindmap.png"
 NODES = OUT_DIR / "mindmap_nodes.json"
 
 COLORS = {
-    "atma": "#3fb950", "obsidian": "#58a6ff", "edoras-portfolio": "#d29922",
-    "edoras-symbol": "#d29922", "whoop": "#f778ba", "cron": "#bc8cff",
+    "atma": "#3fb950", "obsidian": "#58a6ff", "portfolio": "#d29922",
+    "symbol": "#d29922", "whoop": "#f778ba", "cron": "#bc8cff",
 }
 
 
