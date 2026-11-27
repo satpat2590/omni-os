@@ -12,6 +12,8 @@
     omni launchd diff [JOB..] what the generated plists would change (all scheduled jobs by default)
     omni launchd apply JOB..  write those plists and reload them (needs sudo; waits for idle jobs)
     omni migrate              create or update the ledger tables
+    omni board ...            the shared development board (cards, claims, history)
+    omni dispatch ...         delegate and dispatch board cards across coding harnesses
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import adapters, diagram, hermes_cron, jobstate, launchd, readiness, runner, schedule, status, board
+from . import adapters, board, diagram, dispatch, hermes_cron, jobstate, launchd, readiness, runner, schedule, status
 from .ledger import Ledger, LedgerError
 from .registry import CORE_DIR, RegistryError, load
 
@@ -202,9 +204,13 @@ def main(argv=None) -> int:
                            help="reload a job still running after --wait (only for jobs that resume safely)")
     board_p = sub.add_parser("board", help="the shared development board (cards, claims, history)")
     board.add_arguments(board_p)
+    dispatch_p = sub.add_parser("dispatch", help="delegate and dispatch cards across coding harnesses")
+    dispatch.add_arguments(dispatch_p)
     opts = parser.parse_args(argv)
     if opts.cmd == "board":            # the board needs neither the registry nor the ledger
         return board.run(opts)
+    if opts.cmd == "dispatch":         # dispatch reads the board; it needs neither registry nor ledger
+        return dispatch.run(opts)
 
     ledger = Ledger()
     try:
