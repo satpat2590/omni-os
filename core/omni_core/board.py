@@ -91,6 +91,9 @@ class Board:
                     return fn(cur)
         except psycopg2.errors.UndefinedTable:
             raise BoardError("the board has no tables yet: run `omni board migrate`") from None
+        except psycopg2.errors.InsufficientPrivilege as exc:
+            first = str(exc).strip().splitlines()[0]
+            raise BoardError(f"insufficient database privilege ({first}); run migrations as the board owner") from None
         finally:
             con.close()
 
@@ -113,7 +116,9 @@ class Board:
     # ---- schema
     def migrate(self) -> list:
         def go(cur):
-            cur.execute("create schema if not exists board")
+            cur.execute("select 1 from information_schema.schemata where schema_name = 'board'")
+            if not cur.fetchone():
+                cur.execute("create schema board")
             cur.execute("create table if not exists board.schema_migrations ("
                         "version text primary key, applied_at timestamptz not null default now())")
             cur.execute("select version from board.schema_migrations")

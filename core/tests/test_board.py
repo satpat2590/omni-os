@@ -178,3 +178,13 @@ def test_cli_json_output_for_agents(url, monkeypatch):
     monkeypatch.setenv("OMNI_AGENT", "claude-code")
     code, _ = cli("claim", str(cid))
     assert code == 2                                                          # refused, not a crash
+
+
+def test_insufficient_privilege_raises_clean_board_error(url, monkeypatch):
+    b = as_(url, "antigravity")
+
+    def deny(_cur):
+        raise psycopg2.errors.InsufficientPrivilege("permission denied for database omni_board")
+
+    with pytest.raises(BoardError, match="insufficient database privilege"):
+        b._run(deny)

@@ -36,7 +36,7 @@ app = FastAPI()
 
 load_dotenv()
 
-# Shared Supabase client (see utils/db.py) — the tags pipeline reuses the same instance.
+# Shared Postgres query client (see utils/db.py) — the tags pipeline reuses the same instance.
 from utils.db import db  # noqa: E402
 
 DEFAULT_CATEGORIES = ("mental", "physical", "social", "financial")
@@ -65,7 +65,7 @@ app.add_middleware(
 
 
 def parse_datetime(value: Optional[str]) -> Optional[datetime]:
-    """Parse ISO timestamps from Supabase into timezone-aware datetimes."""
+    """Parse ISO timestamps from Postgres into timezone-aware datetimes."""
     if not value:
         return None
 
