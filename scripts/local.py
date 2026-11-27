@@ -71,6 +71,25 @@ def cluster(bindir, env):
             run(bindir / "createdb", db, env=env)
 
 
+def owner_id(env=None) -> int:
+    source = os.environ if env is None else env
+    value = int(source.get("ATMA_OWNER_ID", "1"))
+    if value < 1:
+        raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {value}")
+    return value
+
+
+def seed_owner_sql(uid=None) -> str:
+    target = owner_id() if uid is None else int(uid)
+    if target < 1:
+        raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {target}")
+    return (
+        f"INSERT INTO users(id, name) VALUES ({target}, 'Me') ON CONFLICT (id) DO NOTHING; "
+        "SELECT setval(pg_get_serial_sequence('users', 'id'), "
+        "COALESCE((SELECT MAX(id) FROM users), 1), true);"
+    )
+
+
 def runtime_env():
     env = {k:v for k,v in os.environ.items() if not k.startswith(("PG","ATMA_","PYTHON"))}
     env.update(LC_ALL="C", PGHOST=str(SOCKET), PGPORT="5432", ATMA_DATABASE_URL="dbname=atma",
@@ -113,7 +132,7 @@ def main():
     cluster(bindir, env)
     run(python("api"), ROOT/"atma/api/scripts/migrate.py", env=env)
     run(bindir/"psql","-X","-v","ON_ERROR_STOP=1","-d","atma","-c",
-        "INSERT INTO users(name) SELECT 'Me' WHERE NOT EXISTS (SELECT 1 FROM users WHERE id=1)",env=env)
+        seed_owner_sql(owner_id()),env=env)
     run(STATE/"base/bin/omni","migrate",env=env)
     from bundles import install_apps
     install_apps(ROOT, STATE)
