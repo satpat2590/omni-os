@@ -28,6 +28,7 @@ import psycopg2.extras
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "board"
 STATUSES = ("backlog", "ready", "in_progress", "review", "blocked", "done", "dropped")
+LIST_ORDER = ("in_progress", "review", "blocked", "ready", "backlog", "done", "dropped")
 OPEN = ("backlog", "ready", "in_progress", "review", "blocked")
 SCOPES = ("base", "instance")
 _AGENT = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,59}$")
@@ -124,7 +125,7 @@ class Board:
             if mine:
                 q += " and assignee = %s"
                 args.append(self._actor_name())
-            cur.execute(q + " order by array_position(%s, status), priority, id", args + [list(STATUSES)])
+            cur.execute(q + " order by array_position(%s, status), priority, id", args + [list(LIST_ORDER)])
             return [dict(r) for r in cur.fetchall()]
         return self._run(go)
 
