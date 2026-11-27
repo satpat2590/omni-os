@@ -88,6 +88,11 @@ def build(harness: Harness, job: Job, prompt: Optional[str], scratch: Path) -> I
         if job.tools is not None:
             argv += ["--tools", ",".join(job.tools)]
         return Invocation(argv=argv + [prompt])
+    if harness.kind == "dsh":
+        argv = [binary, "-p", prompt]
+        if job.model:
+            argv += ["--model", job.model]
+        return Invocation(argv=argv)
     raise ValueError(f"no adapter for harness kind {harness.kind!r}")
 
 
@@ -160,6 +165,60 @@ def _pi_usage(stdout: str) -> Usage:
                  model=model)
 
 
+def _dsh_usage(stdout: str) -> Usage:
+    """Parse JSON usage/cost records emitted by DeepSeek Harness (dsh), failing closed on missing cost."""
+    candidates = []
+    text = stdout.strip()
+    if not text:
+        return Usage()
+    try:
+        whole = json.loads(text)
+    except ValueError:
+        whole = None
+    if isinstance(whole, dict):
+        candidates = [whole]
+    else:
+        for line in stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                candidates.append(event)
+
+    cost, tokens_in, tokens_out, count, model = 0.0, 0, 0, 0, None
+    for event in candidates:
+        used = event.get("usage") if isinstance(event.get("usage"), dict) else None
+        has_usage_shape = (
+            used is not None
+            or "cost_usd" in event
+            or "estimated_cost_usd" in event
+        )
+        if not has_usage_shape:
+            continue
+        raw_cost = None
+        if used is not None:
+            if "cost_usd" in used:
+                raw_cost = used.get("cost_usd")
+            elif isinstance(used.get("cost"), dict):
+                raw_cost = used["cost"].get("total")
+            elif "estimated_cost_usd" in used:
+                raw_cost = used.get("estimated_cost_usd")
+        if raw_cost is None:
+            raw_cost = event.get("cost_usd", event.get("estimated_cost_usd"))
+        if not isinstance(raw_cost, (int, float)) or isinstance(raw_cost, bool) or raw_cost < 0:
+            return Usage()  # any usage event with unknown cost makes total spend unknown (fail-closed)
+        cost += float(raw_cost)
+        src = used if used is not None else event
+        tokens_in += _int(src.get("input_tokens")) or _int(src.get("prompt_tokens")) or _int(src.get("input")) or 0
+        tokens_out += _int(src.get("output_tokens")) or _int(src.get("completion_tokens")) or _int(src.get("output")) or 0
+        model = event.get("model") or src.get("model") or model
+        count += 1
+    if not count:
+        return Usage()
+    return Usage(cost_usd=cost, cost_source="dsh_events", tokens_in=tokens_in, tokens_out=tokens_out, model=model)
+
+
 def _script_usage(inv: Invocation) -> Usage:
     try:
         data = json.loads(inv.usage_file.read_text()) if inv.usage_file else None
@@ -181,4 +240,6 @@ def usage(harness: Harness, inv: Invocation, stdout: str) -> Usage:
         return _opencode_usage(stdout)
     if harness.kind == "pi":
         return _pi_usage(stdout)
+    if harness.kind == "dsh":
+        return _dsh_usage(stdout)
     return Usage()

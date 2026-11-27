@@ -24,7 +24,7 @@ def default_path() -> Path:
 
 DEFAULT_PATH = default_path()
 
-HARNESS_KINDS = ("script", "hermes", "opencode", "pi")
+HARNESS_KINDS = ("script", "hermes", "opencode", "pi", "dsh")
 DEFAULT_TIMEOUT_S = 600
 
 _HARNESS_KEYS = {"kind", "bin"}

@@ -34,7 +34,7 @@ def url():
     with admin.cursor() as cur:
         cur.execute(f'create database "{name}"')
     dsn = make_dsn(**{**parts, "dbname": name})
-    assert Board(dsn, actor="test").migrate() == ["001_board.sql"]
+    assert Board(dsn, actor="test").migrate() == sorted(p.name for p in board_mod.MIGRATIONS.glob("*.sql"))
     yield dsn
     with admin.cursor() as cur:
         cur.execute(f'drop database if exists "{name}" with (force)')
