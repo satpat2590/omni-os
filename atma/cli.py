@@ -240,6 +240,176 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Interactive terminal helpers (for humans; bypassed by flags / --json)
+# ---------------------------------------------------------------------------
+
+_ROOT_CHOICES = ("physical", "mental", "financial", "social")
+_PRIORITY_LABELS = {
+    1: "Critical",
+    2: "High",
+    3: "Normal",
+    4: "Low",
+    5: "Someday",
+}
+
+
+def _prompt(prompt_text: str, *, default: Optional[str] = None) -> str:
+    try:
+        raw = input(prompt_text)
+    except (EOFError, KeyboardInterrupt) as exc:
+        raise _CancelledError() from exc
+    value = raw.strip()
+    if not value and default is not None:
+        return default
+    return value
+
+
+class _CancelledError(Exception):
+    """Raised when the user cancels an interactive CLI menu."""
+
+
+def _prompt_yes_no(prompt_text: str, *, default: bool = True) -> bool:
+    suffix = " [Y/n]: " if default else " [y/N]: "
+    while True:
+        ans = _prompt(prompt_text + suffix, default="y" if default else "n").lower()
+        if ans in ("y", "yes"):
+            return True
+        if ans in ("n", "no"):
+            return False
+        print("  Please enter y or n.")
+
+
+def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
+    print("\n=== Add Atma Task ===")
+    title = (args.title or "").strip()
+    while not title:
+        title = _prompt("Title: ")
+        if not title:
+            print("  Title is required.")
+
+    description = args.description
+    if description is None:
+        raw_desc = _prompt("Description / intended outcome (optional): ", default="")
+        description = raw_desc or None
+
+    category = args.category
+    if category is None:
+        print("\nCategory (Soul Tree root):")
+        print("  [0] Auto-classify (recommended)")
+        for idx, root in enumerate(_ROOT_CHOICES, start=1):
+            print(f"  [{idx}] {root}")
+        while True:
+            pick = _prompt("Choose [0]: ", default="0").lower()
+            if pick in ("0", "auto", ""):
+                category = None
+                break
+            if pick in _ROOT_CHOICES:
+                category = pick
+                break
+            if pick.isdigit() and 1 <= int(pick) <= len(_ROOT_CHOICES):
+                category = _ROOT_CHOICES[int(pick) - 1]
+                break
+            print(f"  Enter 0-{len(_ROOT_CHOICES)} or a category name.")
+
+    priority = args.priority
+    if priority is None:
+        print("\nPriority:")
+        print("  [1] Critical  [2] High  [3] Normal (default)  [4] Low  [5] Someday")
+        while True:
+            pick = _prompt("Choose [3]: ", default="3")
+            if pick.isdigit() and 1 <= int(pick) <= 5:
+                priority = int(pick)
+                break
+            print("  Enter a number from 1 to 5.")
+
+    print("\n--- Review ---")
+    print(f"  Title:       {title}")
+    print(f"  Description: {description or '(none)'}")
+    print(f"  Category:    {category or 'Auto-classify'}")
+    print(f"  Priority:    {priority} ({_PRIORITY_LABELS.get(priority, priority)})")
+    if not _prompt_yes_no("Submit task?", default=True):
+        print("Cancelled.")
+        return None
+    return {
+        "title": title,
+        "description": description,
+        "category": category,
+        "priority": priority,
+    }
+
+
+def _pick_active_task(db: Any, action_label: str) -> Optional[dict[str, Any]]:
+    tasks = db.table("tasks").select("*").eq("is_active", True).order("id").execute().data or []
+    if not tasks:
+        print("No active tasks found.")
+        return None
+    print(f"\n=== Select Task to {action_label} ===")
+    for idx, task in enumerate(tasks, start=1):
+        cat = task.get("category") or "unclassified"
+        print(f"  [{idx}] #{task['id']} [{cat}] (p{task.get('priority', 3)}) {task['title']}")
+    print("  [0] Cancel")
+    while True:
+        pick = _prompt(f"Choose [0-{len(tasks)}]: ", default="0")
+        if pick == "0":
+            print("Cancelled.")
+            return None
+        if pick.isdigit() and 1 <= int(pick) <= len(tasks):
+            return tasks[int(pick) - 1]
+        print(f"  Enter a number from 0 to {len(tasks)}.")
+
+
+# ---------------------------------------------------------------------------
+# Machine CLI installation (`atma install-cli`)
+# ---------------------------------------------------------------------------
+
+def _cmd_install_cli(args: argparse.Namespace) -> int:
+    source = Path(__file__).resolve().parent / "bin" / "atma"
+    if not source.is_file():
+        raise FileNotFoundError(f"Atma launcher not found at {source}")
+    bin_dir = Path(args.bin_dir).expanduser()
+    target = bin_dir / "atma"
+
+    if args.uninstall:
+        removed = False
+        if target.is_symlink() or target.exists():
+            if not target.is_symlink():
+                raise RuntimeError(f"Refusing to remove non-symlink at {target}")
+            target.unlink()
+            removed = True
+        payload = {"action": "uninstalled", "target": str(target), "removed": removed}
+        if args.json:
+            _emit_json(payload)
+        else:
+            print(f"Removed symlink {target}" if removed else f"No symlink found at {target}")
+        return 0
+
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not target.is_symlink():
+        raise RuntimeError(f"Non-symlink file already exists at {target}; move it before installing.")
+    if target.is_symlink():
+        target.unlink()
+    target.symlink_to(source)
+
+    path_entries = [os.path.realpath(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    on_path = os.path.realpath(str(bin_dir)) in path_entries
+    payload = {
+        "action": "installed",
+        "source": str(source),
+        "target": str(target),
+        "on_path": on_path,
+    }
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(f"Installed atma CLI: {target} -> {source}")
+        if on_path:
+            print("`atma` is on your PATH. Try: atma add-task")
+        else:
+            print(f"Add to your shell profile (~/.zprofile): export PATH=\"{bin_dir}:$PATH\"")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Task subcommands
 # ---------------------------------------------------------------------------
 
@@ -268,17 +438,35 @@ def _fetch_task_tags(db: Any, task_ids: list[int]) -> dict[int, list[dict[str, A
 def _cmd_task_add(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    if args.priority is not None and not (1 <= args.priority <= 5):
+
+    interactive = bool(getattr(args, "interactive", False)) or args.title is None
+    if interactive:
+        if args.json:
+            raise ValueError("Task title is required with --json (interactive menu is for terminal use).")
+        collected = _prompt_add_task(args)
+        if collected is None:
+            return 0
+        title = collected["title"]
+        description = collected["description"]
+        category = collected["category"]
+        priority = collected["priority"]
+    else:
+        title = args.title
+        description = args.description
+        category = args.category
+        priority = 3 if args.priority is None else args.priority
+
+    if not (1 <= priority <= 5):
         raise ValueError("Priority must be between 1 and 5.")
     from utils import governance
     from utils.data import TaskCreate
 
     owner = _owner_id()
     task_in = TaskCreate(
-        title=args.title,
-        description=args.description,
-        category=args.category,
-        priority=args.priority,
+        title=title,
+        description=description,
+        category=category,
+        priority=priority,
     )
     row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner))
     if args.json:
@@ -324,9 +512,18 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
     _resolve_db_url()
     from utils.db import db
 
-    rows = db.table("tasks").select("*").eq("id", args.id).execute().data
+    task_id = args.id
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Inspect")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+
+    rows = db.table("tasks").select("*").eq("id", task_id).execute().data
     if not rows:
-        raise LookupError(f"Task #{args.id} not found.")
+        raise LookupError(f"Task #{task_id} not found.")
     task = rows[0]
     task["tags"] = _fetch_task_tags(db, [task["id"]]).get(task["id"], [])
     completions = (
@@ -362,27 +559,78 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
     _resolve_db_url()
     from utils.db import db
 
-    update_data: dict[str, Any] = {}
-    if args.title is not None:
-        if not args.title.strip():
-            raise ValueError("Task title cannot be empty.")
-        update_data["title"] = args.title.strip()
-    if args.description is not None:
-        update_data["description"] = args.description
-    if args.category is not None:
-        update_data["category"] = args.category
-        update_data["classification"] = None
-    if args.priority is not None:
-        if not (1 <= args.priority <= 5):
-            raise ValueError("Priority must be between 1 and 5.")
-        update_data["priority"] = args.priority
+    task_id = args.id
+    interactive = bool(getattr(args, "interactive", False)) or task_id is None
+    if interactive:
+        if args.json:
+            raise ValueError("Task ID and fields are required with --json.")
+        if task_id is None:
+            picked = _pick_active_task(db, "Edit")
+            if picked is None:
+                return 0
+            current = picked
+            task_id = current["id"]
+        else:
+            rows = db.table("tasks").select("*").eq("id", task_id).execute().data
+            if not rows:
+                raise LookupError(f"Task #{task_id} not found.")
+            current = rows[0]
 
-    if not update_data:
-        raise ValueError("Provide at least one field to edit (--title, --description, --category, --priority).")
+        print(f"\n=== Edit Task #{task_id} (press Enter to keep current) ===")
+        new_title = _prompt(f"Title [{current['title']}]: ", default=current["title"])
+        cur_desc = current.get("description") or ""
+        new_desc = _prompt(f"Description [{cur_desc or 'none'}]: ", default=cur_desc)
+        cur_cat = current.get("category") or "unclassified"
+        print(f"Category [{cur_cat}] (Enter to keep, or choose physical/mental/financial/social):")
+        new_cat = _prompt("Category: ", default=cur_cat).lower()
+        cur_prio = int(current.get("priority") or 3)
+        while True:
+            raw_prio = _prompt(f"Priority (1-5) [{cur_prio}]: ", default=str(cur_prio))
+            if raw_prio.isdigit() and 1 <= int(raw_prio) <= 5:
+                new_prio = int(raw_prio)
+                break
+            print("  Enter a number from 1 to 5.")
 
-    result = db.table("tasks").update(update_data).eq("id", args.id).execute().data
+        update_data: dict[str, Any] = {}
+        if new_title != current["title"]:
+            update_data["title"] = new_title
+        if new_desc != cur_desc:
+            update_data["description"] = new_desc or None
+        if new_cat != cur_cat:
+            if new_cat not in (*_ROOT_CHOICES, "unclassified"):
+                raise ValueError(f"Unknown category {new_cat!r}.")
+            update_data["category"] = new_cat
+            update_data["classification"] = None
+        if new_prio != cur_prio:
+            update_data["priority"] = new_prio
+        if not update_data:
+            print("No changes.")
+            return 0
+        if not _prompt_yes_no("Save changes?", default=True):
+            print("Cancelled.")
+            return 0
+    else:
+        update_data = {}
+        if args.title is not None:
+            if not args.title.strip():
+                raise ValueError("Task title cannot be empty.")
+            update_data["title"] = args.title.strip()
+        if args.description is not None:
+            update_data["description"] = args.description
+        if args.category is not None:
+            update_data["category"] = args.category
+            update_data["classification"] = None
+        if args.priority is not None:
+            if not (1 <= args.priority <= 5):
+                raise ValueError("Priority must be between 1 and 5.")
+            update_data["priority"] = args.priority
+
+        if not update_data:
+            raise ValueError("Provide at least one field to edit (--title, --description, --category, --priority).")
+
+    result = db.table("tasks").update(update_data).eq("id", task_id).execute().data
     if not result:
-        raise LookupError(f"Task #{args.id} not found.")
+        raise LookupError(f"Task #{task_id} not found.")
     task = result[0]
     if args.json:
         _emit_json(task)
@@ -394,16 +642,42 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
 def _cmd_task_complete(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    if args.quality is not None and not (1 <= args.quality <= 5):
-        raise ValueError("Quality must be between 1 and 5.")
     from fastapi import HTTPException
     from main import complete_task_record
     from utils.data import CompletionData
+    from utils.db import db
+
+    task_id = args.id
+    notes = args.notes
+    quality = args.quality
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Complete")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+        if not notes:
+            notes = _prompt("Completion notes (optional): ", default="")
+        if quality is None:
+            while True:
+                raw_q = _prompt("Quality 1-5 [3]: ", default="3")
+                if raw_q.isdigit() and 1 <= int(raw_q) <= 5:
+                    quality = int(raw_q)
+                    break
+                print("  Enter a number from 1 to 5.")
+        if not _prompt_yes_no(f"Mark task #{task_id} ({picked['title']}) complete?", default=True):
+            print("Cancelled.")
+            return 0
+    if quality is None:
+        quality = 3
+    if not (1 <= quality <= 5):
+        raise ValueError("Quality must be between 1 and 5.")
 
     try:
         result = complete_task_record(
-            args.id,
-            CompletionData(notes=args.notes or "", quality=args.quality),
+            task_id,
+            CompletionData(notes=notes or "", quality=quality),
         )
     except HTTPException as exc:
         if exc.status_code == 404:
@@ -423,9 +697,21 @@ def _cmd_task_archive(args: argparse.Namespace) -> int:
     _resolve_db_url()
     from utils.db import db
 
-    result = db.table("tasks").update({"is_active": False}).eq("id", args.id).execute().data
+    task_id = args.id
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Archive")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+        if not _prompt_yes_no(f"Archive task #{task_id} ({picked['title']})?", default=False):
+            print("Cancelled.")
+            return 0
+
+    result = db.table("tasks").update({"is_active": False}).eq("id", task_id).execute().data
     if not result:
-        raise LookupError(f"Task #{args.id} not found.")
+        raise LookupError(f"Task #{task_id} not found.")
     task = result[0]
     if args.json:
         _emit_json(task)
@@ -438,12 +724,81 @@ def _cmd_task_archive(args: argparse.Namespace) -> int:
 # Argument parser
 # ---------------------------------------------------------------------------
 
+def _add_task_add_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("title", nargs="?", default=None, help="Task title (omit for interactive menu).")
+    p.add_argument("--description", default=None, help="Optional task description.")
+    p.add_argument("--category", default=None, help="Optional root category hint.")
+    p.add_argument("--priority", type=int, default=None, help="Task priority from 1 to 5 (default: 3).")
+    p.add_argument("-i", "--interactive", action="store_true", help="Launch interactive task menu.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_add)
+
+
+def _add_task_list_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
+    p.add_argument("--category", default=None, help="Filter by category.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_list)
+
+
+def _add_task_show_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_show)
+
+
+def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--title", default=None, help="New task title.")
+    p.add_argument("--description", default=None, help="New task description.")
+    p.add_argument("--category", default=None, help="Manual category override.")
+    p.add_argument("--priority", type=int, default=None, help="New priority (1-5).")
+    p.add_argument("-i", "--interactive", action="store_true", help="Edit interactively.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_edit)
+
+
+def _add_task_complete_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--notes", default="", help="Optional completion notes.")
+    p.add_argument("--quality", type=int, default=None, help="Completion quality from 1 to 5 (default: 3).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_complete)
+
+
+def _add_task_archive_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_archive)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atma",
         description="CLI-first Atma backend for Soul Tree management and task operations.",
     )
     sub = parser.add_subparsers(dest="domain", required=True)
+
+    # --- top-level ergonomic task shortcuts ---
+    _add_task_add_args(
+        sub.add_parser("add-task", help="Create a task (opens interactive menu if title is omitted).")
+    )
+    _add_task_list_args(sub.add_parser("list-tasks", help="List Atma tasks."))
+    _add_task_show_args(sub.add_parser("show-task", help="Show details for a task."))
+    _add_task_edit_args(sub.add_parser("edit-task", help="Edit an existing task."))
+    _add_task_complete_args(sub.add_parser("complete-task", help="Complete a task and award points."))
+    _add_task_archive_args(sub.add_parser("archive-task", help="Archive a task without deleting history."))
+
+    # --- machine CLI installation ---
+    inst = sub.add_parser("install-cli", help="Install or remove the `atma` command symlink on your PATH.")
+    inst.add_argument(
+        "--bin-dir",
+        default=str(Path.home() / ".local" / "bin"),
+        help="Target directory for the `atma` symlink (default: ~/.local/bin).",
+    )
+    inst.add_argument("--uninstall", action="store_true", help="Remove the installed `atma` symlink.")
+    inst.add_argument("--json", action="store_true", help="Emit JSON output.")
+    inst.set_defaults(func=_cmd_install_cli)
 
     # --- tree ---
     tree_p = sub.add_parser("tree", help="Inspect, validate, mutate, diff, and sync the Soul Tree.")
@@ -508,45 +863,12 @@ def build_parser() -> argparse.ArgumentParser:
     task_p = sub.add_parser("task", help="Create, inspect, update, complete, and archive Atma tasks.")
     task_sub = task_p.add_subparsers(dest="task_cmd", required=True)
 
-    p = task_sub.add_parser("add", help="Create a new Atma task via governed classification.")
-    p.add_argument("title", help="Task title.")
-    p.add_argument("--description", default=None, help="Optional task description.")
-    p.add_argument("--category", default=None, help="Optional root category hint.")
-    p.add_argument("--priority", type=int, default=3, help="Task priority from 1 to 5 (default: 3).")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_add)
-
-    p = task_sub.add_parser("list", help="List Atma tasks.")
-    p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
-    p.add_argument("--category", default=None, help="Filter by category.")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_list)
-
-    p = task_sub.add_parser("show", help="Show details, tags, and completions for a task.")
-    p.add_argument("id", type=int, help="Task ID.")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_show)
-
-    p = task_sub.add_parser("edit", help="Edit fields of an existing task.")
-    p.add_argument("id", type=int, help="Task ID.")
-    p.add_argument("--title", default=None, help="New task title.")
-    p.add_argument("--description", default=None, help="New task description.")
-    p.add_argument("--category", default=None, help="Manual category override.")
-    p.add_argument("--priority", type=int, default=None, help="New priority (1-5).")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_edit)
-
-    p = task_sub.add_parser("complete", help="Record a task completion and award points.")
-    p.add_argument("id", type=int, help="Task ID.")
-    p.add_argument("--notes", default="", help="Optional completion notes.")
-    p.add_argument("--quality", type=int, default=3, help="Completion quality from 1 to 5 (default: 3).")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_complete)
-
-    p = task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history.")
-    p.add_argument("id", type=int, help="Task ID.")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
-    p.set_defaults(func=_cmd_task_archive)
+    _add_task_add_args(task_sub.add_parser("add", help="Create a new Atma task via governed classification."))
+    _add_task_list_args(task_sub.add_parser("list", help="List Atma tasks."))
+    _add_task_show_args(task_sub.add_parser("show", help="Show details, tags, and completions for a task."))
+    _add_task_edit_args(task_sub.add_parser("edit", help="Edit fields of an existing task."))
+    _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
+    _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
 
     return parser
 
@@ -556,6 +878,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
+    except _CancelledError:
+        print("\nCancelled.")
+        return 0
     except (ValueError, LookupError, FileNotFoundError, RuntimeError) as exc:
         if getattr(args, "json", False):
             _emit_json({"error": str(exc)})

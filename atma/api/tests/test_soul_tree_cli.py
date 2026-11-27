@@ -719,3 +719,94 @@ def test_cli_main_in_process_invalid_tree_exits_nonzero(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["valid"] is False
     assert payload["errors"]
+
+
+def test_cli_interactive_add_task_menu_and_shortcuts(atma_db, clean_db, monkeypatch, capsys):
+    monkeypatch.setenv("ATMA_DATABASE_URL", atma_db)
+    monkeypatch.setenv("ATMA_OWNER_ID", "1")
+
+    # 1. Interactive `atma add-task` with empty-title retry, category menu pick, priority pick, submit
+    answers = iter([
+        "",                                # empty title -> re-prompt
+        "Practice Hiragana writing",       # valid title
+        "Drill 20 characters on paper",    # description
+        "9",                               # invalid category -> re-prompt
+        "2",                               # mental
+        "2",                               # priority High
+        "y",                               # confirm submit
+    ])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    code = cli_main(["add-task"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "=== Add Atma Task ===" in out
+    assert "Created task #" in out
+    assert "[mental] (p2): Practice Hiragana writing" in out
+
+    # 2. Interactive cancel leaves DB unchanged
+    cancel_answers = iter(["Will cancel", "", "0", "3", "n"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(cancel_answers))
+    code = cli_main(["add-task"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Cancelled." in out
+
+    # 3. `list-tasks --json` sees only the submitted task
+    code = cli_main(["list-tasks", "--json"])
+    assert code == 0
+    tasks = json.loads(capsys.readouterr().out)
+    assert len(tasks) == 1
+    assert tasks[0]["title"] == "Practice Hiragana writing"
+    assert tasks[0]["description"] == "Drill 20 characters on paper"
+    assert tasks[0]["category"] == "mental"
+    assert tasks[0]["priority"] == 2
+
+    # 4. `--json` without title refuses instead of blocking on stdin
+    code = cli_main(["add-task", "--json"])
+    assert code == 1
+    err = json.loads(capsys.readouterr().out)
+    assert "title is required" in err["error"].lower()
+
+    # 5. Interactive `complete-task` picks #1 from menu and completes it
+    comp_answers = iter(["1", "Completed drill cleanly", "4", "y"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(comp_answers))
+    code = cli_main(["complete-task"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "=== Select Task to Complete ===" in out
+
+    code = cli_main(["list-tasks", "--json"])
+    assert code == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_cli_install_cli_symlink_runs_from_any_directory(tmp_path):
+    bin_dir = tmp_path / "bin"
+    res = _run_atma_bin(["install-cli", "--bin-dir", str(bin_dir), "--json"])
+    assert res.returncode == 0, res.stderr
+    info = json.loads(res.stdout)
+    assert info["action"] == "installed"
+    link = Path(info["target"])
+    assert link.is_symlink()
+
+    # Execute the symlink from an unrelated cwd (/tmp) to prove symlink resolution works.
+    env = os.environ.copy()
+    env["ATMA_PYTHON"] = sys.executable
+    via_link = subprocess.run(
+        [str(link), "tree", "validate", "--json"],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert via_link.returncode == 0, via_link.stderr
+    validated = json.loads(via_link.stdout)
+    assert validated["valid"] is True
+    assert validated["tree"] == "omni-soul-tree"
+
+    # Uninstall removes the symlink cleanly.
+    un = _run_atma_bin(["install-cli", "--bin-dir", str(bin_dir), "--uninstall", "--json"])
+    assert un.returncode == 0, un.stderr
+    assert json.loads(un.stdout)["removed"] is True
+    assert not link.exists()
