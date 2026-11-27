@@ -36,6 +36,26 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
 | `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
 
+### Distilling a local decision model
+
+The `decision` backend asks one bounded-choice question per tree level. A small model can be
+trained to answer those questions from three sources: your corrections (`atma task feedback
+--json`), reviewed cases in the benchmark format, and cases a strong teacher model writes for each
+node (`scripts/atma-distill teacher-prompts`). `scripts/atma-distill build` turns them into one
+row per level, `{state, questions, gold}`, by walking the real classifier with the gold answers,
+so training requests are identical to inference requests. Pass `--exclude` with the evaluation
+benchmark so it keeps measuring unseen phrasing.
+
+Serve the trained model on this machine and point the backend at it:
+
+| Setting | Meaning |
+|---|---|
+| `ATMA_JEV_LOCAL_URL` | Loopback URL of a Jev-compatible decision server, e.g. `http://127.0.0.1:8426`. When set, it is the only provider: task text is never sent elsewhere. |
+| `ATMA_JEV_LOCAL_MODEL` | Model name to request (default `laya-atma`). |
+
+Promote it only when `scripts/atma-classify eval --benchmark real --backend decision` beats the
+`local` backend on exact path and wrong-answer rate.
+
 ## Native app & routines
 
 Choose **New task** to set the activity, outcome, tag and schedule together. Automatic tagging considers the activity and outcome. Choosing a tree path yourself takes precedence over classification. In **Edit task**, keep the current tags, select a replacement or switch back to automatic classification.

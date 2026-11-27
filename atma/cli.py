@@ -764,6 +764,29 @@ def _add_task_add_args(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=_cmd_task_add)
 
 
+def _cmd_task_feedback(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    rows = db.query(
+        "SELECT f.id, f.task_id, f.kind, f.predicted, f.corrected_category, f.corrected_paths, f.source, "
+        "f.created_at, t.title, t.description FROM public.classification_feedback f "
+        "JOIN public.tasks t ON t.id = f.task_id ORDER BY f.id"
+    )
+    rows = [_normalize_row(dict(r)) for r in rows]
+    if args.json:
+        _emit_json(rows)
+    elif not rows:
+        print("No classification feedback yet.")
+    else:
+        for r in rows:
+            got = ", ".join("/".join([p.get("category") or "", *p.get("path", [])]) for p in r["corrected_paths"]) \
+                or (r["corrected_category"] or "-")
+            print(f"#{r['task_id']:<5} {r['kind']:<12} {r['title']} -> {got}")
+    return 0
+
+
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
@@ -906,6 +929,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_task_edit_args(task_sub.add_parser("edit", help="Edit fields of an existing task."))
     _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
     _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
+    fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
+    fb.add_argument("--json", action="store_true", help="Emit JSON output.")
+    fb.set_defaults(func=_cmd_task_feedback)
 
     return parser
 

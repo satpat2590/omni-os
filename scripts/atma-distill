@@ -1,0 +1,19 @@
+#!/bin/bash
+# atma-distill: build training rows for a small Soul Tree decision model.
+#
+#   scripts/atma-distill teacher-prompts --out requests.jsonl [--per-node 40]
+#   scripts/atma-distill build --teacher cases.jsonl [--reviewed cases.json] [--feedback fb.json] \
+#       --exclude atma/api/utils/classifiers/benchmark_real.json --out rows.jsonl
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+py="${OMNI_PYTHON:-}"
+for candidate in \
+    "$root/atma/api/.venv/bin/python" \
+    "$root/.omni-local/api/bin/python" \
+    "$(command -v python3 || true)"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || { echo "atma-distill: no Python interpreter found" >&2; exit 2; }
+export PYTHONPATH="$root/atma/api:$root/lib/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -m utils.classifiers.distill "$@"

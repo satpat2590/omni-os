@@ -1,0 +1,286 @@
+"""Build training data for a small decision model that classifies tasks onto the Soul Tree.
+
+The model answers exactly the requests :class:`DecisionModelScorer` makes at inference: one Jev
+``choice`` question per tree level, whose options are that level's nodes plus ``abstain``. To keep
+training and serving identical, rows are produced by a teacher-forced walk: the real
+``HierarchicalClassifier`` and ``DecisionModelScorer`` run against a recording client that answers
+each request from the case's gold paths. Every recorded request becomes a row::
+
+    {"state": {...}, "questions": {"branch": {...}}, "gold": {"branch": {"probabilities": {...}}},
+     "case_id", "source", "weight", "split"}
+
+which is the ``{state, questions, gold}`` shape a Laya/Jev fine-tune reads. ``abstain`` is gold at
+the root for a task that needs context, and at a deeper level for "the path stops here". A task
+with two tags gets an even split between both roots and a walk down each branch.
+
+Sources, in order of trust: owner feedback (``classification_feedback``), reviewed cases (a
+benchmark-format file), and teacher-generated cases. ``teacher_requests`` writes one generation
+request per Soul Tree node for a strong model to answer with new cases in the benchmark format.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+from typing import Any, Iterable, Sequence
+
+from .backends import DecisionModelScorer
+from .base import SoulTreeView
+from .eval import expected_set, load_benchmark
+from .hierarchical import HierarchicalClassifier
+
+ABSTAIN = "abstain"
+SOURCE_WEIGHT = {"feedback": 3.0, "reviewed": 2.0, "teacher": 1.0}
+
+
+class _GoldClient:
+    """A Jev client stand-in that answers each level from the gold paths and records the request."""
+
+    enabled = True
+
+    def __init__(self, tree: SoulTreeView, gold: set[tuple[str, tuple[str, ...]]], root_only: str | None):
+        self.tree = tree
+        self.records: list[dict[str, Any]] = []
+        self.root_only = root_only
+        # node ids on every gold path, by the scope (root name or parent node id) they are chosen in
+        self.next_by_scope: dict[str, str] = {}
+        self.roots: list[str] = []
+        for category, path in sorted(gold):
+            if category not in self.roots:
+                self.roots.append(category)
+            parent_scope = category
+            for depth in range(1, len(path) + 1):
+                node = tree.find_by_path(category, list(path[:depth]))
+                if node is None:
+                    raise ValueError(f"path not in the Soul Tree: {category}/{'/'.join(path)}")
+                self.next_by_scope.setdefault(parent_scope, node.id)
+                parent_scope = node.id
+        if root_only and root_only not in self.roots:
+            self.roots.append(root_only)
+
+    def decide(self, state: dict[str, Any], questions: dict[str, Any]) -> dict[str, Any]:
+        keys = list(questions["branch"]["criteria"].keys())
+        scope = state.get("scope")
+        if scope == "roots":
+            chosen = [r for r in self.roots if r in keys]
+            probs = {k: 0.0 for k in keys}
+            if chosen:
+                for r in chosen:
+                    probs[r] = 1.0 / len(chosen)
+            else:
+                probs[ABSTAIN] = 1.0
+        elif self.root_only:
+            # Only the root is known (a category correction): record nothing below it.
+            return {"branch": {"probabilities": {k: (1.0 if k == ABSTAIN else 0.0) for k in keys}}}
+        else:
+            target = self.next_by_scope.get(str(scope))
+            probs = {k: (1.0 if k == (target if target in keys else ABSTAIN) else 0.0) for k in keys}
+        self.records.append({"state": state, "questions": questions,
+                             "gold": {"branch": {"probabilities": probs}}})
+        return {"branch": {"probabilities": probs}}
+
+
+def _walker(client: _GoldClient) -> HierarchicalClassifier:
+    # Thresholds only need to follow one-hot or even-split gold: probe both roots of a two-tag case.
+    return HierarchicalClassifier(
+        DecisionModelScorer(client=client),
+        enable_catalog_fastpath=False,
+        multi_root=True,
+        multi_min_score=0.0,
+        root_threshold=0.2,
+        child_threshold=0.5,
+        root_probe_margin=1.0,
+        tie_margin=0.0,
+        abstain_threshold=0.5,
+    )
+
+
+def rows_for_case(case: dict[str, Any], tree: SoulTreeView, *, source: str = "teacher") -> list[dict[str, Any]]:
+    """Training rows for one case (a benchmark-format dict)."""
+    gold = expected_set(case)
+    root_only = case.get("root_only")
+    if not gold and not case.get("expect_abstain") and not root_only:
+        return []
+    client = _GoldClient(tree, gold, root_only)
+    _walker(client).classify(title=str(case["title"]), description=str(case.get("description") or ""), tree=tree)
+    weight = float(case.get("weight") or SOURCE_WEIGHT.get(source, 1.0))
+    return [dict(rec, case_id=str(case.get("id") or case["title"]), source=source, weight=weight)
+            for rec in client.records]
+
+
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").casefold().split())
+
+
+def split_of(case: dict[str, Any], holdout: float) -> str:
+    """A stable train/eval split by case text, so a task never lands on both sides."""
+    key = f"{_norm(case.get('title'))}|{_norm(case.get('description'))}".encode()
+    bucket = int(hashlib.sha256(key).hexdigest()[:8], 16) / 0xFFFFFFFF
+    return "eval" if bucket < holdout else "train"
+
+
+def build_rows(
+    sources: Iterable[tuple[str, Sequence[dict[str, Any]]]],
+    tree: SoulTreeView,
+    *,
+    holdout: float = 0.15,
+    exclude: Sequence[dict[str, Any]] = (),
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Rows from every (source, cases) pair, deduplicated by text with the most trusted source winning.
+
+    Cases whose text appears in ``exclude`` (the evaluation benchmark) are dropped, so the
+    benchmark keeps measuring generalization.
+    """
+    banned = {(_norm(c.get("title")), _norm(c.get("description"))) for c in exclude}
+    chosen: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {}
+    stats: dict[str, Any] = {"cases": 0, "excluded": 0, "skipped": 0, "rows": 0, "by_source": {}, "errors": []}
+    for source, cases in sources:
+        for case in cases:
+            if case.get("needs_label"):
+                stats["skipped"] += 1
+                continue
+            key = (_norm(case.get("title")), _norm(case.get("description")))
+            if key in banned:
+                stats["excluded"] += 1
+                continue
+            prior = chosen.get(key)
+            if prior is None or SOURCE_WEIGHT.get(source, 1.0) > SOURCE_WEIGHT.get(prior[0], 1.0):
+                chosen[key] = (source, case)
+    rows: list[dict[str, Any]] = []
+    for source, case in chosen.values():
+        try:
+            case_rows = rows_for_case(case, tree, source=source)
+        except ValueError as exc:
+            stats["errors"].append(f"{case.get('id') or case.get('title')}: {exc}")
+            continue
+        split = split_of(case, holdout)
+        for row in case_rows:
+            row["split"] = split
+        rows.extend(case_rows)
+        stats["cases"] += 1
+        stats["by_source"][source] = stats["by_source"].get(source, 0) + 1
+    stats["rows"] = len(rows)
+    stats["train_rows"] = sum(1 for r in rows if r["split"] == "train")
+    stats["eval_rows"] = stats["rows"] - stats["train_rows"]
+    return rows, stats
+
+
+def cases_from_feedback(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Owner feedback rows (``atma task feedback --json``) as cases; the latest row per task wins."""
+    latest: dict[Any, dict[str, Any]] = {}
+    for row in sorted(rows, key=lambda r: (str(r.get("created_at") or ""), r.get("id") or 0)):
+        latest[row["task_id"]] = row
+    cases = []
+    for row in latest.values():
+        paths = [p for p in row.get("corrected_paths") or [] if p.get("path")]
+        case: dict[str, Any] = {"id": f"feedback-{row['task_id']}", "title": row["title"],
+                                "description": row.get("description") or ""}
+        if paths:
+            case["expected_paths"] = [{"category": p["category"], "path": list(p["path"])} for p in paths]
+            case["expected_category"] = paths[0]["category"]
+            case["expected_path"] = list(paths[0]["path"])
+        elif row.get("corrected_category"):
+            case["root_only"] = row["corrected_category"]
+        else:
+            continue
+        cases.append(case)
+    return cases
+
+
+def teacher_requests(tree: SoulTreeView, per_node: int = 40) -> list[dict[str, Any]]:
+    """One generation request per node: new task phrasings, sibling hard negatives, abstentions."""
+    requests = []
+    for category in tree.roots:
+        for node in tree.descendants_of(category):
+            siblings = [n for n in tree.children_of(category, node.parent) if n.id != node.id]
+            children = tree.children_of(category, node.id)
+            requests.append({
+                "node_id": node.id,
+                "category": category,
+                "path": list(node.path),
+                "name": node.name,
+                "description": node.description,
+                "outcome": node.outcome,
+                "examples": list(node.examples),
+                "siblings": [{"name": s.name, "description": s.description} for s in siblings],
+                "children": [{"name": c.name, "description": c.description} for c in children],
+                "count": per_node,
+                "instructions": (
+                    f"Write {per_node} distinct tasks a person might type into a to-do app that belong exactly at "
+                    f"'{' > '.join([category, *node.path])}'"
+                    + (" and not in any of its children" if children else "")
+                    + ". Vary length, tone and detail: terse lowercase titles, typos, optional one-line "
+                    "descriptions, first person. Do not copy the examples. Then write 5 near-miss tasks that "
+                    "belong to a sibling instead (label them with that sibling's path) and 3 tasks that mention "
+                    "this topic but should abstain (observing someone else, negated, or too vague). Answer as "
+                    "JSON: {\"cases\": [{\"title\", \"description\", \"expected_paths\": [{\"category\", "
+                    "\"path\"}] | null, \"expect_abstain\": bool}]}. Use path names exactly as given."
+                ),
+            })
+    return requests
+
+
+def _write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
+    with path.open("w", encoding="utf-8") as fh:
+        for row in rows:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _load_cases(path: str) -> list[dict[str, Any]]:
+    text = Path(path).read_text(encoding="utf-8")
+    if path.endswith(".jsonl"):
+        out = []
+        for line in text.splitlines():
+            if line.strip():
+                item = json.loads(line)
+                out.extend(item["cases"] if isinstance(item, dict) and "cases" in item else [item])
+        return out
+    return load_benchmark(path)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="atma-distill", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    b = sub.add_parser("build", help="Write per-level decision-model training rows.")
+    b.add_argument("--teacher", action="append", default=[], help="Teacher-generated cases (.json or .jsonl).")
+    b.add_argument("--reviewed", action="append", default=[], help="Owner-reviewed cases (benchmark format).")
+    b.add_argument("--feedback", default=None, help="`atma task feedback --json` output.")
+    b.add_argument("--exclude", action="append", default=[], help="Benchmark(s) to keep out of training.")
+    b.add_argument("--tree", default=None, help="Soul Tree YAML (default: the configured tree).")
+    b.add_argument("--holdout", type=float, default=0.15, help="Fraction of cases held out as split=eval.")
+    b.add_argument("--out", required=True, help="Output .jsonl (one row per line).")
+
+    t = sub.add_parser("teacher-prompts", help="Write one case-generation request per Soul Tree node.")
+    t.add_argument("--tree", default=None)
+    t.add_argument("--per-node", type=int, default=40)
+    t.add_argument("--out", required=True)
+
+    args = parser.parse_args(argv)
+    tree = SoulTreeView.load_default(args.tree)
+    if args.cmd == "teacher-prompts":
+        reqs = teacher_requests(tree, args.per_node)
+        _write_jsonl(Path(args.out), reqs)
+        print(json.dumps({"requests": len(reqs), "out": args.out}))
+        return 0
+
+    sources: list[tuple[str, list[dict[str, Any]]]] = []
+    if args.feedback:
+        sources.append(("feedback", cases_from_feedback(json.loads(Path(args.feedback).read_text()))))
+    for path in args.reviewed:
+        sources.append(("reviewed", _load_cases(path)))
+    for path in args.teacher:
+        sources.append(("teacher", _load_cases(path)))
+    exclude = [c for path in args.exclude for c in load_benchmark(path)]
+    rows, stats = build_rows(sources, tree, holdout=args.holdout, exclude=exclude)
+    _write_jsonl(Path(args.out), rows)
+    stats["out"] = args.out
+    print(json.dumps(stats, indent=2))
+    return 1 if stats["errors"] and not rows else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

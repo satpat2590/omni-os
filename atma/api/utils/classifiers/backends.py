@@ -604,6 +604,31 @@ def _compact_choice_summary(choice: Choice) -> str:
     return " — ".join(parts)
 
 
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+DEFAULT_LOCAL_MODEL = "laya-atma"
+
+
+def local_provider(env_prefix: str = "ATMA_JEV"):
+    """A keyless Jev provider for a decision model served on this machine, or None.
+
+    ``{prefix}_LOCAL_URL`` (for example ``http://127.0.0.1:8426``) must be a loopback address;
+    ``{prefix}_LOCAL_MODEL`` names the model (default ``laya-atma``).
+    """
+    import os
+    from urllib.parse import urlparse
+
+    url = os.environ.get(f"{env_prefix}_LOCAL_URL", "").strip()
+    if not url:
+        return None
+    host = (urlparse(url).hostname or "").lower()
+    if host not in LOOPBACK_HOSTS:
+        raise ValueError(f"{env_prefix}_LOCAL_URL must be a loopback address, got host {host!r}")
+    from omnikit.jev import Provider
+
+    model = os.environ.get(f"{env_prefix}_LOCAL_MODEL", "").strip() or DEFAULT_LOCAL_MODEL
+    return Provider("local", model, url, static_key="local")
+
+
 class DecisionModelScorer:
     """Bounded-choice decision backend backed by ``omnikit.jev.JevClient``.
 
@@ -627,9 +652,12 @@ class DecisionModelScorer:
         else:
             from omnikit.jev import JevClient, JevConfig, standard_providers
 
+            local = local_provider(env_prefix)
             cfg = JevConfig(
                 env_prefix=env_prefix,
-                providers=standard_providers(env_prefix),
+                # A local model is used alone: task text never falls through to a remote service.
+                providers=(local,) if local else standard_providers(env_prefix),
+                default_order="local" if local else "native,openrouter",
                 logger_name=__name__,
             )
             self.client = JevClient(cfg, enabled=enabled, timeout=timeout)
