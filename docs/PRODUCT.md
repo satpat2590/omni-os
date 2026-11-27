@@ -43,3 +43,9 @@ The Tasks view shows the active period's recorded days and target. History shows
 In Omni Dev, create three activities in your own words, including an unfamiliar one. Record the expected branch before inspecting the result. Complete one activity, inspect the World Tree, move a tag through the domain interface and describe whether the result suggests another activity worth trying. Record time to first task, accepted classifications out of three, any surprise about points, and one next action. Capture observations and severity in the company sprint board. Prioritize the backlog after the session.
 
 Engineering acceptance uses a fresh macOS clone, isolated Postgres, API and renderer tests, and the local provider contract test. Human acceptance requires a recorded session. Provider quality, model costs, multi-user exposure, and installation on Linux remain unverified.
+
+## Agent access in Omni
+
+An Omni guiding agent and a user's external agent can use the same Atma MCP tools. The first release provides the domain interface and a deterministic Telegram adapter. A future Omni harness can assemble the user's selected domains, current goals and granted tools as context. An observer reads progress, a coach can also submit confirmed check-ins, and an organizer can manage tasks if granted that permission. The domain validates every command and computes the award.
+
+Keep memory optional and scoped to the owner and purpose. A future memory adapter, potentially backed by Honcho, could recall preferences such as a preferred practice time. The owner should be able to inspect and erase those memories. A stored preference cannot grant permissions, confirm an activity or serve as evidence. The MCP and phone pilot run without a model or a memory service. See the [client setup and tool contract](../atma/mcp/README.md).

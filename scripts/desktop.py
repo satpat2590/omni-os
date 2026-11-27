@@ -155,6 +155,9 @@ def operation(action, data):
                 raise ValueError("This task is no longer active.")
         else:
             governance.edit(tid, {"is_active":False}, owner=1)
+    from utils.change_feed import revision
+    with db.cursor() as cur:
+        snapshot_revision = revision(cur)
     tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,t.created_at,t.routine,
         t.is_recurring,t.recurrence_pattern,
         t.classification->>'method' as classification_method,coalesce(sum(c.points),0)::int points
@@ -181,7 +184,7 @@ def operation(action, data):
         task["labels"] = sorted(labels[task["id"]])
         if task["routine"]:
             task["progress"] = progress(task["routine"],datetime.fromisoformat(task["created_at"]),now,stamps[task["id"]])
-    return dict(platform,tasks=tasks,tree=tree(tasks,tags,links),history=history,
+    return dict(platform,revision=snapshot_revision,tasks=tasks,tree=tree(tasks,tags,links),history=history,
                 tag_options=[dict(id=i,label=label) for i,label in sorted(paths.items(),key=lambda pair:pair[1])])
 
 
@@ -190,9 +193,16 @@ if __name__ == "__main__":
     os.dup2(sys.stderr.fileno(),sys.stdout.fileno())
     try:
         os.umask(0o077)
-        with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
-            fcntl.flock(lock,fcntl.LOCK_EX)
-            result = operation(sys.argv[1],json.load(sys.stdin))
+        action, payload = sys.argv[1], json.load(sys.stdin)
+        if action == "watch":
+            os.environ.update(runtime_env())
+            sys.path.insert(0, str(ROOT/"atma/api"))
+            from utils.change_feed import wait
+            result = {"revision": wait(int(payload["revision"]), 25)}
+        else:
+            with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                result = operation(action, payload)
         print(json.dumps(result),file=output,flush=True)
     except Exception as exc:
         print(json.dumps({"error":str(exc)}),file=output,flush=True)

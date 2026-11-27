@@ -4,7 +4,7 @@
 
 A person who plans seven gym visits and logs two has two recorded practice days. The useful follow-up is “Was the target realistic, or did some sessions go unlogged?” A missed check-in leaves the activity unknown. Seven taps can establish seven self-reports. They say little about strength gained. Atma should give users room to answer honestly and change their plan.
 
-The current Mac app records a schedule, distinct practice days, optional notes and participation points. Each new check-in captures the activity, tags and points as they stood when logged. The task list shows the current period. History shows individual events. Evidence ingestion, mobile entry, reminders and measures of skill improvement are proposed below.
+The current Mac app records a schedule, distinct practice days, optional notes and participation points. Each new check-in captures the activity, tags and points as they stood when logged. The task list shows the current period. History shows individual events. The Telegram pilot can read tasks and submit a confirmed self-report through the same domain rules. Evidence ingestion, corrections, reminders and measures of skill improvement remain proposed.
 
 ## Three questions for a progress review
 
@@ -26,13 +26,13 @@ Keep evidence optional. A missing wearable reading can mean the watch was chargi
 
 A wearable session can support exercise attendance while leaving the movement unknown. An audio duration can support practice time while leaving musical quality unknown. Keep the evidence's claim narrow and make the matching rule visible.
 
-## Proposed mobile path
+## Mobile pilot and next steps
 
-Start with a phone check-in and a weekly progress view. A chat from the owner can resolve “I did the gym session” against their active routines, show the matched activity and local date, and offer confirmation and correction. Ambiguous messages should present choices. The agent calls one Atma command with the confirmed routine, occurrence time, time zone and a stable request ID. It does not decide the points.
+The [Telegram pilot](../atma/mcp/README.md) handles an explicit task ID, shows its title for confirmation, and records the check-in when accepted. Try one real check-in and a retry before extending the channel. The following flow describes the proposed next stage. A chat from the owner can resolve “I did the gym session” against their active routines, show the matched activity and local date, and offer confirmation and correction. Ambiguous messages should present choices. The agent calls one Atma command with the confirmed routine, occurrence time, time zone and a stable request ID. It does not decide the points.
 
 Use calendar events to reserve time or provide a deep link to that same check-in. A flexible three-day target can stay unscheduled until the user chooses a day. Calendar event end times should generate at most a reminder. The user chooses reminder times, quiet hours and whether to pause prompts during travel. A weekly review can suggest a more realistic target; the owner accepts a schedule change.
 
-A Mac asleep at home is a real constraint. A mobile client should queue signed-in requests locally, show pending sync, and reconcile them on reconnect. An always-available relay is a separate deployment choice. Keep today's database socket private. Before enabling remote writes, design owner-scoped authorization, credential revocation, time-bounded backdating and reliable retry handling.
+A Mac asleep at home is a real constraint. A mobile client should queue signed-in requests locally, show pending sync, and reconcile them on reconnect. An always-available relay is a separate deployment choice. Keep today's database socket private. The installed bridge provides scoped, revocable grants and retry receipts. Delayed offline capture still needs an occurrence-time policy, explicit dates and a correction flow.
 
 ## Proposed Atma boundary for evidence and credit
 

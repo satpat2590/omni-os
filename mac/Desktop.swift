@@ -32,7 +32,9 @@ struct ClassifierSettings: Decodable {
     var currentState: String, idealState: String, shareContext: Bool, nlpReady: Bool
     var report: ClassificationReport
 }
+private struct WatchRevision: Decodable { let revision: Int }
 struct Snapshot: Decodable {
+    var revision: Int?
     var classifier: ClassifierSettings?
 
     var running = false, autoStart = true
@@ -44,32 +46,56 @@ struct Snapshot: Decodable {
     @Published var data = Snapshot()
     @Published var busy = false
     @Published var error = ""
+    private func rpc<T: Decodable & Sendable>(_ action: String, _ values: [String: Any], as: T.Type) async throws -> T {
+        let body = try JSONSerialization.data(withJSONObject: values)
+        let root = Bundle.main.object(forInfoDictionaryKey: "OmniCheckout") as! String
+        return try await Task.detached {
+            let proc = Process(), out = Pipe(), input = Pipe()
+            proc.executableURL = URL(fileURLWithPath: root + "/.omni-local/api/bin/python")
+            proc.arguments = [root + "/scripts/desktop.py", action]
+            proc.environment = ["HOME": NSHomeDirectory(), "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
+            proc.standardInput = input
+            proc.standardOutput = out
+            try proc.run()
+            try input.fileHandleForWriting.write(contentsOf: body)
+            try input.fileHandleForWriting.close()
+            let bytes = out.fileHandleForReading.readDataToEndOfFile()
+            proc.waitUntilExit()
+            if proc.terminationStatus != 0 {
+                let detail = (try? JSONDecoder().decode([String:String].self, from: bytes))?["error"]
+                throw NSError(domain: "Omni", code: 1, userInfo: [NSLocalizedDescriptionKey: detail ?? "Could not reach this Omni installation."])
+            }
+            return try JSONDecoder().decode(T.self, from: bytes)
+        }.value
+    }
+
+    func watch() async {
+        while !Task.isCancelled, let revision = data.revision {
+            do {
+                let next = try await rpc("watch", ["revision": revision], as: WatchRevision.self)
+                try Task.checkCancellation()
+                if next.revision != revision {
+                    while busy { try await Task.sleep(nanoseconds: 100_000_000) }
+                    try Task.checkCancellation()
+                    if data.revision == revision {
+                        request("tasks")
+                        while busy { try await Task.sleep(nanoseconds: 100_000_000) }
+                        if data.revision == revision { try await Task.sleep(nanoseconds: 2_000_000_000) }
+                    }
+                }
+            } catch {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+
     func request(_ action: String, _ values: [String: Any] = [:], then: (() -> Void)? = nil) {
         guard !busy else { return }
         busy = true
         error = ""
-        let body = try! JSONSerialization.data(withJSONObject: values)
-        let root = Bundle.main.object(forInfoDictionaryKey: "OmniCheckout") as! String
         Task {
             do {
-                data = try await Task.detached {
-                    let proc = Process(), out = Pipe(), input = Pipe()
-                    proc.executableURL = URL(fileURLWithPath: root + "/.omni-local/api/bin/python")
-                    proc.arguments = [root + "/scripts/desktop.py", action]
-                    proc.environment = ["HOME": NSHomeDirectory(), "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
-                    proc.standardInput = input
-                    proc.standardOutput = out
-                    try proc.run()
-                    try input.fileHandleForWriting.write(contentsOf: body)
-                    try input.fileHandleForWriting.close()
-                    let bytes = out.fileHandleForReading.readDataToEndOfFile()
-                    proc.waitUntilExit()
-                    if proc.terminationStatus != 0 {
-                        let detail = (try? JSONDecoder().decode([String:String].self, from: bytes))?["error"]
-                        throw NSError(domain: "Omni", code: 1, userInfo: [NSLocalizedDescriptionKey: detail ?? "Could not reach this Omni installation."])
-                    }
-                    return try JSONDecoder().decode(Snapshot.self, from: bytes)
-                }.value
+                data = try await rpc(action, values, as: Snapshot.self)
                 then?()
             } catch { self.error = error.localizedDescription }
             busy = false
@@ -390,6 +416,9 @@ struct WindowContent: View {
             }.disabled(store.busy)
         }.padding(22).frame(minWidth:520,minHeight:430)
         .task { store.request(atma ? "openAtma":"platform") }
+        .task(id: atma && store.data.revision != nil) {
+            if atma { await store.watch() }
+        }
         .onReceive(Timer.publish(every: 4, on: .main, in: .common).autoconnect()) { _ in
             if !atma && store.data.running && (!store.data.jobs.isEmpty || store.data.classifier?.report.state == "running") && store.error.isEmpty && !store.busy {
                 store.request("platform")

@@ -3,6 +3,7 @@ import os
 import asyncio
 import calendar
 import re
+from contextlib import nullcontext
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
@@ -102,7 +103,7 @@ def _resolve_user_name(user_id: Optional[int]) -> Optional[str]:
         return None
 
 
-def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None) -> List[Dict]:
+def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None, *, owner_id=None, task_id=None) -> List[Dict]:
     """Fetch tasks, optionally filtered by active status and assigned user."""
     query = db.table("tasks").select("*")
     if active_only:
@@ -113,8 +114,12 @@ def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None) ->
             query = query.eq("assigned_to", user_id)
         else:
             return []  # Unknown user — return empty
-    response = query.execute()
-    tasks = response.data or []
+    if owner_id is not None:
+        tasks = db.query("""SELECT * FROM tasks WHERE (assigned_to=%s OR assigned_to IS NULL)
+                            AND (%s=false OR is_active) AND (%s::int IS NULL OR id=%s) ORDER BY id""",
+                         (owner_id, active_only, task_id, task_id))
+    else:
+        tasks = query.execute().data or []
 
     if not tasks:
         return tasks
@@ -175,18 +180,21 @@ def classify_active_tasks(tasks: List[Dict], due_soon_hours: int, now: Optional[
     return overdue, due_soon, no_due_date
 
 
-def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0) -> List[Dict]:
+def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None) -> List[Dict]:
     """Completions, newest first, each with its task's title and category under "tasks"."""
     statement = (
         "select c.*, case when t.id is null then null"
         " else json_build_object('title', t.title, 'category', t.category) end as tasks"
         " from task_completions c left join tasks t on t.id = c.task_id"
-        " order by c.completed_at desc"
     )
     params: list = []
+    if owner_id is not None:
+        statement += " where t.id is not null and (t.assigned_to=%s or t.assigned_to is null)"
+        params.append(owner_id)
+    statement += " order by c.completed_at desc,c.id desc"
     if limit is not None:
         statement += " limit %s offset %s"
-        params = [limit, offset]
+        params.extend([limit, offset])
     return db.query(statement, params)
 
 
@@ -296,11 +304,11 @@ def calculate_next_due_date(
     return next_after(anchor, timedelta(weeks=1))
 
 
-def complete_task_record(task_id: int, completion_data: Optional[CompletionData]) -> Dict:
-    with db.cursor() as cur:
+def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None) -> Dict:
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
-        if not task:
+        if not task or (owner is not None and task["assigned_to"] not in (None, owner)):
             raise HTTPException(status_code=404, detail="Task not found")
         now = datetime.now(timezone.utc)
         rule = task["routine"]

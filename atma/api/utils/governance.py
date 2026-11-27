@@ -1,4 +1,5 @@
 """Atma's rules own classification, scoring and taxonomy mutations."""
+from contextlib import nullcontext
 from difflib import SequenceMatcher
 import re
 
@@ -63,9 +64,9 @@ def selection(cur, title, description, hint, tag_id):
     return category, decision
 
 
-def create(task, assigned, creator):
+def create(task, assigned, creator, *, cursor=None):
     rule = task.routine
-    with db.cursor() as cur:
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
         category, decision = selection(cur, task.title, task.description, task.category, task.tag_id)
         cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,routine,
@@ -79,9 +80,9 @@ def create(task, assigned, creator):
         return row
 
 
-def edit(task_id, changes, owner=None):
+def edit(task_id, changes, owner=None, *, cursor=None):
     values = changes.copy()
-    with db.cursor() as cur:
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
