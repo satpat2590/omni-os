@@ -43,7 +43,7 @@ def test_the_base_schema_carries_no_domain_or_supabase_leftovers(make_database):
     assert _one(url, "select count(*) from pg_policies")[0][0] == 0
     for allowed in ("mental", "physical", "social", "financial", "unclassified"):
         _one(url, f"insert into tasks (title, category) values ('ok-{allowed}', '{allowed}')")
-    for rejected in ("omni", "custom_domain"):
+    for rejected in ("omni", "finance", "custom_domain"):
         with pytest.raises(psycopg2.errors.CheckViolation):
             _one(url, f"insert into tasks (title, category) values ('bad', '{rejected}')")
 
@@ -58,13 +58,15 @@ def test_category_restriction_preserves_existing_db_and_rejects_new_domain_names
     _one(url, "insert into tasks (title, category) values ('base task', 'mental'), ('legacy task', 'omni')")
 
     # Now apply 004+ from the full migrations directory: existing rows stay intact, new domain writes fail.
-    assert migrate(url, out=io.StringIO()) == ["004"]
+    applied = migrate(url, out=io.StringIO())
+    assert applied == [v for v, _ in migrations() if v >= "004"]
+    assert "004" in applied
     assert _one(url, "select title, category from tasks order by id") == [
         ("base task", "mental"),
         ("legacy task", "omni"),
     ]
     _one(url, "insert into tasks (title, category) values ('inbox item', 'unclassified')")
-    for rejected in ("omni", "custom_domain"):
+    for rejected in ("omni", "finance", "custom_domain"):
         with pytest.raises(psycopg2.errors.CheckViolation):
             _one(url, f"insert into tasks (title, category) values ('new domain task', '{rejected}')")
 

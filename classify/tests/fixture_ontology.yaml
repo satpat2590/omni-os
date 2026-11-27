@@ -13,16 +13,15 @@
 version: 1
 
 realms:
-  edoras:
+  finance:
     meaning: "financial"
-    tongue: "Tolkien"
-    repo: "~/edoras"
+    repo: "~/finance"
     description: >
       Trading and finance: portfolio management, strategy research, risk,
       backtesting, execution, NAV, positions, signals, accounting.
     keywords: [trading, trade, portfolio, strategy, risk, nav, rebalance, backtest,
-               signal, crypto, equity, position, pnl, radagast, galadriel, elrond, accounting]
-    agents: [argus, paisa, logistis]
+               signal, crypto, equity, position, pnl, allocation, index, ledger, accounting]
+    agents: [trader, researcher, bookkeeper]
 
   atma:
     meaning: "the self / growth"
@@ -33,39 +32,35 @@ realms:
       points, curriculum, personal growth across all realms.
     keywords: [task, growth, verify, verification, points, learning, curriculum,
                skill, goal, streak, atma, canary]
-    agents: [gyani]
+    agents: [coach]
 
-  soma:
+  fitness:
     meaning: "the body"
-    tongue: "σῶμα"
-    repo: "~/whoop-sync"
+    repo: "~/fitness"
     description: >
-      The body: WHOOP biometrics, workouts, sleep, recovery, HRV, strain,
+      The body: biometrics, workouts, sleep, recovery, HRV, strain,
       physical health and training.
-    keywords: [whoop, workout, sleep, recovery, hrv, strain, body, health,
+    keywords: [workout, sleep, recovery, hrv, strain, body, health,
                training, heart, run, lift]
     agents: []
 
-  raga:
-    meaning: "sound × emotion × body"
-    tongue: "राग"
-    repo: "~/whoop-sync"
+  music:
+    meaning: "sound and listening"
+    repo: "~/music"
     description: >
-      Music and listening: Spotify accumulation, playlists, tracks, sound,
-      emotion.
-    keywords: [spotify, music, listening, playlist, track, song, sound, audio, raga]
+      Music and listening: playlists, tracks, sound, emotion.
+    keywords: [spotify, music, listening, playlist, track, song, sound, audio, album]
     agents: []
 
-  smriti:
+  notes:
     meaning: "memory"
-    tongue: "स्मृति"
-    repo: "~/veltiosi"
+    repo: "~/notes"
     description: >
       Memory and knowledge: the Obsidian vault, notes, the knowledge graph,
       what is remembered.
-    keywords: [memory, vault, obsidian, note, notes, knowledge, veltiosi, wiki,
+    keywords: [memory, vault, obsidian, note, notes, knowledge, journal, wiki,
                recall, note-taking]
-    agents: [veltiosi]
+    agents: [librarian]
 
   omni:
     meaning: "the glue"
@@ -75,25 +70,25 @@ realms:
       The meta-realm: dashboards, monitoring, orchestration, agent
       coordination, system health, infrastructure, collectors.
     keywords: [dashboard, monitor, cron, agent, orchestration, system, infra,
-               collector, mindmap, kingdom, gateway]
-    agents: [satya]
+               collector, mindmap, gateway]
+    agents: [coordinator]
 
 agents:
-  argus:
-    realm: edoras
+  trader:
+    realm: finance
     role: "trader — executes trades and manages positions (execution only, no research)"
-  paisa:
-    realm: edoras
+  researcher:
+    realm: finance
     role: "researcher — portfolio optimization, allocation and rebalance decisions, quant + risk"
-  logistis:
-    realm: edoras
+  bookkeeper:
+    realm: finance
     role: "accountant — records and reconciles trades in the ledger (bookkeeping, source of truth)"
-  gyani:
+  coach:
     realm: atma
     role: "bridge agent — curriculum, learning, verification"
-  veltiosi:
-    realm: smriti
+  librarian:
+    realm: notes
     role: "knowledge keeper — vault maintenance, note linking"
-  satya:
+  coordinator:
     realm: omni
     role: "the glue — meta-realm coordination, research, philosophy"

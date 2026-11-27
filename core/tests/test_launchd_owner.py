@@ -47,4 +47,7 @@ def test_owner_is_none_for_this_user_or_no_plist(tmp_path):
 
 def test_new_plists_use_omni_svc_that_exists_and_no_domain_paths():
     assert launchd.OMNI_SVC.exists()
-    assert "edoras" not in launchd.DEFAULT_PATH
+    entries = launchd.DEFAULT_PATH.split(":")
+    assert str(launchd.CORE_DIR / ".venv/bin") in entries
+    allowed = (str(launchd.CORE_DIR), str(launchd.HOME / ".local"), "/opt/homebrew", "/usr/", "/bin", "/sbin")
+    assert all(entry.startswith(allowed) for entry in entries)

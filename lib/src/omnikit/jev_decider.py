@@ -2,11 +2,11 @@
 
 Reusable across ANY closed-label classification, scoring, or routing task — not
 just one fixed taxonomy. This is the extensibility surface: a future
-domain (Itihasa history eras, event types, market-condition patterns) defines
+domain (history eras, event types, market-condition patterns) defines
 its own label set and reuses ``JevDecider`` unchanged.
 
-Moved here from ``veltiosi.indexing.jev_decider`` (which now re-exports it) so
-every caller shares one copy. The power is the *distribution*, not the argmax:
+Shared across domains so
+every caller uses one copy. The power is the *distribution*, not the argmax:
 
   * ``sample()``      for dynamism (multi-modal spaces: assets, palettes, routing),
   * ``expectation()`` for smoothness (weighted value replaces a hard if/else),

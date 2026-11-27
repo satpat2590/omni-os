@@ -58,7 +58,7 @@ def gate_env(root, spec):
     """Environment for the test gate, pinned to the checkout under test.
 
     A repo's test cmd usually runs a venv console script whose editable install
-    points at the LIVE tree (Edoras: `.venv/.../__editable__.pth ->
+    points at the LIVE tree (e.g. `.venv/.../__editable__.pth ->
     the live tree's src`). Run that from a branch worktree unqualified and the suite
     silently imports `main`'s code — a false green. So the checkout under test
     always leads sys.path, and `test_env` in repos.yaml pins whatever else the

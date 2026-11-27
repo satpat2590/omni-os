@@ -116,7 +116,7 @@ def standard_providers(
 
     With an ``env_prefix``, ``{prefix}_MODEL`` and ``{prefix}_BASE_URL`` override
     the model / endpoint of whichever of the two is used. ``key_override_env``
-    (e.g. ``VELTIOSI_JEV_API_KEY``) is consulted before each provider's own key.
+    (e.g. ``DOMAIN_JEV_API_KEY``) is consulted before each provider's own key.
     """
     model_env = (f"{env_prefix}_MODEL",) if env_prefix else ()
     url_env = (f"{env_prefix}_BASE_URL",) if env_prefix else ()

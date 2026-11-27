@@ -7,7 +7,7 @@
     omni diagram [--write]    Mermaid for the system map and every plan; --write saves docs/SYSTEM.md
     omni run JOB [--dry-run]  run one job through its harness and record it
     omni spend [--days N]     spend and failures per job from the ledger
-    omni ready                is Omni keeping Edoras and Itihasa alive? exit 0 only if every check passes
+    omni ready                are all configured domains healthy? exit 0 only if every check passes
     omni hermes-sync          copy finished Hermes cron runs (tokens, cost) into the ledger
     omni launchd diff [JOB..] what the generated plists would change (all scheduled jobs by default)
     omni launchd apply JOB..  write those plists and reload them (needs sudo; waits for idle jobs)
