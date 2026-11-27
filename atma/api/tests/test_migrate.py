@@ -41,8 +41,32 @@ def test_the_base_schema_carries_no_domain_or_supabase_leftovers(make_database):
     tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}
     assert "candidate_gates" not in tables
     assert _one(url, "select count(*) from pg_policies")[0][0] == 0
-    with pytest.raises(psycopg2.errors.CheckViolation):
-        _one(url, "insert into tasks (title, category) values ('x', 'edoras')")
+    for allowed in ("mental", "physical", "social", "financial", "unclassified"):
+        _one(url, f"insert into tasks (title, category) values ('ok-{allowed}', '{allowed}')")
+    for rejected in ("omni", "custom_domain"):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            _one(url, f"insert into tasks (title, category) values ('bad', '{rejected}')")
+
+
+def test_category_restriction_preserves_existing_db_and_rejects_new_domain_names(make_database, tmp_path):
+    url = make_database()
+    # Apply only 000..003 first to simulate an existing DB upgraded from before 004.
+    for version, path in migrations():
+        if version <= "003":
+            (tmp_path / path.name).write_text(path.read_text())
+    assert migrate(url, directory=tmp_path, out=io.StringIO()) == ["000", "001", "002", "003"]
+    _one(url, "insert into tasks (title, category) values ('base task', 'mental'), ('legacy task', 'omni')")
+
+    # Now apply 004+ from the full migrations directory: existing rows stay intact, new domain writes fail.
+    assert migrate(url, out=io.StringIO()) == ["004"]
+    assert _one(url, "select title, category from tasks order by id") == [
+        ("base task", "mental"),
+        ("legacy task", "omni"),
+    ]
+    _one(url, "insert into tasks (title, category) values ('inbox item', 'unclassified')")
+    for rejected in ("omni", "custom_domain"):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            _one(url, f"insert into tasks (title, category) values ('new domain task', '{rejected}')")
 
 
 def test_an_existing_atma_database_needs_baseline_and_is_not_rebuilt(make_database):
