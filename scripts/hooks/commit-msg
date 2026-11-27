@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""commit-msg hook: enforce Card: OMNI-<id> and Agent: <identity> trailers locally."""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# Keep in exact sync with scripts/check_trailers.py.
+CARD = re.compile(r"(?m)^Card:\s*OMNI-\d+\s*$")
+AGENT = re.compile(r"(?m)^Agent:\s*[a-z0-9][a-z0-9._/-]{0,59}\s*$")
+SCISSOR = "# ------------------------ >8 ------------------------"
+
+
+def _is_merge_in_progress() -> bool:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--git-path", "MERGE_HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        return bool(out) and Path(out).exists()
+    except (subprocess.CalledProcessError, OSError):
+        return False
+
+
+def _strip_comments(raw: str) -> str:
+    lines = []
+    for line in raw.splitlines():
+        if line == SCISSOR:
+            break
+        if line.startswith("#"):
+            continue
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 1:
+        print("commit-msg: expected commit message file path", file=sys.stderr)
+        return 2
+
+    if _is_merge_in_progress():
+        return 0
+
+    raw = Path(argv[0]).read_text(encoding="utf-8", errors="replace")
+    cleaned = _strip_comments(raw)
+    first_line = next((line.strip() for line in cleaned.splitlines() if line.strip()), "")
+    if first_line.startswith("Merge "):
+        return 0
+
+    missing = [name for name, rx in (("Card", CARD), ("Agent", AGENT)) if not rx.search(cleaned)]
+    if missing:
+        print(
+            f"commit-msg: missing required trailer(s): {', '.join(missing)}\n\n"
+            "Every non-merge commit must include both trailers:\n"
+            "    Card: OMNI-<id>\n"
+            "    Agent: <OMNI_AGENT>   (e.g. antigravity, claude-code, codex, opencode/omni-dev, pi, human)\n\n"
+            "See AGENTS.md and .agents/skills/omni-change/SKILL.md.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
