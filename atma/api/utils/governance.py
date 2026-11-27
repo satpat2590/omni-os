@@ -7,6 +7,7 @@ from psycopg2 import sql
 from psycopg2.extras import Json
 from .db import db
 
+from . import router
 from .taxonomy import CATALOG, REVISION, lookup
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
@@ -50,18 +51,44 @@ def resolve_tag(cur, category, path):
 
 
 def selection(cur, title, description, hint, tag_id):
+    routed = {}
     if tag_id is None:
         category, path, method = lookup(title, description, hint)
-        tag = resolve_tag(cur, category, path) if path else None
+        tags = [resolve_tag(cur, category, path)] if path else []
+        if not path:
+            result = router.route(title, description, hint)
+            if result is not None:
+                routed = result.snapshot()
+                if result.confident:
+                    category, path, method = result.paths[0]["category"], result.paths[0]["path"], "hierarchical"
+                    tags = []
+                    for item in result.paths:
+                        tag = router.resolve_tree_tag(cur, item["category"], item["path"])
+                        item["tag_id"] = tag
+                        if tag not in tags:
+                            tags.append(tag)
     else:
         cur.execute("SELECT category FROM tags WHERE id=%s", (tag_id,))
         row = cur.fetchone()
         if not row:
             raise ValueError("The selected tag no longer exists")
-        category, path, method, tag = row["category"], [], "manual", tag_id
-    decision = dict(method=method, tag_id=tag, path=path, policy_version=2, catalog_revision=REVISION,
-                    assigned_category=category, hint=hint, input_title=title, input_description=description)
+        category, path, method, tags = row["category"], [], "manual", [tag_id]
+    decision = dict(method=method, tag_id=tags[0] if tags else None, path=path, policy_version=2,
+                    catalog_revision=REVISION, assigned_category=category, hint=hint, input_title=title,
+                    input_description=description, **routed)
+    if len(tags) > 1:
+        decision["tag_ids"] = tags
     return category, decision
+
+
+def decision_tags(decision):
+    """Every tag a classification decision links, primary first."""
+    if not decision:
+        return []
+    tags = list(decision.get("tag_ids") or [])
+    if decision.get("tag_id") and decision["tag_id"] not in tags:
+        tags.insert(0, decision["tag_id"])
+    return tags
 
 
 def create(task, assigned, creator, *, cursor=None):
@@ -75,8 +102,10 @@ def create(task, assigned, creator, *, cursor=None):
                        bool(rule) or task.is_recurring, Json(rule.model_dump()) if rule else None,
                        rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision)))
         row = dict(cur.fetchone())
-        if decision["tag_id"] is not None:
-            cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], decision["tag_id"]))
+        for tag in decision_tags(decision):
+            cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
+        if decision["method"] == "manual":
+            router.record_feedback(cur, row["id"], None, kind="manual", corrected_tag_ids=decision_tags(decision))
         return row
 
 
@@ -95,14 +124,23 @@ def edit(task_id, changes, owner=None, *, cursor=None):
         elif task["routine"] and {"recurrence_pattern","is_recurring"}.intersection(values):
             raise ValueError("Edit this task's routine to change its schedule")
         if "tag_id" in values:
+            previous = task["classification"]
             category, decision = selection(cur, values.get("title", task["title"]),
                                            values.get("description", task["description"]),
                                            values.get("category"), values.pop("tag_id"))
             values.update(category=category, classification=Json(decision))
             cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
-            if decision["tag_id"]:
-                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task_id,decision["tag_id"]))
+            for tag in decision_tags(decision):
+                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task_id,tag))
+            if decision["method"] == "manual":
+                predicted = decision_tags(previous) if previous and previous.get("method") != "manual" else []
+                kind = ("confirmation" if predicted and set(predicted) == set(decision_tags(decision))
+                        else "correction" if previous and previous.get("method") not in (None, "manual") else "manual")
+                router.record_feedback(cur, task_id, previous, kind=kind, corrected_tag_ids=decision_tags(decision))
         elif "category" in values:
+            if values["category"] != task["category"] and task["classification"]:
+                router.record_feedback(cur, task_id, task["classification"], kind="category",
+                                       corrected_category=values["category"])
             cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
         if not values:

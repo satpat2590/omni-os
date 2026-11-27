@@ -111,7 +111,9 @@ def test_refine_old_languages_link_after_base_moved(owner,clean_db):
     assert run()["classified"] == 0
 
 
-def test_provider_selects_deep_catalog_path(owner,clean_db):
+def test_provider_selects_deep_catalog_path(owner,clean_db,monkeypatch):
+    # The provider pipeline itself: Soul Tree routing would settle this task at capture.
+    monkeypatch.setenv("ATMA_CLASSIFIER","catalog")
     from utils.daily import run, tag_paths
     task = owner.post("/api/tasks",json={"title":"Review flashcards for Japanese characters of Chinese origin"}).json()
     path = ["Languages","Japanese","Kanji"]

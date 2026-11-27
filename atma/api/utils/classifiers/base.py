@@ -277,6 +277,16 @@ class ClassificationResult:
     abstain_reason: str | None = None
     candidates_evaluated: int = 0
     tree_name: str = ""
+    # Further tags the task also carries (a different root), strongest first.
+    secondary: tuple["ClassificationResult", ...] = ()
+
+    def all_paths(self) -> list[tuple[str, list[str], str | None, float]]:
+        """(category, path, node_id, confidence) for the primary and every secondary tag."""
+        if not self.path:
+            return []
+        out = [(self.category, list(self.path), self.node_id, float(self.confidence))]
+        out.extend((s.category, list(s.path), s.node_id, float(s.confidence)) for s in self.secondary if s.path)
+        return out
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -289,6 +299,7 @@ class ClassificationResult:
             "abstain_reason": self.abstain_reason,
             "candidates_evaluated": self.candidates_evaluated,
             "tree_name": self.tree_name,
+            "secondary": [s.to_dict() for s in self.secondary],
         }
 
 

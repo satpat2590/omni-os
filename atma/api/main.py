@@ -583,7 +583,10 @@ async def create_task(task: TaskCreate, _: AgentPrincipal = Depends(require_writ
         :response: A TaskResponse object
     """
     try:
-        if os.getenv("ATMA_GOVERNANCE") == "1" or not task.category or task.routine or task.tag_id is not None:
+        # Governed capture is the default. ATMA_LEGACY_AUTOTAG=1 restores the old background LLM
+        # tagger for a category-only task; it can invent tags, so it is opt-in.
+        legacy = os.getenv("ATMA_LEGACY_AUTOTAG") == "1" and os.getenv("ATMA_GOVERNANCE") != "1"
+        if not legacy or not task.category or task.routine or task.tag_id is not None:
             assigned = _resolve_user_id(task.assigned_to) if task.assigned_to else int(os.getenv("ATMA_OWNER_ID", "1"))
             creator = _resolve_user_id(task.created_by)
             result = await asyncio.to_thread(governance.create, task, assigned, creator)

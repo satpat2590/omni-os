@@ -113,6 +113,8 @@ class HierarchicalClassifier:
         abstain_threshold: float = 0.45,
         enable_catalog_fastpath: bool = True,
         fallback_scorer: LevelScorer | None = None,
+        multi_root: bool = False,
+        multi_min_score: float = 0.45,
         **scorer_kwargs: Any,
     ) -> None:
         self.scorer: LevelScorer = _resolve_scorer(scorer, scorer_kwargs)
@@ -125,6 +127,10 @@ class HierarchicalClassifier:
         self.max_roots_to_probe = max(1, int(max_roots_to_probe))
         self.abstain_threshold = float(abstain_threshold)
         self.enable_catalog_fastpath = bool(enable_catalog_fastpath)
+        # multi_root: when both probed roots reach a node scoring at least multi_min_score, the task
+        # carries both tags (for example a skill and a venture) instead of abstaining on the tie.
+        self.multi_root = bool(multi_root)
+        self.multi_min_score = float(multi_min_score)
 
     def _score(
         self,
@@ -485,7 +491,20 @@ class HierarchicalClassifier:
             )
 
         probed.sort(key=lambda item: (-item[0], -len(item[2].path), item[2].id))
-        if len(probed) > 1 and (probed[0][0] - probed[1][0]) < self.tie_margin:
+        secondary: tuple[ClassificationResult, ...] = ()
+        if self.multi_root and len(probed) > 1 and probed[1][0] >= self.multi_min_score:
+            s_combined, s_root, s_node, _, _, s_backend = probed[1]
+            secondary = (
+                ClassificationResult(
+                    category=s_root,
+                    path=list(s_node.path),
+                    node_id=s_node.id,
+                    confidence=round(max(0.0, min(1.0, s_combined)), 4),
+                    method=f"hierarchical:{s_backend}",
+                    tree_name=tree.name,
+                ),
+            )
+        if not secondary and len(probed) > 1 and (probed[0][0] - probed[1][0]) < self.tie_margin:
             return ClassificationResult(
                 category=norm_hint or "unclassified",
                 path=[],
@@ -509,6 +528,7 @@ class HierarchicalClassifier:
             abstain_reason=None,
             candidates_evaluated=candidates_evaluated,
             tree_name=tree.name,
+            secondary=secondary,
         )
 
 

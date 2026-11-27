@@ -14,7 +14,27 @@ atma tree show                     # inspect the Soul Tree
 atma tree validate                 # validate Soul Tree YAML
 atma tree sync                     # sync Soul Tree nodes into public.tags
 scripts/atma-classify eval         # evaluate hierarchical root -> leaf classification
+scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 ```
+
+## Classification
+
+A new task is tagged in this order: an exact catalog activity, then the Soul Tree classifier. A
+route at or above the auto-tag confidence links its tags, and a task can carry tags in two roots
+(a skill and a venture, say). A weaker route is stored on the task as a `suggestion` and the task
+stays `pending` for the daily pass (03:00, or **Classify now**), which also picks up tasks captured
+without any classification. A category you choose is a constraint: a route into another root is
+only a suggestion. Choosing a tag yourself, or changing the category, records a row in
+`classification_feedback`, the labels the classifier is evaluated and distilled on.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off (exact catalog matches only). |
+| `ATMA_CLASSIFIER_BACKEND` | `local` | `local` (offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
+| `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the local backend's embedding boost. |
+| `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. |
+| `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
+| `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
 
 ## Native app & routines
 
@@ -26,5 +46,5 @@ For a daily gym goal choose **Daily**. For gym every third day choose three. For
 
 * `soul_tree/` — version-controlled Soul Tree YAML (`omni_soul_tree.yaml`) and pure schema/validation/diff/sync operations (`schema.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
 * `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
-* `api/` — domain logic, append-only SQL migrations (`000`–`006`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
+* `api/` — domain logic, append-only SQL migrations (`000`–`007`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
 * `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).

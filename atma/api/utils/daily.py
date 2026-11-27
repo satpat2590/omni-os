@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from . import governance
+from . import governance, router
 from .db import db
 from .taxonomy import CATALOG, REVISION, lookup, words
 
@@ -97,6 +97,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     # v1 never recorded an explicit category hint. Only revisit its known catch-all.
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
+          (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR
           (classification->>'method'='default' AND category='mental') OR
           (classification->>'policy_version'='2' AND classification->>'method' <> 'manual' AND
             (classification->>'method'='pending' OR
@@ -105,8 +106,9 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
              OR description IS DISTINCT FROM classification->>'input_description')))
         ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,semantic is not None,policy,str(REVISION)))
     for row in rows:
-        old = row["classification"]
-        ours = {old["tag_id"]} if old.get("tag_id") else set()
+        # A task captured outside governance has no snapshot; its chosen category is the hint.
+        old = row["classification"] or {"hint": row["category"] if row["category"] in CATALOG else None}
+        ours = set(governance.decision_tags(old))
         if set(row["links"]) != ours:
             stats["skipped"] += 1
             continue
@@ -118,6 +120,15 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         existing = None
         support = None
         tags = []
+        routed = {}
+        route_paths = []
+        if not path:
+            result = router.route(row["title"], row["description"], hint)
+            if result is not None:
+                routed = result.snapshot()
+                if result.confident:
+                    root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
+                    route_paths = result.paths
         if not path and (semantic or complete):
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
         if not path and semantic:
@@ -163,15 +174,27 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 selected=cur.fetchone()
                 if not selected or selected["category"]!=root:
                     continue
-            tag = existing or (governance.resolve_tag(cur,root,path) if path else None)
-            if tag not in links:
-                if links:
-                    cur.execute("DELETE FROM task_tags WHERE task_id=%s AND tag_id=%s",(row["id"],old["tag_id"]))
-                if tag:
-                    cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)",(row["id"],tag))
+            if route_paths:
+                new_tags = []
+                for item in route_paths:
+                    item["tag_id"] = router.resolve_tree_tag(cur, item["category"], item["path"])
+                    if item["tag_id"] not in new_tags:
+                        new_tags.append(item["tag_id"])
+            else:
+                tag = existing or (governance.resolve_tag(cur,root,path) if path else None)
+                new_tags = [tag] if tag else []
+            tag = new_tags[0] if new_tags else None
+            if set(new_tags) != links:
+                for stale in links - set(new_tags):
+                    cur.execute("DELETE FROM task_tags WHERE task_id=%s AND tag_id=%s",(row["id"],stale))
+                for fresh in new_tags:
+                    if fresh not in links:
+                        cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)",(row["id"],fresh))
             decision = dict(policy_version=2,policy=policy,catalog_revision=REVISION,method=method,tag_id=tag,path=path,hint=hint,
                             assigned_category=root,input_title=row["title"],input_description=row["description"],
-                            attempted_at=datetime.now(timezone.utc).isoformat())
+                            attempted_at=datetime.now(timezone.utc).isoformat(), **routed)
+            if len(new_tags) > 1:
+                decision["tag_ids"] = new_tags
             if support is not None:
                 decision.update(encoder="all-MiniLM-L6-v2", verifier="nli-deberta-v3-xsmall", entailment=support)
             if complete and method in ("provider", "needs_context"):
