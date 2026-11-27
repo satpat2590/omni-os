@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# pre-commit: guard protected branches and run public-hygiene scan on staged files.
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+MERGE_HEAD_PATH="$(git rev-parse --git-path MERGE_HEAD)"
+BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+PY="${OMNI_PYTHON:-python3}"
+
+# 1. Block direct commits on protected branches unless explicitly overridden or merging.
+if [ "${OMNI_ALLOW_DIRECT_COMMIT:-0}" != "1" ] && [ ! -f "$MERGE_HEAD_PATH" ]; then
+    case "$BRANCH" in
+        main|instance/*)
+            echo "pre-commit: direct commits on '$BRANCH' are not allowed." >&2
+            echo "  Work on a branch (e.g. agent/<agent>/omni-<id>-<slug>) in a worktree," >&2
+            echo "  or set OMNI_ALLOW_DIRECT_COMMIT=1 for operator releases/merges." >&2
+            exit 1
+            ;;
+    esac
+fi
+
+# 2. Run public-hygiene check on staged files (skipped on instance branches or when opted out on an instance).
+SKIP_HYGIENE=0
+case "$BRANCH" in
+    instance/*)
+        SKIP_HYGIENE=1
+        ;;
+esac
+if [ -f "$ROOT/core/registry.yaml" ] && [ "${OMNI_HOOK_SKIP_INSTANCE_HYGIENE:-0}" = "1" ]; then
+    SKIP_HYGIENE=1
+fi
+
+if [ "$SKIP_HYGIENE" -eq 0 ] && [ -f "$ROOT/scripts/hygiene.py" ]; then
+    cd "$ROOT"
+    STAGED=()
+    while IFS= read -r -d '' path; do
+        STAGED+=("$path")
+    done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+    if [ "${#STAGED[@]}" -gt 0 ]; then
+        "$PY" "$ROOT/scripts/hygiene.py" "${STAGED[@]}"
+    fi
+fi
