@@ -130,15 +130,20 @@ def test_extra_questions_merged(monkeypatch):
 
 # ---- live smoke (needs a real key) ----
 def _key_available(name):
-    if os.environ.get(name, "").strip():
-        return True
-    try:
-        for line in open(os.path.expanduser("~/.hermes/.env")):
-            if line.startswith(name + "=") and line.split("=", 1)[1].strip().strip('"').strip("'"):
-                return True
-    except OSError:
-        pass
-    return False
+    return bool(os.environ.get(name, "").strip())
+
+
+def test_key_available_checks_environment_only(tmp_path, monkeypatch):
+    hermes_dir = tmp_path / ".hermes"
+    hermes_dir.mkdir()
+    (hermes_dir / ".env").write_text("TYPESAFE_API_KEY=from-file\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    assert not _key_available("TYPESAFE_API_KEY")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "   ")
+    assert not _key_available("TYPESAFE_API_KEY")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "from-env")
+    assert _key_available("TYPESAFE_API_KEY")
 
 
 @pytest.mark.skipif(not _key_available("TYPESAFE_API_KEY"), reason="no TYPESAFE_API_KEY")
