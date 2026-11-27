@@ -16,6 +16,9 @@ nodes:
       - Go for a run
       - Go swimming
       - Go cycling
+      - Do a cardio session
+      - Train for a 10k
+      - Row for twenty minutes
     governance: null
   - id: physical/health
     name: Health
@@ -25,6 +28,10 @@ nodes:
     outcome: I intend to maintain or check on my physical health.
     examples:
       - Schedule a checkup
+      - Book a dentist appointment
+      - Get a blood test
+      - Refill my prescription
+      - Get a full night of sleep
     governance: null
   - id: physical/movement
     name: Movement
@@ -35,6 +42,9 @@ nodes:
     examples:
       - Go to the gym
       - Going to the gym
+      - Work out
+      - Do an active recovery session
+      - Stay active today
     governance: null
   - id: physical/movement/hiking
     name: Hiking
@@ -44,6 +54,10 @@ nodes:
     outcome: I intend to go hiking outdoors.
     examples:
       - Go hiking
+      - Hike a trail this weekend
+      - Go on a mountain hike
+      - Plan a day hike
+      - Hike to the lookout
     governance: null
   - id: physical/movement/pilates
     name: Pilates
@@ -53,6 +67,10 @@ nodes:
     outcome: I intend to practice Pilates.
     examples:
       - Do Pilates
+      - Take a Pilates class
+      - Do a reformer Pilates session
+      - Do a mat Pilates workout
+      - Follow a Pilates video
     governance: null
   - id: physical/movement/stretching
     name: Stretching
@@ -62,6 +80,10 @@ nodes:
     outcome: I intend to stretch and improve flexibility.
     examples:
       - Do stretches
+      - Stretch before bed
+      - Do a full body stretch
+      - Stretch my hamstrings
+      - Do a post-workout stretch
     governance: null
   - id: physical/movement/walking
     name: Walking
@@ -71,6 +93,10 @@ nodes:
     outcome: I intend to go for a walk.
     examples:
       - Go for a walk
+      - Walk 10,000 steps
+      - Take a stroll around the neighborhood
+      - Walk to work
+      - Go on an evening walk
     governance: null
   - id: physical/movement/yoga
     name: Yoga
@@ -80,15 +106,23 @@ nodes:
     outcome: I intend to practice yoga.
     examples:
       - Practice yoga
+      - Do yoga
+      - Take a yoga class
+      - Do a vinyasa flow
+      - Do morning sun salutations
     governance: null
   - id: physical/nutrition
     name: Nutrition
     category: physical
     parent: null
-    description: Meal planning, balanced eating, hydration, and dietary habits.
+    description: Cooking, meal planning, balanced eating, hydration, and dietary habits.
     outcome: I intend to plan or improve my nutrition and meals.
     examples:
       - Plan healthy meals
+      - Cook a healthy dinner
+      - Cook a new recipe
+      - Meal prep for the week
+      - Drink eight glasses of water
     governance: null
   - id: physical/strength-training
     name: Strength Training
@@ -99,6 +133,9 @@ nodes:
     examples:
       - Lift weights
       - Do strength training
+      - Do a full body strength workout
+      - Do a resistance band workout
+      - Hit a new personal record
     governance: null
   - id: physical/strength-training/bench-press
     name: Bench Press
@@ -108,6 +145,10 @@ nodes:
     outcome: I intend to practice or train the bench press.
     examples:
       - Practice bench press
+      - Bench press three sets of five
+      - Work on my bench press
+      - Do a bench press session
+      - Max out on bench
     governance: null
   - id: physical/strength-training/deadlifts
     name: Deadlifts
@@ -117,6 +158,10 @@ nodes:
     outcome: I intend to perform deadlifts.
     examples:
       - Do deadlifts
+      - Deadlift session
+      - Do Romanian deadlifts
+      - Work on my deadlift form
+      - Pull a heavy deadlift
     governance: null
   - id: physical/strength-training/mobility
     name: Mobility
@@ -127,6 +172,9 @@ nodes:
     examples:
       - Do joint mobility drills
       - Practice strength mobility warmups
+      - Do mobility work before lifting
+      - Do a mobility routine
+      - Warm up my joints before squats
     governance: null
   - id: physical/strength-training/mobility/hip-mobility
     name: Hip Mobility
@@ -136,6 +184,10 @@ nodes:
     outcome: I intend to improve hip joint mobility and stability.
     examples:
       - Practice hip mobility drills
+      - Do hip openers
+      - Work on hip flexor mobility
+      - Do 90/90 hip switches
+      - Improve my squat depth
     governance: null
   - id: physical/strength-training/mobility/shoulder-mobility
     name: Shoulder Mobility
@@ -145,6 +197,10 @@ nodes:
     outcome: I intend to improve shoulder mobility and overhead stability.
     examples:
       - Practice shoulder mobility work
+      - Do shoulder dislocates
+      - Work on overhead shoulder range
+      - Do band pull-aparts
+      - Do scapular wall slides
     governance: null
   - id: physical/strength-training/push-ups
     name: Push-ups
@@ -154,6 +210,10 @@ nodes:
     outcome: I intend to perform push-ups.
     examples:
       - Do push-ups
+      - Do 50 push-ups
+      - Do a push-up challenge
+      - Practice diamond push-ups
+      - Work toward one-arm push-ups
     governance: null
   - id: physical/strength-training/squats
     name: Squats
@@ -164,15 +224,23 @@ nodes:
     examples:
       - Do squats
       - Do three sets of squats at the gym
+      - Do back squats
+      - Do goblet squats
+      - Squat session
     governance: null
   - id: mental/computer-science
     name: Computer Science
     category: mental
     parent: null
-    description: Software engineering, programming languages, algorithms, and computing fundamentals.
+    description: 'Studying and building software: programming languages, algorithms, computing fundamentals, and software
+      engineering.'
     outcome: I intend to study or practice computer science and programming.
     examples:
       - Practice Python algorithms
+      - Study computer science
+      - Learn to code
+      - Take a computer science course
+      - Study for a coding interview
     governance: null
   - id: mental/computer-science/algorithms
     name: Algorithms
@@ -182,6 +250,10 @@ nodes:
     outcome: I intend to study or practice algorithms and data structures.
     examples:
       - Study algorithms
+      - Solve a LeetCode problem
+      - Study dynamic programming
+      - Practice graph algorithms
+      - Learn Big O analysis
     governance: null
   - id: mental/computer-science/databases
     name: Databases
@@ -191,6 +263,10 @@ nodes:
     outcome: I intend to study or practice databases and data modeling.
     examples:
       - Study databases
+      - Practice SQL queries
+      - Learn about database indexing
+      - Study PostgreSQL internals
+      - Study transaction isolation levels
     governance: null
   - id: mental/computer-science/javascript
     name: JavaScript
@@ -200,6 +276,10 @@ nodes:
     outcome: I intend to practice JavaScript programming.
     examples:
       - Practice JavaScript
+      - Learn JavaScript closures
+      - Study the JavaScript event loop
+      - Learn TypeScript
+      - Do a JavaScript tutorial
     governance: null
   - id: mental/computer-science/machine-learning
     name: Machine Learning
@@ -209,6 +289,10 @@ nodes:
     outcome: I intend to study or practice machine learning.
     examples:
       - Study machine learning
+      - Take a machine learning course
+      - Study neural networks
+      - Read an ML paper
+      - Learn how transformers work
     governance: null
   - id: mental/computer-science/python
     name: Python
@@ -218,6 +302,75 @@ nodes:
     outcome: I intend to practice Python programming.
     examples:
       - Practice Python
+      - Learn Python decorators
+      - Do a Python tutorial
+      - Study Python async
+      - Practice Python list comprehensions
+    governance: null
+  - id: mental/computer-science/software-engineering
+    name: Software Engineering
+    category: mental
+    parent: mental/computer-science
+    description: Designing, building, shipping, and maintaining real software projects, as opposed to studying a topic.
+    outcome: I intend to build or improve working software.
+    examples:
+      - Build a new feature for my app
+      - Ship a pull request
+      - Refactor a module
+      - Implement an API endpoint
+      - Work on my side project code
+    governance: null
+  - id: mental/computer-science/software-engineering/architecture
+    name: Architecture
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: System design, data models, service boundaries, and technical planning for software being built.
+    outcome: I intend to design how a piece of software should be structured.
+    examples:
+      - Design the data model for a new feature
+      - Write an architecture doc
+      - Plan the service boundaries
+      - Design a dependency graph for the task board
+      - Sketch the system design for a new module
+    governance: null
+  - id: mental/computer-science/software-engineering/data-and-ml-systems
+    name: Data and ML Systems
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Building data pipelines, classifiers, model training, fine-tuning, and evaluation into working software.
+    outcome: I intend to build a data or machine-learning system that works in practice.
+    examples:
+      - Train a classifier
+      - Build an evaluation benchmark
+      - Fine-tune a small model
+      - Write a data export pipeline
+      - Tune model confidence thresholds
+    governance: null
+  - id: mental/computer-science/software-engineering/debugging-and-testing
+    name: Debugging and Testing
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Finding and fixing defects, writing tests, and reviewing code.
+    outcome: I intend to make software correct by finding bugs, testing, or reviewing it.
+    examples:
+      - Fix a failing test
+      - Debug a migration error
+      - Write unit tests for a module
+      - Review a pull request
+      - Reproduce and fix a crash
+    governance: null
+  - id: mental/computer-science/software-engineering/devops-and-tooling
+    name: DevOps and Tooling
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: CI, deployment, developer tooling, git hooks, services, and infrastructure for software being built.
+    outcome: I intend to improve how software is built, deployed, or run.
+    examples:
+      - Fix the CI pipeline
+      - Set up a git hook
+      - Deploy a service
+      - Configure a scheduled job
+      - Automate the release script
     governance: null
   - id: mental/computer-science/systems
     name: Systems
@@ -228,6 +381,9 @@ nodes:
     examples:
       - Study computer systems
       - Practice systems engineering
+      - Read about operating systems
+      - Study computer architecture
+      - Take a systems course
     governance: null
   - id: mental/computer-science/systems/concurrency
     name: Concurrency
@@ -237,6 +393,10 @@ nodes:
     outcome: I intend to study or practice concurrency and synchronization.
     examples:
       - Study concurrency and locking primitives
+      - Learn about mutexes and semaphores
+      - Study async and await
+      - Study race conditions
+      - Learn about threads
     governance: null
   - id: mental/computer-science/systems/linux
     name: Linux
@@ -247,6 +407,9 @@ nodes:
     examples:
       - Practice Linux administration
       - Explore Linux process scheduling
+      - Learn Linux commands
+      - Study the Linux filesystem
+      - Practice the Linux terminal
     governance: null
   - id: mental/computer-science/systems/linux/shell-scripting
     name: Shell Scripting
@@ -256,6 +419,10 @@ nodes:
     outcome: I intend to practice Linux shell scripting.
     examples:
       - Write a Bash automation script
+      - Learn Bash scripting
+      - Practice shell scripting
+      - Study POSIX shell syntax
+      - Learn awk and sed
     governance: null
   - id: mental/computer-science/systems/networking
     name: Networking
@@ -266,6 +433,9 @@ nodes:
     examples:
       - Study TCP/IP networking
       - Debug DNS and HTTP routing
+      - Learn how DNS works
+      - Study the OSI model
+      - Learn about HTTP
     governance: null
   - id: mental/computer-science/systems/storage
     name: Storage
@@ -275,6 +445,10 @@ nodes:
     outcome: I intend to study or practice storage engines and durability.
     examples:
       - Study B-tree and LSM storage engines
+      - Study write-ahead logging
+      - Learn how filesystems work
+      - Read about database storage engines
+      - Study RAID and durability
     governance: null
   - id: mental/languages
     name: Languages
@@ -285,6 +459,9 @@ nodes:
     examples:
       - Practice a language
       - Practice French and Spanish
+      - Learn a new language
+      - Study a foreign language
+      - Do a language exchange
     governance: null
   - id: mental/languages/french
     name: French
@@ -294,6 +471,10 @@ nodes:
     outcome: I intend to study or practice French.
     examples:
       - Practice French
+      - Study French grammar
+      - Learn French vocabulary
+      - Do a French lesson
+      - Read a book in French
     governance: null
   - id: mental/languages/japanese
     name: Japanese
@@ -304,6 +485,9 @@ nodes:
     examples:
       - Practice Japanese
       - Review hiragana and katakana
+      - Study Japanese
+      - Do a Japanese lesson
+      - Learn Japanese vocabulary
     governance: null
   - id: mental/languages/japanese/grammar
     name: Grammar
@@ -314,6 +498,9 @@ nodes:
     examples:
       - Study Japanese grammar
       - Practice Japanese particles
+      - Learn Japanese verb conjugations
+      - Study te-form
+      - Practice Japanese sentence structure
     governance: null
   - id: mental/languages/japanese/hiragana
     name: Hiragana
@@ -326,6 +513,7 @@ nodes:
       - Practice hiragana alphabet
       - Learn the hiragana alphabet
       - Practice ひらがな
+      - Write hiragana from memory
     governance: null
   - id: mental/languages/japanese/kanji
     name: Kanji
@@ -335,6 +523,10 @@ nodes:
     outcome: I intend to study or practice kanji.
     examples:
       - Practice kanji
+      - Learn ten new kanji
+      - Review kanji flashcards
+      - Study JLPT N5 kanji
+      - Write kanji stroke order
     governance: null
   - id: mental/languages/japanese/kanji/radicals
     name: Radicals
@@ -344,6 +536,10 @@ nodes:
     outcome: I intend to study kanji radicals.
     examples:
       - Study kanji radicals
+      - Learn kanji radicals
+      - Memorize the 214 radicals
+      - Review radical flashcards
+      - Break kanji into radicals
     governance: null
   - id: mental/languages/japanese/katakana
     name: Katakana
@@ -354,6 +550,9 @@ nodes:
     examples:
       - Practice katakana
       - Practice writing katakana
+      - Learn katakana
+      - Learn the katakana alphabet
+      - Read katakana loanwords
     governance: null
   - id: mental/languages/japanese/listening
     name: Listening
@@ -364,6 +563,9 @@ nodes:
     examples:
       - Practice Japanese listening comprehension
       - Listen to a Japanese dialogue
+      - Watch anime without subtitles
+      - Listen to a Japanese podcast
+      - Do a Japanese listening drill
     governance: null
   - id: mental/languages/spanish
     name: Spanish
@@ -373,6 +575,10 @@ nodes:
     outcome: I intend to study or practice Spanish.
     examples:
       - Practice Spanish
+      - Study Spanish grammar
+      - Learn Spanish vocabulary
+      - Do a Spanish lesson
+      - Have a conversation in Spanish
     governance: null
   - id: mental/learning
     name: Learning
@@ -382,6 +588,10 @@ nodes:
     outcome: I intend to read or learn something new.
     examples:
       - Read a book
+      - Read a chapter of a book
+      - Take an online course
+      - Watch a documentary
+      - Research a topic I am curious about
     governance: null
   - id: mental/music
     name: Music
@@ -391,6 +601,10 @@ nodes:
     outcome: I intend to study or practice music.
     examples:
       - Study music
+      - Practice an instrument
+      - Do ear training
+      - Learn a song
+      - Practice music for an hour
     governance: null
   - id: mental/music/guitar
     name: Guitar
@@ -400,6 +614,10 @@ nodes:
     outcome: I intend to practice guitar.
     examples:
       - Practice guitar
+      - Learn guitar chords
+      - Play guitar scales
+      - Learn a song on guitar
+      - Practice fingerpicking
     governance: null
   - id: mental/music/music-theory
     name: Music Theory
@@ -409,6 +627,10 @@ nodes:
     outcome: I intend to study music theory.
     examples:
       - Study music theory
+      - Learn chord progressions
+      - Study intervals
+      - Learn to read sheet music
+      - Study the circle of fifths
     governance: null
   - id: mental/music/piano
     name: Piano
@@ -419,6 +641,9 @@ nodes:
     examples:
       - Learn piano
       - Practice piano
+      - Practice piano scales
+      - Learn a piece on piano
+      - Practice piano sight-reading
     governance: null
   - id: mental/music/singing
     name: Singing
@@ -428,6 +653,10 @@ nodes:
     outcome: I intend to practice singing.
     examples:
       - Practice singing
+      - Do vocal warmups
+      - Take a singing lesson
+      - Practice pitch accuracy
+      - Sing a song
     governance: null
   - id: mental/music/violin
     name: Violin
@@ -437,16 +666,23 @@ nodes:
     outcome: I intend to practice violin.
     examples:
       - Practice violin
+      - Practice violin scales
+      - Work on violin bowing
+      - Play a violin etude
+      - Take a violin lesson
     governance: null
   - id: mental/writing
     name: Writing
     category: mental
     parent: null
-    description: Essays, poetry, journaling, and structured written expression.
+    description: Essays, blog posts, poetry, journaling, and structured written expression.
     outcome: I intend to write and develop my written craft.
     examples:
       - Write an essay
       - Write a poem
+      - Write a blog post
+      - Write in my journal
+      - Draft a short story
     governance: null
   - id: financial/bills
     name: Bills
@@ -457,6 +693,9 @@ nodes:
     examples:
       - Pay rent
       - Pay bills
+      - Pay the electric bill
+      - Pay my credit card
+      - Pay the phone bill
     governance: null
   - id: financial/budgeting
     name: Budgeting
@@ -466,6 +705,10 @@ nodes:
     outcome: I intend to review or adjust my budget.
     examples:
       - Review my budget
+      - Track my expenses
+      - Make a monthly budget
+      - Review my spending
+      - Categorize last month's transactions
     governance: null
   - id: financial/investing
     name: Investing
@@ -475,6 +718,10 @@ nodes:
     outcome: I intend to review or manage my investments.
     examples:
       - Review my investments
+      - Rebalance my portfolio
+      - Research an index fund
+      - Contribute to my IRA
+      - Review my brokerage account
     governance: null
   - id: financial/saving
     name: Saving
@@ -484,6 +731,10 @@ nodes:
     outcome: I intend to build or review my savings.
     examples:
       - Build an emergency fund
+      - Save money this month
+      - Set up automatic savings
+      - Move money to savings
+      - Save for a trip
     governance: null
   - id: financial/taxes
     name: Taxes
@@ -493,6 +744,62 @@ nodes:
     outcome: I intend to prepare or file taxes.
     examples:
       - File my taxes
+      - Pay estimated taxes
+      - Gather tax documents
+      - Organize receipts for taxes
+      - Review my tax deductions
+    governance: null
+  - id: financial/ventures
+    name: Ventures
+    category: financial
+    parent: null
+    description: 'Building a business or product that can earn income: product work, customers, launches, and operations.'
+    outcome: I intend to grow a venture or product that can earn income.
+    examples:
+      - Work on my startup
+      - Grow my business
+      - Work on my company
+      - Make progress on my venture
+      - Build my product business
+    governance: null
+  - id: financial/ventures/customers-and-growth
+    name: Customers and Growth
+    category: financial
+    parent: financial/ventures
+    description: Finding users, marketing, sales, launches, and customer conversations.
+    outcome: I intend to find or serve customers for my venture.
+    examples:
+      - Talk to a potential customer
+      - Write a launch post
+      - Set up a landing page
+      - Email beta users
+      - Run a marketing experiment
+    governance: null
+  - id: financial/ventures/operations
+    name: Operations
+    category: financial
+    parent: financial/ventures
+    description: Company admin, legal, licensing, pricing, fundraising, and sprint planning for a venture.
+    outcome: I intend to run the business side of my venture.
+    examples:
+      - Choose a license for the product
+      - Set up pricing
+      - Register the business
+      - Plan the next sprint
+      - Write an investor update
+    governance: null
+  - id: financial/ventures/product-development
+    name: Product Development
+    category: financial
+    parent: financial/ventures
+    description: Building and shipping the venture's own product, roadmap, and backlog.
+    outcome: I intend to build or ship my venture's product.
+    examples:
+      - Ship a feature for my product
+      - Fix a bug users reported
+      - Build the MVP
+      - Plan the product roadmap
+      - Work through the product backlog
     governance: null
   - id: social/communication
     name: Communication
@@ -502,6 +809,10 @@ nodes:
     outcome: I intend to improve my spoken or interpersonal communication.
     examples:
       - Practice public speaking
+      - Practice active listening
+      - Give a presentation
+      - Have a difficult conversation
+      - Join a Toastmasters meeting
     governance: null
   - id: social/community
     name: Community
@@ -511,6 +822,10 @@ nodes:
     outcome: I intend to participate in or contribute to my community.
     examples:
       - Volunteer in my community
+      - Volunteer at a food bank
+      - Attend a community meeting
+      - Help a neighbor
+      - Join a local club
     governance: null
   - id: social/networking
     name: Networking
@@ -520,6 +835,10 @@ nodes:
     outcome: I intend to build professional or peer connections.
     examples:
       - Attend a networking event
+      - Message someone on LinkedIn
+      - Go to a meetup
+      - Get coffee with a colleague
+      - Reach out to a mentor
     governance: null
   - id: social/relationships
     name: Relationships
@@ -531,4 +850,6 @@ nodes:
       - Catch up with a friend
       - Call mom
       - Call dad
+      - Have dinner with family
+      - Plan a date night
     governance: null
