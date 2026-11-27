@@ -1,0 +1,534 @@
+version: 1
+name: omni-soul-tree
+roots:
+  - physical
+  - mental
+  - financial
+  - social
+nodes:
+  - id: physical/endurance
+    name: Endurance
+    category: physical
+    parent: null
+    description: Cardiovascular and aerobic conditioning activities.
+    outcome: I intend to build cardiovascular stamina and aerobic endurance.
+    examples:
+      - Go for a run
+      - Go swimming
+      - Go cycling
+    governance: null
+  - id: physical/health
+    name: Health
+    category: physical
+    parent: null
+    description: Preventive medical care, checkups, recovery, and physical health maintenance.
+    outcome: I intend to maintain or check on my physical health.
+    examples:
+      - Schedule a checkup
+    governance: null
+  - id: physical/movement
+    name: Movement
+    category: physical
+    parent: null
+    description: General daily movement, gym sessions, and active physical routines.
+    outcome: I intend to move my body through physical activity.
+    examples:
+      - Go to the gym
+      - Going to the gym
+    governance: null
+  - id: physical/movement/hiking
+    name: Hiking
+    category: physical
+    parent: physical/movement
+    description: Trail walking and outdoor elevation hikes.
+    outcome: I intend to go hiking outdoors.
+    examples:
+      - Go hiking
+    governance: null
+  - id: physical/movement/pilates
+    name: Pilates
+    category: physical
+    parent: physical/movement
+    description: Core stability, posture, and controlled Pilates conditioning.
+    outcome: I intend to practice Pilates.
+    examples:
+      - Do Pilates
+    governance: null
+  - id: physical/movement/stretching
+    name: Stretching
+    category: physical
+    parent: physical/movement
+    description: Flexibility routines and muscle lengthening stretches.
+    outcome: I intend to stretch and improve flexibility.
+    examples:
+      - Do stretches
+    governance: null
+  - id: physical/movement/walking
+    name: Walking
+    category: physical
+    parent: physical/movement
+    description: Low-impact walking for daily steps and recovery.
+    outcome: I intend to go for a walk.
+    examples:
+      - Go for a walk
+    governance: null
+  - id: physical/movement/yoga
+    name: Yoga
+    category: physical
+    parent: physical/movement
+    description: Asana, breathwork, and mindful yoga practice.
+    outcome: I intend to practice yoga.
+    examples:
+      - Practice yoga
+    governance: null
+  - id: physical/nutrition
+    name: Nutrition
+    category: physical
+    parent: null
+    description: Meal planning, balanced eating, hydration, and dietary habits.
+    outcome: I intend to plan or improve my nutrition and meals.
+    examples:
+      - Plan healthy meals
+    governance: null
+  - id: physical/strength-training
+    name: Strength Training
+    category: physical
+    parent: null
+    description: Resistance exercises that build muscular strength, power, and joint resilience.
+    outcome: I intend to perform strength or resistance training.
+    examples:
+      - Lift weights
+      - Do strength training
+    governance: null
+  - id: physical/strength-training/bench-press
+    name: Bench Press
+    category: physical
+    parent: physical/strength-training
+    description: Upper-body pressing strength focused on the bench press.
+    outcome: I intend to practice or train the bench press.
+    examples:
+      - Practice bench press
+    governance: null
+  - id: physical/strength-training/deadlifts
+    name: Deadlifts
+    category: physical
+    parent: physical/strength-training
+    description: Posterior-chain hip-hinge strength focused on deadlift variations.
+    outcome: I intend to perform deadlifts.
+    examples:
+      - Do deadlifts
+    governance: null
+  - id: physical/strength-training/mobility
+    name: Mobility
+    category: physical
+    parent: physical/strength-training
+    description: Active joint range-of-motion and stability drills supporting strength work.
+    outcome: I intend to train active joint mobility for strength and longevity.
+    examples:
+      - Do joint mobility drills
+      - Practice strength mobility warmups
+    governance: null
+  - id: physical/strength-training/mobility/hip-mobility
+    name: Hip Mobility
+    category: physical
+    parent: physical/strength-training/mobility
+    description: Controlled hip rotation, flexion, and squat-depth mobility drills.
+    outcome: I intend to improve hip joint mobility and stability.
+    examples:
+      - Practice hip mobility drills
+    governance: null
+  - id: physical/strength-training/mobility/shoulder-mobility
+    name: Shoulder Mobility
+    category: physical
+    parent: physical/strength-training/mobility
+    description: Scapular control and overhead shoulder range-of-motion drills.
+    outcome: I intend to improve shoulder mobility and overhead stability.
+    examples:
+      - Practice shoulder mobility work
+    governance: null
+  - id: physical/strength-training/push-ups
+    name: Push-ups
+    category: physical
+    parent: physical/strength-training
+    description: Bodyweight horizontal pushing exercises and push-up progressions.
+    outcome: I intend to perform push-ups.
+    examples:
+      - Do push-ups
+    governance: null
+  - id: physical/strength-training/squats
+    name: Squats
+    category: physical
+    parent: physical/strength-training
+    description: Lower-body squat variations for leg and core strength.
+    outcome: I intend to perform squats.
+    examples:
+      - Do squats
+      - Do three sets of squats at the gym
+    governance: null
+  - id: mental/computer-science
+    name: Computer Science
+    category: mental
+    parent: null
+    description: Software engineering, programming languages, algorithms, and computing fundamentals.
+    outcome: I intend to study or practice computer science and programming.
+    examples:
+      - Practice Python algorithms
+    governance: null
+  - id: mental/computer-science/algorithms
+    name: Algorithms
+    category: mental
+    parent: mental/computer-science
+    description: Data structures, algorithmic problem solving, and complexity analysis.
+    outcome: I intend to study or practice algorithms and data structures.
+    examples:
+      - Study algorithms
+    governance: null
+  - id: mental/computer-science/databases
+    name: Databases
+    category: mental
+    parent: mental/computer-science
+    description: Relational modeling, SQL querying, indexing, and database internals.
+    outcome: I intend to study or practice databases and data modeling.
+    examples:
+      - Study databases
+    governance: null
+  - id: mental/computer-science/javascript
+    name: JavaScript
+    category: mental
+    parent: mental/computer-science
+    description: Writing, reading, and mastering JavaScript and web runtime fundamentals.
+    outcome: I intend to practice JavaScript programming.
+    examples:
+      - Practice JavaScript
+    governance: null
+  - id: mental/computer-science/machine-learning
+    name: Machine Learning
+    category: mental
+    parent: mental/computer-science
+    description: Statistical learning, neural networks, evaluation, and ML engineering.
+    outcome: I intend to study or practice machine learning.
+    examples:
+      - Study machine learning
+    governance: null
+  - id: mental/computer-science/python
+    name: Python
+    category: mental
+    parent: mental/computer-science
+    description: Python syntax, idioms, tooling, and software development practice.
+    outcome: I intend to practice Python programming.
+    examples:
+      - Practice Python
+    governance: null
+  - id: mental/computer-science/systems
+    name: Systems
+    category: mental
+    parent: mental/computer-science
+    description: Operating systems, infrastructure, networking, concurrency, and low-level engineering.
+    outcome: I intend to study or practice computer systems engineering.
+    examples:
+      - Study computer systems
+      - Practice systems engineering
+    governance: null
+  - id: mental/computer-science/systems/concurrency
+    name: Concurrency
+    category: mental
+    parent: mental/computer-science/systems
+    description: Threads, locks, async runtimes, and safe concurrent systems design.
+    outcome: I intend to study or practice concurrency and synchronization.
+    examples:
+      - Study concurrency and locking primitives
+    governance: null
+  - id: mental/computer-science/systems/linux
+    name: Linux
+    category: mental
+    parent: mental/computer-science/systems
+    description: Linux internals, administration, processes, filesystems, and command-line tooling.
+    outcome: I intend to study or practice Linux systems skills.
+    examples:
+      - Practice Linux administration
+      - Explore Linux process scheduling
+    governance: null
+  - id: mental/computer-science/systems/linux/shell-scripting
+    name: Shell Scripting
+    category: mental
+    parent: mental/computer-science/systems/linux
+    description: Writing reliable POSIX and Bash shell scripts for automation.
+    outcome: I intend to practice Linux shell scripting.
+    examples:
+      - Write a Bash automation script
+    governance: null
+  - id: mental/computer-science/systems/networking
+    name: Networking
+    category: mental
+    parent: mental/computer-science/systems
+    description: TCP/IP, DNS, HTTP, sockets, routing, and network diagnostics.
+    outcome: I intend to study or practice computer networking.
+    examples:
+      - Study TCP/IP networking
+      - Debug DNS and HTTP routing
+    governance: null
+  - id: mental/computer-science/systems/storage
+    name: Storage
+    category: mental
+    parent: mental/computer-science/systems
+    description: Filesystems, write-ahead logs, B-trees, LSM trees, and durable storage engines.
+    outcome: I intend to study or practice storage engines and durability.
+    examples:
+      - Study B-tree and LSM storage engines
+    governance: null
+  - id: mental/languages
+    name: Languages
+    category: mental
+    parent: null
+    description: Practicing and acquiring human languages across reading, writing, speaking, and listening.
+    outcome: I intend to practice or learn a language.
+    examples:
+      - Practice a language
+      - Practice French and Spanish
+    governance: null
+  - id: mental/languages/french
+    name: French
+    category: mental
+    parent: mental/languages
+    description: French vocabulary, grammar, reading, and spoken fluency.
+    outcome: I intend to study or practice French.
+    examples:
+      - Practice French
+    governance: null
+  - id: mental/languages/japanese
+    name: Japanese
+    category: mental
+    parent: mental/languages
+    description: Japanese scripts, grammar, vocabulary, reading, and listening comprehension.
+    outcome: I intend to study or practice Japanese.
+    examples:
+      - Practice Japanese
+      - Review hiragana and katakana
+    governance: null
+  - id: mental/languages/japanese/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese sentence structure, particles, verb conjugations, and grammar patterns.
+    outcome: I intend to study or practice Japanese grammar.
+    examples:
+      - Study Japanese grammar
+      - Practice Japanese particles
+    governance: null
+  - id: mental/languages/japanese/hiragana
+    name: Hiragana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, and recognizing the Japanese hiragana syllabary.
+    outcome: I intend to learn or practice hiragana.
+    examples:
+      - Practice hiragana
+      - Practice hiragana alphabet
+      - Learn the hiragana alphabet
+      - Practice ひらがな
+    governance: null
+  - id: mental/languages/japanese/kanji
+    name: Kanji
+    category: mental
+    parent: mental/languages/japanese
+    description: Recognizing, reading, and writing Japanese kanji characters and compounds.
+    outcome: I intend to study or practice kanji.
+    examples:
+      - Practice kanji
+    governance: null
+  - id: mental/languages/japanese/kanji/radicals
+    name: Radicals
+    category: mental
+    parent: mental/languages/japanese/kanji
+    description: Learning core kanji radicals and semantic components for character recall.
+    outcome: I intend to study kanji radicals.
+    examples:
+      - Study kanji radicals
+    governance: null
+  - id: mental/languages/japanese/katakana
+    name: Katakana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, and recognizing the Japanese katakana syllabary.
+    outcome: I intend to learn or practice katakana.
+    examples:
+      - Practice katakana
+      - Practice writing katakana
+    governance: null
+  - id: mental/languages/japanese/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/japanese
+    description: Spoken Japanese comprehension through dialogues, audio drills, and native speech.
+    outcome: I intend to practice Japanese listening comprehension.
+    examples:
+      - Practice Japanese listening comprehension
+      - Listen to a Japanese dialogue
+    governance: null
+  - id: mental/languages/spanish
+    name: Spanish
+    category: mental
+    parent: mental/languages
+    description: Spanish vocabulary, grammar, reading, and conversational practice.
+    outcome: I intend to study or practice Spanish.
+    examples:
+      - Practice Spanish
+    governance: null
+  - id: mental/learning
+    name: Learning
+    category: mental
+    parent: null
+    description: General reading, self-directed study, and intellectual curiosity.
+    outcome: I intend to read or learn something new.
+    examples:
+      - Read a book
+    governance: null
+  - id: mental/music
+    name: Music
+    category: mental
+    parent: null
+    description: Musical study, ear training, performance, and instrument practice.
+    outcome: I intend to study or practice music.
+    examples:
+      - Study music
+    governance: null
+  - id: mental/music/guitar
+    name: Guitar
+    category: mental
+    parent: mental/music
+    description: Guitar technique, chords, scales, and repertoire practice.
+    outcome: I intend to practice guitar.
+    examples:
+      - Practice guitar
+    governance: null
+  - id: mental/music/music-theory
+    name: Music Theory
+    category: mental
+    parent: mental/music
+    description: Harmony, intervals, rhythm, notation, and musical analysis.
+    outcome: I intend to study music theory.
+    examples:
+      - Study music theory
+    governance: null
+  - id: mental/music/piano
+    name: Piano
+    category: mental
+    parent: mental/music
+    description: Piano technique, sight-reading, scales, and piece practice.
+    outcome: I intend to learn or practice piano.
+    examples:
+      - Learn piano
+      - Practice piano
+    governance: null
+  - id: mental/music/singing
+    name: Singing
+    category: mental
+    parent: mental/music
+    description: Vocal warmups, pitch accuracy, breath support, and singing practice.
+    outcome: I intend to practice singing.
+    examples:
+      - Practice singing
+    governance: null
+  - id: mental/music/violin
+    name: Violin
+    category: mental
+    parent: mental/music
+    description: Violin bowing, intonation, etudes, and repertoire practice.
+    outcome: I intend to practice violin.
+    examples:
+      - Practice violin
+    governance: null
+  - id: mental/writing
+    name: Writing
+    category: mental
+    parent: null
+    description: Essays, poetry, journaling, and structured written expression.
+    outcome: I intend to write and develop my written craft.
+    examples:
+      - Write an essay
+      - Write a poem
+    governance: null
+  - id: financial/bills
+    name: Bills
+    category: financial
+    parent: null
+    description: Paying recurring obligations such as rent, utilities, and invoices on time.
+    outcome: I intend to pay or settle bills and financial obligations.
+    examples:
+      - Pay rent
+      - Pay bills
+    governance: null
+  - id: financial/budgeting
+    name: Budgeting
+    category: financial
+    parent: null
+    description: Tracking expenses, reviewing cash flow, and allocating spending limits.
+    outcome: I intend to review or adjust my budget.
+    examples:
+      - Review my budget
+    governance: null
+  - id: financial/investing
+    name: Investing
+    category: financial
+    parent: null
+    description: Portfolio allocation, long-term investing research, and account rebalancing.
+    outcome: I intend to review or manage my investments.
+    examples:
+      - Review my investments
+    governance: null
+  - id: financial/saving
+    name: Saving
+    category: financial
+    parent: null
+    description: Building cash reserves, emergency funds, and targeted savings goals.
+    outcome: I intend to build or review my savings.
+    examples:
+      - Build an emergency fund
+    governance: null
+  - id: financial/taxes
+    name: Taxes
+    category: financial
+    parent: null
+    description: Tax preparation, record keeping, estimated payments, and filing returns.
+    outcome: I intend to prepare or file taxes.
+    examples:
+      - File my taxes
+    governance: null
+  - id: social/communication
+    name: Communication
+    category: social
+    parent: null
+    description: Public speaking, active listening, and clear interpersonal communication.
+    outcome: I intend to improve my spoken or interpersonal communication.
+    examples:
+      - Practice public speaking
+    governance: null
+  - id: social/community
+    name: Community
+    category: social
+    parent: null
+    description: Volunteering, civic participation, and contributing to shared communities.
+    outcome: I intend to participate in or contribute to my community.
+    examples:
+      - Volunteer in my community
+    governance: null
+  - id: social/networking
+    name: Networking
+    category: social
+    parent: null
+    description: Meeting peers, attending professional events, and growing one's network.
+    outcome: I intend to build professional or peer connections.
+    examples:
+      - Attend a networking event
+    governance: null
+  - id: social/relationships
+    name: Relationships
+    category: social
+    parent: null
+    description: Staying connected with friends, family, and close personal relationships.
+    outcome: I intend to invest time in personal relationships.
+    examples:
+      - Catch up with a friend
+      - Call mom
+      - Call dad
+    governance: null
