@@ -192,8 +192,11 @@ def test_migration_upgrades_existing_001_db_and_is_idempotent_with_empty_search_
                 existing_id = cur.fetchone()[0]
         con.close()
 
-        # Applying migrate() upgrades existing 001 DB cleanly.
-        assert Board(dsn, actor="test").migrate() == ["002_dependencies.sql"]
+        # Applying migrate() upgrades existing 001 DB cleanly (including any later migrations).
+        applied = Board(dsn, actor="test").migrate()
+        expected = sorted(p.name for p in board_mod.MIGRATIONS.glob("*.sql") if p.name != "001_board.sql")
+        assert applied == expected
+        assert "002_dependencies.sql" in applied
         assert Board(dsn, actor="test").migrate() == []
 
         # Re-running 002 raw SQL under empty search_path must be completely idempotent,
