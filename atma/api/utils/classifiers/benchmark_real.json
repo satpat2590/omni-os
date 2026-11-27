@@ -1,0 +1,1224 @@
+{
+  "version": 1,
+  "name": "atma-real-phrasing",
+  "review_status": "draft: labels proposed by a teacher model; confirm or fix before treating as gold",
+  "notes": "Terse, lowercase task phrasing like real Atma capture. Titles avoid the Soul Tree's own examples, so the exact-match fast path does not inflate scores. Dev tasks carry a venture tag only when the text signals a product or business.",
+  "cases": [
+    {
+      "id": "real-hiragana",
+      "title": "Learn the hiragana alphabet",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Hiragana"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "real-curry",
+      "title": "cook massaman curry",
+      "description": "be able to create a massaman curry using a recipe from the internet",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "real-blog",
+      "title": "write blog on uncertainty",
+      "description": "write my blog on how uncertainty stems from our innate belief systems",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-run-intervals",
+      "title": "interval runs on the track",
+      "description": "8x400m repeats",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-bike-commute",
+      "title": "bike to the office and back",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-swim-laps",
+      "title": "swim laps at the pool",
+      "description": "30 min freestyle",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-half-marathon",
+      "title": "half marathon training long run",
+      "description": "12 miles easy pace",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-physical",
+      "title": "annual physical",
+      "description": "book it with the new doctor",
+      "expected_category": "physical",
+      "expected_path": [
+        "Health"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-eye-exam",
+      "title": "get my eyes checked",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Health"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-sleep",
+      "title": "be in bed by 11",
+      "description": "fix my sleep schedule",
+      "expected_category": "physical",
+      "expected_path": [
+        "Health"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-hike-bear",
+      "title": "state park hike saturday",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Hiking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-pilates-core",
+      "title": "core pilates class",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Pilates"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-stretch-desk",
+      "title": "stretch after sitting all day",
+      "description": "neck, back and hips",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Stretching"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-steps",
+      "title": "hit my step goal",
+      "description": "walk at lunch",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-walk-dog",
+      "title": "long walk in the park",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-yoga-hot",
+      "title": "hot yoga at 7am",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Yoga"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-mealprep",
+      "title": "prep lunches for the week",
+      "description": "chicken, rice and greens",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-water",
+      "title": "drink more water today",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-groceries-healthy",
+      "title": "buy healthy groceries",
+      "description": "vegetables and protein for the week",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-gym-push",
+      "title": "push day at the gym",
+      "description": "chest, shoulders, triceps",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-bench-5x5",
+      "title": "bench 5x5",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Bench Press"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-deadlift-pr",
+      "title": "try for a deadlift pr",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Deadlifts"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-squat-depth",
+      "title": "squats below parallel",
+      "description": "work on depth with lighter weight",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Squats"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-pushup-100",
+      "title": "100 pushups before dinner",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Push-ups"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-hip-openers",
+      "title": "hip mobility routine before leg day",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Mobility",
+        "Hip Mobility"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "p-shoulder-prehab",
+      "title": "shoulder prehab with bands",
+      "description": "my overhead press is pinching",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Mobility",
+        "Shoulder Mobility"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-leetcode",
+      "title": "do two leetcode mediums",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Algorithms"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-dp",
+      "title": "learn dynamic programming",
+      "description": "knapsack and LIS",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Algorithms"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-sql-joins",
+      "title": "practice sql joins",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Databases"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-postgres-indexes",
+      "title": "read about postgres indexes",
+      "description": "btree vs gin",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Databases"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-js-promises",
+      "title": "understand javascript promises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "JavaScript"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-ml-course",
+      "title": "watch the next lecture of the ml course",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Machine Learning"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-transformers-paper",
+      "title": "read the attention is all you need paper",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Machine Learning"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-python-generators",
+      "title": "learn python generators",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Python"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-os-chapter",
+      "title": "read the next ostep chapter",
+      "description": "operating systems three easy pieces",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-locks",
+      "title": "study how mutexes work",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Concurrency"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-linux-perms",
+      "title": "learn linux file permissions",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Linux"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-bash",
+      "title": "learn bash loops and conditionals",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Linux",
+        "Shell Scripting"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-tcp",
+      "title": "learn how tcp handshakes work",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Networking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-lsm",
+      "title": "read about lsm trees",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Storage"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-french-duo",
+      "title": "french duolingo lesson",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "French"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-spanish-convo",
+      "title": "spanish conversation practice",
+      "description": "30 min with my tutor",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Spanish"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-jp-particles",
+      "title": "wa vs ga particles",
+      "description": "japanese",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Grammar"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-katakana-words",
+      "title": "read katakana menu words",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Katakana"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-kanji-n4",
+      "title": "learn n4 kanji",
+      "description": "20 new characters",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-radicals",
+      "title": "memorize kanji radicals for water and fire",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji",
+        "Radicals"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-jp-podcast",
+      "title": "japanese podcast episode",
+      "description": "listen without the transcript",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Listening"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-read-book",
+      "title": "finish reading sapiens",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-course",
+      "title": "do the next module of my online course",
+      "description": "history of philosophy",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-guitar-barre",
+      "title": "practice barre chords",
+      "description": "guitar",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Guitar"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-theory-modes",
+      "title": "learn the musical modes",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Music Theory"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-piano-chopin",
+      "title": "chopin nocturne practice",
+      "description": "piano, first page",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Piano"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-vocal",
+      "title": "vocal exercises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Singing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-violin",
+      "title": "violin practice",
+      "description": "scales and the bach partita",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Violin"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-journal",
+      "title": "journal for 10 minutes",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-essay",
+      "title": "draft my essay on free will",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "m-newsletter",
+      "title": "write this week's newsletter post",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-refactor-tests",
+      "title": "Refactor async Python service tests",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-fix-migration",
+      "title": "fix the board migration privilege error",
+      "description": "migrate fails when the role can't create tables",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-flaky-ci",
+      "title": "fix flaky ci job",
+      "description": "the merge lane test fails on linux runners",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-git-hooks",
+      "title": "add a commit-msg hook that checks trailers",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-launchd",
+      "title": "set up the nightly job as a launch agent",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-dag",
+      "title": "build the card dependency dag",
+      "description": "cards can depend on other cards; schedule by unblock priority",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Architecture"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-schema",
+      "title": "design the schema for routines",
+      "description": "routines, check-ins and credit",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Architecture"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-review-pr",
+      "title": "review the dispatch pr",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-classifier-eval",
+      "title": "build an eval harness for the task classifier",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Data and ML Systems"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-finetune",
+      "title": "fine-tune a small model on my labeled tasks",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Data and ML Systems"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-cli",
+      "title": "add an interactive menu to the cli",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "se-side-project",
+      "title": "work on my side project",
+      "description": "the little rust game",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-ship-feature",
+      "title": "ship the onboarding flow for my app",
+      "description": "new users can't figure out the first screen",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Ventures",
+            "Product Development"
+          ]
+        }
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-fix-user-bug",
+      "title": "fix the crash users reported in my app",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Debugging and Testing"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Ventures",
+            "Product Development"
+          ]
+        }
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-mvp",
+      "title": "build the mvp for my startup",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Ventures",
+            "Product Development"
+          ]
+        }
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-deploy-product",
+      "title": "deploy the new version of my product",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "DevOps and Tooling"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Ventures",
+            "Product Development"
+          ]
+        }
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-product-arch",
+      "title": "design the backend architecture for my saas",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Architecture"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Architecture"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Ventures",
+            "Product Development"
+          ]
+        }
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-rent",
+      "title": "pay december rent",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Bills"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-utilities",
+      "title": "pay the electric and internet bills",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Bills"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-budget",
+      "title": "go through my spending for november",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-ynab",
+      "title": "update my budget spreadsheet",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-roth",
+      "title": "max out roth ira",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-etf",
+      "title": "research total market etfs",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-emergency",
+      "title": "put 200 into the emergency fund",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Saving"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-1099",
+      "title": "collect my 1099s",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Taxes"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "f-quarterly",
+      "title": "pay q4 estimated taxes",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Taxes"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-customer-call",
+      "title": "customer discovery call",
+      "description": "talk to two potential users about the product",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Customers and Growth"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-launch-post",
+      "title": "write the product hunt launch post",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Customers and Growth"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-landing",
+      "title": "put up a waitlist page for the startup",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Customers and Growth"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-license",
+      "title": "pick an open source license for the product",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Operations"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-llc",
+      "title": "form an llc for the company",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Operations"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-pricing",
+      "title": "figure out pricing tiers",
+      "description": "for the startup's paid plan",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Operations"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-roadmap",
+      "title": "plan the product roadmap for q1",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures",
+        "Product Development"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "v-startup",
+      "title": "work on the startup tonight",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Ventures"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-call-sister",
+      "title": "call my sister",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Relationships"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-dinner-friends",
+      "title": "dinner with college friends",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Relationships"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-birthday",
+      "title": "plan mom's birthday dinner",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Relationships"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-meetup",
+      "title": "go to the python meetup",
+      "description": "meet people in the industry",
+      "expected_category": "social",
+      "expected_path": [
+        "Networking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-coffee-chat",
+      "title": "coffee chat with a founder",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Networking"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-volunteer",
+      "title": "volunteer at the soup kitchen",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-park-cleanup",
+      "title": "join the park cleanup",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-talk",
+      "title": "rehearse my talk",
+      "description": "10 minute lightning talk",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "s-hard-convo",
+      "title": "talk to my roommate about the noise",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "x-vague-stuff",
+      "title": "stuff",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-vague-todo",
+      "title": "do the thing",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-negated",
+      "title": "don't go to the gym today",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-observer",
+      "title": "watch my friend's band play",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-observer-sport",
+      "title": "watch the basketball game on tv",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-errand",
+      "title": "pick up the package",
+      "description": "",
+      "expect_abstain": true
+    },
+    {
+      "id": "x-vague-later",
+      "title": "remember to do it later",
+      "description": "",
+      "expect_abstain": true
+    }
+  ]
+}
