@@ -1,0 +1,595 @@
+"""Core data models, Soul Tree loader, classifier protocol, and plugin registry."""
+
+from __future__ import annotations
+
+import importlib
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Iterable, Protocol, Sequence, runtime_checkable
+
+from utils.taxonomy import CATALOG, activity_key
+
+try:
+    import yaml as _yaml
+except ImportError:  # pragma: no cover - fallback exercised when PyYAML is absent
+    _yaml = None
+
+
+DEFAULT_TREE_PATH = Path(__file__).resolve().parents[3] / "soul_tree" / "omni_soul_tree.yaml"
+
+DEFAULT_ROOT_DESCRIPTIONS: dict[str, tuple[str, str]] = {
+    "physical": (
+        "Physical health, exercise, strength, endurance, movement, nutrition, and medical care.",
+        "I intend to improve or maintain my physical body and health.",
+    ),
+    "mental": (
+        "Cognitive growth, technical skills, languages, music, writing, reading, and learning.",
+        "I intend to learn, practice a skill, or develop my mind.",
+    ),
+    "financial": (
+        "Personal finance, budgeting, paying bills, saving, investing, and managing taxes.",
+        "I intend to manage or improve my financial well-being.",
+    ),
+    "social": (
+        "Relationships, community service, professional networking, and communication skills.",
+        "I intend to connect with people, contribute to community, or improve communication.",
+    ),
+}
+
+CATALOG_OUTCOMES: dict[str, str] = {
+    "Strength Training": "I intend to build muscular strength through resistance exercise.",
+    "Deadlifts": "I intend to perform deadlift strength training.",
+    "Squats": "I intend to perform squat strength training.",
+    "Bench Press": "I intend to perform bench press strength training.",
+    "Push-ups": "I intend to perform push-up bodyweight strength exercises.",
+    "Endurance": "I intend to do aerobic or cardiovascular endurance exercise.",
+    "Movement": "I intend to exercise or move my body.",
+    "Walking": "I plan to go for a walk.",
+    "Hiking": "I plan to hike a trail.",
+    "Yoga": "I intend to practice yoga.",
+    "Pilates": "I intend to practice Pilates.",
+    "Stretching": "I intend to do stretching exercises.",
+    "Nutrition": "I intend to improve the way I eat or plan meals.",
+    "Health": "I intend to take care of my medical or general health.",
+    "Computer Science": "I intend to study or practice software engineering and computer science.",
+    "Algorithms": "I intend to study or solve computer science algorithms and data structures.",
+    "Python": "I intend to write, study, or practice Python programming.",
+    "JavaScript": "I intend to write, study, or practice JavaScript programming.",
+    "Databases": "I intend to study or work with databases and SQL.",
+    "Machine Learning": "I intend to study or practice machine learning and AI.",
+    "Music": "I intend to study or practice music.",
+    "Piano": "I intend to learn or practice playing the piano.",
+    "Guitar": "I intend to learn or practice playing the guitar.",
+    "Violin": "I intend to learn or practice playing the violin.",
+    "Singing": "I intend to practice singing and vocal technique.",
+    "Music Theory": "I intend to study music theory, harmony, scales, or notation.",
+    "Languages": "I intend to practice or learn a human language.",
+    "French": "I intend to study or practice the French language.",
+    "Spanish": "I intend to study or practice the Spanish language.",
+    "Japanese": "I intend to study or practice the Japanese language.",
+    "Hiragana": "I want to learn or practice the Japanese hiragana syllabary.",
+    "Katakana": "I want to learn or practice the Japanese katakana syllabary.",
+    "Kanji": "I want to learn or practice Japanese kanji characters.",
+    "Writing": "I intend to create or edit a piece of writing.",
+    "Learning": "I intend to learn something by studying or reading.",
+    "Budgeting": "I intend to plan or track my spending and budget.",
+    "Bills": "I intend to handle a payment, rent, or billing issue.",
+    "Investing": "I intend to manage or research my investments.",
+    "Saving": "I intend to save money or build financial reserves.",
+    "Taxes": "I intend to prepare or file my taxes.",
+    "Relationships": "I intend to spend time with or reconnect with someone close to me.",
+    "Community": "I intend to contribute to or volunteer in my community.",
+    "Networking": "I intend to develop professional connections.",
+    "Communication": "I intend to improve how I communicate or speak publicly.",
+}
+
+
+def slugify(value: str) -> str:
+    """Convert a node display name to a canonical lowercase slug segment."""
+    slug = re.sub(r"[^a-z0-9]+", "-", value.strip().lower()).strip("-")
+    return slug or "node"
+
+
+def _parse_yaml_scalar(raw: str) -> Any:
+    text = raw.strip()
+    if not text or text in ("null", "Null", "NULL", "~"):
+        return None
+    if text in ("true", "True", "TRUE"):
+        return True
+    if text in ("false", "False", "FALSE"):
+        return False
+    if (text.startswith('"') and text.endswith('"')) or (text.startswith("'") and text.endswith("'")):
+        if text[0] == "'":
+            return text[1:-1].replace("''", "'")
+        return bytes(text[1:-1], "utf-8").decode("unicode_escape")
+    if text.startswith("[") and text.endswith("]"):
+        inner = text[1:-1].strip()
+        if not inner:
+            return []
+        return [_parse_yaml_scalar(part) for part in inner.split(",")]
+    if text == "{}":
+        return {}
+    if re.fullmatch(r"-?\d+", text):
+        return int(text)
+    if re.fullmatch(r"-?\d+\.\d+", text):
+        return float(text)
+    return text
+
+
+def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
+    """Minimal stdlib YAML parser for canonical Soul Tree YAML files when PyYAML is unavailable."""
+    data: dict[str, Any] = {}
+    nodes: list[dict[str, Any]] = []
+    in_nodes = False
+    in_roots_list = False
+    current_node: dict[str, Any] | None = None
+    current_list_key: str | None = None
+
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if indent == 0:
+            in_nodes = False
+            in_roots_list = False
+            current_node = None
+            current_list_key = None
+            if ":" not in stripped:
+                continue
+            key, rest = stripped.split(":", 1)
+            key = key.strip()
+            rest = rest.strip()
+            if key == "nodes":
+                in_nodes = True
+                data["nodes"] = nodes
+                if rest == "[]":
+                    in_nodes = False
+            elif key == "roots":
+                if rest:
+                    data["roots"] = _parse_yaml_scalar(rest)
+                else:
+                    data["roots"] = []
+                    in_roots_list = True
+            else:
+                data[key] = _parse_yaml_scalar(rest)
+            continue
+
+        if in_roots_list and stripped.startswith("- "):
+            data.setdefault("roots", []).append(_parse_yaml_scalar(stripped[2:]))
+            continue
+
+        if in_nodes:
+            if stripped.startswith("- ") and indent <= 2:
+                current_node = {}
+                nodes.append(current_node)
+                current_list_key = None
+                entry = stripped[2:].strip()
+                if ":" in entry:
+                    k, v = entry.split(":", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if v == "":
+                        current_node[k] = []
+                        current_list_key = k
+                    else:
+                        current_node[k] = _parse_yaml_scalar(v)
+                continue
+
+            if current_node is not None:
+                if stripped.startswith("- ") and current_list_key is not None:
+                    val = current_node.get(current_list_key)
+                    if not isinstance(val, list):
+                        val = []
+                        current_node[current_list_key] = val
+                    val.append(_parse_yaml_scalar(stripped[2:]))
+                    continue
+                if ":" in stripped:
+                    k, v = stripped.split(":", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if v == "":
+                        current_node[k] = []
+                        current_list_key = k
+                    else:
+                        current_node[k] = _parse_yaml_scalar(v)
+                        current_list_key = None
+    return data
+
+
+def load_yaml_document(path: str | Path) -> dict[str, Any]:
+    """Load a YAML mapping from disk using PyYAML when installed, else stdlib fallback."""
+    raw = Path(path).read_text(encoding="utf-8")
+    if _yaml is not None:
+        parsed = _yaml.safe_load(raw)
+    else:
+        parsed = _fallback_parse_soul_tree_yaml(raw)
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Soul Tree YAML must be a mapping: {path}")
+    return parsed
+
+
+@dataclass(frozen=True)
+class TreeNode:
+    """One node in a Soul Tree hierarchy."""
+
+    id: str
+    name: str
+    category: str
+    parent: str | None
+    path: tuple[str, ...]
+    description: str = ""
+    outcome: str = ""
+    examples: tuple[str, ...] = ()
+    governance: Any = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "category": self.category,
+            "parent": self.parent,
+            "path": list(self.path),
+            "description": self.description,
+            "outcome": self.outcome,
+            "examples": list(self.examples),
+            "governance": self.governance,
+        }
+
+
+@dataclass(frozen=True)
+class DrillStep:
+    """Diagnostic record of a single routing or drill-down step."""
+
+    level: int
+    scope: str
+    candidates_count: int
+    chosen: str | None
+    score: float
+    scores: dict[str, float] = field(default_factory=dict)
+    reason: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "level": self.level,
+            "scope": self.scope,
+            "candidates_count": self.candidates_count,
+            "chosen": self.chosen,
+            "score": round(float(self.score), 4),
+            "scores": {k: round(float(v), 4) for k, v in self.scores.items()},
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ClassificationResult:
+    """Output of any SoulTreeClassifier."""
+
+    category: str
+    path: list[str]
+    node_id: str | None
+    confidence: float
+    method: str
+    trace: list[DrillStep] = field(default_factory=list)
+    abstain_reason: str | None = None
+    candidates_evaluated: int = 0
+    tree_name: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "category": self.category,
+            "path": list(self.path),
+            "node_id": self.node_id,
+            "confidence": round(float(self.confidence), 4),
+            "method": self.method,
+            "trace": [step.to_dict() for step in self.trace],
+            "abstain_reason": self.abstain_reason,
+            "candidates_evaluated": self.candidates_evaluated,
+            "tree_name": self.tree_name,
+        }
+
+
+class SoulTreeView:
+    """Immutable indexed view of a Soul Tree for hierarchical classification."""
+
+    def __init__(
+        self,
+        *,
+        name: str,
+        roots: Sequence[str],
+        nodes: Sequence[TreeNode],
+        version: int = 1,
+        root_descriptions: dict[str, tuple[str, str]] | None = None,
+    ) -> None:
+        self.name = str(name)
+        self.version = int(version)
+        self.roots: tuple[str, ...] = tuple(str(r).strip().lower() for r in roots)
+        self.nodes: tuple[TreeNode, ...] = tuple(nodes)
+        self._root_descriptions: dict[str, tuple[str, str]] = dict(DEFAULT_ROOT_DESCRIPTIONS)
+        if root_descriptions:
+            self._root_descriptions.update(root_descriptions)
+
+        self._by_id: dict[str, TreeNode] = {}
+        self._by_path: dict[tuple[str, tuple[str, ...]], TreeNode] = {}
+        children_mut: dict[tuple[str, str | None], list[TreeNode]] = {}
+        self._activities: dict[str, list[TreeNode]] = {}
+
+        for node in self.nodes:
+            if node.id in self._by_id:
+                raise ValueError(f"Duplicate Soul Tree node id: {node.id}")
+            if node.category not in self.roots:
+                raise ValueError(f"Node '{node.id}' category '{node.category}' is not in roots {self.roots}")
+            self._by_id[node.id] = node
+            self._by_path[(node.category, node.path)] = node
+            children_mut.setdefault((node.category, node.parent), []).append(node)
+            for example in node.examples:
+                key = activity_key(example)
+                if key:
+                    self._activities.setdefault(key, []).append(node)
+
+        for node in self.nodes:
+            if node.parent is not None and node.parent not in self._by_id:
+                raise ValueError(f"Node '{node.id}' references missing parent '{node.parent}'")
+
+        self._children: dict[tuple[str, str | None], tuple[TreeNode, ...]] = {
+            k: tuple(v) for k, v in children_mut.items()
+        }
+
+    @property
+    def total_nodes(self) -> int:
+        return len(self.nodes)
+
+    def get_node(self, node_id: str) -> TreeNode | None:
+        return self._by_id.get(node_id)
+
+    def children_of(self, category: str, parent_id: str | None = None) -> list[TreeNode]:
+        return list(self._children.get((category, parent_id), ()))
+
+    def find_by_path(self, category: str, path: Sequence[str]) -> TreeNode | None:
+        return self._by_path.get((category, tuple(path)))
+
+    def descendants_of(self, category: str, parent_id: str | None = None) -> list[TreeNode]:
+        result: list[TreeNode] = []
+        stack = list(reversed(self.children_of(category, parent_id)))
+        while stack:
+            node = stack.pop()
+            result.append(node)
+            children = self.children_of(category, node.id)
+            if children:
+                stack.extend(reversed(children))
+        return result
+
+    def root_profile(self, root: str) -> tuple[str, str]:
+        if root in self._root_descriptions:
+            return self._root_descriptions[root]
+        top_names = [n.name for n in self.children_of(root, None)]
+        summary = ", ".join(top_names) if top_names else root
+        return (f"Tasks related to {root}: {summary}.", f"I intend to work on {root}.")
+
+    def exact_activity_match(self, title: str, hint: str | None = None) -> TreeNode | None:
+        key = activity_key(title)
+        matches = self._activities.get(key)
+        if not matches:
+            return None
+        if hint:
+            filtered = [n for n in matches if n.category == hint]
+            if not filtered:
+                return None
+            return filtered[0]
+        if len(matches) == 1:
+            return matches[0]
+        # If multiple nodes share the same example across different categories, avoid guessing.
+        categories = {n.category for n in matches}
+        if len(categories) > 1:
+            return None
+        # Prefer the deepest (most specific) node within the same category.
+        return max(matches, key=lambda n: len(n.path))
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> "SoulTreeView":
+        doc = load_yaml_document(path)
+        version = int(doc.get("version", 1))
+        name = str(doc.get("name") or Path(path).stem)
+        raw_roots = doc.get("roots")
+        if not isinstance(raw_roots, list) or not raw_roots:
+            raise ValueError("Soul Tree YAML must define a non-empty 'roots' list.")
+        roots = [str(r).strip().lower() for r in raw_roots]
+
+        raw_nodes = doc.get("nodes") or []
+        if not isinstance(raw_nodes, list):
+            raise ValueError("Soul Tree YAML 'nodes' must be a list.")
+
+        by_id_raw: dict[str, dict[str, Any]] = {}
+        ordered_ids: list[str] = []
+        for entry in raw_nodes:
+            if not isinstance(entry, dict):
+                raise ValueError("Each Soul Tree node entry must be a mapping.")
+            node_id = str(entry.get("id", "")).strip()
+            if not node_id:
+                raise ValueError("Soul Tree node missing 'id'.")
+            if node_id in by_id_raw:
+                raise ValueError(f"Duplicate Soul Tree node id: {node_id}")
+            by_id_raw[node_id] = entry
+            ordered_ids.append(node_id)
+
+        path_cache: dict[str, tuple[str, ...]] = {}
+
+        def resolve_path(nid: str, visiting: set[str]) -> tuple[str, ...]:
+            if nid in path_cache:
+                return path_cache[nid]
+            if nid in visiting:
+                raise ValueError(f"Cycle detected in Soul Tree at '{nid}'")
+            entry = by_id_raw[nid]
+            name_val = str(entry.get("name", "")).strip()
+            if not name_val:
+                raise ValueError(f"Soul Tree node '{nid}' missing 'name'.")
+            parent_id = entry.get("parent")
+            if parent_id is not None:
+                parent_id = str(parent_id).strip() or None
+            if parent_id is None:
+                resolved = (name_val,)
+            else:
+                if parent_id not in by_id_raw:
+                    raise ValueError(f"Soul Tree node '{nid}' references unknown parent '{parent_id}'")
+                parent_entry = by_id_raw[parent_id]
+                if str(parent_entry.get("category", "")).strip().lower() != str(entry.get("category", "")).strip().lower():
+                    raise ValueError(f"Soul Tree node '{nid}' category does not match parent '{parent_id}'")
+                visiting.add(nid)
+                resolved = (*resolve_path(parent_id, visiting), name_val)
+                visiting.remove(nid)
+            path_cache[nid] = resolved
+            return resolved
+
+        tree_nodes: list[TreeNode] = []
+        for nid in ordered_ids:
+            entry = by_id_raw[nid]
+            category = str(entry.get("category", "")).strip().lower()
+            parent_id = entry.get("parent")
+            if parent_id is not None:
+                parent_id = str(parent_id).strip() or None
+            examples_raw = entry.get("examples") or []
+            if isinstance(examples_raw, str):
+                examples = (examples_raw,)
+            else:
+                examples = tuple(str(e).strip() for e in examples_raw if str(e).strip())
+            tree_nodes.append(
+                TreeNode(
+                    id=nid,
+                    name=str(entry["name"]).strip(),
+                    category=category,
+                    parent=parent_id,
+                    path=resolve_path(nid, set()),
+                    description=str(entry.get("description") or "").strip(),
+                    outcome=str(entry.get("outcome") or "").strip(),
+                    examples=examples,
+                    governance=entry.get("governance"),
+                )
+            )
+
+        return cls(name=name, roots=roots, nodes=tree_nodes, version=version)
+
+    @classmethod
+    def from_catalog(cls, name: str = "omni-catalog") -> "SoulTreeView":
+        roots = list(CATALOG.keys())
+        nodes: list[TreeNode] = []
+        seen_ids: set[str] = set()
+
+        for root, branches in CATALOG.items():
+            # Ensure parents are created before children.
+            sorted_paths = sorted(branches.keys(), key=lambda p: (len(p), p))
+            for path in sorted_paths:
+                # Auto-create any missing intermediate prefix so parent links are always valid.
+                for depth in range(1, len(path) + 1):
+                    prefix = path[:depth]
+                    node_id = "/".join([root, *(slugify(part) for part in prefix)])
+                    if node_id in seen_ids:
+                        continue
+                    seen_ids.add(node_id)
+                    parent_id = (
+                        "/".join([root, *(slugify(part) for part in prefix[:-1])])
+                        if depth > 1
+                        else None
+                    )
+                    examples = tuple(branches.get(prefix, ()))
+                    leaf_name = prefix[-1]
+                    outcome = CATALOG_OUTCOMES.get(leaf_name, f"I intend to practice {leaf_name}.")
+                    description = f"{leaf_name} under {' / '.join([root, *prefix[:-1]])}." if depth > 1 else f"{leaf_name} activities under {root}."
+                    nodes.append(
+                        TreeNode(
+                            id=node_id,
+                            name=leaf_name,
+                            category=root,
+                            parent=parent_id,
+                            path=tuple(prefix),
+                            description=description,
+                            outcome=outcome,
+                            examples=examples,
+                            governance=None,
+                        )
+                    )
+        return cls(name=name, roots=roots, nodes=nodes, version=1)
+
+    @classmethod
+    def load_default(cls, path: str | Path | None = None) -> "SoulTreeView":
+        if path is not None:
+            return cls.from_yaml(path)
+        env_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip()
+        if env_path:
+            return cls.from_yaml(env_path)
+        if DEFAULT_TREE_PATH.is_file():
+            return cls.from_yaml(DEFAULT_TREE_PATH)
+        return cls.from_catalog()
+
+
+@runtime_checkable
+class SoulTreeClassifier(Protocol):
+    """Swappable protocol for any Atma Soul Tree classifier."""
+
+    name: str
+
+    def classify(
+        self,
+        title: str,
+        description: str = "",
+        hint: str | None = None,
+        tree: SoulTreeView | None = None,
+    ) -> ClassificationResult:
+        ...
+
+
+ClassifierFactory = Callable[..., SoulTreeClassifier]
+
+_REGISTRY: dict[str, tuple[ClassifierFactory, str]] = {}
+
+
+def register_classifier(
+    name: str,
+    factory: ClassifierFactory,
+    *,
+    description: str = "",
+) -> None:
+    """Register a named classifier factory in the global plugin registry."""
+    key = name.strip().lower()
+    if not key:
+        raise ValueError("Classifier name cannot be empty.")
+    _REGISTRY[key] = (factory, description)
+
+
+def list_classifiers() -> list[str]:
+    """Return sorted names of registered built-in and plugin classifiers."""
+    return sorted(_REGISTRY.keys())
+
+
+def describe_classifiers() -> list[dict[str, str]]:
+    """Return metadata for all registered classifiers."""
+    return [
+        {"name": name, "description": desc}
+        for name, (_, desc) in sorted(_REGISTRY.items())
+    ]
+
+
+def get_classifier(name_or_import_path: str, **kwargs: Any) -> SoulTreeClassifier:
+    """Resolve a registered classifier by name OR dynamically load `module.path:ClassName`."""
+    spec = name_or_import_path.strip()
+    if not spec:
+        raise ValueError("Specify a classifier name or 'module.path:ClassName'.")
+
+    lowered = spec.lower()
+    if lowered in _REGISTRY:
+        factory, _ = _REGISTRY[lowered]
+        return factory(**kwargs)
+
+    if ":" in spec:
+        module_path, attr_name = spec.split(":", 1)
+        module = importlib.import_module(module_path.strip())
+        target = getattr(module, attr_name.strip())
+        instance = target(**kwargs) if callable(target) else target
+        if not hasattr(instance, "classify") or not callable(instance.classify):
+            raise TypeError(f"Loaded object '{spec}' does not implement SoulTreeClassifier.classify()")
+        return instance
+
+    available = ", ".join(list_classifiers())
+    raise KeyError(f"Unknown classifier '{spec}'. Available: {available} (or pass 'module.path:ClassName').")
