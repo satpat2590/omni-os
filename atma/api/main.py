@@ -3,6 +3,7 @@ import os
 import asyncio
 import calendar
 import re
+from contextlib import nullcontext
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
@@ -26,7 +27,8 @@ from utils.data import (
     TaskUpdate,
 )
 from utils.tags import auto_tag_task
-from utils import governance
+from psycopg2.extras import Json
+from utils import governance, routines
 from utils.data import TagMove
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -113,7 +115,7 @@ def _resolve_user_name(user_id: Optional[int]) -> Optional[str]:
         return None
 
 
-def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None) -> List[Dict]:
+def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None, *, owner_id=None, task_id=None) -> List[Dict]:
     """Fetch tasks, optionally filtered by active status and assigned user."""
     query = db.table("tasks").select("*")
     if active_only:
@@ -124,8 +126,12 @@ def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None) ->
             query = query.eq("assigned_to", user_id)
         else:
             return []  # Unknown user — return empty
-    response = query.execute()
-    tasks = response.data or []
+    if owner_id is not None:
+        tasks = db.query("""SELECT * FROM tasks WHERE (assigned_to=%s OR assigned_to IS NULL)
+                            AND (%s=false OR is_active) AND (%s::int IS NULL OR id=%s) ORDER BY id""",
+                         (owner_id, active_only, task_id, task_id))
+    else:
+        tasks = query.execute().data or []
 
     if not tasks:
         return tasks
@@ -141,6 +147,18 @@ def fetch_tasks(active_only: bool = False, assigned_to: Optional[str] = None) ->
     for t in tasks:
         t["assigned_to_name"] = name_by_id.get(t.get("assigned_to"))
         t["created_by_name"] = name_by_id.get(t.get("created_by"))
+    scheduled = [t for t in tasks if t.get("routine") and t["is_active"]]
+    if scheduled:
+        now = datetime.now(timezone.utc)
+        earliest = min(routines.window(t["routine"], parse_datetime(t["created_at"]), now)[0] for t in scheduled)
+        recent = db.query("""SELECT task_id,completed_at FROM task_completions
+                             WHERE task_id=ANY(%s) AND completed_at >= %s AND completed_at <= %s""",
+                          ([t["id"] for t in scheduled], earliest, now))
+        stamps = defaultdict(list)
+        for event in recent:
+            stamps[event["task_id"]].append(parse_datetime(event["completed_at"]))
+        for t in scheduled:
+            t["progress"] = routines.progress(t["routine"], parse_datetime(t["created_at"]), now, stamps[t["id"]])
     return tasks
 
 
@@ -174,28 +192,32 @@ def classify_active_tasks(tasks: List[Dict], due_soon_hours: int, now: Optional[
     return overdue, due_soon, no_due_date
 
 
-def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0) -> List[Dict]:
+def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None) -> List[Dict]:
     """Completions, newest first, each with its task's title and category under "tasks"."""
     statement = (
         "select c.*, case when t.id is null then null"
         " else json_build_object('title', t.title, 'category', t.category) end as tasks"
         " from task_completions c left join tasks t on t.id = c.task_id"
-        " order by c.completed_at desc"
     )
     params: list = []
+    if owner_id is not None:
+        statement += " where t.id is not null and (t.assigned_to=%s or t.assigned_to is null)"
+        params.append(owner_id)
+    statement += " order by c.completed_at desc,c.id desc"
     if limit is not None:
         statement += " limit %s offset %s"
-        params = [limit, offset]
+        params.extend([limit, offset])
     return db.query(statement, params)
 
 
 def transform_completion_rows(rows: List[Dict]) -> List[Dict]:
     completions = []
     for item in rows:
-        task_info = item.get("tasks") or {}
+        task_info = item.get("check_in") or item.get("tasks") or {}
         completions.append(
             {
                 "id": item["id"],
+                "check_in": item.get("check_in"),
                 "task_id": item["task_id"],
                 "task_title": task_info.get("title", "Unknown Task"),
                 "task_category": task_info.get("category", "unknown"),
@@ -285,119 +307,75 @@ def calculate_next_due_date(
 
     match = re.match(r"every (\d+) days?", normalized)
     if match:
-        return next_after(anchor, timedelta(days=int(match.group(1))))
+        return next_after(anchor, timedelta(days=max(1, int(match.group(1)))))
 
     match = re.match(r"every (\d+) weeks?", normalized)
     if match:
-        return next_after(anchor, timedelta(weeks=int(match.group(1))))
+        return next_after(anchor, timedelta(weeks=max(1, int(match.group(1)))))
 
     return next_after(anchor, timedelta(weeks=1))
 
 
-def complete_task_record(task_id: int, completion_data: Optional[CompletionData]) -> Dict:
-    task_response = db.table("tasks").select("*").eq("id", task_id).execute()
-    if not task_response.data:
-        raise HTTPException(status_code=404, detail="Task not found")
-
-    task_data = task_response.data[0]
-    is_recurring = bool(task_data.get("is_recurring"))
-
-    if is_recurring:
-        # Idempotency guard: if this task already has a completion in the
-        # current recurrence period, don't double-insert / double-award points.
-        existing = _period_completion_exists(task_id, task_data)
-        if existing:
-            prev = existing[0]
-            return {
-                "message": f"Task already completed this period ({prev.get('points', 0)} points)",
-                "task_id": task_id,
-                "completed_at": parse_datetime(prev.get("completed_at")) or datetime.now(timezone.utc),
-                "points_earned": prev.get("points", 0),
-                "is_recurring": True,
-                "next_due": parse_datetime(task_data.get("due_date")),
-            }
-
-    completed_at = datetime.now(timezone.utc)
-    due_date = parse_datetime(task_data.get("due_date"))
-    was_late = bool(due_date and completed_at > due_date)
-
-    quality_score = completion_data.quality if completion_data and completion_data.quality is not None else 3
-    notes = completion_data.notes if completion_data and completion_data.notes is not None else ""
-    points_earned = calculate_points(task_data, quality_score, was_late)
-
-    # NOTE: no real time-spent tracking exists; `was_late` carries the lateness
-    # signal separately. Do not alias overdue minutes into time_spent_minutes.
-    completion_record = {
-        "task_id": task_id,
-        "completion_quality": quality_score,
-        "notes": notes,
-        "was_late": was_late,
-        "time_spent_minutes": None,
-        "points": points_earned,
-        "completed_at": completed_at.isoformat(),
-    }
-    # Insert completion first (source of truth).
-    inserted = db.table("task_completions").insert(completion_record).execute()
-    if not inserted.data:
-        raise HTTPException(status_code=500, detail="Failed to record completion")
-
-    if not is_recurring:
-        db.table("tasks").update({"is_active": False}).eq("id", task_id).execute()
-        return {
-            "message": f"Task completed! {points_earned} points",
-            "task_id": task_id,
-            "completed_at": completed_at,
-            "points_earned": points_earned,
-            "is_recurring": False,
-            "next_due": None,
-        }
-
-    next_due = calculate_next_due_date(
-        due_date or completed_at,
-        task_data.get("recurrence_pattern"),
-        completed_at=completed_at,
-    )
-    db.table("tasks").update({"due_date": next_due.isoformat(), "is_active": True}).eq("id", task_id).execute()
-    return {
-        "message": f"Recurring task completed! {points_earned} points. Next due: {next_due.date()}",
-        "task_id": task_id,
-        "completed_at": completed_at,
-        "points_earned": points_earned,
-        "is_recurring": True,
-        "next_due": next_due,
-    }
-
-
-def _period_completion_exists(task_id: int, task_data: Dict) -> List[Dict]:
-    """Return recent completions for a recurring task within its current period."""
-    now = datetime.now(timezone.utc)
-    due = parse_datetime(task_data.get("due_date"))
-    period = (task_data.get("recurrence_pattern") or "").strip().lower()
-    if period not in ("daily", "weekly", "monthly", "yearly"):
-        # Fall back to any completion after the last 48h (covers custom patterns).
-        window_start = now - timedelta(hours=48)
-    else:
-        if period == "daily":
-            window_start = now - timedelta(hours=24)
-        elif period == "weekly":
-            window_start = now - timedelta(days=7)
-        elif period == "monthly":
-            window_start = now - timedelta(days=31)
-        else:  # yearly
-            window_start = now - timedelta(days=366)
-        if due:
-            window_start = min(window_start, due - timedelta(hours=1))
-
-    resp = (
-        db.table("task_completions")
-        .select("id, points, completed_at")
-        .eq("task_id", task_id)
-        .gte("completed_at", window_start.isoformat())
-        .order("completed_at", desc=True)
-        .limit(1)
-        .execute()
-    )
-    return resp.data or []
+def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None) -> Dict:
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+        task = cur.fetchone()
+        if not task or (owner is not None and task["assigned_to"] not in (None, owner)):
+            raise HTTPException(status_code=404, detail="Task not found")
+        now = datetime.now(timezone.utc)
+        rule = task["routine"]
+        recurring = bool(task["is_recurring"])
+        due = task["due_date"]
+        cur.execute("SELECT completed_at,points FROM task_completions WHERE task_id=%s ORDER BY completed_at DESC LIMIT 1",
+                    (task_id,))
+        last = cur.fetchone()
+        already = False
+        if not task["is_active"]:
+            if recurring or not last:
+                raise HTTPException(status_code=409, detail="This task is archived")
+            already = True
+        elif rule:
+            start, end, _ = routines.window(rule, task["created_at"], now)
+            cur.execute("SELECT completed_at FROM task_completions WHERE task_id=%s AND completed_at >= %s AND completed_at < %s",
+                        (task_id, start, end))
+            state = routines.progress(rule, task["created_at"], now, (r["completed_at"] for r in cur.fetchall()))
+            already = not state["can_check_in"]
+        elif recurring and last:
+            days = {"daily":1, "weekly":7, "monthly":31, "yearly":366}.get((task["recurrence_pattern"] or "").lower(), 2)
+            cutoff = now - timedelta(days=days)
+            if due and task["recurrence_pattern"] in ("daily","weekly","monthly","yearly"):
+                cutoff = min(cutoff, due - timedelta(hours=1))
+            already = last["completed_at"] >= cutoff
+        if already:
+            return dict(message="Already recorded", task_id=task_id, completed_at=last["completed_at"],
+                        points_earned=0, is_recurring=recurring, next_due=due)
+        quality = completion_data.quality if completion_data and completion_data.quality is not None else 3
+        notes = completion_data.notes if completion_data else ""
+        late = bool(not rule and due and now > due)
+        points = routines.POINTS if rule else calculate_points(task, quality, late)
+        cur.execute("""WITH RECURSIVE paths AS (
+            SELECT t.id AS leaf,t.category,t.parent_tag_id,ARRAY[t.name::text] AS names
+              FROM tags t JOIN task_tags l ON t.id=l.tag_id WHERE l.task_id=%s
+            UNION ALL SELECT p.leaf,p.category,t.parent_tag_id,t.name::text || p.names
+              FROM paths p JOIN tags t ON t.id=p.parent_tag_id)
+            SELECT leaf,category,names FROM paths WHERE parent_tag_id IS NULL ORDER BY leaf""", (task_id,))
+        paths = cur.fetchall()
+        snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
+                        tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source="self_report")
+        next_due = None
+        if rule:
+            snapshot.update(routine=rule, period_start=state["start"], period_end=state["end"],
+                            target=state["target"], local_day=now.astimezone(start.tzinfo).date().isoformat())
+        elif recurring:
+            next_due = calculate_next_due_date(due or now, task["recurrence_pattern"], completed_at=now)
+        cur.execute("""INSERT INTO task_completions(task_id,completed_at,completion_quality,notes,was_late,points,check_in)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s)""", (task_id,now,quality,notes,late,points,Json(snapshot)))
+        if not recurring:
+            cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
+        elif next_due:
+            cur.execute("UPDATE tasks SET due_date=%s WHERE id=%s", (next_due,task_id))
+        return dict(message=f"Recorded {points} points", task_id=task_id, completed_at=now, points_earned=points,
+                    is_recurring=recurring, next_due=next_due)
 
 
 def collect_category_set(tasks: List[Dict], completion_rows: List[Dict]) -> List[str]:
@@ -605,7 +583,7 @@ async def create_task(task: TaskCreate, _: AgentPrincipal = Depends(require_writ
         :response: A TaskResponse object
     """
     try:
-        if os.getenv("ATMA_GOVERNANCE") == "1" or not task.category:
+        if os.getenv("ATMA_GOVERNANCE") == "1" or not task.category or task.routine or task.tag_id is not None:
             assigned = _resolve_user_id(task.assigned_to) if task.assigned_to else int(os.getenv("ATMA_OWNER_ID", "1"))
             creator = _resolve_user_id(task.created_by)
             result = await asyncio.to_thread(governance.create, task, assigned, creator)
@@ -711,23 +689,14 @@ async def update_task(
             user_id = _resolve_user_id(task.assigned_to) if task.assigned_to else None
             update_data["assigned_to"] = user_id
         
-        # Always update the updated_at timestamp
-     # DISABLED SINCE THERE IS A TRIGGER IN THE DATABASE WHICH AUTOMATICALLY UPDATES THE 'updated_at' FIELD ON UPDATE QUERIES
-        #update_data["updated_at"] = datetime.now().isoformat()
-        
-        if not update_data:
-            # Nothing to update — return the current row unchanged.
-            cur = db.table('tasks').select("*").eq('id', task_id).execute()
-            if not cur.data:
-                raise HTTPException(status_code=404, detail="Task not found")
-            return cur.data[0]
-
-        response = db.table('tasks').update(update_data).eq('id', task_id).execute()
-        
-        if not response.data:
+        if "routine" in provided:
+            update_data["routine"] = task.routine
+        if "tag_id" in provided:
+            update_data["tag_id"] = task.tag_id
+        result = governance.edit(task_id, update_data)
+        if not result:
             raise HTTPException(status_code=404, detail="Task not found")
-            
-        return response.data[0]
+        return result
     except HTTPException:
         raise
     except Exception as e:

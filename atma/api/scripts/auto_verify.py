@@ -67,7 +67,7 @@ def load_verifiable_tasks(client):
     """Active recurring tasks where verification->>'verifier' is not null."""
     resp = execute_with_retry(
         client.table("tasks").select("*").eq("is_active", True).eq("is_recurring", True))
-    return [t for t in (resp.data or []) if verification_spec(t)]
+    return [t for t in (resp.data or []) if not t.get("routine") and verification_spec(t)]
 
 
 def period_window(task, on_date):

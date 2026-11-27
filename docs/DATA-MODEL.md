@@ -8,6 +8,7 @@ erDiagram
   TAGS o|--o{ TAGS : parents
   TASKS ||--o{ TASK_TAGS : has
   TAGS ||--o{ TASK_TAGS : classifies
+  TASKS ||--o{ TASK_SCHEDULE_REVISIONS : revises
   TASKS ||--o{ TASK_COMPLETIONS : earns
   TASKS o|--o{ VERIFICATIONS : supports
   TAGS o|--o{ VERIFICATIONS : examines
@@ -19,7 +20,12 @@ erDiagram
           int created_by FK
           string category
           int priority
-          jsonb classification }
+          jsonb classification
+          jsonb routine }
+  TASK_SCHEDULE_REVISIONS { bigint id PK
+          int task_id FK
+          timestamptz changed_at
+          jsonb routine }
   TAGS { int id PK
          int parent_tag_id FK
          string name
@@ -28,7 +34,8 @@ erDiagram
               int tag_id PK,FK }
   TASK_COMPLETIONS { int id PK
                      int task_id FK
-                     int points }
+                     int points
+                     jsonb check_in }
   RUNS { bigint id PK
          string job
          string registry_sha
@@ -57,4 +64,14 @@ Category is a value on a task or tag. The four graph roots are generated. A top-
 
 The YAML registry identifies jobs by name. Each run records that name and registry revision in the core database. These fields are a logical reference across storage systems. Model calls from Atma are currently direct requests and produce no core run record.
 
-Development work is tracked on the Omni board via `omni board` (`core/bin/omni-board`), stored in the `board` Postgres schema (`core/board/001_board.sql`) at `OMNI_BOARD_URL` (falling back to `OMNI_DATABASE_URL`, the core database). `board.cards` holds each card's metadata, workflow status (`backlog`, `ready`, `in_progress`, `review`, `blocked`, `done`, `dropped`), scope (`base` or `instance`), priority (`1`–`5`), single-agent claim (`assignee`, `claimed_at`), and linked `branch`/`pr_url`. `board.events` is an append-only audit log referencing `board.cards(id)` that records every transition (`created`, `edited`, `claimed`, `released`, `moved`, `commented`, `linked`) along with the server-enforced database role (`account`), `os_user`, declared `actor` (`OMNI_AGENT`), and JSONB `data`.
+Development work is tracked on the Omni board via `omni board` (`core/bin/omni-board`), stored in the `board` Postgres schema (`core/board/001_board.sql`–`003_delegation.sql`) at `OMNI_BOARD_URL` (falling back to `OMNI_DATABASE_URL`, the core database). `board.cards` holds each card's metadata, workflow status (`backlog`, `ready`, `in_progress`, `review`, `blocked`, `done`, `dropped`), scope (`base` or `instance`), priority (`1`–`5`), single-agent claim (`assignee`, `claimed_at`), delegation (`target_harness`, `review_tier`), and linked `branch`/`pr_url`. `board.card_dependencies` tracks card-to-card DAG edges (`card_id`, `depends_on_id`). `board.events` is an append-only audit log referencing `board.cards(id)` that records every transition (`created`, `edited`, `claimed`, `released`, `moved`, `commented`, `linked`, `dep_added`, `dep_removed`, `delegated`) along with the server-enforced database role (`account`), `os_user`, declared `actor` (`OMNI_AGENT`), and JSONB `data`.
+
+A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, and self-report source. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
+
+Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain history; the existing explicit hard-delete API removes dependent records. Future evidence references and correction events are described in the [accountability architecture](ATMA-ACCOUNTABILITY.md).
+
+## Agent connections and refresh
+
+Migration `006_agent_connections.sql` adds three installation-local tables. `atma_connections` stores a named grant, its permissions, a token digest, and its revocation time. `atma_request_receipts` belongs to one connection and records a request ID, argument fingerprint and committed result. This lets a sender retry a check-in after losing the response. An archived task retains its completion rows.
+
+Task, tag, task-tag and completion changes advance `atma_change_clock` once per writing transaction. PostgreSQL delivers a notification on commit. The native app and MCP clients can use the revision to refresh after a burst or disconnect. It is an invalidation cursor for this single-owner installation. A durable queue with per-consumer acknowledgements would be needed for integrations that must process every individual change.

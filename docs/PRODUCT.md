@@ -30,10 +30,22 @@ The per-user job runs at 03:00 local time while Omni is running and at login if 
 
 A move updates one parent ID after checking its ancestry. Postgres serializes governed moves and tag creation. Ancestor checks have cost proportional to tree depth. Descendants and completions retain their IDs. The next graph refresh rolls past points up the current ancestry. Historical reports by former ancestry would require a separate history model.
 
-Default priority is 3. Base points are ten times priority. Daily recurrence multiplies this by 0.3, quality adjusts by up to 20 percent, and late completion reverses the sign. The score reflects the current policy and needs user validation. Known one-off duplicate awards and the 28-day expectation for new tasks limit score interpretation.
+## Routines and accountability
+
+New tasks can include an outcome, an existing tag chosen by the owner and a structured schedule. A one-time activity uses the existing priority, quality and lateness formula. A structured routine earns a fixed 10 participation points per accepted check-in. Reporting an activity is a self-report.
+
+Daily and every-N-day routines allow one completion within each calendar block anchored to the task's creation date. A flexible weekly routine allows one to seven distinct practice days in a Monday–Sunday week. The Mac captures the home time zone on creation and retains it on edit. Weekly targets apply as entered, including partial weeks. A schedule edit applies immediately; earlier check-ins in the new current period still count toward its quota. Historical entries keep their original schedule, point award, title and tag snapshot. Archiving stops future check-ins. Older free-text API schedules retain their legacy behavior until the owner explicitly converts them.
+
+The Tasks view shows the active period's recorded days and target. History shows actual events, including events on active routines. The legacy 28-day SQL estimate does not model weekly quotas or revision history and should not be used for structured-routine adherence. See the [accountability architecture and mobile pilot](ATMA-ACCOUNTABILITY.md) for evidence, outcome measures and proposed integrations.
 
 ## First human test and release decision
 
 In Omni Dev, create three activities in your own words, including an unfamiliar one. Record the expected branch before inspecting the result. Complete one activity, inspect the World Tree, move a tag through the domain interface and describe whether the result suggests another activity worth trying. Record time to first task, accepted classifications out of three, any surprise about points, and one next action. Capture observations and severity on the Omni development board (`omni board`, or `core/bin/omni-board`). Prioritize the backlog after the session.
 
 Engineering acceptance uses a fresh macOS clone, isolated Postgres, API and renderer tests, and the local provider contract test. Human acceptance requires a recorded session. Provider quality, model costs, multi-user exposure, and installation on Linux remain unverified.
+
+## Agent access in Omni
+
+An Omni guiding agent and a user's external agent can use the same Atma MCP tools. The first release provides the domain interface and a deterministic Telegram adapter. A future Omni harness can assemble the user's selected domains, current goals and granted tools as context. An observer reads progress, a coach can also submit confirmed check-ins, and an organizer can manage tasks if granted that permission. The domain validates every command and computes the award.
+
+Keep memory optional and scoped to the owner and purpose. A future memory adapter, potentially backed by Honcho, could recall preferences such as a preferred practice time. The owner should be able to inspect and erase those memories. A stored preference cannot grant permissions, confirm an activity or serve as evidence. The MCP and phone pilot run without a model or a memory service. See the [client setup and tool contract](../atma/mcp/README.md).
