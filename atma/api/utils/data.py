@@ -2,10 +2,13 @@ from pydantic import BaseModel, field_validator
 from typing import Dict, List, Optional
 from datetime import datetime
 import zoneinfo
+from .routines import Routine
 
 
 ######## Data definition for the /api/tasks endpoints pertaining to Tasks table
 class TaskCreate(BaseModel):
+    routine: Optional[Routine] = None
+    tag_id: Optional[int] = None
     title: str
     description: Optional[str] = None
     category: Optional[str] = None
@@ -29,6 +32,8 @@ class TagMove(BaseModel):
 
 
 class TaskResponse(BaseModel):
+    progress: Optional[dict] = None
+    routine: Optional[Routine] = None
     classification: Optional[dict] = None
     id: int
     title: str
@@ -51,6 +56,8 @@ class TaskRemainderResponse(TaskResponse):
     time_remaining: Optional[int] = None
 
 class TaskUpdate(BaseModel):
+    routine: Optional[Routine] = None
+    tag_id: Optional[int] = None
     title: Optional[str] = None
     description: Optional[str] = None
     category: Optional[str] = None
@@ -77,6 +84,7 @@ class CompletionData(BaseModel):
     quality: Optional[int] = 3
 
 class CompletionResponse(BaseModel):
+    check_in: Optional[dict] = None
     id: int
     task_id: int
     task_title: str

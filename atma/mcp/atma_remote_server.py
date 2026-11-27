@@ -135,17 +135,21 @@ async def atma_list_completed_tasks(limit: int = 20, offset: int = 0) -> list[di
 @mcp.tool()
 async def atma_create_task(
     title: str,
-    category: str,
+    category: Optional[str] = None,
     description: Optional[str] = None,
     priority: int = 3,
     due_date: Optional[str] = None,
     is_recurring: bool = False,
     recurrence_pattern: Optional[str] = None,
+    routine: Optional[dict] = None,
+    tag_id: Optional[int] = None,
 ) -> dict:
     """Create a new Atma task."""
     body = _drop_none(
         {
             "title": title,
+            "routine": routine,
+            "tag_id": tag_id,
             "description": description,
             "category": category,
             "priority": priority,
@@ -168,11 +172,15 @@ async def atma_update_task(
     is_recurring: Optional[bool] = None,
     recurrence_pattern: Optional[str] = None,
     is_active: Optional[bool] = None,
+    routine: Optional[dict] = None,
+    tag_id: Optional[int] = None,
 ) -> dict:
     """Update an existing Atma task."""
     body = _drop_none(
         {
             "title": title,
+            "routine": routine,
+            "tag_id": tag_id,
             "description": description,
             "category": category,
             "priority": priority,

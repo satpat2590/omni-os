@@ -92,7 +92,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=1 OR assigned_to IS NULL) AND (
           (classification->>'method'='default' AND category='mental') OR
-          (classification->>'policy_version'='2' AND
+          (classification->>'policy_version'='2' AND classification->>'method' <> 'manual' AND
             (classification->>'method'='pending' OR
              ((classification->>'method'='needs_context' OR (%s AND classification->>'method'='nlp')) AND classification->>'policy' IS DISTINCT FROM %s)
              OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s) OR title IS DISTINCT FROM classification->>'input_title'

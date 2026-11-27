@@ -1,17 +1,14 @@
 """Atma's rules own classification, scoring and taxonomy mutations."""
 from difflib import SequenceMatcher
-import json
 import re
 
+from psycopg2 import sql
+from psycopg2.extras import Json
 from .db import db
 
 from .taxonomy import CATALOG, REVISION, lookup
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
-
-
-def suggest(task):
-    return lookup(task.title, task.description, task.category)
 
 
 def normalized(text):
@@ -51,20 +48,68 @@ def resolve_tag(cur, category, path):
     return parent
 
 
+def selection(cur, title, description, hint, tag_id):
+    if tag_id is None:
+        category, path, method = lookup(title, description, hint)
+        tag = resolve_tag(cur, category, path) if path else None
+    else:
+        cur.execute("SELECT category FROM tags WHERE id=%s", (tag_id,))
+        row = cur.fetchone()
+        if not row:
+            raise ValueError("The selected tag no longer exists")
+        category, path, method, tag = row["category"], [], "manual", tag_id
+    decision = dict(method=method, tag_id=tag, path=path, policy_version=2, catalog_revision=REVISION,
+                    assigned_category=category, hint=hint, input_title=title, input_description=description)
+    return category, decision
+
+
 def create(task, assigned, creator):
-    category, path, method = suggest(task)
+    rule = task.routine
     with db.cursor() as cur:
         cur.execute(LOCK)
-        tag = resolve_tag(cur, category, path) if path else None
-        cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,
-                       recurrence_pattern,assigned_to,created_by,classification) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        category, decision = selection(cur, task.title, task.description, task.category, task.tag_id)
+        cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,routine,
+                       recurrence_pattern,assigned_to,created_by,classification) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                        RETURNING *""", (task.title,task.description,category,task.priority,task.due_date,
-                       task.is_recurring,task.recurrence_pattern,assigned,creator,
-                       json.dumps({"method": method, "tag_id": tag, "path": path, "policy_version": 2, "catalog_revision": REVISION, "assigned_category": category, "hint": task.category, "input_title": task.title, "input_description": task.description})))
+                       bool(rule) or task.is_recurring, Json(rule.model_dump()) if rule else None,
+                       rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision)))
         row = dict(cur.fetchone())
-        if tag is not None:
-            cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
+        if decision["tag_id"] is not None:
+            cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], decision["tag_id"]))
         return row
+
+
+def edit(task_id, changes, owner=None):
+    values = changes.copy()
+    with db.cursor() as cur:
+        cur.execute(LOCK)
+        cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+        task = cur.fetchone()
+        if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
+            return None
+        if "routine" in values:
+            rule = values["routine"]
+            values.update(routine=Json(rule.model_dump()) if rule else None, is_recurring=bool(rule),
+                          recurrence_pattern=rule.pattern() if rule else None)
+        elif task["routine"] and {"recurrence_pattern","is_recurring"}.intersection(values):
+            raise ValueError("Edit this task's routine to change its schedule")
+        if "tag_id" in values:
+            category, decision = selection(cur, values.get("title", task["title"]),
+                                           values.get("description", task["description"]),
+                                           values.get("category"), values.pop("tag_id"))
+            values.update(category=category, classification=Json(decision))
+            cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
+            if decision["tag_id"]:
+                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task_id,decision["tag_id"]))
+        elif "category" in values:
+            cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
+                           AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
+        if not values:
+            return task
+        assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(key)) for key in values)
+        cur.execute(sql.SQL("UPDATE tasks SET {} WHERE id=%s RETURNING *").format(assignments),
+                    (*values.values(), task_id))
+        return cur.fetchone()
 
 
 def move(tag, parent):

@@ -8,6 +8,7 @@ erDiagram
   TAGS o|--o{ TAGS : parents
   TASKS ||--o{ TASK_TAGS : has
   TAGS ||--o{ TASK_TAGS : classifies
+  TASKS ||--o{ TASK_SCHEDULE_REVISIONS : revises
   TASKS ||--o{ TASK_COMPLETIONS : earns
   TASKS o|--o{ VERIFICATIONS : supports
   TAGS o|--o{ VERIFICATIONS : examines
@@ -19,7 +20,12 @@ erDiagram
           int created_by FK
           string category
           int priority
-          jsonb classification }
+          jsonb classification
+          jsonb routine }
+  TASK_SCHEDULE_REVISIONS { bigint id PK
+          int task_id FK
+          timestamptz changed_at
+          jsonb routine }
   TAGS { int id PK
          int parent_tag_id FK
          string name
@@ -28,7 +34,8 @@ erDiagram
               int tag_id PK,FK }
   TASK_COMPLETIONS { int id PK
                      int task_id FK
-                     int points }
+                     int points
+                     jsonb check_in }
   RUNS { bigint id PK
          string job
          string registry_sha
@@ -39,3 +46,8 @@ erDiagram
 Category is a value on a task or tag. The four graph roots are generated. A top-level tag has a null parent. Task membership is many-to-many. Reparenting changes the current rollup while the original classification snapshot retains its proposed path and selected ID. Old tasks can have a null snapshot. The native World Tree reads task membership and stored completion points. The 28-day SQL view remains available to other clients.
 
 The YAML registry identifies jobs by name. Each run records that name and registry revision in the core database. These fields are a logical reference across storage systems. Model calls from Atma are currently direct requests and produce no core run record. Company sprint cards live outside both databases.
+
+
+A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, and self-report source. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
+
+Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain history; the existing explicit hard-delete API removes dependent records. Future evidence references and correction events are described in the [accountability architecture](ATMA-ACCOUNTABILITY.md).

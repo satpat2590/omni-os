@@ -6,7 +6,7 @@ Omni runs a personal growth platform on your Mac. Atma is its built-in product. 
 
 Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` for prerequisites and `./install.sh` to install. The installer builds two native applications in your user Applications folder and provisions a private PostgreSQL cluster inside the checkout's ignored `.omni-local` directory. The apps use that installation's code and data. After moving a checkout, rerun the installer from its new location.
 
-Open **Atma** from Finder or Spotlight. Enter the title of an activity and choose **Add task**. Use the circle to complete it or its menu to rename or archive it. History retains finished and archived tasks. World Tree groups activities under their categories and tags with earned points.
+Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **World Tree** shows the current tag hierarchy.
 
 Open **Omni** to start or stop the platform, choose whether opening Atma starts it, and configure domains and automations. An automation runs an executable you choose under your own account. Use **Run** to start it on demand. Its status comes from the Omni run ledger. Closing a window leaves the platform available. **Stop Omni** shuts down this installation's database.
 
