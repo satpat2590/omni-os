@@ -810,3 +810,18 @@ def test_cli_install_cli_symlink_runs_from_any_directory(tmp_path):
     assert un.returncode == 0, un.stderr
     assert json.loads(un.stdout)["removed"] is True
     assert not link.exists()
+
+
+def test_cli_migrate_command_applies_pending_migrations(atma_db, monkeypatch, capsys):
+    monkeypatch.setenv("ATMA_DATABASE_URL", atma_db)
+    code = cli_main(["migrate", "--status", "--json"])
+    assert code == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["action"] == "status"
+    assert status["pending"] == []
+
+    code = cli_main(["migrate", "--json"])
+    assert code == 0
+    migrated = json.loads(capsys.readouterr().out)
+    assert migrated["action"] == "migrated"
+    assert migrated["applied"] == []

@@ -358,6 +358,36 @@ def _pick_active_task(db: Any, action_label: str) -> Optional[dict[str, Any]]:
         print(f"  Enter a number from 0 to {len(tasks)}.")
 
 
+def _cmd_migrate(args: argparse.Namespace) -> int:
+    db_url = _resolve_db_url()
+    scripts_dir = str(Path(__file__).resolve().parent / "api" / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import io
+    import migrate as migrate_mod
+
+    buf = io.StringIO()
+    versions = migrate_mod.migrate(
+        db_url,
+        baseline=bool(args.baseline),
+        status=bool(args.status),
+        out=buf,
+    )
+    if args.json:
+        _emit_json(
+            {
+                "action": "status" if args.status else "migrated",
+                "pending" if args.status else "applied": versions,
+                "output": buf.getvalue().strip().splitlines(),
+            }
+        )
+    else:
+        output = buf.getvalue().rstrip()
+        if output:
+            print(output)
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Machine CLI installation (`atma install-cli`)
 # ---------------------------------------------------------------------------
@@ -789,6 +819,13 @@ def build_parser() -> argparse.ArgumentParser:
     _add_task_complete_args(sub.add_parser("complete-task", help="Complete a task and award points."))
     _add_task_archive_args(sub.add_parser("archive-task", help="Archive a task without deleting history."))
 
+    # --- database migrations ---
+    mig = sub.add_parser("migrate", help="Apply pending Atma database migrations (or inspect with --status).")
+    mig.add_argument("--status", action="store_true", help="List applied and pending migrations without changing the DB.")
+    mig.add_argument("--baseline", action="store_true", help="Record 000_base.sql as applied on an existing Atma database.")
+    mig.add_argument("--json", action="store_true", help="Emit JSON output.")
+    mig.set_defaults(func=_cmd_migrate)
+
     # --- machine CLI installation ---
     inst = sub.add_parser("install-cli", help="Install or remove the `atma` command symlink on your PATH.")
     inst.add_argument(
@@ -881,12 +918,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except _CancelledError:
         print("\nCancelled.")
         return 0
-    except (ValueError, LookupError, FileNotFoundError, RuntimeError) as exc:
-        if getattr(args, "json", False):
-            _emit_json({"error": str(exc)})
-        else:
-            print(f"error: {exc}", file=sys.stderr)
-        return 1
+    except Exception as exc:
+        if exc.__class__.__name__ in ("UndefinedColumn", "UndefinedTable"):
+            first_line = str(exc).strip().splitlines()[0]
+            msg = f"Atma database schema is behind ({first_line}). Run: atma migrate"
+            if getattr(args, "json", False):
+                _emit_json({"error": msg})
+            else:
+                print(f"error: {msg}", file=sys.stderr)
+            return 1
+        if isinstance(exc, (ValueError, LookupError, FileNotFoundError, RuntimeError)):
+            if getattr(args, "json", False):
+                _emit_json({"error": str(exc)})
+            else:
+                print(f"error: {exc}", file=sys.stderr)
+            return 1
+        raise
 
 
 if __name__ == "__main__":
