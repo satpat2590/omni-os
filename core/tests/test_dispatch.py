@@ -11,7 +11,7 @@ import stat
 import subprocess
 import sys
 import uuid
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
 import psycopg2
@@ -46,8 +46,8 @@ def _init_git_repo(path: Path, branch: str = "main") -> Path:
     return path
 
 
-@pytest.fixture(scope="module")
-def db_url():
+@contextmanager
+def _temp_db():
     if not SERVER:
         pytest.skip("OMNI_TEST_SERVER_URL is not set: no local Postgres to test against")
     parts = parse_dsn(SERVER)
@@ -60,11 +60,19 @@ def db_url():
     with admin.cursor() as cur:
         cur.execute(f'create database "{name}"')
     dsn = make_dsn(**{**parts, "dbname": name})
-    Board(dsn, actor="test").migrate()
-    yield dsn
-    with admin.cursor() as cur:
-        cur.execute(f'drop database if exists "{name}" with (force)')
-    admin.close()
+    try:
+        yield dsn
+    finally:
+        with admin.cursor() as cur:
+            cur.execute(f'drop database if exists "{name}" with (force)')
+        admin.close()
+
+
+@pytest.fixture(scope="module")
+def db_url():
+    with _temp_db() as dsn:
+        Board(dsn, actor="test").migrate()
+        yield dsn
 
 
 # ------------------------------------------------------------------ migration & DB delegation tests
@@ -135,53 +143,84 @@ def test_delegate_rejects_invalid_harness_claimed_by_other_and_closed_cards(db_u
         dispatch.delegate(db_url, card["id"], "pi", actor="codex")
 
 
-def test_unfinished_dependencies_graceful_without_table_and_blocks_dispatch_when_present(db_url, tmp_path):
+def test_unfinished_dependencies_graceful_without_table_and_blocks_dispatch_when_present(tmp_path):
+    """Test existing 001->003 upgrade, missing card_dependencies table, and blocking deps in an isolated DB."""
     repo = _init_git_repo(tmp_path / "repo")
     wt_dir = tmp_path / "worktrees"
-    b = Board(db_url, actor="antigravity")
-    dep = b.add("Upstream dependency", status="ready")
-    child = b.add("Downstream card", body="Needs upstream first.", status="ready")
-    dispatch.delegate(db_url, child["id"], "antigravity", actor="antigravity")
+    sql_001 = (board_mod.MIGRATIONS / "001_board.sql").read_text(encoding="utf-8")
+    sql_003 = (board_mod.MIGRATIONS / "003_delegation.sql").read_text(encoding="utf-8")
 
-    # Without board.card_dependencies, dispatch succeeds (dry-run)
-    plan = dispatch.dispatch_card(
-        child["id"],
-        repo_root=repo,
-        worktrees_dir=wt_dir,
-        board_url=db_url,
-        dry_run=True,
-        home=tmp_path,
-    )
-    assert plan.card_key == f"OMNI-{child['id']}"
-    assert plan.dry_run is True
-    assert not (wt_dir / f"omni-{child['id']}").exists()
-
-    # Now create board.card_dependencies (matching OMNI-24's schema) and add an unfinished dependency
-    con = psycopg2.connect(db_url)
-    try:
-        with con:
-            with con.cursor() as cur:
-                cur.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS board.card_dependencies (
-                        card_id bigint NOT NULL REFERENCES board.cards(id) ON DELETE CASCADE,
-                        depends_on_id bigint NOT NULL REFERENCES board.cards(id) ON DELETE CASCADE,
-                        created_at timestamptz NOT NULL DEFAULT now(),
-                        PRIMARY KEY (card_id, depends_on_id),
-                        CHECK (card_id <> depends_on_id)
+    with _temp_db() as isolated_url:
+        # 1. Start from an existing 001_board.sql-only DB (no board.card_dependencies table)
+        con = psycopg2.connect(isolated_url)
+        try:
+            with con:
+                with con.cursor() as cur:
+                    cur.execute(sql_001)
+                    cur.execute(
+                        "INSERT INTO board.cards (title, body, status, created_by) "
+                        "VALUES ('Pre-migration card', 'Old shape', 'ready', 'test') RETURNING id"
                     )
-                    """
-                )
-                cur.execute(
-                    "INSERT INTO board.card_dependencies (card_id, depends_on_id) VALUES (%s, %s)",
-                    (child["id"], dep["id"]),
-                )
+                    pre_id = cur.fetchone()[0]
+                    # Upgrade existing DB with 003_delegation.sql under empty search_path (and re-run for idempotency)
+                    cur.execute("SET LOCAL search_path = ''")
+                    cur.execute(sql_003)
+                    cur.execute(sql_003)
+                    cur.execute("SELECT target_harness, review_tier FROM board.cards WHERE id = %s", (pre_id,))
+                    assert cur.fetchone() == (None, "auto")
+                    cur.execute("SELECT pg_catalog.to_regclass('board.card_dependencies')")
+                    assert cur.fetchone()[0] is None
+                    assert dispatch.unfinished_dependencies(cur, pre_id) == []
+        finally:
+            con.close()
+
+        # 2. Without board.card_dependencies, dispatch succeeds cleanly (dry-run)
+        b = Board(isolated_url, actor="antigravity")
+        dep = b.add("Upstream dependency", status="ready")
+        child = b.add("Downstream card", body="Needs upstream first.", status="ready")
+        dispatch.delegate(isolated_url, child["id"], "antigravity", actor="antigravity")
+
+        plan = dispatch.dispatch_card(
+            child["id"],
+            repo_root=repo,
+            worktrees_dir=wt_dir,
+            board_url=isolated_url,
+            dry_run=True,
+            home=tmp_path,
+        )
+        assert plan.card_key == f"OMNI-{child['id']}"
+        assert plan.dry_run is True
+        assert not (wt_dir / f"omni-{child['id']}").exists()
+
+        # 3. Create board.card_dependencies (matching OMNI-24's schema) and verify blocking + unblocking
+        con = psycopg2.connect(isolated_url)
+        try:
+            with con:
+                with con.cursor() as cur:
+                    cur.execute(
+                        """
+                        CREATE TABLE board.card_dependencies (
+                            card_id bigint NOT NULL REFERENCES board.cards(id) ON DELETE CASCADE,
+                            depends_on_id bigint NOT NULL REFERENCES board.cards(id) ON DELETE CASCADE,
+                            created_at timestamptz NOT NULL DEFAULT now(),
+                            PRIMARY KEY (card_id, depends_on_id),
+                            CHECK (card_id <> depends_on_id)
+                        )
+                        """
+                    )
+                    cur.execute(
+                        "INSERT INTO board.card_dependencies (card_id, depends_on_id) VALUES (%s, %s)",
+                        (child["id"], dep["id"]),
+                    )
+        finally:
+            con.close()
+
         with pytest.raises(DispatchError, match=f"blocked by unfinished dependencies: OMNI-{dep['id']}"):
             dispatch.dispatch_card(
                 child["id"],
                 repo_root=repo,
                 worktrees_dir=wt_dir,
-                board_url=db_url,
+                board_url=isolated_url,
                 dry_run=True,
                 home=tmp_path,
             )
@@ -192,16 +231,11 @@ def test_unfinished_dependencies_graceful_without_table_and_blocks_dispatch_when
             child["id"],
             repo_root=repo,
             worktrees_dir=wt_dir,
-            board_url=db_url,
+            board_url=isolated_url,
             dry_run=True,
             home=tmp_path,
         )
         assert unblocked.card_id == child["id"]
-    finally:
-        with con:
-            with con.cursor() as cur:
-                cur.execute("DROP TABLE IF EXISTS board.card_dependencies")
-        con.close()
 
 
 def test_dispatch_card_creates_worktree_and_sanitizes_child_env_on_execute(db_url, tmp_path, monkeypatch):
