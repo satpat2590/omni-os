@@ -99,7 +99,14 @@ class Board:
                     (cid, getpass.getuser(), self._actor_name(), kind, json.dumps(data or {})))
 
     @staticmethod
-    def _all_edges(cur) -> list[tuple[int, int]]:
+    def _has_dependencies_table(cur) -> bool:
+        cur.execute("select to_regclass('board.card_dependencies') is not null as ok")
+        return bool(cur.fetchone()["ok"])
+
+    @classmethod
+    def _all_edges(cls, cur) -> list[tuple[int, int]]:
+        if not cls._has_dependencies_table(cur):
+            return []
         cur.execute("select card_id, depends_on_id from board.card_dependencies order by card_id, depends_on_id")
         return [(r["card_id"], r["depends_on_id"]) for r in cur.fetchall()]
 
@@ -143,10 +150,13 @@ class Board:
             card = cur.fetchone()
             if not card:
                 raise BoardError(f"no card OMNI-{cid}")
-            cur.execute("select depends_on_id from board.card_dependencies where card_id = %s order by depends_on_id", (cid,))
-            depends_on = [r["depends_on_id"] for r in cur.fetchall()]
-            cur.execute("select card_id from board.card_dependencies where depends_on_id = %s order by card_id", (cid,))
-            blocks = [r["card_id"] for r in cur.fetchall()]
+            if self._has_dependencies_table(cur):
+                cur.execute("select depends_on_id from board.card_dependencies where card_id = %s order by depends_on_id", (cid,))
+                depends_on = [r["depends_on_id"] for r in cur.fetchall()]
+                cur.execute("select card_id from board.card_dependencies where depends_on_id = %s order by card_id", (cid,))
+                blocks = [r["card_id"] for r in cur.fetchall()]
+            else:
+                depends_on, blocks = [], []
             cur.execute("select at, account, os_user, actor, kind, data from board.events "
                         "where card_id = %s order by id", (cid,))
             events = [dict(e) for e in cur.fetchall()]
@@ -250,16 +260,19 @@ class Board:
                 raise BoardError(f"OMNI-{cid} is {now['status']}")
             if now["assignee"] and now["assignee"] != me:
                 raise BoardError(f"OMNI-{cid} is claimed by {now['assignee']}; coordinate there, don't fork the work")
-            cur.execute(
-                "select c.id, c.status from board.card_dependencies d "
-                "join board.cards c on c.id = d.depends_on_id "
-                "where d.card_id = %s order by c.id",
-                (cid,),
-            )
-            dep_rows = [dict(r) for r in cur.fetchall()]
-            dep_cards = {r["id"]: r for r in dep_rows}
-            dep_edges = [(cid, r["id"]) for r in dep_rows]
-            blockers = board_graph.blocking_deps(cid, dep_cards, dep_edges)
+            if self._has_dependencies_table(cur):
+                cur.execute(
+                    "select c.id, c.status from board.card_dependencies d "
+                    "join board.cards c on c.id = d.depends_on_id "
+                    "where d.card_id = %s order by c.id",
+                    (cid,),
+                )
+                dep_rows = [dict(r) for r in cur.fetchall()]
+                dep_cards = {r["id"]: r for r in dep_rows}
+                dep_edges = [(cid, r["id"]) for r in dep_rows]
+                blockers = board_graph.blocking_deps(cid, dep_cards, dep_edges)
+            else:
+                blockers = []
             if blockers and not force:
                 names = ", ".join(f"OMNI-{b}" for b in blockers)
                 raise BoardError(

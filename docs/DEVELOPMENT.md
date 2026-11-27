@@ -89,26 +89,32 @@ cd ~/omni && git merge public-main                           # into instance/<na
 
 ## The agent suite: how agents develop Omni
 
-Every coding agent (Claude Code, Codex, OpenCode, Pi) works from the same context, on the same
-board, and through the same gate.
+Every coding agent (Claude Code, Codex, Antigravity, OpenCode, Pi, DeepSeek Harness) works from the
+same context, on the same board, and through the same gate.
 
 | File | Read by | What it is |
 |---|---|---|
-| `AGENTS.md` | Codex, OpenCode, Pi (and Claude Code through `CLAUDE.md`) | The contract: accounts, the card-to-PR loop, the hard rules |
-| `.agents/skills/omni-*/SKILL.md` | Pi, OpenCode, Codex; Claude Code through `.claude/skills` | Board, change, test, review, architecture, migrations, release |
+| `AGENTS.md` | Codex, Antigravity, OpenCode, Pi, DSH (and Claude Code through `CLAUDE.md`) | The contract: accounts, the card-to-PR loop, the hard rules |
+| `.agents/skills/*/SKILL.md` | Antigravity, Pi, OpenCode, Codex; Claude Code through `.claude/skills` | Board, change, test, review, architecture, migrations, release, and `atma-soul-tree` |
 | `.opencode/` | OpenCode | `omni-dev` (the default builder) and `omni-reviewer` (read-only), with permissions that ask before pushing and refuse `git stash`, `pkill`, `launchctl` and `sudo` |
 | `.claude/agents/omni-reviewer.md` | Claude Code | The same read-only reviewer |
 | `scripts/omni-dev` | you | `scripts/omni-dev opencode` or `scripts/omni-dev pi ...`: starts the harness with its board identity. It refuses to start in a live instance tree, and it never loads the machine's secrets into the agent |
+| `scripts/omni-dispatch` | you / coordinator | Delegates cards across harnesses (`claude-code`, `codex`, `antigravity`, `opencode`, `pi`, `dsh`), verifies dependencies are clear, builds structured non-vague card briefs, and prepares card worktrees |
+| `scripts/install_hooks.py` & `scripts/hooks/` | git | Installs repo-managed `pre-commit`, `commit-msg`, and `pre-push` hooks (`core.hooksPath`) to block direct commits to `main`/`instance/*`, check hygiene, and validate `Card:`/`Agent:` trailers locally |
+| `scripts/review_gate.py` & `omni-sdlc/bin/omni-review-gate` | CI / reviewers | Classifies a branch diff as `auto` (localized/test/doc changes eligible for automated merge when CI is green) or `human` (architectural/security/migration/CI/large diffs requiring human review) |
 
 **The board.** `core/bin/omni-board` (`omni board` in core) is the shared list of work: cards,
-atomic claims, and a history that records which agent and which account did what. Point every
-account at one board with `OMNI_BOARD_URL`; without it, the board uses the ledger's database.
-Create its tables once with `omni board migrate`.
+atomic claims, actionable ordering (`in_progress`, `review`, `blocked`, `ready`, `backlog`),
+card-dependency DAG scheduling (`depend`, `undepend`, `graph`, `next` via `board_graph.py`), and an
+append-only audit log recording which agent and account did what. Point every account at one board
+with `OMNI_BOARD_URL`; without it, the board uses the ledger's database. Apply board migrations
+(`001`–`003`) with `omni board migrate`.
 
 **The gate.** `.github/workflows/ci.yml` runs every suite against Postgres 16, `scripts/hygiene.py`
 (the base names nobody and no machine; a machine adds private patterns through
-`OMNI_HYGIENE_EXTRA`), and `scripts/check_trailers.py` (every commit in a pull request carries
-`Card: OMNI-<id>` and `Agent: <identity>`). Protect `main` so these checks must pass before merging.
+`OMNI_HYGIENE_EXTRA`), `scripts/check_trailers.py` (every commit in a pull request carries
+`Card: OMNI-<id>` and `Agent: <identity>`), and `review-tier` (`scripts/review_gate.py`). Protect
+`main` so these checks must pass before merging.
 
 **Headless agents.** An instance can run Pi or OpenCode as a registry job, with a spend cap and a
 ledger row for every run:

@@ -27,8 +27,31 @@ Optional **Current situation** and **What do you want to work toward?** settings
 
 Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means the classifier abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
 
+## CLI-first Atma & Soul Tree
+
+Atma's backend is runnable directly from the CLI (for both humans and agents) alongside the native Mac apps. Install the `atma` command onto your `PATH` from any checkout:
+
+```bash
+atma/bin/atma install-cli          # symlinks ~/.local/bin/atma -> atma/bin/atma
+atma migrate                       # apply pending Atma database migrations
+atma add-task                      # opens an interactive menu (title, outcome, category, priority)
+atma add-task "Practice katakana" --priority 2 --json
+atma list-tasks
+atma complete-task                 # interactive picker, or pass a task ID
+```
+
+Atma's tag hierarchy is the **Soul Tree**, maintained declaratively in [`atma/soul_tree/omni_soul_tree.yaml`](atma/soul_tree/omni_soul_tree.yaml) separately from your tasks so trees and classifiers can be swapped without touching task history:
+
+```bash
+atma tree show                     # view the Soul Tree hierarchy
+atma tree validate                 # verify schema, roots, slugs, and acyclicity
+atma tree sync                     # idempotently sync Soul Tree nodes into public.tags
+scripts/atma-classify eval         # benchmark the swappable hierarchical classifier
+scripts/atma-classify classify --title "Write blog on uncertainty" --json
+```
+
 ## Development
 
-Atma's local service code lives in `atma/api`. The two SwiftUI apps live in `mac` and share a local command interface in `scripts/desktop.py`. Routine Mac use requires no HTTP listener. The script runner and run ledger live in `core`. Environment-specific registries, agent harnesses and other domains can be added by an instance owner. See the [product requirements](docs/PRODUCT.md), [data model](docs/DATA-MODEL.md) and [base development workflow](docs/DEVELOPMENT.md). Coding agents start with [`AGENTS.md`](AGENTS.md).
+Atma's local service code lives in `atma/api`, its declarative Soul Tree in `atma/soul_tree`, its CLI in `atma/cli.py` (`atma/bin/atma`), and its swappable two-stage hierarchical classifier in `atma/api/utils/classifiers`. The two SwiftUI apps live in `mac` and share a local command interface in `scripts/desktop.py`. Routine Mac use requires no HTTP listener. The script runner, run ledger, Kanban dependency DAG (`board_graph.py`), and multi-harness card dispatcher (`dispatch.py`) live in `core`. Repo-managed git hooks (`scripts/install_hooks.py`) and the risk-tiered review gate (`scripts/review_gate.py`) live in `scripts/` and `omni-sdlc/`. Environment-specific registries, agent harnesses and other domains can be added by an instance owner. See the [product requirements](docs/PRODUCT.md), [data model](docs/DATA-MODEL.md) and [base development workflow](docs/DEVELOPMENT.md). Coding agents start with [`AGENTS.md`](AGENTS.md).
 
 Run `./install.sh test` after installation for the integrated suites. Install the app build again after changing Swift code. This is a locally compiled macOS alpha. A distribution license has yet to be selected.

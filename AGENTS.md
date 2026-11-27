@@ -50,8 +50,10 @@ commit can be traced to the card and the agent behind it.
    Release a card you stop working on (`omni-board release <id> --note ...`); don't leave it
    claimed.
 
-`OMNI_AGENT` names you on the board and in trailers: `claude-code`, `codex`, `opencode/omni-dev`,
-`pi`, or `human`. Use it consistently.
+`OMNI_AGENT` names you on the board and in trailers: `claude-code`, `codex`, `antigravity`,
+`opencode/omni-dev`, `pi`, `dsh`, or `human`. Use it consistently. Install the repo-managed git
+hooks (`python3 scripts/install_hooks.py`) to enforce hygiene and commit trailers locally before
+pushing.
 
 ## Hard rules
 
@@ -97,6 +99,7 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 | `omni-architecture` | You need to know how a part works, or where something belongs. |
 | `omni-migrations` | You're changing a database schema. |
 | `omni-release` | You're the operator, publishing base or updating the instance. |
+| `atma-soul-tree` | You're adding, moving, renaming, or validating nodes in Atma's Soul Tree YAML. |
 
 ## This machine
 

@@ -14,17 +14,23 @@ way services load their secrets. Set `OMNI_AGENT` on every write. Add `--json` t
 you need to read the result.
 
 ```bash
-export OMNI_AGENT=codex            # or claude-code, opencode/omni-dev, pi, human
+export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
-core/bin/omni-board list                         # open cards, most urgent first
+core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
+core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
+core/bin/omni-board graph                        # dependency DAG view (--format text|dot|json)
 core/bin/omni-board list --mine                  # what you hold
-core/bin/omni-board show 12                      # one card and its full history
+core/bin/omni-board show 12                      # one card, its dependencies, and its full history
 core/bin/omni-board add "Short imperative title" --body-file notes.md --scope base --priority 2
+core/bin/omni-board depend 15 --on 12            # declare OMNI-15 depends on OMNI-12 (cycle-checked)
+core/bin/omni-board undepend 15 --on 12          # remove dependency edge
 core/bin/omni-board claim 12 --branch agent/codex/omni-12-fix-categories
 core/bin/omni-board comment 12 "core: 138 passed; api: 105 passed"
 core/bin/omni-board link 12 --pr https://github.com/satpat2590/omni-os/pull/7
 core/bin/omni-board move 12 review
 core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comment"
+scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
+scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan
 ```
 
 ## What the statuses mean
