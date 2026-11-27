@@ -53,20 +53,23 @@ class LevelScorer(Protocol):
 
 _STOPWORDS: frozenset[str] = frozenset(
     {
-        "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can",
-        "could", "daily", "did", "do", "does", "doing", "done", "for", "from",
-        "get", "getting", "go", "going", "got", "had", "has", "have", "having",
-        "her", "here", "him", "his", "hour", "hours", "i", "if", "in", "intend",
+        "a", "an", "and", "are", "around", "as", "at", "basic", "basics", "be",
+        "been", "being", "by", "can", "could", "daily", "develop", "developing",
+        "did", "do", "does", "doing", "done", "drill", "drilling", "drills",
+        "focus", "focusing", "for", "from", "get", "getting", "go", "going",
+        "got", "had", "has", "have", "having", "her", "here", "him", "his",
+        "hour", "hours", "i", "if", "improve", "improving", "in", "intend",
         "into", "is", "it", "its", "just", "make", "making", "me", "min", "mins",
         "minute", "minutes", "more", "most", "my", "need", "new", "next", "of",
         "off", "on", "one", "or", "our", "out", "over", "plan", "planning",
-        "practice", "practicing", "really", "session", "should", "so", "some",
-        "something", "stuff", "take", "taking", "task", "that", "the", "their",
-        "them", "then", "there", "these", "they", "thing", "things", "this",
-        "those", "through", "time", "to", "today", "tomorrow", "tonight", "try",
-        "trying", "under", "up", "us", "very", "want", "was", "we", "week",
-        "weekly", "were", "what", "when", "where", "which", "while", "who",
-        "will", "with", "work", "working", "would", "yesterday", "you", "your",
+        "practice", "practicing", "really", "review", "reviewing", "routine",
+        "session", "should", "so", "some", "something", "stuff", "take",
+        "taking", "task", "that", "the", "their", "them", "then", "there",
+        "these", "they", "thing", "things", "this", "those", "through", "time",
+        "to", "today", "tomorrow", "tonight", "try", "trying", "under", "up",
+        "us", "very", "want", "was", "we", "week", "weekly", "were", "what",
+        "when", "where", "which", "while", "who", "will", "with", "work",
+        "working", "would", "yesterday", "you", "your",
     }
 )
 
@@ -326,17 +329,17 @@ def char_ngrams(text: str, n: int = 4) -> set[str]:
 
 
 def expand_tokens_with_synonyms(tokens: Sequence[str]) -> dict[str, float]:
-    """Return canonical stemmed token->weight map (original 1.0, synonym expansions 0.55)."""
+    """Return canonical stemmed token->weight map (original 1.0, synonym expansions 0.72)."""
     weights: dict[str, float] = {}
     for tok in tokens:
         st = stem_token(tok)
         weights[st] = max(weights.get(st, 0.0), 1.0)
         for syn in _CONCEPT_SYNONYMS.get(tok, ()):
             syn_st = stem_token(syn)
-            weights[syn_st] = max(weights.get(syn_st, 0.0), 0.55)
+            weights[syn_st] = max(weights.get(syn_st, 0.0), 0.72)
         for syn in _CONCEPT_SYNONYMS.get(st, ()):
             syn_st = stem_token(syn)
-            weights[syn_st] = max(weights.get(syn_st, 0.0), 0.50)
+            weights[syn_st] = max(weights.get(syn_st, 0.0), 0.65)
     return weights
 
 

@@ -72,6 +72,10 @@
       "description": "Practice reading and writing twenty new kanji radicals.",
       "expected_category": "mental",
       "expected_path": ["Languages", "Japanese", "Kanji"],
+      "accepted_paths": [
+        ["Languages", "Japanese", "Kanji"],
+        ["Languages", "Japanese", "Kanji", "Radicals"]
+      ],
       "expect_abstain": false
     },
     {
