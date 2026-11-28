@@ -20,11 +20,13 @@ from atma.soul_tree import (  # noqa: E402
     SoulNode,
     SoulTree,
     add_node,
+    audit_tree,
     diff_trees,
     load_tree,
     move_node,
     remove_node,
     rename_node,
+    render_audit_report,
     render_text,
     save_tree,
     sync_to_db,
@@ -67,53 +69,89 @@ def _query(url: str, sql: str, params=()):
 # ---------------------------------------------------------------------------
 
 
-def test_canonical_soul_tree_loads_validates_and_covers_catalog():
+def test_canonical_soul_tree_loads_validates_and_covers_v2_structure():
     tree = load_tree(DEFAULT_TREE_PATH)
-    assert tree.version == 1
+    assert tree.version == 2
     assert tree.name == "omni-soul-tree"
     assert tree.roots == ["physical", "mental", "financial", "social"]
     assert validate_tree(tree) == []
+    assert 95 <= len(tree.nodes) <= 115
+    assert set(tree.root_descriptions) == set(tree.roots)
 
-    # Every branch and example activity from taxonomy.CATALOG must be preserved.
-    by_path: dict[tuple[str, tuple[str, ...]], SoulNode] = {}
-    for node in tree.nodes:
-        by_path[(node.category, tuple(tree.path_names(node.id)))] = node
+    node_ids = set(tree.node_map())
 
-    for root, paths in CATALOG.items():
-        for path, examples in paths.items():
-            assert (root, path) in by_path, f"Missing CATALOG path {(root, path)}"
-            node = by_path[(root, path)]
-            for ex in examples:
-                assert ex in node.examples, f"Missing example {ex!r} on {node.id}"
+    # Zero financial/ventures nodes and zero eliminated L4 degenerate chains.
+    assert not any("ventures" in nid for nid in node_ids)
+    assert "mental/languages/japanese/kanji/radicals" not in node_ids
+    assert "mental/computer-science/systems/linux/shell-scripting" not in node_ids
+    assert "physical/strength-training/mobility" not in node_ids
+    assert "physical/movement/stretching" not in node_ids
 
-    # Verify deep niche subtrees (3-4 levels deep) exist.
-    expected_deep_ids = {
+    # Key v2 subtrees exist (including Mathematics, refined CS, unified mobility, financial, social).
+    expected_ids = {
+        "mental/mathematics",
+        "mental/mathematics/arithmetic-and-number-sense",
+        "mental/mathematics/algebra",
+        "mental/mathematics/geometry-and-trigonometry",
+        "mental/mathematics/calculus",
+        "mental/mathematics/linear-algebra",
+        "mental/mathematics/probability-and-statistics",
+        "mental/mathematics/discrete-mathematics",
         "mental/languages/japanese/hiragana",
         "mental/languages/japanese/katakana",
         "mental/languages/japanese/kanji",
-        "mental/languages/japanese/kanji/radicals",
         "mental/languages/japanese/grammar",
         "mental/languages/japanese/listening",
         "mental/computer-science/systems/linux",
-        "mental/computer-science/systems/linux/shell-scripting",
         "mental/computer-science/systems/networking",
         "mental/computer-science/systems/storage",
         "mental/computer-science/systems/concurrency",
+        "mental/computer-science/software-engineering/architecture",
+        "mental/computer-science/software-engineering/backend-and-apis",
+        "mental/computer-science/software-engineering/frontend-and-ui",
+        "mental/computer-science/software-engineering/debugging-and-testing",
+        "mental/computer-science/software-engineering/devops-and-tooling",
+        "mental/computer-science/software-engineering/data-and-ml-systems",
         "physical/strength-training/deadlifts",
         "physical/strength-training/squats",
         "physical/strength-training/bench-press",
         "physical/strength-training/push-ups",
-        "physical/strength-training/mobility",
-        "physical/strength-training/mobility/hip-mobility",
-        "physical/strength-training/mobility/shoulder-mobility",
+        "physical/movement/mobility-and-stretching",
+        "physical/sleep-and-recovery/sleep-hygiene",
+        "physical/preventive-health/medical-and-dental",
+        "financial/bills-and-obligations",
+        "financial/budgeting-and-cashflow",
+        "financial/saving-and-emergency-fund",
+        "financial/investing/equities-and-index-funds",
+        "financial/investing/retirement-accounts",
+        "financial/taxes-and-compliance",
+        "financial/income-and-career/career-and-interviews",
+        "financial/debt-and-credit/debt-payoff",
+        "social/family",
+        "social/friendships",
+        "social/romantic-and-partner",
+        "social/community-and-volunteering/volunteering-and-service",
+        "social/professional-network/events-and-meetups",
+        "social/communication-and-mentorship/public-speaking",
     }
-    node_ids = set(tree.node_map())
-    assert expected_deep_ids.issubset(node_ids)
+    assert expected_ids.issubset(node_ids)
+
+    # Every node has contrastive rubrics and >= 5 examples, max depth <= 3.
+    for node in tree.nodes:
+        assert len(node.id.split("/")) - 1 <= 3
+        assert len(node.examples) >= 5
+        assert len(node.includes) >= 1
+        assert len(node.excludes) >= 1
+
+    # "Go to the gym" / "Going to the gym" duplicate removed from movement.
+    movement = tree.get("physical/movement")
+    assert movement is not None
+    assert all("gym" not in ex.lower() for ex in movement.examples)
 
 
 def test_validate_rejects_bad_version_roots_and_categories():
     bad = SoulTree(
-        version=2,
+        version=99,
         name="",
         roots=["physical", "bogus", "physical"],
         nodes=[
@@ -133,6 +171,68 @@ def test_validate_rejects_bad_version_roots_and_categories():
     assert any("bogus" in e for e in errors)
     assert any("duplicate root" in e.lower() for e in errors)
     assert any("not in declared roots" in e.lower() for e in errors)
+
+
+def test_schema_v1_and_v2_backwards_compatibility(tmp_path):
+    v1_path = tmp_path / "v1.yaml"
+    v1_path.write_text(
+        "version: 1\n"
+        "name: legacy-tree\n"
+        "roots: [mental]\n"
+        "nodes:\n"
+        "  - id: mental/writing\n"
+        "    name: Writing\n"
+        "    category: mental\n"
+        "    parent: null\n"
+        "    description: Writing practice.\n"
+        "    outcome: I intend to write.\n"
+        "    examples:\n"
+        "      - Write an essay\n"
+        "    governance: null\n",
+        encoding="utf-8",
+    )
+    v1 = load_tree(v1_path)
+    assert v1.version == 1
+    assert v1.root_descriptions == {}
+    assert v1.nodes[0].includes == []
+    assert v1.nodes[0].excludes == []
+    assert validate_tree(v1) == []
+
+    v2_path = tmp_path / "v2.yaml"
+    v2_tree = SoulTree(
+        version=2,
+        name="modern-tree",
+        roots=["mental"],
+        root_descriptions={"mental": {"description": "Mental skills.", "outcome": "I intend to learn."}},
+        nodes=[
+            SoulNode(
+                id="mental/algebra",
+                name="Algebra",
+                category="mental",
+                parent=None,
+                description="Equations and polynomials.",
+                outcome="I intend to solve algebra.",
+                includes=["Quadratic equations"],
+                excludes=["Calculus integrals"],
+                examples=["Solve quadratic equations"],
+            )
+        ],
+    )
+    assert validate_tree(v2_tree) == []
+    save_tree(v2_tree, v2_path)
+    reloaded = load_tree(v2_path)
+    assert reloaded.version == 2
+    assert reloaded.root_descriptions["mental"]["description"] == "Mental skills."
+    assert reloaded.nodes[0].includes == ["Quadratic equations"]
+    assert reloaded.nodes[0].excludes == ["Calculus integrals"]
+
+    # Bad root_descriptions / empty includes item rejected
+    bad_v2 = reloaded.copy()
+    bad_v2.root_descriptions["bogus"] = "Not a root"
+    bad_v2.nodes[0].includes = [""]
+    errs = validate_tree(bad_v2)
+    assert any("root_descriptions" in e for e in errs)
+    assert any("includes" in e for e in errs)
 
 
 def test_validate_rejects_cycles_and_self_parent():
@@ -317,23 +417,24 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
         examples=["Practice calligraphy"],
     )
     # Remove a leaf
-    new_tree = remove_node(new_tree, "social/community")
+    new_tree = remove_node(new_tree, "social/family")
     # Move a leaf under another parent in the same category
     new_tree = move_node(new_tree, "mental/languages/japanese/grammar", "mental/languages")
-    # Modify a node's description
+    # Modify a node's description and includes rubric
     piano = new_tree.get("mental/music/piano")
     assert piano is not None
     piano.description = "Updated piano practice description."
+    piano.includes.append("Jazz chord voicings")
 
     diff = diff_trees(old_tree, new_tree)
     assert [n["id"] for n in diff["added"]] == ["mental/writing/calligraphy"]
-    assert [n["id"] for n in diff["removed"]] == ["social/community"]
+    assert [n["id"] for n in diff["removed"]] == ["social/family"]
     assert any(
         m["old_id"] == "mental/languages/japanese/grammar" and m["new_id"] == "mental/languages/grammar"
         for m in diff["moved"]
     )
     assert any(
-        m["id"] == "mental/music/piano" and "description" in m["changes"]
+        m["id"] == "mental/music/piano" and "description" in m["changes"] and "includes" in m["changes"]
         for m in diff["modified"]
     )
     assert diff["summary"] == {"added": 1, "removed": 1, "moved": 1, "modified": 1}
@@ -363,16 +464,170 @@ def test_save_tree_deterministic_yaml_roundtrip(tmp_path):
 def test_render_text_full_and_filtered():
     tree = load_tree(DEFAULT_TREE_PATH)
     rendered_all = render_text(tree)
-    assert "omni-soul-tree (v1" in rendered_all
+    assert "omni-soul-tree (v2" in rendered_all
     assert "Hiragana [mental/languages/japanese/hiragana]" in rendered_all
     assert "Deadlifts [physical/strength-training/deadlifts]" in rendered_all
 
     rendered_fin = render_text(tree, category="financial")
-    assert "Taxes [financial/taxes]" in rendered_fin
+    assert "Taxes and Compliance [financial/taxes-and-compliance]" in rendered_fin
     assert "Hiragana" not in rendered_fin
 
     with pytest.raises(ValueError, match="Unknown category"):
         render_text(tree, category="nonexistent")
+
+
+def test_audit_tree_passes_strict_on_canonical_v2():
+    tree = load_tree(DEFAULT_TREE_PATH)
+    report = audit_tree(tree)
+    assert report["passed"] is True
+    assert report["strict_passed"] is True, f"Audit findings: {report['errors']} {report['warnings']}"
+    assert report["error_count"] == 0
+    assert report["warning_count"] == 0
+    s = report["summary"]
+    assert s["max_depth"] <= 3
+    assert s["examples_min"] >= 5
+    assert s["rubric_coverage"] == {
+        "root_descriptions_pct": 100.0,
+        "includes_pct": 100.0,
+        "excludes_pct": 100.0,
+    }
+    text = render_audit_report(report, strict=True)
+    assert "PASS (strict)" in text
+    assert "Root balance:" in text
+
+
+def test_audit_tree_detects_depth_chains_duplicates_rubrics_and_overlaps():
+    bad_tree = SoulTree(
+        version=2,
+        name="audit-bad",
+        roots=["physical", "mental"],
+        root_descriptions={"physical": "Physical body."},  # missing mental
+        nodes=[
+            SoulNode(
+                id="physical/a",
+                name="A",
+                category="physical",
+                parent=None,
+                description="Heavy lifting gym workout training.",
+                outcome="I intend to lift weights at the gym.",
+                includes=["Barbell lifting"],
+                excludes=[],  # missing excludes
+                examples=[
+                    "Go to the gym",
+                    "Going to the gym",  # near-duplicate
+                    "Lift weights",
+                ],  # too few (< 5)
+            ),
+            SoulNode(
+                id="physical/a/b",
+                name="B",
+                category="physical",
+                parent="physical/a",  # 1-child chain on physical/a
+                description="Level two child.",
+                outcome="I intend level two.",
+                includes=["Item"],
+                excludes=["Other"],
+                examples=["Alpha one", "Beta two", "Gamma three", "Delta four", "Epsilon five"],
+            ),
+            SoulNode(
+                id="physical/a/b/c",
+                name="C",
+                category="physical",
+                parent="physical/a/b",  # 1-child chain on physical/a/b
+                description="Level three child.",
+                outcome="I intend level three.",
+                includes=["Item"],
+                excludes=["Other"],
+                examples=["Zeta one", "Eta two", "Theta three", "Iota four", "Kappa five"],
+            ),
+            SoulNode(
+                id="physical/a/b/c/d",
+                name="D",
+                category="physical",
+                parent="physical/a/b/c",  # depth 4 exceeds max_depth=3
+                description="Level four degenerate leaf.",
+                outcome="I intend level four.",
+                includes=[],  # missing includes
+                excludes=["Other"],
+                examples=["Lambda one", "Mu two", "Nu three", "Xi four", "Lift weights"],  # cross-node dup
+            ),
+            SoulNode(
+                id="mental/sib1",
+                name="Alpha Systems",
+                category="mental",
+                parent=None,
+                description="Distributed consensus protocols and raft replication systems.",
+                outcome="I intend to study distributed consensus protocols.",
+                includes=["Raft consensus and Paxos replication"],
+                excludes=["UI styling"],
+                examples=[
+                    "Read raft consensus paper",
+                    "Trace paxos replication logs",
+                    "Study distributed consensus quorum",
+                    "Analyze leader election failover",
+                    "Implement consensus heartbeat timer",
+                ],
+            ),
+            SoulNode(
+                id="mental/sib2",
+                name="Beta Systems",
+                category="mental",
+                parent=None,
+                description="Distributed consensus protocols and raft replication systems.",
+                outcome="I intend to study distributed consensus protocols.",
+                includes=["Raft consensus and Paxos replication"],
+                excludes=["UI styling"],
+                examples=[
+                    "Review raft consensus notes",
+                    "Inspect paxos replication safety",
+                    "Compare distributed consensus quorums",
+                    "Debug leader election timeout",
+                    "Test consensus heartbeat messages",
+                ],
+            ),
+        ],
+    )
+    report = audit_tree(bad_tree)
+    err_codes = {e["code"] for e in report["errors"]}
+    warn_codes = {w["code"] for w in report["warnings"]}
+    assert report["passed"] is False
+    assert "max_depth_exceeded" in err_codes
+    assert "single_child_chain" in err_codes
+    assert "too_few_examples" in err_codes
+    assert "near_duplicate_example" in err_codes
+    assert "duplicate_example_cross_node" in err_codes
+    assert "missing_root_description" in err_codes
+    assert "missing_includes" in err_codes
+    assert "missing_excludes" in err_codes
+    assert "sibling_lexical_overlap" in warn_codes
+
+
+def test_cli_soul_tree_audit_command_and_alias(tmp_path):
+    res = _run_atma_bin(["soul-tree", "audit", "--strict", "--json"])
+    assert res.returncode == 0, res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["passed"] is True
+    assert payload["strict_passed"] is True
+    assert payload["error_count"] == 0
+    assert payload["warning_count"] == 0
+
+    res_tree = _run_atma_bin(["tree", "audit", "--strict"])
+    assert res_tree.returncode == 0, res_tree.stderr
+    assert "PASS (strict)" in res_tree.stdout
+
+    # Bad tree fails with exit code 1
+    bad_file = tmp_path / "bad_audit.yaml"
+    bad_file.write_text(
+        "version: 2\nname: bad\nroots: [mental]\nnodes:\n"
+        "  - id: mental/x\n    name: X\n    category: mental\n    parent: null\n"
+        "    description: Desc\n    outcome: Out\n    examples: [Only one]\n",
+        encoding="utf-8",
+    )
+    bad_res = _run_atma_bin(["soul-tree", "audit", "--strict", "--file", str(bad_file), "--json"])
+    assert bad_res.returncode == 1
+    bad_payload = json.loads(bad_res.stdout)
+    assert bad_payload["passed"] is False
+    assert bad_payload["error_count"] >= 1
 
 
 # ---------------------------------------------------------------------------

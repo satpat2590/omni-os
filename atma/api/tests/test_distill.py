@@ -77,14 +77,14 @@ def test_a_path_walks_each_level_and_stops_where_the_path_ends(tree):
 
 
 def test_two_tags_split_the_root_and_walk_both_branches(tree):
-    rows = rows_for_case({"id": "v", "title": "ship my app", "expected_paths": [
-        {"category": "mental", "path": ["Computer Science", "Software Engineering"]},
-        {"category": "financial", "path": ["Ventures", "Product Development"]},
+    rows = rows_for_case({"id": "v", "title": "timed mock coding interview solving graph dp", "expected_paths": [
+        {"category": "mental", "path": ["Computer Science", "Algorithms"]},
+        {"category": "financial", "path": ["Income and Career", "Career and Interviews"]},
     ]}, tree)
     assert _gold(rows[0]) == {"mental": 0.5, "financial": 0.5}
     golds = [_gold(r) for r in rows[1:]]
-    assert {"financial/ventures/product-development": 1.0} in golds
-    assert {"mental/computer-science/software-engineering": 1.0} in golds
+    assert {"financial/income-and-career/career-and-interviews": 1.0} in golds
+    assert {"mental/computer-science/algorithms": 1.0} in golds
 
 
 def test_abstain_and_root_only_cases(tree):
@@ -97,19 +97,19 @@ def test_abstain_and_root_only_cases(tree):
 def test_build_rows_excludes_the_benchmark_prefers_trusted_sources_and_splits_stably(tree):
     bench = load_benchmark(REAL_BENCHMARK_PATH)
     teacher = [
-        {"id": "t1", "title": "Pay the gas bill", "expected_category": "financial", "expected_path": ["Bills"]},
+        {"id": "t1", "title": "Pay the gas bill", "expected_category": "financial", "expected_path": ["Bills and Obligations"]},
         {"id": "t2", "title": bench[0]["title"], "description": bench[0]["description"],
          "expected_category": "mental", "expected_path": ["Writing"]},
         {"id": "t3", "title": "needs a label", "needs_label": True},
         {"id": "t4", "title": "bad path", "expected_category": "mental", "expected_path": ["Nope"]},
     ]
     feedback = [{"id": "f1", "title": "pay the gas bill", "expected_category": "financial",
-                 "expected_path": ["Budgeting"]}]
+                 "expected_path": ["Budgeting and Cashflow"]}]
     rows, stats = build_rows([("teacher", teacher), ("feedback", feedback)], tree, exclude=bench)
     assert stats["excluded"] == 1 and stats["skipped"] == 1 and len(stats["errors"]) == 1
     # The owner's label for the same text wins over the teacher's.
     gas = [r for r in rows if r["case_id"] == "f1"]
-    assert gas and _gold(gas[-1]) == {"financial/budgeting": 1.0} and gas[0]["weight"] == 3.0
+    assert gas and _gold(gas[-1]) == {"financial/budgeting-and-cashflow": 1.0} and gas[0]["weight"] == 3.0
     assert not [r for r in rows if r["case_id"] in ("t1", "t2")]
     assert split_of({"title": "A b", "description": ""}, 0.5) == split_of({"title": "a  B"}, 0.5)
 
@@ -139,9 +139,11 @@ def test_teacher_requests_cover_every_node(tree):
 def test_teacher_requests_ask_for_two_tags_on_paired_branches(tree):
     reqs = {r["node_id"]: r for r in teacher_requests(tree, per_node=10)}
     arch = reqs["mental/computer-science/software-engineering/architecture"]["instructions"]
-    assert "financial > Ventures > Product Development" in arch and "both paths" in arch
-    pd = reqs["financial/ventures/product-development"]["instructions"]
-    assert "mental > Computer Science > Software Engineering" in pd and "Debugging and Testing" in pd
+    assert "financial > Income and Career > Freelance and Consulting Admin" in arch and "both paths" in arch
+    fc = reqs["financial/income-and-career/freelance-and-consulting-admin"]["instructions"]
+    assert "mental > Computer Science > Software Engineering" in fc and "Debugging and Testing" in fc
+    algo = reqs["mental/computer-science/algorithms"]["instructions"]
+    assert "financial > Income and Career > Career and Interviews" in algo and "both paths" in algo
     assert "both paths" not in reqs["physical/endurance"]["instructions"]
     assert all("both paths" not in r["instructions"] for r in teacher_requests(tree, per_node=10, pairs={}))
 
@@ -210,7 +212,7 @@ def test_distill_cli_builds_rows_and_requests(tmp_path):
     env = dict(os.environ, OMNI_PYTHON=sys.executable)
     cases = tmp_path / "cases.jsonl"
     cases.write_text(json.dumps({"cases": [
-        {"title": "pay the gas bill", "expected_paths": [{"category": "financial", "path": ["Bills"]}]},
+        {"title": "pay the gas bill", "expected_paths": [{"category": "financial", "path": ["Bills and Obligations"]}]},
     ]}) + "\n")
     out = tmp_path / "rows.jsonl"
     res = subprocess.run([str(script), "build", "--teacher", str(cases), "--out", str(out)],

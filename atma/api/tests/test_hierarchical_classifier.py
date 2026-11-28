@@ -281,6 +281,62 @@ def test_soul_tree_yaml_loading_and_fallback_parser(tmp_path: Path):
     assert parsed["nodes"][5]["examples"] == ["Practice hiragana", "Practice ひらがな"]
 
 
+def test_soul_tree_v2_root_descriptions_and_rubrics_in_pyyaml_and_fallback(tmp_path: Path):
+    v2_yaml = """\
+version: 2
+name: test-v2-tree
+roots:
+  - physical
+  - mental
+root_descriptions:
+  physical:
+    description: Custom physical root summary.
+    outcome: I intend to train my physical body.
+  mental: Custom mental string summary.
+nodes:
+  - id: mental/mathematics
+    name: Mathematics
+    category: mental
+    parent: null
+    description: Quantitative proofs and math study.
+    outcome: I intend to study math.
+    includes:
+      - Proof exercises
+      - Exam problem sets
+    excludes:
+      - Coding interviews
+    examples:
+      - Solve linear algebra eigenvalues
+    governance: null
+"""
+    p = tmp_path / "v2.yaml"
+    p.write_text(v2_yaml, encoding="utf-8")
+
+    tree = SoulTreeView.from_yaml(p)
+    assert tree.version == 2
+    assert tree.root_profile("physical") == ("Custom physical root summary.", "I intend to train my physical body.")
+    assert tree.root_profile("mental")[0] == "Custom mental string summary."
+    node = tree.get_node("mental/mathematics")
+    assert node is not None
+    assert node.includes == ("Proof exercises", "Exam problem sets")
+    assert node.excludes == ("Coding interviews",)
+
+    # Stdlib fallback parser parses v2 root_descriptions, includes, and excludes identically.
+    parsed = _fallback_parse_soul_tree_yaml(v2_yaml)
+    assert parsed["version"] == 2
+    assert parsed["root_descriptions"]["physical"]["description"] == "Custom physical root summary."
+    assert parsed["root_descriptions"]["mental"] == "Custom mental string summary."
+    assert parsed["nodes"][0]["includes"] == ["Proof exercises", "Exam problem sets"]
+    assert parsed["nodes"][0]["excludes"] == ["Coding interviews"]
+
+    # Default canonical Soul Tree v2 loads with all rubrics intact.
+    default_tree = SoulTreeView.load_default()
+    assert default_tree.version == 2
+    assert 95 <= default_tree.total_nodes <= 115
+    la = default_tree.get_node("mental/mathematics/linear-algebra")
+    assert la is not None and la.includes and la.excludes
+
+
 def test_soul_tree_catalog_fallback_and_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     cat_tree = SoulTreeView.from_catalog()
     assert cat_tree.roots == ("physical", "mental", "financial", "social")

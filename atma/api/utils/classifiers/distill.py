@@ -190,11 +190,14 @@ def cases_from_feedback(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     return cases
 
 
-# Branches whose tasks usually carry a second tag: building your own product is both a skill
-# (software engineering) and venture work (product development). Keyed by node-id prefix.
+# Branches whose tasks frequently carry a second cross-root tag (for example technical interview
+# coding drills that advance both CS algorithms and career interview prep, or freelance engineering
+# deliverables). Keyed by node-id prefix.
 TWO_TAG_PAIRS: dict[str, str] = {
-    "mental/computer-science/software-engineering": "financial/ventures/product-development",
-    "financial/ventures/product-development": "mental/computer-science/software-engineering",
+    "mental/computer-science/algorithms": "financial/income-and-career/career-and-interviews",
+    "financial/income-and-career/career-and-interviews": "mental/computer-science/algorithms",
+    "mental/computer-science/software-engineering": "financial/income-and-career/freelance-and-consulting-admin",
+    "financial/income-and-career/freelance-and-consulting-admin": "mental/computer-science/software-engineering",
 }
 
 
@@ -225,11 +228,11 @@ def teacher_requests(
                 pair_cat, pair_node = pair
                 pair_kids = [n.name for n in tree.descendants_of(pair_cat) if n.id.startswith(pair_node.id + "/")]
                 two_tag = (
-                    f" A task that builds, fixes or ships the person's own product belongs both here and under "
+                    f" A task that spans both domains belongs here and under "
                     f"'{' > '.join([pair_cat, *pair_node.path])}'"
                     + (f" (or its most specific fitting node: {', '.join(pair_kids)})" if pair_kids else "")
                     + ": give both paths, this node's first. Make at least a third of the tasks such two-tag "
-                    "tasks; keep the rest single-tag (learning, practice, or work not for one's own product)."
+                    "tasks; keep the rest single-tag (belonging solely to this node)."
                 )
             siblings = [n for n in tree.children_of(category, node.parent) if n.id != node.id]
             children = tree.children_of(category, node.id)

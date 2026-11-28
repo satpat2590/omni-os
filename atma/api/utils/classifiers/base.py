@@ -119,11 +119,13 @@ def _parse_yaml_scalar(raw: str) -> Any:
 
 
 def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
-    """Minimal stdlib YAML parser for canonical Soul Tree YAML files when PyYAML is unavailable."""
+    """Minimal stdlib YAML parser for canonical Soul Tree YAML files (v1 & v2) when PyYAML is unavailable."""
     data: dict[str, Any] = {}
     nodes: list[dict[str, Any]] = []
     in_nodes = False
     in_roots_list = False
+    in_root_descriptions = False
+    current_root_desc_key: str | None = None
     current_node: dict[str, Any] | None = None
     current_list_key: str | None = None
 
@@ -136,6 +138,8 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
         if indent == 0:
             in_nodes = False
             in_roots_list = False
+            in_root_descriptions = False
+            current_root_desc_key = None
             current_node = None
             current_list_key = None
             if ":" not in stripped:
@@ -154,12 +158,33 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
                 else:
                     data["roots"] = []
                     in_roots_list = True
+            elif key == "root_descriptions":
+                if rest:
+                    data["root_descriptions"] = _parse_yaml_scalar(rest)
+                else:
+                    data["root_descriptions"] = {}
+                    in_root_descriptions = True
             else:
                 data[key] = _parse_yaml_scalar(rest)
             continue
 
         if in_roots_list and stripped.startswith("- "):
             data.setdefault("roots", []).append(_parse_yaml_scalar(stripped[2:]))
+            continue
+
+        if in_root_descriptions and ":" in stripped:
+            k, v = stripped.split(":", 1)
+            k = k.strip()
+            v = v.strip()
+            if indent <= 2:
+                if v == "":
+                    data["root_descriptions"][k] = {}
+                    current_root_desc_key = k
+                else:
+                    data["root_descriptions"][k] = _parse_yaml_scalar(v)
+                    current_root_desc_key = None
+            elif current_root_desc_key is not None and isinstance(data["root_descriptions"].get(current_root_desc_key), dict):
+                data["root_descriptions"][current_root_desc_key][k] = _parse_yaml_scalar(v)
             continue
 
         if in_nodes:
@@ -224,6 +249,8 @@ class TreeNode:
     description: str = ""
     outcome: str = ""
     examples: tuple[str, ...] = ()
+    includes: tuple[str, ...] = ()
+    excludes: tuple[str, ...] = ()
     governance: Any = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -235,6 +262,8 @@ class TreeNode:
             "path": list(self.path),
             "description": self.description,
             "outcome": self.outcome,
+            "includes": list(self.includes),
+            "excludes": list(self.excludes),
             "examples": list(self.examples),
             "governance": self.governance,
         }
@@ -373,6 +402,10 @@ class SoulTreeView:
                 stack.extend(reversed(children))
         return result
 
+    @property
+    def root_descriptions(self) -> dict[str, tuple[str, str]]:
+        return {root: self.root_profile(root) for root in self.roots}
+
     def root_profile(self, root: str) -> tuple[str, str]:
         if root in self._root_descriptions:
             return self._root_descriptions[root]
@@ -454,6 +487,25 @@ class SoulTreeView:
             path_cache[nid] = resolved
             return resolved
 
+        raw_root_desc = doc.get("root_descriptions")
+        parsed_root_desc: dict[str, tuple[str, str]] = {}
+        if raw_root_desc is not None:
+            if not isinstance(raw_root_desc, dict):
+                raise ValueError("Soul Tree YAML 'root_descriptions' must be a mapping.")
+            for root_key, spec in raw_root_desc.items():
+                rk = str(root_key).strip().lower()
+                default_desc, default_outcome = DEFAULT_ROOT_DESCRIPTIONS.get(
+                    rk, (f"Tasks related to {rk}.", f"I intend to work on {rk}.")
+                )
+                if isinstance(spec, str) and spec.strip():
+                    parsed_root_desc[rk] = (spec.strip(), default_outcome)
+                elif isinstance(spec, dict):
+                    desc_val = str(spec.get("description") or "").strip() or default_desc
+                    outcome_val = str(spec.get("outcome") or "").strip() or default_outcome
+                    parsed_root_desc[rk] = (desc_val, outcome_val)
+                else:
+                    raise ValueError(f"Invalid root_descriptions entry for '{rk}'.")
+
         tree_nodes: list[TreeNode] = []
         for nid in ordered_ids:
             entry = by_id_raw[nid]
@@ -466,6 +518,16 @@ class SoulTreeView:
                 examples = (examples_raw,)
             else:
                 examples = tuple(str(e).strip() for e in examples_raw if str(e).strip())
+            includes_raw = entry.get("includes") or []
+            if isinstance(includes_raw, str):
+                includes = (includes_raw.strip(),) if includes_raw.strip() else ()
+            else:
+                includes = tuple(str(item).strip() for item in includes_raw if str(item).strip())
+            excludes_raw = entry.get("excludes") or []
+            if isinstance(excludes_raw, str):
+                excludes = (excludes_raw.strip(),) if excludes_raw.strip() else ()
+            else:
+                excludes = tuple(str(item).strip() for item in excludes_raw if str(item).strip())
             tree_nodes.append(
                 TreeNode(
                     id=nid,
@@ -476,11 +538,19 @@ class SoulTreeView:
                     description=str(entry.get("description") or "").strip(),
                     outcome=str(entry.get("outcome") or "").strip(),
                     examples=examples,
+                    includes=includes,
+                    excludes=excludes,
                     governance=entry.get("governance"),
                 )
             )
 
-        return cls(name=name, roots=roots, nodes=tree_nodes, version=version)
+        return cls(
+            name=name,
+            roots=roots,
+            nodes=tree_nodes,
+            version=version,
+            root_descriptions=parsed_root_desc or None,
+        )
 
     @classmethod
     def from_catalog(cls, name: str = "omni-catalog") -> "SoulTreeView":

@@ -1,7 +1,13 @@
-"""Atma Soul Tree: declarative tag hierarchy schema, operations, and DB sync."""
+"""Atma Soul Tree: declarative tag hierarchy schema, operations, auditing, and DB sync."""
+from .audit import (
+    AuditFinding,
+    audit_tree,
+    render_audit_report,
+)
 from .schema import (
     DEFAULT_TREE_PATH,
     SCHEMA_VERSION,
+    SUPPORTED_SCHEMA_VERSIONS,
     VALID_ROOTS,
     SoulNode,
     SoulTree,
@@ -19,17 +25,21 @@ from .schema import (
 )
 
 __all__ = [
+    "AuditFinding",
     "DEFAULT_TREE_PATH",
     "SCHEMA_VERSION",
+    "SUPPORTED_SCHEMA_VERSIONS",
     "VALID_ROOTS",
     "SoulNode",
     "SoulTree",
     "add_node",
+    "audit_tree",
     "diff_trees",
     "load_tree",
     "move_node",
     "remove_node",
     "rename_node",
+    "render_audit_report",
     "render_text",
     "save_tree",
     "slugify",
