@@ -190,11 +190,47 @@ def cases_from_feedback(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     return cases
 
 
-def teacher_requests(tree: SoulTreeView, per_node: int = 40) -> list[dict[str, Any]]:
-    """One generation request per node: new task phrasings, sibling hard negatives, abstentions."""
+# Branches whose tasks usually carry a second tag: building your own product is both a skill
+# (software engineering) and venture work (product development). Keyed by node-id prefix.
+TWO_TAG_PAIRS: dict[str, str] = {
+    "mental/computer-science/software-engineering": "financial/ventures/product-development",
+    "financial/ventures/product-development": "mental/computer-science/software-engineering",
+}
+
+
+def _pair_for(node_id: str, pairs: dict[str, str]) -> str | None:
+    for prefix, other in pairs.items():
+        if node_id == prefix or node_id.startswith(prefix + "/"):
+            return other
+    return None
+
+
+def teacher_requests(
+    tree: SoulTreeView, per_node: int = 40, pairs: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """One generation request per node: new task phrasings, sibling hard negatives, abstentions.
+
+    Nodes under a ``pairs`` prefix also ask for two-tag tasks that belong both here and in the
+    paired branch, so the distilled model learns the two-tag shape and not one tag or the other.
+    """
+    pairs = TWO_TAG_PAIRS if pairs is None else pairs
+    by_id = {n.id: (c, n) for c in tree.roots for n in tree.descendants_of(c)}
     requests = []
     for category in tree.roots:
         for node in tree.descendants_of(category):
+            pair_id = _pair_for(node.id, pairs)
+            pair = by_id.get(pair_id) if pair_id else None
+            two_tag = ""
+            if pair:
+                pair_cat, pair_node = pair
+                pair_kids = [n.name for n in tree.descendants_of(pair_cat) if n.id.startswith(pair_node.id + "/")]
+                two_tag = (
+                    f" A task that builds, fixes or ships the person's own product belongs both here and under "
+                    f"'{' > '.join([pair_cat, *pair_node.path])}'"
+                    + (f" (or its most specific fitting node: {', '.join(pair_kids)})" if pair_kids else "")
+                    + ": give both paths, this node's first. Make at least a third of the tasks such two-tag "
+                    "tasks; keep the rest single-tag (learning, practice, or work not for one's own product)."
+                )
             siblings = [n for n in tree.children_of(category, node.parent) if n.id != node.id]
             children = tree.children_of(category, node.id)
             requests.append({
@@ -212,7 +248,9 @@ def teacher_requests(tree: SoulTreeView, per_node: int = 40) -> list[dict[str, A
                     f"Write {per_node} distinct tasks a person might type into a to-do app that belong exactly at "
                     f"'{' > '.join([category, *node.path])}'"
                     + (" and not in any of its children" if children else "")
-                    + ". Vary length, tone and detail: terse lowercase titles, typos, optional one-line "
+                    + "."
+                    + two_tag
+                    + " Vary length, tone and detail: terse lowercase titles, typos, optional one-line "
                     "descriptions, first person. Do not copy the examples. Then write 5 near-miss tasks that "
                     "belong to a sibling instead (label them with that sibling's path) and 3 tasks that mention "
                     "this topic but should abstain (observing someone else, negated, or too vague). Answer as "

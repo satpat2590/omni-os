@@ -136,6 +136,16 @@ def test_teacher_requests_cover_every_node(tree):
     assert all(r["count"] == 10 for r in reqs)
 
 
+def test_teacher_requests_ask_for_two_tags_on_paired_branches(tree):
+    reqs = {r["node_id"]: r for r in teacher_requests(tree, per_node=10)}
+    arch = reqs["mental/computer-science/software-engineering/architecture"]["instructions"]
+    assert "financial > Ventures > Product Development" in arch and "both paths" in arch
+    pd = reqs["financial/ventures/product-development"]["instructions"]
+    assert "mental > Computer Science > Software Engineering" in pd and "Debugging and Testing" in pd
+    assert "both paths" not in reqs["physical/endurance"]["instructions"]
+    assert all("both paths" not in r["instructions"] for r in teacher_requests(tree, per_node=10, pairs={}))
+
+
 def test_local_provider_is_keyless_loopback_only(monkeypatch):
     for name in ("ATMA_JEV_LOCAL_URL", "ATMA_JEV_LOCAL_MODEL", "TYPESAFE_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(name, raising=False)
