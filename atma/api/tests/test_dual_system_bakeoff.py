@@ -1,0 +1,425 @@
+"""Deterministic unit tests for dual_system.py and bakeoff.py."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import pytest
+
+from utils.classifiers.backends import DecisionModelScorer, LLMBranchScorer
+from utils.classifiers.bakeoff import (
+    BakeoffContender,
+    filter_cases_by_split,
+    main as bakeoff_cli_main,
+    render_markdown_table,
+    run_bakeoff,
+)
+from utils.classifiers.base import ClassificationResult, SoulTreeView, TreeNode
+from utils.classifiers.calibration import Calibration
+from utils.classifiers.dual_system import (
+    DualSystemClassifier,
+    DualSystemPolicy,
+    System2Decision,
+    top_candidates_from_result,
+)
+from utils.classifiers.flat_discriminative import NodeScoringResult, enforce_hierarchy_coherence
+from utils.classifiers.hierarchical import HierarchicalClassifier
+from utils.classifiers.memory import DynamicKNNMemory, HashingTextEncoder
+from utils.classifiers.runtime import HostedClassifierClient
+
+
+def _build_tree() -> SoulTreeView:
+    nodes = [
+        TreeNode("physical/movement", "Movement", "physical", None, ("Movement",), "General movement."),
+        TreeNode("physical/movement/walking", "Walking", "physical", "physical/movement", ("Movement", "Walking"), "Walking."),
+        TreeNode("physical/movement/hiking", "Hiking", "physical", "physical/movement", ("Movement", "Hiking"), "Trail hiking."),
+        TreeNode("mental/cs", "Computer Science", "mental", None, ("Computer Science",), "Software engineering."),
+        TreeNode("mental/cs/python", "Python", "mental", "mental/cs", ("Computer Science", "Python"), "Python code."),
+        TreeNode("mental/cs/databases", "Databases", "mental", "mental/cs", ("Computer Science", "Databases"), "SQL & Postgres."),
+        TreeNode("financial/investing", "Investing", "financial", None, ("Investing",), "Investments."),
+    ]
+    return SoulTreeView(name="dual-test-tree", roots=("physical", "mental", "financial"), nodes=nodes)
+
+
+class _StubSystem1:
+    """Deterministic System-1 stub returning exact configured node probabilities."""
+
+    name = "stub-s1"
+
+    def __init__(
+        self,
+        scores: Mapping[str, float],
+        *,
+        abstain_score: float = 0.0,
+        abstain_reason: str | None = None,
+    ) -> None:
+        self._scores = dict(scores)
+        self._abstain_score = abstain_score
+        self._abstain_reason = abstain_reason
+
+    def score_nodes(
+        self,
+        title: str,
+        description: str = "",
+        hint: str | None = None,
+        tree: SoulTreeView | None = None,
+    ) -> NodeScoringResult:
+        tree = tree or _build_tree()
+        raw = {n.id: float(self._scores.get(n.id, 0.0)) for n in tree.nodes}
+        return NodeScoringResult(
+            raw_scores=raw,
+            coherent_scores=enforce_hierarchy_coherence(raw, tree),
+            abstain_score=self._abstain_score,
+            abstain_reason=self._abstain_reason,
+            candidates_evaluated=len(tree.nodes),
+            method="flat:stub",
+        )
+
+    def classify(
+        self,
+        title: str,
+        description: str = "",
+        hint: str | None = None,
+        tree: SoulTreeView | None = None,
+    ) -> ClassificationResult:
+        raise NotImplementedError
+
+
+# ---------------------------------------------------------------------------
+# dual_system.py tests
+# ---------------------------------------------------------------------------
+
+
+def test_dual_system_auto_tag_single_and_multilabel() -> None:
+    tree = _build_tree()
+    s1 = _StubSystem1({"mental/cs/python": 0.91, "financial/investing": 0.74})
+    dual = DualSystemClassifier(system1=s1)
+    res = dual.classify("Build Python ETF backtester", tree=tree)
+    assert res.method == "dual:system1"
+    assert res.node_id == "mental/cs/python"
+    assert len(res.secondary) == 1
+    assert res.secondary[0].node_id == "financial/investing"
+
+
+def test_dual_system_knn_personal_memory_override_without_retraining() -> None:
+    tree = _build_tree()
+    # System 1 is uncertain and leans wrong
+    s1 = _StubSystem1({"physical/movement/walking": 0.35, "mental/cs/databases": 0.25})
+    memory = DynamicKNNMemory(encoder=HashingTextEncoder(dim=256), min_similarity=0.35)
+    memory.add_correction(
+        "Quarterly pg_stat_statements index audit",
+        node_ids=("mental/cs/databases",),
+    )
+
+    dual = DualSystemClassifier(system1=s1, memory=memory)
+    res = dual.classify("Quarterly pg_stat_statements index audit", tree=tree)
+    assert res.method == "dual:system1+knn"
+    assert res.node_id == "mental/cs/databases"
+    assert res.confidence >= 0.78
+
+
+def test_dual_system_hierarchical_parent_backoff_on_sibling_ambiguity() -> None:
+    tree = _build_tree()
+    # Walking (0.52) vs Hiking (0.48): both moderate, narrow gap (0.04), parent sum 1.0 >= 0.72!
+    s1 = _StubSystem1(
+        {
+            "physical/movement/walking": 0.52,
+            "physical/movement/hiking": 0.48,
+        }
+    )
+    dual = DualSystemClassifier(system1=s1)
+    res = dual.classify("Go out on the park path", tree=tree)
+    assert res.method == "dual:parent_backoff"
+    assert res.node_id == "physical/movement"
+    assert res.path == ["Movement"]
+
+
+def test_dual_system_escalates_top_k_and_knn_examples_to_system2_adapters() -> None:
+    tree = _build_tree()
+    # Uncertain System 1 -> triggers System 2 escalation
+    s1 = _StubSystem1({"mental/cs/python": 0.46, "mental/cs/databases": 0.42, "financial/investing": 0.15})
+    memory = DynamicKNNMemory(encoder=HashingTextEncoder(dim=256), min_similarity=0.25)
+    memory.add_correction("Write Postgres SQL trigger", node_ids=("mental/cs/databases",))
+
+    # 1. Custom callable System 2 receives bounded shortlist + nearest kNN examples
+    seen_calls: list[dict[str, Any]] = []
+
+    def fake_s2(title, desc, candidates, nearest_examples, _tree):
+        seen_calls.append({
+            "candidates": [c.id for c in candidates],
+            "nearest": [m.entry.title for m in nearest_examples],
+        })
+        return System2Decision(node_scores={"mental/cs/databases": 0.94}, reason="resolved_db")
+
+    policy = DualSystemPolicy(
+        escalate_top_k=3,
+        escalate_memory_k=2,
+        sibling_backoff_enabled=False,  # force System-2 escalation
+    )
+    dual_callable = DualSystemClassifier(system1=s1, memory=memory, system2=fake_s2, policy=policy)
+    res = dual_callable.classify("Write Postgres index migration", tree=tree)
+    assert res.method == "dual:system2"
+    assert res.node_id == "mental/cs/databases"
+    assert len(seen_calls) == 1
+    assert len(seen_calls[0]["candidates"]) <= 3
+    assert "Write Postgres SQL trigger" in seen_calls[0]["nearest"]
+
+    # 2. LLMBranchScorer System-2 adapter
+    llm_scorer = LLMBranchScorer(
+        complete_fn=lambda msgs: json.dumps(
+            {"scores": {"mental/cs/python": 0.95, "mental/cs/databases": 0.10, "abstain": 0.02}}
+        )
+    )
+    dual_llm = DualSystemClassifier(system1=s1, memory=memory, system2=llm_scorer, policy=policy)
+    res_llm = dual_llm.classify("Debug asyncio event loop", tree=tree)
+    assert res_llm.method == "dual:system2"
+    assert res_llm.node_id == "mental/cs/python"
+    assert len(llm_scorer.call_log) == 1
+
+    # 3. DecisionModelScorer System-2 adapter
+    class _FakeJevClient:
+        enabled = True
+
+        def decide(self, state, questions):
+            return {"branch": {"probabilities": {"mental/cs/databases": 0.92, "abstain": 0.03}}}
+
+    dec_scorer = DecisionModelScorer(client=_FakeJevClient())
+    dual_dec = DualSystemClassifier(system1=s1, system2=dec_scorer, policy=policy)
+    res_dec = dual_dec.classify("Analyze slow query plan", tree=tree)
+    assert res_dec.method == "dual:system2"
+    assert res_dec.node_id == "mental/cs/databases"
+
+    # 4. HostedClassifierClient System-2 adapter
+    hosted = HostedClassifierClient(
+        base_url="https://classifier.example.invalid",
+        transport=lambda u, p, h, t: {"scores": {"mental/cs/python": 0.96, "abstain": 0.01}},
+    )
+    dual_hosted = DualSystemClassifier(system1=s1, system2=hosted, policy=policy)
+    res_hosted = dual_hosted.classify("Package python wheel", tree=tree)
+    assert res_hosted.method == "dual:system2"
+    assert res_hosted.node_id == "mental/cs/python"
+
+
+def test_dual_system_abstain_needs_context_and_ui_top_candidates() -> None:
+    tree = _build_tree()
+
+    # Abstain-aware calibration: System-1 abstain must stay needs_context even with calibration attached
+    s1_abstain = _StubSystem1({"mental/cs/python": 0.10}, abstain_score=0.92, abstain_reason="observer_only")
+    cal = Calibration(a=1.2, b=0.1, scorer="stub")
+    dual_abs = DualSystemClassifier(system1=s1_abstain, calibration=cal)
+    res_abs = dual_abs.classify("Watched my friend code", tree=tree)
+    assert res_abs.method == "needs_context"
+    assert res_abs.abstain_reason == "observer_only"
+
+    # Uncertain with no System 2 -> needs_context + top_candidates for 1-tap UI confirm
+    s1_low = _StubSystem1({"mental/cs/python": 0.42, "financial/investing": 0.36})
+    dual_low = DualSystemClassifier(system1=s1_low)
+    res_low = dual_low.classify("Check numbers", tree=tree)
+    assert res_low.method == "needs_context"
+    assert res_low.abstain_reason == "low_confidence"
+    ui_cands = top_candidates_from_result(res_low, tree, limit=3)
+    assert len(ui_cands) >= 2
+    assert ui_cands[0]["node_id"] in {"mental/cs", "mental/cs/python"}
+
+    # Adapts ANY SoulTreeClassifier (e.g. HierarchicalClassifier("local")) cleanly
+    dual_wrapped = DualSystemClassifier(system1=HierarchicalClassifier("local"))
+    res_wrapped = dual_wrapped.classify("Write pytest tests in Python", tree=tree)
+    assert res_wrapped.category in {"mental", "unclassified"}
+
+
+# ---------------------------------------------------------------------------
+# bakeoff.py & scripts/atma-bakeoff tests
+# ---------------------------------------------------------------------------
+
+
+class _ScriptedClassifier:
+    def __init__(self, name: str, answers: dict[str, ClassificationResult]) -> None:
+        self.name = name
+        self._answers = answers
+
+    def classify(
+        self,
+        title: str,
+        description: str = "",
+        hint: str | None = None,
+        tree: SoulTreeView | None = None,
+    ) -> ClassificationResult:
+        return self._answers[title]
+
+
+def test_bakeoff_metrics_including_abstain_fp_and_split_filter(tmp_path: Path) -> None:
+    tree = _build_tree()
+    cases = [
+        {
+            "id": "c1",
+            "title": "Single tag task",
+            "expected_category": "mental",
+            "expected_path": ["Computer Science", "Python"],
+            "expect_abstain": False,
+            "split": "holdout",
+        },
+        {
+            "id": "c2",
+            "title": "Two tag task",
+            "expected_paths": [
+                {"category": "mental", "path": ["Computer Science", "Python"]},
+                {"category": "mental", "path": ["Computer Science", "Databases"]},
+            ],
+            "expect_abstain": False,
+            "split": "holdout",
+        },
+        {
+            "id": "c3",
+            "title": "Vague abstain task",
+            "expect_abstain": True,
+            "split": "holdout",
+        },
+        {
+            "id": "c4",
+            "title": "Dev calibration item",
+            "expected_category": "financial",
+            "expected_path": ["Investing"],
+            "expect_abstain": False,
+            "split": "dev_cal",
+        },
+    ]
+
+    assert len(filter_cases_by_split(cases, "holdout")) == 3
+    assert len(filter_cases_by_split(cases, "dev_cal")) == 1
+
+    # Contender A: perfect on all 3 holdout cases (including 2-tag and abstain)
+    perfect = _ScriptedClassifier(
+        "perfect",
+        {
+            "Single tag task": ClassificationResult("mental", ["Computer Science", "Python"], "mental/cs/python", 0.95, "flat"),
+            "Two tag task": ClassificationResult(
+                "mental",
+                ["Computer Science", "Python"],
+                "mental/cs/python",
+                0.92,
+                "flat",
+                secondary=(
+                    ClassificationResult("mental", ["Computer Science", "Databases"], "mental/cs/databases", 0.88, "flat"),
+                ),
+            ),
+            "Vague abstain task": ClassificationResult("unclassified", [], None, 0.90, "needs_context", abstain_reason="vague"),
+        },
+    )
+
+    # Contender B: misses 2nd tag on Two tag task AND commits an abstain false positive above gate!
+    reckless = _ScriptedClassifier(
+        "reckless",
+        {
+            "Single tag task": ClassificationResult("mental", ["Computer Science", "Python"], "mental/cs/python", 0.90, "flat"),
+            "Two tag task": ClassificationResult("mental", ["Computer Science", "Python"], "mental/cs/python", 0.85, "flat"),
+            "Vague abstain task": ClassificationResult("physical", ["Movement"], "physical/movement", 0.95, "flat"),
+        },
+    )
+
+    report = run_bakeoff(
+        [
+            BakeoffContender("perfect", perfect),
+            BakeoffContender("reckless", reckless),
+        ],
+        tree=tree,
+        cases=cases,
+        split="holdout",
+        gate=0.80,
+    )
+    assert report["total_cases"] == 3
+    r_perf, r_reck = report["results"]
+
+    assert r_perf["strict_exact_match"] == pytest.approx(1.0)
+    assert r_perf["set_f1"] == pytest.approx(1.0)
+    assert r_perf["two_tag_recall"] == pytest.approx(1.0)
+    assert r_perf["auto_tag_precision"] == pytest.approx(1.0)
+    assert r_perf["wrong_answer_rate_at_gate"] == pytest.approx(0.0)
+    assert r_perf["abstain_false_positives_at_gate"] == 0
+
+    # Reckless: 1/3 strict exact (Single tag task only); 2-tag recall is 1/2 = 0.5;
+    # auto_tagged_count = 3 (all >= 0.80), only 1 is exact -> auto_tag_precision = 1/3,
+    # abstain_false_positives_at_gate = 1, wrong_answer_rate_at_gate = 2/3!
+    assert r_reck["strict_exact_match"] == pytest.approx(1 / 3, abs=1e-3)
+    assert r_reck["two_tag_recall"] == pytest.approx(0.5)
+    assert r_reck["auto_tagged_count"] == 3
+    assert r_reck["abstain_false_positives_at_gate"] == 1
+    assert r_reck["auto_tag_precision"] == pytest.approx(1 / 3, abs=1e-3)
+    assert r_reck["wrong_answer_rate_at_gate"] == pytest.approx(2 / 3, abs=1e-3)
+    assert r_reck["ece"] is not None and r_reck["ece"] > 0.5
+
+    md = render_markdown_table(report)
+    assert "| Contender |" in md
+    assert "| perfect |" in md
+    assert "| reckless |" in md
+
+
+def test_bakeoff_cli_and_script_invocation(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bench_path = tmp_path / "mini_bench.json"
+    bench_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "cases": [
+                    {
+                        "id": "b1",
+                        "title": "Practice hiragana",
+                        "expected_category": "mental",
+                        "expected_path": ["Languages", "Japanese", "Hiragana"],
+                        "expect_abstain": False,
+                        "split": "holdout",
+                    },
+                    {
+                        "id": "b2",
+                        "title": "Don't study French",
+                        "expect_abstain": True,
+                        "split": "holdout",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_json = tmp_path / "report.json"
+    out_md = tmp_path / "report.md"
+
+    rc = bakeoff_cli_main([
+        "--contenders", "local", "onnx-flat", "dual-system",
+        "--benchmark", str(bench_path),
+        "--split", "holdout",
+        "--gate", "0.80",
+        "--out-json", str(out_json),
+        "--out-md", str(out_md),
+    ])
+    assert rc == 0
+    stdout = capsys.readouterr().out
+    assert "| local |" in stdout
+    assert "| onnx-flat |" in stdout
+    assert "| dual-system |" in stdout
+    assert out_json.is_file()
+    assert out_md.is_file()
+
+    # Verify scripts/atma-bakeoff wrapper runs cleanly
+    repo_root = Path(__file__).resolve().parents[3]
+    script = repo_root / "scripts" / "atma-bakeoff"
+    proc = subprocess.run(
+        [
+            "bash",
+            str(script),
+            "--contenders",
+            "local,onnx-flat",
+            "--benchmark",
+            str(bench_path),
+            "--json",
+        ],
+        env={**os.environ, "OMNI_PYTHON": sys.executable},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    parsed = json.loads(proc.stdout)
+    assert len(parsed["results"]) == 2

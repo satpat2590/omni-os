@@ -1,0 +1,18 @@
+#!/bin/bash
+# atma-bakeoff: Head-to-head benchmark harness for Atma Soul Tree classifiers.
+#
+#   scripts/atma-bakeoff --contenders local onnx-flat dual-system --benchmark real --gate 0.80
+#   scripts/atma-bakeoff --contenders local onnx-flat --split holdout --out-md report.md --out-json report.json
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+py="${OMNI_PYTHON:-}"
+for candidate in \
+    "$root/atma/api/.venv/bin/python" \
+    "$root/.omni-local/api/bin/python" \
+    "$(command -v python3 || true)"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || { echo "atma-bakeoff: no Python interpreter found" >&2; exit 2; }
+export PYTHONPATH="$root/atma/api:$root/lib/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -m utils.classifiers.bakeoff "$@"

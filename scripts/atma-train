@@ -1,0 +1,19 @@
+#!/bin/bash
+# atma-train: Hardware-agnostic Soul Tree classifier trainer (CUDA / ROCm / MPS / CPU).
+#
+#   scripts/atma-train --check-device [--json]
+#   scripts/atma-train --backend prototype_head --dataset benchmark.json --output-dir ./model
+#   scripts/atma-train --backend pytorch_encoder --device auto --dataset data.jsonl --output-dir ./model --export-onnx
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+py="${OMNI_PYTHON:-}"
+for candidate in \
+    "$root/atma/api/.venv/bin/python" \
+    "$root/.omni-local/api/bin/python" \
+    "$(command -v python3 || true)"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || { echo "atma-train: no Python interpreter found" >&2; exit 2; }
+export PYTHONPATH="$root/atma/api:$root/lib/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -m utils.classifiers.training "$@"
