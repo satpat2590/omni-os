@@ -140,7 +140,10 @@ def _load():
             classifier = HierarchicalClassifier(backend, multi_root=multi_root,
                                                 fallback_scorer=LocalHybridScorer(**local_kwargs))
         else:
-            classifier = get_classifier(backend)
+            try:
+                classifier = get_classifier(backend, **local_kwargs)
+            except TypeError:
+                classifier = get_classifier(backend)
         if cal is not None:
             # Remaps only results this backend's scorer produced; a fallback keeps its own scale.
             classifier = CalibratedClassifier(classifier, cal)

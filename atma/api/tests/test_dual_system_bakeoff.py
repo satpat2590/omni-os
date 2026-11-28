@@ -502,3 +502,43 @@ def test_bakeoff_cli_and_script_invocation(tmp_path: Path, capsys: pytest.Captur
 
     contender_local = resolve_contender("local", nlp_dir=str(tmp_path), device="auto")
     assert contender_local.classifier.scorer.nlp_dir == tmp_path
+
+
+def test_get_classifier_and_router_resolve_new_backend_aliases(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Verify base.get_classifier and ATMA_CLASSIFIER_BACKEND resolve all OMNI-40 aliases."""
+    from utils import router
+    from utils.classifiers.base import get_classifier, list_classifiers
+    from utils.classifiers.flat_discriminative import (
+        ModernDiscriminativeClassifier,
+        ONNXFlatMultiLabelClassifier,
+    )
+
+    available = list_classifiers()
+    for name in ("onnx_flat", "modern_discriminative", "dual_system", "hosted"):
+        assert name in available
+
+    assert isinstance(get_classifier("onnx_flat"), ONNXFlatMultiLabelClassifier)
+    assert isinstance(get_classifier("onnx-flat"), ONNXFlatMultiLabelClassifier)
+    assert isinstance(get_classifier("modern_discriminative"), ModernDiscriminativeClassifier)
+    assert isinstance(get_classifier("dual_system"), DualSystemClassifier)
+    assert isinstance(get_classifier("hosted"), HostedClassifierClient)
+
+    # Verify ATMA_CLASSIFIER_BACKEND + ATMA_CLASSIFIER_NLP_DIR work cleanly in router._load()
+    try:
+        monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", str(tmp_path))
+        for backend_name, expected_cls in (
+            ("onnx_flat", ONNXFlatMultiLabelClassifier),
+            ("dual_system", DualSystemClassifier),
+            ("modern_discriminative", ModernDiscriminativeClassifier),
+            ("hosted", HostedClassifierClient),
+        ):
+            monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", backend_name)
+            router.reset()
+            clf, _ = router._load()
+            assert isinstance(clf, expected_cls)
+            if backend_name == "onnx_flat":
+                assert clf.nlp_dir == tmp_path
+    finally:
+        router.reset()

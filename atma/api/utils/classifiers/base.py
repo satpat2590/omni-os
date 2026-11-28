@@ -637,6 +637,51 @@ ClassifierFactory = Callable[..., SoulTreeClassifier]
 
 _REGISTRY: dict[str, tuple[ClassifierFactory, str]] = {}
 
+# Lazy built-in backend aliases resolved on demand in get_classifier() so optional
+# or heavier classifier modules are never imported until actually requested.
+_LAZY_BACKENDS: dict[str, tuple[str, str, str]] = {
+    "onnx_flat": (
+        ".flat_discriminative",
+        "ONNXFlatMultiLabelClassifier",
+        "Zero-new-deps System-1 flat multi-label ONNX classifier (MiniLM + DeBERTa-v3-xsmall) with C-HMCNN coherence.",
+    ),
+    "onnx-flat": (
+        ".flat_discriminative",
+        "ONNXFlatMultiLabelClassifier",
+        "Alias for onnx_flat (System-1 flat multi-label ONNX classifier).",
+    ),
+    "modern_discriminative": (
+        ".flat_discriminative",
+        "ModernDiscriminativeClassifier",
+        "Hardware-agnostic modern discriminative multi-label classifier (GLiClass / HF reranker / prototype_head).",
+    ),
+    "modern-discriminative": (
+        ".flat_discriminative",
+        "ModernDiscriminativeClassifier",
+        "Alias for modern_discriminative.",
+    ),
+    "modern": (
+        ".flat_discriminative",
+        "ModernDiscriminativeClassifier",
+        "Alias for modern_discriminative.",
+    ),
+    "dual_system": (
+        ".dual_system",
+        "DualSystemClassifier",
+        "Atma Dual-System orchestrator (System-1 flat multi-label + Dynamic kNN + parent backoff + optional System-2).",
+    ),
+    "dual-system": (
+        ".dual_system",
+        "DualSystemClassifier",
+        "Alias for dual_system.",
+    ),
+    "hosted": (
+        ".runtime",
+        "HostedClassifierClient",
+        "HTTP JSON client for a centralized hosted Atma classifier service.",
+    ),
+}
+
 
 def register_classifier(
     name: str,
@@ -653,14 +698,19 @@ def register_classifier(
 
 def list_classifiers() -> list[str]:
     """Return sorted names of registered built-in and plugin classifiers."""
-    return sorted(_REGISTRY.keys())
+    return sorted(set(_REGISTRY.keys()) | set(_LAZY_BACKENDS.keys()))
 
 
 def describe_classifiers() -> list[dict[str, str]]:
     """Return metadata for all registered classifiers."""
+    combined: dict[str, str] = {
+        name: desc for name, (_, _, desc) in _LAZY_BACKENDS.items()
+    }
+    for name, (_, desc) in _REGISTRY.items():
+        combined[name] = desc
     return [
         {"name": name, "description": desc}
-        for name, (_, desc) in sorted(_REGISTRY.items())
+        for name, desc in sorted(combined.items())
     ]
 
 
@@ -674,6 +724,12 @@ def get_classifier(name_or_import_path: str, **kwargs: Any) -> SoulTreeClassifie
     if lowered in _REGISTRY:
         factory, _ = _REGISTRY[lowered]
         return factory(**kwargs)
+
+    if lowered in _LAZY_BACKENDS:
+        rel_module, attr_name, _ = _LAZY_BACKENDS[lowered]
+        module = importlib.import_module(rel_module, package=__package__)
+        target = getattr(module, attr_name)
+        return target(**kwargs)
 
     if ":" in spec:
         module_path, attr_name = spec.split(":", 1)
