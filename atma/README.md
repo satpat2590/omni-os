@@ -32,7 +32,8 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 | `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off (exact catalog matches only). |
 | `ATMA_CLASSIFIER_BACKEND` | `local` | `local` (offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
 | `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the local backend's embedding boost. |
-| `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. |
+| `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
+| `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
 | `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
 
@@ -55,6 +56,19 @@ Serve the trained model on this machine and point the backend at it:
 
 Promote it only when `scripts/atma-classify eval --benchmark real --backend decision` beats the
 `local` backend on exact path and wrong-answer rate.
+
+A model distilled from teacher-written tasks is overconfident on how you actually phrase tasks, so
+calibrate it on real labeled cases before trusting the auto-tag gate:
+
+    scripts/atma-classify calibrate --backend decision --multi-root --model laya-atma --out calibration.json
+
+The fit is a monotone two-parameter (Platt) map, so it never changes which tag wins. It applies
+only to results the model itself produced; a fallback to `local`, or a catalog match, keeps its own
+confidence. The report is cross-validated, each case remapped by a fit that never saw it, and the
+file records the lowest gate whose held-out precision reaches `--target-precision` (default 0.93)
+on at least a tenth of the answered cases, or none if no gate does.
+Set `ATMA_CLASSIFIER_CALIBRATION` to the file and leave `ATMA_AUTOTAG_MIN_CONFIDENCE` unset to use
+that gate. Refit after every retrain: a calibration belongs to one model.
 
 ## Native app & routines
 

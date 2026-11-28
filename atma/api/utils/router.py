@@ -29,12 +29,56 @@ def enabled() -> bool:
     return os.environ.get("ATMA_CLASSIFIER", "hierarchical").strip().lower() != "catalog"
 
 
-def min_confidence() -> float:
-    raw = os.environ.get("ATMA_AUTOTAG_MIN_CONFIDENCE", "").strip()
+def _backend() -> str:
+    return os.environ.get("ATMA_CLASSIFIER_BACKEND", "local").strip() or "local"
+
+
+_calibration_cache: dict[tuple, Any] = {}
+
+
+def calibration():
+    """The fitted calibration for the configured backend (ATMA_CLASSIFIER_CALIBRATION), or None.
+
+    A file fitted for another scorer is ignored: its map says nothing about this backend's scores.
+    """
+    path = os.environ.get("ATMA_CLASSIFIER_CALIBRATION", "").strip()
+    if not path:
+        return None
     try:
-        value = float(raw) if raw else DEFAULT_MIN_CONFIDENCE
-    except ValueError:
-        value = DEFAULT_MIN_CONFIDENCE
+        key = (path, os.path.getmtime(path), _backend())
+    except OSError:
+        print(f"[WARN] classifier calibration not found: {path}")
+        return None
+    with _lock:
+        if key not in _calibration_cache:
+            from .classifiers.calibration import Calibration
+
+            try:
+                cal = Calibration.load(path)
+            except (ValueError, KeyError, TypeError) as exc:
+                print(f"[WARN] classifier calibration unreadable ({path}): {exc}")
+                cal = None
+            if cal is not None and cal.scorer != key[2]:
+                print(f"[WARN] classifier calibration is for {cal.scorer!r}, backend is {key[2]!r}: ignored")
+                cal = None
+            _calibration_cache.clear()
+            _calibration_cache[key] = cal
+        return _calibration_cache[key]
+
+
+def min_confidence() -> float:
+    """The auto-tag gate: ATMA_AUTOTAG_MIN_CONFIDENCE, else the calibration's fitted gate, else 0.65."""
+    raw = os.environ.get("ATMA_AUTOTAG_MIN_CONFIDENCE", "").strip()
+    value = DEFAULT_MIN_CONFIDENCE
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = DEFAULT_MIN_CONFIDENCE
+    else:
+        cal = calibration()
+        if cal is not None and cal.min_confidence is not None:
+            value = cal.min_confidence
     return max(0.0, min(1.0, value))
 
 
@@ -66,7 +110,7 @@ class Route:
 
 def _settings() -> tuple:
     return (
-        os.environ.get("ATMA_CLASSIFIER_BACKEND", "local").strip() or "local",
+        _backend(),
         os.environ.get("ATMA_CLASSIFIER_NLP_DIR", "").strip(),
         os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0",
         os.environ.get("ATMA_SOUL_TREE_PATH", "").strip(),
@@ -75,13 +119,15 @@ def _settings() -> tuple:
 
 def _load():
     """The configured classifier and Soul Tree, built once per configuration."""
-    key = _settings()
+    cal = calibration()
+    key = (*_settings(), cal)
     with _lock:
         if key in _cache:
             return _cache[key]
         from .classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView, get_classifier
+        from .classifiers.calibration import CalibratedClassifier
 
-        backend, nlp_dir, multi_root, tree_path = key
+        backend, nlp_dir, multi_root, tree_path, _ = key
         tree = SoulTreeView.load_default(tree_path or None)
         local_kwargs = {"nlp_dir": nlp_dir} if nlp_dir else {}
         if backend == "local":
@@ -92,6 +138,9 @@ def _load():
                                                 fallback_scorer=LocalHybridScorer(**local_kwargs))
         else:
             classifier = get_classifier(backend)
+        if cal is not None:
+            # Remaps only results this backend's scorer produced; a fallback keeps its own scale.
+            classifier = CalibratedClassifier(classifier, cal)
         _cache.clear()
         _cache[key] = (classifier, tree)
         return classifier, tree
@@ -101,6 +150,7 @@ def reset() -> None:
     """Forget the cached classifier (tests, or after the Soul Tree file changes)."""
     with _lock:
         _cache.clear()
+        _calibration_cache.clear()
 
 
 def route(title: str, description: str | None = "", hint: str | None = None) -> Route | None:
