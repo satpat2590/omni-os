@@ -9,9 +9,11 @@ each request from the case's gold paths. Every recorded request becomes a row::
     {"state": {...}, "questions": {"branch": {...}}, "gold": {"branch": {"probabilities": {...}}},
      "case_id", "source", "weight", "split"}
 
-which is the ``{state, questions, gold}`` shape a Laya/Jev fine-tune reads. ``abstain`` is gold at
-the root for a task that needs context, and at a deeper level for "the path stops here". A task
-with two tags gets an even split between both roots and a walk down each branch.
+which is the ``{state, questions, gold}`` shape a Laya/Jev fine-tune reads. ``abstain`` has
+level-specific semantics: at Level 0 (``scope == "roots"``) it means the task needs context
+(vague, observer-only, or negated); at Level >= 1 it means STOP HERE at the current parent
+category rather than forcing a narrower child. Multi-tag tasks (cross-root OR same-root) split
+probability evenly at their divergence scope and walk every gold branch.
 
 Sources, in order of trust: owner feedback (``classification_feedback``), reviewed cases (a
 benchmark-format file), and teacher-generated cases. ``teacher_requests`` writes one generation
@@ -45,8 +47,10 @@ class _GoldClient:
         self.tree = tree
         self.records: list[dict[str, Any]] = []
         self.root_only = root_only
-        # node ids on every gold path, by the scope (root name or parent node id) they are chosen in
-        self.next_by_scope: dict[str, str] = {}
+        # Ordered unique child node ids on every gold path, keyed by parent scope (root name or parent node id).
+        # Supports cross-root AND same-root multi-tag paths without silently dropping sibling targets.
+        self.next_by_scope: dict[str, list[str]] = {}
+        self.terminal_scopes: set[str] = set()
         self.roots: list[str] = []
         for category, path in sorted(gold):
             if category not in self.roots:
@@ -56,8 +60,11 @@ class _GoldClient:
                 node = tree.find_by_path(category, list(path[:depth]))
                 if node is None:
                     raise ValueError(f"path not in the Soul Tree: {category}/{'/'.join(path)}")
-                self.next_by_scope.setdefault(parent_scope, node.id)
+                targets = self.next_by_scope.setdefault(parent_scope, [])
+                if node.id not in targets:
+                    targets.append(node.id)
                 parent_scope = node.id
+            self.terminal_scopes.add(parent_scope)
         if root_only and root_only not in self.roots:
             self.roots.append(root_only)
 
@@ -76,25 +83,33 @@ class _GoldClient:
             # Only the root is known (a category correction): record nothing below it.
             return {"branch": {"probabilities": {k: (1.0 if k == ABSTAIN else 0.0) for k in keys}}}
         else:
-            target = self.next_by_scope.get(str(scope))
-            probs = {k: (1.0 if k == (target if target in keys else ABSTAIN) else 0.0) for k in keys}
+            scope_key = str(scope)
+            targets = [t for t in self.next_by_scope.get(scope_key, []) if t in keys]
+            if scope_key in self.terminal_scopes and ABSTAIN in keys and targets:
+                targets = [*targets, ABSTAIN]
+            probs = {k: 0.0 for k in keys}
+            if targets:
+                for target in targets:
+                    probs[target] = 1.0 / len(targets)
+            else:
+                probs[ABSTAIN] = 1.0
         self.records.append({"state": state, "questions": questions,
                              "gold": {"branch": {"probabilities": probs}}})
         return {"branch": {"probabilities": probs}}
 
 
 def _walker(client: _GoldClient) -> HierarchicalClassifier:
-    # Thresholds only need to follow one-hot or even-split gold: probe both roots of a two-tag case.
+    # Thresholds only need to follow one-hot or even-split gold across cross-root or same-root branches.
     return HierarchicalClassifier(
         DecisionModelScorer(client=client),
         enable_catalog_fastpath=False,
         multi_root=True,
         multi_min_score=0.0,
         root_threshold=0.2,
-        child_threshold=0.5,
+        child_threshold=0.25,
         root_probe_margin=1.0,
         tie_margin=0.0,
-        abstain_threshold=0.5,
+        abstain_threshold=0.51,
     )
 
 
@@ -233,6 +248,11 @@ def teacher_requests(
                 )
             siblings = [n for n in tree.children_of(category, node.parent) if n.id != node.id]
             children = tree.children_of(category, node.id)
+            boundary_cues = ""
+            if node.includes:
+                boundary_cues += f" Includes: {'; '.join(node.includes)}."
+            if node.excludes:
+                boundary_cues += f" Excludes: {'; '.join(node.excludes)}."
             requests.append({
                 "node_id": node.id,
                 "category": category,
@@ -241,19 +261,23 @@ def teacher_requests(
                 "description": node.description,
                 "outcome": node.outcome,
                 "examples": list(node.examples),
+                "includes": list(node.includes),
+                "excludes": list(node.excludes),
                 "siblings": [{"name": s.name, "description": s.description} for s in siblings],
                 "children": [{"name": c.name, "description": c.description} for c in children],
                 "count": per_node,
                 "instructions": (
                     f"Write {per_node} distinct tasks a person might type into a to-do app that belong exactly at "
                     f"'{' > '.join([category, *node.path])}'"
-                    + (" and not in any of its children" if children else "")
+                    + (" and not in any of its children (so the classifier should stop at this parent node rather than forcing a narrower child)" if children else "")
                     + "."
+                    + boundary_cues
                     + two_tag
                     + " Vary length, tone and detail: terse lowercase titles, typos, optional one-line "
                     "descriptions, first person. Do not copy the examples. Then write 5 near-miss tasks that "
                     "belong to a sibling instead (label them with that sibling's path) and 3 tasks that mention "
-                    "this topic but should abstain (observing someone else, negated, or too vague). Answer as "
+                    "this topic but should abstain at the root (expect_abstain=true: observing someone else, "
+                    "negated, or too vague / needs_context). Answer as "
                     "JSON: {\"cases\": [{\"title\", \"description\", \"expected_paths\": [{\"category\", "
                     "\"path\"}] | null, \"expect_abstain\": bool}]}. Use path names exactly as given."
                 ),

@@ -90,6 +90,7 @@ class Route:
     paths: list[dict[str, Any]] = field(default_factory=list)
     abstain_reason: str | None = None
     hint_conflict: bool = False
+    suggested_secondary: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def confident(self) -> bool:
@@ -105,6 +106,8 @@ class Route:
             out["hint_conflict"] = True
         if self.paths:
             out["paths" if self.confident else "suggestion"] = self.paths
+        if self.suggested_secondary:
+            out["secondary_suggestions"] = self.suggested_secondary
         return out
 
 
@@ -178,6 +181,21 @@ def route(title: str, description: str | None = "", hint: str | None = None) -> 
     conflict = bool(root_hint and paths and paths[0]["category"] != root_hint)
     if root_hint and not conflict:
         paths = [p for p in paths if p["category"] == root_hint] + [p for p in paths if p["category"] != root_hint]
+
+    # Gate every secondary tag independently against the calibrated threshold so a weak
+    # secondary tag can never ride along blindly on a confident primary tag.
+    gate = min_confidence()
+    suggested_secondary: list[dict[str, Any]] = []
+    if len(paths) > 1:
+        primary = paths[0]
+        kept_secondary: list[dict[str, Any]] = []
+        for item in paths[1:]:
+            if float(item.get("confidence", 0.0)) >= gate:
+                kept_secondary.append(item)
+            else:
+                suggested_secondary.append(item)
+        paths = [primary, *kept_secondary]
+
     return Route(
         classifier=getattr(classifier, "name", type(classifier).__name__),
         method=result.method,
@@ -185,6 +203,7 @@ def route(title: str, description: str | None = "", hint: str | None = None) -> 
         paths=paths,
         abstain_reason=result.abstain_reason,
         hint_conflict=conflict,
+        suggested_secondary=suggested_secondary,
     )
 
 

@@ -93,6 +93,12 @@ def test_evaluate_reports_set_scores_wrong_answers_confusion_and_ece():
     report = evaluate(clf, tree=tree, cases=cases)
 
     assert report["exact_path_accuracy"] == round(2 / 3, 4)
+    # Missing the 2nd tag on the two-tag case MUST fail strict_exact_match (1/3, not 2/3!).
+    assert report["strict_exact_match"] == round(1 / 3, 4)
+    by_id = {c["id"]: c for c in report["cases"]}
+    assert by_id["two"]["strict_exact_ok"] is False
+    assert by_id["right"]["strict_exact_ok"] is True
+    assert by_id["abstain-ok"]["strict_exact_ok"] is None
     assert report["abstention_accuracy"] == 0.5
     assert report["wrong_answer_rate"] == round(2 / 5, 4)  # the wrong root and the missed abstention
     # predicted: SE, Bills, Ventures, Learning; expected: SE, PD, Bills, Relationships
@@ -104,7 +110,16 @@ def test_evaluate_reports_set_scores_wrong_answers_confusion_and_ece():
     assert 0.0 <= report["expected_calibration_error"] <= 1.0
 
     clf.answers["ship feature"].secondary = [_res("financial", ["Ventures", "Product Development"])]
-    assert evaluate(clf, tree=tree, cases=cases)["path_recall"] == 0.75
+    full_report = evaluate(clf, tree=tree, cases=cases)
+    assert full_report["path_recall"] == 0.75
+    assert full_report["strict_exact_match"] == round(2 / 3, 4)
+    assert {c["id"]: c for c in full_report["cases"]}["two"]["strict_exact_ok"] is True
+
+    # Spurious extra secondary tag on a single-path case MUST also fail strict_exact_match.
+    clf.answers["pay rent"].secondary = [_res("mental", ["Writing"])]
+    spurious_report = evaluate(clf, tree=tree, cases=cases)
+    assert {c["id"]: c for c in spurious_report["cases"]}["right"]["strict_exact_ok"] is False
+    assert spurious_report["strict_exact_match"] == round(1 / 3, 4)
 
 
 def test_accepted_alternate_path_counts_as_a_set_match():

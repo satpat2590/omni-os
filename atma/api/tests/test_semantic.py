@@ -63,3 +63,107 @@ def test_goals_cannot_supply_missing_task_evidence(clean_db, local_nlp, monkeypa
     create(TaskCreate(title="Do it later"), 1, 1)
     assert run(semantic=local_nlp, mode="offline")["pending"] == 1
     assert not clean_db.query("select tag_id from task_tags")
+
+
+def test_onnx_provider_cascade_and_env_override(monkeypatch):
+    from utils.semantic import resolve_onnx_providers
+
+    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
+    assert resolve_onnx_providers(["CPUExecutionProvider", "CUDAExecutionProvider"]) == [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider",
+    ]
+    assert resolve_onnx_providers(["CoreMLExecutionProvider", "CPUExecutionProvider"]) == [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider",
+    ]
+    assert resolve_onnx_providers(["DmlExecutionProvider", "ROCMExecutionProvider", "CPUExecutionProvider"]) == [
+        "ROCMExecutionProvider",
+        "DmlExecutionProvider",
+        "CPUExecutionProvider",
+    ]
+    assert resolve_onnx_providers(["CPUExecutionProvider"]) == ["CPUExecutionProvider"]
+
+    # Explicit env override filters to available providers and falls back to CPU if none match.
+    monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "CPUExecutionProvider")
+    assert resolve_onnx_providers(["CoreMLExecutionProvider", "CPUExecutionProvider"]) == ["CPUExecutionProvider"]
+
+    monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "CUDAExecutionProvider, CoreMLExecutionProvider")
+    assert resolve_onnx_providers(["CoreMLExecutionProvider", "CPUExecutionProvider"]) == ["CoreMLExecutionProvider"]
+
+    monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "NonExistentEP")
+    assert resolve_onnx_providers(["CoreMLExecutionProvider", "CPUExecutionProvider"]) == ["CPUExecutionProvider"]
+
+
+def test_network_falls_back_to_cpu_when_accelerator_session_init_fails(tmp_path, monkeypatch):
+    import utils.semantic as sem
+
+    class DummyTokenizer:
+        def enable_padding(self, **_kw):
+            pass
+
+        def enable_truncation(self, **_kw):
+            pass
+
+    attempts = []
+
+    def fake_session(model_path, options, providers):
+        attempts.append(list(providers))
+        if providers != ["CPUExecutionProvider"]:
+            raise RuntimeError("CoreML EP compile failure")
+        return object()
+
+    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
+    monkeypatch.setattr(sem.Tokenizer, "from_file", lambda _p: DummyTokenizer())
+    monkeypatch.setattr(sem.ort, "get_available_providers", lambda: ["CoreMLExecutionProvider", "CPUExecutionProvider"])
+    monkeypatch.setattr(sem.ort, "InferenceSession", fake_session)
+
+    net = sem.Network(tmp_path, "encoder.onnx", "tokenizer.json")
+    assert attempts == [["CoreMLExecutionProvider", "CPUExecutionProvider"], ["CPUExecutionProvider"]]
+    assert net.providers == ["CPUExecutionProvider"]
+
+
+def test_verifier_onnx_is_lazy_loaded_and_not_touched_by_encode_or_local_hybrid_scorer(tmp_path, monkeypatch):
+    import numpy as np
+    import utils.semantic as sem
+    from utils.classifiers.backends import Choice, LocalHybridScorer
+
+    loaded_weights: list[str] = []
+
+    class FakeNetwork:
+        def __init__(self, directory, weights, tokenizer, *, providers=None):
+            loaded_weights.append(weights)
+            self.weights = weights
+
+        def infer(self, texts):
+            n = len(texts)
+            hidden = np.ones((n, 2, 4), dtype=np.float32)
+            mask = np.ones((n, 2), dtype=np.int64)
+            return hidden, mask
+
+    monkeypatch.setattr(sem, "Network", FakeNetwork)
+    (tmp_path / "encoder.onnx").write_bytes(b"stub")
+
+    # 1. SemanticClassifier init + encode() must NOT load verifier.onnx!
+    clf = sem.SemanticClassifier(tmp_path)
+    assert loaded_weights == ["encoder.onnx"]
+    assert clf._verifier is None
+    vecs = clf.encode(["hello world"])
+    assert vecs.shape == (1, 4)
+    assert loaded_weights == ["encoder.onnx"]
+
+    # 2. LocalHybridScorer using ONNX encode() must NOT load verifier.onnx!
+    loaded_weights.clear()
+    scorer = LocalHybridScorer(nlp_dir=tmp_path)
+    scores = scorer.score_choices(
+        "Lift weights",
+        [Choice(id="physical", label="physical", description="Exercise")],
+    )
+    assert "physical" in scores
+    assert loaded_weights == ["encoder.onnx"]
+
+    # 3. Accessing .verifier lazily loads verifier.onnx once and caches it.
+    v1 = clf.verifier
+    v2 = clf.verifier
+    assert v1 is v2
+    assert loaded_weights == ["encoder.onnx", "verifier.onnx"]

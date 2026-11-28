@@ -120,6 +120,26 @@ def test_points_from_report_keeps_answered_cases_of_the_fitted_scorer():
     assert len(points_from_report(report)) == 3
 
 
+def test_points_from_report_includes_answered_expect_abstain_as_false_positives():
+    report = {"cases": [
+        # Correctly abstained -> not answered, excluded from answered points
+        {"predicted_path": [], "confidence": 0.0, "expect_abstain": True, "exact_ok": None, "method": "needs_context"},
+        # Wrongly answered on expect_abstain -> MUST be included as false positive (y=False)!
+        {"predicted_path": ["Writing"], "confidence": 0.94, "expect_abstain": True, "exact_ok": None, "method": "hierarchical:decision"},
+        {"predicted_path": ["Bills"], "confidence": 0.91, "expect_abstain": False, "exact_ok": True, "method": "hierarchical:decision"},
+    ]}
+    pts = points_from_report(report, "decision")
+    assert pts == [(0.94, False), (0.91, True)]
+
+    # Verify abstain false positives at high confidence lower held-out precision and block the gate.
+    clean_pts = [(0.90 + 0.002 * (i % 5), True) for i in range(30)]
+    polluted_pts = clean_pts + [(0.90 + 0.002 * (i % 5), False) for i in range(15)]
+    gate_clean, _ = recommend_min_confidence(clean_pts, target_precision=0.90, repeats=3)
+    gate_polluted, _ = recommend_min_confidence(polluted_pts, target_precision=0.90, repeats=3)
+    assert gate_clean is not None
+    assert gate_polluted is None
+
+
 def test_calibration_round_trips(tmp_path):
     cal = Calibration(a=1.29, b=-2.45, scorer="decision", model="laya-atma", cases=98, min_confidence=0.9)
     cal.save(tmp_path / "c.json")
