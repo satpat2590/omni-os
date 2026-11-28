@@ -1114,19 +1114,19 @@ def test_two_tag_widened_probing_conditional_confidence_and_same_root_multi_tag(
             if scope == "mental/computer-science/software-engineering":
                 return {"abstain": 0.94}
             if scope == "financial":
-                return {"financial/ventures": 0.95, "abstain": 0.02}
-            if scope == "financial/ventures":
-                return {"financial/ventures/product-development": 0.94, "abstain": 0.02}
+                return {"financial/income-and-career": 0.95, "abstain": 0.02}
+            if scope == "financial/income-and-career":
+                return {"financial/income-and-career/career-and-interviews": 0.94, "abstain": 0.02}
             return {"abstain": 0.95}
 
     # Asymmetric 0.60 / 0.37 split is now probed and produces both tags.
     asym = HierarchicalClassifier(
         CrossRootTwoTagScorer(0.60, 0.37), multi_root=True, enable_catalog_fastpath=False
-    ).classify("Ship onboarding flow for my app", tree=tree)
+    ).classify("Prep coding interview for backend role", tree=tree)
     assert asym.category == "mental"
     assert len(asym.secondary) == 1
     assert asym.secondary[0].category == "financial"
-    assert asym.secondary[0].path == ["Ventures", "Product Development"]
+    assert asym.secondary[0].path == ["Income and Career", "Career and Interviews"]
     assert asym.confidence > 0.90
     assert asym.secondary[0].confidence > 0.90
 

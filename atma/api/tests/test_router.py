@@ -186,7 +186,7 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     _use(monkeypatch, _Stub(
         ("mental", ["Computer Science", "Software Engineering"]),
         confidence=0.92,
-        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
         secondary_confidence=0.45,
     ))
     task = owner.post("/api/tasks", json={"title": "fix parser bug"}).json()
@@ -195,7 +195,7 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     assert _paths(clean_db, task["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
     assert "tag_ids" not in cls
     assert len(cls["paths"]) == 1
-    assert cls["secondary_suggestions"][0]["path"] == ["Ventures", "Product Development"]
+    assert cls["secondary_suggestions"][0]["path"] == ["Income and Career", "Career and Interviews"]
     assert cls["secondary_suggestions"][0]["confidence"] == 0.45
 
     # Respects stricter calibrated threshold too (0.86 blocks a 0.75 secondary, allows 0.89).
@@ -203,7 +203,7 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     _use(monkeypatch, _Stub(
         ("mental", ["Computer Science", "Software Engineering"]),
         confidence=0.93,
-        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
         secondary_confidence=0.75,
     ))
     blocked = owner.post("/api/tasks", json={"title": "refactor db pool"}).json()
@@ -213,9 +213,9 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     _use(monkeypatch, _Stub(
         ("mental", ["Computer Science", "Software Engineering"]),
         confidence=0.93,
-        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
         secondary_confidence=0.89,
     ))
-    both = owner.post("/api/tasks", json={"title": "ship onboarding for my app"}).json()
+    both = owner.post("/api/tasks", json={"title": "prep coding interview for backend role"}).json()
     assert len(_paths(clean_db, both["id"])) == 2
     assert "secondary_suggestions" not in both["classification"]

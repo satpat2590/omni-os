@@ -18,7 +18,9 @@ def local_nlp():
     return SemanticClassifier(directory)
 
 
-def test_offline_paraphrases_and_uncertainty(clean_db, local_nlp):
+def test_offline_paraphrases_and_uncertainty(clean_db, local_nlp, monkeypatch):
+    # Exercise legacy SemanticClassifier through daily.run without capture-time hierarchical routing.
+    monkeypatch.setenv("ATMA_CLASSIFIER", "catalog")
     cases = [
         ("Take a stroll around the block", None, ["Movement", "Walking"]),
         ("Send the landlord this month's payment", None, ["Bills"]),
@@ -40,7 +42,8 @@ def test_offline_paraphrases_and_uncertainty(clean_db, local_nlp):
     assert run(semantic=local_nlp, mode="offline")["classified"] == 0
 
 
-def test_hybrid_only_pays_for_uncertain_tasks(clean_db, local_nlp):
+def test_hybrid_only_pays_for_uncertain_tasks(clean_db, local_nlp, monkeypatch):
+    monkeypatch.setenv("ATMA_CLASSIFIER", "catalog")
     for title in ["Take a stroll around the block", "Follow up on yesterday", "Do it later"]:
         create(TaskCreate(title=title), 1, 1)
     profile = {"currentState":"Starting a new job", "idealState":"Reconnect with old friends"}
