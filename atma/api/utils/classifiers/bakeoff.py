@@ -345,12 +345,32 @@ def resolve_contender(spec: str, **kwargs: Any) -> BakeoffContender:
         label = raw
         backend_spec = raw
 
-    # Pass only kwargs supported by the resolved backend cleanly.
+    # Pass the richest subset of kwargs accepted by the resolved backend (never silently
+    # dropping --nlp-dir just because a backend does not accept --device, or vice versa).
     filtered_kwargs = {k: v for k, v in kwargs.items() if v is not None}
-    try:
-        classifier = get_classifier(backend_spec, **filtered_kwargs)
-    except TypeError:
-        classifier = get_classifier(backend_spec)
+    attempts: list[dict[str, Any]] = [filtered_kwargs]
+    if "device" in filtered_kwargs:
+        attempts.append({k: v for k, v in filtered_kwargs.items() if k != "device"})
+    if "nlp_dir" in filtered_kwargs:
+        attempts.append({k: v for k, v in filtered_kwargs.items() if k != "nlp_dir"})
+    attempts.append({})
+
+    classifier: SoulTreeClassifier | None = None
+    last_err: TypeError | None = None
+    seen_keys: set[tuple[str, ...]] = set()
+    for candidate_kwargs in attempts:
+        sig = tuple(sorted(candidate_kwargs.keys()))
+        if sig in seen_keys:
+            continue
+        seen_keys.add(sig)
+        try:
+            classifier = get_classifier(backend_spec, **candidate_kwargs)
+            break
+        except TypeError as exc:
+            last_err = exc
+    if classifier is None:
+        assert last_err is not None
+        raise last_err
     return BakeoffContender(label=label, classifier=classifier, spec=backend_spec)
 
 

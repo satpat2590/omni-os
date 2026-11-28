@@ -227,6 +227,69 @@ def test_select_multilabel_nodes_supports_same_root_cross_root_and_internal() ->
     selected_int = select_multilabel_nodes(internal_only, tree, primary_threshold=0.5, secondary_threshold=0.5)
     assert [n.id for n, _ in selected_int] == ["physical/movement"]
 
+    # 4. Regression (#20.1): Above-gate parent (0.85) must NOT be suppressed by a child (0.70)
+    #    that exceeds secondary_threshold (0.62) but fails primary_threshold (0.78).
+    parent_above_child_below = enforce_hierarchy_coherence(
+        {"physical/movement": 0.85, "physical/movement/walking": 0.70},
+        tree,
+    )
+    selected_tier = select_multilabel_nodes(
+        parent_above_child_below,
+        tree,
+        primary_threshold=0.78,
+        secondary_threshold=0.62,
+    )
+    assert [n.id for n, _ in selected_tier] == ["physical/movement"]
+
+    # 5. Regression (#20.1): Multi-level chain gp=0.85 -> p=0.79 -> leaf=0.72 picks p (>=0.78).
+    deep_tree = SoulTreeView(
+        name="deep-tree",
+        roots=("mental",),
+        nodes=[
+            TreeNode("mental/lang", "Languages", "mental", None, ("Languages",)),
+            TreeNode("mental/lang/ja", "Japanese", "mental", "mental/lang", ("Languages", "Japanese")),
+            TreeNode("mental/lang/ja/kanji", "Kanji", "mental", "mental/lang/ja", ("Languages", "Japanese", "Kanji")),
+        ],
+    )
+    deep_scores = enforce_hierarchy_coherence(
+        {"mental/lang": 0.85, "mental/lang/ja": 0.79, "mental/lang/ja/kanji": 0.72},
+        deep_tree,
+    )
+    selected_deep = select_multilabel_nodes(
+        deep_scores,
+        deep_tree,
+        primary_threshold=0.78,
+        secondary_threshold=0.62,
+    )
+    assert [n.id for n, _ in selected_deep] == ["mental/lang/ja"]
+
+
+def test_postgres_path_only_entry_remaps_renamed_node_via_slugified_id() -> None:
+    """Regression (#20.6): Postgres corrected_paths without node_ids remap cleanly on rename."""
+    tree = _build_tree()
+    store = FeedbackMemoryStore(
+        tag_remap={"mental/legacy-coding/python-old": "mental/cs/python"}
+    )
+    store.load_from_postgres(
+        lambda sql, params: [
+            {
+                "id": 99,
+                "task_id": 42,
+                "kind": "correction",
+                "corrected_category": "mental",
+                "corrected_paths": [{"category": "mental", "path": ["Legacy Coding", "Python Old"]}],
+                "created_at": "2026-11-28T10:00:00Z",
+                "title": "Refactor legacy script",
+                "description": "",
+            }
+        ],
+        tree=tree,
+    )
+    valid, stats = store.validated_entries(tree)
+    assert stats["kept"] == 1
+    assert stats["remapped"] == 1
+    assert valid[0][1] == ("mental/cs/python",)
+
 
 def test_onnx_flat_multilabel_classifier_with_stub_encoders_and_excludes() -> None:
     tree = _build_tree()

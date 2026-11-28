@@ -19,7 +19,7 @@ from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
-from .base import SoulTreeView
+from .base import SoulTreeView, slugify
 
 
 def _utc_now_iso() -> str:
@@ -209,7 +209,18 @@ def resolve_entry_node_ids(
     for cat, path in entry.paths:
         node = tree.find_by_path(cat, path)
         if node is None:
-            dropped += 1
+            # If a path was renamed in a newer Soul Tree, check tag_remap against the
+            # canonical slugified node ID (and raw slash-joined path) before dropping.
+            slug_id = "/".join([cat, *(slugify(seg) for seg in path)])
+            raw_path_id = "/".join([cat, *path])
+            target_id = remap.get(slug_id) or remap.get(raw_path_id)
+            if target_id and tree.get_node(target_id) is not None:
+                remapped += 1
+                if target_id not in seen:
+                    seen.add(target_id)
+                    resolved.append(target_id)
+            else:
+                dropped += 1
             continue
         nid = remap.get(node.id, node.id)
         if nid != node.id:

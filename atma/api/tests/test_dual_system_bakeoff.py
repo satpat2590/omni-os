@@ -125,7 +125,7 @@ def test_dual_system_knn_personal_memory_override_without_retraining() -> None:
 
 def test_dual_system_hierarchical_parent_backoff_on_sibling_ambiguity() -> None:
     tree = _build_tree()
-    # Walking (0.52) vs Hiking (0.48): both moderate, narrow gap (0.04), parent sum 1.0 >= 0.72!
+    # Walking (0.52) vs Hiking (0.48): both moderate, narrow gap (0.04), noisy-OR = 0.7504 >= 0.72!
     s1 = _StubSystem1(
         {
             "physical/movement/walking": 0.52,
@@ -137,6 +137,79 @@ def test_dual_system_hierarchical_parent_backoff_on_sibling_ambiguity() -> None:
     assert res.method == "dual:parent_backoff"
     assert res.node_id == "physical/movement"
     assert res.path == ["Movement"]
+    # Regression (#20.2b): Noisy-OR pooling does NOT saturate to 1.0 on 0.52/0.48.
+    assert res.confidence == pytest.approx(1.0 - 0.48 * 0.52, abs=1e-3)
+    assert res.confidence < 0.90
+
+    # Regression (#20.2a): Non-top ambiguous sibling pair must NOT hijack a stronger unrelated branch!
+    s1_hijack = _StubSystem1(
+        {
+            "financial/investing": 0.74,
+            "physical/movement/walking": 0.52,
+            "physical/movement/hiking": 0.48,
+        }
+    )
+    s2_called = []
+    dual_no_hijack = DualSystemClassifier(
+        system1=s1_hijack,
+        system2=lambda t, d, cands, ex, tr: (
+            s2_called.append(True)
+            or System2Decision(node_scores={"financial/investing": 0.92})
+        ),
+    )
+    res_nh = dual_no_hijack.classify("Review ETF allocation", tree=tree)
+    assert s2_called == [True]
+    assert res_nh.method == "dual:system2"
+    assert res_nh.node_id == "financial/investing"
+
+
+def test_dual_system_regressions_calibration_zeros_hint_knn_and_s2_merge() -> None:
+    tree = _build_tree()
+
+    # Regression (#20.3): Flat Platt calibration with positive bias must NOT lift 0.0 / hint-masked nodes.
+    flat_cal = Calibration(a=0.2, b=1.5, scorer="stub")
+    s1_zero = _StubSystem1({"mental/cs/python": 0.92})
+    dual_cal = DualSystemClassifier(system1=s1_zero, calibration=flat_cal)
+    res_cal = dual_cal.classify("Write Python code", hint="mental", tree=tree)
+    assert res_cal.node_id == "mental/cs/python"
+    assert res_cal.secondary == ()  # zero-scored nodes stayed 0.0 instead of leaking as secondaries
+
+    # Regression (#20.4): kNN memory must respect `hint` root filter.
+    memory = DynamicKNNMemory(encoder=HashingTextEncoder(dim=256), min_similarity=0.35)
+    memory.add_correction("Quarterly portfolio review", node_ids=("mental/cs/python",))
+    dual_hint = DualSystemClassifier(
+        system1=_StubSystem1({"financial/investing": 0.40}),
+        memory=memory,
+    )
+    res_hint = dual_hint.classify("Quarterly portfolio review", hint="financial", tree=tree)
+    assert res_hint.category != "mental"
+
+    # Regression (#20.5a): S2 merge on pre-coherence raw scores prevents phantom parent secondary tag.
+    s1_phantom = _StubSystem1({"mental/cs/python": 0.70, "financial/investing": 0.45})
+    dual_s2 = DualSystemClassifier(
+        system1=s1_phantom,
+        system2=lambda t, d, cands, ex, tr: System2Decision(
+            node_scores={"financial/investing": 0.95, "mental/cs/python": 0.05}
+        ),
+        policy=DualSystemPolicy(escalate_top_k=5),
+    )
+    res_s2 = dual_s2.classify("Buy index ETF", tree=tree)
+    assert res_s2.method == "dual:system2"
+    assert res_s2.node_id == "financial/investing"
+    assert res_s2.secondary == ()  # mental/cs must NOT leak as a phantom secondary tag
+
+    # Regression (#20.5b): If System 2 rejects both siblings, do NOT fall back to stale pre-S2 sibling_amb!
+    s1_sib = _StubSystem1({"physical/movement/walking": 0.52, "physical/movement/hiking": 0.48})
+    dual_reject = DualSystemClassifier(
+        system1=s1_sib,
+        system2=lambda t, d, cands, ex, tr: System2Decision(
+            node_scores={"physical/movement/walking": 0.05, "physical/movement/hiking": 0.05},
+            abstain_score=0.40,
+        ),
+        policy=DualSystemPolicy(prefer_system2_over_backoff=True),
+    )
+    res_rej = dual_reject.classify("Ambiguous non-movement note", tree=tree)
+    assert res_rej.method == "needs_context"
 
 
 def test_dual_system_escalates_top_k_and_knn_examples_to_system2_adapters() -> None:
@@ -423,3 +496,9 @@ def test_bakeoff_cli_and_script_invocation(tmp_path: Path, capsys: pytest.Captur
     )
     parsed = json.loads(proc.stdout)
     assert len(parsed["results"]) == 2
+
+    # Regression (#20.7): resolve_contender must preserve nlp_dir for 'local' even when device='auto' is passed!
+    from utils.classifiers.bakeoff import resolve_contender
+
+    contender_local = resolve_contender("local", nlp_dir=str(tmp_path), device="auto")
+    assert contender_local.classifier.scorer.nlp_dir == tmp_path

@@ -333,13 +333,42 @@ def _adapt_system1_result(
 
 
 def _apply_calibration(score: float, calibration: Any) -> float:
+    val = float(score)
+    if val <= 0.0:
+        return 0.0
     if calibration is None:
-        return max(0.0, min(1.0, float(score)))
+        return min(1.0, val)
     if hasattr(calibration, "apply") and callable(calibration.apply):
-        return max(0.0, min(1.0, float(calibration.apply(score))))
+        return max(0.0, min(1.0, float(calibration.apply(val))))
     if callable(calibration):
-        return max(0.0, min(1.0, float(calibration(score))))
-    return max(0.0, min(1.0, float(score)))
+        return max(0.0, min(1.0, float(calibration(val))))
+    return min(1.0, val)
+
+
+def _noisy_or(a: float, b: float) -> float:
+    """Bounded noisy-OR pooling of two probabilities without saturating to 1.0 on ~0.5/0.5."""
+    pa = max(0.0, min(1.0, float(a)))
+    pb = max(0.0, min(1.0, float(b)))
+    return 1.0 - (1.0 - pa) * (1.0 - pb)
+
+
+def _is_related(node_a: TreeNode, node_b: TreeNode, tree: SoulTreeView) -> bool:
+    """Return True when node_a and node_b are the same node or share an ancestor-descendant link."""
+    if node_a.id == node_b.id:
+        return True
+    cur = node_a.parent
+    while cur is not None:
+        if cur == node_b.id:
+            return True
+        parent = tree.get_node(cur)
+        cur = parent.parent if parent is not None else None
+    cur = node_b.parent
+    while cur is not None:
+        if cur == node_a.id:
+            return True
+        parent = tree.get_node(cur)
+        cur = parent.parent if parent is not None else None
+    return False
 
 
 def top_candidates_from_result(
@@ -437,7 +466,8 @@ class DualSystemClassifier:
             top2_node, top2 = kids[1]
             # Sibling ambiguity applies when BOTH siblings have moderate support, their gap
             # is narrow, neither dominates clearly above the auto-tag gate with margin,
-            # and their combined support (or parent coherent score) is strong.
+            # this branch is competitive with the global top score, and their noisy-OR
+            # pooled parent support meets sibling_sum_threshold.
             gap = top1 - top2
             if top2 < 0.30:
                 continue
@@ -448,10 +478,21 @@ class DualSystemClassifier:
             parent_node = tree.get_node(parent_id)
             if parent_node is None:
                 continue
-            combined_support = min(1.0, max(float(scores.get(parent_id, 0.0)), top1 + top2))
-            if combined_support >= p.sibling_sum_threshold:
-                if best_candidate is None or combined_support > best_candidate[0]:
-                    best_candidate = (combined_support, parent_node, [kids[0], kids[1]])
+            # Ensure no unrelated branch outscores this ambiguous sibling pair.
+            max_unrelated = max(
+                (
+                    float(scores.get(other.id, 0.0))
+                    for other in tree.nodes
+                    if not _is_related(other, parent_node, tree)
+                ),
+                default=0.0,
+            )
+            if max_unrelated > top1:
+                continue
+            pooled_support = max(float(scores.get(parent_id, 0.0)), _noisy_or(top1, top2))
+            if pooled_support >= p.sibling_sum_threshold:
+                if best_candidate is None or pooled_support > best_candidate[0]:
+                    best_candidate = (pooled_support, parent_node, [kids[0], kids[1]])
 
         if best_candidate is None:
             return None
@@ -637,11 +678,19 @@ class DualSystemClassifier:
                     )
                 )
 
-        # Blend System-1 coherent scores with kNN probabilities (adaptive weight).
+        # Blend System-1 raw (pre-coherence) scores with kNN probabilities (adaptive weight),
+        # strictly respecting any root ``hint`` filter so memory never leaks across roots.
+        hint_norm = hint.strip().lower() if hint else None
         blended_raw: dict[str, float] = {}
+        knn_in_hint_probs: dict[str, float] = {}
         for node in tree.nodes:
-            s1_val = float(s1.coherent_scores.get(node.id, 0.0))
+            if hint_norm and node.category != hint_norm:
+                blended_raw[node.id] = 0.0
+                continue
+            s1_val = float(s1.raw_scores.get(node.id, 0.0))
             knn_val = float(knn_res.knn_probs.get(node.id, 0.0)) if knn_res else 0.0
+            if knn_val > 0.0:
+                knn_in_hint_probs[node.id] = knn_val
             if knn_alpha > 0.0:
                 val = (1.0 - knn_alpha) * s1_val + knn_alpha * knn_val
                 # For near-exact personal memory matches, let verified memory cleanly lift
@@ -656,19 +705,19 @@ class DualSystemClassifier:
         knn_abstain = knn_res.abstain_prob if knn_res else 0.0
         if knn_alpha > 0.0:
             abstain_score = (1.0 - knn_alpha) * s1.abstain_score + knn_alpha * knn_abstain
-            # If user explicitly verified this near-exact task as a real tag (not abstain),
-            # personal memory overrides a false System-1 abstain signal.
+            # If user explicitly verified this near-exact task as a real tag (not abstain)
+            # within the allowed root scope, personal memory overrides a false System-1 abstain.
             if (
                 knn_res
                 and knn_res.top_similarity >= p.knn_near_exact_similarity
-                and knn_res.knn_probs
+                and knn_in_hint_probs
                 and knn_abstain < 0.2
             ):
                 abstain_score = min(abstain_score, 0.15)
         else:
             abstain_score = s1.abstain_score
 
-        # 3. Apply abstain-aware calibration + re-enforce C-HMCNN coherence.
+        # 3. Apply abstain-aware calibration (preserving zeros / masked nodes) + C-HMCNN coherence.
         calibrated_raw = {
             nid: _apply_calibration(val, self.calibration)
             for nid, val in blended_raw.items()
@@ -745,12 +794,9 @@ class DualSystemClassifier:
             and (self._system2 is None or not p.prefer_system2_over_backoff)
         ):
             parent_node, competing_kids = sibling_amb
-            parent_conf = min(
-                1.0,
-                max(
-                    float(coherent_scores.get(parent_node.id, 0.0)),
-                    sum(sc for _, sc in competing_kids),
-                ),
+            parent_conf = max(
+                float(coherent_scores.get(parent_node.id, 0.0)),
+                _noisy_or(competing_kids[0][1], competing_kids[1][1]),
             )
             self.last_top_candidates = self._build_top_candidates_payload(coherent_scores, tree)
             trace.append(
@@ -808,10 +854,15 @@ class DualSystemClassifier:
                         tree=tree,
                     )
 
-                merged_s2 = dict(coherent_scores)
+                # Merge System-2 scores onto pre-coherence calibrated_raw (and dampen omitted
+                # shortlist nodes) before re-enforcing C-HMCNN coherence so stale propagated
+                # parent scores cannot leak as phantom secondary tags.
+                merged_s2 = dict(calibrated_raw)
                 w2 = p.system2_weight
-                for nid, s2_val in s2_decision.node_scores.items():
+                shortlist_ids = {n.id for n in shortlist}
+                for nid in shortlist_ids | set(s2_decision.node_scores.keys()):
                     if nid in merged_s2:
+                        s2_val = float(s2_decision.node_scores.get(nid, 0.0))
                         merged_s2[nid] = (1.0 - w2) * merged_s2[nid] + w2 * s2_val
                 coherent_s2 = enforce_hierarchy_coherence(merged_s2, tree)
 
@@ -844,15 +895,13 @@ class DualSystemClassifier:
                         candidates_evaluated=candidates_evaluated,
                         tree=tree,
                     )
-                # If System 2 didn't resolve sibling ambiguity, fall back to parent backoff if enabled.
+                # Re-evaluate sibling ambiguity on post-S2 coherent scores (never use stale pre-S2 state).
+                sibling_amb = self._detect_sibling_ambiguity(coherent_s2, tree)
                 if sibling_amb is not None and p.sibling_backoff_enabled:
                     parent_node, competing_kids = sibling_amb
-                    parent_conf = min(
-                        1.0,
-                        max(
-                            float(coherent_s2.get(parent_node.id, 0.0)),
-                            sum(sc for _, sc in competing_kids),
-                        ),
+                    parent_conf = max(
+                        float(coherent_s2.get(parent_node.id, 0.0)),
+                        _noisy_or(competing_kids[0][1], competing_kids[1][1]),
                     )
                     self.last_top_candidates = self._build_top_candidates_payload(coherent_s2, tree)
                     return self._finalize_auto_tag(

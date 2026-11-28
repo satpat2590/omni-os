@@ -104,18 +104,21 @@ def select_multilabel_nodes(
         return []
 
     # Step 1: Identify candidate "frontier" nodes — nodes that are above threshold and do
-    # not have a direct child that cleanly explains their score.
+    # not have a descendant qualifying for the same threshold tier that explains their score.
     min_cut = min(primary_threshold, secondary_threshold)
+    hi_cut = max(primary_threshold, secondary_threshold)
     frontier: list[tuple[TreeNode, float]] = []
     for node, score in scored_nodes:
         if score < min_cut:
             continue
-        children = tree.children_of(node.category, node.id)
-        if children:
-            best_child_score = max(float(coherent_scores.get(c.id, 0.0)) for c in children)
-            # If a child itself passes threshold or explains most of the parent's coherent
-            # score, prefer the more specific child instead of emitting the redundant parent.
-            if best_child_score >= min_cut and best_child_score >= score * specificity_ratio:
+        descendants = tree.descendants_of(node.category, node.id)
+        if descendants:
+            # A node meeting the higher tier (e.g. primary_threshold) may only be suppressed
+            # by a descendant that also meets that tier, preventing above-gate parents from
+            # being dropped in favor of a below-gate child (or multi-level suppression chains).
+            tier_cut = hi_cut if score >= hi_cut else min_cut
+            best_desc_score = max(float(coherent_scores.get(d.id, 0.0)) for d in descendants)
+            if best_desc_score >= tier_cut and best_desc_score >= score * specificity_ratio:
                 continue
         frontier.append((node, score))
 
