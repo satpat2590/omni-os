@@ -15,7 +15,8 @@ import yaml
 
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 MAX_TAG_NAME_LEN = 50
 SLUG_SEGMENT_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -38,20 +39,26 @@ class SoulNode:
     parent: Optional[str] = None
     description: str = ""
     outcome: str = ""
+    includes: list[str] = field(default_factory=list)
+    excludes: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "category": self.category,
             "parent": self.parent,
             "description": self.description,
             "outcome": self.outcome,
-            "examples": list(self.examples),
-            "governance": self.governance,
         }
+        if self.includes or self.excludes:
+            payload["includes"] = list(self.includes)
+            payload["excludes"] = list(self.excludes)
+        payload["examples"] = list(self.examples)
+        payload["governance"] = self.governance
+        return payload
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "SoulNode":
@@ -64,6 +71,23 @@ class SoulNode:
             examples = list(examples_raw)
         else:
             raise ValueError(f"Node {raw.get('id')!r} examples must be a list.")
+
+        includes_raw = raw.get("includes")
+        if includes_raw is None:
+            includes: list[str] = []
+        elif isinstance(includes_raw, list):
+            includes = list(includes_raw)
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} includes must be a list.")
+
+        excludes_raw = raw.get("excludes")
+        if excludes_raw is None:
+            excludes: list[str] = []
+        elif isinstance(excludes_raw, list):
+            excludes = list(excludes_raw)
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} excludes must be a list.")
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -71,6 +95,8 @@ class SoulNode:
             parent=None if raw.get("parent") in (None, "") else str(raw.get("parent")),
             description=str(raw.get("description", "")),
             outcome=str(raw.get("outcome", "")),
+            includes=includes,
+            excludes=excludes,
             examples=examples,
             governance=raw.get("governance"),
         )
@@ -83,9 +109,21 @@ class SoulNode:
             parent=self.parent,
             description=self.description,
             outcome=self.outcome,
+            includes=list(self.includes),
+            excludes=list(self.excludes),
             examples=list(self.examples),
             governance=dict(self.governance) if isinstance(self.governance, dict) else self.governance,
         )
+
+
+def _copy_root_descriptions(raw: Mapping[str, Any]) -> dict[str, Any]:
+    copied: dict[str, Any] = {}
+    for key, val in raw.items():
+        if isinstance(val, Mapping):
+            copied[str(key)] = {str(k): v for k, v in val.items()}
+        else:
+            copied[str(key)] = val
+    return copied
 
 
 @dataclass
@@ -94,6 +132,7 @@ class SoulTree:
     name: str = "omni-soul-tree"
     roots: list[str] = field(default_factory=lambda: list(VALID_ROOTS))
     nodes: list[SoulNode] = field(default_factory=list)
+    root_descriptions: dict[str, Any] = field(default_factory=dict)
 
     def node_map(self) -> dict[str, SoulNode]:
         return {node.id: node for node in self.nodes}
@@ -138,12 +177,22 @@ class SoulTree:
         return names
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "version": self.version,
             "name": self.name,
             "roots": list(self.roots),
-            "nodes": [node.to_dict() for node in self.sorted_nodes()],
         }
+        if self.root_descriptions:
+            ordered_rd: dict[str, Any] = {}
+            for root in self.roots:
+                if root in self.root_descriptions:
+                    ordered_rd[root] = self.root_descriptions[root]
+            for root, val in self.root_descriptions.items():
+                if root not in ordered_rd:
+                    ordered_rd[root] = val
+            payload["root_descriptions"] = _copy_root_descriptions(ordered_rd)
+        payload["nodes"] = [node.to_dict() for node in self.sorted_nodes()]
+        return payload
 
     def copy(self) -> "SoulTree":
         return SoulTree(
@@ -151,6 +200,7 @@ class SoulTree:
             name=self.name,
             roots=list(self.roots),
             nodes=[node.copy() for node in self.nodes],
+            root_descriptions=_copy_root_descriptions(self.root_descriptions),
         )
 
 
@@ -178,6 +228,13 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
         roots = [str(r) for r in raw_roots]
     else:
         raise ValueError("Soul Tree 'roots' must be a list.")
+    raw_root_desc = data.get("root_descriptions")
+    if raw_root_desc is None:
+        root_descriptions: dict[str, Any] = {}
+    elif isinstance(raw_root_desc, Mapping):
+        root_descriptions = _copy_root_descriptions(raw_root_desc)
+    else:
+        raise ValueError("Soul Tree 'root_descriptions' must be a mapping.")
     raw_nodes = data.get("nodes")
     if raw_nodes is None:
         nodes: list[SoulNode] = []
@@ -191,7 +248,13 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
     else:
         version_val = version
     name = "" if data.get("name") is None else str(data.get("name"))
-    return SoulTree(version=version_val, name=name, roots=roots, nodes=nodes)
+    return SoulTree(
+        version=version_val,
+        name=name,
+        roots=roots,
+        nodes=nodes,
+        root_descriptions=root_descriptions,
+    )
 
 
 def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, validate: bool = True) -> Path:
@@ -216,11 +279,12 @@ def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, valida
 
 
 def validate_tree(tree: SoulTree) -> list[str]:
-    """Validate SoulTree invariants and return a list of error strings (empty if valid)."""
+    """Validate SoulTree invariants (v1 and v2) and return a list of error strings (empty if valid)."""
     errors: list[str] = []
 
-    if tree.version != SCHEMA_VERSION:
-        errors.append(f"Unsupported Soul Tree version {tree.version!r}; expected {SCHEMA_VERSION}.")
+    if tree.version not in SUPPORTED_SCHEMA_VERSIONS:
+        supported = ", ".join(str(v) for v in SUPPORTED_SCHEMA_VERSIONS)
+        errors.append(f"Unsupported Soul Tree version {tree.version!r}; expected one of ({supported}).")
 
     if not isinstance(tree.name, str) or not tree.name.strip():
         errors.append("Soul Tree 'name' must be a non-empty string.")
@@ -234,6 +298,29 @@ def validate_tree(tree: SoulTree) -> list[str]:
         if root in seen_roots:
             errors.append(f"Duplicate root {root!r}.")
         seen_roots.add(root)
+
+    if not isinstance(tree.root_descriptions, dict):
+        errors.append("Soul Tree 'root_descriptions' must be a mapping.")
+    else:
+        for root_key, spec in tree.root_descriptions.items():
+            if root_key not in seen_roots:
+                errors.append(
+                    f"root_descriptions entry {root_key!r} is not in declared roots {tree.roots!r}."
+                )
+            if isinstance(spec, str):
+                if not spec.strip():
+                    errors.append(f"root_descriptions[{root_key!r}] must be non-empty.")
+            elif isinstance(spec, Mapping):
+                desc = spec.get("description")
+                if not isinstance(desc, str) or not desc.strip():
+                    errors.append(f"root_descriptions[{root_key!r}].description must be a non-empty string.")
+                if "outcome" in spec and spec["outcome"] is not None:
+                    if not isinstance(spec["outcome"], str) or not spec["outcome"].strip():
+                        errors.append(f"root_descriptions[{root_key!r}].outcome must be a non-empty string.")
+            else:
+                errors.append(
+                    f"root_descriptions[{root_key!r}] must be a non-empty string or mapping with description/outcome."
+                )
 
     nodes_by_id: dict[str, SoulNode] = {}
     for idx, node in enumerate(tree.nodes):
@@ -262,6 +349,16 @@ def validate_tree(tree: SoulTree) -> list[str]:
 
         if not isinstance(node.outcome, str) or not node.outcome.strip():
             errors.append(f"Node {label!r} must have a non-empty outcome.")
+
+        if not isinstance(node.includes, list) or any(
+            not isinstance(item, str) or not item.strip() for item in node.includes
+        ):
+            errors.append(f"Node {label!r} includes must be a list of non-empty strings.")
+
+        if not isinstance(node.excludes, list) or any(
+            not isinstance(item, str) or not item.strip() for item in node.excludes
+        ):
+            errors.append(f"Node {label!r} excludes must be a list of non-empty strings.")
 
         if not isinstance(node.examples, list) or any(
             not isinstance(ex, str) or not ex.strip() for ex in node.examples
@@ -355,6 +452,8 @@ def add_node(
     description: str,
     outcome: str,
     examples: Iterable[str] = (),
+    includes: Iterable[str] = (),
+    excludes: Iterable[str] = (),
     governance: Optional[dict[str, Any]] = None,
 ) -> SoulNode:
     """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
@@ -399,6 +498,8 @@ def add_node(
             )
 
     clean_examples = [str(ex).strip() for ex in examples if str(ex).strip()]
+    clean_includes = [str(item).strip() for item in includes if str(item).strip()]
+    clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
     node = SoulNode(
         id=node_id,
         name=clean_name,
@@ -406,6 +507,8 @@ def add_node(
         parent=clean_parent,
         description=clean_desc,
         outcome=clean_outcome,
+        includes=clean_includes,
+        excludes=clean_excludes,
         examples=clean_examples,
         governance=governance,
     )
@@ -568,7 +671,7 @@ def remove_node(tree: SoulTree, node_id: str, *, recursive: bool = False) -> Sou
 
 def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[str, Any]]:
     changes: dict[str, dict[str, Any]] = {}
-    for attr in ("name", "category", "description", "outcome", "examples", "governance"):
+    for attr in ("name", "category", "description", "outcome", "includes", "excludes", "examples", "governance"):
         old_val = getattr(old_node, attr)
         new_val = getattr(new_node, attr)
         if old_val != new_val:

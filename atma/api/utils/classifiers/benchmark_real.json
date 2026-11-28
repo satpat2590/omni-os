@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "atma-real-phrasing",
-  "review_status": "draft: labels proposed by a teacher model; confirm or fix before treating as gold",
-  "notes": "Terse, lowercase task phrasing like real Atma capture. Titles avoid the Soul Tree's own examples, so the exact-match fast path does not inflate scores. Dev tasks carry a venture tag only when the text signals a product or business.",
+  "review_status": "draft: expanded for Soul Tree v2 with stratified dev_cal/holdout splits; pending human review before treating as gold",
+  "notes": "Realistic terse task phrasings and opt-out math exam/problem items covering the complete Soul Tree v2 hierarchy. Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples (except real-* owner tasks) so exact-match fast paths do not inflate scores.",
   "cases": [
     {
       "id": "real-hiragana",
@@ -14,7 +14,8 @@
         "Japanese",
         "Hiragana"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "real-curry",
@@ -22,9 +23,11 @@
       "description": "be able to create a massaman curry using a recipe from the internet",
       "expected_category": "physical",
       "expected_path": [
-        "Nutrition"
+        "Nutrition",
+        "Cooking and Meal Prep"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "real-blog",
@@ -32,185 +35,33 @@
       "description": "write my blog on how uncertainty stems from our innate belief systems",
       "expected_category": "mental",
       "expected_path": [
-        "Writing"
+        "Writing",
+        "Essays and Articles"
       ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-run-intervals",
-      "title": "interval runs on the track",
-      "description": "8x400m repeats",
-      "expected_category": "physical",
-      "expected_path": [
-        "Endurance"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-bike-commute",
-      "title": "bike to the office and back",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Endurance"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-swim-laps",
-      "title": "swim laps at the pool",
-      "description": "30 min freestyle",
-      "expected_category": "physical",
-      "expected_path": [
-        "Endurance"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-half-marathon",
-      "title": "half marathon training long run",
-      "description": "12 miles easy pace",
-      "expected_category": "physical",
-      "expected_path": [
-        "Endurance"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-physical",
-      "title": "annual physical",
-      "description": "book it with the new doctor",
-      "expected_category": "physical",
-      "expected_path": [
-        "Health"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-eye-exam",
-      "title": "get my eyes checked",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Health"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-sleep",
-      "title": "be in bed by 11",
-      "description": "fix my sleep schedule",
-      "expected_category": "physical",
-      "expected_path": [
-        "Health"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-hike-bear",
-      "title": "state park hike saturday",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Hiking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-pilates-core",
-      "title": "core pilates class",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Pilates"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-stretch-desk",
-      "title": "stretch after sitting all day",
-      "description": "neck, back and hips",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Stretching"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-steps",
-      "title": "hit my step goal",
-      "description": "walk at lunch",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Walking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-walk-dog",
-      "title": "long walk in the park",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Walking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-yoga-hot",
-      "title": "hot yoga at 7am",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Movement",
-        "Yoga"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-mealprep",
-      "title": "prep lunches for the week",
-      "description": "chicken, rice and greens",
-      "expected_category": "physical",
-      "expected_path": [
-        "Nutrition"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-water",
-      "title": "drink more water today",
-      "description": "",
-      "expected_category": "physical",
-      "expected_path": [
-        "Nutrition"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "p-groceries-healthy",
-      "title": "buy healthy groceries",
-      "description": "vegetables and protein for the week",
-      "expected_category": "physical",
-      "expected_path": [
-        "Nutrition"
-      ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-gym-push",
       "title": "push day at the gym",
-      "description": "chest, shoulders, triceps",
+      "description": "chest, shoulders, triceps with dumbbells",
       "expected_category": "physical",
       "expected_path": [
         "Strength Training"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-pullups-rows",
+      "title": "weighted pull-ups and barbell rows",
+      "description": "back and grip hypertrophy",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-bench-5x5",
@@ -221,7 +72,20 @@
         "Strength Training",
         "Bench Press"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-incline-bench",
+      "title": "incline barbell press working sets",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Bench Press"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-deadlift-pr",
@@ -232,7 +96,20 @@
         "Strength Training",
         "Deadlifts"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-rdl-session",
+      "title": "heavy romanian deadlifts",
+      "description": "four sets of six",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Deadlifts"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-squat-depth",
@@ -243,7 +120,20 @@
         "Strength Training",
         "Squats"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-front-squats",
+      "title": "front squat triples at the rack",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Squats"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-pushup-100",
@@ -254,7 +144,210 @@
         "Strength Training",
         "Push-ups"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-stair-cardio",
+      "title": "40 min stairmaster zone 2",
+      "description": "keep heart rate steady around 140",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-run-intervals",
+      "title": "interval runs on the track",
+      "description": "8x400m repeats",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Running"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-half-marathon",
+      "title": "half marathon training long run",
+      "description": "12 miles easy pace",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Running"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-bike-commute",
+      "title": "bike to the office and back",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Cycling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-zwift-ftp",
+      "title": "indoor cycling ftp threshold workout",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Cycling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-swim-laps",
+      "title": "swim laps at the pool",
+      "description": "30 min freestyle",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Swimming and Rowing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-erg-5k",
+      "title": "row 5000 meters on the erg",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Swimming and Rowing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-active-breaks",
+      "title": "hourly movement breaks while wfh",
+      "description": "get out of the chair and move around",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-steps",
+      "title": "hit my step goal",
+      "description": "walk at lunch",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-walk-park",
+      "title": "long walk in the park",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-hike-bear",
+      "title": "state park hike saturday",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Hiking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-summit-trail",
+      "title": "trail hike up eagle ridge",
+      "description": "2000ft elevation gain",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Hiking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-yoga-hot",
+      "title": "hot yoga at 7am",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Yoga"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-yin-yoga",
+      "title": "evening yin yoga flow",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Yoga"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-pilates-core",
+      "title": "core pilates class",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Pilates"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-reformer",
+      "title": "book reformer pilates session",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Pilates"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-stretch-desk",
+      "title": "stretch after sitting all day",
+      "description": "neck, back and hips",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Mobility and Stretching"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "p-hip-openers",
@@ -262,23 +355,503 @@
       "description": "",
       "expected_category": "physical",
       "expected_path": [
-        "Strength Training",
-        "Mobility",
-        "Hip Mobility"
+        "Movement",
+        "Mobility and Stretching"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "p-shoulder-prehab",
-      "title": "shoulder prehab with bands",
-      "description": "my overhead press is pinching",
+      "title": "shoulder mobility drills with bands",
+      "description": "overhead range before pressing",
       "expected_category": "physical",
       "expected_path": [
-        "Strength Training",
-        "Mobility",
-        "Shoulder Mobility"
+        "Movement",
+        "Mobility and Stretching"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-tennis-serve",
+      "title": "practice tennis serves with a basket",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Team and Racket Sports"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-pickup-bball",
+      "title": "tuesday night pickup basketball",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Team and Racket Sports"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-bouldering",
+      "title": "bouldering session at the climbing gym",
+      "description": "project two v4 routes",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-bjj-class",
+      "title": "gi jiu-jitsu sparring class",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-mealprep",
+      "title": "prep lunches for the week",
+      "description": "chicken, rice and greens",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Cooking and Meal Prep"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-groceries-healthy",
+      "title": "buy healthy groceries",
+      "description": "vegetables and protein for the week",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Cooking and Meal Prep"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-water",
+      "title": "drink more water today",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Macros and Hydration"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-protein-macros",
+      "title": "track protein and fiber macros all week",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Macros and Hydration"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-sleep",
+      "title": "be in bed by 11",
+      "description": "fix my sleep schedule",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Sleep Hygiene"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-no-screens",
+      "title": "no phone in bedroom after 10pm",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Sleep Hygiene"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-pt-ankle",
+      "title": "do ankle rehab exercises from pt",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Rest and Rehab"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-foam-roll",
+      "title": "foam roll quads and take a full rest day",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Rest and Rehab"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-physical",
+      "title": "annual physical",
+      "description": "book it with the new doctor",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medical and Dental"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-eye-exam",
+      "title": "get my eyes checked",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medical and Dental"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-dentist",
+      "title": "six month dental cleaning",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medical and Dental"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-ergo-desk",
+      "title": "raise monitor and adjust chair lumbar",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Posture and Ergonomics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "math-gen-proofs",
+      "title": "work through mixed math proof exercises",
+      "description": "induction, inequalities, and number properties",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-arith-ratio",
+      "title": "practice mental percentage and ratio shortcuts",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Arithmetic and Number Sense"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "math-arith-exam1",
+      "title": "Find the last digit of 3^2025",
+      "description": "modular arithmetic opt-out exam item",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Arithmetic and Number Sense"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-arith-exam2",
+      "title": "Compute lcm(84, 126) and simplify 42/105",
+      "description": "number sense practice problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Arithmetic and Number Sense"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-alg-study",
+      "title": "drill quadratic factoring and log rules",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Algebra"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-alg-exam1",
+      "title": "Solve for x: log2(x - 1) + log2(x + 1) = 3",
+      "description": "algebra opt-out exam question",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Algebra"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-alg-exam2",
+      "title": "Factor 2x^3 - 3x^2 - 8x + 12 completely over the reals",
+      "description": "polynomial roots exam problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Algebra"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-geo-study",
+      "title": "review unit circle trig identities",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Geometry and Trigonometry"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "math-geo-exam1",
+      "title": "A triangle has sides 5, 8 and included angle 120 deg; find the third side",
+      "description": "law of cosines problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Geometry and Trigonometry"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-geo-exam2",
+      "title": "Find the area of a circular sector with radius 6 and central angle 2pi/3",
+      "description": "geometry exam question",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Geometry and Trigonometry"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-calc-study",
+      "title": "practice integration by parts and u-substitution",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Calculus"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-calc-exam1",
+      "title": "Evaluate the definite integral of x * cos(x) from 0 to pi/2",
+      "description": "single-variable calculus exam item",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Calculus"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-calc-exam2",
+      "title": "Find the directional derivative of f(x,y) = x^2 y + e^(xy) at (1,0)",
+      "description": "multivariable gradient problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Calculus"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-la-study",
+      "title": "watch 3blue1brown essence of linear algebra chapter 9",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Linear Algebra"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "math-la-exam1",
+      "title": "Determine the determinant and eigenvalues of [[4, 1], [2, 3]]",
+      "description": "linear algebra opt-out question",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Linear Algebra"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-la-exam2",
+      "title": "Find an orthonormal basis for the span of (1,1,0) and (1,0,1)",
+      "description": "Gram-Schmidt problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Linear Algebra"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-prob-study",
+      "title": "review bayes rule and conditional expectation",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-prob-exam1",
+      "title": "A test is 99% sensitive and 95% specific with 1% prevalence; compute P(disease|+)",
+      "description": "Bayesian probability exam item",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "math-prob-exam2",
+      "title": "Compute the 95% confidence interval for sample mean 52, sd 8, n = 64",
+      "description": "statistical inference question",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-disc-study",
+      "title": "solve combinatorics and graph theory homework",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Discrete Mathematics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "math-disc-exam1",
+      "title": "How many 8-bit strings contain at least three consecutive zeros?",
+      "description": "combinatorics recurrence exam problem",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Discrete Mathematics"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "dev_cal"
+    },
+    {
+      "id": "math-disc-exam2",
+      "title": "Prove by induction that 1 + 3 + ... + (2n - 1) = n^2 for all n >= 1",
+      "description": "discrete proof exam item",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Discrete Mathematics"
+      ],
+      "expect_abstain": false,
+      "style": "exam",
+      "split": "holdout"
+    },
+    {
+      "id": "m-cs-automata",
+      "title": "study finite state machines and regex equivalence",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "m-leetcode",
@@ -289,7 +862,8 @@
         "Computer Science",
         "Algorithms"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "m-dp",
@@ -300,7 +874,8 @@
         "Computer Science",
         "Algorithms"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "m-sql-joins",
@@ -311,7 +886,8 @@
         "Computer Science",
         "Databases"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "m-postgres-indexes",
@@ -322,7 +898,8 @@
         "Computer Science",
         "Databases"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "m-js-promises",
@@ -333,7 +910,20 @@
         "Computer Science",
         "JavaScript"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-ts-generics",
+      "title": "practice typescript conditional types",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "JavaScript"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "m-ml-course",
@@ -344,7 +934,8 @@
         "Computer Science",
         "Machine Learning"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "m-transformers-paper",
@@ -355,7 +946,8 @@
         "Computer Science",
         "Machine Learning"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "m-python-generators",
@@ -366,327 +958,20 @@
         "Computer Science",
         "Python"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "m-os-chapter",
-      "title": "read the next ostep chapter",
-      "description": "operating systems three easy pieces",
+      "id": "se-side-project",
+      "title": "work on my side project",
+      "description": "the little rust game",
       "expected_category": "mental",
       "expected_path": [
         "Computer Science",
-        "Systems"
+        "Software Engineering"
       ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-locks",
-      "title": "study how mutexes work",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Systems",
-        "Concurrency"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-linux-perms",
-      "title": "learn linux file permissions",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Systems",
-        "Linux"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-bash",
-      "title": "learn bash loops and conditionals",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Systems",
-        "Linux",
-        "Shell Scripting"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-tcp",
-      "title": "learn how tcp handshakes work",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Systems",
-        "Networking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-lsm",
-      "title": "read about lsm trees",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Systems",
-        "Storage"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-french-duo",
-      "title": "french duolingo lesson",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "French"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-spanish-convo",
-      "title": "spanish conversation practice",
-      "description": "30 min with my tutor",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Spanish"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-jp-particles",
-      "title": "wa vs ga particles",
-      "description": "japanese",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Japanese",
-        "Grammar"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-katakana-words",
-      "title": "read katakana menu words",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Japanese",
-        "Katakana"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-kanji-n4",
-      "title": "learn n4 kanji",
-      "description": "20 new characters",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Japanese",
-        "Kanji"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-radicals",
-      "title": "memorize kanji radicals for water and fire",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Japanese",
-        "Kanji",
-        "Radicals"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-jp-podcast",
-      "title": "japanese podcast episode",
-      "description": "listen without the transcript",
-      "expected_category": "mental",
-      "expected_path": [
-        "Languages",
-        "Japanese",
-        "Listening"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-read-book",
-      "title": "finish reading sapiens",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Learning"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-course",
-      "title": "do the next module of my online course",
-      "description": "history of philosophy",
-      "expected_category": "mental",
-      "expected_path": [
-        "Learning"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-guitar-barre",
-      "title": "practice barre chords",
-      "description": "guitar",
-      "expected_category": "mental",
-      "expected_path": [
-        "Music",
-        "Guitar"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-theory-modes",
-      "title": "learn the musical modes",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Music",
-        "Music Theory"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-piano-chopin",
-      "title": "chopin nocturne practice",
-      "description": "piano, first page",
-      "expected_category": "mental",
-      "expected_path": [
-        "Music",
-        "Piano"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-vocal",
-      "title": "vocal exercises",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Music",
-        "Singing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-violin",
-      "title": "violin practice",
-      "description": "scales and the bach partita",
-      "expected_category": "mental",
-      "expected_path": [
-        "Music",
-        "Violin"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-journal",
-      "title": "journal for 10 minutes",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Writing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-essay",
-      "title": "draft my essay on free will",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Writing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "m-newsletter",
-      "title": "write this week's newsletter post",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Writing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "se-refactor-tests",
-      "title": "Refactor async Python service tests",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "Debugging and Testing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "se-fix-migration",
-      "title": "fix the board migration privilege error",
-      "description": "migrate fails when the role can't create tables",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "Debugging and Testing"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "se-flaky-ci",
-      "title": "fix flaky ci job",
-      "description": "the merge lane test fails on linux runners",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "DevOps and Tooling"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "se-git-hooks",
-      "title": "add a commit-msg hook that checks trailers",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "DevOps and Tooling"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "se-launchd",
-      "title": "set up the nightly job as a launch agent",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "DevOps and Tooling"
-      ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "se-dag",
@@ -698,7 +983,8 @@
         "Software Engineering",
         "Architecture"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "se-schema",
@@ -710,7 +996,86 @@
         "Software Engineering",
         "Architecture"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "se-cli",
+      "title": "add an interactive menu to the cli",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Backend and APIs"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "se-rate-limit",
+      "title": "add rate limiting middleware to the api",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Backend and APIs"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "se-onboarding-ui",
+      "title": "build the onboarding screens in swiftui",
+      "description": "clean up first-run layout and forms",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Frontend and UI"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "se-dark-mode",
+      "title": "fix dark mode contrast on settings page",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Frontend and UI"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "se-refactor-tests",
+      "title": "Refactor async Python service tests",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "se-fix-migration",
+      "title": "fix the board migration privilege error",
+      "description": "migrate fails when the role can't create tables",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "se-review-pr",
@@ -722,7 +1087,47 @@
         "Software Engineering",
         "Debugging and Testing"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "se-flaky-ci",
+      "title": "fix flaky ci job",
+      "description": "the merge lane test fails on linux runners",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "se-git-hooks",
+      "title": "add a commit-msg hook that checks trailers",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "se-launchd",
+      "title": "set up the nightly job as a launch agent",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "se-classifier-eval",
@@ -734,7 +1139,8 @@
         "Software Engineering",
         "Data and ML Systems"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
       "id": "se-finetune",
@@ -746,145 +1152,1066 @@
         "Software Engineering",
         "Data and ML Systems"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "se-cli",
-      "title": "add an interactive menu to the cli",
+      "id": "m-os-chapter",
+      "title": "read the next ostep chapter",
+      "description": "operating systems three easy pieces",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-locks",
+      "title": "study how mutexes work",
       "description": "",
       "expected_category": "mental",
       "expected_path": [
         "Computer Science",
-        "Software Engineering"
+        "Systems",
+        "Concurrency"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "se-side-project",
-      "title": "work on my side project",
-      "description": "the little rust game",
+      "id": "m-linux-perms",
+      "title": "learn linux file permissions",
+      "description": "",
       "expected_category": "mental",
       "expected_path": [
         "Computer Science",
-        "Software Engineering"
+        "Systems",
+        "Linux"
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "v-ship-feature",
-      "title": "ship the onboarding flow for my app",
-      "description": "new users can't figure out the first screen",
+      "id": "m-bash",
+      "title": "learn bash loops and conditionals",
+      "description": "",
       "expected_category": "mental",
       "expected_path": [
         "Computer Science",
-        "Software Engineering"
+        "Systems",
+        "Linux"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-tcp",
+      "title": "learn how tcp handshakes work",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Networking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-lsm",
+      "title": "read about lsm trees",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Systems",
+        "Storage"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-german-anki",
+      "title": "review german vocabulary deck",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-french-duo",
+      "title": "french duolingo lesson",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "French"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-spanish-convo",
+      "title": "spanish conversation practice",
+      "description": "30 min with my tutor",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Spanish"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-genki",
+      "title": "do genki chapter 5 exercises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-particles",
+      "title": "wa vs ga particles",
+      "description": "japanese",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Grammar"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-katakana-words",
+      "title": "read katakana menu words",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Katakana"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-kanji-n4",
+      "title": "learn n4 kanji",
+      "description": "20 new characters",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-radicals",
+      "title": "memorize kanji radicals for water and fire",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-podcast",
+      "title": "japanese podcast episode",
+      "description": "listen without the transcript",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Listening"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-ear-training",
+      "title": "do 15 min interval ear training",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-guitar-barre",
+      "title": "practice barre chords",
+      "description": "guitar",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Guitar"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-theory-modes",
+      "title": "learn the musical modes",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Music Theory"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-piano-chopin",
+      "title": "chopin nocturne practice",
+      "description": "piano, first page",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Piano"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-vocal",
+      "title": "vocal exercises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Singing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-violin",
+      "title": "violin practice",
+      "description": "scales and the bach partita",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Violin"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-essay",
+      "title": "draft my essay on free will",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Essays and Articles"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-newsletter",
+      "title": "write this week's newsletter post",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Essays and Articles"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-api-docs",
+      "title": "document the soul tree audit cli flags",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Technical Writing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-runbook",
+      "title": "write postgres backup recovery runbook",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Technical Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-short-story",
+      "title": "finish scene two of my short story",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Creative Writing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-poetry-draft",
+      "title": "revise autumn haiku sequence",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Creative Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-chem-bonds",
+      "title": "study covalent and hydrogen bonding in chemistry",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-physics-em",
+      "title": "work through maxwell equations chapter",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Physics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-physics-thermo",
+      "title": "solve carnot heat engine efficiency problems",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Physics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-neuro-sleep",
+      "title": "read neuroscience paper on memory consolidation",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Biology and Neuroscience"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-bio-genetics",
+      "title": "review mrna transcription and splicing",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Biology and Neuroscience"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-econ-game",
+      "title": "solve prisoners dilemma nash equilibrium",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Economics and Decision Science"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-econ-macro",
+      "title": "read primer on central bank interest rates",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Economics and Decision Science"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-read-book",
+      "title": "finish reading sapiens",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-doc-history",
+      "title": "watch documentary on industrial revolution",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-meditate-am",
+      "title": "sit for 15 minutes of breath meditation",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Meditation and Reflection"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-journal",
+      "title": "journal for 10 minutes",
+      "description": "daily gratitude and reflection",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Meditation and Reflection"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-deepwork-block",
+      "title": "two hour phone-free deep work sprint",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Deep Work and Focus"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-notif-clean",
+      "title": "turn off distracting phone notifications",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Deep Work and Focus"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-course",
+      "title": "do the next module of my online course",
+      "description": "history of philosophy",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-anki-system",
+      "title": "refine my spaced repetition note workflow",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-rent",
+      "title": "pay december rent",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Bills and Obligations"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-utilities",
+      "title": "pay the electric and internet bills",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Bills and Obligations"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-budget",
+      "title": "go through my spending for november",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting and Cashflow"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-ynab",
+      "title": "update my budget spreadsheet",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting and Cashflow"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-subs-audit",
+      "title": "cancel unused software and gym subscriptions",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting and Cashflow"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-emergency",
+      "title": "put 200 into the emergency fund",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Saving and Emergency Fund"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-sinking-fund",
+      "title": "automate monthly transfer to travel savings",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Saving and Emergency Fund"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-portfolio-check",
+      "title": "quarterly net worth and portfolio allocation review",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-etf",
+      "title": "research total market etfs",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Equities and Index Funds"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-rebalance-eq",
+      "title": "rebalance us and international index funds",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Equities and Index Funds"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-roth",
+      "title": "max out roth ira",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Retirement Accounts"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-401k-deferral",
+      "title": "bump 401k payroll contribution to 15 percent",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Retirement Accounts"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-tbill",
+      "title": "roll over 3-month treasury bill ladder",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Fixed Income and Real Estate"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-rental-math",
+      "title": "run cap rate spreadsheet on duplex listing",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Fixed Income and Real Estate"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-1099",
+      "title": "collect my 1099s",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Taxes and Compliance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-quarterly",
+      "title": "pay q4 estimated taxes",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Taxes and Compliance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-promo-doc",
+      "title": "update quarterly promotion brag doc",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-resume",
+      "title": "refresh resume and apply to staff roles",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career",
+        "Career and Interviews"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-star-prep",
+      "title": "rehearse behavioral star interview stories",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career",
+        "Career and Interviews"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-salary-neg",
+      "title": "research market comp bands before offer negotiation",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career",
+        "Compensation and Negotiation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "f-invoice-client",
+      "title": "send october consulting invoice to client",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career",
+        "Freelance and Consulting Admin"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-student-loan",
+      "title": "make extra principal payment on student loan",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Debt and Credit",
+        "Debt Payoff"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "f-credit-freeze",
+      "title": "check equifax credit report and keep freeze on",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Debt and Credit",
+        "Credit Health"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-call-sister",
+      "title": "call my sister",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-birthday",
+      "title": "plan mom's birthday dinner",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-dinner-friends",
+      "title": "dinner with college friends",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-game-night",
+      "title": "invite neighbors and friends for board games",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-date-night",
+      "title": "book friday date night reservation with partner",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-anniversary",
+      "title": "plan weekend anniversary getaway together",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-neighbor-help",
+      "title": "help elderly neighbor haul mulch bags",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-volunteer",
+      "title": "volunteer at the soup kitchen",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Volunteering and Service"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-park-cleanup",
+      "title": "join the park cleanup",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Volunteering and Service"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-town-hall",
+      "title": "attend neighborhood zoning town hall",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Civic and Local Groups"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-meetup",
+      "title": "go to the python meetup",
+      "description": "meet people in the industry",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Events and Meetups"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-conf-register",
+      "title": "rsvp to the local systems engineering conference",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Events and Meetups"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-coffee-chat",
+      "title": "coffee chat with a founder",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Peer Outreach"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-linkedin-dm",
+      "title": "message former teammate on linkedin to catch up",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Peer Outreach"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-talk",
+      "title": "rehearse my talk",
+      "description": "10 minute lightning talk",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Public Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-mentor-session",
+      "title": "biweekly mentorship check-in with junior engineer",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-hard-convo",
+      "title": "talk to my roommate about the noise",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mt-la-ml",
+      "title": "derive svd low-rank approximation for LoRA weight updates",
+      "description": "connect singular value decomposition to neural network parameter efficiency",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Linear Algebra"
       ],
       "expected_paths": [
         {
           "category": "mental",
           "path": [
-            "Computer Science",
-            "Software Engineering"
+            "Mathematics",
+            "Linear Algebra"
           ]
         },
         {
-          "category": "financial",
+          "category": "mental",
           "path": [
-            "Ventures",
-            "Product Development"
+            "Computer Science",
+            "Machine Learning"
           ]
         }
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "v-fix-user-bug",
-      "title": "fix the crash users reported in my app",
-      "description": "",
+      "id": "mt-prob-mlsys",
+      "title": "compute brier score and calibration intervals for classifier eval",
+      "description": "statistical confidence bounds inside the offline eval script",
       "expected_category": "mental",
       "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "Debugging and Testing"
+        "Mathematics",
+        "Probability and Statistics"
       ],
       "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Mathematics",
+            "Probability and Statistics"
+          ]
+        },
         {
           "category": "mental",
           "path": [
             "Computer Science",
             "Software Engineering",
-            "Debugging and Testing"
-          ]
-        },
-        {
-          "category": "financial",
-          "path": [
-            "Ventures",
-            "Product Development"
+            "Data and ML Systems"
           ]
         }
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "v-mvp",
-      "title": "build the mvp for my startup",
-      "description": "",
+      "id": "mt-algo-interview",
+      "title": "timed mock coding interview solving graph dp problems",
+      "description": "prep for upcoming senior backend onsite loop",
       "expected_category": "mental",
       "expected_path": [
         "Computer Science",
-        "Software Engineering"
+        "Algorithms"
       ],
       "expected_paths": [
         {
           "category": "mental",
           "path": [
             "Computer Science",
-            "Software Engineering"
+            "Algorithms"
           ]
         },
         {
           "category": "financial",
           "path": [
-            "Ventures",
-            "Product Development"
+            "Income and Career",
+            "Career and Interviews"
           ]
         }
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "v-deploy-product",
-      "title": "deploy the new version of my product",
-      "description": "",
-      "expected_category": "mental",
-      "expected_path": [
-        "Computer Science",
-        "Software Engineering",
-        "DevOps and Tooling"
-      ],
-      "expected_paths": [
-        {
-          "category": "mental",
-          "path": [
-            "Computer Science",
-            "Software Engineering",
-            "DevOps and Tooling"
-          ]
-        },
-        {
-          "category": "financial",
-          "path": [
-            "Ventures",
-            "Product Development"
-          ]
-        }
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-product-arch",
-      "title": "design the backend architecture for my saas",
+      "id": "mt-sysdesign-interview",
+      "title": "practice distributed cache design for staff job loop",
       "description": "",
       "expected_category": "mental",
       "expected_path": [
@@ -904,321 +2231,282 @@
         {
           "category": "financial",
           "path": [
-            "Ventures",
-            "Product Development"
+            "Income and Career",
+            "Career and Interviews"
           ]
         }
       ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "f-rent",
-      "title": "pay december rent",
+      "id": "mt-freelance-api",
+      "title": "deliver webhook endpoint and send milestone invoice to consulting client",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "mental",
       "expected_path": [
-        "Bills"
+        "Computer Science",
+        "Software Engineering",
+        "Backend and APIs"
       ],
-      "expect_abstain": false
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Backend and APIs"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Income and Career",
+            "Freelance and Consulting Admin"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "f-utilities",
-      "title": "pay the electric and internet bills",
+      "id": "mt-freelance-ui",
+      "title": "polish client dashboard layout and log billable hours",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "mental",
       "expected_path": [
-        "Bills"
+        "Computer Science",
+        "Software Engineering",
+        "Frontend and UI"
       ],
-      "expect_abstain": false
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Frontend and UI"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Income and Career",
+            "Freelance and Consulting Admin"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "f-budget",
-      "title": "go through my spending for november",
+      "id": "mt-cook-friends",
+      "title": "cook homemade ramen dinner for four close friends",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "physical",
       "expected_path": [
-        "Budgeting"
+        "Nutrition",
+        "Cooking and Meal Prep"
       ],
-      "expect_abstain": false
+      "expected_paths": [
+        {
+          "category": "physical",
+          "path": [
+            "Nutrition",
+            "Cooking and Meal Prep"
+          ]
+        },
+        {
+          "category": "social",
+          "path": [
+            "Friendships"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "f-ynab",
-      "title": "update my budget spreadsheet",
+      "id": "mt-docs-mentor",
+      "title": "write onboarding guide and walk new junior dev through it",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "mental",
       "expected_path": [
-        "Budgeting"
+        "Writing",
+        "Technical Writing"
       ],
-      "expect_abstain": false
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Writing",
+            "Technical Writing"
+          ]
+        },
+        {
+          "category": "social",
+          "path": [
+            "Communication and Mentorship",
+            "Mentoring and Coaching"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
-      "id": "f-roth",
-      "title": "max out roth ira",
+      "id": "mt-charity-5k",
+      "title": "run the 5k charity fundraiser for the local food bank",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "physical",
       "expected_path": [
-        "Investing"
+        "Endurance",
+        "Running"
       ],
-      "expect_abstain": false
+      "expected_paths": [
+        {
+          "category": "physical",
+          "path": [
+            "Endurance",
+            "Running"
+          ]
+        },
+        {
+          "category": "social",
+          "path": [
+            "Community and Volunteering",
+            "Volunteering and Service"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
     },
     {
-      "id": "f-etf",
-      "title": "research total market etfs",
+      "id": "mt-econ-etf",
+      "title": "study yield-curve inversions and review bond allocation",
       "description": "",
-      "expected_category": "financial",
+      "expected_category": "mental",
       "expected_path": [
-        "Investing"
+        "Science",
+        "Economics and Decision Science"
       ],
-      "expect_abstain": false
-    },
-    {
-      "id": "f-emergency",
-      "title": "put 200 into the emergency fund",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Saving"
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Science",
+            "Economics and Decision Science"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Investing",
+            "Fixed Income and Real Estate"
+          ]
+        }
       ],
-      "expect_abstain": false
-    },
-    {
-      "id": "f-1099",
-      "title": "collect my 1099s",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Taxes"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "f-quarterly",
-      "title": "pay q4 estimated taxes",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Taxes"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-customer-call",
-      "title": "customer discovery call",
-      "description": "talk to two potential users about the product",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Customers and Growth"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-launch-post",
-      "title": "write the product hunt launch post",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Customers and Growth"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-landing",
-      "title": "put up a waitlist page for the startup",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Customers and Growth"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-license",
-      "title": "pick an open source license for the product",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Operations"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-llc",
-      "title": "form an llc for the company",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Operations"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-pricing",
-      "title": "figure out pricing tiers",
-      "description": "for the startup's paid plan",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Operations"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-roadmap",
-      "title": "plan the product roadmap for q1",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures",
-        "Product Development"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "v-startup",
-      "title": "work on the startup tonight",
-      "description": "",
-      "expected_category": "financial",
-      "expected_path": [
-        "Ventures"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-call-sister",
-      "title": "call my sister",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Relationships"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-dinner-friends",
-      "title": "dinner with college friends",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Relationships"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-birthday",
-      "title": "plan mom's birthday dinner",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Relationships"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-meetup",
-      "title": "go to the python meetup",
-      "description": "meet people in the industry",
-      "expected_category": "social",
-      "expected_path": [
-        "Networking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-coffee-chat",
-      "title": "coffee chat with a founder",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Networking"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-volunteer",
-      "title": "volunteer at the soup kitchen",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Community"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-park-cleanup",
-      "title": "join the park cleanup",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Community"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-talk",
-      "title": "rehearse my talk",
-      "description": "10 minute lightning talk",
-      "expected_category": "social",
-      "expected_path": [
-        "Communication"
-      ],
-      "expect_abstain": false
-    },
-    {
-      "id": "s-hard-convo",
-      "title": "talk to my roommate about the noise",
-      "description": "",
-      "expected_category": "social",
-      "expected_path": [
-        "Communication"
-      ],
-      "expect_abstain": false
+      "expect_abstain": false,
+      "split": "holdout"
     },
     {
       "id": "x-vague-stuff",
       "title": "stuff",
       "description": "",
-      "expect_abstain": true
+      "expect_abstain": true,
+      "split": "dev_cal"
     },
     {
       "id": "x-vague-todo",
       "title": "do the thing",
       "description": "",
-      "expect_abstain": true
-    },
-    {
-      "id": "x-negated",
-      "title": "don't go to the gym today",
-      "description": "",
-      "expect_abstain": true
-    },
-    {
-      "id": "x-observer",
-      "title": "watch my friend's band play",
-      "description": "",
-      "expect_abstain": true
-    },
-    {
-      "id": "x-observer-sport",
-      "title": "watch the basketball game on tv",
-      "description": "",
-      "expect_abstain": true
-    },
-    {
-      "id": "x-errand",
-      "title": "pick up the package",
-      "description": "",
-      "expect_abstain": true
+      "expect_abstain": true,
+      "split": "holdout"
     },
     {
       "id": "x-vague-later",
       "title": "remember to do it later",
       "description": "",
-      "expect_abstain": true
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-vague-check",
+      "title": "check on that email from tuesday",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-negated",
+      "title": "don't go to the gym today",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-negated-study",
+      "title": "skip studying calculus tonight",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-observer",
+      "title": "watch my friend's band play",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-observer-sport",
+      "title": "watch the basketball game on tv",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-observer-run",
+      "title": "cheer at the marathon finish line for my coworker",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-errand-pkg",
+      "title": "pick up the package",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-errand-laundry",
+      "title": "drop off dry cleaning before 6",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-errand-car",
+      "title": "renew car registration sticker at dmv",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-errand-keys",
+      "title": "make a spare apartment key at hardware store",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal"
+    },
+    {
+      "id": "x-ambig-prep",
+      "title": "prepare for tomorrow",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
     }
   ]
 }

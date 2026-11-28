@@ -119,7 +119,7 @@ def _parse_yaml_scalar(raw: str) -> Any:
 
 
 def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
-    """Minimal stdlib YAML parser for canonical Soul Tree YAML files when PyYAML is unavailable."""
+    """Minimal stdlib YAML parser for canonical Soul Tree YAML files (v1 & v2) when PyYAML is unavailable."""
     data: dict[str, Any] = {}
     nodes: list[dict[str, Any]] = []
     in_nodes = False
@@ -159,8 +159,8 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
                     data["roots"] = []
                     in_roots_list = True
             elif key == "root_descriptions":
-                if rest == "{}":
-                    data["root_descriptions"] = {}
+                if rest:
+                    data["root_descriptions"] = _parse_yaml_scalar(rest)
                 else:
                     data["root_descriptions"] = {}
                     in_root_descriptions = True
@@ -262,6 +262,8 @@ class TreeNode:
             "path": list(self.path),
             "description": self.description,
             "outcome": self.outcome,
+            "includes": list(self.includes),
+            "excludes": list(self.excludes),
             "examples": list(self.examples),
             "includes": list(self.includes),
             "excludes": list(self.excludes),

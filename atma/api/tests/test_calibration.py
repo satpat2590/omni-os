@@ -34,7 +34,7 @@ def _overconfident(n=400, seed=3):
 def _result(conf, method="hierarchical:decision", secondary_conf=None):
     extra = ()
     if secondary_conf is not None:
-        extra = (ClassificationResult(category="financial", path=["Ventures"], node_id="f/v",
+        extra = (ClassificationResult(category="financial", path=["Income and Career"], node_id="f/ic",
                                       confidence=secondary_conf, method=method),)
     return ClassificationResult(category="mental", path=["Writing"], node_id="m/w", confidence=conf,
                                 method=method, secondary=extra)

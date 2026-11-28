@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "atma-hierarchical-benchmark",
   "cases": [
     {
@@ -39,7 +39,7 @@
       "title": "Morning 5k jog in the park",
       "description": "Easy aerobic cardio pace.",
       "expected_category": "physical",
-      "expected_path": ["Endurance"],
+      "expected_path": ["Endurance", "Running"],
       "expect_abstain": false
     },
     {
@@ -53,9 +53,25 @@
     {
       "id": "phys-nutrition-meals",
       "title": "Meal prep high protein lunches",
-      "description": "Plan healthy groceries and balanced macros for the week.",
+      "description": "Cook chicken and roasted vegetables for weekday lunches.",
       "expected_category": "physical",
-      "expected_path": ["Nutrition"],
+      "expected_path": ["Nutrition", "Cooking and Meal Prep"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-math-linear-algebra",
+      "title": "Compute eigenvalues and eigenvectors of a symmetric matrix",
+      "description": "Verify orthogonal diagonalization and nullspace rank.",
+      "expected_category": "mental",
+      "expected_path": ["Mathematics", "Linear Algebra"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-math-calculus",
+      "title": "Integrate x e^(2x) using integration by parts",
+      "description": "Practice definite integrals and Taylor series convergence.",
+      "expected_category": "mental",
+      "expected_path": ["Mathematics", "Calculus"],
       "expect_abstain": false
     },
     {
@@ -72,10 +88,6 @@
       "description": "Practice reading and writing twenty new kanji radicals.",
       "expected_category": "mental",
       "expected_path": ["Languages", "Japanese", "Kanji"],
-      "accepted_paths": [
-        ["Languages", "Japanese", "Kanji"],
-        ["Languages", "Japanese", "Kanji", "Radicals"]
-      ],
       "expect_abstain": false
     },
     {
@@ -104,10 +116,18 @@
     },
     {
       "id": "mental-python",
-      "title": "Refactor async Python service tests",
-      "description": "Write clean pytest fixtures for the FastAPI endpoints.",
+      "title": "Study Python decorators and async generators",
+      "description": "Practice context managers and typing protocols in Python.",
       "expected_category": "mental",
       "expected_path": ["Computer Science", "Python"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-debugging-tests",
+      "title": "Refactor async Python service tests",
+      "description": "Fix flaky unit tests and write clean pytest fixtures for the endpoints.",
+      "expected_category": "mental",
+      "expected_path": ["Computer Science", "Software Engineering", "Debugging and Testing"],
       "expect_abstain": false
     },
     {
@@ -121,9 +141,9 @@
     {
       "id": "fin-investing",
       "title": "Rebalance index ETF investment portfolio",
-      "description": "Check 401k allocation and dividend reinvestment settings.",
+      "description": "Compare total stock market ETF expense ratios and equity index shares.",
       "expected_category": "financial",
-      "expected_path": ["Investing"],
+      "expected_path": ["Investing", "Equities and Index Funds"],
       "expect_abstain": false
     },
     {
@@ -131,7 +151,7 @@
       "title": "Gather 1099 and W2 forms for IRS tax filing",
       "description": "Organize annual deductions before submitting tax return.",
       "expected_category": "financial",
-      "expected_path": ["Taxes"],
+      "expected_path": ["Taxes and Compliance"],
       "expect_abstain": false
     },
     {
@@ -139,15 +159,15 @@
       "title": "Going to the gym",
       "description": "Need to dispute a duplicate charge on my monthly billing statement.",
       "expected_category": "financial",
-      "expected_path": ["Bills"],
+      "expected_path": ["Bills and Obligations"],
       "expect_abstain": false
     },
     {
       "id": "social-networking",
       "title": "Attend local engineering networking meetup",
-      "description": "Connect with product and backend peers in the industry.",
+      "description": "Join the evening developers meetup and industry panel.",
       "expected_category": "social",
-      "expected_path": ["Networking"],
+      "expected_path": ["Professional Network", "Events and Meetups"],
       "expect_abstain": false
     },
     {
@@ -155,7 +175,7 @@
       "title": "Rehearse keynote speech for Toastmasters",
       "description": "Practice pacing and clarity for public speaking presentation.",
       "expected_category": "social",
-      "expected_path": ["Communication"],
+      "expected_path": ["Communication and Mentorship", "Public Speaking"],
       "expect_abstain": false
     },
     {

@@ -16,11 +16,13 @@ from typing import Any, Optional, Sequence
 from atma.soul_tree import (
     DEFAULT_TREE_PATH,
     add_node,
+    audit_tree,
     diff_trees,
     load_tree,
     move_node,
     remove_node,
     rename_node,
+    render_audit_report,
     render_text,
     save_tree,
     sync_to_db,
@@ -116,6 +118,24 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
+def _cmd_tree_audit(args: argparse.Namespace) -> int:
+    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    tree = load_tree(path)
+    report = audit_tree(
+        tree,
+        max_depth=args.max_depth,
+        min_examples=args.min_examples,
+    )
+    report["file"] = str(path)
+    report["strict"] = bool(args.strict)
+    ok = report["strict_passed"] if args.strict else report["passed"]
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_audit_report(report, strict=bool(args.strict)))
+    return 0 if ok else 1
+
+
 def _cmd_tree_add(args: argparse.Namespace) -> int:
     path = Path(args.file) if args.file else DEFAULT_TREE_PATH
     tree = load_tree(path)
@@ -127,6 +147,8 @@ def _cmd_tree_add(args: argparse.Namespace) -> int:
         description=args.description,
         outcome=args.outcome,
         examples=args.example or (),
+        includes=args.include or (),
+        excludes=args.exclude or (),
     )
     save_tree(tree, path)
     if args.json:
@@ -860,8 +882,12 @@ def build_parser() -> argparse.ArgumentParser:
     inst.add_argument("--json", action="store_true", help="Emit JSON output.")
     inst.set_defaults(func=_cmd_install_cli)
 
-    # --- tree ---
-    tree_p = sub.add_parser("tree", help="Inspect, validate, mutate, diff, and sync the Soul Tree.")
+    # --- tree / soul-tree ---
+    tree_p = sub.add_parser(
+        "tree",
+        aliases=["soul-tree"],
+        help="Inspect, validate, audit, mutate, diff, and sync the Soul Tree.",
+    )
     tree_sub = tree_p.add_subparsers(dest="tree_cmd", required=True)
 
     p = tree_sub.add_parser("show", help="Display the Soul Tree hierarchy.")
@@ -875,6 +901,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_validate)
 
+    p = tree_sub.add_parser("audit", help="Lint a Soul Tree for structural hygiene, rubrics, duplicates, and collisions.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors.")
+    p.add_argument("--max-depth", type=int, default=3, help="Maximum allowed depth below root (default: 3).")
+    p.add_argument("--min-examples", type=int, default=5, help="Minimum examples required per node (default: 5).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_audit)
+
     p = tree_sub.add_parser("add", help="Add a node to a Soul Tree YAML file.")
     p.add_argument("name", help="Display name for the new node.")
     p.add_argument("--category", required=True, help="Root category (physical|mental|financial|social).")
@@ -882,6 +916,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--description", required=True, help="Clear description of the domain/skill.")
     p.add_argument("--outcome", required=True, help="First-person outcome hypothesis for classification.")
     p.add_argument("--example", action="append", default=[], help="Example task title (repeatable).")
+    p.add_argument("--include", action="append", default=[], help="Contrastive inclusion rubric item (repeatable).")
+    p.add_argument("--exclude", action="append", default=[], help="Contrastive exclusion rubric item (repeatable).")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_add)

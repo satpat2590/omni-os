@@ -61,7 +61,7 @@ def test_capture_routes_a_task_the_catalog_does_not_know(owner, clean_db):
     task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
     assert task["classification"]["method"] == "hierarchical"
     assert task["category"] == "mental"
-    assert _paths(clean_db, task["id"]) == [("mental", ["Writing"])]
+    assert _paths(clean_db, task["id"]) == [("mental", ["Writing", "Essays and Articles"])]
     # Tags from the governed Soul Tree are not "auto created".
     assert clean_db.query("select bool_or(auto_created) as any from tags")[0]["any"] is False
 
@@ -84,12 +84,12 @@ def test_question_titles_wait_for_the_owner(owner, clean_db):
 
 def test_two_tag_route_links_both_tags(owner, clean_db, monkeypatch):
     _use(monkeypatch, _Stub(("mental", ["Computer Science", "Software Engineering"]),
-                            secondary=("financial", ["Ventures", "Product Development"])))
-    task = owner.post("/api/tasks", json={"title": "ship the onboarding flow for my app"}).json()
+                            secondary=("financial", ["Income and Career", "Freelance and Consulting Admin"])))
+    task = owner.post("/api/tasks", json={"title": "deliver api feature for consulting client"}).json()
     cls = task["classification"]
     assert len(cls["tag_ids"]) == 2 and cls["tag_id"] == cls["tag_ids"][0]
     assert _paths(clean_db, task["id"]) == [
-        ("financial", ["Ventures", "Product Development"]),
+        ("financial", ["Income and Career", "Freelance and Consulting Admin"]),
         ("mental", ["Computer Science", "Software Engineering"]),
     ]
 
@@ -110,7 +110,7 @@ def test_daily_pass_classifies_tasks_captured_without_a_snapshot(owner, clean_db
     assert stats["classified"] == 1
     cls = clean_db.query("select classification from tasks where id=%s", (row["id"],))[0]["classification"]
     assert cls["method"] == "hierarchical" and cls["hint"] == "mental"
-    assert _paths(clean_db, row["id"]) == [("mental", ["Writing"])]
+    assert _paths(clean_db, row["id"]) == [("mental", ["Writing", "Essays and Articles"])]
     assert run(None, mode="static")["classified"] == 0
 
 
@@ -120,7 +120,7 @@ def test_daily_pass_links_two_tags_and_replaces_its_own(owner, clean_db, monkeyp
     task = owner.post("/api/tasks", json={"title": "ship it", "description": "for my app"}).json()
     assert task["classification"]["method"] == "pending"
     _use(monkeypatch, _Stub(("mental", ["Computer Science", "Software Engineering"]),
-                            secondary=("financial", ["Ventures", "Product Development"])))
+                            secondary=("financial", ["Income and Career", "Freelance and Consulting Admin"])))
     assert run(None, mode="static")["classified"] == 1
     assert len(_paths(clean_db, task["id"])) == 2
 
