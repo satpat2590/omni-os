@@ -51,6 +51,7 @@ class DualSystemPolicy:
 
     auto_tag_threshold: float = 0.78
     secondary_threshold: float = 0.62
+    secondary_min_ratio: float = 0.0
     margin_threshold: float = 0.08
     # Hierarchical parent backoff when two children of the same parent are ambiguous.
     sibling_backoff_enabled: bool = True
@@ -741,6 +742,7 @@ class DualSystemClassifier:
             tree,
             primary_threshold=p.auto_tag_threshold,
             secondary_threshold=p.secondary_threshold,
+            secondary_min_ratio=p.secondary_min_ratio,
             max_tags=p.max_tags,
             specificity_ratio=p.specificity_ratio,
             allow_same_root_multi=p.allow_same_root_multi,
@@ -871,6 +873,7 @@ class DualSystemClassifier:
                     tree,
                     primary_threshold=p.system2_auto_threshold,
                     secondary_threshold=p.secondary_threshold,
+                    secondary_min_ratio=p.secondary_min_ratio,
                     max_tags=p.max_tags,
                     specificity_ratio=p.specificity_ratio,
                     allow_same_root_multi=p.allow_same_root_multi,

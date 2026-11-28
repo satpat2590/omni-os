@@ -381,6 +381,15 @@ def detect_compute_device(
     )
 
 
+def _is_dynamic_int8_onnx(model_path: str | Path) -> bool:
+    """Detect CPU-targeted dynamic int8 quantized ONNX graphs (e.g. DynamicQuantizeLinear)."""
+    try:
+        raw = Path(model_path).read_bytes()
+    except OSError:
+        return False
+    return b"DynamicQuantizeLinear" in raw or b"MatMulInteger" in raw
+
+
 def create_onnx_session(
     model_path: str | Path,
     *,
@@ -390,11 +399,20 @@ def create_onnx_session(
     """Create an ONNX Runtime InferenceSession using the hardware-agnostic EP cascade.
 
     Falls back gracefully to ``CPUExecutionProvider`` if a quantized model operator
-    cannot be placed on an accelerator EP (for example int8 ops on CoreML).
+    cannot be placed on an accelerator EP, and avoids CoreML graph-partitioning
+    regressions on CPU-targeted dynamic-int8 ONNX graphs when ``device='auto'``.
     """
     import onnxruntime as ort  # type: ignore[import-not-found]
 
     providers = detect_onnx_providers(device)
+    if (
+        device.strip().lower() == "auto"
+        and "CoreMLExecutionProvider" in providers
+        and _is_dynamic_int8_onnx(model_path)
+    ):
+        providers = [p for p in providers if p != "CoreMLExecutionProvider"]
+        if "CPUExecutionProvider" not in providers:
+            providers.append("CPUExecutionProvider")
     options = ort.SessionOptions()
     if intra_op_threads > 0:
         options.intra_op_num_threads = int(intra_op_threads)

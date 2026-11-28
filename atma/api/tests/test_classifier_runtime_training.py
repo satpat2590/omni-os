@@ -182,6 +182,16 @@ def test_tree_hash_and_manifest_roundtrip(tmp_path: Path) -> None:
     assert h1 == h2
     assert h1 != compute_tree_hash(other)
 
+    # Verify dynamic-int8 ONNX detection guard for CoreML EP
+    from utils.classifiers.runtime import _is_dynamic_int8_onnx
+
+    qint8_file = tmp_path / "quantized.onnx"
+    qint8_file.write_bytes(b"\x08\x07...DynamicQuantizeLinear...")
+    fp32_file = tmp_path / "fp32.onnx"
+    fp32_file.write_bytes(b"\x08\x07...MatMul...Add...")
+    assert _is_dynamic_int8_onnx(qint8_file) is True
+    assert _is_dynamic_int8_onnx(fp32_file) is False
+
     manifest = ModelArtifactManifest(
         backend_type="prototype_head",
         model_id="hashing-384",

@@ -79,6 +79,7 @@ def select_multilabel_nodes(
     *,
     primary_threshold: float = 0.45,
     secondary_threshold: float = 0.45,
+    secondary_min_ratio: float = 0.0,
     max_tags: int = 2,
     specificity_ratio: float = 0.78,
     allow_same_root_multi: bool = True,
@@ -130,6 +131,9 @@ def select_multilabel_nodes(
         req_threshold = primary_threshold if not selected else secondary_threshold
         if score < req_threshold:
             continue
+        if selected and secondary_min_ratio > 0.0:
+            if score < selected[0][1] * secondary_min_ratio:
+                continue
         if not allow_same_root_multi and any(s.category == node.category for s, _ in selected):
             continue
         # Ensure no ancestor/descendant duplication in the selected tag set.
@@ -181,22 +185,51 @@ def build_node_document(node: TreeNode, tree: SoulTreeView | None = None) -> tup
     return ". ".join(p for p in parts if p), negative_doc
 
 
-def build_node_hypotheses(node: TreeNode) -> tuple[str, ...]:
-    """Construct concise NLI entailment hypotheses for independent multi-label verification."""
-    hyps: list[str] = []
-    if node.outcome:
-        hyps.append(node.outcome)
+def build_node_facets(node: TreeNode, tree: SoulTreeView | None = None) -> tuple[list[str], list[str]]:
+    """Build multi-facet ``(positive_facets, negative_facets)`` for sharp max-sim retrieval.
+
+    Embedding short individual facets (name/path, description, outcome, includes, examples)
+    prevents diluting short task or exam-question queries across one long concatenated paragraph.
+    """
+    path_label = " / ".join(node.path)
+    pos: list[str] = [f"{node.name} ({node.category}: {path_label})"]
     if node.description:
-        hyps.append(f"This is about {node.name}: {node.description}")
-    else:
-        hyps.append(f"This is about {node.name} ({node.category}).")
+        pos.append(f"{node.name}: {node.description}")
+    if node.outcome:
+        pos.append(node.outcome)
+
     includes = getattr(node, "includes", None) or ()
     if isinstance(includes, str):
         includes = (includes,)
-    if includes:
-        hyps.append(f"This involves {'; '.join(str(x) for x in includes[:3])}.")
-    elif node.examples:
-        hyps.append(f"I intend to {node.examples[0].lower()}.")
+    for inc in includes:
+        s = str(inc).strip()
+        if s:
+            pos.append(f"{node.name}: {s}")
+
+    for ex in node.examples[:6]:
+        s = str(ex).strip()
+        if s:
+            pos.append(s)
+
+    excludes = getattr(node, "excludes", None) or ()
+    if isinstance(excludes, str):
+        excludes = (excludes,)
+    neg = [str(x).strip() for x in excludes if str(x).strip()]
+    return list(dict.fromkeys(pos)), list(dict.fromkeys(neg))
+
+
+def build_node_hypotheses(node: TreeNode, nearest_facet: str = "") -> tuple[str, ...]:
+    """Construct concise NLI entailment hypotheses for independent multi-label verification."""
+    hyps: list[str] = [
+        f"This is about {node.name}.",
+        f"This is about {' / '.join(node.path)}.",
+    ]
+    if node.description:
+        hyps.append(f"This is about {node.name}: {node.description}")
+    if node.outcome:
+        hyps.append(node.outcome)
+    if nearest_facet and nearest_facet not in hyps:
+        hyps.append(f"This involves {nearest_facet}.")
     return tuple(dict.fromkeys(hyps))
 
 
@@ -224,6 +257,7 @@ def result_from_node_scores(
     *,
     primary_threshold: float = 0.45,
     secondary_threshold: float = 0.45,
+    secondary_min_ratio: float = 0.0,
     max_tags: int = 2,
     abstain_threshold: float = 0.65,
     specificity_ratio: float = 0.78,
@@ -267,6 +301,7 @@ def result_from_node_scores(
         tree,
         primary_threshold=primary_threshold,
         secondary_threshold=secondary_threshold,
+        secondary_min_ratio=secondary_min_ratio,
         max_tags=max_tags,
         specificity_ratio=specificity_ratio,
         allow_same_root_multi=allow_same_root_multi,
@@ -495,12 +530,13 @@ class ONNXFlatMultiLabelClassifier:
         nlp_dir: str | Path | None = None,
         *,
         device: str = "auto",
-        top_k: int = 12,
-        bi_weight: float = 0.35,
-        cross_weight: float = 0.65,
+        top_k: int = 8,
+        bi_weight: float = 0.75,
+        cross_weight: float = 0.25,
         exclude_penalty: float = 0.25,
-        primary_threshold: float = 0.48,
-        secondary_threshold: float = 0.48,
+        primary_threshold: float = 0.36,
+        secondary_threshold: float = 0.36,
+        secondary_min_ratio: float = 0.84,
         abstain_threshold: float = 0.72,
         observer_entailment_threshold: float = 0.80,
         max_tags: int = 2,
@@ -517,6 +553,7 @@ class ONNXFlatMultiLabelClassifier:
         self.exclude_penalty = float(exclude_penalty)
         self.primary_threshold = float(primary_threshold)
         self.secondary_threshold = float(secondary_threshold)
+        self.secondary_min_ratio = float(secondary_min_ratio)
         self.abstain_threshold = float(abstain_threshold)
         self.observer_entailment_threshold = float(observer_entailment_threshold)
         self.max_tags = max(1, int(max_tags))
@@ -568,27 +605,39 @@ class ONNXFlatMultiLabelClassifier:
         if thash in self._tree_cache:
             return self._tree_cache[thash]
         nodes = list(tree.nodes)
-        pos_docs: list[str] = []
-        neg_docs: list[str] = []
-        has_neg: list[bool] = []
-        for node in nodes:
-            pos, neg = build_node_document(node, tree)
-            pos_docs.append(pos)
-            neg_docs.append(neg)
-            has_neg.append(bool(neg))
+        all_pos_texts: list[str] = []
+        pos_spans: list[tuple[int, int]] = []
+        doc_texts: list[str] = []
+        all_neg_texts: list[str] = []
+        neg_spans: list[tuple[int, int]] = []
 
-        pos_vecs = self._encode(pos_docs) if pos_docs else np.zeros((0, 1), dtype=np.float32)
-        neg_vecs: dict[int, np.ndarray] = {}
-        neg_indices = [i for i, flag in enumerate(has_neg) if flag]
-        if neg_indices:
-            encoded_negs = self._encode([neg_docs[i] for i in neg_indices])
-            for idx, vec in zip(neg_indices, encoded_negs):
-                neg_vecs[idx] = vec
+        for node in nodes:
+            doc, _ = build_node_document(node, tree)
+            doc_texts.append(doc)
+            pos_facets, neg_facets = build_node_facets(node, tree)
+            p_start = len(all_pos_texts)
+            all_pos_texts.extend(pos_facets)
+            pos_spans.append((p_start, len(all_pos_texts)))
+            n_start = len(all_neg_texts)
+            all_neg_texts.extend(neg_facets)
+            neg_spans.append((n_start, len(all_neg_texts)))
+
+        doc_vecs = self._encode(doc_texts) if doc_texts else np.zeros((0, 1), dtype=np.float32)
+        pos_facet_vecs = (
+            self._encode(all_pos_texts) if all_pos_texts else np.zeros((0, 1), dtype=np.float32)
+        )
+        neg_facet_vecs = (
+            self._encode(all_neg_texts) if all_neg_texts else np.zeros((0, 1), dtype=np.float32)
+        )
 
         entry = {
             "nodes": nodes,
-            "pos_vecs": pos_vecs,
-            "neg_vecs": neg_vecs,
+            "doc_vecs": doc_vecs,
+            "pos_facet_texts": all_pos_texts,
+            "pos_facet_vecs": pos_facet_vecs,
+            "pos_spans": pos_spans,
+            "neg_facet_vecs": neg_facet_vecs,
+            "neg_spans": neg_spans,
         }
         self._tree_cache[thash] = entry
         return entry
@@ -657,33 +706,47 @@ class ONNXFlatMultiLabelClassifier:
             )
 
         q_vec = self._encode([query_text])[0]
-        raw_sims = index["pos_vecs"] @ q_vec  # (M,)
-        neg_vecs: dict[int, np.ndarray] = index["neg_vecs"]
+        doc_sims = index["doc_vecs"] @ q_vec
+        pos_sims = index["pos_facet_vecs"] @ q_vec if len(index["pos_facet_vecs"]) else np.zeros((0,))
+        neg_sims = index["neg_facet_vecs"] @ q_vec if len(index["neg_facet_vecs"]) else np.zeros((0,))
 
         hint_norm = hint.strip().lower() if hint else None
-        bi_scores: list[tuple[int, TreeNode, float]] = []
+        bi_scores: list[tuple[int, TreeNode, float, str]] = []
         for idx, node in enumerate(nodes):
             if hint_norm and node.category != hint_norm:
                 continue
-            sim = max(0.0, min(1.0, float(raw_sims[idx])))
-            if idx in neg_vecs:
-                neg_sim = max(0.0, float(neg_vecs[idx] @ q_vec))
-                sim = max(0.0, sim - self.exclude_penalty * neg_sim)
-            bi_scores.append((idx, node, sim))
+            p_start, p_end = index["pos_spans"][idx]
+            if p_end > p_start:
+                slice_p = pos_sims[p_start:p_end]
+                best_offset = int(np.argmax(slice_p))
+                max_facet_sim = max(0.0, float(slice_p[best_offset]))
+                nearest_facet = index["pos_facet_texts"][p_start + best_offset]
+            else:
+                max_facet_sim = 0.0
+                nearest_facet = node.name
+            d_sim = max(0.0, float(doc_sims[idx]))
+            sim = min(1.0, 0.72 * max_facet_sim + 0.28 * d_sim)
+
+            n_start, n_end = index["neg_spans"][idx]
+            if n_end > n_start:
+                neg_max = max(0.0, float(neg_sims[n_start:n_end].max()))
+                if neg_max > max_facet_sim * 0.90:
+                    sim = max(0.0, sim - self.exclude_penalty * neg_max)
+            bi_scores.append((idx, node, sim, nearest_facet))
 
         bi_scores.sort(key=lambda item: (-item[2], item[1].id))
         shortlist = bi_scores[: self.top_k]
 
         raw_node_scores: dict[str, float] = {node.id: 0.0 for node in nodes}
-        for _, node, sim in bi_scores:
-            raw_node_scores[node.id] = round(sim * 0.5, 6)
+        for _, node, sim, _ in bi_scores:
+            raw_node_scores[node.id] = round(sim * 0.45, 6)
 
         candidates_evaluated = len(shortlist)
         if self._cross_encoder is not None and shortlist:
             pairs: list[tuple[str, str]] = []
             spans: list[tuple[TreeNode, float, int, int]] = []
-            for _, node, bi_sim in shortlist:
-                hyps = build_node_hypotheses(node)
+            for _, node, bi_sim, nearest_facet in shortlist:
+                hyps = build_node_hypotheses(node, nearest_facet=nearest_facet)
                 start = len(pairs)
                 for hyp in hyps:
                     pairs.append((query_text, hyp))
@@ -698,7 +761,7 @@ class ONNXFlatMultiLabelClassifier:
                 raw_node_scores[node.id] = round(max(0.0, min(1.0, combined)), 6)
         else:
             # Bi-encoder-only mode when cross-encoder isn't present.
-            for _, node, bi_sim in shortlist:
+            for _, node, bi_sim, _ in shortlist:
                 raw_node_scores[node.id] = round(bi_sim, 6)
 
         coherent = enforce_hierarchy_coherence(raw_node_scores, tree)
@@ -709,7 +772,7 @@ class ONNXFlatMultiLabelClassifier:
             abstain_reason=None,
             candidates_evaluated=candidates_evaluated,
             method="flat:onnx",
-            diagnostics={"shortlist": [n.id for _, n, _ in shortlist]},
+            diagnostics={"shortlist": [n.id for _, n, _, _ in shortlist]},
         )
 
     def classify(
@@ -726,6 +789,7 @@ class ONNXFlatMultiLabelClassifier:
             tree,
             primary_threshold=self.primary_threshold,
             secondary_threshold=self.secondary_threshold,
+            secondary_min_ratio=self.secondary_min_ratio,
             max_tags=self.max_tags,
             abstain_threshold=self.abstain_threshold,
             allow_same_root_multi=self.allow_same_root_multi,
@@ -761,12 +825,17 @@ class ModernDiscriminativeClassifier:
         mode: str = "gliclass",
         model_id: str | None = None,
         reranker_model_id: str | None = None,
+        retriever_model_id: str | None = None,
         artifact_dir: str | Path | None = None,
         device: str = "auto",
         top_k: int = 16,
+        bi_weight: float = 0.78,
+        cross_weight: float = 0.22,
         primary_threshold: float = 0.50,
         secondary_threshold: float = 0.50,
+        secondary_min_ratio: float = 0.85,
         abstain_threshold: float = 0.72,
+        observer_entailment_threshold: float = 0.80,
         max_tags: int = 2,
         allow_same_root_multi: bool = True,
         scorer_fn: Callable[[str, Sequence[TreeNode]], Mapping[str, float]] | None = None,
@@ -785,18 +854,26 @@ class ModernDiscriminativeClassifier:
             else "BAAI/bge-m3"
         )
         self.reranker_model_id = reranker_model_id or "cross-encoder/nli-deberta-v3-base"
+        self.retriever_model_id = retriever_model_id
         self.artifact_dir = Path(artifact_dir) if artifact_dir else None
         self.device_pref = device
         self.compute_device = detect_compute_device(device)
         self.top_k = max(1, int(top_k))
+        self.bi_weight = float(bi_weight)
+        self.cross_weight = float(cross_weight)
         self.primary_threshold = float(primary_threshold)
         self.secondary_threshold = float(secondary_threshold)
+        self.secondary_min_ratio = float(secondary_min_ratio)
         self.abstain_threshold = float(abstain_threshold)
+        self.observer_entailment_threshold = float(observer_entailment_threshold)
         self.max_tags = max(1, int(max_tags))
         self.allow_same_root_multi = bool(allow_same_root_multi)
         self._scorer_fn = scorer_fn
         self._custom_encoder = encoder
         self._loaded_backend: Any = None
+        self._loaded_retriever: Any = None
+        self._hf_tree_cache: dict[str, dict[str, Any]] = {}
+        self.gliclass_chunk_size = 24
         if name:
             self.name = name
 
@@ -854,55 +931,171 @@ class ModernDiscriminativeClassifier:
         )
         return self._loaded_backend
 
+    def _retrieve_with_biencoder(
+        self,
+        bi: Any,
+        query_text: str,
+        candidates: Sequence[TreeNode],
+        tree: SoulTreeView,
+    ) -> list[tuple[TreeNode, float, str]]:
+        thash = compute_tree_hash(tree)
+        cached = self._hf_tree_cache.get(thash)
+        if cached is None:
+            all_nodes = list(tree.nodes)
+            doc_texts: list[str] = []
+            pos_texts: list[str] = []
+            pos_spans: list[tuple[int, int]] = []
+            neg_texts: list[str] = []
+            neg_spans: list[tuple[int, int]] = []
+            for node in all_nodes:
+                doc_texts.append(build_node_document(node, tree)[0])
+                p_f, n_f = build_node_facets(node, tree)
+                ps = len(pos_texts)
+                pos_texts.extend(p_f)
+                pos_spans.append((ps, len(pos_texts)))
+                ns = len(neg_texts)
+                neg_texts.extend(n_f)
+                neg_spans.append((ns, len(neg_texts)))
+            cached = {
+                "id_to_idx": {n.id: i for i, n in enumerate(all_nodes)},
+                "doc_vecs": np.asarray(bi.encode(doc_texts, normalize_embeddings=True), dtype=np.float32),
+                "pos_texts": pos_texts,
+                "pos_vecs": np.asarray(bi.encode(pos_texts, normalize_embeddings=True), dtype=np.float32)
+                if pos_texts
+                else np.zeros((0, 1), dtype=np.float32),
+                "pos_spans": pos_spans,
+                "neg_vecs": np.asarray(bi.encode(neg_texts, normalize_embeddings=True), dtype=np.float32)
+                if neg_texts
+                else np.zeros((0, 1), dtype=np.float32),
+                "neg_spans": neg_spans,
+            }
+            self._hf_tree_cache[thash] = cached
+
+        q_vec = np.asarray(bi.encode([query_text], normalize_embeddings=True), dtype=np.float32)[0]
+        doc_sims = cached["doc_vecs"] @ q_vec
+        pos_sims = cached["pos_vecs"] @ q_vec if len(cached["pos_vecs"]) else np.zeros((0,))
+        neg_sims = cached["neg_vecs"] @ q_vec if len(cached["neg_vecs"]) else np.zeros((0,))
+
+        ranked: list[tuple[TreeNode, float, str]] = []
+        id_to_idx = cached["id_to_idx"]
+        for node in candidates:
+            idx = id_to_idx[node.id]
+            ps, pe = cached["pos_spans"][idx]
+            if pe > ps:
+                sl = pos_sims[ps:pe]
+                off = int(np.argmax(sl))
+                max_f = max(0.0, float(sl[off]))
+                nearest = cached["pos_texts"][ps + off]
+            else:
+                max_f = 0.0
+                nearest = node.name
+            sim = min(1.0, 0.72 * max_f + 0.28 * max(0.0, float(doc_sims[idx])))
+            ns, ne = cached["neg_spans"][idx]
+            if ne > ns:
+                neg_max = max(0.0, float(neg_sims[ns:ne].max()))
+                if neg_max > max_f * 0.90:
+                    sim = max(0.0, sim - 0.25 * neg_max)
+            ranked.append((node, sim, nearest))
+        ranked.sort(key=lambda item: (-item[1], item[0].id))
+        return ranked
+
     def _score_with_backend(
         self,
         query_text: str,
         candidates: Sequence[TreeNode],
         tree: SoulTreeView,
-    ) -> dict[str, float]:
+    ) -> tuple[dict[str, float], float, str | None]:
         if self._scorer_fn is not None:
             raw = self._scorer_fn(query_text, candidates)
-            return {node.id: max(0.0, min(1.0, float(raw.get(node.id, 0.0)))) for node in candidates}
+            return (
+                {node.id: max(0.0, min(1.0, float(raw.get(node.id, 0.0)))) for node in candidates},
+                0.0,
+                None,
+            )
 
         if self.mode == "prototype_head":
             model = self._load_prototype_head()
             scores = model.predict_scores(query_text, tree=tree)
             allowed = {n.id for n in candidates}
-            return {nid: float(val) for nid, val in scores.items() if nid in allowed}
+            return ({nid: float(val) for nid, val in scores.items() if nid in allowed}, 0.0, None)
 
         if self.mode == "gliclass":
             pipeline = self._load_gliclass()
+            out = {node.id: 0.0 for node in candidates}
+            bi_lookup: dict[str, float] = {}
+            target_nodes: Sequence[TreeNode] = candidates
+            if self.retriever_model_id:
+                if self._loaded_retriever is None:
+                    from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
+
+                    self._loaded_retriever = SentenceTransformer(
+                        self.retriever_model_id, device=self.compute_device.torch_device
+                    )
+                ranked = self._retrieve_with_biencoder(
+                    self._loaded_retriever, query_text, candidates, tree
+                )
+                shortlist = ranked[: self.top_k]
+                target_nodes = [n for n, _, _ in shortlist]
+                bi_lookup = {n.id: sim for n, sim, _ in shortlist}
+
             label_to_id: dict[str, str] = {}
             labels: list[str] = []
-            for node in candidates:
-                doc, _ = build_node_document(node, tree)
-                short_label = f"{node.category} / {' / '.join(node.path)}: {node.description or node.name}"
+            for node in target_nodes:
+                short_label = (
+                    f"{node.path[-2]} - {node.name}" if len(node.path) >= 2 else f"{node.category} - {node.name}"
+                )
                 label_to_id[short_label] = node.id
                 labels.append(short_label)
-            results = pipeline(query_text, labels, threshold=0.0)
-            items = results[0] if results and isinstance(results[0], list) else results
-            out = {node.id: 0.0 for node in candidates}
-            for item in items or ():
-                lbl = item.get("label")
-                if lbl in label_to_id:
-                    out[label_to_id[lbl]] = max(0.0, min(1.0, float(item.get("score", 0.0))))
-            return out
 
-        # mode == "hf_reranker"
+            chunk_sz = max(1, int(self.gliclass_chunk_size))
+            w_sum = max(self.bi_weight + self.cross_weight, 1e-6)
+            for start in range(0, len(labels), chunk_sz):
+                chunk = labels[start : start + chunk_sz]
+                results = pipeline(query_text, chunk, threshold=0.0)
+                items = results[0] if results and isinstance(results[0], list) else results
+                for item in items or ():
+                    lbl = item.get("label")
+                    if lbl in label_to_id:
+                        nid = label_to_id[lbl]
+                        gl_score = max(0.0, min(1.0, float(item.get("score", 0.0))))
+                        if nid in bi_lookup:
+                            out[nid] = max(
+                                0.0,
+                                min(1.0, (self.bi_weight * bi_lookup[nid] + self.cross_weight * gl_score) / w_sum),
+                            )
+                        else:
+                            out[nid] = gl_score
+            return out, 0.0, None
+
+        # mode == "hf_reranker": cached multi-facet bi-encoder retrieval + NLI CE verification
         bi, ce = self._load_hf_reranker()
-        docs = [build_node_document(node, tree)[0] for node in candidates]
-        q_vec = np.asarray(bi.encode([query_text], normalize_embeddings=True), dtype=np.float32)[0]
-        d_vecs = np.asarray(bi.encode(docs, normalize_embeddings=True), dtype=np.float32)
-        bi_sims = d_vecs @ q_vec
-        top_idx = np.argsort(-bi_sims)[: self.top_k]
-        shortlist = [(candidates[int(i)], max(0.0, float(bi_sims[int(i)]))) for i in top_idx]
-        pairs = [(query_text, build_node_hypotheses(node)[0]) for node, _ in shortlist]
+        obs_logits = np.asarray(
+            ce.predict([(query_text, "I am there to observe someone else's activity.")]),
+            dtype=np.float64,
+        )
+        obs_prob = float(_entailment_prob_from_logits(obs_logits)[0])
+        if obs_prob >= self.observer_entailment_threshold:
+            return ({node.id: 0.0 for node in candidates}, obs_prob, "observer_entailment")
+
+        ranked = self._retrieve_with_biencoder(bi, query_text, candidates, tree)
+        shortlist = ranked[: self.top_k]
+        pairs: list[tuple[str, str]] = []
+        spans: list[tuple[TreeNode, float, int, int]] = []
+        for node, bi_sim, nearest in shortlist:
+            hyps = build_node_hypotheses(node, nearest_facet=nearest)
+            st = len(pairs)
+            for hyp in hyps:
+                pairs.append((query_text, hyp))
+            spans.append((node, bi_sim, st, len(pairs)))
+
         ce_raw = np.asarray(ce.predict(pairs), dtype=np.float64)
         ce_probs = _entailment_prob_from_logits(ce_raw)
+        w_sum = max(self.bi_weight + self.cross_weight, 1e-6)
         out = {node.id: 0.0 for node in candidates}
-        for (node, bi_sim), ce_p in zip(shortlist, ce_probs):
-            out[node.id] = max(0.0, min(1.0, 0.35 * bi_sim + 0.65 * float(ce_p)))
-        return out
+        for node, bi_sim, st, en in spans:
+            ce_p = float(ce_probs[st:en].max()) if en > st else 0.0
+            out[node.id] = max(0.0, min(1.0, (self.bi_weight * bi_sim + self.cross_weight * ce_p) / w_sum))
+        return out, 0.0, None
 
     def score_nodes(
         self,
@@ -940,7 +1133,17 @@ class ModernDiscriminativeClassifier:
         candidates = [
             node for node in tree.nodes if not hint_norm or node.category == hint_norm
         ]
-        raw_subset = self._score_with_backend(query_text, candidates, tree)
+        raw_subset, obs_abstain, obs_reason = self._score_with_backend(query_text, candidates, tree)
+        if obs_abstain >= self.abstain_threshold:
+            zeros = {node.id: 0.0 for node in tree.nodes}
+            return NodeScoringResult(
+                raw_scores=zeros,
+                coherent_scores=zeros,
+                abstain_score=round(obs_abstain, 4),
+                abstain_reason=obs_reason or "observer_entailment",
+                candidates_evaluated=1,
+                method=f"flat:{self.mode}",
+            )
         raw_scores = {node.id: float(raw_subset.get(node.id, 0.0)) for node in tree.nodes}
         coherent = enforce_hierarchy_coherence(raw_scores, tree)
         return NodeScoringResult(
@@ -967,6 +1170,7 @@ class ModernDiscriminativeClassifier:
             tree,
             primary_threshold=self.primary_threshold,
             secondary_threshold=self.secondary_threshold,
+            secondary_min_ratio=self.secondary_min_ratio,
             max_tags=self.max_tags,
             abstain_threshold=self.abstain_threshold,
             allow_same_root_multi=self.allow_same_root_multi,

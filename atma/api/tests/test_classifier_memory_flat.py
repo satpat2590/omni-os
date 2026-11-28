@@ -263,6 +263,28 @@ def test_select_multilabel_nodes_supports_same_root_cross_root_and_internal() ->
     )
     assert [n.id for n, _ in selected_deep] == ["mental/lang/ja"]
 
+    # 6. secondary_min_ratio suppresses weaker generic secondary tags while preserving real 2-tag splits.
+    unbalanced = enforce_hierarchy_coherence(
+        {"mental/cs/python": 0.90, "mental/writing": 0.62},
+        tree,
+    )
+    assert [
+        n.id
+        for n, _ in select_multilabel_nodes(
+            unbalanced, tree, primary_threshold=0.50, secondary_threshold=0.50, secondary_min_ratio=0.85
+        )
+    ] == ["mental/cs/python"]
+    balanced = enforce_hierarchy_coherence(
+        {"mental/cs/python": 0.90, "mental/cs/databases": 0.82},
+        tree,
+    )
+    assert [
+        n.id
+        for n, _ in select_multilabel_nodes(
+            balanced, tree, primary_threshold=0.50, secondary_threshold=0.50, secondary_min_ratio=0.85
+        )
+    ] == ["mental/cs/python", "mental/cs/databases"]
+
 
 def test_postgres_path_only_entry_remaps_renamed_node_via_slugified_id() -> None:
     """Regression (#20.6): Postgres corrected_paths without node_ids remap cleanly on rename."""
@@ -317,8 +339,11 @@ def test_onnx_flat_multilabel_classifier_with_stub_encoders_and_excludes() -> No
         bi_encoder=HashingTextEncoder(dim=256),
         cross_encoder=stub_cross_encoder,
         top_k=8,
+        bi_weight=0.35,
+        cross_weight=0.65,
         primary_threshold=0.50,
         secondary_threshold=0.50,
+        secondary_min_ratio=0.0,
     )
 
     # Same-root 2-tag prediction (Python + Databases)

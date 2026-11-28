@@ -27,6 +27,7 @@ from .base import SoulTreeView
 from .flat_discriminative import (
     ONNXTextEncoder,
     build_node_document,
+    build_node_facets,
     enforce_hierarchy_coherence,
 )
 from .memory import HashingTextEncoder, TextEncoder, format_input_text
@@ -402,14 +403,41 @@ class PrototypeHeadTrainer:
         node_ids = [n.id for n in nodes]
         id_to_idx = {nid: idx for idx, nid in enumerate(node_ids)}
 
-        # 1. Build base node prototypes from Soul Tree node documents.
-        node_docs = [build_node_document(n, tree)[0] for n in nodes]
-        proto_vecs = _encode_normalized(encoder, node_docs)
-        dim = int(proto_vecs.shape[1]) if proto_vecs.ndim == 2 else 384
+        # 1. Build base node prototypes from multi-facet Soul Tree node representations.
+        #    Augment the training set with Soul Tree examples so every node has strong
+        #    multi-label supervision even when external labeled datasets are small.
+        all_facets: list[str] = []
+        facet_spans: list[tuple[int, int]] = []
+        node_docs: list[str] = []
+        tree_seed_examples: list[TrainingExample] = []
+        for n in nodes:
+            node_docs.append(build_node_document(n, tree)[0])
+            pf, _ = build_node_facets(n, tree)
+            st = len(all_facets)
+            all_facets.extend(pf)
+            facet_spans.append((st, len(all_facets)))
+            for ex_text in n.examples:
+                tree_seed_examples.append(
+                    TrainingExample(title=ex_text, node_ids=(n.id,), source="soul_tree")
+                )
 
-        # 2. Encode labeled training examples (propagating positives up to ancestors for
-        #    hierarchical consistency).
-        valid_examples = [ex for ex in examples if ex.text]
+        doc_vecs = _encode_normalized(encoder, node_docs)
+        facet_vecs = _encode_normalized(encoder, all_facets) if all_facets else doc_vecs
+        dim = int(doc_vecs.shape[1]) if doc_vecs.ndim == 2 else 384
+        proto_vecs = np.zeros_like(doc_vecs)
+        for idx, (st, en) in enumerate(facet_spans):
+            if en > st:
+                mean_f = facet_vecs[st:en].mean(axis=0)
+                mean_f = mean_f / max(float(np.linalg.norm(mean_f)), 1e-12)
+                blended_p = 0.65 * mean_f + 0.35 * doc_vecs[idx]
+                proto_vecs[idx] = blended_p / max(float(np.linalg.norm(blended_p)), 1e-12)
+            else:
+                proto_vecs[idx] = doc_vecs[idx]
+
+        # 2. Encode labeled training examples + Soul Tree seed examples (propagating
+        #    positives up to ancestors for hierarchical consistency).
+        user_examples = [ex for ex in examples if ex.text]
+        valid_examples = [*tree_seed_examples, *user_examples]
         x_train = (
             _encode_normalized(encoder, [ex.text for ex in valid_examples])
             if valid_examples
@@ -529,7 +557,8 @@ class PrototypeHeadTrainer:
                 artifacts["onnx_head"] = str(onnx_path)
 
         metrics = {
-            "num_examples": num_examples,
+            "num_examples": len(user_examples),
+            "num_tree_seed_examples": len(tree_seed_examples),
             "num_nodes": num_classes,
             "embedding_dim": dim,
             "train_bce_loss": round(final_loss, 5),
