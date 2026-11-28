@@ -87,6 +87,29 @@ def test_two_tags_split_the_root_and_walk_both_branches(tree):
     assert {"mental/computer-science/software-engineering": 1.0} in golds
 
 
+def test_same_root_two_tags_split_at_shared_parent_without_dropping_either_branch(tree):
+    rows = rows_for_case({"id": "sr", "title": "refactor async python service tests", "expected_paths": [
+        {"category": "mental", "path": ["Computer Science", "Python"]},
+        {"category": "mental", "path": ["Computer Science", "Software Engineering", "Debugging and Testing"]},
+    ]}, tree)
+    by_scope = {r["state"]["scope"]: _gold(r) for r in rows}
+    assert by_scope["roots"] == {"mental": 1.0}
+    assert by_scope["mental"] == {"mental/computer-science": 1.0}
+    assert by_scope["mental/computer-science"] == {
+        "mental/computer-science/python": 0.5,
+        "mental/computer-science/software-engineering": 0.5,
+    }
+    assert by_scope["mental/computer-science/software-engineering"] == {
+        "mental/computer-science/software-engineering/debugging-and-testing": 1.0,
+    }
+    # Verify level-specific abstain semantics are present in distilled rows.
+    root_row = next(r for r in rows if r["state"]["scope"] == "roots")
+    child_row = next(r for r in rows if r["state"]["scope"] == "mental/computer-science")
+    assert "needs_context" in root_row["questions"]["branch"]["criteria"][ABSTAIN]
+    assert "STOP HERE" in child_row["questions"]["branch"]["criteria"][ABSTAIN]
+    assert "Computer Science" in child_row["questions"]["branch"]["criteria"][ABSTAIN]
+
+
 def test_abstain_and_root_only_cases(tree):
     abstain = rows_for_case({"id": "x", "title": "watch my friend's band", "expect_abstain": True}, tree)
     assert [_gold(r) for r in abstain] == [{ABSTAIN: 1.0}]

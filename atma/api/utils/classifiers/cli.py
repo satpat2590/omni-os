@@ -89,6 +89,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     print(f"Cases:              {report['total_cases']} ({report['classifiable_cases']} classifiable, {report['abstain_cases']} abstain)")
     print(f"Root Accuracy:      {report['root_accuracy']:.1%}")
     print(f"Exact Path Acc:     {report['exact_path_accuracy']:.1%}")
+    print(f"Strict Exact Match: {report['strict_exact_match']:.1%}")
     print(f"Abstention Acc:     {report['abstention_accuracy']:.1%}")
     print(f"Overall Accuracy:   {report['overall_accuracy']:.1%}")
     print(f"Wrong Answers:      {report['wrong_answer_rate']:.1%} (answered but wrong)")

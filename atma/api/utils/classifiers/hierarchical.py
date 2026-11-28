@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
+import math
 from typing import Any, Iterable, Sequence
 
 from .backends import (
@@ -29,14 +31,17 @@ def _build_root_choices(tree: SoulTreeView) -> list[Choice]:
         desc, outcome = tree.root_profile(root)
         top_children = tree.children_of(root, None)
         descendants = tree.descendants_of(root, None)
+        child_names = tuple(child.name for child in top_children)
+        # Take one representative example from every direct top-level branch (never truncate sub-branches).
         top_examples = tuple(
-            ex for child in top_children for ex in child.examples[:1]
-        )[:4]
+            child.examples[0] for child in top_children if child.examples
+        )
         local_hints: list[str] = []
         for node in descendants:
             local_hints.append(node.name)
             if node.description:
                 local_hints.append(node.description)
+            local_hints.extend(node.includes)
             local_hints.extend(node.examples)
         choices.append(
             Choice(
@@ -46,6 +51,7 @@ def _build_root_choices(tree: SoulTreeView) -> list[Choice]:
                 outcome=outcome,
                 examples=top_examples,
                 path=(root,),
+                child_names=child_names,
                 local_hints=tuple(local_hints),
                 is_root=True,
             )
@@ -57,12 +63,15 @@ def _build_child_choices(tree: SoulTreeView, category: str, parent_id: str | Non
     children = tree.children_of(category, parent_id)
     choices: list[Choice] = []
     for node in children:
+        direct_children = tree.children_of(category, node.id)
+        child_names = tuple(ch.name for ch in direct_children)
         descendants = tree.descendants_of(category, node.id)
         local_hints: list[str] = []
         for desc_node in descendants:
             local_hints.append(desc_node.name)
             if desc_node.description:
                 local_hints.append(desc_node.description)
+            local_hints.extend(desc_node.includes)
             local_hints.extend(desc_node.examples)
         choices.append(
             Choice(
@@ -72,11 +81,79 @@ def _build_child_choices(tree: SoulTreeView, category: str, parent_id: str | Non
                 outcome=node.outcome,
                 examples=node.examples,
                 path=node.path,
+                child_names=child_names,
+                includes=node.includes,
+                excludes=node.excludes,
                 local_hints=tuple(local_hints),
                 is_root=False,
             )
         )
     return choices
+
+
+def _aggregate_path_confidence(step_probs: Sequence[float]) -> float:
+    """Aggregate all hop probabilities along a chosen path into a conservative path confidence.
+
+    Combines the geometric mean and minimum of all step probabilities (root selection,
+    every intermediate/leaf selection hop, and the stop-at-parent probability when stopping
+    at an internal node):
+
+        conf = 0.5 * geom_mean(p) + 0.5 * min(p)
+
+    Properties:
+    - Depth-invariant for uniform confidence: ``agg([p, p, p]) == p``.
+    - Strictly reflects intermediate uncertainty: ``min(p) <= conf <= geom_mean(p)``, so a
+      weak intermediate hop (e.g. ``0.35``) cannot be masked by a strong leaf score (``0.95``).
+    - Monotone in every step probability and bounded in ``[0.0, 1.0]``.
+    """
+    if not step_probs:
+        return 0.0
+    clamped = [max(0.0, min(1.0, float(p))) for p in step_probs]
+    min_p = min(clamped)
+    if min_p <= 0.0:
+        return 0.0
+    geom_p = math.exp(sum(math.log(p) for p in clamped) / len(clamped))
+    return max(0.0, min(1.0, 0.5 * geom_p + 0.5 * min_p))
+
+
+def _is_simplex_scores(step_scores: dict[str, float]) -> bool:
+    if not step_scores:
+        return False
+    total = sum(step_scores.values())
+    return ("abstain" in step_scores and total <= 1.05) or (0.95 <= total <= 1.05)
+
+
+def _conditional_pair_scores(
+    step_scores: dict[str, float],
+    id_a: str,
+    id_b: str,
+) -> tuple[float, float]:
+    """Re-normalize two co-selected options against all non-selected mass (including abstain).
+
+    In a probability-simplex choice distribution (softmax over siblings/roots + abstain),
+    a genuine two-tag task splits mass (~0.50 / ~0.50) across the two selected branches.
+    Scoring each selected branch conditional on excluding its co-selected partner
+    (``p_a / (p_a + residual)``) prevents legitimate two-tag splits from collapsing into
+    artificially low confidence while still penalizing mass on ``abstain`` or other choices.
+    Independent non-simplex similarity scorers keep their raw scores unchanged.
+    """
+    sa = max(0.0, min(1.0, float(step_scores.get(id_a, 0.0))))
+    sb = max(0.0, min(1.0, float(step_scores.get(id_b, 0.0))))
+    if not _is_simplex_scores(step_scores):
+        return sa, sb
+    total = sum(step_scores.values())
+    residual = max(0.0, max(total, 1.0) - sa - sb)
+    eff_a = sa / (sa + residual) if (sa + residual) > 0.0 else sa
+    eff_b = sb / (sb + residual) if (sb + residual) > 0.0 else sb
+    return max(0.0, min(1.0, eff_a)), max(0.0, min(1.0, eff_b))
+
+
+@dataclass(frozen=True)
+class _BranchCandidate:
+    root: str
+    node: TreeNode
+    step_probs: tuple[float, ...]
+    backend: str
 
 
 def _resolve_scorer(scorer: LevelScorer | str, kwargs: dict[str, Any]) -> LevelScorer:
@@ -108,7 +185,7 @@ class HierarchicalClassifier:
         root_threshold: float = 0.28,
         child_threshold: float = 0.30,
         tie_margin: float = 0.06,
-        root_probe_margin: float = 0.12,
+        root_probe_margin: float = 0.35,
         max_roots_to_probe: int = 2,
         abstain_threshold: float = 0.45,
         enable_catalog_fastpath: bool = True,
@@ -147,28 +224,56 @@ class HierarchicalClassifier:
                 return fallback_scores, self.fallback_scorer.name
         return None, self.scorer.name
 
-    def _drill_branch(
+    def _should_probe_sibling_pair(
+        self,
+        step_scores: dict[str, float],
+        best_score: float,
+        second_score: float,
+    ) -> bool:
+        if not self.multi_root or second_score < self.child_threshold:
+            return False
+        if _is_simplex_scores(step_scores):
+            return (
+                (best_score - second_score) <= self.root_probe_margin
+                and second_score >= 0.45 * best_score
+            )
+        return (
+            second_score >= self.multi_min_score
+            and (best_score - second_score) <= max(self.tie_margin, 0.12)
+        )
+
+    def _drill_subtree(
         self,
         tree: SoulTreeView,
         root: str,
+        current_node: TreeNode | None,
+        level: int,
+        step_probs: tuple[float, ...],
         task_text: str,
         title: str,
         description: str,
-    ) -> tuple[TreeNode | None, float, list[DrillStep], int, str | None, str]:
-        """Walk level-by-level inside a single root branch."""
-        current_node: TreeNode | None = None
-        current_score = 0.0
+        *,
+        allow_split: bool,
+        used_backend: str,
+    ) -> tuple[list[_BranchCandidate], list[DrillStep], int, str | None, str]:
+        """Recursively walk inside a root branch, tracking all step probabilities and optional same-root splits."""
         steps: list[DrillStep] = []
         evaluated = 0
         stop_reason: str | None = None
-        used_backend = self.scorer.name
-        level = 1
 
         while True:
             parent_id = current_node.id if current_node is not None else None
             child_choices = _build_child_choices(tree, root, parent_id)
             if not child_choices:
-                break
+                if current_node is not None:
+                    return (
+                        [_BranchCandidate(root=root, node=current_node, step_probs=step_probs, backend=used_backend)],
+                        steps,
+                        evaluated,
+                        stop_reason,
+                        used_backend,
+                    )
+                return [], steps, evaluated, stop_reason, used_backend
 
             scope = parent_id or root
             ctx = {
@@ -196,7 +301,15 @@ class HierarchicalClassifier:
                     )
                 )
                 stop_reason = "backend_unavailable"
-                break
+                if current_node is not None:
+                    return (
+                        [_BranchCandidate(root=root, node=current_node, step_probs=step_probs, backend=used_backend)],
+                        steps,
+                        evaluated,
+                        stop_reason,
+                        used_backend,
+                    )
+                return [], steps, evaluated, stop_reason, used_backend
 
             abstain_score = float(scores.get("abstain", 0.0))
             child_ids = {c.id for c in child_choices}
@@ -205,12 +318,12 @@ class HierarchicalClassifier:
                 key=lambda kv: (-kv[1], kv[0]),
             )
             best_id, best_score = ranked[0]
-            second_score = ranked[1][1] if len(ranked) > 1 else 0.0
+            second_id, second_score = ranked[1] if len(ranked) > 1 else (None, 0.0)
             step_scores = {cid: score for cid, score in ranked}
             if "abstain" in scores:
                 step_scores["abstain"] = abstain_score
 
-            # Stop if backend explicitly abstains at this level.
+            # Stop if backend explicitly abstains (STOP HERE at parent) at this level.
             if abstain_score >= self.abstain_threshold and abstain_score >= best_score:
                 steps.append(
                     DrillStep(
@@ -218,13 +331,28 @@ class HierarchicalClassifier:
                         scope=scope,
                         candidates_count=len(child_choices),
                         chosen=None,
-                        score=best_score,
+                        score=abstain_score,
                         scores=step_scores,
                         reason="abstain_at_level",
                     )
                 )
                 stop_reason = "abstain_at_level"
-                break
+                if current_node is not None:
+                    return (
+                        [
+                            _BranchCandidate(
+                                root=root,
+                                node=current_node,
+                                step_probs=(*step_probs, abstain_score),
+                                backend=used_backend,
+                            )
+                        ],
+                        steps,
+                        evaluated,
+                        stop_reason,
+                        used_backend,
+                    )
+                return [], steps, evaluated, stop_reason, used_backend
 
             # Stop at parent when no child clears the minimum confidence threshold.
             if best_score < self.child_threshold:
@@ -241,7 +369,146 @@ class HierarchicalClassifier:
                     )
                 )
                 stop_reason = reason
-                break
+                if current_node is not None:
+                    stop_prob = abstain_score if "abstain" in scores else max(0.0, min(1.0, 1.0 - best_score))
+                    return (
+                        [
+                            _BranchCandidate(
+                                root=root,
+                                node=current_node,
+                                step_probs=(*step_probs, stop_prob),
+                                backend=used_backend,
+                            )
+                        ],
+                        steps,
+                        evaluated,
+                        stop_reason,
+                        used_backend,
+                    )
+                return [], steps, evaluated, stop_reason, used_backend
+
+            # Same-root multi-tag: when enabled and two siblings share strong support, probe both.
+            if (
+                allow_split
+                and second_id is not None
+                and self._should_probe_sibling_pair(step_scores, best_score, second_score)
+            ):
+                first_node = tree.get_node(best_id)
+                second_node = tree.get_node(second_id)
+                steps.append(
+                    DrillStep(
+                        level=level,
+                        scope=scope,
+                        candidates_count=len(child_choices),
+                        chosen=best_id,
+                        score=best_score,
+                        scores=step_scores,
+                        reason="shortlisted_top_2_siblings",
+                    )
+                )
+                cands_a, steps_a, eval_a, stop_a, backend_a = self._drill_subtree(
+                    tree,
+                    root,
+                    first_node,
+                    level + 1,
+                    (),
+                    task_text,
+                    title,
+                    description,
+                    allow_split=False,
+                    used_backend=used_backend,
+                )
+                cands_b, steps_b, eval_b, stop_b, backend_b = self._drill_subtree(
+                    tree,
+                    root,
+                    second_node,
+                    level + 1,
+                    (),
+                    task_text,
+                    title,
+                    description,
+                    allow_split=False,
+                    used_backend=used_backend,
+                )
+                steps.extend(steps_a)
+                steps.extend(steps_b)
+                evaluated += eval_a + eval_b
+
+                if cands_a and cands_b:
+                    eff_a, eff_b = _conditional_pair_scores(step_scores, best_id, second_id)
+                    cand_a = cands_a[0]
+                    cand_b = cands_b[0]
+                    probs_a = (*step_probs, eff_a, *cand_a.step_probs)
+                    probs_b = (*step_probs, eff_b, *cand_b.step_probs)
+                    conf_b = _aggregate_path_confidence(probs_b)
+                    sub_b_ok = (not cand_b.step_probs) or (_aggregate_path_confidence(cand_b.step_probs) >= self.multi_min_score)
+                    if conf_b >= self.multi_min_score and sub_b_ok:
+                        return (
+                            [
+                                _BranchCandidate(root=root, node=cand_a.node, step_probs=probs_a, backend=backend_a),
+                                _BranchCandidate(root=root, node=cand_b.node, step_probs=probs_b, backend=backend_b),
+                            ],
+                            steps,
+                            evaluated,
+                            None,
+                            backend_a,
+                        )
+                    # Second sibling did not clear multi_min_score; keep first with raw score unless tight tie.
+                    if (best_score - second_score) < self.tie_margin and current_node is not None:
+                        return (
+                            [_BranchCandidate(root=root, node=current_node, step_probs=step_probs, backend=used_backend)],
+                            steps,
+                            evaluated,
+                            "ambiguous_children_tie",
+                            used_backend,
+                        )
+                    return (
+                        [
+                            _BranchCandidate(
+                                root=root,
+                                node=cand_a.node,
+                                step_probs=(*step_probs, best_score, *cand_a.step_probs),
+                                backend=backend_a,
+                            )
+                        ],
+                        steps,
+                        evaluated,
+                        stop_a,
+                        backend_a,
+                    )
+                if cands_a:
+                    cand_a = cands_a[0]
+                    return (
+                        [
+                            _BranchCandidate(
+                                root=root,
+                                node=cand_a.node,
+                                step_probs=(*step_probs, best_score, *cand_a.step_probs),
+                                backend=backend_a,
+                            )
+                        ],
+                        steps,
+                        evaluated,
+                        stop_a,
+                        backend_a,
+                    )
+                if cands_b:
+                    cand_b = cands_b[0]
+                    return (
+                        [
+                            _BranchCandidate(
+                                root=root,
+                                node=cand_b.node,
+                                step_probs=(*step_probs, second_score, *cand_b.step_probs),
+                                backend=backend_b,
+                            )
+                        ],
+                        steps,
+                        evaluated,
+                        stop_b,
+                        backend_b,
+                    )
+                return [], steps, evaluated, stop_a or stop_b, used_backend
 
             # Stop at parent when two siblings tie tightly (ambiguous child choice).
             if len(ranked) > 1 and (best_score - second_score) < self.tie_margin:
@@ -258,11 +525,19 @@ class HierarchicalClassifier:
                     )
                 )
                 stop_reason = reason
-                break
+                if current_node is not None:
+                    return (
+                        [_BranchCandidate(root=root, node=current_node, step_probs=step_probs, backend=used_backend)],
+                        steps,
+                        evaluated,
+                        stop_reason,
+                        used_backend,
+                    )
+                return [], steps, evaluated, stop_reason, used_backend
 
-            # Clear winner: step down into this node.
+            # Clear winner: step down into this node and preserve its step probability.
             current_node = tree.get_node(best_id)
-            current_score = best_score
+            step_probs = (*step_probs, best_score)
             steps.append(
                 DrillStep(
                     level=level,
@@ -276,7 +551,27 @@ class HierarchicalClassifier:
             )
             level += 1
 
-        return current_node, current_score, steps, evaluated, stop_reason, used_backend
+    def _drill_branch(
+        self,
+        tree: SoulTreeView,
+        root: str,
+        task_text: str,
+        title: str,
+        description: str,
+    ) -> tuple[list[_BranchCandidate], list[DrillStep], int, str | None, str]:
+        """Walk level-by-level inside a single root branch (supporting same-root multi-tag when enabled)."""
+        return self._drill_subtree(
+            tree=tree,
+            root=root,
+            current_node=None,
+            level=1,
+            step_probs=(),
+            task_text=task_text,
+            title=title,
+            description=description,
+            allow_split=self.multi_root,
+            used_backend=self.scorer.name,
+        )
 
     def classify(
         self,
@@ -330,8 +625,10 @@ class HierarchicalClassifier:
         used_backend = self.scorer.name
 
         # Stage 1: Root Category Routing.
+        root_step_scores: dict[str, float] = {}
         if norm_hint is not None:
             shortlisted_roots: list[tuple[str, float]] = [(norm_hint, 1.0)]
+            root_step_scores = {norm_hint: 1.0}
             candidates_evaluated += 1
             trace.append(
                 DrillStep(
@@ -388,6 +685,7 @@ class HierarchicalClassifier:
             step_scores = {r: s for r, s in ranked_roots}
             if "abstain" in root_scores:
                 step_scores["abstain"] = abstain_score
+            root_step_scores = step_scores
 
             if abstain_score >= self.abstain_threshold and abstain_score >= best_root_score:
                 signal = detect_abstention_signal(title_clean, desc_clean) or "abstain_at_root"
@@ -461,23 +759,23 @@ class HierarchicalClassifier:
             )
 
         # Stage 2: Iterative subtree drill-down inside shortlisted root(s).
-        probed: list[tuple[float, str, TreeNode, float, list[DrillStep], str]] = []
+        by_root: dict[str, list[_BranchCandidate]] = {}
+        root_raw_scores: dict[str, float] = {r: s for r, s in shortlisted_roots}
         last_stop_reason: str | None = None
 
-        for root_name, root_score in shortlisted_roots:
-            node, node_score, branch_steps, eval_count, stop_reason, branch_backend = self._drill_branch(
+        for root_name, _ in shortlisted_roots:
+            branch_cands, branch_steps, eval_count, stop_reason, branch_backend = self._drill_branch(
                 tree, root_name, task_text, title_clean, desc_clean
             )
             candidates_evaluated += eval_count
             trace.extend(branch_steps)
             used_backend = branch_backend
-            if node is not None:
-                combined_score = 0.40 * root_score + 0.60 * node_score
-                probed.append((combined_score, root_name, node, node_score, branch_steps, branch_backend))
+            if branch_cands:
+                by_root[root_name] = branch_cands
             else:
                 last_stop_reason = stop_reason
 
-        if not probed:
+        if not by_root:
             return ClassificationResult(
                 category=norm_hint or "unclassified",
                 path=[],
@@ -490,20 +788,54 @@ class HierarchicalClassifier:
                 tree_name=tree.name,
             )
 
+        # Compute effective root scores: if multi_root co-selects two valid roots, evaluate each
+        # root conditional on excluding its co-selected partner so ~0.50/0.50 simplex splits are
+        # not artificially crushed before calibration.
+        effective_root_scores: dict[str, float] = dict(root_raw_scores)
+        active_roots = [r for r, _ in shortlisted_roots if r in by_root]
+        if self.multi_root and len(active_roots) >= 2:
+            r1, r2 = active_roots[0], active_roots[1]
+            eff_r1, eff_r2 = _conditional_pair_scores(root_step_scores, r1, r2)
+            best_r1_branch = max(_aggregate_path_confidence(c.step_probs) for c in by_root[r1])
+            best_r2_branch = max(_aggregate_path_confidence(c.step_probs) for c in by_root[r2])
+            best_r1_cond = max(_aggregate_path_confidence((eff_r1, *c.step_probs)) for c in by_root[r1])
+            best_r2_cond = max(_aggregate_path_confidence((eff_r2, *c.step_probs)) for c in by_root[r2])
+            if (
+                best_r1_branch >= self.multi_min_score
+                and best_r2_branch >= self.multi_min_score
+                and best_r1_cond >= self.multi_min_score
+                and best_r2_cond >= self.multi_min_score
+            ):
+                effective_root_scores[r1] = eff_r1
+                effective_root_scores[r2] = eff_r2
+
+        probed: list[tuple[float, str, TreeNode, str]] = []
+        seen_node_ids: set[str] = set()
+        for root_name in active_roots:
+            root_prob = effective_root_scores[root_name]
+            for cand in by_root[root_name]:
+                if cand.node.id in seen_node_ids:
+                    continue
+                seen_node_ids.add(cand.node.id)
+                path_conf = _aggregate_path_confidence((root_prob, *cand.step_probs))
+                probed.append((path_conf, root_name, cand.node, cand.backend))
+
         probed.sort(key=lambda item: (-item[0], -len(item[2].path), item[2].id))
-        secondary: tuple[ClassificationResult, ...] = ()
-        if self.multi_root and len(probed) > 1 and probed[1][0] >= self.multi_min_score:
-            s_combined, s_root, s_node, _, _, s_backend = probed[1]
-            secondary = (
-                ClassificationResult(
-                    category=s_root,
-                    path=list(s_node.path),
-                    node_id=s_node.id,
-                    confidence=round(max(0.0, min(1.0, s_combined)), 4),
-                    method=f"hierarchical:{s_backend}",
-                    tree_name=tree.name,
-                ),
-            )
+        secondary_list: list[ClassificationResult] = []
+        if self.multi_root and len(probed) > 1:
+            for s_conf, s_root, s_node, s_backend in probed[1:]:
+                if s_conf >= self.multi_min_score:
+                    secondary_list.append(
+                        ClassificationResult(
+                            category=s_root,
+                            path=list(s_node.path),
+                            node_id=s_node.id,
+                            confidence=round(max(0.0, min(1.0, s_conf)), 4),
+                            method=f"hierarchical:{s_backend}",
+                            tree_name=tree.name,
+                        )
+                    )
+        secondary = tuple(secondary_list)
         if not secondary and len(probed) > 1 and (probed[0][0] - probed[1][0]) < self.tie_margin:
             return ClassificationResult(
                 category=norm_hint or "unclassified",
@@ -517,12 +849,12 @@ class HierarchicalClassifier:
                 tree_name=tree.name,
             )
 
-        best_combined, chosen_root, chosen_node, _, _, winner_backend = probed[0]
+        best_conf, chosen_root, chosen_node, winner_backend = probed[0]
         return ClassificationResult(
             category=chosen_root,
             path=list(chosen_node.path),
             node_id=chosen_node.id,
-            confidence=round(max(0.0, min(1.0, best_combined)), 4),
+            confidence=round(max(0.0, min(1.0, best_conf)), 4),
             method=f"hierarchical:{winner_backend}",
             trace=trace,
             abstain_reason=None,

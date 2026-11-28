@@ -750,3 +750,372 @@ def test_cli_script_classify_eval_backends_and_remap(tmp_path: Path):
     assert remap_data["changed_tasks"] == 1
     assert remap_data["proposals"][0]["proposed"]["category"] == "body"
     assert remap_data["proposals"][0]["proposed"]["path"] == ["Barbell"]
+
+
+# ---------------------------------------------------------------------------
+# 9. OMNI-38 fixes: v2 YAML fields, child-aware prompts, split abstain,
+#    path confidence aggregation, widened 2-tag probing & same-root multi-tag
+# ---------------------------------------------------------------------------
+
+def test_yaml_root_descriptions_and_includes_excludes_pyyaml_and_fallback(tmp_path: Path):
+    v2_yaml = """\
+version: 2
+name: v2-soul-tree
+roots:
+  - physical
+  - mental
+  - financial
+root_descriptions:
+  mental: "Cognitive craft, software engineering, mathematics, and learning."
+  financial:
+    description: "Personal finance, budgeting, saving, investing, taxes, and career income."
+    outcome: "I intend to manage my personal finances and career income."
+nodes:
+  - id: mental/computer-science
+    name: Computer Science
+    category: mental
+    parent: null
+    description: Software engineering, programming, and systems.
+    outcome: I intend to build or study software engineering.
+    includes:
+      - Writing production code and debugging
+      - Studying algorithms and systems
+    excludes:
+      - Managing business finances or billing
+    examples:
+      - Refactor async service
+      - Debug unit tests
+      - Design API schema
+    governance: null
+  - id: mental/computer-science/python
+    name: Python
+    category: mental
+    parent: mental/computer-science
+    description: Python programming.
+    outcome: I intend to write Python.
+    examples:
+      - Write pytest fixtures
+    governance: null
+  - id: mental/computer-science/systems
+    name: Systems
+    category: mental
+    parent: mental/computer-science
+    description: Operating systems and infrastructure.
+    outcome: I intend to work on systems.
+    examples:
+      - Configure Linux firewall
+    governance: null
+  - id: physical/movement
+    name: Movement
+    category: physical
+    parent: null
+    description: Daily movement.
+    outcome: I intend to move my body.
+    examples:
+      - Go for a walk
+    governance: null
+  - id: financial/budgeting
+    name: Budgeting
+    category: financial
+    parent: null
+    description: Tracking expenses.
+    outcome: I intend to track my budget.
+    examples:
+      - Review monthly budget
+    governance: null
+"""
+    yaml_path = tmp_path / "v2.yaml"
+    yaml_path.write_text(v2_yaml, encoding="utf-8")
+
+    tree = SoulTreeView.from_yaml(yaml_path)
+    assert tree.version == 2
+    assert tree.root_profile("mental")[0] == "Cognitive craft, software engineering, mathematics, and learning."
+    assert tree.root_profile("financial") == (
+        "Personal finance, budgeting, saving, investing, taxes, and career income.",
+        "I intend to manage my personal finances and career income.",
+    )
+    assert tree.root_descriptions["mental"].startswith("Cognitive craft")
+
+    cs = tree.get_node("mental/computer-science")
+    assert cs is not None
+    assert cs.includes == ("Writing production code and debugging", "Studying algorithms and systems")
+    assert cs.excludes == ("Managing business finances or billing",)
+    assert cs.to_dict()["includes"] == list(cs.includes)
+    assert cs.to_dict()["excludes"] == list(cs.excludes)
+
+    # Stdlib fallback parser handles root_descriptions + includes/excludes identically.
+    parsed = _fallback_parse_soul_tree_yaml(v2_yaml)
+    assert parsed["root_descriptions"]["mental"] == "Cognitive craft, software engineering, mathematics, and learning."
+    assert parsed["root_descriptions"]["financial"]["outcome"] == "I intend to manage my personal finances and career income."
+    assert parsed["nodes"][0]["includes"] == ["Writing production code and debugging", "Studying algorithms and systems"]
+    assert parsed["nodes"][0]["excludes"] == ["Managing business finances or billing"]
+
+    # Default root descriptions stay clean and include software engineering + mathematics under mental
+    # and personal finance/income/career (not ventures) under financial.
+    from utils.classifiers.base import DEFAULT_ROOT_DESCRIPTIONS
+    assert "software engineering" in DEFAULT_ROOT_DESCRIPTIONS["mental"][0].lower()
+    assert "mathematics" in DEFAULT_ROOT_DESCRIPTIONS["mental"][0].lower()
+    assert "ventures" not in DEFAULT_ROOT_DESCRIPTIONS["financial"][0].lower()
+    assert "career" in DEFAULT_ROOT_DESCRIPTIONS["financial"][0].lower()
+
+
+def test_child_aware_prompts_and_compact_summary_never_hide_sub_branches(tmp_path: Path):
+    from utils.classifiers.backends import _compact_choice_summary
+    from utils.classifiers.hierarchical import _build_child_choices, _build_root_choices
+
+    tree = SoulTreeView.load_default()
+    root_choices = {c.id: c for c in _build_root_choices(tree)}
+
+    # Every direct top-level branch of financial (including 5th/6th children) is exposed at Level 0.
+    fin = root_choices["financial"]
+    fin_children = [n.name for n in tree.children_of("financial", None)]
+    assert list(fin.child_names) == fin_children
+    fin_summary = _compact_choice_summary(fin)
+    for child_name in fin_children:
+        assert child_name in fin_summary
+    # Non-truncated representative examples (not sliced to 2!)
+    assert len(fin.examples) == len([n for n in tree.children_of("financial", None) if n.examples])
+    for ex in fin.examples:
+        assert ex in fin_summary
+
+    # Internal node summary exposes direct child branch names and includes/excludes cues.
+    v2_path = tmp_path / "cues.yaml"
+    v2_path.write_text(
+        """\
+version: 2
+name: cues
+roots: [mental]
+nodes:
+  - id: mental/cs
+    name: Computer Science
+    category: mental
+    parent: null
+    description: Computing craft.
+    outcome: Build software.
+    includes: [Code reviews, System design]
+    excludes: [Paying SaaS invoices]
+    examples: [Ex1, Ex2, Ex3, Ex4]
+  - id: mental/cs/se
+    name: Software Engineering
+    category: mental
+    parent: mental/cs
+    description: Shipping code.
+    outcome: Ship software.
+    examples: [Fix a bug]
+  - id: mental/cs/ml
+    name: Machine Learning
+    category: mental
+    parent: mental/cs
+    description: Training models.
+    outcome: Train ML models.
+    examples: [Train a model]
+""",
+        encoding="utf-8",
+    )
+    v2_tree = SoulTreeView.from_yaml(v2_path)
+    cs_choice = _build_child_choices(v2_tree, "mental", None)[0]
+    summary = _compact_choice_summary(cs_choice)
+    assert "Branches: Software Engineering, Machine Learning" in summary
+    assert "Includes: Code reviews; System design" in summary
+    assert "Excludes: Paying SaaS invoices" in summary
+    assert "Ex3" in summary and "Ex4" in summary
+
+
+def test_split_abstain_semantics_between_level_0_and_sublevels():
+    tree = SoulTreeView.from_catalog()
+
+    # 1. DecisionModelScorer
+    seen_decision: list[dict[str, Any]] = []
+
+    class RecordingJev:
+        enabled = True
+
+        def decide(self, state, questions):
+            seen_decision.append({"state": state, "questions": questions})
+            scope = state["scope"]
+            if scope == "roots":
+                return {"branch": {"probabilities": {"physical": 0.92, "mental": 0.02, "financial": 0.02, "social": 0.02, "abstain": 0.02}}}
+            if scope == "physical":
+                return {"branch": {"probabilities": {"physical/strength-training": 0.91, "abstain": 0.03}}}
+            return {"branch": {"probabilities": {"abstain": 0.90}}}
+
+    clf = HierarchicalClassifier(DecisionModelScorer(client=RecordingJev()), enable_catalog_fastpath=False)
+    res = clf.classify("Full body strength workout", tree=tree)
+    assert res.path == ["Strength Training"]
+    assert len(seen_decision) == 3
+
+    l0_q = seen_decision[0]["questions"]["branch"]
+    assert "needs_context" in l0_q["criteria"]["abstain"]
+    assert "STOP HERE" not in l0_q["criteria"]["abstain"]
+
+    l2_q = seen_decision[2]["questions"]["branch"]
+    assert "STOP HERE" in l2_q["criteria"]["abstain"]
+    assert "Strength Training" in l2_q["criteria"]["abstain"]
+    assert "STOP HERE" in l2_q["instructions"]
+
+    # 2. LLMBranchScorer
+    seen_llm: list[list[dict[str, str]]] = []
+
+    def recording_complete(messages):
+        seen_llm.append(messages)
+        payload = json.loads(messages[-1]["content"])
+        if payload["scope"] == "roots":
+            return json.dumps({"scores": {"physical": 0.92}, "abstain": 0.02})
+        if payload["scope"] == "physical":
+            return json.dumps({"scores": {"physical/strength-training": 0.91}, "abstain": 0.02})
+        return json.dumps({"scores": {}, "abstain": 0.92})
+
+    llm_clf = HierarchicalClassifier(LLMBranchScorer(complete_fn=recording_complete), enable_catalog_fastpath=False)
+    llm_res = llm_clf.classify("Full body strength workout", tree=tree)
+    assert llm_res.path == ["Strength Training"]
+    assert "needs_context" in seen_llm[0][0]["content"]
+    assert "STOP HERE" not in seen_llm[0][0]["content"]
+    assert "STOP HERE" in seen_llm[2][0]["content"]
+    assert "Strength Training" in seen_llm[2][0]["content"]
+
+
+def test_path_confidence_reflects_weak_intermediate_hops_and_stop_probability():
+    from utils.classifiers.hierarchical import _aggregate_path_confidence
+
+    # Depth-invariance for uniform hops
+    assert _aggregate_path_confidence([0.85, 0.85]) == pytest.approx(0.85)
+    assert _aggregate_path_confidence([0.85, 0.85, 0.85, 0.85]) == pytest.approx(0.85)
+
+    # Weak intermediate hop MUST drag down final confidence (never report 0.93!).
+    tree = SoulTreeView.from_catalog()
+
+    class WeakIntermediateScorer:
+        name = "stub"
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                return {"mental": 0.90, "physical": 0.04, "financial": 0.03, "social": 0.02, "abstain": 0.01}
+            if scope == "mental":
+                return {"mental/languages": 0.35, "mental/music": 0.20, "abstain": 0.10}
+            if scope == "mental/languages":
+                return {"mental/languages/japanese": 0.38, "mental/languages/french": 0.20, "abstain": 0.10}
+            if scope == "mental/languages/japanese":
+                return {"mental/languages/japanese/hiragana": 0.95, "abstain": 0.02}
+            return {"abstain": 0.95}
+
+    clf = HierarchicalClassifier(WeakIntermediateScorer(), enable_catalog_fastpath=False)
+    res = clf.classify("Uncertain intermediate path task", tree=tree)
+    assert res.path == ["Languages", "Japanese", "Hiragana"]
+    assert res.confidence < 0.55, f"Weak intermediate hop 0.35 was masked: {res.confidence}"
+
+    # Stopping at an internal node includes the stop-at-parent probability.
+    class StopScorer:
+        name = "stub"
+
+        def __init__(self, stop_prob: float) -> None:
+            self.stop_prob = stop_prob
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                return {"physical": 0.92, "abstain": 0.02}
+            if scope == "physical":
+                return {"physical/strength-training": 0.90, "abstain": 0.02}
+            return {"physical/strength-training/deadlifts": 0.10, "abstain": self.stop_prob}
+
+    strong_stop = HierarchicalClassifier(StopScorer(0.92), enable_catalog_fastpath=False).classify("Lift weights", tree=tree)
+    weak_stop = HierarchicalClassifier(StopScorer(0.48), enable_catalog_fastpath=False).classify("Lift weights", tree=tree)
+    assert strong_stop.path == ["Strength Training"]
+    assert weak_stop.path == ["Strength Training"]
+    assert strong_stop.confidence > 0.88
+    assert weak_stop.confidence < 0.65
+    assert strong_stop.confidence > weak_stop.confidence + 0.20
+
+
+def test_two_tag_widened_probing_conditional_confidence_and_same_root_multi_tag():
+    from utils.classifiers.calibration import Calibration
+
+    tree = SoulTreeView.load_default()
+
+    # 1. Widened 2nd-root probing: 0.60 / 0.37 (diff 0.23 > old 0.12) probes BOTH roots!
+    class CrossRootTwoTagScorer:
+        name = "decision"
+
+        def __init__(self, r1: float, r2: float, abstain: float = 0.01) -> None:
+            self.r1, self.r2, self.abstain = r1, r2, abstain
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                other = max(0.0, 1.0 - self.r1 - self.r2 - self.abstain)
+                return {
+                    "mental": self.r1,
+                    "financial": self.r2,
+                    "physical": other / 2,
+                    "social": other / 2,
+                    "abstain": self.abstain,
+                }
+            if scope == "mental":
+                return {"mental/computer-science": 0.95, "abstain": 0.02}
+            if scope == "mental/computer-science":
+                return {"mental/computer-science/software-engineering": 0.95, "abstain": 0.02}
+            if scope == "mental/computer-science/software-engineering":
+                return {"abstain": 0.94}
+            if scope == "financial":
+                return {"financial/ventures": 0.95, "abstain": 0.02}
+            if scope == "financial/ventures":
+                return {"financial/ventures/product-development": 0.94, "abstain": 0.02}
+            return {"abstain": 0.95}
+
+    # Asymmetric 0.60 / 0.37 split is now probed and produces both tags.
+    asym = HierarchicalClassifier(
+        CrossRootTwoTagScorer(0.60, 0.37), multi_root=True, enable_catalog_fastpath=False
+    ).classify("Ship onboarding flow for my app", tree=tree)
+    assert asym.category == "mental"
+    assert len(asym.secondary) == 1
+    assert asym.secondary[0].category == "financial"
+    assert asym.secondary[0].path == ["Ventures", "Product Development"]
+    assert asym.confidence > 0.90
+    assert asym.secondary[0].confidence > 0.90
+
+    # Even 0.49 / 0.49 two-tag split does NOT collapse under Platt calibration (OMNI-37 a=1.289, b=-2.447).
+    even = HierarchicalClassifier(
+        CrossRootTwoTagScorer(0.49, 0.49), multi_root=True, enable_catalog_fastpath=False
+    ).classify("Ship onboarding flow for my app", tree=tree)
+    assert len(even.secondary) == 1
+    cal = Calibration(a=1.289, b=-2.447, scorer="decision")
+    assert cal.apply(even.confidence) > 0.70, f"2-tag split still crushed: {cal.apply(even.confidence)}"
+    assert cal.apply(even.secondary[0].confidence) > 0.70
+
+    # Noisy 0.35 / 0.30 split with 0.25 abstain/other is NOT artificially inflated.
+    noisy = HierarchicalClassifier(
+        CrossRootTwoTagScorer(0.35, 0.30, abstain=0.25), multi_root=True, enable_catalog_fastpath=False
+    ).classify("Ambiguous noisy split", tree=tree)
+    assert noisy.confidence < 0.75
+
+    # 2. Same-root multi-tag: two siblings under mental/computer-science both survive!
+    class SameRootMultiTagScorer:
+        name = "decision"
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                return {"mental": 0.96, "physical": 0.01, "financial": 0.01, "social": 0.01, "abstain": 0.01}
+            if scope == "mental":
+                return {"mental/computer-science": 0.96, "abstain": 0.02}
+            if scope == "mental/computer-science":
+                return {
+                    "mental/computer-science/python": 0.49,
+                    "mental/computer-science/software-engineering": 0.49,
+                    "abstain": 0.02,
+                }
+            if scope == "mental/computer-science/software-engineering":
+                return {"mental/computer-science/software-engineering/debugging-and-testing": 0.95, "abstain": 0.02}
+            return {"abstain": 0.95}
+
+    same_root = HierarchicalClassifier(
+        SameRootMultiTagScorer(), multi_root=True, enable_catalog_fastpath=False
+    ).classify("Refactor async Python service tests", tree=tree)
+    returned_paths = {(c, tuple(p)) for c, p, _, _ in same_root.all_paths()}
+    assert returned_paths == {
+        ("mental", ("Computer Science", "Python")),
+        ("mental", ("Computer Science", "Software Engineering", "Debugging and Testing")),
+    }
+    assert same_root.confidence > 0.90
+    assert same_root.secondary[0].confidence > 0.90

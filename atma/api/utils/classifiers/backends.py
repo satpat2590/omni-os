@@ -25,6 +25,10 @@ class Choice:
     outcome: str = ""
     examples: tuple[str, ...] = ()
     path: tuple[str, ...] = ()
+    # Direct child branch names (one level down only; never deep descendant dumps).
+    child_names: tuple[str, ...] = ()
+    includes: tuple[str, ...] = ()
+    excludes: tuple[str, ...] = ()
     # Compact hints from descendants used ONLY by the zero-cost offline LocalHybridScorer.
     # Remote backends (DecisionModelScorer, LLMBranchScorer) never serialize local_hints.
     local_hints: tuple[str, ...] = ()
@@ -398,7 +402,19 @@ class LocalHybridScorer:
             return {}
         try:
             texts = [task_text] + [
-                " ".join(filter(None, [c.label, c.description, c.outcome, *c.examples[:3]]))
+                " ".join(
+                    filter(
+                        None,
+                        [
+                            c.label,
+                            c.description,
+                            c.outcome,
+                            *c.child_names,
+                            *c.includes[:3],
+                            *c.examples[:6],
+                        ],
+                    )
+                )
                 for c in choices
             ]
             vectors = encoder.encode(texts)
@@ -473,10 +489,13 @@ class LocalHybridScorer:
         for choice in choices:
             label_toks = set(stemmed_tokens(choice.label))
             direct_text = " ".join(
-                filter(None, [choice.label, choice.description, choice.outcome, *choice.examples])
+                filter(
+                    None,
+                    [choice.label, choice.description, choice.outcome, *choice.includes, *choice.examples],
+                )
             )
             direct_toks = set(stemmed_tokens(direct_text))
-            hint_text = " ".join(choice.local_hints)
+            hint_text = " ".join((*choice.child_names, *choice.local_hints))
             hint_toks = set(stemmed_tokens(hint_text))
 
             label_tokens_map[choice.id] = label_toks
@@ -591,17 +610,95 @@ class LocalHybridScorer:
 # Decision-Model backend (omnikit.jev / Clef-compatible bounded-choice API)
 # ---------------------------------------------------------------------------
 
+def _dedupe_preserve(items: Sequence[str], *, limit: int | None = None) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        clean = str(item).strip()
+        if not clean:
+            continue
+        key = clean.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(clean)
+        if limit is not None and len(out) >= limit:
+            break
+    return out
+
+
 def _compact_choice_summary(choice: Choice) -> str:
-    """Compact bounded description of a single node (never includes descendants)."""
+    """Compact bounded description of a node, including direct child branch names and cues."""
     parts = [choice.label]
     if choice.description:
         parts.append(choice.description)
     elif choice.outcome:
         parts.append(choice.outcome)
+    if choice.child_names:
+        branches = _dedupe_preserve(choice.child_names)
+        if branches:
+            parts.append(f"Branches: {', '.join(branches)}")
+    if choice.includes:
+        inc = _dedupe_preserve(choice.includes, limit=4)
+        if inc:
+            parts.append(f"Includes: {'; '.join(inc)}")
+    if choice.excludes:
+        exc = _dedupe_preserve(choice.excludes, limit=4)
+        if exc:
+            parts.append(f"Excludes: {'; '.join(exc)}")
     if choice.examples:
-        sample = "; ".join(choice.examples[:2])
-        parts.append(f"Examples: {sample}")
+        max_examples = max(6, len(choice.child_names))
+        sample_items = _dedupe_preserve(choice.examples, limit=max_examples)
+        if sample_items:
+            parts.append(f"Examples: {'; '.join(sample_items)}")
     return " — ".join(parts)
+
+
+def _abstain_semantics(level: int, scope: str, parent_label: str | None) -> tuple[str, str]:
+    """Return level-specific (abstain_criterion, instructions) for bounded-choice scoring.
+
+    At Level 0 (``scope == "roots"``), ``"abstain"`` means the task itself cannot be classified
+    (vague, observer-only, negated, or lacks context -> ``needs_context``).
+    At Level >= 1, ``"abstain"`` means STOP HERE at the current parent category rather than
+    forcing a narrower child branch.
+    """
+    if level == 0 and scope == "roots":
+        criterion = (
+            "Task is vague, observer-only (watching or helping someone else), negated, "
+            "or lacks enough context to classify (needs_context)."
+        )
+        instructions = (
+            "Choose the matching root domain(s) at level 0 (roots) for what the user personally "
+            "intends to do (split probability across two roots if the task clearly spans both). "
+            "Pick 'abstain' ONLY if the task is vague, negated, observer-only, or lacks context "
+            "(needs_context)."
+        )
+        return criterion, instructions
+
+    label = (parent_label or scope).strip()
+    if parent_label:
+        criterion = (
+            f"STOP HERE — the current parent category '{label}' is already the right level of "
+            "specificity; do not force a narrower child."
+        )
+        instructions = (
+            f"Choose the narrower child branch(es) under '{label}' (level {level}, scope '{scope}') "
+            "only if the task clearly belongs to a specific child (split probability across two "
+            "siblings if both clearly apply). Pick 'abstain' to STOP HERE when "
+            f"'{label}' is already the right level of specificity; do not force a narrower child."
+        )
+    else:
+        criterion = (
+            f"STOP HERE — the current parent category '{label}' has no matching child branch "
+            "for this task; do not force a narrower child."
+        )
+        instructions = (
+            f"Choose the child branch(es) under '{label}' (level {level}, scope '{scope}') "
+            "that clearly match what the user personally intends to do (split probability across "
+            "two siblings if both clearly apply). Pick 'abstain' to STOP HERE if no narrower "
+            f"child under '{label}' clearly fits."
+        )
+    return criterion, instructions
 
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -678,27 +775,22 @@ class DecisionModelScorer:
         ctx = context or {}
         scope = str(ctx.get("scope") or "roots")
         level = int(ctx.get("level", 0))
+        parent_label = str(ctx.get("parent") or "").strip() or None
 
         criteria: dict[str, str] = {
             choice.id: _compact_choice_summary(choice) for choice in choices
         }
-        criteria["abstain"] = (
-            "None of these clearly match the user's own intended action, or the task is ambiguous/observer-only."
-        )
+        abstain_criterion, instructions = _abstain_semantics(level, scope, parent_label)
+        criteria["abstain"] = abstain_criterion
 
         state: dict[str, Any] = {
             "task": task_text,
             "level": level,
             "scope": scope,
         }
-        if ctx.get("parent"):
-            state["parent"] = ctx["parent"]
+        if parent_label:
+            state["parent"] = parent_label
 
-        instructions = (
-            f"Choose the single best category/branch at level {level} ({scope}) for what the user "
-            "personally intends to do. Pick 'abstain' if none clearly apply, if the user is merely "
-            "observing someone else, or if more context is needed."
-        )
         questions = {
             "branch": {
                 "type": "choice",
@@ -800,34 +892,58 @@ class LLMBranchScorer:
         ctx = context or {}
         scope = str(ctx.get("scope") or "roots")
         level = int(ctx.get("level", 0))
+        parent_label = str(ctx.get("parent") or "").strip() or None
 
-        # Strictly current level's siblings only (no descendant dump!).
-        options_payload = [
-            {
+        # Strictly current level's siblings only (direct child names, never deep descendant dumps).
+        options_payload = []
+        for c in choices:
+            max_examples = max(6, len(c.child_names))
+            entry: dict[str, Any] = {
                 "id": c.id,
                 "name": c.label,
                 "description": c.description,
                 "outcome": c.outcome,
-                "examples": list(c.examples[:2]),
+                "examples": _dedupe_preserve(c.examples, limit=max_examples),
             }
-            for c in choices
-        ]
+            if c.child_names:
+                entry["branches"] = _dedupe_preserve(c.child_names)
+            if c.includes:
+                entry["includes"] = _dedupe_preserve(c.includes, limit=4)
+            if c.excludes:
+                entry["excludes"] = _dedupe_preserve(c.excludes, limit=4)
+            options_payload.append(entry)
+
+        if level == 0 and scope == "roots":
+            abstain_guidance = (
+                "If the task is vague, negated, observer-only (watching someone else), or lacks context "
+                "(needs_context), set 'abstain' high (e.g., 0.9) and candidate scores low. "
+                "If the task clearly spans two root domains, score both matching roots high."
+            )
+        else:
+            label = parent_label or scope
+            abstain_guidance = (
+                f"At this sub-level under '{label}', 'abstain' means STOP HERE — the current parent "
+                f"category '{label}' is already the right level of specificity; do not force a narrower "
+                "child. Set 'abstain' high (e.g., 0.9) when the task belongs at the parent level or no "
+                "child clearly fits. If two sibling branches both clearly apply, score both high."
+            )
 
         system_prompt = (
             "You classify a user's task at ONE level of a hierarchical Soul Tree. "
             "You are given ONLY the candidate branches at this level. "
             "Score how strongly the user's intended personal action matches each candidate (0.0 to 1.0). "
-            "If the task is vague, negated, observer-only (watching someone else), or does not fit any candidate, "
-            "set 'abstain' high (e.g., 0.9) and candidate scores low. "
+            f"{abstain_guidance} "
             "Respond with strict JSON only: "
             '{"scores": {"<candidate_id>": 0.0}, "abstain": 0.0, "reason": "brief"}'
         )
-        user_payload = {
+        user_payload: dict[str, Any] = {
             "scope": scope,
             "level": level,
             "candidates": options_payload,
             "task": task_text,
         }
+        if parent_label:
+            user_payload["parent"] = parent_label
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},

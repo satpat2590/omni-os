@@ -148,7 +148,9 @@ class CalibratedClassifier:
         if not result.path or not self.calibration.applies_to(result):
             return result
         secondary = tuple(
-            replace(s, confidence=self.calibration.apply(s.confidence)) if s.path else s
+            replace(s, confidence=self.calibration.apply(s.confidence))
+            if s.path and self.calibration.applies_to(s)
+            else s
             for s in result.secondary
         )
         return replace(result, confidence=self.calibration.apply(result.confidence), secondary=secondary)
@@ -159,17 +161,20 @@ class CalibratedClassifier:
 
 
 def points_from_report(report: dict[str, Any], scorer: str | None = None) -> list[tuple[float, bool]]:
-    """(confidence, exactly right) for every answered case of an eval report.
+    """(confidence, right) for every answered case of an eval report, including abstain false positives.
 
-    With ``scorer``, only cases that scorer answered: those are the ones the fit will remap.
+    Answering on an ``expect_abstain`` case is a false positive (``ok=False``) and MUST enter
+    Platt fitting and the held-out precision gate. With ``scorer``, only cases that scorer
+    answered are included: those are the ones the fit will remap.
     """
     out = []
     for case in report.get("cases") or []:
-        if not case.get("predicted_path") or case.get("expect_abstain"):
+        if not case.get("predicted_path"):
             continue
         if scorer and case.get("method") != f"hierarchical:{scorer}":
             continue
-        out.append((float(case.get("confidence") or 0.0), bool(case.get("exact_ok"))))
+        ok = False if case.get("expect_abstain") else bool(case.get("exact_ok"))
+        out.append((float(case.get("confidence") or 0.0), ok))
     return out
 
 

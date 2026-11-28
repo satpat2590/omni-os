@@ -97,6 +97,7 @@ def evaluate(
     classifiable_total = 0
     root_correct = 0
     exact_correct = 0
+    strict_exact_correct = 0
     abstain_total = 0
     abstain_correct = 0
     overall_correct = 0
@@ -152,6 +153,7 @@ def evaluate(
                 wrong_answers += 1
             root_ok = None
             exact_ok = None
+            strict_exact_ok = None
             passed = abstain_ok
             expected_roots = {UNCLASSIFIED}
         else:
@@ -161,6 +163,9 @@ def evaluate(
             exact_ok = root_ok and (
                 (not accepted_keys and bool(result.path)) or (primary_key in accepted_keys)
             )
+            strict_exact_ok = (not did_abstain) and (
+                (not expected and bool(result.path)) or (predicted == expected)
+            )
             if root_ok:
                 root_correct += 1
             if exact_ok:
@@ -168,6 +173,8 @@ def evaluate(
                 overall_correct += 1
             elif not did_abstain:
                 wrong_answers += 1
+            if strict_exact_ok:
+                strict_exact_correct += 1
             abstain_ok = None
             passed = exact_ok
 
@@ -198,6 +205,7 @@ def evaluate(
                 "candidates_evaluated": result.candidates_evaluated,
                 "root_ok": root_ok,
                 "exact_ok": exact_ok,
+                "strict_exact_ok": strict_exact_ok,
                 "abstain_ok": abstain_ok,
                 "passed": passed,
             }
@@ -221,6 +229,7 @@ def evaluate(
         "abstain_cases": abstain_total,
         "root_accuracy": round(root_correct / classifiable_total, 4) if classifiable_total else 1.0,
         "exact_path_accuracy": round(exact_correct / classifiable_total, 4) if classifiable_total else 1.0,
+        "strict_exact_match": round(strict_exact_correct / classifiable_total, 4) if classifiable_total else 1.0,
         "abstention_accuracy": round(abstain_correct / abstain_total, 4) if abstain_total else 1.0,
         "overall_accuracy": round(overall_correct / total_cases, 4) if total_cases else 1.0,
         "wrong_answer_rate": round(wrong_answers / total_cases, 4) if total_cases else 0.0,

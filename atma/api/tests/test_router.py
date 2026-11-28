@@ -27,15 +27,16 @@ class _Stub:
 
     name = "stub"
 
-    def __init__(self, primary, confidence=0.9, secondary=None):
+    def __init__(self, primary, confidence=0.9, secondary=None, secondary_confidence=None):
         self.primary, self.confidence, self.extra = primary, confidence, secondary
+        self.secondary_confidence = (confidence - 0.1) if secondary_confidence is None else secondary_confidence
 
     def classify(self, *, title, description="", hint=None, tree=None):
         category, path = self.primary
         extra = ()
         if self.extra:
             extra = (ClassificationResult(category=self.extra[0], path=list(self.extra[1]), node_id="b",
-                                          confidence=self.confidence - 0.1, method="stub"),)
+                                          confidence=self.secondary_confidence, method="stub"),)
         return ClassificationResult(category=category, path=list(path), node_id="a",
                                     confidence=self.confidence, method="stub", secondary=extra)
 
@@ -178,3 +179,43 @@ def test_a_category_hint_is_a_constraint_not_evidence(owner, clean_db, monkeypat
     assert cls["method"] == "pending" and cls["hint_conflict"] is True
     assert task["category"] == "mental"
     assert not clean_db.query("select tag_id from task_tags")
+
+
+def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db, monkeypatch):
+    # Primary clears 0.65 (0.92), but secondary is weak (0.45) -> MUST NOT ride along blindly!
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.92,
+        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary_confidence=0.45,
+    ))
+    task = owner.post("/api/tasks", json={"title": "fix parser bug"}).json()
+    cls = task["classification"]
+    assert cls["method"] == "hierarchical"
+    assert _paths(clean_db, task["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
+    assert "tag_ids" not in cls
+    assert len(cls["paths"]) == 1
+    assert cls["secondary_suggestions"][0]["path"] == ["Ventures", "Product Development"]
+    assert cls["secondary_suggestions"][0]["confidence"] == 0.45
+
+    # Respects stricter calibrated threshold too (0.86 blocks a 0.75 secondary, allows 0.89).
+    monkeypatch.setenv("ATMA_AUTOTAG_MIN_CONFIDENCE", "0.86")
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.93,
+        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary_confidence=0.75,
+    ))
+    blocked = owner.post("/api/tasks", json={"title": "refactor db pool"}).json()
+    assert _paths(clean_db, blocked["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
+    assert len(blocked["classification"]["secondary_suggestions"]) == 1
+
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.93,
+        secondary=("financial", ["Ventures", "Product Development"]),
+        secondary_confidence=0.89,
+    ))
+    both = owner.post("/api/tasks", json={"title": "ship onboarding for my app"}).json()
+    assert len(_paths(clean_db, both["id"])) == 2
+    assert "secondary_suggestions" not in both["classification"]
