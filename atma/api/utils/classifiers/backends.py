@@ -102,185 +102,212 @@ _VAGUE_PATTERNS = (
     re.compile(r"^\s*(?:think\s+about\s+life|figure\s+things\s+out|sort\s+things\s+out|misc(?:ellaneous)?|todo|tbd)\b", re.IGNORECASE),
 )
 
+_BARE_NUMERAL_RE = re.compile(r"^\d+$")
+
+# Generic action/structure tokens that appear across unrelated domains (e.g. "read a chapter"
+# in Mathematics, Languages, and Reading). Discounted in incidental IDF overlap and excluded
+# from the flat +0.14 bigram bonus when both tokens in a bigram are generic.
+_GENERIC_ACTION_WORDS: frozenset[str] = frozenset(
+    {
+        "read", "reading", "chapter", "chapters",
+        "study", "studying", "studied",
+        "write", "writing",
+        "learn", "learning",
+        "book", "books",
+        "finish", "finishing", "finished",
+        "complete", "completing", "completed",
+        "practice", "practicing",
+        "review", "reviewing",
+        "watch", "watching",
+        "do", "make", "start", "starting", "started",
+    }
+)
+_GENERIC_ACTION_DISCOUNT = 0.25
+
 # Domain-general concept bridge (maps colloquial phrasing to canonical vocabulary).
-# Never hardcodes Soul Tree node IDs, so swapping Soul Trees remains 100% clean.
+# Never hardcodes Soul Tree node IDs or root names (mental/physical/financial/social),
+# so swapping Soul Trees remains 100% clean and root names never self-contaminate
+# unrelated subtrees (e.g. "mental" colliding with "Mental calculation" in Mathematics).
 _CONCEPT_SYNONYMS: dict[str, tuple[str, ...]] = {
     # Physical
-    "barbell": ("strength", "weights", "lifting", "physical"),
-    "dumbbell": ("strength", "weights", "lifting", "physical"),
-    "dumbbells": ("strength", "weights", "lifting", "physical"),
-    "weights": ("strength", "lifting", "physical"),
-    "lifting": ("strength", "weights", "physical"),
-    "lift": ("strength", "weights", "physical"),
-    "hypertrophy": ("strength", "training", "physical"),
-    "deadlift": ("deadlifts", "strength", "physical"),
-    "deadlifts": ("deadlifts", "strength", "physical"),
-    "squat": ("squats", "strength", "physical"),
-    "squats": ("squats", "strength", "physical"),
-    "bench": ("bench", "press", "strength", "physical"),
-    "pushup": ("push", "ups", "strength", "physical"),
-    "pushups": ("push", "ups", "strength", "physical"),
-    "jog": ("run", "endurance", "cardio", "physical"),
-    "jogging": ("run", "endurance", "cardio", "physical"),
-    "marathon": ("run", "endurance", "cardio", "physical"),
-    "5k": ("run", "endurance", "cardio", "physical"),
-    "10k": ("run", "endurance", "cardio", "physical"),
-    "cardio": ("endurance", "aerobic", "run", "physical"),
-    "aerobic": ("endurance", "physical"),
-    "swim": ("swimming", "endurance", "physical"),
-    "swimming": ("swimming", "endurance", "physical"),
-    "bike": ("cycling", "endurance", "physical"),
-    "cycling": ("cycling", "endurance", "physical"),
-    "stroll": ("walk", "walking", "movement", "physical"),
-    "walk": ("walk", "walking", "movement", "physical"),
-    "walking": ("walk", "walking", "movement", "physical"),
-    "trail": ("hiking", "hike", "movement", "physical"),
-    "hike": ("hiking", "movement", "physical"),
-    "hiking": ("hiking", "movement", "physical"),
-    "vinyasa": ("yoga", "movement", "physical"),
-    "asana": ("yoga", "movement", "physical"),
-    "pilates": ("pilates", "movement", "physical"),
-    "flexibility": ("stretching", "stretch", "mobility", "physical"),
-    "stretch": ("stretching", "movement", "physical"),
-    "stretching": ("stretching", "movement", "physical"),
-    "meal": ("meals", "nutrition", "eat", "physical"),
-    "meals": ("meals", "nutrition", "eat", "physical"),
-    "macros": ("nutrition", "meals", "eat", "physical"),
-    "protein": ("nutrition", "meals", "physical"),
-    "diet": ("nutrition", "meals", "physical"),
-    "groceries": ("nutrition", "meals", "physical"),
-    "doctor": ("health", "checkup", "medical", "physical"),
-    "dentist": ("health", "checkup", "medical", "physical"),
-    "checkup": ("health", "medical", "physical"),
-    "clinic": ("health", "medical", "physical"),
+    "barbell": ("strength", "weights", "lifting"),
+    "dumbbell": ("strength", "weights", "lifting"),
+    "dumbbells": ("strength", "weights", "lifting"),
+    "weights": ("strength", "lifting"),
+    "lifting": ("strength", "weights"),
+    "lift": ("strength", "weights"),
+    "hypertrophy": ("strength", "training"),
+    "deadlift": ("deadlifts", "strength"),
+    "deadlifts": ("deadlifts", "strength"),
+    "squat": ("squats", "strength"),
+    "squats": ("squats", "strength"),
+    "bench": ("bench", "press", "strength"),
+    "pushup": ("push", "ups", "strength"),
+    "pushups": ("push", "ups", "strength"),
+    "jog": ("run", "endurance", "cardio"),
+    "jogging": ("run", "endurance", "cardio"),
+    "marathon": ("run", "endurance", "cardio"),
+    "5k": ("run", "endurance", "cardio"),
+    "10k": ("run", "endurance", "cardio"),
+    "cardio": ("endurance", "aerobic", "run"),
+    "aerobic": ("endurance",),
+    "swim": ("swimming", "endurance"),
+    "swimming": ("swimming", "endurance"),
+    "bike": ("cycling", "endurance"),
+    "cycling": ("cycling", "endurance"),
+    "stroll": ("walk", "walking", "movement"),
+    "walk": ("walk", "walking", "movement"),
+    "walking": ("walk", "walking", "movement"),
+    "trail": ("hiking", "hike", "movement"),
+    "hike": ("hiking", "movement"),
+    "hiking": ("hiking", "movement"),
+    "vinyasa": ("yoga", "movement"),
+    "asana": ("yoga", "movement"),
+    "pilates": ("pilates", "movement"),
+    "flexibility": ("stretching", "stretch", "mobility"),
+    "stretch": ("stretching", "movement"),
+    "stretching": ("stretching", "movement"),
+    "meal": ("meals", "nutrition", "eat"),
+    "meals": ("meals", "nutrition", "eat"),
+    "macros": ("nutrition", "meals", "eat"),
+    "protein": ("nutrition", "meals"),
+    "diet": ("nutrition", "meals"),
+    "groceries": ("nutrition", "meals"),
+    "doctor": ("health", "checkup", "medical"),
+    "dentist": ("health", "checkup", "medical"),
+    "checkup": ("health", "medical"),
+    "clinic": ("health", "medical"),
     "appointment": ("health", "checkup"),
     # Mental
-    "algorithm": ("algorithms", "computer", "science", "mental"),
-    "algorithms": ("algorithms", "computer", "science", "mental"),
-    "leetcode": ("algorithms", "computer", "science", "mental"),
-    "recursion": ("algorithms", "computer", "science", "mental"),
-    "graph": ("algorithms", "computer", "science", "mental"),
-    "python": ("python", "computer", "science", "mental"),
-    "pytest": ("python", "computer", "science", "mental"),
-    "fastapi": ("python", "computer", "science", "mental"),
-    "asyncio": ("python", "computer", "science", "mental"),
-    "javascript": ("javascript", "computer", "science", "mental"),
-    "typescript": ("javascript", "computer", "science", "mental"),
-    "react": ("javascript", "computer", "science", "mental"),
-    "sql": ("databases", "computer", "science", "mental"),
-    "postgres": ("databases", "computer", "science", "mental"),
-    "postgresql": ("databases", "computer", "science", "mental"),
-    "database": ("databases", "computer", "science", "mental"),
-    "databases": ("databases", "computer", "science", "mental"),
-    "neural": ("machine", "learning", "computer", "science", "mental"),
-    "transformer": ("machine", "learning", "computer", "science", "mental"),
-    "pytorch": ("machine", "learning", "computer", "science", "mental"),
-    "ml": ("machine", "learning", "computer", "science", "mental"),
-    "linux": ("linux", "systems", "computer", "science", "mental"),
-    "piano": ("piano", "music", "mental"),
+    "algorithm": ("algorithms", "computer", "science"),
+    "algorithms": ("algorithms", "computer", "science"),
+    "leetcode": ("algorithms", "computer", "science"),
+    "recursion": ("algorithms", "computer", "science"),
+    "graph": ("algorithms", "computer", "science"),
+    "python": ("python", "computer", "science"),
+    "pytest": ("python", "computer", "science"),
+    "fastapi": ("python", "computer", "science"),
+    "asyncio": ("python", "computer", "science"),
+    "javascript": ("javascript", "computer", "science"),
+    "typescript": ("javascript", "computer", "science"),
+    "react": ("javascript", "computer", "science"),
+    "sql": ("databases", "computer", "science"),
+    "postgres": ("databases", "computer", "science"),
+    "postgresql": ("databases", "computer", "science"),
+    "database": ("databases", "computer", "science"),
+    "databases": ("databases", "computer", "science"),
+    "neural": ("machine", "learning", "computer", "science"),
+    "transformer": ("machine", "learning", "computer", "science"),
+    "pytorch": ("machine", "learning", "computer", "science"),
+    "ml": ("machine", "learning", "computer", "science"),
+    "linux": ("linux", "systems", "computer", "science"),
+    "piano": ("piano", "music"),
     "keyboard": ("piano", "music"),
-    "chopin": ("piano", "music", "mental"),
-    "guitar": ("guitar", "music", "mental"),
-    "acoustic": ("guitar", "music", "mental"),
-    "violin": ("violin", "music", "mental"),
-    "vocal": ("singing", "music", "mental"),
-    "vocals": ("singing", "music", "mental"),
-    "sing": ("singing", "music", "mental"),
-    "singing": ("singing", "music", "mental"),
-    "chords": ("music", "theory", "mental"),
-    "scales": ("music", "theory", "mental"),
-    "harmony": ("music", "theory", "mental"),
-    "counterpoint": ("music", "theory", "mental"),
-    "french": ("french", "languages", "language", "mental"),
-    "spanish": ("spanish", "languages", "language", "mental"),
-    "japanese": ("japanese", "languages", "language", "mental"),
-    "nihongo": ("japanese", "languages", "language", "mental"),
-    "hiragana": ("hiragana", "japanese", "languages", "mental"),
-    "ひらがな": ("hiragana", "japanese", "languages", "mental"),
-    "katakana": ("katakana", "japanese", "languages", "mental"),
-    "カタカナ": ("katakana", "japanese", "languages", "mental"),
-    "kanji": ("kanji", "japanese", "languages", "mental"),
-    "漢字": ("kanji", "japanese", "languages", "mental"),
-    "syllabary": ("japanese", "languages", "mental"),
-    "vocabulary": ("languages", "language", "mental"),
-    "essay": ("writing", "write", "mental"),
-    "poem": ("writing", "write", "mental"),
-    "article": ("writing", "write", "mental"),
-    "blog": ("writing", "write", "mental"),
-    "journal": ("writing", "write", "mental"),
-    "prose": ("writing", "write", "mental"),
-    "draft": ("writing", "mental"),
-    "book": ("learning", "read", "reading", "mental"),
-    "chapter": ("learning", "read", "reading", "mental"),
-    "read": ("learning", "book", "mental"),
-    "reading": ("learning", "book", "mental"),
+    "chopin": ("piano", "music"),
+    "guitar": ("guitar", "music"),
+    "acoustic": ("guitar", "music"),
+    "violin": ("violin", "music"),
+    "vocal": ("singing", "music"),
+    "vocals": ("singing", "music"),
+    "sing": ("singing", "music"),
+    "singing": ("singing", "music"),
+    "chords": ("music", "theory"),
+    "scales": ("music", "theory"),
+    "harmony": ("music", "theory"),
+    "counterpoint": ("music", "theory"),
+    "french": ("french", "languages", "language"),
+    "spanish": ("spanish", "languages", "language"),
+    "japanese": ("japanese", "languages", "language"),
+    "nihongo": ("japanese", "languages", "language"),
+    "hiragana": ("hiragana", "japanese", "languages"),
+    "ひらがな": ("hiragana", "japanese", "languages"),
+    "katakana": ("katakana", "japanese", "languages"),
+    "カタカナ": ("katakana", "japanese", "languages"),
+    "kanji": ("kanji", "japanese", "languages"),
+    "漢字": ("kanji", "japanese", "languages"),
+    "syllabary": ("japanese", "languages"),
+    "vocabulary": ("languages", "language"),
+    "essay": ("writing", "write"),
+    "poem": ("writing", "write"),
+    "article": ("writing", "write"),
+    "blog": ("writing", "write"),
+    "journal": ("writing", "write"),
+    "prose": ("writing", "write"),
+    "draft": ("writing",),
+    "book": ("read", "reading"),
+    "novel": ("book", "read", "reading", "literary"),
+    "fiction": ("book", "read", "reading", "literary"),
+    "biography": ("book", "read", "reading", "history"),
+    "chapter": ("read", "reading", "book"),
+    "read": ("reading", "book"),
+    "reading": ("read", "book"),
     # Financial
-    "budget": ("budgeting", "spending", "financial"),
-    "budgeting": ("budgeting", "spending", "financial"),
-    "expenses": ("budgeting", "spending", "financial"),
-    "spending": ("budgeting", "financial"),
-    "rent": ("bills", "payment", "financial"),
-    "landlord": ("bills", "rent", "payment", "financial"),
-    "bill": ("bills", "payment", "financial"),
-    "bills": ("bills", "payment", "financial"),
-    "billing": ("bills", "payment", "financial"),
-    "invoice": ("bills", "payment", "financial"),
-    "utility": ("bills", "payment", "financial"),
-    "charge": ("bills", "payment", "financial"),
+    "budget": ("budgeting", "spending"),
+    "budgeting": ("budgeting", "spending"),
+    "expenses": ("budgeting", "spending"),
+    "spending": ("budgeting",),
+    "rent": ("bills", "pay", "payment"),
+    "landlord": ("bills", "rent", "pay", "payment"),
+    "bill": ("bills", "pay", "payment"),
+    "bills": ("bills", "pay", "payment"),
+    "billing": ("bills", "pay", "payment"),
+    "invoice": ("bills", "pay", "payment"),
+    "utility": ("bills", "pay", "payment"),
+    "charge": ("bills", "pay", "payment"),
     "duplicate": ("bills", "billing"),
-    "dispute": ("bills", "billing", "payment"),
-    "pay": ("bills", "payment", "financial"),
-    "payment": ("bills", "financial"),
-    "invest": ("investing", "investments", "financial"),
-    "investing": ("investing", "investments", "financial"),
-    "investment": ("investing", "investments", "financial"),
-    "investments": ("investing", "financial"),
-    "portfolio": ("investing", "investments", "financial"),
-    "etf": ("investing", "investments", "financial"),
-    "stocks": ("investing", "investments", "financial"),
+    "dispute": ("bills", "billing", "pay", "payment"),
+    "pay": ("bills", "payment"),
+    "payment": ("bills", "pay"),
+    "invest": ("investing", "investments"),
+    "investing": ("investing", "investments"),
+    "investment": ("investing", "investments"),
+    "investments": ("investing",),
+    "portfolio": ("investing", "investments"),
+    "etf": ("investing", "investments"),
+    "stocks": ("investing", "investments"),
     "index": ("investing", "investments"),
-    "401k": ("investing", "investments", "financial"),
-    "ira": ("investing", "investments", "financial"),
-    "rebalance": ("investing", "investments", "financial"),
-    "savings": ("saving", "save", "emergency", "fund", "financial"),
-    "saving": ("saving", "save", "emergency", "fund", "financial"),
-    "save": ("saving", "emergency", "fund", "financial"),
-    "emergency": ("saving", "fund", "financial"),
-    "tax": ("taxes", "file", "financial"),
-    "taxes": ("taxes", "file", "financial"),
-    "irs": ("taxes", "file", "financial"),
-    "1040": ("taxes", "file", "financial"),
-    "1099": ("taxes", "file", "financial"),
-    "w2": ("taxes", "file", "financial"),
-    "deductions": ("taxes", "file", "financial"),
+    "401k": ("investing", "investments"),
+    "ira": ("investing", "investments"),
+    "rebalance": ("investing", "investments"),
+    "savings": ("saving", "save", "emergency", "fund"),
+    "saving": ("saving", "save", "emergency", "fund"),
+    "save": ("saving", "emergency", "fund"),
+    "emergency": ("saving", "fund"),
+    "tax": ("taxes", "file"),
+    "taxes": ("taxes", "file"),
+    "irs": ("taxes", "file"),
+    "1040": ("taxes", "file"),
+    "1099": ("taxes", "file"),
+    "w2": ("taxes", "file"),
+    "deductions": ("taxes", "file"),
     # Social
-    "mom": ("relationships", "family", "call", "social"),
-    "mother": ("relationships", "family", "call", "social"),
-    "dad": ("relationships", "family", "call", "social"),
-    "father": ("relationships", "family", "call", "social"),
-    "friend": ("relationships", "catch", "social"),
-    "friends": ("relationships", "catch", "social"),
-    "family": ("relationships", "social"),
-    "reconnect": ("relationships", "social"),
+    "mom": ("relationships", "family", "call"),
+    "mother": ("relationships", "family", "call"),
+    "dad": ("relationships", "family", "call"),
+    "father": ("relationships", "family", "call"),
+    "friend": ("relationships", "catch"),
+    "friends": ("relationships", "catch"),
+    "family": ("relationships",),
+    "reconnect": ("relationships",),
     "ring": ("call", "relationships"),
-    "volunteer": ("community", "volunteer", "social"),
-    "volunteering": ("community", "volunteer", "social"),
-    "shelter": ("community", "volunteer", "social"),
-    "charity": ("community", "volunteer", "social"),
-    "cleanup": ("community", "volunteer", "social"),
-    "neighborhood": ("community", "social"),
-    "networking": ("networking", "professional", "connections", "social"),
-    "meetup": ("networking", "connections", "social"),
-    "conference": ("networking", "professional", "social"),
-    "linkedin": ("networking", "professional", "social"),
-    "recruiter": ("networking", "professional", "social"),
+    "volunteer": ("community", "volunteer"),
+    "volunteering": ("community", "volunteer"),
+    "shelter": ("community", "volunteer"),
+    "charity": ("community", "volunteer"),
+    "cleanup": ("community", "volunteer"),
+    "neighborhood": ("community",),
+    "networking": ("networking", "professional", "connections"),
+    "meetup": ("networking", "connections"),
+    "conference": ("networking", "professional"),
+    "linkedin": ("networking", "professional"),
+    "recruiter": ("networking", "professional"),
     "coffee": ("networking", "relationships"),
-    "speech": ("communication", "public", "speaking", "social"),
-    "keynote": ("communication", "public", "speaking", "social"),
-    "presentation": ("communication", "public", "speaking", "social"),
-    "toastmasters": ("communication", "public", "speaking", "social"),
-    "speaking": ("communication", "public", "social"),
-    "rhetoric": ("communication", "speaking", "social"),
+    "speech": ("communication", "public", "speaking"),
+    "keynote": ("communication", "public", "speaking"),
+    "presentation": ("communication", "public", "speaking"),
+    "toastmasters": ("communication", "public", "speaking"),
+    "speaking": ("communication", "public"),
+    "rhetoric": ("communication", "speaking"),
 }
 
 
@@ -312,7 +339,14 @@ def tokenize(text: str, *, remove_stopwords: bool = True) -> list[str]:
     raw = re.findall(r"[^\W_]+", (text or "").casefold())
     if not remove_stopwords:
         return raw
-    return [tok for tok in raw if tok not in _STOPWORDS]
+    return [
+        tok
+        for tok in raw
+        if tok not in _STOPWORDS and not _BARE_NUMERAL_RE.match(tok)
+    ]
+
+
+_GENERIC_ACTION_STEMS: frozenset[str] = frozenset(stem_token(w) for w in _GENERIC_ACTION_WORDS)
 
 
 def stemmed_tokens(text: str) -> list[str]:
@@ -381,6 +415,7 @@ class LocalHybridScorer:
         self.onnx_weight = float(onnx_weight)
         self._encoder: Any = None
         self._encoder_attempted = False
+        self._choice_vec_cache: dict[tuple[str, str], Any] = {}
 
     def _get_encoder(self) -> Any:
         if self._encoder_attempted:
@@ -396,32 +431,47 @@ class LocalHybridScorer:
             self._encoder = None
         return self._encoder
 
+    @staticmethod
+    def _choice_embed_text(choice: Choice) -> str:
+        return " ".join(
+            filter(
+                None,
+                [
+                    choice.label,
+                    choice.description,
+                    choice.outcome,
+                    *choice.child_names,
+                    *choice.includes[:3],
+                    *choice.examples[:6],
+                ],
+            )
+        )
+
     def _onnx_boosts(self, task_text: str, choices: Sequence[Choice]) -> dict[str, float]:
         encoder = self._get_encoder()
         if encoder is None or not choices:
             return {}
         try:
-            texts = [task_text] + [
-                " ".join(
-                    filter(
-                        None,
-                        [
-                            c.label,
-                            c.description,
-                            c.outcome,
-                            *c.child_names,
-                            *c.includes[:3],
-                            *c.examples[:6],
-                        ],
-                    )
-                )
-                for c in choices
-            ]
-            vectors = encoder.encode(texts)
+            keys: list[tuple[str, str]] = []
+            missing_keys: list[tuple[str, str]] = []
+            seen_missing: set[tuple[str, str]] = set()
+            for c in choices:
+                text = self._choice_embed_text(c)
+                key = (c.id, text)
+                keys.append(key)
+                if key not in self._choice_vec_cache and key not in seen_missing:
+                    seen_missing.add(key)
+                    missing_keys.append(key)
+
+            texts_to_encode = [task_text, *(text for _, text in missing_keys)]
+            vectors = encoder.encode(texts_to_encode)
             task_vec = vectors[0]
+            for key, vec in zip(missing_keys, vectors[1:]):
+                self._choice_vec_cache[key] = vec
+
             boosts: dict[str, float] = {}
-            for choice, vec in zip(choices, vectors[1:]):
-                sim = float(task_vec @ vec)
+            for choice, key in zip(choices, keys):
+                sim = float(task_vec @ self._choice_vec_cache[key])
                 boosts[choice.id] = max(0.0, min(1.0, sim))
             return boosts
         except Exception:
@@ -544,12 +594,13 @@ class LocalHybridScorer:
             hint_hits = 0.0
             for tok, tw in task_weights.items():
                 idf = math.log((n_choices + 1.5) / (doc_freq.get(tok, 0) + 0.5)) + 0.35
+                generic_scale = _GENERIC_ACTION_DISCOUNT if tok in _GENERIC_ACTION_STEMS else 1.0
                 if tok in label_toks:
                     label_hits += tw * idf
                 if tok in direct_toks:
-                    direct_hits += tw * idf
+                    direct_hits += tw * idf * (1.0 if tok in label_toks else generic_scale)
                 elif tok in hint_toks:
-                    hint_hits += tw * idf
+                    hint_hits += tw * idf * generic_scale
 
             # Squash weighted hits into [0, 1] smoothly with good dynamic range
             label_component = 1.0 - math.exp(-0.45 * label_hits)
@@ -557,11 +608,30 @@ class LocalHybridScorer:
             hint_component = 1.0 - math.exp(-0.28 * hint_hits)
 
             # For roots and internal branches, descendant hints carry strong routing signal.
+            # Leaf nodes (including single-node L1 pillars with no descendants) put
+            # direct_component on parity with hint_component using a super-linear saturation
+            # curve so single accidental token hits stay below child_threshold while genuine
+            # multi-token domain matches reach full parity with multi-child pillars.
             if choice.is_root:
                 lexical = max(
                     0.50 * direct_component + 0.50 * hint_component,
                     0.90 * hint_component,
                     0.90 * direct_component,
+                )
+            elif not choice.child_names and not choice.local_hints:
+                # Leaf node (including single-node L1 leaf pillars): no descendants exist,
+                # so direct evidence is brought onto parity with multi-child hint_component
+                # using a super-linear saturation curve that keeps single accidental token
+                # hits below child_threshold while giving full parity to domain matches.
+                leaf_direct = (
+                    1.0 - math.exp(-0.085 * (direct_hits ** 1.6))
+                    if direct_hits > 0.0
+                    else 0.0
+                )
+                lexical = max(
+                    0.48 * label_component + 0.52 * leaf_direct,
+                    0.85 * leaf_direct,
+                    0.84 * label_component,
                 )
             else:
                 lexical = max(
@@ -571,11 +641,15 @@ class LocalHybridScorer:
                 )
             lexical = min(1.0, lexical + desc_label_boost)
 
-            # 3. Bigram overlap against label / examples
+            # 3. Bigram overlap against label / examples (skip purely generic action/structure bigrams)
             choice_bg = bigrams(stemmed_tokens(choice.label))
             for ex in choice.examples:
                 choice_bg |= bigrams(stemmed_tokens(ex))
-            bg_overlap = len(task_bigrams & choice_bg)
+            bg_overlap = sum(
+                1
+                for a, b in (task_bigrams & choice_bg)
+                if not (a in _GENERIC_ACTION_STEMS and b in _GENERIC_ACTION_STEMS)
+            )
             if bg_overlap > 0:
                 lexical = min(1.0, lexical + 0.14 * min(bg_overlap, 2))
 
