@@ -955,8 +955,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_sync)
 
-    # --- task ---
-    task_p = sub.add_parser("task", help="Create, inspect, update, complete, and archive Atma tasks.")
+    # --- task / dharma ---
+    task_p = sub.add_parser(
+        "task",
+        aliases=["dharma"],
+        help="Create, inspect, update, complete, and archive Dharma tasks.",
+    )
     task_sub = task_p.add_subparsers(dest="task_cmd", required=True)
 
     _add_task_add_args(task_sub.add_parser("add", help="Create a new Atma task via governed classification."))

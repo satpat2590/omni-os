@@ -2,6 +2,12 @@
 
 Atma and core use separate Postgres databases. This diagram shows the records involved in task capture, classification, completion and execution. The SQL migrations define the full physical schema.
 
+Atma's tables map cleanly onto its three decoupled pillars:
+
+- **Dharma** (personal task manager, routines, schedules, and completions — decoupled from any specific Soul Tree so organizations or groups can swap trees): `tasks`, `task_schedule_revisions`, `task_completions`, `atma_connections`, `atma_request_receipts`.
+- **Soul Tree** (unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling, and classification/training pipeline — Sprint #4 primary focus): `tags`, `task_tags`, `classification_feedback`, `agent_domains`, plus the declarative YAML source in `atma/soul_tree/`.
+- **Dokim** (governance rules, verification, testing, and validated point awarding, including future Opt-Out Exams — explicitly left untouched during Sprint #4 while Soul Tree is paramount): `verifications`, governed write locks, and completion award validation.
+
 ```mermaid
 erDiagram
   USERS ||--o{ TASKS : "owns or creates"

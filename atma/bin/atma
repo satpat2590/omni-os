@@ -1,9 +1,9 @@
 #!/bin/bash
-# atma ARGS...: CLI-first Atma backend (Soul Tree & task operations), with machine settings loaded.
+# atma ARGS...: CLI-first Atma backend (Soul Tree & Dharma task operations), with machine settings loaded.
 #
 #   atma/bin/atma tree show
 #   atma/bin/atma tree validate --json
-#   atma/bin/atma task list --json
+#   atma/bin/atma dharma list --json    # alias for `atma task list --json`
 #
 # ATMA_DATABASE_URL comes from the same env files services use, through omni-svc, unless the caller
 # explicitly provides ATMA_DATABASE_URL (for example in tests or against a local database).
