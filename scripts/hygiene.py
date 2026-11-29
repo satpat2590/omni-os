@@ -28,6 +28,11 @@ CHECKS = {
 SKIP = re.compile(r"(^|/)(package-lock\.json|.*\.(png|jpg|jpeg|gif|ico|onnx|lock))$")
 # The hygiene check itself, and its own tests, have to name what they look for.
 SELF = {"scripts/hygiene.py", "tests/test_hygiene.py"}
+# docs/INSTANCE.md is instance-only and never part of base (AGENTS.md). Base must not ship it.
+# An instance branch may name its host accounts in that one file. Only the account-name check
+# is waived, and only for this exact repo-relative path ("." and ".." collapse to the same
+# file). Every other check still applies, including to every other path.
+INSTANCE_NOTES = "docs/INSTANCE.md"
 
 
 def tracked():
@@ -55,8 +60,11 @@ def scan(files, checks):
             text = open(f, encoding="utf-8").read()
         except (UnicodeDecodeError, OSError):
             continue
+        waive_account = os.path.normpath(f) == INSTANCE_NOTES
         for n, line in enumerate(text.splitlines(), 1):
             for name, rx in compiled.items():
+                if waive_account and name == "account name":
+                    continue
                 m = rx.search(line)
                 if m:
                     shown = m.group(0) if not name.startswith("machine") and name not in ("API token", "JWT", "private key", "credentials in a URL") \

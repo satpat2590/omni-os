@@ -1,5 +1,6 @@
 """The public-hygiene scan and the commit-trailer check that CI runs on every pull request."""
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -87,3 +88,128 @@ def test_trailers_are_required_on_every_change_but_not_on_merges(tmp_path, capsy
     _git(repo, "merge", "-q", "--no-ff", "-m", "merge without trailers", "work")
     assert check_trailers.main(["HEAD^1..HEAD^2"]) == 1          # the branch's own commits still count
     assert "merge without trailers" not in capsys.readouterr().out
+
+
+def _synthetic_leaks():
+    """Stand-ins that match the public checks.
+
+    The account token is taken from that check's pattern. The mailbox, home
+    directory, and address are assembled so this file does not spell a machine
+    account or those literals.
+    """
+    account_pattern = hygiene.CHECKS["account name"]
+    account = re.search(r"\(\?:([^)]+)\)", account_pattern).group(1).split("|")[0]
+    email_pattern = hygiene.CHECKS["personal email"]
+    host = re.search(r"@\(([^)]+)\)", email_pattern).group(1).split("|")[0]
+    tld = re.search(r"\\\.\(([^)]+)\)", email_pattern).group(1).split("|")[0]
+    email = f"zz-fixture@{host}.{tld}"
+    home_kinds = re.search(r"/\(([^)]+)\)/", hygiene.CHECKS["home path"]).group(1).split("|")
+    assert home_kinds[-1] == "home"
+    home = "/home/zz-fixture/app/"
+    address = ".".join(("10", "254", "254", "254"))
+    leaks = {"account name": account, "personal email": email, "home path": home, "private address": address}
+    for name, text in leaks.items():
+        assert re.search(hygiene.CHECKS[name], text), name
+        for other, pattern in hygiene.CHECKS.items():
+            if other != name:
+                assert re.search(pattern, text) is None, (name, other)
+    return leaks
+
+
+def _write(root, rel, text):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+# Same file as docs/INSTANCE.md, including spellings that only collapse "." or "..".
+_INSTANCE_NOTES_PATHS = [
+    "docs/INSTANCE.md",
+    "./docs/INSTANCE.md",
+    "docs/./INSTANCE.md",
+    "docs//INSTANCE.md",
+    "docs/foo/../INSTANCE.md",
+]
+
+# Other files, including ones under docs/ and paths that merely look like the notes file.
+_OTHER_PATHS = [
+    "INSTANCE.md",
+    "docs/OTHER.md",
+    "docs/instance.md",
+    "docs/INSTANCE.MD",
+    "docs/INSTANCE.md.bak",
+    "docs/INSTANCE.md.txt",
+    "docs/INSTANCE.markdown",
+    "docs/notes/INSTANCE.md",
+    "docs/INSTANCE.md/nested.md",
+    "docs/foo/INSTANCE.md",
+    "other/docs/INSTANCE.md",
+    "Docs/INSTANCE.md",
+    "doc/INSTANCE.md",
+    "docs/INSTANCE.md ",
+    "docs\\INSTANCE.md",
+]
+
+
+@pytest.mark.parametrize("rel", _INSTANCE_NOTES_PATHS)
+def test_instance_notes_may_name_accounts(tmp_path, monkeypatch, rel):
+    leaks = _synthetic_leaks()
+    monkeypatch.chdir(tmp_path)
+    _write(tmp_path, rel, leaks["account name"] + "\n" + leaks["account name"].upper() + "\n")
+    assert [name for _, _, name, _ in hygiene.scan([rel], hygiene.CHECKS)] == []
+
+
+def test_instance_notes_still_flag_every_other_check(tmp_path, monkeypatch):
+    leaks = _synthetic_leaks()
+    text = "\n".join([
+        leaks["account name"],
+        leaks["account name"].upper(),
+        leaks["personal email"],
+        leaks["home path"],
+        leaks["private address"],
+        leaks["account name"] + " " + leaks["personal email"],
+        "FIXTURE_MACHINE",
+    ]) + "\n"
+    monkeypatch.chdir(tmp_path)
+    _write(tmp_path, "docs/INSTANCE.md", text)
+    checks = {**hygiene.CHECKS, "machine pattern 1": r"\bFIXTURE_MACHINE\b"}
+    found = [name for _, _, name, _ in hygiene.scan(["docs/INSTANCE.md"], checks)]
+    assert found == ["personal email", "home path", "private address", "personal email", "machine pattern 1"]
+
+
+@pytest.mark.parametrize("rel", _OTHER_PATHS)
+def test_account_names_still_fail_in_every_other_path(tmp_path, monkeypatch, rel):
+    leaks = _synthetic_leaks()
+    monkeypatch.chdir(tmp_path)
+    _write(tmp_path, rel, leaks["account name"] + "\n")
+    assert [name for _, _, name, _ in hygiene.scan([rel], hygiene.CHECKS)] == ["account name"]
+
+
+def test_an_absolute_instance_notes_path_is_not_exempt(tmp_path, monkeypatch):
+    leaks = _synthetic_leaks()
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "docs" / "INSTANCE.md"
+    _write(tmp_path, "docs/INSTANCE.md", leaks["account name"] + "\n")
+    assert [name for _, _, name, _ in hygiene.scan([str(path)], hygiene.CHECKS)] == ["account name"]
+
+
+def test_a_path_that_escapes_the_repo_root_is_not_exempt(tmp_path, monkeypatch):
+    leaks = _synthetic_leaks()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _write(tmp_path, "outside/docs/INSTANCE.md", leaks["account name"] + "\n")
+    monkeypatch.chdir(repo)
+    found = [name for _, _, name, _ in hygiene.scan(["../outside/docs/INSTANCE.md"], hygiene.CHECKS)]
+    assert found == ["account name"]
+
+
+@pytest.mark.skipif(
+    (ROOT / "core" / "registry.yaml").exists(),
+    reason="instance branch (core/registry.yaml present); instance notes belong there",
+)
+def test_base_does_not_ship_instance_notes():
+    tracked = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "--", "docs/INSTANCE.md"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    assert tracked == ""
