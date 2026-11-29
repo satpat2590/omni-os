@@ -2,15 +2,19 @@
 # omni-branch — draw an agent's work branch off a repo's base, in a LINKED WORKTREE.
 #
 # Usage:
-#   omni-branch <repo> <agent> <slug> [--push] [--dir <path>] [--base <ref>]
+#   omni-branch <repo> <agent> <slug> [--domain <domain>] [--push] [--dir <path>] [--base <ref>]
 #     -> creates branch agent/<agent>/<slug> off origin/<base> and checks it out in
 #        <repo>/.worktrees/<agent>-<slug> (a linked git worktree). <base> is the
 #        repo's `base` in repos.yaml (matched by path), else main; --base overrides.
+#   omni-branch <repo> <agent> omni-<id>-<slug> --domain <domain>
+#     -> formats branch as agent/<agent>/omni-<id>-<domain>-<slug> and prints
+#        `export OMNI_SCOPE=<domain>` + domain AGENTS.md/manifest guidance.
 #   omni-branch <repo> <agent> <slug> --push
 #     -> also push the branch to origin and set upstream
 #
 # Examples:
 #   omni-branch trading watcher fix-exit-overlay
+#   omni-branch omni antigravity omni-54-curate-music --domain soul-tree
 #   omni-branch omni researcher mindmap-layout --push
 #
 # Convention: work NEVER happens directly on main, and NEVER in the repo's live
@@ -26,6 +30,8 @@ set -euo pipefail
 
 AGENT=""
 SLUG=""
+DOMAIN=""
+DOMAIN_FLAG_SET=0
 PUSH=""
 WT_OVERRIDE=""
 BASE_REF=""
@@ -39,14 +45,27 @@ PY="${OMNI_PYTHON:-$(cd "$SDLC_ROOT/.." && pwd)/core/.venv/bin/python}"; [ -x "$
 POS=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --push)   PUSH="--push" ;;
-    --dir)    WT_OVERRIDE="${2:-}"; shift ;;
-    --dir=*)  WT_OVERRIDE="${1#--dir=}" ;;
-    --base)   BASE_REF="${2:-}"; shift ;;
-    --base=*) BASE_REF="${1#--base=}" ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    -*) echo "ERROR: unknown option: $1" >&2; exit 2 ;;
-    *) POS+=("$1") ;;
+    --push)     PUSH="--push" ;;
+    --dir)      WT_OVERRIDE="${2:-}"; shift ;;
+    --dir=*)    WT_OVERRIDE="${1#--dir=}" ;;
+    --base)     BASE_REF="${2:-}"; shift ;;
+    --base=*)   BASE_REF="${1#--base=}" ;;
+    --domain)
+      DOMAIN_FLAG_SET=1
+      if [ "$#" -lt 2 ]; then
+        echo "ERROR: --domain requires a value" >&2
+        exit 2
+      fi
+      DOMAIN="$2"
+      shift
+      ;;
+    --domain=*)
+      DOMAIN_FLAG_SET=1
+      DOMAIN="${1#--domain=}"
+      ;;
+    -h|--help)  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*)         echo "ERROR: unknown option: $1" >&2; exit 2 ;;
+    *)          POS+=("$1") ;;
   esac
   shift
 done
@@ -56,7 +75,7 @@ AGENT="${POS[1]:-}"
 SLUG="${POS[2]:-}"
 
 if [ -z "$REPO_DIR" ] || [ -z "$AGENT" ] || [ -z "$SLUG" ]; then
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' | grep -v '^$'
+  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' | grep -v '^$'
   echo "ERROR: need <repo> <agent> <slug>" >&2
   exit 2
 fi
@@ -76,10 +95,18 @@ fi
 COMMON_DIR="$(cd "$REPO" && cd "$(git rev-parse --git-common-dir)" && pwd)"
 TOPLEVEL="$(git -C "$REPO" rev-parse --show-toplevel)"
 
-# sanitize agent + slug: lowercase, dashes, alphanumeric
+# sanitize agent + slug + optional domain: lowercase, dashes, alphanumeric
 clean() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/-\+/-/g' | sed 's/^-//;s/-$//'; }
 SLUG="$(clean "$SLUG")"
 AGENT_CLEAN="$(clean "$AGENT")"
+DOMAIN_CLEAN=""
+if [ "$DOMAIN_FLAG_SET" -eq 1 ]; then
+  DOMAIN_CLEAN="$(clean "$DOMAIN")"
+  if [ -z "$DOMAIN_CLEAN" ]; then
+    echo "ERROR: domain name sanitized to nothing" >&2
+    exit 2
+  fi
+fi
 if [ -z "$SLUG" ]; then
   echo "ERROR: slug sanitized to nothing" >&2
   exit 2
@@ -87,6 +114,24 @@ fi
 if [ -z "$AGENT_CLEAN" ]; then
   echo "ERROR: agent name sanitized to nothing" >&2
   exit 2
+fi
+
+# Format domain-scoped slug:
+#   omni-<id>-<rest>  + --domain <d> -> omni-<id>-<d>-<rest>  (idempotent if already present)
+#   omni-<id>         + --domain <d> -> omni-<id>-<d>
+#   <other>           + --domain <d> -> <d>-<other>           (idempotent if already prefixed)
+if [ -n "$DOMAIN_CLEAN" ]; then
+  if [[ "$SLUG" =~ ^(omni-[0-9]+)-(.+)$ ]]; then
+    CARD_PREFIX="${BASH_REMATCH[1]}"
+    SLUG_REST="${BASH_REMATCH[2]}"
+    if [ "$SLUG_REST" != "$DOMAIN_CLEAN" ] && [[ "$SLUG_REST" != "${DOMAIN_CLEAN}-"* ]]; then
+      SLUG="${CARD_PREFIX}-${DOMAIN_CLEAN}-${SLUG_REST}"
+    fi
+  elif [[ "$SLUG" =~ ^(omni-[0-9]+)$ ]]; then
+    SLUG="${SLUG}-${DOMAIN_CLEAN}"
+  elif [ "$SLUG" != "$DOMAIN_CLEAN" ] && [[ "$SLUG" != "${DOMAIN_CLEAN}-"* ]]; then
+    SLUG="${DOMAIN_CLEAN}-${SLUG}"
+  fi
 fi
 
 BRANCH="agent/${AGENT_CLEAN}/${SLUG}"
@@ -187,7 +232,20 @@ if [ -n "$(git -C "$TOPLEVEL" status --porcelain)" ]; then
 fi
 
 echo "WORKTREE: $WT"
+if [ -n "$DOMAIN_CLEAN" ]; then
+  echo "DOMAIN: $DOMAIN_CLEAN"
+fi
 echo "Now work here (never in $TOPLEVEL):"
 echo "  cd $WT"
+if [ -n "$DOMAIN_CLEAN" ]; then
+  echo "  export OMNI_SCOPE=$DOMAIN_CLEAN"
+  if [ "$DOMAIN_CLEAN" = "soul-tree" ]; then
+    echo "  # Domain rules: read atma/soul_tree/AGENTS.md and .agents/agents/soul-tree/manifest.yaml"
+  elif [ -f "$TOPLEVEL/.agents/agents/$DOMAIN_CLEAN/manifest.yaml" ]; then
+    echo "  # Domain rules: read .agents/agents/$DOMAIN_CLEAN/manifest.yaml"
+  else
+    echo "  # Domain rules: see atma/soul_tree/AGENTS.md (for soul-tree) or .agents/agents/$DOMAIN_CLEAN/manifest.yaml"
+  fi
+fi
 echo "  # edit, commit, push"
 echo "  omni-merge-lane $REPO_DIR $BRANCH"

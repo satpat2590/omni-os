@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pre-commit: guard protected branches and run public-hygiene scan on staged files.
+# pre-commit: guard protected branches, run public-hygiene scan, enforce Soul Tree
+# scope fence (when scoped), and validate/audit Soul Tree YAML on any branch.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -42,8 +43,15 @@ if [ "$SKIP_HYGIENE" -eq 0 ] && [ -f "$ROOT/scripts/hygiene.py" ]; then
     fi
 fi
 
-# 3. Soul Tree scope fence + strict validation/audit when OMNI_SCOPE=soul-tree
-#    or on agent/*/omni-*-soul-tree* branches (unless OMNI_ALLOW_OUT_OF_SCOPE=1 or merging).
+# Collect all staged paths (including deletes) for domain scope fence and YAML checks.
+cd "$ROOT"
+STAGED_ALL=()
+while IFS= read -r -d '' path; do
+    STAGED_ALL+=("$path")
+done < <(git diff --cached --name-only --diff-filter=ACMRD -z)
+
+# 3. Soul Tree scope fence when OMNI_SCOPE=soul-tree or on agent/*/omni-*-soul-tree* branches
+#    (unless OMNI_ALLOW_OUT_OF_SCOPE=1 or merging).
 SOUL_TREE_SCOPE=0
 if [ ! -f "$MERGE_HEAD_PATH" ] && [ "${OMNI_ALLOW_OUT_OF_SCOPE:-0}" != "1" ]; then
     if [ "${OMNI_SCOPE:-}" = "soul-tree" ]; then
@@ -57,99 +65,41 @@ if [ ! -f "$MERGE_HEAD_PATH" ] && [ "${OMNI_ALLOW_OUT_OF_SCOPE:-0}" != "1" ]; th
     fi
 fi
 
-if [ "$SOUL_TREE_SCOPE" -eq 1 ]; then
-    cd "$ROOT"
-    STAGED_ALL=()
-    while IFS= read -r -d '' path; do
-        STAGED_ALL+=("$path")
-    done < <(git diff --cached --name-only --diff-filter=ACMRD -z)
-
-    if [ "${#STAGED_ALL[@]}" -gt 0 ]; then
-        "$PY" - "$ROOT" "${STAGED_ALL[@]}" <<'PYEOF'
-import pathlib, re, sys
-
-root = pathlib.Path(sys.argv[1])
-staged = sys.argv[2:]
-manifest = root / ".agents" / "agents" / "soul-tree" / "manifest.yaml"
-
-allowed = [
-    "atma/soul_tree/**",
-    "atma/api/utils/classifiers/benchmark*.json",
-    "atma/api/tests/test_soul_tree_*.py",
-    ".agents/skills/atma-soul-tree/**",
-    ".agents/agents/soul-tree/**",
-    ".agents/plugins/omni-soul-tree/**",
-]
-denied = [
-    "AGENTS.md",
-    "CLAUDE.md",
-    "docs/**",
-    "scripts/**",
-    "core/**",
-    "atma/api/utils/classifiers/*.py",
-    "atma/api/main.py",
-    "atma/api/migrations/**",
-    ".env",
-    "**/*.env",
-]
-
-if manifest.is_file():
-    a_list, d_list, section = [], [], None
-    for raw in manifest.read_text(encoding="utf-8").splitlines():
-        s = raw.strip()
-        if not s or s.startswith("#"):
-            continue
-        if not raw.startswith((" ", "\t")) and s.endswith(":"):
-            k = s[:-1].strip()
-            section = k if k in ("allowed_globs", "denied_globs") else None
-            continue
-        if section and s.startswith("-"):
-            item = s[1:].strip().strip('"').strip("'")
-            if item:
-                (a_list if section == "allowed_globs" else d_list).append(item)
-    if a_list:
-        allowed = a_list
-    if d_list:
-        denied = d_list
-
-def glob_match(rel_path: str, pattern: str) -> bool:
-    p = pattern.strip().lstrip("./")
-    out = ["^"]
-    i, n = 0, len(p)
-    while i < n:
-        if p[i:i + 3] == "**/":
-            out.append("(?:.+/)?")
-            i += 3
-        elif p[i:i + 2] == "**":
-            out.append(".*")
-            i += 2
-        elif p[i] == "*":
-            out.append("[^/]*")
-            i += 1
-        elif p[i] == "?":
-            out.append("[^/]")
-            i += 1
-        else:
-            out.append(re.escape(p[i]))
-            i += 1
-    out.append("$")
-    return bool(re.match("".join(out), rel_path.replace("\\", "/").lstrip("./")))
-
-bad = []
-for f in staged:
-    if any(glob_match(f, d) for d in denied) or not any(glob_match(f, a) for a in allowed):
-        bad.append(f)
-
-if bad:
-    print("pre-commit: Soul Tree scope fence rejected out-of-scope staged file(s):", file=sys.stderr)
-    for f in bad:
-        print(f"  - {f}", file=sys.stderr)
-    print("  Allowed globs: " + ", ".join(allowed), file=sys.stderr)
-    print("  Set OMNI_ALLOW_OUT_OF_SCOPE=1 only for cross-cutting base infrastructure cards.", file=sys.stderr)
-    sys.exit(1)
-PYEOF
+if [ "$SOUL_TREE_SCOPE" -eq 1 ] && [ "${#STAGED_ALL[@]}" -gt 0 ]; then
+    HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    DOMAIN_OPS=""
+    if [ -f "$ROOT/scripts/domain_ops.py" ]; then
+        DOMAIN_OPS="$ROOT/scripts/domain_ops.py"
+    elif [ -f "$HOOK_DIR/../domain_ops.py" ]; then
+        DOMAIN_OPS="$HOOK_DIR/../domain_ops.py"
     fi
 
+    if [ -n "$DOMAIN_OPS" ]; then
+        if ! "$PY" "$DOMAIN_OPS" fence --domain soul-tree --repo "$ROOT" "${STAGED_ALL[@]}"; then
+            echo "  Set OMNI_ALLOW_OUT_OF_SCOPE=1 only for cross-cutting base infrastructure cards." >&2
+            exit 1
+        fi
+    else
+        echo "pre-commit: scripts/domain_ops.py missing; cannot enforce Soul Tree scope fence." >&2
+        exit 1
+    fi
+fi
+
+# 4. Always run Soul Tree validate + audit --strict whenever any atma/soul_tree/*.yaml is
+#    staged on ANY branch (or when inside Soul Tree scope).
+RUN_SOUL_TREE_CHECKS="$SOUL_TREE_SCOPE"
+if [ "$RUN_SOUL_TREE_CHECKS" -eq 0 ] && [ ! -f "$MERGE_HEAD_PATH" ] && [ "${#STAGED_ALL[@]}" -gt 0 ]; then
+    for path in "${STAGED_ALL[@]}"; do
+        case "$path" in
+            atma/soul_tree/*.yaml)
+                RUN_SOUL_TREE_CHECKS=1
+                break
+                ;;
+        esac
+    done
+fi
+
+if [ "$RUN_SOUL_TREE_CHECKS" -eq 1 ]; then
     if [ -x "$ROOT/atma/bin/atma" ] && [ -f "$ROOT/atma/soul_tree/omni_soul_tree.yaml" ]; then
         "$ROOT/atma/bin/atma" soul-tree validate
         "$ROOT/atma/bin/atma" soul-tree audit --strict

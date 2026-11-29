@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pre-push: run hygiene (on base checkouts) and commit trailer checks before pushing.
+# pre-push: run hygiene (on base checkouts), commit trailer checks, and domain
+# pre-push gates (e.g. Soul Tree expand-check) before pushing.
 set -euo pipefail
 
 REMOTE_NAME="${1:-origin}"
@@ -48,7 +49,7 @@ if [ "$IS_INSTANCE" -eq 0 ] && [ -f "$ROOT/scripts/hygiene.py" ]; then
     "$PY" "$ROOT/scripts/hygiene.py"
 fi
 
-# 2. Check commit trailers when pushing a non-main branch.
+# 2. Check commit trailers and domain pre-push gates when pushing a non-main branch.
 resolve_base() {
     local remote_sha="${1:-}"
     if [ -n "$REMOTE_NAME" ] && git rev-parse --verify --quiet "refs/remotes/${REMOTE_NAME}/main" >/dev/null; then
@@ -70,6 +71,51 @@ resolve_base() {
     return 1
 }
 
+SOUL_TREE_EXPAND_CHECKED=0
+
+check_branch_domain_gates() {
+    local ref_name="$1"
+    local target_rev="$2"
+    local base="$3"
+
+    if [ "${OMNI_SKIP_DOMAIN_PREPUSH:-0}" = "1" ]; then
+        return 0
+    fi
+    if [ "$SOUL_TREE_EXPAND_CHECKED" -eq 1 ]; then
+        return 0
+    fi
+
+    case "$ref_name" in
+        main|refs/heads/main|instance/*|refs/heads/instance/*|refs/tags/*)
+            return 0
+            ;;
+    esac
+
+    local changed_files=""
+    if ! changed_files="$(git diff --name-only "${base}...${target_rev}" 2>/dev/null)"; then
+        changed_files="$(git diff --name-only "${base}..${target_rev}" 2>/dev/null || true)"
+    fi
+
+    local needs_expand_check=0
+    while IFS= read -r path; do
+        case "$path" in
+            atma/soul_tree/omni_soul_tree.yaml|atma/api/utils/classifiers/benchmark_real.json)
+                needs_expand_check=1
+                break
+                ;;
+        esac
+    done <<< "$changed_files"
+
+    if [ "$needs_expand_check" -eq 1 ]; then
+        SOUL_TREE_EXPAND_CHECKED=1
+        if [ -x "$ROOT/atma/bin/atma" ] && [ -f "$ROOT/atma/soul_tree/omni_soul_tree.yaml" ]; then
+            "$ROOT/atma/bin/atma" soul-tree expand-check --against latest
+        elif [ -f "$ROOT/atma/cli.py" ] && [ -f "$ROOT/atma/soul_tree/omni_soul_tree.yaml" ]; then
+            PYTHONPATH="$ROOT:$ROOT/atma/api:$ROOT/lib/src" "$PY" -P -m atma.cli soul-tree expand-check --against latest
+        fi
+    fi
+}
+
 check_branch_trailers() {
     local ref_name="$1"
     local target_rev="$2"
@@ -81,17 +127,17 @@ check_branch_trailers() {
             ;;
     esac
 
-    if [ ! -f "$ROOT/scripts/check_trailers.py" ]; then
-        return 0
-    fi
-
     local base=""
     if ! base="$(resolve_base "$remote_sha")"; then
         echo "pre-push: no base ref (origin/main or main) found; skipping trailer range check." >&2
         return 0
     fi
 
-    "$PY" "$ROOT/scripts/check_trailers.py" "${base}..${target_rev}"
+    if [ -f "$ROOT/scripts/check_trailers.py" ]; then
+        "$PY" "$ROOT/scripts/check_trailers.py" "${base}..${target_rev}"
+    fi
+
+    check_branch_domain_gates "$ref_name" "$target_rev" "$base"
 }
 
 if [ "${#UPDATES[@]}" -gt 0 ]; then
