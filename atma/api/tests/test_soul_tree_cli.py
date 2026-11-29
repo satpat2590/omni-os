@@ -77,7 +77,7 @@ def test_canonical_soul_tree_loads_validates_and_covers_v2_structure():
     assert tree.name == "omni-soul-tree"
     assert tree.roots == ["physical", "mental", "financial", "social"]
     assert validate_tree(tree) == []
-    assert 95 <= len(tree.nodes) <= 115
+    assert len(tree.nodes) >= 137
     assert set(tree.root_descriptions) == set(tree.roots)
 
     node_ids = set(tree.node_map())
@@ -99,6 +99,34 @@ def test_canonical_soul_tree_loads_validates_and_covers_v2_structure():
         "mental/mathematics/linear-algebra",
         "mental/mathematics/probability-and-statistics",
         "mental/mathematics/discrete-mathematics",
+        "mental/chemistry",
+        "mental/chemistry/general-chemistry",
+        "mental/chemistry/organic-chemistry",
+        "mental/chemistry/physical-chemistry",
+        "mental/chemistry/biochemistry",
+        "mental/earth-and-astronomy",
+        "mental/earth-and-astronomy/geology-and-earth-science",
+        "mental/earth-and-astronomy/astronomy-and-astrophysics",
+        "mental/earth-and-astronomy/climate-and-atmospheric-science",
+        "mental/science/physics/classical-mechanics",
+        "mental/science/physics/electromagnetism",
+        "mental/science/physics/thermodynamics-and-optics",
+        "mental/science/physics/quantum-and-modern-physics",
+        "mental/science/biology-and-neuroscience/cell-and-molecular-biology",
+        "mental/science/biology-and-neuroscience/genetics-and-evolution",
+        "mental/science/biology-and-neuroscience/anatomy-and-physiology",
+        "mental/science/biology-and-neuroscience/neuroscience",
+        "mental/science/economics-and-decision-science/microeconomics",
+        "mental/science/economics-and-decision-science/macroeconomics",
+        "mental/science/economics-and-decision-science/behavioral-and-decision-science",
+        "mental/science/economics-and-decision-science/econometrics",
+        "mental/computer-science/cybersecurity-and-cryptography",
+        "mental/computer-science/distributed-systems",
+        "mental/computer-science/systems-programming",
+        "mental/computer-science/data-science-and-analytics",
+        "mental/computer-science/hardware-and-electronics",
+        "physical/strength-training/pulling-and-back",
+        "physical/strength-training/core-and-calisthenics",
         "mental/languages/japanese/hiragana",
         "mental/languages/japanese/katakana",
         "mental/languages/japanese/kanji",

@@ -479,10 +479,16 @@ def test_structure_hash_matches_runtime_compute_tree_hash_byte_for_byte():
     view = SoulTreeView.from_yaml(DEFAULT_TREE_PATH)
     assert compute_structure_hash(canonical) == compute_tree_hash(view)
 
+    current_snap = build_snapshot(canonical, tag="current")
+    assert current_snap["structure_hash"] == compute_structure_hash(canonical)
+    assert current_snap["content_hash"] == compute_content_hash(canonical)
+    assert current_snap["node_count"] == len(canonical.nodes)
+
     baseline = load_snapshot("v2-baseline")
-    assert baseline["structure_hash"] == compute_structure_hash(canonical)
-    assert baseline["content_hash"] == compute_content_hash(canonical)
-    assert baseline["node_count"] == len(canonical.nodes)
+    assert baseline["tree_version"] == 2
+    assert baseline["node_count"] == 109
+    assert len(baseline["structure_hash"]) == 64
+    assert len(baseline["content_hash"]) == 64
 
 
 def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
