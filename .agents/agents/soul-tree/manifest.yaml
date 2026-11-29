@@ -2,8 +2,9 @@ version: 1
 name: soul-tree
 scope: soul-tree
 description: >-
-  Single source of truth for the hard-isolated Atma Soul Tree curation, audit,
-  and retraining agent scope across Antigravity and CLI coding harnesses.
+  Single source of truth for the hard-isolated Atma Soul Tree triage, curation,
+  audit, and retraining agent scope across Antigravity and CLI coding harnesses.
+folder_rules: atma/soul_tree/AGENTS.md
 drift_policy: atma/soul_tree/drift_policy.yaml
 plugin_root: .agents/plugins/omni-soul-tree
 
@@ -12,12 +13,14 @@ allowed_globs:
   - "atma/api/utils/classifiers/benchmark*.json"
   - "atma/api/tests/test_soul_tree_*.py"
   - ".agents/skills/atma-soul-tree/**"
+  - ".agents/skills/soul-tree-*/**"
   - ".agents/agents/soul-tree/**"
   - ".agents/plugins/omni-soul-tree/**"
 
 denied_globs:
   - "AGENTS.md"
   - "CLAUDE.md"
+  - "atma/soul_tree/AGENTS.md"
   - "docs/**"
   - "scripts/**"
   - "core/**"
@@ -55,21 +58,31 @@ hygiene_invariants:
     - "holdout"
 
 roles:
+  triager:
+    file: .agents/agents/soul-tree/triager.md
+    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-triager.md
+    can_edit_tree: false
+    can_approve_audit: false
+    can_promote_model: false
+    can_file_cards: true
   curator:
     file: .agents/agents/soul-tree/curator.md
     plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-curator.md
     can_edit_tree: true
     can_approve_audit: false
     can_promote_model: false
+    can_file_cards: true
   auditor:
     file: .agents/agents/soul-tree/auditor.md
     plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md
     can_edit_tree: false
     can_approve_audit: true
     can_promote_model: false
+    can_file_cards: true
   trainer:
     file: .agents/agents/soul-tree/trainer.md
     plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md
     can_edit_tree: false
     can_approve_audit: false
     can_promote_model: true
+    can_file_cards: true

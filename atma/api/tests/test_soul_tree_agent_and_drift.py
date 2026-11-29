@@ -183,18 +183,140 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
     assert not rules_text.lstrip().startswith("---"), "Plugin rules/AGENTS.md must have no YAML frontmatter"
     assert "NO" in rules_text and "300-node" in rules_text
 
-    for agent_name in ("soul-tree-curator.md", "soul-tree-auditor.md", "soul-tree-trainer.md"):
+    for agent_name in (
+        "soul-tree-triager.md",
+        "soul-tree-curator.md",
+        "soul-tree-auditor.md",
+        "soul-tree-trainer.md",
+    ):
         assert (PLUGIN_DIR / "agents" / agent_name).is_file()
-    for skill_name in ("soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
+    for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
         assert (PLUGIN_DIR / "skills" / skill_name / "SKILL.md").is_file()
-    for mirror_file in ("manifest.yaml", "curator.md", "auditor.md", "trainer.md"):
+    for mirror_file in ("manifest.yaml", "triager.md", "curator.md", "auditor.md", "trainer.md"):
         assert (MIRROR_DIR / mirror_file).is_file()
 
     manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
     assert manifest["scope"] == "soul-tree"
     assert manifest["hygiene_invariants"]["global_node_cap"] is None
     assert "atma/soul_tree/**" in manifest["allowed_globs"]
+    assert ".agents/skills/soul-tree-*/**" in manifest["allowed_globs"]
+    assert "atma/soul_tree/AGENTS.md" in manifest["denied_globs"]
     assert manifest["drift_policy"] == "atma/soul_tree/drift_policy.yaml"
+    assert set(manifest["roles"]) >= {"triager", "curator", "auditor", "trainer"}
+    triager_role = manifest["roles"]["triager"]
+    assert triager_role["file"] == ".agents/agents/soul-tree/triager.md"
+    assert triager_role["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-triager.md"
+    assert triager_role["can_edit_tree"] is False
+    assert triager_role["can_approve_audit"] is False
+    assert triager_role["can_promote_model"] is False
+    assert triager_role["can_file_cards"] is True
+
+
+def test_folder_agents_cross_harness_skill_parity_and_triager_contract(monkeypatch):
+    folder_agents = REPO_ROOT / "atma" / "soul_tree" / "AGENTS.md"
+    assert folder_agents.is_file(), "Folder-local atma/soul_tree/AGENTS.md must exist"
+    folder_text = folder_agents.read_text(encoding="utf-8")
+
+    # Skill Routing Table & core contract invariants
+    for skill in (
+        "soul-tree-probe",
+        "soul-tree-curate",
+        "soul-tree-audit",
+        "soul-tree-retrain",
+        "atma-soul-tree",
+        "omni-board",
+    ):
+        assert skill in folder_text, f"atma/soul_tree/AGENTS.md must route {skill}"
+    for role in ("triager", "curator", "auditor", "trainer"):
+        assert role in folder_text, f"atma/soul_tree/AGENTS.md must document role {role}"
+    assert "300-node" in folder_text and "global_node_cap: null" in folder_text
+    assert "atma/bin/atma soul-tree board" in folder_text
+    assert "atma/bin/atma soul-tree probe" in folder_text
+    assert "atma/api/utils/classifiers/*.py" in folder_text
+
+    # Root AGENTS.md and CLAUDE.md pointers
+    root_agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "atma/soul_tree/AGENTS.md" in root_agents
+    for skill in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
+        assert skill in root_agents
+
+    claude_md = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "@AGENTS.md" in claude_md
+    assert "atma/soul_tree/AGENTS.md" in claude_md
+    for skill in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
+        assert skill in claude_md
+
+    # Byte-for-byte parity between cross-harness .agents/skills, .claude/skills, and plugin skills
+    cross_skills_dir = REPO_ROOT / ".agents" / "skills"
+    claude_skills_dir = REPO_ROOT / ".claude" / "skills"
+    for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
+        cross_path = cross_skills_dir / skill_name / "SKILL.md"
+        plugin_path = PLUGIN_DIR / "skills" / skill_name / "SKILL.md"
+        claude_path = claude_skills_dir / skill_name / "SKILL.md"
+        assert cross_path.is_file(), f"Missing cross-harness skill {cross_path}"
+        assert plugin_path.is_file(), f"Missing plugin skill {plugin_path}"
+        assert claude_path.is_file(), f"Missing .claude/skills exposure for {skill_name}"
+        cross_content = cross_path.read_text(encoding="utf-8")
+        assert cross_content == plugin_path.read_text(encoding="utf-8"), (
+            f"Skill drift detected between {cross_path} and {plugin_path}"
+        )
+        assert cross_content == claude_path.read_text(encoding="utf-8")
+        assert f"name: {skill_name}" in cross_content
+
+    # Triager role contract checks
+    plugin_triager = (PLUGIN_DIR / "agents" / "soul-tree-triager.md").read_text(encoding="utf-8")
+    mirror_triager = (MIRROR_DIR / "triager.md").read_text(encoding="utf-8")
+    assert plugin_triager.lstrip().startswith("---")
+    assert "name: soul-tree-triager" in plugin_triager
+    assert "atma/bin/atma soul-tree probe" in plugin_triager
+    assert "atma/bin/atma soul-tree board" in plugin_triager
+    assert "atma/bin/atma soul-tree probe" in mirror_triager
+    assert "atma/bin/atma soul-tree board" in mirror_triager
+
+    # Governance hardening: guard_scope.py blocks edits to atma/soul_tree/AGENTS.md under OMNI_SCOPE=soul-tree
+    guard = _load_module("guard_scope_agents_check", PLUGIN_DIR / "hooks" / "guard_scope.py")
+    monkeypatch.setenv("OMNI_SCOPE", "soul-tree")
+    for tool in ("edit_file", "write_file"):
+        res = guard.evaluate_pre_tool_use(
+            {
+                "cwd": str(REPO_ROOT),
+                "workspacePaths": [str(REPO_ROOT)],
+                "toolCall": {"name": tool, "args": {"Path": str(folder_agents)}},
+            }
+        )
+        assert res["decision"] == "deny", f"Expected guard_scope.py to deny {tool} on atma/soul_tree/AGENTS.md"
+    for cmd in (
+        "echo weaken > atma/soul_tree/AGENTS.md",
+        'printf "x" | tee "atma/soul_tree/AGENTS.md"',
+        "rm atma/soul_tree/AGENTS.md",
+    ):
+        res = guard.evaluate_pre_tool_use(
+            {
+                "cwd": str(REPO_ROOT),
+                "workspacePaths": [str(REPO_ROOT)],
+                "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+            }
+        )
+        assert res["decision"] == "deny", f"Expected guard_scope.py to deny shell command: {cmd}"
+
+    # Subprocess check under OMNI_SCOPE=soul-tree
+    env = os.environ.copy()
+    env["OMNI_SCOPE"] = "soul-tree"
+    proc = subprocess.run(
+        [sys.executable, str(PLUGIN_DIR / "hooks" / "guard_scope.py")],
+        input=json.dumps(
+            {
+                "cwd": str(REPO_ROOT),
+                "workspacePaths": [str(REPO_ROOT)],
+                "toolCall": {"name": "edit_file", "args": {"Path": str(folder_agents)}},
+            }
+        ),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(proc.stdout)["decision"] == "deny"
 
 
 # ---------------------------------------------------------------------------
@@ -248,10 +370,18 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path, m
     assert call_guard("write_file", {"Path": str(repo / "atma/soul_tree/snapshots/v2.json")})["decision"] == "allow"
     assert call_guard("edit_file", {"Path": str(repo / "atma/api/utils/classifiers/benchmark_real.json")})["decision"] == "allow"
     assert call_guard("write_file", {"Path": str(repo / "atma/api/tests/test_soul_tree_extra.py")})["decision"] == "allow"
+    assert call_guard("edit_file", {"Path": str(repo / ".agents/skills/soul-tree-probe/SKILL.md")})["decision"] == "allow"
     assert call_guard("edit_file", {"Path": str(repo / ".agents/plugins/omni-soul-tree/rules/AGENTS.md")})["decision"] == "allow"
 
-    # Denied writes outside allowlist
-    for bad_rel in ("AGENTS.md", "CLAUDE.md", "docs/PLAN.md", "core/omni_core/dispatch.py", "atma/api/utils/classifiers/training.py"):
+    # Denied writes outside allowlist (including immutable folder-local atma/soul_tree/AGENTS.md)
+    for bad_rel in (
+        "AGENTS.md",
+        "CLAUDE.md",
+        "atma/soul_tree/AGENTS.md",
+        "docs/PLAN.md",
+        "core/omni_core/dispatch.py",
+        "atma/api/utils/classifiers/training.py",
+    ):
         res = call_guard("edit_file", {"Path": str(repo / bad_rel)})
         assert res["decision"] == "deny", f"Expected deny for {bad_rel}"
 
@@ -943,7 +1073,15 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     proc_ok = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
     assert proc_ok.returncode == 0, proc_ok.stderr
 
-    # 4. Stage an invalid Soul Tree YAML -> pre-commit fails on validate/audit
+    # 4. Stage immutable folder-local atma/soul_tree/AGENTS.md -> rejected by scope fence
+    (repo / "atma" / "soul_tree" / "AGENTS.md").write_text("# weakened rules\n", encoding="utf-8")
+    subprocess.run(["git", "add", "atma/soul_tree/AGENTS.md"], cwd=repo, check=True)
+    proc_agents = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
+    assert proc_agents.returncode == 1
+    assert "atma/soul_tree/AGENTS.md" in proc_agents.stderr
+    subprocess.run(["git", "reset", "HEAD", "atma/soul_tree/AGENTS.md"], cwd=repo, check=True, capture_output=True)
+
+    # 5. Stage an invalid Soul Tree YAML -> pre-commit fails on validate/audit
     (repo / "atma" / "soul_tree" / "omni_soul_tree.yaml").write_text("version: 99\nname: bad\nroots: []\nnodes: []\n", encoding="utf-8")
     subprocess.run(["git", "add", "atma/soul_tree/omni_soul_tree.yaml"], cwd=repo, check=True)
     proc_invalid = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
