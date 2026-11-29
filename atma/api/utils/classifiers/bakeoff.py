@@ -29,12 +29,13 @@ import numpy as np
 
 from .base import SoulTreeClassifier, SoulTreeView, get_classifier
 from .eval import (
-    DEFAULT_BENCHMARK_PATH,
-    REAL_BENCHMARK_PATH,
+    NDCG_K,
+    GradedTally,
     expected_calibration_error,
     expected_set,
-    load_benchmark,
+    load_benchmarks,
     predicted_set,
+    resolve_benchmark_path,
 )
 
 
@@ -104,6 +105,7 @@ def evaluate_contender(
     calibration_points: list[tuple[float, bool]] = []
     latencies_ms: list[float] = []
     per_case: list[dict[str, Any]] = []
+    graded = GradedTally()
 
     for idx, case in enumerate(cases, 1):
         case_id = str(case.get("id") or f"case-{idx:03d}")
@@ -199,6 +201,7 @@ def evaluate_contender(
                 "strict_exact": full_set_exact,
                 "auto_tagged": is_auto_tagged,
                 "latency_ms": round(elapsed_ms, 3),
+                **graded.add(case, result, tree),
             }
         )
 
@@ -248,6 +251,7 @@ def evaluate_contender(
         "p50_ms": _percentile_ms(latencies_ms, 50),
         "p95_ms": _percentile_ms(latencies_ms, 95),
         "mean_ms": round(sum(latencies_ms) / len(latencies_ms), 3) if latencies_ms else 0.0,
+        **graded.summary(),
         "cases": per_case,
     }
 
@@ -267,14 +271,9 @@ def run_bakeoff(
         raw_cases = list(cases)
         source_name = "in-memory"
     else:
-        if benchmark_path == "real":
-            target = REAL_BENCHMARK_PATH
-        elif benchmark_path is None or benchmark_path == "default":
-            target = DEFAULT_BENCHMARK_PATH
-        else:
-            target = Path(benchmark_path)
-        raw_cases = load_benchmark(target)
-        source_name = str(target)
+        names = [p.strip() for p in str(benchmark_path or "default").split(",") if p.strip()]
+        raw_cases = load_benchmarks(names)
+        source_name = ",".join(str(resolve_benchmark_path(n)) for n in names)
 
     filtered = filter_cases_by_split(raw_cases, split=split)
     results = [
@@ -312,18 +311,25 @@ def render_markdown_table(report: Mapping[str, Any]) -> str:
     header_lines = [
         f"### Atma Classifier Bake-Off (`{report.get('tree_name', '')}`, split=`{split_str}`, n={report.get('total_cases', 0)}, gate={gate:.2f})",
         "",
-        "| Contender | Strict Exact | Set P / R / F1 | 2-Tag Recall | Auto-Tag Prec | Coverage | Wrong@Gate | ECE | p50 / p95 ms |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        f"| Contender | Graded | Strict Exact | Set P / R / F1 | R@1 / R@3 | MRR | nDCG@{NDCG_K} | 2-Tag Recall "
+        "| Abstain Acc | Auto-Tag Prec | Coverage | Wrong@Gate | ECE | p50 / p95 ms |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     rows: list[str] = []
     for item in report.get("results") or ():
         prf = f"{_fmt_pct(item.get('set_precision'))} / {_fmt_pct(item.get('set_recall'))} / {_fmt_pct(item.get('set_f1'))}"
         lat = f"{_fmt_float(item.get('p50_ms'), 1)} / {_fmt_float(item.get('p95_ms'), 1)}"
+        recall = f"{_fmt_pct(item.get('recall_at_1'))} / {_fmt_pct(item.get('recall_at_3'))}"
         rows.append(
             f"| {item['label']} "
+            f"| {_fmt_float(item.get('graded_score'), 3)} "
             f"| {_fmt_pct(item.get('strict_exact_match'))} "
             f"| {prf} "
+            f"| {recall} "
+            f"| {_fmt_float(item.get('mrr'), 3)} "
+            f"| {_fmt_float(item.get(f'ndcg_at_{NDCG_K}'), 3)} "
             f"| {_fmt_pct(item.get('two_tag_recall'))} "
+            f"| {_fmt_pct(item.get('abstain_accuracy'))} "
             f"| {_fmt_pct(item.get('auto_tag_precision'))} "
             f"| {_fmt_pct(item.get('coverage_at_gate'))} "
             f"| {_fmt_pct(item.get('wrong_answer_rate_at_gate'))} "
@@ -416,7 +422,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--benchmark",
         default="default",
-        help="Benchmark path, 'default' (benchmark.json), or 'real' (benchmark_real.json).",
+        help="Benchmark path or alias: 'default' (benchmark.json), 'real' (benchmark_real.json), "
+        "'curated' (benchmark_curated.json); comma-separate several to run them together.",
     )
     parser.add_argument(
         "--split",

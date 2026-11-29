@@ -9,25 +9,64 @@ A case expects either an abstention or one or more tag paths:
 ``expected_paths`` lists every tag the task should carry (for example a skill tag and a venture
 tag); the primary prediction is exact when it is any of them, and the full predicted set (the
 primary plus any ``secondary`` results a classifier returns) is graded with set precision/recall.
+
+Besides right/wrong, every case gets a graded closeness score (how near the answer is in the
+tree) and, when the classifier exposes a candidate ranking in its trace, Recall@k, reciprocal
+rank and nDCG. See ``path_closeness`` and ``ranking_metrics``.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from .base import SoulTreeClassifier, SoulTreeView
 
 DEFAULT_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark.json")
 REAL_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark_real.json")
+CURATED_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark_curated.json")
+BENCHMARK_ALIASES = {
+    "default": DEFAULT_BENCHMARK_PATH,
+    "real": REAL_BENCHMARK_PATH,
+    "curated": CURATED_BENCHMARK_PATH,
+}
 ECE_BINS = 10
 UNCLASSIFIED = "unclassified"
 
+# Graded closeness, per answered tag against the gold tag it is nearest to. The ordering matters
+# more than the values: exact (1.0) > ancestor of gold > deeper LCA > same root, other branch
+# (ROOT_CREDIT) > abstained when it should have answered (ABSTAIN_CREDIT) > wrong root (0.0) >
+# answered when it should have abstained (FALSE_ANSWER_PENALTY).
+ROOT_CREDIT = 0.25
+DEPTH_CREDIT = 0.5
+ANCESTOR_BONUS = 0.15
+ABSTAIN_CREDIT = 0.15
+FALSE_ANSWER_PENALTY = -0.5
+RANK_CUTOFFS = (1, 3, 5)
+NDCG_K = 5
+RANKING_DEPTH = 10
+# Trace scopes whose ``scores`` rank candidate nodes across the whole tree (flat, coarse-to-fine
+# and dual-system backends). Without one, the ranking is read off a hierarchical walk instead.
+GLOBAL_RANKING_SCOPES = frozenset(
+    {"dual_decision", "dual_system2", "dual_blend", "flat_multilabel", "coarse_to_fine_rerank"}
+)
+
+PathKey = tuple[str, tuple[str, ...]]
+
+
+def resolve_benchmark_path(path: str | Path | None = None) -> Path:
+    """A benchmark file path, or one of the bundled aliases ``default``, ``real``, ``curated``."""
+    if path is None:
+        return DEFAULT_BENCHMARK_PATH
+    alias = BENCHMARK_ALIASES.get(str(path).strip().lower())
+    return alias if alias is not None else Path(path)
+
 
 def load_benchmark(path: str | Path | None = None) -> list[dict[str, Any]]:
-    """Load evaluation cases from a JSON benchmark file."""
-    target = Path(path) if path is not None else DEFAULT_BENCHMARK_PATH
+    """Load evaluation cases from a JSON benchmark file (or a bundled alias)."""
+    target = resolve_benchmark_path(path)
     data = json.loads(target.read_text(encoding="utf-8"))
     if isinstance(data, dict) and isinstance(data.get("cases"), list):
         return list(data["cases"])
@@ -79,6 +118,219 @@ def expected_calibration_error(points: Sequence[tuple[float, bool]], bins: int =
     return round(ece, 4)
 
 
+def load_benchmarks(paths: str | Path | Sequence[str | Path] | None = None) -> list[dict[str, Any]]:
+    """Load and concatenate several benchmarks; ``"curated,real"`` is accepted as one string."""
+    if paths is None:
+        return load_benchmark(None)
+    if isinstance(paths, (str, Path)):
+        items: list[str | Path] = [p.strip() for p in str(paths).split(",") if p.strip()]
+    else:
+        items = list(paths)
+    cases: list[dict[str, Any]] = []
+    for item in items:
+        cases.extend(load_benchmark(item))
+    return cases
+
+
+def gold_slots(case: Mapping[str, Any]) -> list[set[PathKey]]:
+    """The tags a case expects, each as the set of paths that count for it.
+
+    The primary slot holds ``expected_path`` plus its ``accepted_paths``; every other entry of
+    ``expected_paths`` is its own slot. Empty for an abstention case.
+    """
+    expected = expected_set(dict(case))
+    if not expected:
+        return []
+    category = case.get("expected_category") or sorted(expected)[0][0]
+    primary_path = list(case.get("expected_path") or [])
+    primary = _key(category, primary_path) if primary_path else sorted(expected)[0]
+    slot = {primary}
+    for alt in case.get("accepted_paths") or ():
+        if alt:
+            slot.add(_key(category, alt))
+    slots = [slot]
+    for key in sorted(expected - {primary}):
+        slots.append({key})
+    return slots
+
+
+def node_closeness(pred: PathKey, gold: PathKey) -> float:
+    """How near one predicted path is to one gold path, in [0, 1].
+
+    1.0 when equal, 0.0 across roots. Within a root, ``ROOT_CREDIT`` plus ``DEPTH_CREDIT`` times the
+    shared-prefix depth over the deeper of the two paths, plus ``ANCESTOR_BONUS`` when the
+    prediction is an ancestor of the gold path (right branch, just not specific enough).
+    """
+    if pred == gold:
+        return 1.0
+    (p_cat, p_path), (g_cat, g_path) = pred, gold
+    if p_cat != g_cat:
+        return 0.0
+    lca = 0
+    for a, b in zip(p_path, g_path):
+        if a != b:
+            break
+        lca += 1
+    deepest = max(len(p_path), len(g_path), 1)
+    score = ROOT_CREDIT + DEPTH_CREDIT * lca / deepest
+    if p_path and lca == len(p_path) < len(g_path):
+        score += ANCESTOR_BONUS
+    return round(min(score, 0.95), 4)
+
+
+def _slot_closeness(pred: PathKey, slot: set[PathKey]) -> float:
+    return max((node_closeness(pred, gold) for gold in slot), default=0.0)
+
+
+def path_closeness(predicted: set[PathKey], slots: Sequence[set[PathKey]], *, expect_abstain: bool) -> float:
+    """Graded score of one case's predicted tag set.
+
+    Abstention cases score 1.0 when abstained and ``FALSE_ANSWER_PENALTY`` when answered.
+    Otherwise an abstention scores ``ABSTAIN_CREDIT`` and an answer scores the harmonic mean of
+    gold coverage (each gold slot's nearest prediction) and prediction precision (each
+    prediction's nearest gold slot), so extra wrong tags cost as much as missing ones.
+    """
+    if expect_abstain:
+        return 1.0 if not predicted else FALSE_ANSWER_PENALTY
+    if not predicted:
+        return ABSTAIN_CREDIT
+    if not slots:
+        return 1.0
+    coverage = sum(max(_slot_closeness(p, slot) for p in predicted) for slot in slots) / len(slots)
+    precision = sum(max(_slot_closeness(p, slot) for slot in slots) for p in predicted) / len(predicted)
+    if coverage + precision == 0:
+        return 0.0
+    return round(2 * coverage * precision / (coverage + precision), 4)
+
+
+def ranked_candidates(
+    result: Any,
+    tree: SoulTreeView,
+    *,
+    depth: int = RANKING_DEPTH,
+) -> tuple[list[PathKey], str]:
+    """The classifier's ranked candidate paths, best first, and where the ranking came from.
+
+    The returned tags come first (primary, then ``secondary``). The rest is read from the trace:
+    the last step with a tree-wide ranking scope (``"global"``) when there is one, else every
+    step's node scores from the deepest level up (``"tree_walk"``: the chosen leaf's siblings
+    before its parent's siblings). ``"returned"`` means the trace carried no node scores.
+    """
+    ranked: list[PathKey] = []
+    seen: set[PathKey] = set()
+
+    def push(key: PathKey) -> None:
+        if key[1] and key not in seen:
+            seen.add(key)
+            ranked.append(key)
+
+    if result.method != "needs_context" and result.path:
+        push(_key(result.category, result.path))
+        for extra in getattr(result, "secondary", None) or ():
+            if getattr(extra, "path", None):
+                push(_key(extra.category, extra.path))
+
+    def node_keys(scores: Mapping[str, float]) -> list[PathKey]:
+        keys = []
+        for node_id, _score in sorted(scores.items(), key=lambda kv: (-float(kv[1]), kv[0])):
+            node = tree.get_node(str(node_id))
+            if node is not None:
+                keys.append(_key(node.category, node.path))
+        return keys
+
+    trace = list(getattr(result, "trace", None) or ())
+    global_steps = [s for s in trace if s.scope in GLOBAL_RANKING_SCOPES and s.scores]
+    source = "returned"
+    if global_steps:
+        for key in node_keys(global_steps[-1].scores):
+            push(key)
+        source = "global"
+    else:
+        for step in sorted(trace, key=lambda s: -int(s.level)):
+            keys = node_keys(step.scores or {})
+            if keys:
+                source = "tree_walk"
+            for key in keys:
+                push(key)
+    return ranked[:depth], source
+
+
+def ranking_metrics(
+    ranked: Sequence[PathKey],
+    slots: Sequence[set[PathKey]],
+    *,
+    cutoffs: Sequence[int] = RANK_CUTOFFS,
+    ndcg_k: int = NDCG_K,
+) -> dict[str, Any]:
+    """Recall@k, reciprocal rank and nDCG@k of a ranking against the gold slots.
+
+    A ranked path is relevant when it matches a slot not yet matched higher up, so each gold tag
+    counts once and an accepted alternate stands in for its slot.
+    """
+    if not slots:
+        return {}
+    hit_rank: dict[int, int] = {}
+    for rank, key in enumerate(ranked, 1):
+        for idx, slot in enumerate(slots):
+            if idx not in hit_rank and key in slot:
+                hit_rank[idx] = rank
+                break
+    out: dict[str, Any] = {}
+    for k in cutoffs:
+        out[f"recall_at_{k}"] = round(sum(1 for r in hit_rank.values() if r <= k) / len(slots), 4)
+    first = min(hit_rank.values(), default=None)
+    out["reciprocal_rank"] = round(1.0 / first, 4) if first else 0.0
+    out["rank_of_gold"] = first
+    dcg = sum(1.0 / math.log2(r + 1) for r in hit_rank.values() if r <= ndcg_k)
+    idcg = sum(1.0 / math.log2(i + 1) for i in range(1, min(len(slots), ndcg_k) + 1))
+    out[f"ndcg_at_{ndcg_k}"] = round(dcg / idcg, 4) if idcg else 0.0
+    return out
+
+
+class GradedTally:
+    """Accumulates graded closeness and ranking metrics over the cases of one run."""
+
+    def __init__(self) -> None:
+        self.scores: list[float] = []
+        self.ranking_rows: list[dict[str, Any]] = []
+        self.sources: dict[str, int] = {}
+
+    def add(self, case: Mapping[str, Any], result: Any, tree: SoulTreeView) -> dict[str, Any]:
+        """Grade one case; returns the per-case fields to merge into its diagnostics."""
+        expect_abstain = bool(case.get("expect_abstain", False))
+        slots = gold_slots(case)
+        closeness = path_closeness(predicted_set(result), slots, expect_abstain=expect_abstain)
+        self.scores.append(closeness)
+        row: dict[str, Any] = {"closeness": closeness}
+        if not expect_abstain and slots:
+            ranked, source = ranked_candidates(result, tree)
+            metrics = ranking_metrics(ranked, slots)
+            self.ranking_rows.append(metrics)
+            self.sources[source] = self.sources.get(source, 0) + 1
+            row.update(
+                rank_of_gold=metrics.get("rank_of_gold"),
+                ranking_source=source,
+                top_k=[{"category": c, "path": list(p)} for c, p in ranked[: max(RANK_CUTOFFS)]],
+            )
+        return row
+
+    def summary(self) -> dict[str, Any]:
+        """Run-level means: ``graded_score``, ``recall_at_k``, ``mrr``, ``ndcg_at_k``."""
+        out: dict[str, Any] = {
+            "graded_score": round(sum(self.scores) / len(self.scores), 4) if self.scores else None,
+            "ranked_cases": len(self.ranking_rows),
+            "ranking_sources": dict(sorted(self.sources.items())),
+        }
+        rows = self.ranking_rows
+        for k in RANK_CUTOFFS:
+            name = f"recall_at_{k}"
+            out[name] = round(sum(r[name] for r in rows) / len(rows), 4) if rows else None
+        out["mrr"] = round(sum(r["reciprocal_rank"] for r in rows) / len(rows), 4) if rows else None
+        name = f"ndcg_at_{NDCG_K}"
+        out[name] = round(sum(r[name] for r in rows) / len(rows), 4) if rows else None
+        return out
+
+
 def evaluate(
     classifier: SoulTreeClassifier,
     tree: SoulTreeView | None = None,
@@ -89,7 +341,8 @@ def evaluate(
     Reports root accuracy, exact path accuracy, abstention accuracy, the wrong-answer rate
     (answered but wrong, which is worse than abstaining), set precision/recall/F1 over all tag
     paths, a per-root confusion table, expected calibration error, average candidates evaluated,
-    context reduction, and per-case diagnostics.
+    context reduction, the graded closeness score with Recall@k / MRR / nDCG over the candidate
+    ranking (see ``GradedTally``), and per-case diagnostics.
     """
     tree = tree or SoulTreeView.load_default()
     dataset = list(cases) if cases is not None else load_benchmark()
@@ -107,6 +360,7 @@ def evaluate(
     confusion: dict[str, dict[str, int]] = {}
     calibration: list[tuple[float, bool]] = []
     diagnostics: list[dict[str, Any]] = []
+    graded = GradedTally()
 
     for idx, case in enumerate(dataset, 1):
         case_id = str(case.get("id") or f"case-{idx:02d}")
@@ -208,6 +462,7 @@ def evaluate(
                 "strict_exact_ok": strict_exact_ok,
                 "abstain_ok": abstain_ok,
                 "passed": passed,
+                **graded.add(case, result, tree),
             }
         )
 
@@ -242,6 +497,7 @@ def evaluate(
         "avg_candidates_evaluated": round(avg_candidates, 2),
         "total_tree_nodes": total_nodes,
         "context_reduction_ratio": round(context_reduction, 4),
+        **graded.summary(),
         "cases": diagnostics,
     }
 
@@ -290,3 +546,69 @@ def seed_cases_from_tasks(tasks: Sequence[dict[str, Any]]) -> list[dict[str, Any
             case["current_method"] = cls.get("method")
         cases.append(case)
     return cases
+
+
+def _norm_text(text: Any) -> str:
+    return " ".join(str(text or "").casefold().split())
+
+
+def _case_text_key(case: Mapping[str, Any]) -> tuple[str, str]:
+    return (_norm_text(case.get("title")), _norm_text(case.get("description")))
+
+
+def seed_curated_from_live(
+    feedback_rows: Sequence[dict[str, Any]] = (),
+    tasks: Sequence[dict[str, Any]] = (),
+    *,
+    existing: Sequence[Mapping[str, Any]] = (),
+    split: str = "holdout",
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """New gold cases from live usage, to append to the curated benchmark's holdout split.
+
+    Sources: owner feedback rows (``atma task feedback --json``, the latest row per task wins)
+    and manually tagged tasks (``atma task list --json`` through ``seed_cases_from_tasks``).
+    Feedback wins when both cover a task. Cases that only correct the root, still need a label,
+    or repeat the text of a case in ``existing`` (pass every benchmark you evaluate on) are
+    dropped. Returns the new cases and per-reason counts.
+
+    The distillation pipeline also trains on owner feedback, so pass the benchmark these cases
+    land in to ``atma-distill --exclude`` to keep the holdout unseen.
+    """
+    from .distill import cases_from_feedback
+
+    seen = {_case_text_key(c) for c in existing}
+    stats = {"feedback": 0, "tasks": 0, "added": 0, "duplicate": 0, "unlabeled": 0}
+    added: list[dict[str, Any]] = []
+    sources = (
+        ("live-feedback", cases_from_feedback(list(feedback_rows)) if feedback_rows else []),
+        ("live-manual-tag", seed_cases_from_tasks(list(tasks)) if tasks else []),
+    )
+    for source, cases in sources:
+        for case in cases:
+            stats["feedback" if source == "live-feedback" else "tasks"] += 1
+            if case.get("needs_label") or not case.get("expected_paths"):
+                stats["unlabeled"] += 1
+                continue
+            key = _case_text_key(case)
+            if key in seen:
+                stats["duplicate"] += 1
+                continue
+            seen.add(key)
+            case_id = str(case.get("id") or f"live-{len(added) + 1}")
+            new_case = {
+                "id": case_id if case_id.startswith("live-") else f"live-{case_id}",
+                "title": case["title"],
+                "description": case.get("description") or "",
+                "expected_category": case["expected_category"],
+                "expected_path": list(case["expected_path"]),
+                "expect_abstain": False,
+                "split": split,
+                "source": source,
+            }
+            if len(case["expected_paths"]) > 1:
+                new_case["expected_paths"] = [
+                    {"category": p["category"], "path": list(p["path"])} for p in case["expected_paths"]
+                ]
+            added.append(new_case)
+            stats["added"] += 1
+    return added, stats
