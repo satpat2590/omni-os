@@ -53,6 +53,7 @@ from .probe import (
     FAILURE_MODE_TO_OWNER_ROLE,
     GENERIC_ACTION_TOKENS,
     probe_task,
+    probe_suite,
     render_probe_report,
 )
 from .schema import (
@@ -130,6 +131,7 @@ __all__ = [
     "move_node",
     "node_positive_doc",
     "probe_task",
+    "probe_suite",
     "remove_node",
     "rename_node",
     "render_audit_report",

@@ -41,6 +41,7 @@ from atma.soul_tree import (
     load_tree,
     move_node,
     probe_task,
+    probe_suite,
     remove_node,
     rename_node,
     render_audit_report,
@@ -373,6 +374,27 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
         )
     return 0
 
+
+def _cmd_tree_probe_suite(args: argparse.Namespace) -> int:
+    rollup = probe_suite(
+        args.benchmark,
+        backends=args.backends,
+        tree_ref=args.file,
+        nlp_dir=args.nlp_dir,
+        create_card=bool(args.create_card),
+        ready=bool(args.ready),
+        board_domain=args.board_domain,
+        split=args.split,
+        limit=args.limit,
+    )
+    if args.json:
+        _emit_json(rollup)
+    else:
+        print(f"passed {rollup['passed']}/{rollup['total']}, triaged {rollup['triaged']}")
+        for case in rollup["cases"]:
+            if case["verdict"] != "correct":
+                print(f"  [{case['verdict']}] {case['id']}: {case['title']}")
+    return 0
 
 def _cmd_tree_probe(args: argparse.Namespace) -> int:
     report = probe_task(
@@ -1232,6 +1254,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_probe)
+
+
+    p = tree_sub.add_parser(
+        "probe-suite",
+        help="Run a curated benchmark through Odin backends and triage every failing case onto the Soul Tree board.",
+    )
+    p.add_argument("benchmark", help="Path to a benchmark JSON (list or {'cases': [...]}).")
+    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,local,coarse_to_fine,dual_system,semantic).")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
+    p.add_argument("--create-card", action="store_true", help="File a deduplicated Soul Tree board card for every failing case.")
+    p.add_argument("--ready", action="store_true", help="Start created cards in 'ready' status.")
+    p.add_argument("--board-domain", default=SOUL_TREE_BOARD_DOMAIN, help="Target board domain for --create-card.")
+    p.add_argument("--split", default=None, help="Only run cases with this split (dev_cal|holdout).")
+    p.add_argument("--limit", type=int, default=None, help="Only run the first N cases.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_probe_suite)
 
     board_p = tree_sub.add_parser(
         "board",

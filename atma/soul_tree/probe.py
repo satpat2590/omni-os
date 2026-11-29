@@ -1314,3 +1314,89 @@ def render_probe_report(report: Mapping[str, Any]) -> str:
             lines.append(f"Board Action Skipped: {ba.get('reason', '-')}")
 
     return "\n".join(lines)
+
+
+def probe_suite(
+    benchmark,
+    *,
+    backends=None,
+    tree_ref=None,
+    nlp_dir=None,
+    create_card=False,
+    ready=False,
+    board_domain=SOUL_TREE_BOARD_DOMAIN,
+    board_bin=None,
+    board_runner=None,
+    split=None,
+    limit=None,
+) -> dict[str, Any]:
+    """Run a curated benchmark of tasks through the Odin backends and triage every failure.
+
+    ``benchmark`` is a path to a JSON file (a list of cases or ``{"cases": [...]}``) or an
+    in-memory sequence of case mappings. Each case uses the classifier-benchmark shape:
+    ``title``, ``description``, ``expected_category``, ``expected_path``, optional
+    ``expect_abstain``, and optional ``split``.
+
+    Every case is probed with :func:`probe_task`; a case whose diagnosis verdict is not
+    ``correct`` is counted as triaged. With ``create_card=True``, each triaged case files a
+    deduplicated Soul Tree board card (injectable ``board_runner`` for tests). Returns a rollup
+    with per-case verdicts plus aggregate ``passed`` / ``triaged`` counts.
+    """
+    if isinstance(benchmark, (str, Path)):
+        data = json.loads(Path(benchmark).read_text(encoding="utf-8"))
+        cases = data["cases"] if isinstance(data, dict) and "cases" in data else data
+    else:
+        cases = list(benchmark)
+    if split is not None:
+        cases = [c for c in cases if c.get("split") == split]
+    if limit is not None:
+        cases = cases[: int(limit)]
+
+    results: list[dict[str, Any]] = []
+    for case in cases:
+        title = str(case.get("title") or "").strip()
+        if not title:
+            continue
+        description = str(case.get("description") or "")
+        if case.get("expect_abstain"):
+            expected = "abstain"
+        else:
+            category = str(case.get("expected_category") or "")
+            path = [str(p) for p in (case.get("expected_path") or []) if str(p).strip()]
+            expected = "/".join([category, *path]) if category else ("/".join(path) if path else None)
+        report = probe_task(
+            title,
+            description=description,
+            expected=expected,
+            backends=backends,
+            tree_ref=tree_ref,
+            nlp_dir=nlp_dir,
+            create_card=create_card,
+            ready=ready,
+            board_domain=board_domain,
+            board_bin=board_bin,
+            board_runner=board_runner,
+        )
+        verdict = report["diagnosis"].get("verdict")
+        action = report.get("board_action") or {}
+        results.append(
+            {
+                "id": case.get("id"),
+                "title": title,
+                "verdict": verdict,
+                "card_created": bool(action.get("created")),
+                "card_deduplicated": bool(action.get("deduplicated")),
+                "primary_backend": report.get("primary_backend"),
+            }
+        )
+
+    passed = sum(1 for r in results if r["verdict"] == "correct")
+    return {
+        "schema_version": 1,
+        "total": len(results),
+        "passed": passed,
+        "triaged": len(results) - passed,
+        "create_card": bool(create_card),
+        "backends": list(_parse_backends(backends)),
+        "cases": results,
+    }
