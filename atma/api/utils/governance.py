@@ -91,6 +91,61 @@ def decision_tags(decision):
     return tags
 
 
+def suggested_paths(decision):
+    """Every path a pending decision suggested but did not link, primary first."""
+    if not decision:
+        return []
+    return [item for item in (*(decision.get("suggestion") or []), *(decision.get("secondary_suggestions") or []))
+            if isinstance(item, dict) and item.get("category") and item.get("path")]
+
+
+def path_label(category, path):
+    return " → ".join([str(category).title(), *path])
+
+
+def preview(title, description=None, hint=None, *, cursor=None):
+    """What capture would decide for this task, without writing anything.
+
+    ``auto`` says whether saving with automatic tagging would link the first suggestion.
+    Each suggestion carries the existing ``tag_id`` for its path, or None when the tag isn't synced.
+    """
+    gate = router.min_confidence()
+    if not (title or "").strip():
+        return dict(method="empty", auto=False, gate=gate, suggestions=[])
+    category, path, method = lookup(title, description, hint)
+    if path:
+        items, auto, extra = [dict(category=category, path=list(path), confidence=1.0)], True, {}
+    else:
+        result = router.route(title, description, hint)
+        if result is None:
+            return dict(method=method, auto=False, gate=gate, suggestions=[])
+        method, auto = result.method, result.confident
+        items = [dict(item) for item in (*result.paths, *result.suggested_secondary)]
+        extra = {key: value for key, value in (("abstain_reason", result.abstain_reason),
+                                                ("hint_conflict", result.hint_conflict)) if value}
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        for item in items:
+            item["tag_id"] = router.find_tree_tag(cur, item["category"], item["path"])
+            item["label"] = path_label(item["category"], item["path"])
+    return dict(method=method, auto=auto, gate=gate, suggestions=items, **extra)
+
+
+def accept_suggestion(task_id, owner=None, index=0, *, cursor=None):
+    """Link one of a pending task's suggested paths, recorded as the owner's confirmation."""
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute(LOCK)
+        cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+        task = cur.fetchone()
+        if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
+            return None
+        options = suggested_paths(task["classification"])
+        if decision_tags(task["classification"]) or not 0 <= index < len(options):
+            raise ValueError("This task has no suggestion to accept.")
+        item = options[index]
+        tag = router.resolve_tree_tag(cur, item["category"], list(item["path"]))
+        return edit(task_id, {"tag_id": tag}, owner, cursor=cur)
+
+
 def create(task, assigned, creator, *, cursor=None):
     rule = task.routine
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
@@ -133,9 +188,17 @@ def edit(task_id, changes, owner=None, *, cursor=None):
             for tag in decision_tags(decision):
                 cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task_id,tag))
             if decision["method"] == "manual":
-                predicted = decision_tags(previous) if previous and previous.get("method") != "manual" else []
-                kind = ("confirmation" if predicted and set(predicted) == set(decision_tags(decision))
-                        else "correction" if previous and previous.get("method") not in (None, "manual") else "manual")
+                automatic = bool(previous) and previous.get("method") not in (None, "manual")
+                predicted = decision_tags(previous) if automatic else []
+                # A pending task links no tags, but its suggestion is still a prediction: choosing
+                # one of the suggested paths confirms it rather than correcting it.
+                suggested = [] if predicted or not automatic else [
+                    tag for tag in (router.find_tree_tag(cur, item["category"], item["path"])
+                                    for item in suggested_paths(previous)) if tag]
+                chosen = set(decision_tags(decision))
+                kind = ("confirmation" if (predicted and set(predicted) == chosen)
+                        or (suggested and chosen and chosen <= set(suggested))
+                        else "correction" if automatic else "manual")
                 router.record_feedback(cur, task_id, previous, kind=kind, corrected_tag_ids=decision_tags(decision))
         elif "category" in values:
             if values["category"] != task["category"] and task["classification"]:
