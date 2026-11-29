@@ -192,6 +192,8 @@ class HierarchicalClassifier:
         fallback_scorer: LevelScorer | None = None,
         multi_root: bool = False,
         multi_min_score: float = 0.45,
+        secondary_min_ratio: float = 0.85,
+        max_secondary: int = 1,
         **scorer_kwargs: Any,
     ) -> None:
         self.scorer: LevelScorer = _resolve_scorer(scorer, scorer_kwargs)
@@ -208,6 +210,8 @@ class HierarchicalClassifier:
         # carries both tags (for example a skill and a venture) instead of abstaining on the tie.
         self.multi_root = bool(multi_root)
         self.multi_min_score = float(multi_min_score)
+        self.secondary_min_ratio = float(secondary_min_ratio)
+        self.max_secondary = max(0, int(max_secondary))
 
     def _score(
         self,
@@ -255,6 +259,7 @@ class HierarchicalClassifier:
         *,
         allow_split: bool,
         used_backend: str,
+        parent_score: float | None = None,
     ) -> tuple[list[_BranchCandidate], list[DrillStep], int, str | None, str]:
         """Recursively walk inside a root branch, tracking all step probabilities and optional same-root splits."""
         steps: list[DrillStep] = []
@@ -338,12 +343,18 @@ class HierarchicalClassifier:
                 )
                 stop_reason = "abstain_at_level"
                 if current_node is not None:
+                    parent_evidence = (
+                        parent_score
+                        if parent_score is not None
+                        else (step_probs[-1] if step_probs else abstain_score)
+                    )
+                    effective_stop = max(0.0, min(1.0, min(abstain_score, parent_evidence)))
                     return (
                         [
                             _BranchCandidate(
                                 root=root,
                                 node=current_node,
-                                step_probs=(*step_probs, abstain_score),
+                                step_probs=(*step_probs, effective_stop),
                                 backend=used_backend,
                             )
                         ],
@@ -370,7 +381,18 @@ class HierarchicalClassifier:
                 )
                 stop_reason = reason
                 if current_node is not None:
-                    stop_prob = abstain_score if "abstain" in scores else max(0.0, min(1.0, 1.0 - best_score))
+                    parent_evidence = (
+                        parent_score
+                        if parent_score is not None
+                        else (step_probs[-1] if step_probs else 1.0)
+                    )
+                    if "abstain" in scores:
+                        stop_prob = max(0.0, min(1.0, min(abstain_score, parent_evidence)))
+                    else:
+                        # Absence of matching children must never inflate a weak parent match
+                        # past the auto-tag gate: scale stop evidence by parent support.
+                        raw_stop = max(0.0, min(1.0, 1.0 - best_score))
+                        stop_prob = max(0.0, min(1.0, parent_evidence * raw_stop))
                     return (
                         [
                             _BranchCandidate(
@@ -395,6 +417,7 @@ class HierarchicalClassifier:
             ):
                 first_node = tree.get_node(best_id)
                 second_node = tree.get_node(second_id)
+                eff_a, eff_b = _conditional_pair_scores(step_scores, best_id, second_id)
                 steps.append(
                     DrillStep(
                         level=level,
@@ -417,6 +440,7 @@ class HierarchicalClassifier:
                     description,
                     allow_split=False,
                     used_backend=used_backend,
+                    parent_score=eff_a,
                 )
                 cands_b, steps_b, eval_b, stop_b, backend_b = self._drill_subtree(
                     tree,
@@ -429,13 +453,13 @@ class HierarchicalClassifier:
                     description,
                     allow_split=False,
                     used_backend=used_backend,
+                    parent_score=eff_b,
                 )
                 steps.extend(steps_a)
                 steps.extend(steps_b)
                 evaluated += eval_a + eval_b
 
                 if cands_a and cands_b:
-                    eff_a, eff_b = _conditional_pair_scores(step_scores, best_id, second_id)
                     cand_a = cands_a[0]
                     cand_b = cands_b[0]
                     probs_a = (*step_probs, eff_a, *cand_a.step_probs)
@@ -537,6 +561,7 @@ class HierarchicalClassifier:
 
             # Clear winner: step down into this node and preserve its step probability.
             current_node = tree.get_node(best_id)
+            parent_score = best_score
             step_probs = (*step_probs, best_score)
             steps.append(
                 DrillStep(
@@ -821,10 +846,14 @@ class HierarchicalClassifier:
                 probed.append((path_conf, root_name, cand.node, cand.backend))
 
         probed.sort(key=lambda item: (-item[0], -len(item[2].path), item[2].id))
+        primary_conf = probed[0][0]
+        min_secondary_conf = max(self.multi_min_score, self.secondary_min_ratio * primary_conf)
         secondary_list: list[ClassificationResult] = []
-        if self.multi_root and len(probed) > 1:
+        if self.multi_root and len(probed) > 1 and self.max_secondary > 0:
             for s_conf, s_root, s_node, s_backend in probed[1:]:
-                if s_conf >= self.multi_min_score:
+                if len(secondary_list) >= self.max_secondary:
+                    break
+                if s_conf >= min_secondary_conf:
                     secondary_list.append(
                         ClassificationResult(
                             category=s_root,
