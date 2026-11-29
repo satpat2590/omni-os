@@ -114,6 +114,27 @@ check "reports the base it used"                  "echo \"\$OUT8\" | grep -q 'fr
 OMNI_SDLC_REPOS="$WORK/repos.yaml" bash "$BRANCH_TOOL" "$LIVE" dev override --base origin/main >/dev/null 2>&1
 check "--base origin/main overrides repos.yaml"   "[ \"\$(git -C '$LIVE/.worktrees/dev-override' rev-parse HEAD)\" = '$BASE' ]"
 
+echo "== 9. --domain formats domain-scoped branch and prints OMNI_SCOPE + AGENTS.md hints"
+OUT9="$(bash "$BRANCH_TOOL" "$LIVE" antigravity omni-54-curate-music --domain soul-tree --base origin/main 2>&1)"; RC9=$?
+echo "$OUT9" | sed 's/^/     | /'
+WT9="$LIVE/.worktrees/antigravity-omni-54-soul-tree-curate-music"
+check "exit 0 with --domain soul-tree"            "[ $RC9 -eq 0 ]"
+check "branch formatted agent/<agent>/omni-<id>-<domain>-<slug>" \
+      "[ \"\$(git -C '$WT9' branch --show-current)\" = agent/antigravity/omni-54-soul-tree-curate-music ]"
+check "prints DOMAIN: soul-tree"                  "echo \"\$OUT9\" | grep -qx 'DOMAIN: soul-tree'"
+check "prints export OMNI_SCOPE=soul-tree"        "echo \"\$OUT9\" | grep -q 'export OMNI_SCOPE=soul-tree'"
+check "prints atma/soul_tree/AGENTS.md hint"      "echo \"\$OUT9\" | grep -q 'atma/soul_tree/AGENTS.md'"
+
+OUT9B="$(bash "$BRANCH_TOOL" "$LIVE" antigravity omni-54-soul-tree-curate-music --domain soul-tree --base origin/main 2>&1)"; RC9B=$?
+check "idempotent when slug already has domain"   "[ $RC9B -eq 0 ] && echo \"\$OUT9B\" | grep -q '^EXISTS'"
+
+OUT9C="$(bash "$BRANCH_TOOL" "$LIVE" antigravity curate-only --domain=soul-tree --base origin/main 2>&1)"; RC9C=$?
+WT9C="$LIVE/.worktrees/antigravity-soul-tree-curate-only"
+check "--domain= works for non-omni-id slugs"     "[ $RC9C -eq 0 ] && [ \"\$(git -C '$WT9C' branch --show-current)\" = agent/antigravity/soul-tree-curate-only ]"
+
+OUT9D="$(bash "$BRANCH_TOOL" "$LIVE" antigravity omni-54-bad --domain "" 2>&1)"; RC9D=$?
+check "empty --domain fails with exit 2"          "[ $RC9D -eq 2 ]"
+
 echo
 if [ "$FAIL" -eq 0 ]; then
   echo "ALL TESTS PASSED"

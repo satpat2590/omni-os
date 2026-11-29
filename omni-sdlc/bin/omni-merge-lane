@@ -9,7 +9,8 @@ it through a gated merge into the repo's base branch — `base` in repos.yaml,
   1. SIMON (checkout)  — sync repo, fetch origin, resolve origin/<base>
   2. SAFETY            — refuse if branch is the base, not pushed, or behind origin
   3. TEST GATE         — run the repo's declared test cmd (repos.yaml policy)
-                         in a throwaway detached worktree of the branch
+                         plus any matching `domain_gates` commands in a throwaway
+                         detached worktree of the branch
   4. MERGE             — attempt a no-ff merge of branch into the base, in the
                          live tree, which must already be on the base and clean
   5. CONFLICT          — on conflict, abort and hands off to the merge-reconciler
@@ -37,6 +38,15 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+REPO_SCRIPTS = ROOT.parent / "scripts"
+if REPO_SCRIPTS.is_dir() and str(REPO_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(REPO_SCRIPTS))
+
+try:
+    import domain_ops as _domain_ops
+except Exception:
+    _domain_ops = None
+
 # This machine's repos.yaml (instance branch) when present, else the base example.
 REPOS_FILE = Path(os.environ.get("OMNI_SDLC_REPOS") or (
     ROOT / "repos.yaml" if (ROOT / "repos.yaml").exists() else ROOT / "repos.example.yaml"))
@@ -52,6 +62,68 @@ def sh(args, cwd=None, check=False, timeout=600):
 
 def git(repo, *args, check=False):
     return sh(["git", "-C", str(repo), *args], check=check)
+
+
+def glob_match(rel_path, pattern):
+    """Match a repo-relative path against a glob supporting ``**``, ``*``, and ``?``."""
+    if _domain_ops is not None:
+        return _domain_ops.glob_match(rel_path, pattern)
+    p = str(pattern).replace("\\", "/").strip().lstrip("./")
+    out = ["^"]
+    i, n = 0, len(p)
+    while i < n:
+        if p[i:i + 3] == "**/":
+            out.append("(?:.+/)?")
+            i += 3
+        elif p[i:i + 2] == "**":
+            out.append(".*")
+            i += 2
+        elif p[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif p[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(p[i]))
+            i += 1
+    out.append("$")
+    norm = str(rel_path).replace("\\", "/").strip().lstrip("./")
+    return bool(re.match("".join(out), norm))
+
+
+def resolve_domain_gates(spec, changed_files):
+    """Return deduplicated ``[(label, cmd), ...]`` for ``domain_gates`` matching ``changed_files``.
+
+    Supports:
+    - direct glob mapping: ``domain_gates: { "atma/soul_tree/**": "cmd" }``
+    - structured mapping:  ``domain_gates: { "soul-tree": { "paths": [...], "cmd": "cmd" } }``
+    """
+    raw = spec.get("domain_gates")
+    if not isinstance(raw, dict) or not changed_files:
+        return []
+
+    matched = []
+    seen_cmds = set()
+    for key, val in raw.items():
+        if isinstance(val, str):
+            patterns = [str(key)]
+            cmd = val.strip()
+            label = str(key)
+        elif isinstance(val, dict):
+            patterns = [str(p) for p in (val.get("paths") or val.get("globs") or []) if str(p).strip()]
+            cmd = str(val.get("cmd") or val.get("command") or val.get("test") or "").strip()
+            label = str(key)
+        else:
+            continue
+
+        if not cmd or not patterns:
+            continue
+        if any(glob_match(path, pat) for path in changed_files for pat in patterns):
+            if cmd not in seen_cmds:
+                seen_cmds.add(cmd)
+                matched.append((label, cmd))
+    return matched
 
 
 def gate_env(root, spec):
@@ -145,10 +217,19 @@ def main():
               f"origin/{branch} ({remote[:8]}). Push first.", file=sys.stderr)
         return 2
 
-    # --- 2. TEST GATE (unless repo declares no test) ---
+    # --- 2. TEST GATE + DOMAIN GATES (unless repo declares neither) ---
     test_cmd = (spec.get("test") or "").strip()
-    if policy.get("test_gate", True) and test_cmd:
-        print(f"-- TEST GATE: running '{test_cmd}' on {branch} ...")
+    rc_df, changed_raw, _ = git(repo_dir, "diff", "--name-only", f"origin/{base}...{branch}")
+    if rc_df != 0:
+        rc_df, changed_raw, _ = git(repo_dir, "diff", "--name-only", f"origin/{base}..{branch}")
+    changed_files = [ln.strip() for ln in changed_raw.splitlines() if ln.strip()] if rc_df == 0 else []
+    matched_domain_gates = resolve_domain_gates(spec, changed_files)
+
+    if policy.get("test_gate", True) and (test_cmd or matched_domain_gates):
+        if test_cmd:
+            print(f"-- TEST GATE: running '{test_cmd}' on {branch} ...")
+        for label, dcmd in matched_domain_gates:
+            print(f"-- DOMAIN GATE ({label}): running '{dcmd}' on {branch} ...")
         if dry:
             print("   [DRY-RUN: skipped]")
         else:
@@ -167,16 +248,27 @@ def main():
                       f"{gate_wt}: {wt_err}", file=sys.stderr)
                 return 2
             try:
-                r = subprocess.run(["/bin/bash", "-lc", test_cmd], cwd=gate_wt,
-                                   capture_output=True, text=True, timeout=900,
-                                   env=gate_env(gate_wt, spec))
+                env = gate_env(gate_wt, spec)
+                if test_cmd:
+                    r = subprocess.run(["/bin/bash", "-lc", test_cmd], cwd=gate_wt,
+                                       capture_output=True, text=True, timeout=900,
+                                       env=env)
+                    if r.returncode != 0:
+                        print("TEST GATE FAILED:", file=sys.stderr)
+                        print((r.stdout + r.stderr).strip(), file=sys.stderr)
+                        return 1
+                    print("   test gate passed (exit 0).")
+                for label, dcmd in matched_domain_gates:
+                    dr = subprocess.run(["/bin/bash", "-lc", dcmd], cwd=gate_wt,
+                                        capture_output=True, text=True, timeout=900,
+                                        env=env)
+                    if dr.returncode != 0:
+                        print(f"DOMAIN GATE FAILED ({label}):", file=sys.stderr)
+                        print((dr.stdout + dr.stderr).strip(), file=sys.stderr)
+                        return 1
+                    print(f"   domain gate passed ({label}, exit 0).")
             finally:
                 git(repo_dir, "worktree", "remove", "--force", gate_wt)
-            if r.returncode != 0:
-                print("TEST GATE FAILED:", file=sys.stderr)
-                print((r.stdout + r.stderr).strip(), file=sys.stderr)
-                return 1
-            print(f"   test gate passed (exit 0).")
     else:
         print("-- TEST GATE: none declared for this repo, skipping.")
 
