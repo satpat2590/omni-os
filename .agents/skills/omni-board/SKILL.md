@@ -17,11 +17,15 @@ you need to read the result.
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
 core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
+core/bin/omni-board list --domain soul-tree --label missing-node  # filter by domain and/or label(s)
 core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
-core/bin/omni-board graph                        # dependency DAG view (--format text|dot|json)
+core/bin/omni-board next --domain soul-tree      # runnable cards in one domain (cross-domain deps honored)
+core/bin/omni-board graph                        # dependency DAG view (--domain, --label, --format text|dot|json)
 core/bin/omni-board list --mine                  # what you hold
-core/bin/omni-board show 12                      # one card, its dependencies, and its full history
-core/bin/omni-board add "Short imperative title" --body-file notes.md --scope base --priority 2
+core/bin/omni-board show 12                      # one card, its domain/labels/metadata, dependencies, and history
+core/bin/omni-board add "Short imperative title" --body-file notes.md --scope base --domain platform --priority 2
+core/bin/omni-board add "Add literature leaf node" --scope base --domain soul-tree --label missing-node --meta-json '{"node_id":"learning/literature"}' --priority p2 --description "Triage notes" --status ready
+core/bin/omni-board edit 12 --domain soul-tree --label rubric-overlap --meta-json '{"drift_tier":1}'
 core/bin/omni-board depend 15 --on 12            # declare OMNI-15 depends on OMNI-12 (cycle-checked)
 core/bin/omni-board undepend 15 --on 12          # remove dependency edge
 core/bin/omni-board claim 12 --branch agent/codex/omni-12-fix-categories
@@ -30,7 +34,7 @@ core/bin/omni-board link 12 --pr https://github.com/satpat2590/omni-os/pull/7
 core/bin/omni-board move 12 review
 core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comment"
 scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
-scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan
+scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan (auto-profiles soul-tree cards)
 ```
 
 ## What the statuses mean
@@ -65,6 +69,17 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
   only in a local bare repo and never routed through `omni`). `instance` is work on one machine's
   private `instance/<name>` branch (done as `omni` in a worktree; `omni` only pulls read-only base
   updates from public `main`).
+
+- **Domain, labels, and metadata.** `domain` is orthogonal to `scope` (`base`/`instance`): use a
+  lowercase slug (`^[a-z0-9][a-z0-9-]{0,39}$`, default `platform`, e.g. `soul-tree`, `odin`) so
+  subsystem boards share one `OMNI-<id>` namespace and cross-domain dependencies. Repeat `--label`
+  to attach tags (e.g. `--label missing-node --label odin`; `--clear-labels` on `edit` clears them),
+  and use `--meta-json '<json object>'` for structured triage fields. Cards with `domain=soul-tree`
+  automatically activate `profile=soul-tree` (`OMNI_SCOPE=soul-tree`) and `soul-tree-` branch naming
+  in `scripts/omni-dispatch` unless `--profile` is explicitly overridden.
+- **Priority & status shorthand.** `--priority` accepts `1..5` or `p1..p5` (1 = most urgent,
+  default 3). On `add`, `--description` is an alias for `--body`, and `--status ready|backlog` may
+  be used alongside `--ready`.
 
 ## Writing a good card
 

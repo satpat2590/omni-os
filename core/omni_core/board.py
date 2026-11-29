@@ -21,7 +21,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 import psycopg2
 import psycopg2.extras
@@ -33,7 +33,14 @@ STATUSES = ("backlog", "ready", "in_progress", "review", "blocked", "done", "dro
 LIST_ORDER = ("in_progress", "review", "blocked", "ready", "backlog", "done", "dropped")
 OPEN = ("backlog", "ready", "in_progress", "review", "blocked")
 SCOPES = ("base", "instance")
+DEFAULT_DOMAIN = "platform"
 _AGENT = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,59}$")
+_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+_LABEL = re.compile(r"^[a-z0-9][a-z0-9._:/-]{0,59}$")
+_MIGRATION_004_HINT = (
+    "board schema is missing domain/labels/metadata columns (migration 004): "
+    "ask the board owner to run `omni board migrate`"
+)
 
 
 class BoardError(RuntimeError):
@@ -69,6 +76,81 @@ def key(card: dict) -> str:
     return f"OMNI-{card['id']}"
 
 
+def validate_domain(value: str) -> str:
+    dom = str(value).strip()
+    if not _DOMAIN.fullmatch(dom):
+        raise BoardError(
+            f"invalid domain {value!r}: use lowercase letters, digits and - (1..40 chars, starting with letter/digit)"
+        )
+    return dom
+
+
+def validate_labels(labels: Sequence[str]) -> list[str]:
+    if isinstance(labels, str):
+        labels = [labels]
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in labels:
+        lbl = str(raw).strip().lower()
+        if not _LABEL.fullmatch(lbl):
+            raise BoardError(
+                f"invalid label {raw!r}: use lowercase letters, digits and . _ : / - (1..60 chars)"
+            )
+        if lbl not in seen:
+            seen.add(lbl)
+            cleaned.append(lbl)
+    return cleaned
+
+
+def validate_metadata(meta) -> dict:
+    if not isinstance(meta, dict):
+        raise BoardError("metadata must be a JSON object")
+    return meta
+
+
+def parse_meta_json(raw: str) -> dict:
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise BoardError(f"invalid --meta-json: {exc.msg}") from None
+    if not isinstance(parsed, dict):
+        raise BoardError("invalid --meta-json: must be a JSON object")
+    return parsed
+
+
+def parse_priority(value) -> int:
+    if isinstance(value, bool):
+        raise BoardError("priority must be 1..5 or p1..p5")
+    if isinstance(value, int):
+        num = value
+    else:
+        raw = str(value).strip().lower()
+        if raw.startswith("p"):
+            raw = raw[1:]
+        if not raw.isdigit():
+            raise BoardError(f"invalid priority {value!r}: use 1..5 or p1..p5")
+        num = int(raw)
+    if not 1 <= num <= 5:
+        raise BoardError(f"invalid priority {value!r}: use 1..5 or p1..p5")
+    return num
+
+
+def _cli_priority(value: str) -> int:
+    try:
+        return parse_priority(value)
+    except BoardError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
+def _merge_label_filters(label: Optional[str], labels: Optional[Sequence[str]]) -> list[str]:
+    items: list[str] = []
+    if label is not None:
+        items.append(label)
+    if labels is not None:
+        items.extend([labels] if isinstance(labels, str) else list(labels))
+    return validate_labels(items) if items else []
+
+
 class Board:
     def __init__(self, url: Optional[str] = None, *, actor: Optional[str] = None):
         self._url = url
@@ -91,6 +173,8 @@ class Board:
                     return fn(cur)
         except psycopg2.errors.UndefinedTable:
             raise BoardError("the board has no tables yet: run `omni board migrate`") from None
+        except psycopg2.errors.UndefinedColumn:
+            raise BoardError(_MIGRATION_004_HINT) from None
         except psycopg2.errors.InsufficientPrivilege as exc:
             first = str(exc).strip().splitlines()[0]
             raise BoardError(f"insufficient database privilege ({first}); run migrations as the board owner") from None
@@ -105,6 +189,22 @@ class Board:
     def _has_dependencies_table(cur) -> bool:
         cur.execute("select to_regclass('board.card_dependencies') is not null as ok")
         return bool(cur.fetchone()["ok"])
+
+    @staticmethod
+    def _has_domain_columns(cur) -> bool:
+        cur.execute(
+            "select count(*) as n "
+            "from pg_catalog.pg_attribute a "
+            "where a.attrelid = 'board.cards'::pg_catalog.regclass "
+            "and a.attname in ('domain', 'labels', 'metadata') "
+            "and not a.attisdropped"
+        )
+        return int(cur.fetchone()["n"]) == 3
+
+    @classmethod
+    def _require_domain_columns(cls, cur) -> None:
+        if not cls._has_domain_columns(cur):
+            raise BoardError(_MIGRATION_004_HINT)
 
     @classmethod
     def _all_edges(cls, cur) -> list[tuple[int, int]]:
@@ -134,13 +234,31 @@ class Board:
         return self._run(go)
 
     # ---- reads
-    def list(self, statuses=OPEN, scope: Optional[str] = None, mine: bool = False) -> list:
+    def list(
+        self,
+        statuses=OPEN,
+        scope: Optional[str] = None,
+        mine: bool = False,
+        domain: Optional[str] = None,
+        label: Optional[str] = None,
+        labels: Optional[Sequence[str]] = None,
+    ) -> list:
+        domain_val = validate_domain(domain) if domain is not None else None
+        label_vals = _merge_label_filters(label, labels)
         def go(cur):
+            if domain_val is not None or label_vals:
+                self._require_domain_columns(cur)
             q = "select * from board.cards where status = any(%s)"
             args = [list(statuses)]
             if scope:
                 q += " and scope = %s"
                 args.append(scope)
+            if domain_val is not None:
+                q += " and domain = %s"
+                args.append(domain_val)
+            if label_vals:
+                q += " and labels @> %s::text[]"
+                args.append(label_vals)
             if mine:
                 q += " and assignee = %s"
                 args.append(self._actor_name())
@@ -193,15 +311,32 @@ class Board:
             return {"card_id": cid, "depends_on": depends_on, "blocks": blocks, "blocked_by": blocked_by}
         return self._run(go)
 
-    def graph(self, statuses=OPEN, scope: Optional[str] = None) -> dict:
+    def graph(
+        self,
+        statuses=OPEN,
+        scope: Optional[str] = None,
+        domain: Optional[str] = None,
+        label: Optional[str] = None,
+        labels: Optional[Sequence[str]] = None,
+    ) -> dict:
         if scope and scope not in SCOPES:
             raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+        domain_val = validate_domain(domain) if domain is not None else None
+        label_vals = _merge_label_filters(label, labels)
         def go(cur):
+            if domain_val is not None or label_vals:
+                self._require_domain_columns(cur)
             q = "select * from board.cards where status = any(%s)"
             args = [list(statuses)]
             if scope:
                 q += " and scope = %s"
                 args.append(scope)
+            if domain_val is not None:
+                q += " and domain = %s"
+                args.append(domain_val)
+            if label_vals:
+                q += " and labels @> %s::text[]"
+                args.append(label_vals)
             cur.execute(q + " order by priority, id", args)
             cards = [dict(r) for r in cur.fetchall()]
             card_ids = {c["id"] for c in cards}
@@ -224,33 +359,88 @@ class Board:
             }
         return self._run(go)
 
-    def next_cards(self, scope: Optional[str] = None) -> list:
+    def next_cards(
+        self,
+        scope: Optional[str] = None,
+        domain: Optional[str] = None,
+        label: Optional[str] = None,
+        labels: Optional[Sequence[str]] = None,
+    ) -> list:
         if scope and scope not in SCOPES:
             raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+        domain_val = validate_domain(domain) if domain is not None else None
+        label_vals = _merge_label_filters(label, labels)
         def go(cur):
+            if domain_val is not None or label_vals:
+                self._require_domain_columns(cur)
             cur.execute("select * from board.cards order by priority, id")
             all_cards = [dict(r) for r in cur.fetchall()]
             all_edges = self._all_edges(cur)
             runnable = board_graph.runnable_cards(all_cards, all_edges)
             if scope:
                 runnable = [c for c in runnable if c["scope"] == scope]
+            if domain_val is not None:
+                runnable = [c for c in runnable if c.get("domain") == domain_val]
+            if label_vals:
+                want = set(label_vals)
+                runnable = [c for c in runnable if want.issubset(c.get("labels") or ())]
             return runnable
         return self._run(go)
 
     # ---- writes
-    def add(self, title: str, body: str = "", scope: str = "base", priority: int = 3,
-            status: str = "backlog") -> dict:
+    def add(
+        self,
+        title: str,
+        body: str = "",
+        scope: str = "base",
+        priority: int = 3,
+        status: str = "backlog",
+        domain: Optional[str] = None,
+        labels: Optional[Sequence[str]] = None,
+        metadata: Optional[dict] = None,
+    ) -> dict:
         if scope not in SCOPES:
             raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
         if status not in ("backlog", "ready"):
             raise BoardError("a new card starts in backlog or ready")
+        prio = parse_priority(priority)
+        domain_val = validate_domain(domain) if domain is not None else None
+        label_vals = validate_labels(labels) if labels is not None else None
+        meta_val = validate_metadata(metadata) if metadata is not None else None
+        uses_004 = any(x is not None for x in (domain_val, label_vals, meta_val))
         me = self._actor_name()
         def go(cur):
-            cur.execute("insert into board.cards (title, body, scope, priority, status, created_by) "
-                        "values (%s, %s, %s, %s, %s, %s) returning *",
-                        (title.strip(), body, scope, priority, status, me))
+            if uses_004:
+                self._require_domain_columns(cur)
+                cur.execute(
+                    "insert into board.cards "
+                    "(title, body, scope, priority, status, created_by, domain, labels, metadata) "
+                    "values (%s, %s, %s, %s, %s, %s, %s, %s::text[], %s::jsonb) returning *",
+                    (
+                        title.strip(),
+                        body,
+                        scope,
+                        prio,
+                        status,
+                        me,
+                        domain_val or DEFAULT_DOMAIN,
+                        label_vals if label_vals is not None else [],
+                        json.dumps(meta_val if meta_val is not None else {}),
+                    ),
+                )
+            else:
+                cur.execute(
+                    "insert into board.cards (title, body, scope, priority, status, created_by) "
+                    "values (%s, %s, %s, %s, %s, %s) returning *",
+                    (title.strip(), body, scope, prio, status, me),
+                )
             card = dict(cur.fetchone())
-            self._event(cur, card["id"], "created", {"title": card["title"], "scope": scope})
+            event_data: dict = {"title": card["title"], "scope": scope}
+            if "domain" in card:
+                event_data["domain"] = card["domain"]
+            if card.get("labels"):
+                event_data["labels"] = card["labels"]
+            self._event(cur, card["id"], "created", event_data)
             return card
         return self._run(go)
 
@@ -406,18 +596,56 @@ class Board:
             return dict(card)
         return self._run(go)
 
-    def edit(self, ref, title=None, body=None, priority=None, scope=None) -> dict:
+    def edit(
+        self,
+        ref,
+        title=None,
+        body=None,
+        priority=None,
+        scope=None,
+        domain=None,
+        labels=None,
+        metadata=None,
+    ) -> dict:
         cid = card_id(ref)
-        changes = {k: v for k, v in (("title", title), ("body", body), ("priority", priority), ("scope", scope))
-                   if v is not None}
+        changes: dict = {}
+        if title is not None:
+            changes["title"] = title
+        if body is not None:
+            changes["body"] = body
+        if priority is not None:
+            changes["priority"] = parse_priority(priority)
+        if scope is not None:
+            if scope not in SCOPES:
+                raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+            changes["scope"] = scope
+        if domain is not None:
+            changes["domain"] = validate_domain(domain)
+        if labels is not None:
+            changes["labels"] = validate_labels(labels)
+        if metadata is not None:
+            changes["metadata"] = validate_metadata(metadata)
         if not changes:
             raise BoardError("nothing to change")
-        if "scope" in changes and changes["scope"] not in SCOPES:
-            raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+        uses_004 = any(k in changes for k in ("domain", "labels", "metadata"))
         def go(cur):
-            sets = ", ".join(f"{k} = %s" for k in changes)
+            if uses_004:
+                self._require_domain_columns(cur)
+            set_parts = []
+            params = []
+            for k, v in changes.items():
+                if k == "labels":
+                    set_parts.append("labels = %s::text[]")
+                    params.append(v)
+                elif k == "metadata":
+                    set_parts.append("metadata = %s::jsonb")
+                    params.append(json.dumps(v))
+                else:
+                    set_parts.append(f"{k} = %s")
+                    params.append(v)
+            sets = ", ".join(set_parts)
             cur.execute(f"update board.cards set {sets}, updated_at = now() where id = %s returning *",
-                        (*changes.values(), cid))
+                        (*params, cid))
             card = cur.fetchone()
             if not card:
                 raise BoardError(f"no card OMNI-{cid}")
@@ -438,16 +666,27 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     ls = sub.add_parser("list", help="open cards (default), or --status ...")
     ls.add_argument("--status", nargs="+", choices=STATUSES)
     ls.add_argument("--scope", choices=SCOPES)
+    ls.add_argument("--domain", default=None, help="filter by domain slug (e.g. platform, soul-tree)")
+    ls.add_argument("--label", action="append", dest="labels", default=None,
+                    help="filter by label (repeatable; card must have all given labels)")
     ls.add_argument("--mine", action="store_true", help="cards held by OMNI_AGENT")
     ls.add_argument("--all", action="store_true", help="include done and dropped")
     sh = sub.add_parser("show")
     sh.add_argument("card")
     ad = sub.add_parser("add")
     ad.add_argument("title")
-    ad.add_argument("--body", default="")
+    ad.add_argument("--body", "--description", dest="body", default="")
     ad.add_argument("--body-file", type=Path)
     ad.add_argument("--scope", choices=SCOPES, default="base")
-    ad.add_argument("--priority", type=int, default=3, choices=range(1, 6))
+    ad.add_argument("--domain", default=None, help="domain slug (default: platform)")
+    ad.add_argument("--label", action="append", dest="labels", default=None,
+                    help="label tag (repeatable)")
+    ad.add_argument("--meta-json", dest="meta_json", default=None,
+                    help="structured JSON object metadata")
+    ad.add_argument("--priority", type=_cli_priority, default=3,
+                    help="priority 1..5 or p1..p5 (1 = most urgent, default: 3)")
+    ad.add_argument("--status", choices=("backlog", "ready"), default=None,
+                    help="initial status (backlog or ready)")
     ad.add_argument("--ready", action="store_true", help="start in ready instead of backlog")
     cl = sub.add_parser("claim", help="take a card; you alone move it until you release it")
     cl.add_argument("card")
@@ -472,9 +711,15 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     ed = sub.add_parser("edit")
     ed.add_argument("card")
     ed.add_argument("--title")
-    ed.add_argument("--body")
-    ed.add_argument("--priority", type=int, choices=range(1, 6))
+    ed.add_argument("--body", "--description", dest="body")
+    ed.add_argument("--priority", type=_cli_priority)
     ed.add_argument("--scope", choices=SCOPES)
+    ed.add_argument("--domain", default=None, help="domain slug")
+    ed.add_argument("--label", action="append", dest="labels", default=None,
+                    help="replace labels with the given repeatable tags")
+    ed.add_argument("--clear-labels", action="store_true", help="remove all labels from the card")
+    ed.add_argument("--meta-json", dest="meta_json", default=None,
+                    help="replace structured JSON object metadata")
     dp = sub.add_parser("depend", help="declare that a card depends on another card")
     dp.add_argument("card")
     dp.add_argument("--on", required=True, dest="depends_on", help="dependency card that must finish first")
@@ -484,17 +729,26 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     gr = sub.add_parser("graph", help="inspect the card dependency DAG")
     gr.add_argument("--status", nargs="+", choices=STATUSES)
     gr.add_argument("--scope", choices=SCOPES)
+    gr.add_argument("--domain", default=None, help="filter graph cards by domain slug")
+    gr.add_argument("--label", action="append", dest="labels", default=None,
+                    help="filter graph cards by label (repeatable)")
     gr.add_argument("--all", action="store_true", help="include done and dropped")
     gr.add_argument("--format", choices=("text", "dot", "json"), default="text")
     nx = sub.add_parser("next", help="runnable ready cards ranked by graph unblock priority")
     nx.add_argument("--scope", choices=SCOPES)
+    nx.add_argument("--domain", default=None, help="filter runnable cards by domain slug")
+    nx.add_argument("--label", action="append", dest="labels", default=None,
+                    help="filter runnable cards by label (repeatable)")
 
 
 def _line(c: dict) -> str:
     who = f"  @{c['assignee']}" if c.get("assignee") else ""
     where = f"  [{c['branch']}]" if c.get("branch") else ""
+    labels = c.get("labels") or []
+    tags = ("  " + " ".join(f"#{lbl}" for lbl in labels)) if labels else ""
     unblocks = f"  (unblocks {c['unblocks']})" if c.get("unblocks") else ""
-    return f"{key(c):<9} {c['status']:<12} p{c['priority']} {c['scope']:<8} {c['title']}{who}{where}{unblocks}"
+    dom = f" {c['domain']:<10}" if c.get("domain") else ""
+    return f"{key(c):<9} {c['status']:<12} p{c['priority']} {c['scope']:<8}{dom} {c['title']}{tags}{who}{where}{unblocks}"
 
 
 def _print(result, as_json: bool) -> None:
@@ -504,6 +758,12 @@ def _print(result, as_json: bool) -> None:
         print("\n".join(_line(c) for c in result) if result else "(no cards)")
     elif "events" in result:
         print(_line(result))
+        if result.get("domain"):
+            print(f"  domain:     {result['domain']}")
+        if result.get("labels"):
+            print("  labels:     " + ", ".join(result["labels"]))
+        if result.get("metadata"):
+            print("  metadata:   " + json.dumps(result["metadata"], ensure_ascii=False, sort_keys=True))
         if result.get("depends_on"):
             print("  depends on: " + ", ".join(f"OMNI-{i}" for i in result["depends_on"]))
         if result.get("blocks"):
@@ -536,12 +796,25 @@ def run(opts, board: Optional[Board] = None) -> int:
             return 0
         if c == "list":
             statuses = opts.status or (STATUSES if opts.all else OPEN)
-            result = board.list(statuses, opts.scope, opts.mine)
+            result = board.list(statuses, opts.scope, opts.mine, domain=opts.domain, labels=opts.labels)
         elif c == "show":
             result = board.show(opts.card)
         elif c == "add":
+            if opts.ready and opts.status == "backlog":
+                raise BoardError("cannot combine --ready with --status backlog")
+            status = opts.status or ("ready" if opts.ready else "backlog")
             body = opts.body_file.read_text() if opts.body_file else opts.body
-            result = board.add(opts.title, body, opts.scope, opts.priority, "ready" if opts.ready else "backlog")
+            meta = parse_meta_json(opts.meta_json) if opts.meta_json is not None else None
+            result = board.add(
+                opts.title,
+                body,
+                opts.scope,
+                opts.priority,
+                status,
+                domain=opts.domain,
+                labels=opts.labels,
+                metadata=meta,
+            )
         elif c == "claim":
             result = board.claim(opts.card, opts.branch, force=opts.force)
         elif c == "release":
@@ -553,14 +826,27 @@ def run(opts, board: Optional[Board] = None) -> int:
         elif c == "link":
             result = board.link(opts.card, opts.branch, opts.pr)
         elif c == "edit":
-            result = board.edit(opts.card, opts.title, opts.body, opts.priority, opts.scope)
+            if opts.clear_labels and opts.labels:
+                raise BoardError("cannot combine --clear-labels with --label")
+            labels = [] if opts.clear_labels else opts.labels
+            meta = parse_meta_json(opts.meta_json) if opts.meta_json is not None else None
+            result = board.edit(
+                opts.card,
+                opts.title,
+                opts.body,
+                opts.priority,
+                opts.scope,
+                domain=opts.domain,
+                labels=labels,
+                metadata=meta,
+            )
         elif c == "depend":
             result = board.depend(opts.card, opts.depends_on)
         elif c == "undepend":
             result = board.undepend(opts.card, opts.depends_on)
         elif c == "graph":
             statuses = opts.status or (STATUSES if opts.all else OPEN)
-            g = board.graph(statuses, opts.scope)
+            g = board.graph(statuses, opts.scope, domain=opts.domain, labels=opts.labels)
             edges = [(e["card_id"], e["depends_on_id"]) for e in g["edges"]]
             if opts.json or opts.format == "json":
                 print(json.dumps(g, default=str, indent=2))
@@ -570,7 +856,7 @@ def run(opts, board: Optional[Board] = None) -> int:
                 print(board_graph.render_text(g["cards"], edges))
             return 0
         elif c == "next":
-            result = board.next_cards(opts.scope)
+            result = board.next_cards(opts.scope, domain=opts.domain, labels=opts.labels)
         else:
             raise BoardError(f"unknown board command {c}")
     except BoardError as exc:
