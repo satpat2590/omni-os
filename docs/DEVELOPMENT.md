@@ -83,6 +83,26 @@ Same skill, part B.
 | `scripts/review_gate.py` | `auto` vs `human` review tier |
 
 The board is `core/bin/omni-board`. Point every checkout at one board with `OMNI_BOARD_URL`.
+
+**Board access.** One owner role owns the `board` schema, and only it changes it. Every account
+connects as its own login role, a member. Members can do everything the commands need, but they
+can't edit or delete history, and they can't change the schema. `omni board doctor` shows any
+caller its role, its `OMNI_AGENT`, the applied and pending migrations, and any privileges it's
+missing. The owner sets this up once, then reruns `migrate` after any change that adds a board
+migration:
+
+```bash
+# as a database superuser: one owner, one login role per account, the database owned by the owner
+#   create role board_owner login;  create role board_<account> login password '...';
+#   create database omni_board owner board_owner;
+# in the owner's env file only (never an agent's): OMNI_BOARD_OWNER_URL=postgresql://board_owner@.../omni_board
+OMNI_AGENT=human core/bin/omni-board migrate                  # applies pending migrations, re-grants every member
+OMNI_AGENT=human core/bin/omni-board grant board_<account>    # add an account; `revoke` removes one
+```
+
+Every event records the agent's declared `OMNI_AGENT` and the database role that wrote it. The
+server sets the role, so two agents sharing one account are told apart by `OMNI_AGENT`, and two
+accounts by their roles.
 CI is `.github/workflows/ci.yml`: tests, hygiene, traceability, review-tier.
 
 A headless Pi or OpenCode job on an instance is a registry entry with a spend cap:
