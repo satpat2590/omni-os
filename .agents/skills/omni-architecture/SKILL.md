@@ -32,14 +32,14 @@ own taxonomy without coupling task history or governance rules to a single fixed
 | `atma/soul_tree/` & `atma/cli.py` | The decoupled declarative **Soul Tree** (`omni_soul_tree.yaml`, `schema.py`) and **CLI-first Atma backend** (`atma/bin/atma`: interactive & `--json` **Dharma** `dharma`/`task`, **Soul Tree** `tree`/`soul-tree`, and migration commands) | Couple Dharma task history to one Soul Tree |
 | `atma/api/` | Atma's REST service (`main.py`, FastAPI). **Dokim**: `utils/governance.py` (governed task creation and tag moves under a table lock), `utils/verifiers.py` (evidence checks). **Soul Tree**: `utils/taxonomy.py` (activity catalog), `utils/semantic.py` (offline NLP ranking/entailment), `utils/classifiers/` (swappable hierarchical classifier, training & eval harness), `utils/daily.py` (daily classification pass). **Dharma**: `utils/routines.py` & `utils/connections.py` (routines, receipts, scoped grants). Shared: `utils/db.py` (query builder over psycopg2), `utils/auth.py` (bearer tokens), `migrations/` (`000`–`007`) + `scripts/migrate.py` | Call a paid model unless the owner configured one |
 | `atma/mcp/` | Scoped local MCP bridge (`local_server.py`), Telegram check-in pilot (`telegram_agent.py`), and legacy remote HTTP adapter | Bypass domain rules or leak credentials |
-| `scripts/hooks/`, `scripts/install_hooks.py`, `scripts/review_gate.py`, `scripts/omni-dispatch`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff` | Repo-managed git hooks (`pre-commit`, `commit-msg`, `pre-push`), risk-tiered review gate (`auto` vs `human`), multi-harness card dispatch, and Soul Tree classifier/training/bakeoff CLIs | Touch live instance services |
+| `scripts/hooks/`, `scripts/install_hooks.py`, `scripts/review_gate.py`, `scripts/omni-dispatch`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff` | Repo-managed git hooks (`pre-commit`, `commit-msg`, `pre-push`), risk-tiered review gate (`auto` vs `human`), multi-harness card dispatch, and Soul Tree classifier/training/bakeoff CLIs | Touch production services |
 | `mac/Desktop.swift` | One SwiftUI binary, built as two apps: **Atma.app** (Dharma capture and history, Soul Tree) and **Omni.app** (start/stop, domains, automations, classifier settings) | Hold business logic; every action goes through `scripts/desktop.py` |
 | `scripts/local.py` | The installer (`./install.sh`): prerequisites, the private Postgres cluster in `.omni-local/`, the venvs (`api`, `base`), migrations, app bundles, the classifier schedule | Touch another checkout or system daemons |
 | `scripts/desktop.py` | The apps' local RPC: one JSON request on stdin, one reply on stdout, under a file lock | Listen on a port |
 | `scripts/classifier.py` | Classifier settings, the 03:00 LaunchAgent (`dev.omni.atma-classifier`), the daily run and its report | Run while Omni is stopped |
 | `lib/src/omnikit/` | Shared clients: `jev` (decision models) and `providers` (OpenAI-compatible completion: HTTPS or loopback only, no redirects) | Know about any one domain |
 | `classify/` | The ontology-driven "where does this belong" classifier | |
-| `omni-sdlc/` | Agent branches in worktrees, the gated merge lane, and the repo audit | Move a live checkout's branch |
+| `omni-sdlc/` | Agent branches in worktrees, the gated merge lane, and the repo audit | Move the production checkout's branch |
 | `dashboard.py`, `system_page.py`, `static/`, `mindmap.py` | The base web dashboard (system page and the Atma tree graph) | |
 
 ## Two installs on one Mac
@@ -48,10 +48,14 @@ own taxonomy without coupling task history or governance rules to a single fixed
   `atma` and `omni`, apps in `~/Applications`, and per-user state in `.omni-local/`. Several
   checkouts can each have their own install, but the app bundles in `~/Applications` point at
   the last one installed.
-- **Instance checkout** (`$OMNI_ROOT`, default `$HOME/omni`): that machine's registry, Postgres,
-  and `~/.config/omni/*.env`. Launchd labels `dev.omni.*` can run the Atma API (port 8602), the
-  MCP server, and the dashboards. The instance account only pulls public `main`. Roles are in
-  `AGENTS.md`. Base code must work for both installs, so every machine-specific value is configuration.
+- **Production checkout** (`$OMNI_ROOT`, default `$HOME/omni`, on the production forgery): that
+  machine's registry, Postgres, and `~/.config/omni/*.env`. Launchd labels `dev.omni.*` can run
+  the Atma API (port 8602), the MCP server, and the dashboards. Agents develop in worktrees beside
+  it and deploy merged `main` into it only with the owner's OK. Base code must work for both
+  installs, so every machine-specific value is configuration.
+
+The owner's personal test instance is a separate account. Agents must not run, be scheduled, or
+read or write there. Roles are in `AGENTS.md`.
 
 ## The main flows
 
@@ -68,9 +72,10 @@ own taxonomy without coupling task history or governance rules to a single fixed
    up the current ancestry.
 4. **Automation.** `omni run JOB` (or **Run** in Omni.app) reads the registry, checks the cap,
    runs the harness, and writes `core.runs`.
-5. **Development.** Cards on the board → agent branches in worktrees (dev account) → GitHub PRs
-   → CI and review → merge to `main` (dev account) → the instance account pulls read-only
-   updates from public `main` (`omni-release`). Roles are in `AGENTS.md`.
+5. **Development.** Cards on the board → agent branches in worktrees on the production forgery
+   → GitHub PRs → CI and review → merge to `main` → owner-approved deploy of public `main` into
+   the production checkout (`omni-release`). The owner's personal test instance is never part of
+   this flow. Roles are in `AGENTS.md`.
 
 ## Where does my change go?
 
