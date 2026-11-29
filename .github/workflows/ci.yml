@@ -33,7 +33,7 @@ jobs:
       PYTHON_DOTENV_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Environments
         run: |
           uv venv --python 3.12 core/.venv
