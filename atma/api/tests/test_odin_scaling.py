@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 from typing import Sequence
@@ -38,6 +39,10 @@ from utils.classifiers.hybrid_sparse import (
     sparse_tokenize,
 )
 from utils.classifiers.memory import DynamicKNNMemory, HashingTextEncoder
+
+# Wall-clock budgets are tuned for a local Mac. Shared CI runners are slower and noisier, so CI
+# scales the absolute budgets (override with ODIN_LATENCY_SLACK). Relative checks stay as is.
+LATENCY_SLACK = float(os.environ.get("ODIN_LATENCY_SLACK") or (4.0 if os.environ.get("CI") else 1.0))
 
 
 def _make_synthetic_scaled_tree(base_tree: SoulTreeView, target_nodes: int) -> SoulTreeView:
@@ -452,7 +457,7 @@ def test_5000_node_scale_disk_cache_incremental_and_ood_stress(tmp_path: Path) -
         assert res.diagnostics["prune_ratio"] >= 0.90
 
     median_q_ms = float(np.median(q_times))
-    assert median_q_ms < 35.0, f"5k warm query too slow: {median_q_ms:.2f}ms"
+    assert median_q_ms < 35.0 * LATENCY_SLACK, f"5k warm query too slow: {median_q_ms:.2f}ms"
 
     # Disk reload latency on 5,000 nodes (zero re-encoding)
     t_load0 = time.perf_counter()
@@ -465,7 +470,7 @@ def test_5000_node_scale_disk_cache_incremental_and_ood_stress(tmp_path: Path) -
     assert loaded is not None
     assert loaded.build_stats["mode"] == "disk_exact"
     assert loaded.build_stats["reembedded_nodes"] == 0
-    assert disk_load_ms < 500.0, f"5k disk load too slow: {disk_load_ms:.2f}ms"
+    assert disk_load_ms < 500.0 * LATENCY_SLACK, f"5k disk load too slow: {disk_load_ms:.2f}ms"
 
     # Incremental 5-node diff re-embed on 5,000-node tree
     mut_nodes = list(tree_5k.nodes)
