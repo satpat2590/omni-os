@@ -1,0 +1,864 @@
+{
+  "version": 1,
+  "name": "atma-curated-functional",
+  "review_status": "draft: curated for OMNI-60; pending owner review before treating as gold",
+  "notes": "Hard, vague, slang, entity-heavy, near-miss, synonym, two-tag and abstention phrasings for the graded functional eval. The hard cases sit in holdout. Errands and context-free requests are abstentions, as in benchmark_real.json. Live owner feedback is appended to holdout with `atma-classify seed-curated`.",
+  "cases": [
+    {
+      "id": "hard-appalachian",
+      "title": "Scale a part of the Appalachian Mountains",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Hiking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "hard"
+    },
+    {
+      "id": "hard-pump",
+      "title": "Get a pump in",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "hard"
+    },
+    {
+      "id": "hard-dostoevsky",
+      "title": "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "hard"
+    },
+    {
+      "id": "hard-rent",
+      "title": "Pay rent?",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Bills and Obligations"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "hard"
+    },
+    {
+      "id": "slang-leg-day",
+      "title": "leg day",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training"
+      ],
+      "accepted_paths": [
+        [
+          "Strength Training",
+          "Squats"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-hit-bench",
+      "title": "hit the bench tonight",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training",
+        "Bench Press"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-jog-block",
+      "title": "quick jog around the block",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Running"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-20mi-ride",
+      "title": "crush a 20 mile ride",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Cycling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-pool-laps",
+      "title": "knock out some laps at the Y pool",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Endurance",
+        "Swimming and Rowing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-leetcode",
+      "title": "grind a couple leetcode mediums",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Algorithms"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-zazen",
+      "title": "zazen 15",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Meditation and Reflection"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-zzz",
+      "title": "catch some z's before 11",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Sleep Hygiene"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-lunch-prep",
+      "title": "batch cook chicken and rice for weekday lunches",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Cooking and Meal Prep"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-call-mom",
+      "title": "ring mom after dinner",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-college-buddy",
+      "title": "grab coffee w/ an old college buddy",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "slang"
+    },
+    {
+      "id": "slang-date-night",
+      "title": "date night",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "slang"
+    },
+    {
+      "id": "ent-sapiens",
+      "title": "Finish Sapiens by Yuval Noah Harari",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-strang-eigen",
+      "title": "Work through Strang's 18.06 lecture on eigenvalues",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Linear Algebra"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-karpathy-gpt",
+      "title": "Code along with Karpathy's build-GPT-from-scratch video",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Machine Learning"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-chopin",
+      "title": "Practice Chopin Nocturne Op. 9 No. 2",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Piano"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-wonderwall",
+      "title": "Learn the opening riff of Wonderwall",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Guitar"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-roth-fidelity",
+      "title": "Max out the Roth IRA contribution at Fidelity",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Retirement Accounts"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-1040es",
+      "title": "Send the Q4 1040-ES estimated payment",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Taxes and Compliance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-duolingo-fr",
+      "title": "Keep the Duolingo French streak alive",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "French"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-krebs-mcat",
+      "title": "Review the Krebs cycle for the MCAT",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Chemistry",
+        "Biochemistry"
+      ],
+      "accepted_paths": [
+        [
+          "Science",
+          "Biology and Neuroscience",
+          "Cell and Molecular Biology"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "entity"
+    },
+    {
+      "id": "ent-ddia-replication",
+      "title": "Read Kleppmann's DDIA chapter on replication",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Distributed Systems"
+      ],
+      "accepted_paths": [
+        [
+          "Reading and Research"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "entity"
+    },
+    {
+      "id": "near-hamstrings",
+      "title": "stretch hamstrings after the run",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Mobility and Stretching"
+      ],
+      "accepted_paths": [
+        [
+          "Sleep and Recovery",
+          "Rest and Rehab"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-knee-pt",
+      "title": "ice the sore knee and do my PT exercises",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Rest and Rehab"
+      ],
+      "accepted_paths": [
+        [
+          "Movement",
+          "Mobility and Stretching"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-teeth-cleaning",
+      "title": "book a teeth cleaning",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medical and Dental"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-flaky-test",
+      "title": "fix the flaky integration test that keeps failing CI",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "accepted_paths": [
+        [
+          "Computer Science",
+          "Software Engineering",
+          "DevOps and Tooling"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-gh-actions",
+      "title": "set up a GitHub Actions pipeline for the repo",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-pg-index",
+      "title": "add a postgres index for the slow orders query",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Databases"
+      ],
+      "accepted_paths": [
+        [
+          "Computer Science",
+          "Software Engineering",
+          "Backend and APIs"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-chase-balance",
+      "title": "pay down the Chase card balance",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Debt and Credit",
+        "Debt Payoff"
+      ],
+      "accepted_paths": [
+        [
+          "Bills and Obligations"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-credit-score",
+      "title": "pull my credit report and check the score",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Debt and Credit",
+        "Credit Health"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-emergency-500",
+      "title": "move $500 into the emergency fund",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Saving and Emergency Fund"
+      ],
+      "accepted_paths": [
+        [
+          "Budgeting and Cashflow"
+        ]
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "near-spending-review",
+      "title": "go over last month's spending by category",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Budgeting and Cashflow"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "near-miss"
+    },
+    {
+      "id": "syn-kanji",
+      "title": "memorize ten new kanji",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-spanish-verbs",
+      "title": "drill irregular Spanish verb conjugations",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Spanish"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-u-sub",
+      "title": "solve integrals with u-substitution",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Calculus"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-dice-ev",
+      "title": "work out the expected value of a dice game",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-blog-post",
+      "title": "draft a blog post about my side project",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Essays and Articles"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-lighthouse",
+      "title": "write a short story about a lighthouse keeper",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Writing",
+        "Creative Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-talk-rehearse",
+      "title": "rehearse my conference talk out loud",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Public Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-reconnect",
+      "title": "message three former coworkers to reconnect",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Peer Outreach"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-food-bank",
+      "title": "volunteer at the food bank Saturday morning",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Volunteering and Service"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "synonym"
+    },
+    {
+      "id": "syn-salary-mock",
+      "title": "role-play negotiating my salary offer",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Income and Career",
+        "Compensation and Negotiation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "synonym"
+    },
+    {
+      "id": "two-leetcode-onsite",
+      "title": "grind leetcode graph problems for the Meta onsite",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Algorithms"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Algorithms"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Income and Career",
+            "Career and Interviews"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "two-tag"
+    },
+    {
+      "id": "two-client-webhook",
+      "title": "build the client's Stripe webhook backend and log billable hours",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Backend and APIs"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Backend and APIs"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Income and Career",
+            "Freelance and Consulting Admin"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "two-tag"
+    },
+    {
+      "id": "two-sysdesign-interview",
+      "title": "practice system design questions for upcoming interviews",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Software Engineering",
+        "Architecture"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Software Engineering",
+            "Architecture"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Income and Career",
+            "Career and Interviews"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "two-tag"
+    },
+    {
+      "id": "two-churn-model",
+      "title": "train a churn model in pandas and sklearn for the analytics course",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Data Science and Analytics"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Data Science and Analytics"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Machine Learning"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "holdout",
+      "bucket": "two-tag"
+    },
+    {
+      "id": "two-raft-paper",
+      "title": "read the Raft consensus paper and take notes",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Distributed Systems"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Computer Science",
+            "Distributed Systems"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research"
+          ]
+        }
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal",
+      "bucket": "two-tag"
+    },
+    {
+      "id": "abs-stuff-q",
+      "title": "stuff?",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-sort-it-out",
+      "title": "sort it out",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-handle-that",
+      "title": "handle that",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-follow-up",
+      "title": "follow up on it",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-oil-change",
+      "title": "take the car in for an oil change",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-stamps",
+      "title": "buy stamps at the post office",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-plumber",
+      "title": "wait at home for the plumber",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout",
+      "bucket": "abstain"
+    },
+    {
+      "id": "abs-no-run",
+      "title": "no run today",
+      "description": "",
+      "expect_abstain": true,
+      "split": "dev_cal",
+      "bucket": "abstain"
+    }
+  ]
+}

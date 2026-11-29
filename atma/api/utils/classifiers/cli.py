@@ -18,7 +18,15 @@ from .calibration import (
     points_from_report,
     recommend_min_confidence,
 )
-from .eval import REAL_BENCHMARK_PATH, evaluate, load_benchmark, seed_cases_from_tasks
+from .eval import (
+    NDCG_K,
+    evaluate,
+    load_benchmark,
+    load_benchmarks,
+    resolve_benchmark_path,
+    seed_cases_from_tasks,
+    seed_curated_from_live,
+)
 from .hierarchical import remap_tasks
 
 
@@ -70,8 +78,7 @@ def _eval_classifier(args: argparse.Namespace):
 
 
 def _eval_cases(args: argparse.Namespace):
-    benchmark = REAL_BENCHMARK_PATH if args.benchmark == "real" else args.benchmark
-    return load_benchmark(benchmark) if benchmark else None
+    return load_benchmarks(args.benchmark) if args.benchmark else None
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
@@ -99,6 +106,19 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     )
     ece = report["expected_calibration_error"]
     print(f"Calibration (ECE):  {'-' if ece is None else f'{ece:.3f}'} over {report['answered_cases']} answered")
+
+    def _num(value: object, pct: bool = False) -> str:
+        if value is None:
+            return "-"
+        return f"{value:.1%}" if pct else f"{value:.3f}"
+
+    print(f"Graded Score:       {_num(report['graded_score'])} (1 = exact, 0 = wrong root, <0 = answered an abstain case)")
+    sources = ", ".join(f"{k}={v}" for k, v in report["ranking_sources"].items()) or "-"
+    print(
+        f"Ranking R@1/3/5:    {_num(report['recall_at_1'], True)} / {_num(report['recall_at_3'], True)} / "
+        f"{_num(report['recall_at_5'], True)}  MRR {_num(report['mrr'])}  "
+        f"nDCG@{NDCG_K} {_num(report[f'ndcg_at_{NDCG_K}'])} ({sources})"
+    )
     print("Root confusion (expected -> predicted):")
     for exp_root, row in sorted(report["root_confusion"].items()):
         cells = ", ".join(f"{k}={v}" for k, v in sorted(row.items(), key=lambda kv: -kv[1]))
@@ -173,6 +193,49 @@ def _cmd_seed_benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_rows(path: str | None, key: str) -> list[dict]:
+    if not path:
+        return []
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    rows = raw[key] if isinstance(raw, dict) and isinstance(raw.get(key), list) else raw
+    if not isinstance(rows, list):
+        raise ValueError(f"{path} must be a JSON list or an object with a {key!r} list.")
+    return rows
+
+
+def _cmd_seed_curated(args: argparse.Namespace) -> int:
+    if not args.feedback and not args.tasks_json:
+        raise ValueError("Pass --feedback and/or --tasks-json.")
+    target = resolve_benchmark_path(args.into)
+    doc = json.loads(target.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
+        raise ValueError(f"{target} must be an object with a 'cases' list.")
+    existing = list(doc["cases"])
+    for other in args.dedupe_against or ():
+        existing.extend(load_benchmark(other))
+    added, stats = seed_curated_from_live(
+        _read_rows(args.feedback, "feedback"),
+        _read_rows(args.tasks_json, "tasks"),
+        existing=existing,
+        split=args.split,
+    )
+    if not args.dry_run and added:
+        doc["cases"].extend(added)
+        target.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    payload = {"into": str(target), "dry_run": bool(args.dry_run), "stats": stats, "added": added}
+    if args.json:
+        _print_json(payload)
+        return 0
+    verb = "would add" if args.dry_run else "added"
+    print(
+        f"{verb} {stats['added']} live cases to {target} (split={args.split}); skipped "
+        f"{stats['duplicate']} duplicates and {stats['unlabeled']} without full tag paths"
+    )
+    for case in added:
+        print(f"  + {case['id']}: {case['title']} -> {case['expected_category']}/{'/'.join(case['expected_path'])}")
+    return 0
+
+
 def _cmd_backends(args: argparse.Namespace) -> int:
     items = describe_classifiers()
     if args.json:
@@ -242,7 +305,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval = sub.add_parser("eval", help="Run the offline evaluation benchmark.")
     p_eval.add_argument("--backend", default="local", help="Backend name or module:Class.")
     p_eval.add_argument("--tree", default=None, help="Path to a Soul Tree YAML file.")
-    p_eval.add_argument("--benchmark", default=None, help="Path to benchmark JSON file, or 'real' for benchmark_real.json.")
+    p_eval.add_argument("--benchmark", default=None,
+                        help="Benchmark JSON path or alias ('real', 'curated'); comma-separate several to combine.")
     p_eval.add_argument("--nlp-dir", default=None, help="Optional local ONNX NLP model directory.")
     p_eval.add_argument("--multi-root", action="store_true", help="Allow two tags, as the router does.")
     p_eval.add_argument("--calibration", default=None, help="Apply a fitted calibration JSON (see calibrate).")
@@ -269,6 +333,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_seed.add_argument("--out", default=None, help="Write the benchmark here instead of stdout.")
     p_seed.add_argument("--name", default="atma-tasks", help="Benchmark name.")
     p_seed.set_defaults(func=_cmd_seed_benchmark)
+
+    p_live = sub.add_parser(
+        "seed-curated",
+        help="Append owner feedback and hand-tagged tasks to the curated benchmark's holdout split.",
+    )
+    p_live.add_argument("--feedback", default=None, help="`atma task feedback --json` output.")
+    p_live.add_argument("--tasks-json", default=None, help="`atma task list --json` output (manual tags are gold).")
+    p_live.add_argument("--into", default="curated", help="Benchmark to append to (default: curated).")
+    p_live.add_argument("--dedupe-against", nargs="*", default=["real"],
+                        help="Other benchmarks whose titles must not be repeated (default: real).")
+    p_live.add_argument("--split", default="holdout", help="Split for the new cases (default: holdout).")
+    p_live.add_argument("--dry-run", action="store_true", help="Show what would be added without writing.")
+    p_live.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_live.set_defaults(func=_cmd_seed_curated)
 
     p_back = sub.add_parser("backends", help="List available classifier backends.")
     p_back.add_argument("--json", action="store_true", help="Emit JSON output.")
