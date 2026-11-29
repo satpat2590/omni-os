@@ -675,6 +675,9 @@ def test_dispatch_profile_soul_tree_across_all_harnesses(tmp_path):
         profile="soul-tree",
     )
     assert "Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)" in prompt
+    assert "atma/soul_tree/AGENTS.md" in prompt
+    assert "atma/bin/atma soul-tree probe" in prompt
+    assert "atma/bin/atma soul-tree board" in prompt
     assert "atma/soul_tree/**" in prompt
     assert "NO artificial global node count cap" in prompt
     assert "atma/soul_tree/drift_policy.yaml" in prompt
@@ -741,11 +744,143 @@ def test_dispatch_profile_soul_tree_across_all_harnesses(tmp_path):
             profile="nonexistent",
         )
 
-    # CLI argument parser supports --profile soul-tree for both plan and run
+    # CLI argument parser supports --profile soul-tree for both plan and run (and defaults to None for auto-selection)
     parser = argparse.ArgumentParser()
     dispatch.add_arguments(parser)
+    parsed_auto = parser.parse_args(["plan", "44", "--harness", "codex"])
+    assert parsed_auto.profile is None
     parsed_plan = parser.parse_args(["plan", "44", "--harness", "codex", "--profile", "soul-tree"])
     assert parsed_plan.profile == "soul-tree"
     parsed_run = parser.parse_args(["run", "44", "--harness", "antigravity", "--profile", "soul-tree"])
     assert parsed_run.profile == "soul-tree"
+
+
+def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(db_url, tmp_path, monkeypatch):
+    repo = _init_git_repo(tmp_path / "repo")
+    wt_dir = tmp_path / "worktrees"
+    monkeypatch.setenv("OMNI_BOARD_URL", db_url)
+    monkeypatch.setenv("OMNI_AGENT", "antigravity")
+
+    b = Board(db_url, actor="antigravity")
+    st_card = b.add(
+        "Expand literature branch",
+        body="Add world literature leaf with contrastive excludes.",
+        status="ready",
+        priority=2,
+        domain="soul-tree",
+        labels=["missing-node", "literature"],
+        metadata={"failure_mode": "missing_soul_tree_node", "node_id": "learning/literature"},
+    )
+    dispatch.delegate(db_url, st_card["id"], "codex", actor="antigravity")
+
+    # 1. Auto-select profile="soul-tree" and soul-tree- branch slug when domain == "soul-tree"
+    auto_plan = dispatch.dispatch_card(
+        st_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert auto_plan.profile == "soul-tree"
+    assert auto_plan.domain == "soul-tree"
+    assert auto_plan.env == {"OMNI_AGENT": "codex", "OMNI_SCOPE": "soul-tree"}
+    assert auto_plan.branch == f"agent/codex/omni-{st_card['id']}-soul-tree-expand-literature-branch"
+    assert "Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)" in auto_plan.prompt
+    assert "atma/soul_tree/AGENTS.md" in auto_plan.prompt
+    assert "atma/bin/atma soul-tree probe" in auto_plan.prompt
+    assert "atma/bin/atma soul-tree board" in auto_plan.prompt
+    assert "- Domain: soul-tree" in auto_plan.prompt
+    assert "- Labels: missing-node, literature" in auto_plan.prompt
+    assert "missing_soul_tree_node" in auto_plan.prompt
+
+    # 2. Explicit --profile default overrides domain auto-selection and avoids soul-tree- branch prefix
+    override_plan = dispatch.dispatch_card(
+        st_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+        profile="default",
+    )
+    assert override_plan.profile == "default"
+    assert override_plan.domain == "soul-tree"
+    assert override_plan.env == {"OMNI_AGENT": "codex"}
+    assert override_plan.branch == f"agent/codex/omni-{st_card['id']}-expand-literature-branch"
+    assert "OMNI_SCOPE=soul-tree" not in override_plan.prompt
+
+    # 3. Title already starting with "Soul Tree" does not double the soul-tree- prefix
+    prefixed_card = b.add("Soul Tree math leaf", status="ready", domain="soul-tree")
+    dispatch.delegate(db_url, prefixed_card["id"], "codex", actor="antigravity")
+    prefixed_plan = dispatch.dispatch_card(
+        prefixed_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert prefixed_plan.branch == f"agent/codex/omni-{prefixed_card['id']}-soul-tree-math-leaf"
+
+    # 4. Existing linked branch on card is preserved
+    b.link(prefixed_card["id"], branch="agent/codex/custom-soul-tree-branch")
+    linked_plan = dispatch.dispatch_card(
+        prefixed_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert linked_plan.branch == "agent/codex/custom-soul-tree-branch"
+
+    # 5. Platform card stays default unless --profile soul-tree is explicitly passed
+    plat_card = b.add("Regular platform task", status="ready", domain="platform")
+    dispatch.delegate(db_url, plat_card["id"], "codex", actor="antigravity")
+    plat_default = dispatch.dispatch_card(
+        plat_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert plat_default.profile == "default"
+    assert plat_default.branch == f"agent/codex/omni-{plat_card['id']}-regular-platform-task"
+
+    # 6. CLI `plan` auto-selects soul-tree when --profile is omitted and respects --profile default
+    parser = argparse.ArgumentParser()
+    dispatch.add_arguments(parser)
+
+    def run_cli(*argv):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = dispatch.run(parser.parse_args(list(argv)))
+        return code, buf.getvalue()
+
+    code, out = run_cli(
+        "plan", str(st_card["id"]),
+        "--repo-root", str(repo),
+        "--worktrees-dir", str(wt_dir),
+        "--json",
+    )
+    assert code == 0
+    cli_auto = json.loads(out)
+    assert cli_auto["profile"] == "soul-tree"
+    assert cli_auto["env"]["OMNI_SCOPE"] == "soul-tree"
+    assert cli_auto["branch"] == f"agent/codex/omni-{st_card['id']}-soul-tree-expand-literature-branch"
+
+    code, out = run_cli(
+        "plan", str(st_card["id"]),
+        "--profile", "default",
+        "--repo-root", str(repo),
+        "--worktrees-dir", str(wt_dir),
+        "--json",
+    )
+    assert code == 0
+    cli_override = json.loads(out)
+    assert cli_override["profile"] == "default"
+    assert "OMNI_SCOPE" not in cli_override["env"]
+    assert cli_override["branch"] == f"agent/codex/omni-{st_card['id']}-expand-literature-branch"
 
