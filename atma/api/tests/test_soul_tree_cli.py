@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
+import stat
 import subprocess
 import sys
 
@@ -14,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from atma.cli import main as cli_main  # noqa: E402
+from atma.cli import build_parser, main as cli_main  # noqa: E402
 from atma.soul_tree import (  # noqa: E402
     DEFAULT_TREE_PATH,
     SoulNode,
@@ -1080,3 +1082,151 @@ def test_cli_migrate_command_applies_pending_migrations(atma_db, monkeypatch, ca
     migrated = json.loads(capsys.readouterr().out)
     assert migrated["action"] == "migrated"
     assert migrated["applied"] == []
+
+
+def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
+    parser = build_parser()
+    subcommands = [
+        ["add", "Read philosophy", "--json"],
+        ["list", "--json"],
+        ["show", "1", "--json"],
+        ["edit", "1", "--title", "Updated", "--json"],
+        ["complete", "1", "--json"],
+        ["archive", "1", "--json"],
+        ["feedback", "--json"],
+    ]
+    for args in subcommands:
+        ns_task = parser.parse_args(["task", *args])
+        ns_dharma = parser.parse_args(["dharma", *args])
+        assert ns_dharma.domain == "dharma"
+        assert ns_dharma.task_cmd == ns_task.task_cmd
+        assert ns_dharma.func is ns_task.func
+
+    # `atma/bin/atma dharma --help` succeeds and lists subcommands.
+    help_res = _run_atma_bin(["dharma", "--help"])
+    assert help_res.returncode == 0, help_res.stderr
+    for name in ("add", "list", "show", "edit", "complete", "archive", "feedback"):
+        assert name in help_res.stdout
+
+    # End-to-end lifecycle using `atma dharma ...` against Postgres.
+    env_db = {"ATMA_DATABASE_URL": atma_db, "ATMA_OWNER_ID": "1"}
+    res = _run_atma_bin(["dharma", "add", "Practice piano", "--priority", "3", "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    created = json.loads(res.stdout)
+    assert created["title"] == "Practice piano"
+    assert created["category"] == "mental"
+
+    res = _run_atma_bin(["dharma", "list", "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    assert [t["id"] for t in json.loads(res.stdout)] == [created["id"]]
+
+    res = _run_atma_bin(["dharma", "show", str(created["id"]), "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["id"] == created["id"]
+
+    res = _run_atma_bin(
+        ["dharma", "edit", str(created["id"]), "--title", "Practice piano arpeggios", "--json"],
+        env_extra=env_db,
+    )
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["title"] == "Practice piano arpeggios"
+
+    res = _run_atma_bin(["dharma", "complete", str(created["id"]), "--notes", "Steady", "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["points_earned"] == 30
+
+    res = _run_atma_bin(["dharma", "archive", str(created["id"]), "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["is_active"] is False
+
+    res = _run_atma_bin(["dharma", "feedback", "--json"], env_extra=env_db)
+    assert res.returncode == 0, res.stderr
+    assert isinstance(json.loads(res.stdout), list)
+
+
+def test_wrapper_scripts_resolve_venv_via_git_common_dir(tmp_path):
+    wrappers = {
+        "atma-train": "utils.classifiers.training",
+        "atma-bakeoff": "utils.classifiers.bakeoff",
+        "atma-distill": "utils.classifiers.distill",
+        "atma-classify": "utils.classifiers.cli",
+    }
+
+    main_repo = tmp_path / "main-repo"
+    (main_repo / "scripts").mkdir(parents=True)
+    for name in wrappers:
+        dst = main_repo / "scripts" / name
+        shutil.copy2(REPO_ROOT / "scripts" / name, dst)
+        dst.chmod(dst.stat().st_mode | stat.S_IXUSR)
+
+    git_env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(["git", "init", "-b", "main"], cwd=main_repo, env=git_env, check=True, capture_output=True)
+    subprocess.run(["git", "add", "scripts"], cwd=main_repo, env=git_env, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=main_repo, env=git_env, check=True, capture_output=True)
+
+    # Create a fake venv ONLY in main_repo (not in the worktree).
+    fake_venv_py = main_repo / "atma" / "api" / ".venv" / "bin" / "python"
+    fake_venv_py.parent.mkdir(parents=True)
+    fake_venv_py.write_text(
+        "#!/bin/bash\nprintf 'RESOLVED_VENV\\nPYTHONPATH=%s\\nARGS=%s\\n' \"$PYTHONPATH\" \"$*\"\n",
+        encoding="utf-8",
+    )
+    fake_venv_py.chmod(0o755)
+
+    # Create a linked git worktree with NO local venv.
+    wt_dir = tmp_path / "worktree"
+    subprocess.run(
+        ["git", "worktree", "add", "-b", "wt-branch", str(wt_dir)],
+        cwd=main_repo,
+        env=git_env,
+        check=True,
+        capture_output=True,
+    )
+    assert not (wt_dir / "atma" / "api" / ".venv").exists()
+
+    # Put a poison python3 first on PATH so fallback to system python3 would fail immediately.
+    poison_bin = tmp_path / "poison-bin"
+    poison_bin.mkdir()
+    poison_py = poison_bin / "python3"
+    poison_py.write_text("#!/bin/bash\necho POISON_SYSTEM_PYTHON >&2\nexit 99\n", encoding="utf-8")
+    poison_py.chmod(0o755)
+
+    clean_env = {k: v for k, v in os.environ.items() if k not in ("OMNI_PYTHON", "ATMA_PYTHON", "PYTHONPATH")}
+    clean_env["PATH"] = f"{poison_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}"
+
+    expected_wt_real = str(wt_dir.resolve())
+    for name, expected_mod in wrappers.items():
+        script_path = wt_dir / "scripts" / name
+        res = subprocess.run(
+            [str(script_path), "--help"],
+            cwd=wt_dir,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert res.returncode == 0, f"{name} failed: {res.stderr}"
+        assert "RESOLVED_VENV" in res.stdout, f"{name} did not use common-dir venv: {res.stdout}"
+        assert f"PYTHONPATH={expected_wt_real}/atma/api:{expected_wt_real}/lib/src" in res.stdout
+        assert f"ARGS=-m {expected_mod} --help" in res.stdout
+
+        # Also verify invocation through a symlink resolves the worktree and common-dir venv.
+        sym = tmp_path / f"link-{name}"
+        sym.symlink_to(script_path)
+        sym_res = subprocess.run(
+            [str(sym), "--help"],
+            cwd=tmp_path,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert sym_res.returncode == 0, f"symlink {name} failed: {sym_res.stderr}"
+        assert "RESOLVED_VENV" in sym_res.stdout
+        assert f"ARGS=-m {expected_mod} --help" in sym_res.stdout

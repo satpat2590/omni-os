@@ -1,6 +1,6 @@
 ---
 name: omni-review
-description: Review an Omni OS branch or pull request for correctness, base hygiene, migrations, secrets and workflow compliance, and report findings ranked by severity. Use when asked to review, before moving your own card to review, and before an operator publishes.
+description: Review an Omni OS branch or pull request for correctness, base hygiene, migrations, secrets and workflow compliance, and report findings ranked by severity. Use when asked to review, before moving your own card to review, and before merging a base PR on GitHub as `omnidev`.
 ---
 
 # Reviewing an Omni change
@@ -38,7 +38,10 @@ Then run the test suites for every component the diff touches (`omni-test`).
    calls go only where configured. Local services bind to loopback.
 4. **Base and instance separation.** Base doesn't hardcode an owner id, a person, a path or a
    domain (the owner is `ATMA_OWNER_ID`). It never edits an instance-owned path (`registry.yaml`,
-   `rules/GLOBAL.md`, `repos.yaml`, `omni_ontology.yaml`, `docs/INSTANCE.md`).
+   `rules/GLOBAL.md`, `repos.yaml`, `omni_ontology.yaml`, `docs/INSTANCE.md`). Base branches are
+   pushed, opened as PRs, reviewed, and merged exclusively as `omnidev` directly against GitHub
+   `main` (never left solely in a local bare repo and never routed through the personal `omni`
+   account).
 5. **Tests.** New behaviour has a test that would fail without it. Nothing was skipped or loosened
    to pass.
 6. **Scope and size.** One card's worth. Unrelated refactors are a finding ("split into OMNI-…").

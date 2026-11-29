@@ -13,7 +13,7 @@ if [ "${OMNI_ALLOW_DIRECT_COMMIT:-0}" != "1" ] && [ ! -f "$MERGE_HEAD_PATH" ]; t
         main|instance/*)
             echo "pre-commit: direct commits on '$BRANCH' are not allowed." >&2
             echo "  Work on a branch (e.g. agent/<agent>/omni-<id>-<slug>) in a worktree," >&2
-            echo "  or set OMNI_ALLOW_DIRECT_COMMIT=1 for operator releases/merges." >&2
+            echo "  or set OMNI_ALLOW_DIRECT_COMMIT=1 for explicit release/merge overrides." >&2
             exit 1
             ;;
     esac

@@ -1,16 +1,22 @@
 # Atma
 
-Atma is the personal growth domain included in Omni OS. It ships with a **CLI-first backend** (`atma/bin/atma`), a decoupled declarative **Soul Tree** (`atma/soul_tree/omni_soul_tree.yaml`), a swappable two-stage **hierarchical classifier** (`api/utils/classifiers/`), an MCP bridge (`mcp/`), and a native Mac application.
+Atma is the personal growth domain included in Omni OS. It is organized around three decoupled pillars:
+
+- **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
+- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`). **Sprint #4 primary focus.**
+- **Dokim** — Governance rules, verification, testing, and validated point awarding (including future Opt-Out Exams). **Explicitly left untouched during Sprint #4** while Soul Tree is paramount.
+
+It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
 
 ## CLI quickstart
 
 ```bash
 atma/bin/atma install-cli          # install `atma` onto ~/.local/bin
 atma migrate                       # apply pending Atma SQL migrations
-atma add-task                      # interactive task menu (or pass a title + --json)
-atma list-tasks
-atma complete-task                 # interactive picker (or pass task ID)
-atma tree show                     # inspect the Soul Tree
+atma dharma list                   # list Dharma tasks (alias for `atma task list`)
+atma dharma add "Practice piano"   # create a Dharma task (or `atma add-task` for interactive menu)
+atma complete-task                 # interactive picker (or `atma dharma complete <id>`)
+atma tree show                     # inspect the Soul Tree (alias: `atma soul-tree`)
 atma tree validate                 # validate Soul Tree YAML
 atma tree sync                     # sync Soul Tree nodes into public.tags
 scripts/atma-classify eval         # evaluate hierarchical root -> leaf classification
