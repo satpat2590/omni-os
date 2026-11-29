@@ -3,7 +3,7 @@
 
 Enforces:
 - Write/edit allowlist loaded from .agents/agents/soul-tree/manifest.yaml
-- Hard denial of live owner home, ~/.config/omni/*.env, launchctl, and direct commits to main/instance/*
+- Hard denial of homes listed in OMNI_PROTECTED_HOMES, ~/.config/omni/*.env, launchctl, and direct commits to main/instance/*
 - Hard denial of shell write/mutation commands targeting out-of-scope paths
 """
 from __future__ import annotations
@@ -39,8 +39,9 @@ DEFAULT_DENIED_GLOBS: tuple[str, ...] = (
     "**/*.env",
 )
 
-_OWNER_HOME_RE = re.compile(
-    r"(?i)(?:^|[\s'\"=:;,])(?:~omni(?:/|$|\s|['\"])|/(?:Users|home)/omni(?:/|$|\s|['\"]))"
+_PROTECTED_HOMES_UNSET = (
+    "Soul Tree scope guard: OMNI_PROTECTED_HOMES is unset. "
+    "Set it to a colon- or comma-separated list of protected home paths before this agent runs."
 )
 _OMNI_ENV_RE = re.compile(
     r"(?i)(?:\.config/omni(?:/[^\s'\"]*\.env|/|\b)|OMNI_ENV_DIR\b|\.env(?:\b|$))"
@@ -204,22 +205,45 @@ def _split_shell_segments(command: str) -> list[str]:
     return segments
 
 
-def _owner_home_prefixes() -> tuple[str, ...]:
-    return (
-        os.path.join(os.sep, "Users", "omni"),
-        os.path.join(os.sep, "home", "omni"),
-    )
+def protected_homes() -> Optional[list[str]]:
+    """Homes from ``OMNI_PROTECTED_HOMES`` (colon or comma separated).
+
+    ``None`` means the variable is unset or empty. Callers fail closed.
+    """
+    raw = os.environ.get("OMNI_PROTECTED_HOMES")
+    if raw is None or not raw.strip():
+        return None
+    homes: list[str] = []
+    for part in re.split(r"[:,]", raw):
+        item = part.strip().rstrip("/")
+        if item:
+            homes.append(item)
+    return homes or None
 
 
-def _is_owner_home_path(raw_path: str) -> bool:
-    if not raw_path:
+def _protected_home_regex(homes: Sequence[str]) -> re.Pattern[str]:
+    parts = [re.escape(home) + r"(?:/|$|\s|['\"])" for home in homes]
+    return re.compile(r"(?i)(?:^|[\s'\"=:;,])(?:" + "|".join(parts) + r")")
+
+
+def _is_owner_home_path(raw_path: str, homes: Sequence[str]) -> bool:
+    if not raw_path or not homes:
         return False
     stripped = raw_path.strip()
-    if stripped.startswith("~omni") and (len(stripped) == 5 or stripped[5] == "/"):
-        return True
     norm = os.path.normpath(stripped)
-    for prefix in _owner_home_prefixes():
+    norm_low = norm.lower()
+    for home in homes:
+        if home.startswith("~"):
+            low = stripped.lower()
+            hlow = home.lower()
+            if low == hlow or low.startswith(hlow + "/"):
+                return True
+            continue
+        prefix = os.path.normpath(home)
+        prefix_low = prefix.lower()
         if norm == prefix or norm.startswith(prefix + os.sep):
+            return True
+        if norm_low == prefix_low or norm_low.startswith(prefix_low + os.sep):
             return True
     return False
 
@@ -387,11 +411,12 @@ def _check_write_path(
     repo_root: Optional[Path],
     allowed_globs: Sequence[str],
     denied_globs: Sequence[str],
+    homes: Sequence[str],
 ) -> Optional[dict[str, Any]]:
     if not raw_path or not raw_path.strip():
         return _deny("Soul Tree scope guard: missing target file path.")
-    if _is_owner_home_path(raw_path):
-        return _deny("Soul Tree scope guard: touching the live owner home directory is forbidden.")
+    if _is_owner_home_path(raw_path, homes):
+        return _deny("Soul Tree scope guard: touching a protected home directory is forbidden.")
     if _is_secret_env_path(raw_path):
         return _deny("Soul Tree scope guard: reading or modifying .env / ~/.config/omni/*.env files is forbidden.")
     if repo_root is None:
@@ -425,13 +450,14 @@ def _check_shell_command(
     repo_root: Optional[Path],
     allowed_globs: Sequence[str],
     denied_globs: Sequence[str],
+    homes: Sequence[str],
 ) -> dict[str, Any]:
-    if _OWNER_HOME_RE.search(command):
-        return _deny("Soul Tree scope guard: commands referencing the live owner home directory are forbidden.")
+    if _protected_home_regex(homes).search(command):
+        return _deny("Soul Tree scope guard: commands referencing a protected home directory are forbidden.")
     if _OMNI_ENV_RE.search(command):
         return _deny("Soul Tree scope guard: commands accessing ~/.config/omni/*.env or .env files are forbidden.")
     if _LAUNCHCTL_RE.search(command):
-        return _deny("Soul Tree scope guard: launchctl is forbidden in omnidev / Soul Tree agent sessions.")
+        return _deny("Soul Tree scope guard: launchctl is forbidden in Soul Tree agent sessions.")
     if _OVERRIDE_ENV_RE.search(command):
         return _deny("Soul Tree scope guard: bypassing commit or scope guardrails via OMNI_ALLOW_* is forbidden.")
     if _DIRECT_MAIN_COMMIT_RE.search(command):
@@ -457,6 +483,7 @@ def _check_shell_command(
             repo_root=repo_root,
             allowed_globs=allowed_globs,
             denied_globs=denied_globs,
+            homes=homes,
         )
         if denied is not None:
             return denied
@@ -490,6 +517,7 @@ def _check_shell_command(
                     repo_root=repo_root,
                     allowed_globs=allowed_globs,
                     denied_globs=denied_globs,
+                    homes=homes,
                 )
                 if denied is not None:
                     return denied
@@ -504,6 +532,7 @@ def _check_shell_command(
                     repo_root=repo_root,
                     allowed_globs=allowed_globs,
                     denied_globs=denied_globs,
+                    homes=homes,
                 )
                 if denied is not None:
                     return denied
@@ -517,6 +546,7 @@ def _check_shell_command(
                     repo_root=repo_root,
                     allowed_globs=allowed_globs,
                     denied_globs=denied_globs,
+                    homes=homes,
                 )
                 if denied is not None:
                     return denied
@@ -534,6 +564,10 @@ def evaluate_pre_tool_use(payload: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(args, Mapping):
         args = {}
 
+    homes = protected_homes()
+    if homes is None:
+        return _deny(_PROTECTED_HOMES_UNSET)
+
     repo_root = find_repo_root(payload)
     cwd_raw = payload.get("cwd")
     cwd = Path(cwd_raw).expanduser().resolve() if isinstance(cwd_raw, str) and cwd_raw.strip() else (repo_root or Path.cwd())
@@ -547,6 +581,7 @@ def evaluate_pre_tool_use(payload: Mapping[str, Any]) -> dict[str, Any]:
             repo_root=repo_root,
             allowed_globs=allowed_globs,
             denied_globs=denied_globs,
+            homes=homes,
         )
         return denied if denied is not None else _allow()
 
@@ -558,6 +593,7 @@ def evaluate_pre_tool_use(payload: Mapping[str, Any]) -> dict[str, Any]:
             repo_root=repo_root,
             allowed_globs=allowed_globs,
             denied_globs=denied_globs,
+            homes=homes,
         )
 
     return _allow()

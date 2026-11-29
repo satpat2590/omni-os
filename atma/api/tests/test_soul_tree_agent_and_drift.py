@@ -202,7 +202,35 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
 # ---------------------------------------------------------------------------
 
 
-def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path):
+def test_guard_scope_fails_closed_when_protected_homes_unset(tmp_path, monkeypatch):
+    monkeypatch.delenv("OMNI_PROTECTED_HOMES", raising=False)
+    guard = _load_module("guard_scope_unset", PLUGIN_DIR / "hooks" / "guard_scope.py")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    denied = guard.evaluate_pre_tool_use(
+        {
+            "cwd": str(repo),
+            "toolCall": {"name": "edit_file", "args": {"Path": str(repo / "atma/soul_tree/x.yaml")}},
+        }
+    )
+    assert denied["decision"] == "deny"
+    assert "OMNI_PROTECTED_HOMES" in denied["reason"]
+
+    monkeypatch.setenv("OMNI_PROTECTED_HOMES", " , : ")
+    denied_blank = guard.evaluate_pre_tool_use(
+        {
+            "cwd": str(repo),
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "echo ok"}},
+        }
+    )
+    assert denied_blank["decision"] == "deny"
+    assert "OMNI_PROTECTED_HOMES" in denied_blank["reason"]
+
+
+def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path, monkeypatch):
+    home = os.path.join(os.sep, "Users", "instance")
+    other = os.path.join(os.sep, "home", "instance")
+    monkeypatch.setenv("OMNI_PROTECTED_HOMES", f"{home},{other}:~instance")
     guard = _load_module("guard_scope", PLUGIN_DIR / "hooks" / "guard_scope.py")
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -227,13 +255,19 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path):
         res = call_guard("edit_file", {"Path": str(repo / bad_rel)})
         assert res["decision"] == "deny", f"Expected deny for {bad_rel}"
 
-    # Denied live owner home & secret env files
-    owner_path = os.path.join(os.sep, "Users", "omni", "omni", "atma", "soul_tree", "omni_soul_tree.yaml")
-    assert call_guard("write_file", {"Path": owner_path})["decision"] == "deny"
+    # Denied protected homes & secret env files
+    owner_path = os.path.join(home, "checkout", "atma", "soul_tree", "omni_soul_tree.yaml")
+    home_hit = call_guard("write_file", {"Path": owner_path})
+    assert home_hit["decision"] == "deny"
+    assert "protected home" in home_hit["reason"]
+    assert call_guard("write_file", {"Path": "~instance/checkout/tree.yaml"})["decision"] == "deny"
     assert call_guard("write_file", {"Path": "~/.config/omni/secrets.env"})["decision"] == "deny"
 
     # Denied shell commands (including unquoted and quoted redirections / tee)
-    assert call_guard("run_command", {"CommandLine": f"cat {owner_path}"})["decision"] == "deny"
+    shell_hit = call_guard("run_command", {"CommandLine": f"cat {owner_path}"})
+    assert shell_hit["decision"] == "deny"
+    assert "protected home" in shell_hit["reason"]
+    assert call_guard("run_command", {"CommandLine": "cat ~instance/secrets"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "cat ~/.config/omni/board.env"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "launchctl list"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "echo hi > AGENTS.md"})["decision"] == "deny"
@@ -277,6 +311,7 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        env={**os.environ, "OMNI_PROTECTED_HOMES": f"{home}:~instance"},
     )
     assert json.loads(proc.stdout)["decision"] == "deny"
 
@@ -604,6 +639,8 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
     )
     assert snap_path.is_file()
     assert latest_path is not None and latest_path.is_file()
+    assert json.loads(latest_path.read_text(encoding="utf-8")) == {"snapshot": snap_path.name}
+    assert load_snapshot("latest", snapshots_dir=tmp_path / "snaps")["structure_hash"] == snap["structure_hash"]
     assert snap["trained_manifest"]["model_id"] == "test-encoder"
 
     bad_manifest = ModelArtifactManifest(
@@ -808,6 +845,17 @@ def test_soul_tree_pack_resolution_and_backwards_compatibility(tmp_path, monkeyp
         resolve_soul_tree_pack(bad_pack)
 
 
+def test_committed_latest_snapshot_is_a_pointer():
+    latest = DEFAULT_SNAPSHOTS_DIR / "latest.json"
+    pointer = json.loads(latest.read_text(encoding="utf-8"))
+    assert pointer == {"snapshot": "wave1-stem.json"}
+    loaded = load_snapshot("latest")
+    direct = load_snapshot(DEFAULT_SNAPSHOTS_DIR / "wave1-stem.json")
+    assert loaded["structure_hash"] == direct["structure_hash"]
+    assert loaded["tag"] == "wave1-stem"
+    assert "nodes" in loaded and "nodes" not in pointer
+
+
 def test_cli_snapshot_drift_expand_check_and_semantic_audit(tmp_path, capsys):
     snaps = tmp_path / "snaps"
     rc = cli_main(["soul-tree", "snapshot", "--tag", "cli-base", "--snapshots-dir", str(snaps), "--json"])
@@ -815,7 +863,7 @@ def test_cli_snapshot_drift_expand_check_and_semantic_audit(tmp_path, capsys):
     snap_out = json.loads(capsys.readouterr().out)
     assert snap_out["tag"] == "cli-base"
     assert (snaps / "cli-base.json").is_file()
-    assert (snaps / "latest.json").is_file()
+    assert json.loads((snaps / "latest.json").read_text(encoding="utf-8")) == {"snapshot": "cli-base.json"}
 
     rc = cli_main(["soul-tree", "drift", "--against", "cli-base", "--snapshots-dir", str(snaps), "--json"])
     assert rc == 0

@@ -22,6 +22,8 @@ CHECKS = {
     "personal email": r"\b[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|outlook|hotmail|icloud|me|proton|protonmail)\.(com|me)\b",
     "home path": r"(?<![\w$])/(Users|home)/(?!Shared/)[A-Za-z0-9._-]+/",
     "private address": r"\b(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b",
+    # Account names from the original dev machines. The product name "omni" is not an account.
+    "account name": r"(?i)\b(?:omnidev|omnisatya|satya)\b",
 }
 SKIP = re.compile(r"(^|/)(package-lock\.json|.*\.(png|jpg|jpeg|gif|ico|onnx|lock))$")
 # The hygiene check itself, and its own tests, have to name what they look for.

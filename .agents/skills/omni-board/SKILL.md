@@ -40,7 +40,7 @@ scripts/omni-dispatch plan 12 --json             # build structured card brief &
 | `backlog` | Known work, not ready to start. | Anyone adding a card. |
 | `ready` | Clear enough that an agent can pick it up. | Whoever refines the card. |
 | `in_progress` | Claimed. **Exactly one agent holds it.** | `claim` does this. |
-| `review` | A pull request is open on GitHub. | The holder (`omnidev` for base), after pushing to GitHub and opening the PR. |
+| `review` | A pull request is open on GitHub. | The holder (dev account for base), after pushing to GitHub and opening the PR. |
 | `blocked` | Waiting on a decision or another card. Say which in a comment. | The holder. |
 | `done` | Merged into public `main` on GitHub (or `instance/<name>` for instance cards), with CI green. | The holder or the owner, after the merge. |
 | `dropped` | Not going to happen. Say why. | The owner. |
@@ -60,11 +60,11 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
 - **New findings become cards.** A bug you noticed, a refactor you'd like, a review comment
   outside the change: `add` it with enough context that someone else can start, and don't do it in
   your current branch.
-- **Scope.** `base` is work for the public repo — branches, pushes, GitHub PRs, reviews, and merges
-  are done exclusively as `omnidev` directly against `github.com/satpat2590/omni-os` (never left
-  only in a local bare repo and never routed through `omni`). `instance` is work on one machine's
-  private `instance/<name>` branch (done as `omni` in a worktree; `omni` only pulls read-only base
-  updates from public `main`).
+- **Scope.** `base` is work for the public repo. Branches, pushes, GitHub PRs, reviews, and merges
+  are done as the dev account against `github.com/satpat2590/omni-os` (never left only in a local
+  bare repo, never routed through the instance account). `instance` is one machine's
+  `instance/<name>` branch, done in a worktree. That account only pulls read-only base updates
+  from public `main`. Roles are in `AGENTS.md`.
 
 ## Writing a good card
 

@@ -32,7 +32,7 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 | Public hygiene | `python3 scripts/hygiene.py` | nothing |
 | Commit trailers | `python3 scripts/check_trailers.py origin/main..HEAD` | the branch's history |
 
-**Server URLs.** As `omnidev`, the testing ground's own cluster:
+**Server URLs.** On the dev account, the testing ground's own cluster:
 
 ```bash
 export ATMA_TEST_SERVER_URL="postgresql:///postgres?host=$HOME/pgdata&port=5434"

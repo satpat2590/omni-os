@@ -25,6 +25,10 @@ def _scan(tmp_path, text, **extra):
     ("cd /Users/alice/omni", "home path"),
     ("ssh into 192.168.1.20", "private address"),
     ("-----BEGIN OPENSSH PRIVATE KEY-----", "private key"),
+    ("the dev checkout is omnidev", "account name"),
+    ("login omnisatya", "account name"),
+    ("ask satya", "account name"),
+    ("Account: Omnidev", "account name"),
 ])
 def test_each_kind_of_leak_is_found(tmp_path, text, finding):
     assert _scan(tmp_path, text) == [finding]
@@ -36,6 +40,8 @@ def test_each_kind_of_leak_is_found(tmp_path, text, finding):
     "postgresql:///postgres?host=$HOME/pgdata&port=5434",
     "the shared repo at /Users/Shared/omni-os.git",
     "ATMA_TEST_SERVER_URL=postgresql://postgres:${PGPASSWORD}@localhost/postgres",
+    "the omni platform and an omnibus edit",
+    "satisfaction is not an account, nor is satyamini",
 ])
 def test_placeholders_and_conventions_are_not_findings(tmp_path, text):
     assert _scan(tmp_path, text) == []

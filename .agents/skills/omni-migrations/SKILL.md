@@ -44,6 +44,6 @@ $EDITOR atma/api/migrations/006_short_name.sql
 (cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q tests/test_migrate.py)
 ```
 
-Add or extend a test that exercises the new column or constraint. The personal live instance
-(`omni`) applies the migration when it pulls the merged update read-only from public `main`
-(`omni-release`). Base development (`omnidev`) never touches a live instance database.
+Add or extend a test that exercises the new column or constraint. The instance account
+applies the migration when it pulls the merged update read-only from public `main`
+(`omni-release`). The dev account never touches an instance database. Roles are in `AGENTS.md`.
