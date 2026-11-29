@@ -19,12 +19,26 @@ DEFAULT_ONNX_PROVIDER_CASCADE: tuple[str, ...] = (
 )
 
 
-def resolve_onnx_providers(available: Sequence[str] | None = None) -> list[str]:
+def _is_dynamic_int8_onnx(model_path: str | Path) -> bool:
+    """Detect CPU-targeted dynamic int8 quantized ONNX graphs (e.g. DynamicQuantizeLinear)."""
+    try:
+        raw = Path(model_path).read_bytes()
+    except OSError:
+        return False
+    return b"DynamicQuantizeLinear" in raw or b"MatMulInteger" in raw
+
+
+def resolve_onnx_providers(
+    available: Sequence[str] | None = None,
+    *,
+    model_path: str | Path | None = None,
+) -> list[str]:
     """Select hardware-agnostic ONNX Runtime execution providers with CPU fallback.
 
     Honors an optional comma-separated ``ATMA_ONNX_PROVIDERS`` environment override.
     Otherwise prioritizes available hardware accelerators (CUDA, ROCm, CoreML, DirectML)
-    before falling back to ``CPUExecutionProvider``.
+    before falling back to ``CPUExecutionProvider``, while avoiding CoreML graph-partitioning
+    regressions on CPU-targeted dynamic-int8 ONNX graphs.
     """
     avail_list = list(ort.get_available_providers()) if available is None else list(available)
     avail_set = set(avail_list)
@@ -42,6 +56,14 @@ def resolve_onnx_providers(available: Sequence[str] | None = None) -> list[str]:
         return ["CPUExecutionProvider"]
 
     cascade = [p for p in DEFAULT_ONNX_PROVIDER_CASCADE if p in avail_set]
+    if (
+        model_path is not None
+        and "CoreMLExecutionProvider" in cascade
+        and _is_dynamic_int8_onnx(model_path)
+    ):
+        cascade = [p for p in cascade if p != "CoreMLExecutionProvider"]
+        if "CPUExecutionProvider" not in cascade:
+            cascade.append("CPUExecutionProvider")
     return cascade or ["CPUExecutionProvider"]
 
 
@@ -110,15 +132,20 @@ class Network:
         self.tokenizer.enable_truncation(max_length=256)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
-        selected = list(providers) if providers is not None else resolve_onnx_providers()
+        model_path = Path(directory) / weights
+        selected = (
+            list(providers)
+            if providers is not None
+            else resolve_onnx_providers(model_path=model_path)
+        )
         try:
-            self.session = ort.InferenceSession(str(directory / weights), options, providers=selected)
+            self.session = ort.InferenceSession(str(model_path), options, providers=selected)
             self.providers = selected
         except Exception:
             if selected == ["CPUExecutionProvider"]:
                 raise
             self.session = ort.InferenceSession(
-                str(directory / weights), options, providers=["CPUExecutionProvider"]
+                str(model_path), options, providers=["CPUExecutionProvider"]
             )
             self.providers = ["CPUExecutionProvider"]
 
