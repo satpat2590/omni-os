@@ -1,0 +1,63 @@
+version: 1
+name: omni-soul-tree-drift-policy
+description: >-
+  Three-tier retraining and verification policy for Atma's unbounded Soul Tree.
+  Maps structural and rubric/content churn against a baseline snapshot to the
+  minimum safe update tier without capping global tree size.
+
+tiers:
+  tier_0_reembed:
+    tier: 0
+    label: "Tier 0: Zero-Retrain Instant Re-Embed"
+    action: reembed_only
+    summary: >-
+      Rubric, description, or example refinements below refresh thresholds.
+      Bi-encoder / ONNX node embeddings refresh automatically on tree change;
+      no model retraining is required.
+    recommended_commands:
+      - "atma/bin/atma soul-tree validate"
+      - "atma/bin/atma soul-tree audit --strict --semantic"
+      - "scripts/atma-classify eval --benchmark real --json"
+
+  tier_1_prototype_refresh:
+    tier: 1
+    label: "Tier 1: Fast Prototype & Platt Calibration Refresh"
+    action: prototype_refresh
+    summary: >-
+      Moderate leaf/branch additions, limited renames/moves, or notable rubric
+      churn. Verify benchmark expansion and refresh prototype head + Platt
+      calibration before promotion.
+    thresholds:
+      min_added_nodes: 1
+      min_moved_or_renamed: 1
+      min_rubric_edited: 5
+      min_structural_churn_pct: 1.0
+      min_content_churn_pct: 5.0
+    recommended_commands:
+      - "atma/bin/atma soul-tree audit --strict --semantic"
+      - "atma/bin/atma soul-tree expand-check --against {baseline}"
+      - "scripts/atma-train --backend prototype_head --dataset atma/api/utils/classifiers/benchmark_real.json --output-dir .omni-local/models/prototype-refresh"
+      - "scripts/atma-classify calibrate --benchmark real --out .omni-local/models/calibration.json"
+      - "scripts/atma-classify eval --benchmark real --json"
+
+  tier_2_full_retrain:
+    tier: 2
+    label: "Tier 2: Full Periodic Retrain & Holdout Promotion Gate"
+    action: full_retrain
+    summary: >-
+      Node removals, new L1 top-level subtrees, or high structural/content
+      churn. Requires full encoder retrain, holdout promotion gate verification,
+      and a newly marked trained baseline snapshot.
+    thresholds:
+      min_removed_nodes: 1
+      min_new_l1_subtrees: 1
+      min_moved_or_renamed: 5
+      min_structural_churn_count: 10
+      min_structural_churn_pct: 10.0
+      min_content_churn_pct: 20.0
+    recommended_commands:
+      - "atma/bin/atma soul-tree audit --strict --semantic"
+      - "atma/bin/atma soul-tree expand-check --against {baseline}"
+      - "scripts/atma-train --backend pytorch_encoder --device auto --dataset atma/api/utils/classifiers/benchmark_real.json --output-dir .omni-local/models/full-retrain --export-onnx"
+      - "scripts/atma-classify eval --benchmark real --json"
+      - "atma/bin/atma soul-tree snapshot --tag v2-trained --mark-trained --manifest .omni-local/models/full-retrain/manifest.json"

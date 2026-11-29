@@ -7,6 +7,8 @@ mutate, diff, and swap Soul Trees independently of `public.tasks` and `public.ta
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
+import os
 from pathlib import Path
 import re
 from typing import Any, Iterable, Mapping, Optional, Union
@@ -14,6 +16,10 @@ from typing import Any, Iterable, Mapping, Optional, Union
 import yaml
 
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
+PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
+DEFAULT_PACK_TREE_FILE = "tree.yaml"
+DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
+DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
 SUPPORTED_SCHEMA_VERSIONS = (1, 2)
@@ -211,9 +217,149 @@ class _IndentedSafeDumper(yaml.SafeDumper):
         return super().increase_indent(flow, False)
 
 
+@dataclass(frozen=True)
+class SoulTreePack:
+    """Declarative Soul Tree Pack directory bundle (soul-tree-pack.json + tree.yaml + optional metadata)."""
+
+    pack_dir: Path
+    name: str
+    tree_path: Path
+    manifest_path: Path
+    pack_version: int = 1
+    description: str = ""
+    snapshots_dir: Optional[Path] = None
+    drift_policy_path: Optional[Path] = None
+    manifest: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "pack_dir": str(self.pack_dir),
+            "name": self.name,
+            "pack_version": self.pack_version,
+            "description": self.description,
+            "manifest_path": str(self.manifest_path),
+            "tree_path": str(self.tree_path),
+            "snapshots_dir": str(self.snapshots_dir) if self.snapshots_dir is not None else None,
+            "drift_policy_path": str(self.drift_policy_path) if self.drift_policy_path is not None else None,
+        }
+
+
+def _resolve_pack_member(pack_root: Path, rel_path: str, *, field_name: str) -> Path:
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise ValueError(f"Soul Tree Pack {field_name!r} must be a non-empty relative path.")
+    candidate = (pack_root / rel_path.strip()).resolve()
+    resolved_root = pack_root.resolve()
+    if candidate != resolved_root and resolved_root not in candidate.parents:
+        raise ValueError(
+            f"Soul Tree Pack {field_name!r} ({rel_path!r}) must stay within pack directory {resolved_root}."
+        )
+    return candidate
+
+
+def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
+    """Resolve and validate a declarative Soul Tree Pack directory."""
+    root = Path(pack_dir).expanduser().resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(f"Soul Tree Pack directory does not exist: {root}")
+    manifest_path = root / PACK_MANIFEST_FILENAME
+    if not manifest_path.is_file():
+        raise FileNotFoundError(
+            f"Soul Tree Pack directory {root} is missing required {PACK_MANIFEST_FILENAME}."
+        )
+    try:
+        raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in {manifest_path}: {exc}") from exc
+    if not isinstance(raw_manifest, Mapping):
+        raise ValueError(f"{manifest_path} must contain a JSON object.")
+
+    pack_version_raw = raw_manifest.get("pack_version", 1)
+    if not isinstance(pack_version_raw, int) or isinstance(pack_version_raw, bool) or pack_version_raw < 1:
+        raise ValueError(f"{manifest_path}: pack_version must be a positive integer.")
+
+    name = str(raw_manifest.get("name") or root.name).strip()
+    if not name:
+        raise ValueError(f"{manifest_path}: pack name must be non-empty.")
+
+    tree_rel = str(raw_manifest.get("tree_file") or DEFAULT_PACK_TREE_FILE)
+    tree_path = _resolve_pack_member(root, tree_rel, field_name="tree_file")
+    if not tree_path.is_file():
+        raise FileNotFoundError(f"Soul Tree Pack tree file not found: {tree_path}")
+
+    snapshots_dir: Optional[Path] = None
+    if raw_manifest.get("snapshots_dir"):
+        snapshots_dir = _resolve_pack_member(
+            root, str(raw_manifest["snapshots_dir"]), field_name="snapshots_dir"
+        )
+    elif (root / DEFAULT_PACK_SNAPSHOTS_DIR).is_dir():
+        snapshots_dir = (root / DEFAULT_PACK_SNAPSHOTS_DIR).resolve()
+
+    drift_policy_path: Optional[Path] = None
+    if raw_manifest.get("drift_policy"):
+        cand_policy = _resolve_pack_member(
+            root, str(raw_manifest["drift_policy"]), field_name="drift_policy"
+        )
+        if not cand_policy.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack drift_policy file not found: {cand_policy}")
+        drift_policy_path = cand_policy
+    elif (root / DEFAULT_PACK_DRIFT_POLICY_FILE).is_file():
+        drift_policy_path = (root / DEFAULT_PACK_DRIFT_POLICY_FILE).resolve()
+
+    return SoulTreePack(
+        pack_dir=root,
+        name=name,
+        tree_path=tree_path,
+        manifest_path=manifest_path,
+        pack_version=pack_version_raw,
+        description=str(raw_manifest.get("description") or "").strip(),
+        snapshots_dir=snapshots_dir,
+        drift_policy_path=drift_policy_path,
+        manifest=dict(raw_manifest),
+    )
+
+
+def resolve_active_pack(
+    path: Optional[Union[str, Path]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Optional[SoulTreePack]:
+    """Return the active SoulTreePack if `path` or ATMA_SOUL_TREE_PACK points to a pack directory."""
+    if path is not None:
+        cand = Path(path).expanduser()
+        if cand.is_dir():
+            return resolve_soul_tree_pack(cand)
+        return None
+    env_map = os.environ if env is None else env
+    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
+    if pack_env:
+        return resolve_soul_tree_pack(pack_env)
+    return None
+
+
+def resolve_tree_path(
+    path: Optional[Union[str, Path]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Path:
+    """Resolve Soul Tree YAML path via explicit path/pack, ATMA_SOUL_TREE_PACK, ATMA_SOUL_TREE_PATH, or default."""
+    if path is not None:
+        cand = Path(path).expanduser()
+        if cand.is_dir():
+            return resolve_soul_tree_pack(cand).tree_path
+        return cand
+    env_map = os.environ if env is None else env
+    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
+    if pack_env:
+        return resolve_soul_tree_pack(pack_env).tree_path
+    tree_env = (env_map.get("ATMA_SOUL_TREE_PATH") or "").strip()
+    if tree_env:
+        return Path(tree_env).expanduser()
+    return DEFAULT_TREE_PATH
+
+
 def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
-    """Load a SoulTree from a YAML file (defaults to canonical omni_soul_tree.yaml)."""
-    target = Path(path) if path is not None else DEFAULT_TREE_PATH
+    """Load a SoulTree from a YAML file or Soul Tree Pack (defaults to ATMA_SOUL_TREE_PACK/PATH or canonical YAML)."""
+    target = resolve_tree_path(path)
     try:
         with target.open("r", encoding="utf-8") as fh:
             data = yaml.safe_load(fh)
@@ -263,7 +409,7 @@ def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, valida
         errors = validate_tree(tree)
         if errors:
             raise ValueError("Cannot save invalid Soul Tree:\n- " + "\n- ".join(errors))
-    target = Path(path) if path is not None else DEFAULT_TREE_PATH
+    target = resolve_tree_path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = tree.to_dict()
     rendered = yaml.dump(

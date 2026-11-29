@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -607,10 +608,39 @@ class SoulTreeView:
                     )
         return cls(name=name, roots=roots, nodes=nodes, version=1)
 
+    @staticmethod
+    def _resolve_pack_tree_path(pack_dir: str | Path) -> Path:
+        root = Path(pack_dir).expanduser().resolve()
+        if not root.is_dir():
+            raise FileNotFoundError(f"Soul Tree Pack directory does not exist: {root}")
+        manifest_path = root / "soul-tree-pack.json"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(
+                f"Soul Tree Pack directory {root} is missing required soul-tree-pack.json."
+            )
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError(f"{manifest_path} must contain a JSON object.")
+        tree_rel = str(raw.get("tree_file") or "tree.yaml").strip()
+        if not tree_rel:
+            raise ValueError(f"{manifest_path}: tree_file must be non-empty.")
+        tree_path = (root / tree_rel).resolve()
+        if tree_path != root and root not in tree_path.parents:
+            raise ValueError(f"{manifest_path}: tree_file escapes pack directory.")
+        if not tree_path.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack tree file not found: {tree_path}")
+        return tree_path
+
     @classmethod
     def load_default(cls, path: str | Path | None = None) -> "SoulTreeView":
         if path is not None:
-            return cls.from_yaml(path)
+            cand = Path(path).expanduser()
+            if cand.is_dir():
+                return cls.from_yaml(cls._resolve_pack_tree_path(cand))
+            return cls.from_yaml(cand)
+        pack_env = os.environ.get("ATMA_SOUL_TREE_PACK", "").strip()
+        if pack_env:
+            return cls.from_yaml(cls._resolve_pack_tree_path(pack_env))
         env_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip()
         if env_path:
             return cls.from_yaml(env_path)

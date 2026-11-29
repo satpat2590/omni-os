@@ -598,3 +598,101 @@ print(json.dumps({{
     assert info["board_url"] == "postgresql:///board_test"
     assert info["has_secret"] is False
     assert Path(info["pythonpath"]).resolve() == CORE_DIR.resolve()
+
+
+def test_dispatch_profile_soul_tree_across_all_harnesses(tmp_path):
+    wt = tmp_path / "omni-44"
+    wt.mkdir()
+    card = {
+        "id": 44,
+        "title": "Expand Soul Tree math branch",
+        "body": "Add clean siblings with contrastive rubrics.",
+        "scope": "base",
+        "priority": 2,
+        "review_tier": "auto",
+        "target_harness": "codex",
+    }
+
+    prompt = dispatch.build_prompt(
+        card,
+        worktree=wt,
+        branch="agent/codex/omni-44-soul-tree-math",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+        profile="soul-tree",
+    )
+    assert "Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)" in prompt
+    assert "atma/soul_tree/**" in prompt
+    assert "NO artificial global node count cap" in prompt
+    assert "atma/soul_tree/drift_policy.yaml" in prompt
+    assert "atma/bin/atma soul-tree audit --strict --semantic" in prompt
+
+    # Default profile does NOT inject soul-tree scope section
+    default_prompt = dispatch.build_prompt(
+        card,
+        worktree=wt,
+        branch="agent/codex/omni-44-default",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+    )
+    assert "OMNI_SCOPE=soul-tree" not in default_prompt
+
+    # Every supported harness gets OMNI_SCOPE=soul-tree and profile="soul-tree"
+    fake_bin = tmp_path / "fake-bin"
+    for h_name in ("claude", "codex", "opencode", "pi", "dsh"):
+        _make_executable(fake_bin / h_name)
+    env_map = {"PATH": str(fake_bin)}
+
+    for harness in dispatch.DISPATCH_HARNESSES:
+        plan = dispatch.build_launch(
+            harness,
+            prompt,
+            worktree=wt,
+            repo_root=REPO_DIR,
+            env=env_map,
+            home=tmp_path,
+            profile="soul-tree",
+        )
+        assert plan.profile == "soul-tree"
+        assert plan.env["OMNI_SCOPE"] == "soul-tree"
+        assert "OMNI_AGENT" in plan.env
+        assert "OMNI_SCOPE=soul-tree" in plan.prompt
+        if harness == "antigravity":
+            assert plan.handoff is not None
+            assert plan.handoff["profile"] == "soul-tree"
+            assert plan.handoff["env"]["OMNI_SCOPE"] == "soul-tree"
+        else:
+            assert prompt in plan.argv
+
+    # Default profile leaves env without OMNI_SCOPE
+    default_plan = dispatch.build_launch(
+        "codex",
+        default_prompt,
+        worktree=wt,
+        repo_root=REPO_DIR,
+        env=env_map,
+        home=tmp_path,
+    )
+    assert default_plan.profile == "default"
+    assert "OMNI_SCOPE" not in default_plan.env
+
+    # Unknown profile raises DispatchError
+    with pytest.raises(DispatchError, match="unknown profile"):
+        dispatch.build_launch(
+            "codex",
+            prompt,
+            worktree=wt,
+            repo_root=REPO_DIR,
+            env=env_map,
+            home=tmp_path,
+            profile="nonexistent",
+        )
+
+    # CLI argument parser supports --profile soul-tree for both plan and run
+    parser = argparse.ArgumentParser()
+    dispatch.add_arguments(parser)
+    parsed_plan = parser.parse_args(["plan", "44", "--harness", "codex", "--profile", "soul-tree"])
+    assert parsed_plan.profile == "soul-tree"
+    parsed_run = parser.parse_args(["run", "44", "--harness", "antigravity", "--profile", "soul-tree"])
+    assert parsed_run.profile == "soul-tree"
+

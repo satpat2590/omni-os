@@ -28,7 +28,26 @@ from .board import BoardError
 
 TARGET_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh", "human")
 DISPATCH_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh")
+DISPATCH_PROFILES = ("default", "soul-tree")
 REVIEW_TIERS = ("auto", "human")
+
+_SOUL_TREE_MANIFEST_REL = Path(".agents/agents/soul-tree/manifest.yaml")
+_DEFAULT_SOUL_TREE_ALLOWED_GLOBS = (
+    "atma/soul_tree/**",
+    "atma/api/utils/classifiers/benchmark*.json",
+    "atma/api/tests/test_soul_tree_*.py",
+    ".agents/skills/atma-soul-tree/**",
+    ".agents/agents/soul-tree/**",
+    ".agents/plugins/omni-soul-tree/**",
+)
+_DEFAULT_SOUL_TREE_VERIFICATION_CMDS = (
+    "atma/bin/atma soul-tree validate --json",
+    "atma/bin/atma soul-tree audit --strict --semantic",
+    "atma/bin/atma soul-tree drift --against v2-baseline --json",
+    "atma/bin/atma soul-tree expand-check --against v2-baseline --json",
+    "python3 scripts/hygiene.py",
+    "python3 scripts/check_trailers.py origin/main..HEAD",
+)
 
 _SENSITIVE_ENV_KEYS = frozenset({
     "OMNI_BOARD_URL",
@@ -115,9 +134,68 @@ class DispatchPlan:
     dry_run: bool = True
     executed: bool = False
     exit_code: Optional[int] = None
+    profile: str = "default"
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def _normalize_profile(profile: Optional[str]) -> str:
+    resolved = (profile or "default").strip().lower() or "default"
+    if resolved not in DISPATCH_PROFILES:
+        raise DispatchError(
+            f"unknown profile {profile!r}; expected one of {', '.join(DISPATCH_PROFILES)}"
+        )
+    return resolved
+
+
+def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
+    fallback = {
+        "scope": "soul-tree",
+        "drift_policy": "atma/soul_tree/drift_policy.yaml",
+        "allowed_globs": list(_DEFAULT_SOUL_TREE_ALLOWED_GLOBS),
+        "denied_globs": ["AGENTS.md", "CLAUDE.md", "docs/**", "scripts/**", "core/**"],
+        "verification_cmds": list(_DEFAULT_SOUL_TREE_VERIFICATION_CMDS),
+    }
+    if repo_root is None:
+        return fallback
+    manifest_path = Path(repo_root).expanduser() / _SOUL_TREE_MANIFEST_REL
+    if not manifest_path.is_file():
+        return fallback
+    try:
+        import yaml  # type: ignore[import-not-found]
+
+        loaded = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            return {**fallback, **loaded}
+    except Exception:
+        pass
+    return fallback
+
+
+def build_soul_tree_profile_section(repo_root: Optional[Path] = None) -> str:
+    """Build the scoped Soul Tree agent prompt block injected across all harnesses."""
+    manifest = _load_soul_tree_manifest(repo_root)
+    allowed = manifest.get("allowed_globs") or list(_DEFAULT_SOUL_TREE_ALLOWED_GLOBS)
+    denied = manifest.get("denied_globs") or []
+    verify_cmds = manifest.get("verification_cmds") or list(_DEFAULT_SOUL_TREE_VERIFICATION_CMDS)
+    drift_policy = manifest.get("drift_policy") or "atma/soul_tree/drift_policy.yaml"
+
+    lines = [
+        "## Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)",
+        f"- Manifest (single source of truth): `{_SOUL_TREE_MANIFEST_REL.as_posix()}`",
+        "- Role contracts: `.agents/agents/soul-tree/{curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+        "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
+        f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
+        "- **Benchmark Anti-Leakage:** every new or moved/renamed node requires `>= 2` cases in `benchmark_real.json` split across `dev_cal` and `holdout` with zero copied example titles.",
+        "- **Allowed file globs (hard-enforced by pre-commit & plugin hooks):**",
+        *[f"  - `{glob}`" for glob in allowed],
+    ]
+    if denied:
+        lines.append("- **Explicitly denied globs:** " + ", ".join(f"`{g}`" for g in denied))
+    lines.append("- **Required Soul Tree verification commands:**")
+    lines.extend(f"  - `{cmd}`" for cmd in verify_cmds)
+    return "\n".join(lines)
 
 
 def _is_executable(path: Path) -> bool:
@@ -346,8 +424,10 @@ def build_prompt(
     branch: str,
     repo_root: Path,
     agent_id: Optional[str] = None,
+    profile: Optional[str] = None,
 ) -> str:
     """Compose a structured, concrete engineering brief from a board card (never a vague prompt)."""
+    resolved_profile = _normalize_profile(profile)
     cid = card["id"]
     card_key = f"OMNI-{cid}"
     title = (card.get("title") or "").strip()
@@ -397,6 +477,8 @@ def build_prompt(
         f"5. Record exact test results on the card: `core/bin/omni-board comment {cid} \"<exact test output>\"`",
         f"6. Push `{branch}` and move the card to review: `core/bin/omni-board move {cid} review --note \"<summary>\"`",
     ]
+    if resolved_profile == "soul-tree":
+        lines.extend(["", build_soul_tree_profile_section(repo_root)])
     return "\n".join(lines) + "\n"
 
 
@@ -410,12 +492,14 @@ def build_launch(
     repo_root: Optional[Path] = None,
     env: Optional[dict] = None,
     home: Optional[Path] = None,
+    profile: Optional[str] = None,
 ) -> DispatchPlan:
-    """Build a secret-free launch plan (argv, OMNI_AGENT-only env, cwd, availability) for a harness."""
+    """Build a secret-free launch plan (argv, OMNI_AGENT/OMNI_SCOPE env, cwd, availability) for a harness."""
     if harness not in HARNESSES:
         raise DispatchError(
             f"unknown harness {harness!r}; expected one of {', '.join(DISPATCH_HARNESSES)}"
         )
+    resolved_profile = _normalize_profile(profile)
     spec = HARNESSES[harness]
     wt = Path(worktree).expanduser()
     check_not_live_instance(wt, home=home)
@@ -423,17 +507,22 @@ def build_launch(
     resolved_agent = agent_id or spec.default_agent
     binary = resolve_harness_bin(harness, repo_root=repo_root, env=env, home=home)
     launch_env = {"OMNI_AGENT": resolved_agent}
+    if resolved_profile == "soul-tree":
+        launch_env["OMNI_SCOPE"] = "soul-tree"
 
     if harness == "antigravity":
+        scope_note = " and OMNI_SCOPE=soul-tree" if resolved_profile == "soul-tree" else ""
         handoff = {
             "harness": "antigravity",
             "agent_id": resolved_agent,
+            "profile": resolved_profile,
+            "env": dict(launch_env),
             "worktree": str(wt),
             "binary": binary,
             "prompt": prompt,
             "instructions": (
                 "Open or target the worktree in Antigravity IDE/CLI with "
-                f"OMNI_AGENT={resolved_agent} and pass the structured prompt."
+                f"OMNI_AGENT={resolved_agent}{scope_note} and pass the structured prompt."
             ),
         }
         return DispatchPlan(
@@ -447,6 +536,7 @@ def build_launch(
             mode="handoff",
             binary=binary,
             handoff=handoff,
+            profile=resolved_profile,
         )
 
     cmd = binary or spec.bin_names[0]
@@ -491,6 +581,7 @@ def build_launch(
         mode="cli",
         binary=binary,
         unavailable_reason=reason,
+        profile=resolved_profile,
     )
 
 
@@ -574,8 +665,10 @@ def dispatch_card(
     dry_run: bool = True,
     execute: bool = False,
     home: Optional[Path] = None,
+    profile: Optional[str] = None,
 ) -> DispatchPlan:
     """Verify card + dependencies, prepare/plan isolated worktree, and build/execute harness dispatch."""
+    resolved_profile = _normalize_profile(profile)
     repo = Path(repo_root).expanduser()
     wt_root = Path(worktrees_dir).expanduser()
     check_not_live_instance(repo, home=home)
@@ -633,6 +726,7 @@ def dispatch_card(
         branch=branch,
         repo_root=repo,
         agent_id=resolved_agent,
+        profile=resolved_profile,
     )
     base_plan = build_launch(
         chosen,
@@ -642,6 +736,7 @@ def dispatch_card(
         model=model,
         repo_root=repo,
         home=home,
+        profile=resolved_profile,
     )
 
     executed = False
@@ -678,6 +773,7 @@ def dispatch_card(
         dry_run=effective_dry_run,
         executed=executed,
         exit_code=exit_code,
+        profile=base_plan.profile,
     )
 
 
@@ -721,6 +817,12 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
         sp.add_argument("--harness", choices=DISPATCH_HARNESSES, default=None)
         sp.add_argument("--agent", default=None, help="override OMNI_AGENT identity")
         sp.add_argument("--model", default=None, help="optional model override")
+        sp.add_argument(
+            "--profile",
+            choices=DISPATCH_PROFILES,
+            default="default",
+            help="scoped agent profile (e.g. soul-tree exports OMNI_SCOPE=soul-tree and injects scoped rules)",
+        )
         sp.add_argument("--repo-root", type=Path, default=None)
         sp.add_argument("--worktrees-dir", type=Path, default=None)
         sp.add_argument("--base-ref", default="origin/main")
@@ -740,6 +842,8 @@ def _print_plan(plan: DispatchPlan, as_json: bool) -> None:
     mode_tag = "DRY-RUN" if plan.dry_run else ("EXECUTED" if plan.executed else "PREPARED")
     print(f"[{mode_tag}] {plan.card_key} -> {plan.harness} ({status})")
     print(f"  agent:       OMNI_AGENT={plan.agent_id}")
+    if plan.profile != "default":
+        print(f"  profile:     {plan.profile} (OMNI_SCOPE={plan.env.get('OMNI_SCOPE', '-')})")
     print(f"  branch:      {plan.branch}")
     print(f"  worktree:    {plan.worktree}")
     print(f"  review_tier: {plan.review_tier}")
@@ -798,6 +902,7 @@ def run(opts) -> int:
                 base_ref=opts.base_ref,
                 dry_run=not do_execute,
                 execute=do_execute,
+                profile=getattr(opts, "profile", "default"),
             )
             _print_plan(plan, opts.json)
             if plan.executed and plan.exit_code is not None:

@@ -60,13 +60,45 @@ nodes:
 - Every node has a non-empty `description`, first-person `outcome` hypothesis, valid `includes`/`excludes` string lists, and valid `examples`.
 - Content in `omni_soul_tree.yaml` must stay 100% neutral and public (no personal names, emails, machine paths, or private domains).
 
-### Structural & Semantic Hygiene (`atma soul-tree audit --strict`)
+### Structural & Semantic Hygiene (`atma soul-tree audit --strict [--semantic]`)
+- **Unbounded scale (NO global node count cap):** Omni's Soul Tree has **no artificial global node cap** (never impose a 300-node ceiling). Instead, enforce local neighborhood hygiene and cross-branch duplicate detection so the graph stays crisp as it expands across the full universe of skills and subjects.
 - **Max depth <= 3** below root (`root/L1/L2/L3`). Never create L4 chains.
 - **Zero 1-child degenerate chains:** Every internal parent must have >= 2 distinct children (fold single-child leaves into their parent).
 - **Example quality:** Every node has **>= 5 diverse, realistic, non-duplicate examples** (zero exact duplicates globally, zero within-node near-duplicates above 0.75 normalized token Jaccard).
 - **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` that explicitly name colliding siblings or cross-branch neighbors.
 - **Lexical separation:** Sibling and cross-branch TF-IDF cosine and token Jaccard stay below collision thresholds (`< 0.45`).
+- **Dense semantic collision & cross-branch duplicate audit (`--semantic`):** Embeds **positive node docs only** (`name + description + outcome + includes + examples`, keeping `excludes` separate!) via `ONNXTextEncoder`, flagging sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) so you can sharpen boundaries, merge duplicates, or cross-link distinct concepts via `tag_dependencies`. Falls back gracefully to lexical-only when no ONNX encoder directory is configured.
 - **Root balance:** No root should be starved (`< 8%`) or overwhelmingly dominant (`> 60%`).
+
+## Hard-Isolated Soul Tree Agent Workflow (3-Layer Fence)
+
+Soul Tree curation runs under a dedicated 3-layer isolation stack:
+
+1. **Antigravity Plugin (`.agents/plugins/omni-soul-tree/`):**
+   - `hooks/guard_scope.py` (`PreToolUse`): enforces the allowlist in `.agents/agents/soul-tree/manifest.yaml` and hard-blocks live owner home paths, `~/.config/omni/*.env`, `launchctl`, and direct commits to `main`.
+   - `hooks/post_edit_validate.py` (`PostToolUse`): runs fast `atma soul-tree validate` after every Soul Tree YAML edit.
+   - `hooks/stop_audit_gate.py` (`Stop`): blocks completion if any dirty Soul Tree YAML fails `validate` or `audit --strict`.
+   - Non-self-grading subagents (`soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`) and focused skills (`soul-tree-curate`, `soul-tree-audit`, `soul-tree-retrain`).
+2. **Cross-Harness Agent Mirror & Scoped Dispatch (`.agents/agents/soul-tree/`):**
+   - `.agents/agents/soul-tree/manifest.yaml` is the single source of truth for `allowed_globs`, `denied_globs`, `verification_cmds`, and `drift_policy`.
+   - Dispatch any supported harness (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`, `dsh`) with `--profile soul-tree` to export `OMNI_SCOPE=soul-tree` and inject the scoped prompt:
+     ```bash
+     omni dispatch plan <card> --harness <harness> --profile soul-tree
+     ```
+3. **Git Pre-Commit Scope Fence (`scripts/hooks/pre-commit`):**
+   - When `OMNI_SCOPE=soul-tree` (or on `agent/*/omni-*-soul-tree*` branches unless `OMNI_ALLOW_OUT_OF_SCOPE=1`), staged files outside the allowlist are rejected and `atma soul-tree validate` + `atma soul-tree audit --strict` run automatically.
+
+## Dual-Hash Snapshots, 3-Tier Drift Policy & Expand-Check
+
+Track structural (`structure_hash`, byte-identical to `compute_tree_hash`) and canonical YAML (`content_hash`) drift against `atma/soul_tree/snapshots/v2-baseline.json` using `atma/soul_tree/drift_policy.yaml`:
+
+- **Tier 0 (`tier_0_reembed`):** Minor rubric/example refinements only -> zero-retrain instant re-embed (`validate`, `audit --strict --semantic`, `eval`).
+- **Tier 1 (`tier_1_prototype_refresh`):** Moderate additions, limited renames/moves, or rubric churn -> `expand-check`, `scripts/atma-train --backend prototype_head`, `scripts/atma-classify calibrate`, and `eval`.
+- **Tier 2 (`tier_2_full_retrain`):** Node removals, new L1 top-level subtrees, or high churn (`>= 10%` structural or `>= 20%` content) -> `expand-check`, full encoder retrain (`scripts/atma-train --backend pytorch_encoder --device auto ... --export-onnx`), holdout promotion gate, and `snapshot --tag <tag> --mark-trained --manifest <manifest.json>`.
+
+Verify benchmark expansion integrity before any Tier 1/2 refresh or PR merge:
+- Every newly added or moved/renamed node must have **>= 2 realistic benchmark cases** in `benchmark_real.json` split across both `"split": "dev_cal"` and `"split": "holdout"`.
+- Zero copied example-title leakage (exempting `real-*` owner tasks) and zero broken benchmark paths.
 
 ## Continuous Soul Tree Refinement & Scale-Testing Methodology
 
@@ -104,14 +136,18 @@ Use this repeatable loop whenever expanding domains, splitting overloaded nodes,
 
 ## CLI Quick Reference
 
-### Inspect, Validate, and Audit
+### Inspect, Validate, Audit, Snapshot, Drift & Expand-Check
 ```bash
 atma/bin/atma soul-tree show
 atma/bin/atma soul-tree show --category mental
 atma/bin/atma soul-tree show --json
 atma/bin/atma soul-tree validate --json
 atma/bin/atma soul-tree audit --strict
-atma/bin/atma soul-tree audit --json
+atma/bin/atma soul-tree audit --strict --semantic --embed-threshold 0.78 --json
+atma/bin/atma soul-tree snapshot --tag v2-baseline --json
+atma/bin/atma soul-tree snapshot --tag v2-trained --mark-trained --manifest path/to/manifest.json --json
+atma/bin/atma soul-tree drift --against v2-baseline --json
+atma/bin/atma soul-tree expand-check --against v2-baseline --json
 ```
 
 ### Mutate Nodes
@@ -145,6 +181,16 @@ python3 scripts/hygiene.py
 python3 scripts/check_trailers.py origin/main..HEAD
 ```
 
-## Using a Custom or Swapped Soul Tree
+## Using a Custom Soul Tree File or Declarative Soul Tree Pack
 
-Every `atma soul-tree` / `atma tree` subcommand accepts `--file <path/to/custom_tree.yaml>`. Because user tasks live in `public.tasks` independently of the YAML catalog, you can validate, audit, diff, and sync an alternate Soul Tree file without mutating or deleting any task history.
+Every `atma soul-tree` / `atma tree` subcommand accepts `--file <path/to/custom_tree.yaml>` (or a Soul Tree Pack directory). Resolution precedence is:
+
+1. Explicit `--file <yaml-or-pack-dir>`
+2. `ATMA_SOUL_TREE_PACK=/path/to/pack-dir` — a declarative **Soul Tree Pack** directory containing:
+   - `soul-tree-pack.json` (e.g. `{"pack_version": 1, "name": "my-pack", "tree_file": "tree.yaml", "snapshots_dir": "snapshots", "drift_policy": "drift_policy.yaml"}`)
+   - `tree.yaml` (or the relative path named in `tree_file`)
+   - Optional `snapshots/` directory and `drift_policy.yaml`
+3. `ATMA_SOUL_TREE_PATH=/path/to/custom_tree.yaml` (100% backwards-compatible)
+4. Default canonical `atma/soul_tree/omni_soul_tree.yaml`
+
+Because user tasks live in `public.tasks` independently of the YAML catalog, you can validate, audit, snapshot, diff, and sync an alternate Soul Tree file or Pack without mutating or deleting any task history.
