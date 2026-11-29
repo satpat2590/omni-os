@@ -60,12 +60,15 @@ class TrainingConfig:
     """Portable hyperparameters and hardware target for any TrainingBackend."""
 
     device: str = "auto"
-    epochs: int = 80
+    epochs: int = 120
     batch_size: int = 16
-    learning_rate: float = 0.25
-    l2_reg: float = 1e-2
+    learning_rate: float = 0.30
+    l2_reg: float = 2e-2
     use_linear_head: bool = True
-    prototype_blend: float = 0.45
+    prototype_blend: float = 0.50
+    max_pos_weight: float = 48.0
+    exclude_penalty: float = 0.25
+    calibrate_head: bool = True
     export_onnx: bool = False
     seed: int = 42
     model_id: str = ""
@@ -274,6 +277,140 @@ def _export_linear_head_onnx(
 # ---------------------------------------------------------------------------
 
 
+def _fit_balanced_linear_head(
+    x64: np.ndarray,
+    y64: np.ndarray,
+    prototypes: np.ndarray,
+    sample_weights: np.ndarray,
+    *,
+    epochs: int,
+    learning_rate: float,
+    l2_reg: float,
+    max_pos_weight: float,
+    init_scale: float = 4.5,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Fit a class-balanced, prototype-anchored multi-label logistic head in pure NumPy.
+
+    Fixes severe N:1 negative-to-positive class imbalance on large Soul Trees by:
+    1. Initializing weights around normalized node prototypes (``init_scale * proto``)
+       with per-class midpoint biases instead of a collapsed global negative bias.
+    2. Applying capped inverse-frequency ``pos_weight`` with effective-mass normalization
+       so rare leaves are never drowned out by 100+ negative classes.
+    3. Anchoring L2 regularization to the prototype prior (``l2 * (w - w_init)``) so
+       low-count nodes refine smoothly without shrinking toward zero.
+    """
+    num_examples, _ = x64.shape
+    num_classes = y64.shape[1]
+    w_init = prototypes.astype(np.float64) * float(init_scale)
+    w = w_init.copy()
+
+    # Initialize per-class bias near the midpoint between positive and hard-negative sims.
+    init_sims = x64 @ prototypes.astype(np.float64).T  # (N, C)
+    b = np.full((num_classes,), -float(init_scale) * 0.46, dtype=np.float64)
+    for c in range(num_classes):
+        pos_mask = y64[:, c] > 0.5
+        neg_mask = ~pos_mask
+        if np.any(pos_mask) and np.any(neg_mask):
+            pos_mean = float(init_sims[pos_mask, c].mean())
+            neg_vals = init_sims[neg_mask, c]
+            hard_neg = float(np.percentile(neg_vals, 90))
+            midpoint = max(0.28, min(0.62, 0.52 * pos_mean + 0.48 * hard_neg))
+            b[c] = -float(init_scale) * midpoint
+
+    sw = sample_weights.astype(np.float64)[:, None]  # (N, 1)
+    pos_counts = (y64 * sw).sum(axis=0)
+    neg_counts = ((1.0 - y64) * sw).sum(axis=0)
+    raw_ratio = np.where(
+        pos_counts > 1e-6,
+        np.maximum(neg_counts, 1.0) / np.maximum(pos_counts, 1.0),
+        1.0,
+    )
+    pos_weight = np.clip(raw_ratio, 1.0, max(1.0, float(max_pos_weight)))
+    # Normalize each class by its effective sample mass so gradients stay well-scaled
+    # across both broad parents and rare deep leaves.
+    eff_mass = np.maximum(pos_weight * pos_counts + neg_counts, 1.0)  # (C,)
+    class_sample_w = sw * np.where(y64 > 0.5, pos_weight[None, :], 1.0) / eff_mass[None, :]
+
+    lr = float(learning_rate)
+    l2 = float(l2_reg)
+    # Momentum-accelerated gradient descent for crisp convergence in <100ms on CPU.
+    v_w = np.zeros_like(w)
+    v_b = np.zeros_like(b)
+    momentum = 0.80
+    total_epochs = max(1, int(epochs))
+
+    for epoch in range(total_epochs):
+        logits = x64 @ w.T + b[None, :]  # (N, C)
+        probs = _sigmoid(logits)
+        # Hard-negative focus: modestly upweight negatives currently scoring > 0.20
+        # so sibling confusion and errand false positives sharpen rapidly.
+        hard_neg_boost = np.where((y64 < 0.5) & (probs > 0.20), 1.5, 1.0)
+        diff = (probs - y64) * class_sample_w * hard_neg_boost
+        grad_w = (diff.T @ x64) + l2 * (w - w_init)
+        grad_b = diff.sum(axis=0) + 0.25 * l2 * b
+        step_lr = lr * (0.5 + 0.5 * float(np.cos(np.pi * epoch / max(total_epochs, 1))))
+        v_w = momentum * v_w + grad_w
+        v_b = momentum * v_b + grad_b
+        w -= step_lr * v_w
+        b -= step_lr * v_b
+
+    logits = x64 @ w.T + b[None, :]
+    probs = _sigmoid(logits)
+    eps = 1e-7
+    bce = -(
+        y64 * np.log(np.clip(probs, eps, 1.0)) * pos_weight[None, :]
+        + (1.0 - y64) * np.log(np.clip(1.0 - probs, eps, 1.0))
+    )
+    final_loss = float((bce * sw / eff_mass[None, :]).sum() / max(num_classes, 1))
+    return w.astype(np.float32), b.astype(np.float32), final_loss
+
+
+def _compute_multifacet_proto_sims(
+    vec: np.ndarray,
+    prototypes: np.ndarray,
+    pos_facet_vecs: np.ndarray | None,
+    pos_facet_spans: np.ndarray | None,
+    neg_facet_vecs: np.ndarray | None,
+    neg_facet_spans: np.ndarray | None,
+    *,
+    exclude_penalty: float = 0.25,
+) -> np.ndarray:
+    """Compute sharp multi-facet cosine-prototype similarity + contrastive excludes penalty."""
+    base_sims = np.clip(prototypes @ vec, 0.0, 1.0).astype(np.float32)
+    if (
+        pos_facet_vecs is None
+        or pos_facet_spans is None
+        or len(pos_facet_vecs) == 0
+        or len(pos_facet_spans) != len(prototypes)
+    ):
+        return base_sims
+
+    all_pos = pos_facet_vecs @ vec
+    all_neg = (
+        neg_facet_vecs @ vec
+        if neg_facet_vecs is not None and len(neg_facet_vecs) > 0
+        else np.zeros((0,), dtype=np.float32)
+    )
+    out = np.empty_like(base_sims)
+    has_neg = neg_facet_spans is not None and len(neg_facet_spans) == len(prototypes)
+    for idx in range(len(prototypes)):
+        ps, pe = int(pos_facet_spans[idx, 0]), int(pos_facet_spans[idx, 1])
+        if pe > ps:
+            max_f = max(0.0, float(all_pos[ps:pe].max()))
+            sim = min(1.0, 0.72 * max_f + 0.28 * float(base_sims[idx]))
+        else:
+            max_f = float(base_sims[idx])
+            sim = max_f
+        if has_neg and len(all_neg) > 0:
+            ns, ne = int(neg_facet_spans[idx, 0]), int(neg_facet_spans[idx, 1])
+            if ne > ns:
+                neg_max = max(0.0, float(all_neg[ns:ne].max()))
+                if neg_max > max_f * 0.90:
+                    sim = max(0.0, sim - float(exclude_penalty) * neg_max)
+        out[idx] = sim
+    return out
+
+
 class PrototypeHeadModel:
     """Portable inference model loaded from a ``PrototypeHeadTrainer`` artifact directory."""
 
@@ -287,6 +424,16 @@ class PrototypeHeadModel:
         biases: np.ndarray | None,
         prototype_blend: float,
         encoder: TextEncoder | Callable[[Sequence[str]], np.ndarray],
+        pos_facet_vecs: np.ndarray | None = None,
+        pos_facet_spans: np.ndarray | None = None,
+        neg_facet_vecs: np.ndarray | None = None,
+        neg_facet_spans: np.ndarray | None = None,
+        exclude_penalty: float = 0.25,
+        cal_a: float = 1.0,
+        cal_b: float = 0.0,
+        cal_min_raw: float = 0.0,
+        cal_enabled: bool = False,
+        recommended_threshold: float = 0.50,
     ) -> None:
         self.manifest = manifest
         self.node_ids = list(node_ids)
@@ -295,6 +442,24 @@ class PrototypeHeadModel:
         self.biases = np.asarray(biases, dtype=np.float32) if biases is not None else None
         self.prototype_blend = float(prototype_blend)
         self.encoder = encoder
+        self.pos_facet_vecs = (
+            np.asarray(pos_facet_vecs, dtype=np.float32) if pos_facet_vecs is not None else None
+        )
+        self.pos_facet_spans = (
+            np.asarray(pos_facet_spans, dtype=np.int32) if pos_facet_spans is not None else None
+        )
+        self.neg_facet_vecs = (
+            np.asarray(neg_facet_vecs, dtype=np.float32) if neg_facet_vecs is not None else None
+        )
+        self.neg_facet_spans = (
+            np.asarray(neg_facet_spans, dtype=np.int32) if neg_facet_spans is not None else None
+        )
+        self.exclude_penalty = float(exclude_penalty)
+        self.cal_a = float(cal_a)
+        self.cal_b = float(cal_b)
+        self.cal_min_raw = float(cal_min_raw)
+        self.cal_enabled = bool(cal_enabled)
+        self.recommended_threshold = float(recommended_threshold)
 
     @classmethod
     def load(
@@ -313,7 +478,21 @@ class PrototypeHeadModel:
         has_head = bool(int(data["has_linear_head"][0])) if "has_linear_head" in data else False
         weights = data["weights"].astype(np.float32) if has_head and "weights" in data else None
         biases = data["biases"].astype(np.float32) if has_head and "biases" in data else None
-        blend = float(data["prototype_blend"][0]) if "prototype_blend" in data else 0.45
+        blend = float(data["prototype_blend"][0]) if "prototype_blend" in data else 0.50
+        pos_facet_vecs = data["pos_facet_vecs"].astype(np.float32) if "pos_facet_vecs" in data else None
+        pos_facet_spans = data["pos_facet_spans"].astype(np.int32) if "pos_facet_spans" in data else None
+        neg_facet_vecs = data["neg_facet_vecs"].astype(np.float32) if "neg_facet_vecs" in data else None
+        neg_facet_spans = data["neg_facet_spans"].astype(np.int32) if "neg_facet_spans" in data else None
+        exclude_penalty = float(data["exclude_penalty"][0]) if "exclude_penalty" in data else 0.25
+        cal_params = data["calibration_params"].astype(np.float32) if "calibration_params" in data else None
+        if cal_params is not None and len(cal_params) >= 4:
+            cal_a, cal_b, cal_min_raw = float(cal_params[0]), float(cal_params[1]), float(cal_params[2])
+            cal_enabled = bool(cal_params[3] > 0.5)
+        else:
+            cal_a, cal_b, cal_min_raw, cal_enabled = 1.0, 0.0, 0.0, False
+        rec_thresh = (
+            float(data["recommended_threshold"][0]) if "recommended_threshold" in data else 0.50
+        )
 
         resolved_encoder = encoder
         if resolved_encoder is None:
@@ -331,7 +510,47 @@ class PrototypeHeadModel:
             biases=biases,
             prototype_blend=blend,
             encoder=resolved_encoder,
+            pos_facet_vecs=pos_facet_vecs,
+            pos_facet_spans=pos_facet_spans,
+            neg_facet_vecs=neg_facet_vecs,
+            neg_facet_spans=neg_facet_spans,
+            exclude_penalty=exclude_penalty,
+            cal_a=cal_a,
+            cal_b=cal_b,
+            cal_min_raw=cal_min_raw,
+            cal_enabled=cal_enabled,
+            recommended_threshold=rec_thresh,
         )
+
+    def predict_raw_vector(self, vec: np.ndarray) -> np.ndarray:
+        """Compute pre-coherence per-node scores from a normalized embedding vector."""
+        proto_sims = _compute_multifacet_proto_sims(
+            vec,
+            self.prototypes,
+            self.pos_facet_vecs,
+            self.pos_facet_spans,
+            self.neg_facet_vecs,
+            self.neg_facet_spans,
+            exclude_penalty=self.exclude_penalty,
+        )
+        if self.weights is not None and self.biases is not None:
+            head_probs = _sigmoid(self.weights @ vec + self.biases).astype(np.float32)
+            alpha = max(0.0, min(1.0, self.prototype_blend))
+            combined = alpha * proto_sims + (1.0 - alpha) * head_probs
+        else:
+            combined = proto_sims
+
+        if self.cal_enabled:
+            eps = 1e-4
+            clipped = np.clip(combined.astype(np.float64), eps, 1.0 - eps)
+            logits = np.log(clipped / (1.0 - clipped))
+            cal_vals = _sigmoid(self.cal_a * logits + self.cal_b).astype(np.float32)
+            combined = np.where(
+                combined < self.cal_min_raw,
+                np.minimum(combined, cal_vals),
+                cal_vals,
+            )
+        return np.clip(combined, 0.0, 1.0)
 
     def predict_scores(
         self,
@@ -341,13 +560,7 @@ class PrototypeHeadModel:
     ) -> dict[str, float]:
         """Predict C-HMCNN coherent probabilities for a single input text."""
         vec = _encode_normalized(self.encoder, [text])[0]  # (D,)
-        proto_sims = np.clip(self.prototypes @ vec, 0.0, 1.0)
-        if self.weights is not None and self.biases is not None:
-            head_probs = _sigmoid(self.weights @ vec + self.biases)
-            alpha = max(0.0, min(1.0, self.prototype_blend))
-            combined = alpha * proto_sims + (1.0 - alpha) * head_probs
-        else:
-            combined = proto_sims
+        combined = self.predict_raw_vector(vec)
 
         scores = {
             nid: round(max(0.0, min(1.0, float(val))), 6)
@@ -403,27 +616,43 @@ class PrototypeHeadTrainer:
         node_ids = [n.id for n in nodes]
         id_to_idx = {nid: idx for idx, nid in enumerate(node_ids)}
 
-        # 1. Build base node prototypes from multi-facet Soul Tree node representations.
-        #    Augment the training set with Soul Tree examples so every node has strong
-        #    multi-label supervision even when external labeled datasets are small.
+        # 1. Build base node prototypes from multi-facet Soul Tree node representations
+        #    (keeping `excludes` strictly in a separate contrastive channel).
         all_facets: list[str] = []
         facet_spans: list[tuple[int, int]] = []
+        all_neg_facets: list[str] = []
+        neg_facet_spans: list[tuple[int, int]] = []
         node_docs: list[str] = []
         tree_seed_examples: list[TrainingExample] = []
         for n in nodes:
             node_docs.append(build_node_document(n, tree)[0])
-            pf, _ = build_node_facets(n, tree)
+            pf, nf = build_node_facets(n, tree)
             st = len(all_facets)
             all_facets.extend(pf)
             facet_spans.append((st, len(all_facets)))
+            nst = len(all_neg_facets)
+            all_neg_facets.extend(nf)
+            neg_facet_spans.append((nst, len(all_neg_facets)))
             for ex_text in n.examples:
                 tree_seed_examples.append(
                     TrainingExample(title=ex_text, node_ids=(n.id,), source="soul_tree")
                 )
 
         doc_vecs = _encode_normalized(encoder, node_docs)
-        facet_vecs = _encode_normalized(encoder, all_facets) if all_facets else doc_vecs
         dim = int(doc_vecs.shape[1]) if doc_vecs.ndim == 2 else 384
+        facet_vecs = (
+            _encode_normalized(encoder, all_facets)
+            if all_facets
+            else np.zeros((0, dim), dtype=np.float32)
+        )
+        neg_facet_vecs = (
+            _encode_normalized(encoder, all_neg_facets)
+            if all_neg_facets
+            else np.zeros((0, dim), dtype=np.float32)
+        )
+        pos_spans_arr = np.asarray(facet_spans, dtype=np.int32)
+        neg_spans_arr = np.asarray(neg_facet_spans, dtype=np.int32)
+
         proto_vecs = np.zeros_like(doc_vecs)
         for idx, (st, en) in enumerate(facet_spans):
             if en > st:
@@ -438,6 +667,7 @@ class PrototypeHeadTrainer:
         #    positives up to ancestors for hierarchical consistency).
         user_examples = [ex for ex in examples if ex.text]
         valid_examples = [*tree_seed_examples, *user_examples]
+        n_seed = len(tree_seed_examples)
         x_train = (
             _encode_normalized(encoder, [ex.text for ex in valid_examples])
             if valid_examples
@@ -446,10 +676,14 @@ class PrototypeHeadTrainer:
         num_examples = len(valid_examples)
         num_classes = len(node_ids)
         y_train = np.zeros((num_examples, num_classes), dtype=np.float32)
+        sample_weights = np.ones((num_examples,), dtype=np.float32)
 
         for row_idx, ex in enumerate(valid_examples):
+            is_user = row_idx >= n_seed
             if ex.expect_abstain:
+                sample_weights[row_idx] = 2.5 if is_user else 1.5
                 continue
+            sample_weights[row_idx] = 2.0 if is_user else 1.0
             for nid in ex.node_ids:
                 for anc_id in _ancestor_chain(nid, tree):
                     if anc_id in id_to_idx:
@@ -465,48 +699,149 @@ class PrototypeHeadTrainer:
                     emp_norm = float(np.linalg.norm(emp_mean))
                     if emp_norm > 1e-12:
                         emp_mean = emp_mean / emp_norm
-                        blended = 0.45 * prototypes[cls_idx] + 0.55 * emp_mean
+                        blended = 0.50 * prototypes[cls_idx] + 0.50 * emp_mean
                         prototypes[cls_idx] = blended / max(float(np.linalg.norm(blended)), 1e-12)
 
-        # 3. Train optional regularized multi-label logistic head via vectorized gradient descent.
+        # 3. Train balanced, prototype-anchored multi-label logistic head.
         weights: np.ndarray | None = None
         biases: np.ndarray | None = None
         final_loss = 0.0
         if cfg.use_linear_head and num_examples > 0 and num_classes > 0:
-            # Initialize weights from normalized prototypes for fast convergence even on small data.
-            w = prototypes.astype(np.float64) * 2.0
-            b = np.full((num_classes,), -1.5, dtype=np.float64)
-            x64 = x_train.astype(np.float64)
-            y64 = y_train.astype(np.float64)
-            lr = float(cfg.learning_rate)
-            l2 = float(cfg.l2_reg)
-            n_f = float(num_examples)
-
-            # Weight positive labels slightly higher to handle class imbalance across many nodes.
-            pos_counts = y64.sum(axis=0)
-            neg_counts = n_f - pos_counts
-            pos_weight = np.clip(
-                np.where(pos_counts > 0, np.sqrt(np.maximum(neg_counts, 1.0) / np.maximum(pos_counts, 1.0)), 1.0),
-                1.0,
-                6.0,
+            weights, biases, final_loss = _fit_balanced_linear_head(
+                x_train.astype(np.float64),
+                y_train.astype(np.float64),
+                prototypes,
+                sample_weights,
+                epochs=cfg.epochs,
+                learning_rate=cfg.learning_rate,
+                l2_reg=cfg.l2_reg,
+                max_pos_weight=cfg.max_pos_weight,
             )
 
-            for _ in range(max(1, int(cfg.epochs))):
-                logits = x64 @ w.T + b[None, :]  # (N, C)
-                probs = _sigmoid(logits)
-                diff = (probs - y64) * np.where(y64 > 0.5, pos_weight[None, :], 1.0)
-                grad_w = (diff.T @ x64) / n_f + l2 * w
-                grad_b = diff.mean(axis=0)
-                w -= lr * grad_w
-                b -= lr * grad_b
+        # 3b. Cross-validated threshold & Platt probability calibration strictly on
+        #     the supplied training/dev_cal user_examples (zero holdout leakage!).
+        cal_a, cal_b, cal_min_raw, cal_enabled = 1.0, 0.0, 0.0, False
+        recommended_threshold = 0.50
+        if cfg.calibrate_head and len(user_examples) >= 15 and num_classes > 0:
+            from .calibration import fit_platt
+            from .flat_discriminative import select_multilabel_nodes
 
-            logits = x64 @ w.T + b[None, :]
-            probs = _sigmoid(logits)
-            eps = 1e-7
-            bce = -(y64 * np.log(np.clip(probs, eps, 1.0)) + (1.0 - y64) * np.log(np.clip(1.0 - probs, eps, 1.0)))
-            final_loss = float(bce.mean())
-            weights = w.astype(np.float32)
-            biases = b.astype(np.float32)
+            rng = np.random.default_rng(int(cfg.seed))
+            user_indices = np.arange(n_seed, num_examples)
+            perm = rng.permutation(len(user_indices))
+            n_folds = min(5, max(2, len(user_indices) // 5))
+            oof_scores_list: list[tuple[TrainingExample, dict[str, float]]] = []
+            abstain_oof_max: list[float] = []
+            seed_indices = np.arange(0, n_seed)
+
+            for fold in range(n_folds):
+                val_pos = perm[fold::n_folds]
+                tr_pos = np.setdiff1d(perm, val_pos)
+                tr_rows = np.concatenate([seed_indices, user_indices[tr_pos]])
+                val_rows = user_indices[val_pos]
+
+                if cfg.use_linear_head:
+                    w_f, b_f, _ = _fit_balanced_linear_head(
+                        x_train[tr_rows].astype(np.float64),
+                        y_train[tr_rows].astype(np.float64),
+                        proto_vecs,
+                        sample_weights[tr_rows],
+                        epochs=max(40, int(cfg.epochs * 0.75)),
+                        learning_rate=cfg.learning_rate,
+                        l2_reg=cfg.l2_reg,
+                        max_pos_weight=cfg.max_pos_weight,
+                    )
+                else:
+                    w_f, b_f = None, None
+
+                fold_model = PrototypeHeadModel(
+                    manifest=ModelArtifactManifest(
+                        backend_type=self.backend_type,
+                        model_id=cfg.model_id or enc_id,
+                        tree_hash=compute_tree_hash(tree),
+                        hardware_target=device.kind,
+                    ),
+                    node_ids=node_ids,
+                    prototypes=proto_vecs,
+                    weights=w_f,
+                    biases=b_f,
+                    prototype_blend=cfg.prototype_blend,
+                    encoder=encoder,
+                    pos_facet_vecs=facet_vecs,
+                    pos_facet_spans=pos_spans_arr,
+                    neg_facet_vecs=neg_facet_vecs,
+                    neg_facet_spans=neg_spans_arr,
+                    exclude_penalty=cfg.exclude_penalty,
+                )
+                for ridx in val_rows:
+                    ex = valid_examples[int(ridx)]
+                    vec = x_train[int(ridx)]
+                    raw_vec = fold_model.predict_raw_vector(vec)
+                    raw_map = {nid: float(v) for nid, v in zip(node_ids, raw_vec)}
+                    coh = enforce_hierarchy_coherence(raw_map, tree)
+                    oof_scores_list.append((ex, coh))
+                    if ex.expect_abstain:
+                        abstain_oof_max.append(max(coh.values(), default=0.0))
+
+            # Pick the global raw score threshold that maximizes strict full-set exact
+            # match on out-of-fold user_examples, then fit a bounded Platt map on the
+            # answered OOF points above the floor so probabilities align with the 0.80 gate.
+            best_th = 0.45
+            best_score = -1.0
+            for th in np.linspace(0.32, 0.72, 21):
+                hits = 0
+                for ex, coh in oof_scores_list:
+                    sel = select_multilabel_nodes(
+                        coh,
+                        tree,
+                        primary_threshold=float(th),
+                        secondary_threshold=float(th),
+                        secondary_min_ratio=0.85,
+                        max_tags=2,
+                    )
+                    pred_ids = {n.id for n, _ in sel}
+                    if ex.expect_abstain:
+                        if not pred_ids:
+                            hits += 1
+                    else:
+                        if pred_ids == set(ex.node_ids):
+                            hits += 1
+                acc = hits / max(len(oof_scores_list), 1)
+                if acc > best_score:
+                    best_score = acc
+                    best_th = float(th)
+
+            recommended_threshold = round(best_th, 4)
+            # Compute raw floor from abstains + best threshold so Platt never lifts errands.
+            cal_min_raw = round(
+                max(
+                    best_th * 0.92,
+                    float(np.percentile(abstain_oof_max, 80)) if abstain_oof_max else best_th * 0.92,
+                ),
+                4,
+            )
+            platt_points: list[tuple[float, bool]] = []
+            for ex, coh in oof_scores_list:
+                sel = select_multilabel_nodes(
+                    coh,
+                    tree,
+                    primary_threshold=best_th,
+                    secondary_threshold=best_th,
+                    secondary_min_ratio=0.85,
+                    max_tags=2,
+                )
+                if not sel:
+                    continue
+                pred_ids = {n.id for n, _ in sel}
+                top_conf = float(sel[0][1])
+                ok = (not ex.expect_abstain) and (pred_ids == set(ex.node_ids))
+                platt_points.append((top_conf, ok))
+            if len(platt_points) >= 10:
+                a_fit, b_fit = fit_platt(platt_points, l2=0.15)
+                if a_fit > 0.1:
+                    cal_a = round(float(a_fit), 4)
+                    cal_b = round(float(b_fit), 4)
+                    cal_enabled = True
 
         # Evaluate training-set C-HMCNN coherent fit metrics for visibility.
         train_exact = 0
@@ -524,9 +859,22 @@ class PrototypeHeadTrainer:
                 biases=biases,
                 prototype_blend=cfg.prototype_blend,
                 encoder=encoder,
+                pos_facet_vecs=facet_vecs,
+                pos_facet_spans=pos_spans_arr,
+                neg_facet_vecs=neg_facet_vecs,
+                neg_facet_spans=neg_spans_arr,
+                exclude_penalty=cfg.exclude_penalty,
+                cal_a=cal_a,
+                cal_b=cal_b,
+                cal_min_raw=cal_min_raw,
+                cal_enabled=cal_enabled,
+                recommended_threshold=recommended_threshold,
             )
-            for ex in valid_examples:
-                scores = temp_model.predict_scores(ex.text, tree=tree)
+            for row_idx, ex in enumerate(valid_examples):
+                raw_vec = temp_model.predict_raw_vector(x_train[row_idx])
+                scores = enforce_hierarchy_coherence(
+                    {nid: float(v) for nid, v in zip(node_ids, raw_vec)}, tree
+                )
                 if ex.expect_abstain:
                     if not scores or max(scores.values()) < 0.5:
                         train_exact += 1
@@ -542,6 +890,15 @@ class PrototypeHeadTrainer:
             "prototypes": prototypes.astype(np.float32),
             "has_linear_head": np.asarray([1 if weights is not None else 0], dtype=np.int8),
             "prototype_blend": np.asarray([float(cfg.prototype_blend)], dtype=np.float32),
+            "pos_facet_vecs": facet_vecs.astype(np.float32),
+            "pos_facet_spans": pos_spans_arr,
+            "neg_facet_vecs": neg_facet_vecs.astype(np.float32),
+            "neg_facet_spans": neg_spans_arr,
+            "exclude_penalty": np.asarray([float(cfg.exclude_penalty)], dtype=np.float32),
+            "calibration_params": np.asarray(
+                [cal_a, cal_b, cal_min_raw, 1.0 if cal_enabled else 0.0], dtype=np.float32
+            ),
+            "recommended_threshold": np.asarray([float(recommended_threshold)], dtype=np.float32),
         }
         if weights is not None and biases is not None:
             save_kwargs["weights"] = weights
@@ -563,6 +920,8 @@ class PrototypeHeadTrainer:
             "embedding_dim": dim,
             "train_bce_loss": round(final_loss, 5),
             "train_top1_hierarchy_acc": round(train_exact / num_examples, 4) if num_examples else None,
+            "recommended_threshold": recommended_threshold,
+            "calibration_enabled": cal_enabled,
         }
         manifest = ModelArtifactManifest(
             backend_type=self.backend_type,
@@ -571,11 +930,19 @@ class PrototypeHeadTrainer:
             tree_name=tree.name,
             hardware_target=device.kind,
             node_ids=node_ids,
+            calibration_params={
+                "a": cal_a,
+                "b": cal_b,
+                "min_raw": cal_min_raw,
+                "enabled": cal_enabled,
+                "recommended_threshold": recommended_threshold,
+            },
             metrics=metrics,
             extra={
                 "encoder": enc_id,
                 "use_linear_head": bool(weights is not None),
                 "prototype_blend": float(cfg.prototype_blend),
+                "max_pos_weight": float(cfg.max_pos_weight),
                 "onnx_export_status": onnx_status,
             },
         )

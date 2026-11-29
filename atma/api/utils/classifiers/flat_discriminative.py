@@ -827,6 +827,7 @@ class ModernDiscriminativeClassifier:
         reranker_model_id: str | None = None,
         retriever_model_id: str | None = None,
         artifact_dir: str | Path | None = None,
+        nlp_dir: str | Path | None = None,
         device: str = "auto",
         top_k: int = 16,
         bi_weight: float = 0.78,
@@ -856,6 +857,7 @@ class ModernDiscriminativeClassifier:
         self.reranker_model_id = reranker_model_id or "cross-encoder/nli-deberta-v3-base"
         self.retriever_model_id = retriever_model_id
         self.artifact_dir = Path(artifact_dir) if artifact_dir else None
+        self.nlp_dir = Path(nlp_dir) if nlp_dir else None
         self.device_pref = device
         self.compute_device = detect_compute_device(device)
         self.top_k = max(1, int(top_k))
@@ -927,6 +929,7 @@ class ModernDiscriminativeClassifier:
         self._loaded_backend = PrototypeHeadModel.load(
             self.artifact_dir,
             encoder=self._custom_encoder,
+            nlp_dir=self.nlp_dir,
             device=self.device_pref,
         )
         return self._loaded_backend
