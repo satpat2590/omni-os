@@ -332,7 +332,7 @@ nodes:
     # Default canonical Soul Tree v2 loads with all rubrics intact.
     default_tree = SoulTreeView.load_default()
     assert default_tree.version == 2
-    assert 95 <= default_tree.total_nodes <= 115
+    assert default_tree.total_nodes >= 137
     la = default_tree.get_node("mental/mathematics/linear-algebra")
     assert la is not None and la.includes and la.excludes
 

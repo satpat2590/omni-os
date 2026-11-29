@@ -158,7 +158,7 @@ def test_real_benchmark_paths_all_exist_in_the_default_tree():
         assert not missing, f"Missing paths in {bench_path}: {missing}"
 
     real_cases = load_benchmark(REAL_BENCHMARK_PATH)
-    assert 160 <= len(real_cases) <= 200
+    assert len(real_cases) >= 256
     assert sum(1 for c in real_cases if c.get("expect_abstain")) >= 10
     assert sum(1 for c in real_cases if len(expected_set(c)) > 1) >= 8
 

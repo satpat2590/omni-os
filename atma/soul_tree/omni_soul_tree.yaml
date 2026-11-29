@@ -11,8 +11,8 @@ root_descriptions:
       hygiene, recovery, and preventive medical care.
     outcome: I intend to train, nourish, recover, or maintain my physical body and health.
   mental:
-    description: Intellectual growth, mathematics, computer science, software engineering, human languages, music, writing,
-      science, reading, meta-learning, and mindful focus.
+    description: Intellectual growth, mathematics, computer science, software engineering, chemistry, earth and astronomy,
+      natural and economic sciences, human languages, music, writing, reading, meta-learning, and mindful focus.
     outcome: I intend to learn, study, build cognitive or technical craft, or train my mind.
   financial:
     description: Personal finance, budgeting, bills, emergency savings, investing, retirement, taxes, debt management, credit
@@ -91,7 +91,7 @@ nodes:
       - Concept2 ergometer rowing splits, 2k/5k rows, and paddling stamina
     excludes:
       - Watching someone else swim or photographing a pool lesson (abstain)
-      - Barbell bent-over rows for hypertrophy (use physical/strength-training)
+      - Barbell or cable back rows for hypertrophy (use physical/strength-training/pulling-and-back)
     examples:
       - Go swimming
       - Freestyle pool laps for thirty minutes
@@ -448,16 +448,16 @@ nodes:
     description: Resistance workouts using free weights, machines, cables, or bodyweight to build muscular force and hypertrophy.
     outcome: I intend to build muscular strength through resistance training.
     includes:
-      - Full-body or split resistance sessions with barbells, dumbbells, kettlebells, or bands
-      - Pull-ups, rows, overhead presses, and progressive overload lifting
+      - Full-body or push/pull/legs resistance splits with barbells, dumbbells, kettlebells, or machines
+      - Overhead presses, bicep curls, calf raises, and general progressive overload lifting
     excludes:
-      - Specific named compound lifts with dedicated children (Squats, Deadlifts, Bench Press, Push-ups)
+      - Named lift children (Bench Press, Deadlifts, Push-ups, Squats, Pulling and Back, Core and Calisthenics)
       - Aerobic cardio sessions (use physical/endurance) or mobility warmups (use physical/movement/mobility-and-stretching)
     examples:
       - Lift weights
       - Do strength training
       - Full body dumbbell resistance session
-      - Upper-body pull day with rows and chin-ups
+      - Standing barbell overhead press and lateral raises
       - Kettlebell hypertrophy circuit
     governance: null
   - id: physical/strength-training/bench-press
@@ -479,6 +479,26 @@ nodes:
       - Pause bench technique work
       - Test one-rep max on flat bench
     governance: null
+  - id: physical/strength-training/core-and-calisthenics
+    name: Core and Calisthenics
+    category: physical
+    parent: physical/strength-training
+    description: Trunk stability, abdominal bracing, gymnastics-ring skills, dips, and bodyweight strength progressions.
+    outcome: I intend to build core stability and bodyweight calisthenics strength.
+    includes:
+      - Planks, hollow body holds, hanging leg raises, ab-wheel rollouts, and Pallof anti-rotation presses
+      - Parallel-bar dips, ring support holds, L-sits, handstand wall holds, and muscle-up transitions
+    excludes:
+      - Dedicated horizontal push-up challenges (use physical/strength-training/push-ups)
+      - Pull-ups, chin-ups, and rowing sets (use physical/strength-training/pulling-and-back)
+      - Pilates reformer or mat choreography classes (use physical/movement/pilates)
+    examples:
+      - Hollow body holds and hanging toes-to-bar sets
+      - Parallel-bar weighted dips for chest and triceps
+      - Ab-wheel rollouts and side plank isometric circuit
+      - Gymnastics-ring L-sit and support hold progressions
+      - Freestanding handstand kick-up and wall balance drills
+    governance: null
   - id: physical/strength-training/deadlifts
     name: Deadlifts
     category: physical
@@ -498,6 +518,26 @@ nodes:
       - Trap-bar hinge pulls at working weight
       - Sumo deadlift form and lockout drill
     governance: null
+  - id: physical/strength-training/pulling-and-back
+    name: Pulling and Back
+    category: physical
+    parent: physical/strength-training
+    description: Vertical and horizontal upper-body pulling exercises targeting lats, rhomboids, traps, biceps, and grip.
+    outcome: I intend to train back and upper-body pulling strength.
+    includes:
+      - Pull-ups, chin-ups, weighted pull-ups, lat pulldowns, and inverted bodyweight rows
+      - Barbell bent-over rows, Pendlay rows, seated cable rows, face pulls, and scapular retraction work
+    excludes:
+      - Rowing ergometer aerobic intervals (use physical/endurance/swimming-and-rowing)
+      - Floor hip-hinge barbell pulls (use physical/strength-training/deadlifts)
+      - Planks, parallel-bar dips, or abdominal core circuits (use physical/strength-training/core-and-calisthenics)
+    examples:
+      - Weighted chin-ups five sets of four reps
+      - Chest-supported dumbbell rows and lat pulldowns
+      - Strict wide-grip pull-up ladder progression
+      - Seated cable rows paired with rear-delt face pulls
+      - Pendlay barbell rows for upper-back thickness
+    governance: null
   - id: physical/strength-training/push-ups
     name: Push-ups
     category: physical
@@ -509,6 +549,7 @@ nodes:
       - Daily push-up volume challenges and calisthenics pushing sets
     excludes:
       - Weighted barbell or dumbbell bench pressing (use physical/strength-training/bench-press)
+      - Planks, parallel-bar dips, or hollow-body drills (use physical/strength-training/core-and-calisthenics)
       - Yoga chaturanga flow sequences (use physical/movement/yoga)
     examples:
       - Do push-ups
@@ -536,6 +577,114 @@ nodes:
       - Front squats with paused bottom position
       - Goblet and Bulgarian split squat leg day
     governance: null
+  - id: mental/chemistry
+    name: Chemistry
+    category: mental
+    parent: null
+    description: Chemical matter, laboratory safety, periodic classification, and multi-subdiscipline chemistry synthesis.
+    outcome: I intend to study broad chemistry concepts or cross-subdiscipline chemistry prep.
+    includes:
+      - Comprehensive AP or undergraduate chemistry exam review spanning general, organic, physical, and bio chemistry
+      - Wet-lab glassware techniques, MSDS chemical safety protocols, and analytical spectroscopy overview
+    excludes:
+      - 'Dedicated children: General Chemistry, Organic Chemistry, Physical Chemistry, or Biochemistry'
+      - Physics laws and electromagnetism (use mental/science/physics)
+      - Scientific method philosophy without chemical focus (use mental/science)
+    examples:
+      - Review lab fume-hood safety and reagent disposal protocols
+      - Audit the full undergraduate chemistry curriculum roadmap
+      - Compare analytical chromatography and mass spectrometry workflows
+      - Prepare a comprehensive chemistry olympiad formula sheet
+      - Synthesize periodic table trends across inorganic and organic labs
+    governance: null
+  - id: mental/chemistry/biochemistry
+    name: Biochemistry
+    category: mental
+    parent: mental/chemistry
+    description: Amino acid chemistry, protein folding, Michaelis-Menten enzyme kinetics, cofactors, and metabolic pathway
+      stoichiometry.
+    outcome: I intend to study or solve biochemistry structure and metabolism problems.
+    includes:
+      - Peptide backbone torsion angles, alpha-helix/beta-sheet folding, allosteric hemoglobin binding, and lipid bilayers
+      - Michaelis-Menten Km/Vmax inhibition plots, glycolysis, citric acid cycle, beta-oxidation, and ATP synthase stoichiometry
+    excludes:
+      - Eukaryotic organelles, mitosis, and transcriptional regulation (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Non-biological carbon synthesis reactions (use mental/chemistry/organic-chemistry)
+      - Personal meal macros and grocery prep (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Interpret a Lineweaver-Burk double-reciprocal plot to identify competitive enzyme inhibition
+      - Calculate net ATP, NADH, and FADH2 yield from complete oxidation of one palmitate fatty acid
+      - Determine the isoelectric point pI of a tripeptide containing lysine and glutamate
+      - Trace allosteric regulation of phosphofructokinase-1 in hepatic glycolysis
+      - Review hemoglobin Bohr effect oxygen-binding cooperativity curves
+      - Explain how pyridoxal phosphate cofactor stabilizes transamination Schiff-base intermediates
+    governance: null
+  - id: mental/chemistry/general-chemistry
+    name: General Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Stoichiometry, atomic orbitals, covalent and ionic bonding, VSEPR geometry, acid-base buffers, and redox
+      balancing.
+    outcome: I intend to study or solve general chemistry problems.
+    includes:
+      - Mole conversions, limiting reactants, electron configurations, Lewis structures, and molecular polarity
+      - pH calculations, Henderson-Hasselbalch buffers, acid-base titrations, Ksp solubility, and oxidation numbers
+    excludes:
+      - Carbon synthesis mechanisms and stereoisomers (use mental/chemistry/organic-chemistry)
+      - Reaction rate laws, Arrhenius kinetics, and Gibbs phase diagrams (use mental/chemistry/physical-chemistry)
+      - Enzyme catalysis and metabolic pathways (use mental/chemistry/biochemistry)
+    examples:
+      - Balance a redox half-reaction in acidic aqueous permanganate solution
+      - Compute the pH after adding 25 mL of 0.1 M NaOH to 50 mL of 0.1 M acetic acid
+      - Predict VSEPR molecular geometry and dipole moment of sulfur tetrafluoride
+      - Calculate limiting reagent and percent yield for magnesium chloride synthesis
+      - Drill periodic ionization energy and atomic radius trend flashcards
+      - Determine molar solubility of silver chromate from its Ksp constant
+    governance: null
+  - id: mental/chemistry/organic-chemistry
+    name: Organic Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Carbon-based functional groups, stereochemistry, nucleophilic substitution, elimination, synthesis, and NMR
+      elucidation.
+    outcome: I intend to study or solve organic chemistry mechanisms and synthesis.
+    includes:
+      - SN1/SN2/E1/E2 competition, alkene additions, electrophilic aromatic substitution, and carbonyl condensations
+      - Chirality, R/S Cahn-Ingold-Prelog naming, chair conformations, and 1H/13C NMR or IR peak assignment
+    excludes:
+      - Aqueous acid-base titrations and general stoichiometry (use mental/chemistry/general-chemistry)
+      - Enzyme active sites and cellular metabolism (use mental/chemistry/biochemistry)
+      - Thermodynamic phase equilibria and chemical kinetics (use mental/chemistry/physical-chemistry)
+    examples:
+      - Predict the stereochemical product when (R)-2-bromobutane reacts with NaCN in DMSO
+      - Assign R/S configurations to chiral centers on a cyclohexane chair conformer
+      - Propose a multi-step retrosynthesis converting benzene into meta-bromoaniline
+      - Interpret proton NMR splitting patterns and IR carbonyl peaks to identify an unknown ester
+      - Compare regioselectivity of hydroboration-oxidation versus oxymercuration on 1-methylcyclohexene
+      - Practice curved-arrow electron pushing for aldol condensation mechanisms
+    governance: null
+  - id: mental/chemistry/physical-chemistry
+    name: Physical Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Chemical reaction kinetics, Arrhenius rate laws, Gibbs free energy, Nernst electrochemistry, and molecular
+      spectroscopy.
+    outcome: I intend to study or solve physical chemistry kinetics and thermochemistry problems.
+    includes:
+      - Integrated first/second-order rate laws, steady-state approximation, activation energy, and catalysis rates
+      - Hess's law enthalpy, chemical potential, Clausius-Clapeyron phase boundaries, and galvanic Nernst cell potentials
+    excludes:
+      - Heat engines, Carnot cycles, and optical lenses (use mental/science/physics/thermodynamics-and-optics)
+      - Subatomic particles and relativistic wavefunctions (use mental/science/physics/quantum-and-modern-physics)
+      - Stoichiometry and Lewis structures (use mental/chemistry/general-chemistry)
+    examples:
+      - Compute standard cell voltage and Nernst shift for a Zn/Cu galvanic battery
+      - Determine reaction order and rate constant from initial concentration table measurements
+      - Apply the Arrhenius equation to find activation energy from two temperature rate constants
+      - Evaluate delta G and equilibrium constant Kp for ammonia Haber synthesis at 500 K
+      - Sketch a binary liquid-vapor Raoult azeotrope phase composition diagram
+      - Derive steady-state rate expression for a consecutive unimolecular decomposition mechanism
+    governance: null
   - id: mental/computer-science
     name: Computer Science
     category: mental
@@ -547,7 +696,8 @@ nodes:
       - General computing study not tied to one language, systems area, or shipping software
     excludes:
       - Building, testing, or shipping real software projects (use mental/computer-science/software-engineering)
-      - Dedicated subfields like Algorithms, Databases, Python, JavaScript, Machine Learning, or Systems
+      - 'Dedicated subfields: Algorithms, Databases, Python, JavaScript, Machine Learning, Systems, Cybersecurity, Distributed
+        Systems, Systems Programming, Data Science, or Hardware'
     examples:
       - Study finite automata and formal grammars
       - Read a chapter on compiler lexical analysis
@@ -574,6 +724,50 @@ nodes:
       - Analyze amortized Big-O complexity of red-black trees
       - Drill sliding-window and monotonic stack coding puzzles
     governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography
+    name: Cybersecurity and Cryptography
+    category: mental
+    parent: mental/computer-science
+    description: Applied cryptography, public-key ciphers, zero-knowledge proofs, application security, threat modeling, and
+      vulnerability analysis.
+    outcome: I intend to study or practice cybersecurity, threat modeling, or cryptography.
+    includes:
+      - RSA, elliptic-curve Diffie-Hellman, AES-GCM authenticated encryption, SHA-256 HMACs, and zk-SNARK protocols
+      - OWASP injection/XSS/CSRF defenses, memory exploitation mitigations, RBAC privilege auditing, and CTF security labs
+    excludes:
+      - TCP congestion control and DNS packet routing (use mental/computer-science/systems/networking)
+      - Routine backend REST feature endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+      - Linux shell scripting and systemd admin (use mental/computer-science/systems/linux)
+    examples:
+      - Compute an RSA private decryption exponent d given primes p = 11, q = 13, and e = 7
+      - Explain why reusing a nonce in AES-GCM breaks both confidentiality and message authentication
+      - Audit a web login workflow against SQL injection, CSRF, and session fixation flaws
+      - Trace a Diffie-Hellman key exchange and explain how authenticated signatures stop man-in-the-middle attacks
+      - Work through a binary capture-the-flag challenge analyzing stack canaries and ASLR
+      - Draft a STRIDE threat model for multi-tenant OAuth token delegation
+    governance: null
+  - id: mental/computer-science/data-science-and-analytics
+    name: Data Science and Analytics
+    category: mental
+    parent: mental/computer-science
+    description: Exploratory data analysis, tabular wrangling, statistical visualization, cohort metrics, and product A/B
+      experimentation.
+    outcome: I intend to analyze datasets, build visualizations, or interpret experiment metrics.
+    includes:
+      - Pandas, Polars, or R dataframe cleaning, missing-data imputation, feature exploration, and Matplotlib/Tableau storytelling
+      - Funnel conversion cohorts, retention curves, A/B test sample-size power checks, and analytical KPI reporting
+    excludes:
+      - Training neural networks or reading deep learning papers (use mental/computer-science/machine-learning)
+      - Production ML serving pipelines and offline eval harnesses (use mental/computer-science/software-engineering/data-and-ml-systems)
+      - Economic causal IV/RDD policy estimators (use mental/science/economics-and-decision-science/econometrics)
+    examples:
+      - Clean missing timestamps and outliers in a customer churn CSV with Polars dataframes
+      - Build a weekly cohort retention heatmap chart in Matplotlib and Seaborn
+      - Check sample-ratio mismatch and minimum detectable effect for an onboarding A/B experiment
+      - Aggregate funnel drop-off conversion rates across acquisition channels in an analytical notebook
+      - Explore feature distributions and Spearman rank correlations before modeling housing listings
+      - Summarize quarterly user engagement metrics into an executive analytical visualization report
+    governance: null
   - id: mental/computer-science/databases
     name: Databases
     category: mental
@@ -592,6 +786,51 @@ nodes:
       - Inspect PostgreSQL EXPLAIN ANALYZE query plans
       - Compare B-tree versus GIN index trade-offs
       - Review MVCC and serializable transaction isolation levels
+    governance: null
+  - id: mental/computer-science/distributed-systems
+    name: Distributed Systems
+    category: mental
+    parent: mental/computer-science
+    description: Consensus protocols, replication, logical clocks, partition tolerance, sharding, and fault-tolerant cluster
+      coordination.
+    outcome: I intend to study or solve distributed systems consensus and fault-tolerance problems.
+    includes:
+      - Raft and Paxos leader election, Lamport timestamps, vector clocks, linearizability vs eventual consistency, and CAP/PACELC
+      - Consistent hashing rings, two-phase commit (2PC), CRDT state convergence, gossip protocols, and split-brain fencing
+    excludes:
+      - Single-node thread mutexes and lock-free atomics (use mental/computer-science/systems/concurrency)
+      - Local filesystem layouts and single-machine WAL engines (use mental/computer-science/systems/storage)
+      - Application architecture RFCs for a product feature (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Trace Raft leader election and log-matching safety during a minority network partition
+      - Assign Lamport and vector clock timestamps to detect concurrent events across three cluster nodes
+      - Compare strict serializability, linearizability, and causal consistency guarantees under CAP
+      - Calculate key movement ratios when adding a node to a consistent-hashing ring with virtual nodes
+      - Explain why two-phase commit blocks when the coordinator crashes after the prepare vote
+      - Design a state-based grow-only counter CRDT and verify its join-semilattice merge laws
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics
+    name: Hardware and Electronics
+    category: mental
+    parent: mental/computer-science
+    description: Digital logic design, HDL/FPGA synthesis, RISC-V processor datapaths, microcontrollers, PCB schematics, and
+      embedded electronics.
+    outcome: I intend to study or practice digital hardware, embedded microcontrollers, or electronics.
+    includes:
+      - Karnaugh maps, flip-flops, finite-state hardware machines, Verilog/SystemVerilog FPGA modules, and RISC-V ALU datapaths
+      - ESP32/STM32/Arduino microcontroller firmware, I2C/SPI/UART serial buses, KiCad PCB routing, soldering, and oscilloscope
+        probing
+    excludes:
+      - Maxwell field equations and continuous electromagnetism physics (use mental/science/physics/electromagnetism)
+      - Operating system virtual memory and Linux syscalls (use mental/computer-science/systems)
+      - General Rust/C software libraries on desktop OSes (use mental/computer-science/systems-programming)
+    examples:
+      - Minimize a four-variable Boolean truth table using a Karnaugh map into NAND logic gates
+      - Write a synthesizable Verilog UART receiver module and simulate timing waveforms
+      - Wire an ESP32 microcontroller over I2C to read temperature from a BME280 sensor
+      - Route a two-layer KiCad PCB schematic with decoupling capacitors and voltage regulator
+      - Trace single-cycle RISC-V datapath control signals for a load-word instruction
+      - Probe SPI clock polarity and chip-select timing glitches on a digital oscilloscope
     governance: null
   - id: mental/computer-science/javascript
     name: JavaScript
@@ -868,9 +1107,10 @@ nodes:
     outcome: I intend to study storage engines, filesystems, and data durability.
     includes:
       - B+ trees, LSM-tree compaction, write-ahead logging (WAL), fsync durability, and page caches
-      - ext4/ZFS/APFS filesystem layouts, RAID levels, and Raft/replicated log durability
+      - ext4/ZFS/APFS filesystem layouts, NVMe I/O scheduling, and RAID parity durability
     excludes:
       - Writing SQL queries and relational schema normalization (use mental/computer-science/databases)
+      - Cluster consensus protocols like Raft/Paxos or sharded replication (use mental/computer-science/distributed-systems)
       - General Linux shell permissions (use mental/computer-science/systems/linux)
     examples:
       - Compare B-tree versus LSM-tree compaction trade-offs
@@ -878,6 +1118,113 @@ nodes:
       - Trace how fsync flushes dirty page-cache blocks
       - Read about copy-on-write ZFS filesystem snapshots
       - Analyze RAID parity durability and sector checksums
+    governance: null
+  - id: mental/computer-science/systems-programming
+    name: Systems Programming
+    category: mental
+    parent: mental/computer-science
+    description: Low-level memory-safe and bare-metal programming in Rust, C, and C++ including allocators, lifetimes, FFI,
+      and SIMD.
+    outcome: I intend to study or practice low-level systems programming in Rust, C, or C++.
+    includes:
+      - Rust borrow checker lifetimes, traits, unsafe FFI bindings, and C/C++ pointer arithmetic or RAII smart pointers
+      - Custom arena/slab memory allocators, zero-copy binary parsers, SIMD vector intrinsics, and LLVM compiler optimizations
+    excludes:
+      - High-level Python or JavaScript syntax study (use mental/computer-science/python or mental/computer-science/javascript)
+      - OS kernel textbook theory like paging and scheduling (use mental/computer-science/systems)
+      - Building web app UIs or REST product backends (use mental/computer-science/software-engineering/*)
+    examples:
+      - Resolve a Rust borrow-checker lifetime conflict in a zero-copy slice iterator
+      - Implement a bump-pointer arena allocator in C with explicit 16-byte alignment
+      - Write safe Rust FFI wrapper bindings around a legacy C compression library
+      - Profile cache-miss rates and vectorize a dot-product loop with ARM NEON SIMD intrinsics
+      - Diagnose undefined behavior and use-after-free leaks with Valgrind and AddressSanitizer
+      - Compare C++ move semantics and unique_ptr ownership against Rust affine move types
+    governance: null
+  - id: mental/earth-and-astronomy
+    name: Earth and Astronomy
+    category: mental
+    parent: null
+    description: Planetary sciences bridging terrestrial geospheres, solar-system exploration, and observational sky literacy.
+    outcome: I intend to study broad planetary, earth, or space sciences.
+    includes:
+      - Comparative planetology across Mars, Venus, Europa, and terrestrial planetary habitability
+      - General space-mission engineering literacy, amateur skywatching logs, and earth-system science overviews
+    excludes:
+      - 'Dedicated children: Geology and Earth Science, Astronomy and Astrophysics, or Climate and Atmospheric Science'
+      - Classical orbital physics derivations alone (use mental/science/physics/classical-mechanics)
+      - Scientific method philosophy (use mental/science)
+    examples:
+      - Compare icy moon subsurface ocean habitability on Europa and Enceladus
+      - Plan a backyard stargazing log with planetary ephemeris charts
+      - Study comparative terrestrial planet magnetospheres and solar wind stripping
+      - Audit an introductory planetary science and astrobiology syllabus
+      - Examine lunar regolith sample return geology from Apollo missions
+    governance: null
+  - id: mental/earth-and-astronomy/astronomy-and-astrophysics
+    name: Astronomy and Astrophysics
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Stellar evolution, Hertzsprung-Russell diagrams, exoplanet transit detection, galactic dynamics, black holes,
+      and cosmology.
+    outcome: I intend to study or solve astronomy and astrophysics problems.
+    includes:
+      - Main-sequence nucleosynthesis, supernovae, neutron stars, Schwarzschild radii, and stellar parallax
+      - Keplerian orbital periods, exoplanet transit photometry, Hubble expansion redshift, and cosmic microwave background
+    excludes:
+      - Earth crust mineralogy and plate tectonics (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Terrestrial weather and greenhouse climate (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Laboratory quantum mechanics without astrophysical context (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Estimate an exoplanet radius from the fractional dip in its host star transit light curve
+      - Compute the distance in parsecs to a star with measured annual parallax of 0.04 arcseconds
+      - Trace a solar-mass star's evolutionary track off the Hertzsprung-Russell main sequence
+      - Calculate galactic recession velocity from observed hydrogen-alpha Doppler redshift
+      - Determine the Schwarzschild event-horizon radius of a ten-solar-mass black hole
+      - Review Cepheid period-luminosity calibration along the cosmic distance ladder
+    governance: null
+  - id: mental/earth-and-astronomy/climate-and-atmospheric-science
+    name: Climate and Atmospheric Science
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Meteorology, atmospheric circulation, radiative forcing, greenhouse budgets, ocean currents, and paleoclimate
+      records.
+    outcome: I intend to study or solve meteorology and climate science problems.
+    includes:
+      - Coriolis deflection, Hadley and Ferrel cells, geostrophic winds, lapse rates, and frontogenesis
+      - Albedo feedback, Stefan-Boltzmann planetary energy balance, ENSO oscillations, thermohaline circulation, and ice cores
+    excludes:
+      - Solid-earth plate tectonics and rocks (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Deep-space stars and galaxies (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Energy policy essays without atmospheric physics (use mental/reading-and-research)
+    examples:
+      - Compute Earth's zero-dimensional radiative equilibrium temperature given solar irradiance and albedo
+      - Explain how Coriolis deflection shapes mid-latitude westerlies and subtropical jet streams
+      - Analyze Antarctic ice-core deuterium and CO2 proxies across glacial-interglacial cycles
+      - Compare dry versus moist adiabatic lapse rates in convective thunderstorm formation
+      - Trace El Nino Southern Oscillation Pacific trade-wind and thermocline shifts
+      - Quantify ice-albedo positive feedback sensitivity in global climate energy budgets
+    governance: null
+  - id: mental/earth-and-astronomy/geology-and-earth-science
+    name: Geology and Earth Science
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Plate tectonics, mineralogy, rock cycles, stratigraphy, seismology, volcanology, and watershed hydrology.
+    outcome: I intend to study or solve geology and solid-earth science problems.
+    includes:
+      - Subduction zones, transform faults, seismic P/S-wave triangulation, and magma differentiation
+      - Igneous/sedimentary/metamorphic classification, Mohs mineral hardness, radiometric dating, and karst aquifers
+    excludes:
+      - Atmospheric meteorology and climate forcing (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Stars, galaxies, and cosmology (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Outdoor mountain trail hiking workouts (use physical/movement/hiking)
+    examples:
+      - Locate an earthquake epicenter using P-wave and S-wave arrival lag from three seismographs
+      - Apply stratigraphic superposition and cross-cutting laws to order rock layers
+      - Differentiate basaltic shield volcanoes from andesitic stratovolcanoes at subduction margins
+      - Identify quartz, feldspar, and calcite specimens using cleavage and Mohs scratch tests
+      - Calculate geological sample age from uranium-238 to lead-206 radiometric isotope ratios
+      - Review Bowen's reaction series for silicate crystallization in cooling magma chambers
     governance: null
   - id: mental/languages
     name: Languages
@@ -1424,77 +1771,357 @@ nodes:
     name: Science
     category: mental
     parent: null
-    description: Natural and empirical sciences including chemistry, astronomy, earth science, and scientific methodology.
-    outcome: I intend to study scientific concepts or empirical inquiry.
+    description: Scientific methodology, experimental design, empirical reasoning, philosophy of science, and cross-disciplinary
+      inquiry.
+    outcome: I intend to study scientific methodology or interdisciplinary empirical inquiry.
     includes:
-      - Chemistry, astronomy, geology, climate science, and experimental design
-      - Interdisciplinary natural science study outside physics, biology/neuroscience, or economics
+      - Controlled experimental design, randomization, double-blind protocols, and falsifiability
+      - Philosophy of science, peer-review literacy, replication standards, and cross-disciplinary STEM synthesis
     excludes:
+      - Chemistry (use mental/chemistry) or Earth and Astronomy (use mental/earth-and-astronomy)
       - Physics, Biology and Neuroscience, or Economics and Decision Science (use dedicated children)
-      - Pure mathematics proofs (use mental/mathematics/*) or casual reading of history/fiction (use reading-and-research)
+      - Pure mathematics proofs (use mental/mathematics/*) or non-scientific reading (use mental/reading-and-research)
     examples:
-      - Study organic chemistry reaction mechanisms
-      - Learn how exoplanet transit spectroscopy works
-      - Read about plate tectonics and volcanic geology
       - Review controlled experimental design and falsifiability
-      - Explore atmospheric carbon cycle science
+      - Design a double-blind randomized protocol to eliminate confounding variables
+      - Critique replication methodology in an interdisciplinary Nature review
+      - Compare Karl Popper falsificationism and Kuhn paradigm shifts
+      - Distinguish correlation from controlled causal evidence in lab studies
     governance: null
   - id: mental/science/biology-and-neuroscience
     name: Biology and Neuroscience
     category: mental
     parent: mental/science
-    description: Cellular biology, genetics, human physiology, neuroanatomy, synaptic plasticity, and evolutionary biology.
-    outcome: I intend to study biology, physiology, or neuroscience.
+    description: Broad life sciences spanning ecology, taxonomy, organismal biology, and cross-disciplinary biological study.
+    outcome: I intend to study broad life sciences or organismal biology.
     includes:
-      - Molecular genetics, DNA transcription, immunology, metabolism, and evolutionary mechanisms
-      - Action potentials, neurotransmitters, circadian neurobiology, and cognitive neuroscience
+      - Ecosystem food webs, biome diversity, botanical taxonomy, and marine or wildlife biology
+      - Comprehensive multi-topic biology exam review spanning cellular, genetic, physiological, and neural systems
     excludes:
-      - Personal doctor visits or lab blood tests (use physical/preventive-health/medical-and-dental)
-      - Personal sleep bedtime habits (use physical/sleep-and-recovery/sleep-hygiene)
+      - 'Dedicated subfields: Cell and Molecular Biology, Genetics and Evolution, Anatomy and Physiology, or Neuroscience'
+      - Protein folding and enzyme kinetics chemistry (use mental/chemistry/biochemistry)
+      - Personal doctor visits or bloodwork (use physical/preventive-health/medical-and-dental)
     examples:
-      - Study synaptic long-term potentiation in neuroscience
-      - Review cellular respiration and ATP synthesis pathways
-      - Read about CRISPR gene-editing mechanisms
-      - Learn how circadian rhythms regulate melatonin neurons
-      - Explore adaptive immunity T-cell signaling biology
+      - Classify wetland trophic cascades and keystone predator dynamics
+      - Review botanical vascular tissue classification across gymnosperms
+      - Prepare a comprehensive AP Biology syllabus checklist across all units
+      - Compare symbiotic mutualism and parasitism in coral reef ecology
+      - Examine biogeochemical nitrogen fixation across soil ecosystems
+    governance: null
+  - id: mental/science/biology-and-neuroscience/anatomy-and-physiology
+    name: Anatomy and Physiology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Human organ systems, cardiovascular hemodynamics, pulmonary gas exchange, renal nephron filtration, endocrinology,
+      and immunity.
+    outcome: I intend to study or solve human anatomy and physiology problems.
+    includes:
+      - Cardiac Frank-Starling cycle, alveolar oxygen diffusion, glomerular nephron countercurrent multiplier, and endocrine
+        HPA axis
+      - Skeletal muscle sarcomere cross-bridge cycling, adaptive B/T-cell humoral immunity, and musculoskeletal anatomical
+        landmarks
+    excludes:
+      - Synaptic action potentials, cortical circuits, and memory neurobiology (use mental/science/biology-and-neuroscience/neuroscience)
+      - Personal doctor appointments or clinical prescriptions (use physical/preventive-health/medical-and-dental)
+      - Personal barbell workouts (use physical/strength-training)
+    examples:
+      - Trace pressure-volume loop changes during isovolumetric ventricular contraction in the cardiac cycle
+      - Explain how the loop of Henle countercurrent multiplier concentrates medullary urine osmolarity
+      - Compare humoral B-cell antibody neutralization against cytotoxic CD8 T-cell MHC-I clearance
+      - Describe calcium-troponin binding steps during skeletal muscle sarcomere contraction
+      - Map negative feedback regulation along the hypothalamic-pituitary-thyroid endocrine axis
+      - Calculate alveolar ventilation rate given tidal volume, dead space, and respiratory frequency
+    governance: null
+  - id: mental/science/biology-and-neuroscience/cell-and-molecular-biology
+    name: Cell and Molecular Biology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Eukaryotic organelles, membrane trafficking, cell cycle mitosis, DNA replication, transcription, translation,
+      and cell signaling.
+    outcome: I intend to study or solve cell and molecular biology problems.
+    includes:
+      - Endomembrane Golgi/ER trafficking, cytoskeletal motors, cyclin-CDK checkpoints, apoptosis, and GPCR cascades
+      - Leading/lagging DNA polymerase replication, RNA splicing, operons, ribosome translation, and CRISPR-Cas9 gene editing
+    excludes:
+      - Enzyme Michaelis-Menten kinetics and metabolic ATP stoichiometry (use mental/chemistry/biochemistry)
+      - Mendelian Punnett crosses and evolutionary phylogenetics (use mental/science/biology-and-neuroscience/genetics-and-evolution)
+      - Whole-organ human physiology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+    examples:
+      - Predict the polypeptide amino acid sequence translated from a mutated mRNA reading frame
+      - Trace how the lac operon responds to low glucose and high lactose via CAP-cAMP binding
+      - Compare spindle checkpoint arrest during mitotic metaphase versus meiotic anaphase I
+      - Explain how CRISPR-Cas9 guide RNA directs double-strand cleavage and homology repair
+      - Map vesicular coat-protein sorting from rough endoplasmic reticulum through the trans-Golgi network
+      - Review G-protein coupled receptor second-messenger cAMP amplification cascades
+    governance: null
+  - id: mental/science/biology-and-neuroscience/genetics-and-evolution
+    name: Genetics and Evolution
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Mendelian inheritance, pedigree analysis, chromosome linkage mapping, Hardy-Weinberg equilibrium, natural
+      selection, and speciation.
+    outcome: I intend to study or solve genetics and evolutionary biology problems.
+    includes:
+      - Dihybrid Punnett ratios, epistasis, X-linked recessive pedigrees, recombination centimorgan maps, and chi-square genetic
+        tests
+      - Allele frequency drift, bottleneck founder effects, phylogenetic cladograms, adaptive radiation, and allopatric speciation
+    excludes:
+      - Molecular RNA splicing and organelle trafficking (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Human organ physiology and immunology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+      - Pure probability axioms without genetic alleles (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Calculate heterozygous carrier frequency in a Hardy-Weinberg population where 4 percent show a recessive trait
+      - Determine mode of inheritance from a three-generation autosomal versus X-linked pedigree chart
+      - Construct a three-point genetic linkage map in centimorgans from testcross recombinant counts
+      - Apply a chi-square goodness-of-fit test to evaluate a 9:3:3:1 dihybrid epistasis cross
+      - Reconstruct a maximum-parsimony phylogenetic cladogram from shared derived morphological traits
+      - Compare stabilizing, directional, and disruptive natural selection on beak-depth distributions
+    governance: null
+  - id: mental/science/biology-and-neuroscience/neuroscience
+    name: Neuroscience
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Neural excitability, action potentials, synaptic plasticity, neurotransmitters, cortical neuroanatomy, and
+      cognitive neurobiology.
+    outcome: I intend to study or solve neuroscience and neurobiology problems.
+    includes:
+      - Goldman-Hodgkin-Katz resting potentials, voltage-gated sodium/potassium channels, NMDA long-term potentiation, and
+        dopamine circuits
+      - Hippocampal memory consolidation, visual cortex retinotopy, basal ganglia motor loops, and suprachiasmatic circadian
+        nuclei
+    excludes:
+      - Non-neural organ systems like renal or cardiac physiology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+      - Artificial neural network backpropagation in code (use mental/computer-science/machine-learning)
+      - Personal sleep hygiene bedtime routines (use physical/sleep-and-recovery/sleep-hygiene)
+    examples:
+      - Calculate neuronal resting membrane potential using the Goldman-Hodgkin-Katz permeability equation
+      - Explain how coincidence detection at NMDA glutamate receptors drives hippocampal long-term potentiation
+      - Trace retinal ganglion optic-tract projections through the lateral geniculate nucleus to V1 cortex
+      - Compare direct and indirect striatal dopamine pathways in basal ganglia motor selection
+      - Review suprachiasmatic nucleus melatonin signaling during circadian phase shifts
+      - Analyze how myelinated saltatory conduction at nodes of Ranvier accelerates axonal propagation
     governance: null
   - id: mental/science/economics-and-decision-science
     name: Economics and Decision Science
     category: mental
     parent: mental/science
-    description: Microeconomics, macroeconomics, game theory, mechanism design, and behavioral decision-making.
-    outcome: I intend to study economics, game theory, or decision science.
+    description: Broad economic thought spanning economic history, political economy, institutional analysis, and comparative
+      systems.
+    outcome: I intend to study broad economic thought or institutional analysis.
     includes:
-      - Supply/demand equilibrium, monetary policy, inflation, trade theory, and market failures
-      - Nash equilibrium, auction theory, cognitive biases, expected utility, and forecasting
+      - History of economic thought, comparative economic systems, development economics, and institutional policy
+      - Comprehensive multi-topic economics exam review spanning micro, macro, behavioral, and empirical methods
     excludes:
-      - Managing personal investments, budgets, or taxes (use financial/*)
-      - Pure mathematical probability distributions without economic agents (use mental/mathematics/probability-and-statistics)
+      - 'Dedicated subfields: Microeconomics, Macroeconomics, Behavioral and Decision Science, or Econometrics'
+      - Managing personal budgets, investments, or taxes (use financial/*)
     examples:
-      - Solve Nash equilibrium payoffs in game theory
-      - Study central bank monetary policy and inflation
-      - Read behavioral economics research on loss aversion
-      - Analyze Vickrey second-price auction mechanism design
-      - Review comparative advantage in international trade
+      - Compare Adam Smith and institutionalist views on property rights
+      - Study post-war industrial development policy in East Asian economies
+      - Review public goods institutions and Elinor Ostrom commons governance
+      - Audit a comprehensive undergraduate economics qualifying syllabus
+      - Analyze sovereign debt crises in twentieth-century economic history
+    governance: null
+  - id: mental/science/economics-and-decision-science/behavioral-and-decision-science
+    name: Behavioral and Decision Science
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Prospect theory, cognitive biases, strategic game theory, Nash equilibrium, auction mechanism design, and
+      decision trees.
+    outcome: I intend to study or solve behavioral economics, game theory, or decision analysis problems.
+    includes:
+      - Loss aversion, hyperbolic discounting, framing heuristics, expected utility paradoxes, and Bayesian calibration forecasting
+      - Normal-form and extensive-form games, mixed-strategy Nash equilibrium, backward induction, and Vickrey second-price
+        auctions
+    excludes:
+      - Competitive supply-demand curves and monopoly pricing (use mental/science/economics-and-decision-science/microeconomics)
+      - OLS causal inference and panel econometrics (use mental/science/economics-and-decision-science/econometrics)
+      - Mindful meditation or habit focus apps (use mental/mindfulness-and-focus/*)
+    examples:
+      - Find all pure and mixed-strategy Nash equilibria in a two-player asymmetric payoff bimatrix
+      - Prove why truthful bidding is a weakly dominant strategy in a Vickrey second-price sealed auction
+      - Evaluate a risky lottery choice under Kahneman-Tversky prospect theory value and weighting curves
+      - Solve a sequential centipede game via subgame-perfect backward induction
+      - Contrast exponential versus quasi-hyperbolic beta-delta time discounting in commitment devices
+      - Build a decision tree to compute expected value of imperfect information for a product launch
+    governance: null
+  - id: mental/science/economics-and-decision-science/econometrics
+    name: Econometrics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Causal inference, OLS regression assumptions, instrumental variables, difference-in-differences, RDD, and
+      economic time series.
+    outcome: I intend to study or solve econometrics and causal identification problems.
+    includes:
+      - Gauss-Markov unbiasedness, omitted-variable bias, heteroskedasticity-robust standard errors, and two-stage least squares
+        (2SLS)
+      - Difference-in-differences parallel trends, regression discontinuity designs, panel fixed effects, and ARIMA/VAR cointegration
+    excludes:
+      - Foundational probability distributions and abstract Bayes proofs (use mental/mathematics/probability-and-statistics)
+      - Exploratory pandas dashboards and product analytics (use mental/computer-science/data-science-and-analytics)
+      - Training neural networks or ML pipelines (use mental/computer-science/machine-learning)
+    examples:
+      - Sign the omitted-variable bias in an OLS wage regression excluding unobserved worker ability
+      - Verify instrument relevance and exclusion restriction for a two-stage least squares causal estimator
+      - Estimate a policy treatment effect using a two-way fixed effects difference-in-differences table
+      - Check parallel-trends event-study coefficients before a minimum-wage policy discontinuity
+      - Test an autoregressive AR(1) inflation series for a unit root using Augmented Dickey-Fuller statistics
+      - Compare sharp versus fuzzy local average treatment effects in a regression discontinuity design
+    governance: null
+  - id: mental/science/economics-and-decision-science/macroeconomics
+    name: Macroeconomics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: National income GDP accounting, inflation, unemployment, monetary policy, fiscal multipliers, Solow growth,
+      and open-economy exchange rates.
+    outcome: I intend to study or solve macroeconomics and monetary policy problems.
+    includes:
+      - IS-LM and AD-AS equilibrium shifts, Phillips curve trade-offs, Taylor rule interest rates, and quantitative easing
+      - Solow-Swan steady-state capital accumulation, balance of payments, Mundell-Fleming exchange rates, and comparative
+        trade advantage
+    excludes:
+      - Single-firm pricing and consumer utility curves (use mental/science/economics-and-decision-science/microeconomics)
+      - Causal regression identification methods (use mental/science/economics-and-decision-science/econometrics)
+      - Personal portfolio investing or bond trades (use financial/investing/*)
+    examples:
+      - Compute the Keynesian government spending multiplier when marginal propensity to consume is 0.75
+      - Analyze how an expansionary central bank open-market purchase shifts the IS-LM equilibrium
+      - Solve for steady-state capital per worker in a Solow growth model with depreciation and savings rate
+      - Calculate real GDP growth and CPI inflation rate from a two-year nominal basket table
+      - Predict exchange-rate appreciation under floating rates in the Mundell-Fleming open economy model
+      - Derive mutually beneficial terms of trade from Ricardian labor productivity tables
+    governance: null
+  - id: mental/science/economics-and-decision-science/microeconomics
+    name: Microeconomics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Consumer utility maximization, price elasticity, firm cost curves, market structure, monopoly deadweight
+      loss, and welfare economics.
+    outcome: I intend to study or solve microeconomics optimization and market structure problems.
+    includes:
+      - Indifference curves, budget constraints, Cobb-Douglas demand, marginal cost pricing, and Cournot/Bertrand oligopoly
+      - Consumer/producer surplus, Pigouvian externality taxes, price ceilings, asymmetric adverse selection, and Coase theorem
+    excludes:
+      - GDP, inflation, central bank rates, and fiscal multipliers (use mental/science/economics-and-decision-science/macroeconomics)
+      - Cognitive biases, prospect theory, and Nash game matrices (use mental/science/economics-and-decision-science/behavioral-and-decision-science)
+      - Managing personal household budgets (use financial/budgeting-and-cashflow)
+    examples:
+      - Solve for profit-maximizing monopoly price, output, and deadweight loss given linear demand P = 100 - 2Q
+      - Maximize a Cobb-Douglas consumer utility function subject to an income budget constraint
+      - Calculate own-price elasticity of demand and tax incidence split between buyers and sellers
+      - Derive the Pigouvian corrective tax required to internalize a negative marginal production externality
+      - Compare short-run shutdown and long-run zero-profit equilibria in perfectly competitive markets
+      - Find symmetric Cournot duopoly output quantities given constant marginal production cost
     governance: null
   - id: mental/science/physics
     name: Physics
     category: mental
     parent: mental/science
-    description: Classical mechanics, electromagnetism, thermodynamics, optics, relativity, and quantum physics.
-    outcome: I intend to study or solve physics problems.
+    description: Broad physics fundamentals spanning dimensional analysis, measurement uncertainty, and cross-subfield physical
+      modeling.
+    outcome: I intend to study broad physics fundamentals across multiple subfields.
     includes:
-      - Newtonian mechanics, Lagrangian dynamics, Maxwell's equations, circuits, and wave optics
-      - Thermodynamics, entropy, special relativity, and introductory quantum mechanics
+      - Dimensional analysis, unit conversions, lab error propagation, and Fermi estimation problems
+      - Comprehensive multi-topic physics exam prep spanning mechanics, fields, thermal, and quantum areas
     excludes:
+      - 'Dedicated subfields: Classical Mechanics, Electromagnetism, Thermodynamics and Optics, or Quantum and Modern Physics'
       - Pure calculus exercises without physical laws (use mental/mathematics/calculus)
-      - Biological systems (use biology-and-neuroscience) or economics (use economics-and-decision-science)
+      - Chemical reaction kinetics or bonding (use mental/chemistry/*)
     examples:
-      - Solve classical mechanics Lagrangian pendulum problems
-      - Study Maxwell's equations for electromagnetic waves
-      - Review second law of thermodynamics and Carnot cycles
-      - Derive time dilation in special relativity
-      - Work through quantum harmonic oscillator wavefunctions
+      - Check dimensional consistency of a proposed fluid drag formula
+      - Propagate measurement uncertainty through a multi-sensor physics lab
+      - Solve Fermi order-of-magnitude estimation exercises in physics
+      - Audit an AP Physics comprehensive syllabus across mechanics and fields
+      - Compare conservation symmetries across classical and modern physics
+    governance: null
+  - id: mental/science/physics/classical-mechanics
+    name: Classical Mechanics
+    category: mental
+    parent: mental/science/physics
+    description: Newtonian kinematics, free-body dynamics, rotational torque, conservation laws, oscillations, and Lagrangian
+      mechanics.
+    outcome: I intend to study or solve classical mechanics problems.
+    includes:
+      - Projectile motion, inclined-plane friction, pulley constraints, angular momentum, and moment of inertia
+      - Work-energy theorem, elastic/inelastic collisions, damped harmonic oscillators, and Euler-Lagrange equations
+    excludes:
+      - Electric circuits and magnetic fields (use mental/science/physics/electromagnetism)
+      - Heat engines, entropy, and optical diffraction (use mental/science/physics/thermodynamics-and-optics)
+      - Relativistic time dilation and quantum states (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Derive the equation of motion for a double pendulum using the Euler-Lagrange formalism
+      - Compute angular acceleration of a solid cylinder rolling without slipping down a 30-degree ramp
+      - Find final velocities after a two-dimensional elastic billiard ball collision
+      - Solve a damped driven spring-mass oscillator for its resonant amplitude
+      - Draw free-body force diagrams for an Atwood pulley system with kinetic friction
+      - Calculate orbital escape speed from gravitational potential energy conservation
+    governance: null
+  - id: mental/science/physics/electromagnetism
+    name: Electromagnetism
+    category: mental
+    parent: mental/science/physics
+    description: Electrostatics, Gauss's law, electric potential, DC/AC circuits, magnetic Lorentz force, Faraday induction,
+      and Maxwell's equations.
+    outcome: I intend to study or solve electromagnetism and circuit physics problems.
+    includes:
+      - Coulomb's law, dielectric capacitors, Kirchhoff loop rules, RC/RLC transient resonance, and Biot-Savart fields
+      - Ampere's law, magnetic flux induction, Lenz's law, Poynting energy flux, and electromagnetic wave propagation
+    excludes:
+      - Digital logic gates, FPGAs, and microcontroller PCBs (use mental/computer-science/hardware-and-electronics)
+      - Newtonian forces and rigid-body rotation (use mental/science/physics/classical-mechanics)
+      - Geometric mirrors, lenses, and thin-film optics (use mental/science/physics/thermodynamics-and-optics)
+    examples:
+      - Apply Gauss's law to compute electric field inside a non-uniformly charged insulating sphere
+      - Find the induced electromotive force in a rectangular wire loop pulled out of a uniform magnetic field
+      - Calculate steady-state impedance and phase angle of a series RLC alternating-current circuit
+      - Use Ampere's law to determine magnetic field magnitude inside a coaxial cylindrical cable
+      - Derive the electromagnetic wave speed from Maxwell's curl equations in vacuum
+      - Solve Kirchhoff junction currents in a multi-loop resistor-capacitor bridge network
+    governance: null
+  - id: mental/science/physics/quantum-and-modern-physics
+    name: Quantum and Modern Physics
+    category: mental
+    parent: mental/science/physics
+    description: Wave-particle duality, Schrodinger eigenstates, quantum tunneling, special relativity, nuclear physics, and
+      particle physics.
+    outcome: I intend to study or solve quantum mechanics, relativity, or nuclear physics problems.
+    includes:
+      - Photoelectric effect, de Broglie wavelengths, Heisenberg uncertainty, particle-in-a-box, harmonic oscillator, and
+        spin operators
+      - Lorentz length contraction, relativistic four-momentum, radioactive half-life binding energy, and quark conservation
+        laws
+    excludes:
+      - Classical Newtonian pulleys and rigid-body mechanics (use mental/science/physics/classical-mechanics)
+      - Chemical bonding VSEPR shapes (use mental/chemistry/general-chemistry)
+      - Stellar black-hole cosmology (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+    examples:
+      - Compute the ground-state and first-excited energy levels of an electron in an infinite 1D square well
+      - Calculate Lorentz time dilation for a cosmic-ray muon traveling at 0.98c through Earth's atmosphere
+      - Determine stopping potential in a photoelectric experiment illuminated by 250 nm ultraviolet light
+      - Evaluate commutator expectation values for Pauli spin-1/2 angular momentum matrices
+      - Calculate nuclear binding energy per nucleon released during uranium-235 fission
+      - Estimate WKB barrier tunneling transmission probability for an alpha particle
+    governance: null
+  - id: mental/science/physics/thermodynamics-and-optics
+    name: Thermodynamics and Optics
+    category: mental
+    parent: mental/science/physics
+    description: Laws of thermodynamics, Carnot heat engines, statistical entropy, geometric lens imaging, and wave interference
+      optics.
+    outcome: I intend to study or solve thermodynamics, statistical mechanics, or optics problems.
+    includes:
+      - PV-diagram adiabatic/isothermal work, Carnot efficiency, entropy change, Boltzmann distributions, and heat transfer
+      - Snell's law refraction, thin-lens and spherical mirror ray tracing, Young double-slit fringes, and diffraction gratings
+    excludes:
+      - Chemical reaction rate laws and galvanic cell electrochemistry (use mental/chemistry/physical-chemistry)
+      - Maxwell field derivations and electrical circuits (use mental/science/physics/electromagnetism)
+      - Quantum wavefunctions and nuclear decay (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Calculate maximum Carnot efficiency of a heat engine operating between 600 K and 300 K reservoirs
+      - Determine image distance and magnification for an object placed 15 cm before a converging thin lens
+      - Find the angular separation of second-order bright fringes in a double-slit laser interference setup
+      - Compute net work and entropy change around a reversible ideal-gas Otto cycle
+      - Apply Snell's law to calculate the critical angle for total internal reflection in flint glass
+      - Derive the canonical partition function for a two-state paramagnetic spin lattice
     governance: null
   - id: mental/writing
     name: Writing
