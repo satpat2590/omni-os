@@ -1,5 +1,6 @@
-"""Install pinned, checksum-verified CPU models. Inference only reads local files."""
+"""Install pinned, checksum-verified local ONNX NLP models. Inference only reads local files."""
 import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -15,6 +16,71 @@ ASSETS = {
     "verifier.json": (VERIFIER, "tokenizer.json", "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"),
 }
 
+# Named local ONNX model profiles. Downloads are ALWAYS explicit and SHA-256 checksum-verified.
+# 'standard' is the default lightweight (~110MB int8) offline profile.
+# 'enhanced' defines opt-in stronger entity/world-knowledge ONNX backbones (e.g. GTE-ModernBERT,
+# BGE-M3, Qwen3-Embedding-0.6B + BGE-Reranker-v2-M3); installing an enhanced profile requires an
+# explicit pinned checksum manifest so supply-chain verification is never bypassed.
+MODEL_PROFILES = {
+    "standard": {
+        "name": "standard",
+        "description": "Default lightweight int8 ONNX profile (~110MB): all-MiniLM-L6-v2 + nli-deberta-v3-xsmall.",
+        "encoder_model": "sentence-transformers/all-MiniLM-L6-v2",
+        "verifier_model": "cross-encoder/nli-deberta-v3-xsmall",
+        "approx_size_mb": 110,
+        "assets": ASSETS,
+    },
+    "enhanced-modernbert": {
+        "name": "enhanced-modernbert",
+        "description": "Opt-in enhanced local ONNX profile (149M 8K-context encoder + stronger reranker) for richer entity/literary world knowledge.",
+        "encoder_model": "Alibaba-NLP/gte-modernbert-base",
+        "verifier_model": "BAAI/bge-reranker-v2-m3",
+        "approx_size_mb": 650,
+        "assets": None,  # Requires explicit pinned SHA-256 manifest at install time
+    },
+    "enhanced-qwen3": {
+        "name": "enhanced-qwen3",
+        "description": "Opt-in multilingual high-recall local ONNX profile (Qwen3-Embedding-0.6B + BGE-Reranker-v2-M3).",
+        "encoder_model": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+        "verifier_model": "BAAI/bge-reranker-v2-m3",
+        "approx_size_mb": 1100,
+        "assets": None,  # Requires explicit pinned SHA-256 manifest at install time
+    },
+}
+
+PROFILE_MARKER = "profile.json"
+
+
+def list_profiles():
+    """Return metadata summaries for all known local ONNX NLP model profiles."""
+    return [
+        {
+            "name": spec["name"],
+            "description": spec["description"],
+            "encoder_model": spec["encoder_model"],
+            "verifier_model": spec["verifier_model"],
+            "approx_size_mb": spec["approx_size_mb"],
+            "builtin_checksums": spec["assets"] is not None,
+        }
+        for spec in MODEL_PROFILES.values()
+    ]
+
+
+def active_profile(directory):
+    """Identify the installed ONNX model profile in ``directory`` (or None if not installed)."""
+    target = Path(directory)
+    marker = target / PROFILE_MARKER
+    if marker.is_file():
+        try:
+            data = json.loads(marker.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("name"):
+                return str(data["name"])
+        except (OSError, ValueError):
+            pass
+    if all((target / name).is_file() for name in ASSETS):
+        return "standard"
+    return None
+
 
 def digest(path):
     with path.open("rb") as stream:
@@ -24,13 +90,38 @@ def digest(path):
         return checksum.hexdigest()
 
 
-def install(directory):
-    directory.mkdir(parents=True, exist_ok=True)
-    for name, (repo, remote, expected) in ASSETS.items():
-        dest = directory / name
+def _resolve_assets(profile, manifest=None):
+    key = (profile or "standard").strip().lower()
+    if key not in MODEL_PROFILES:
+        raise ValueError(f"Unknown NLP model profile {profile!r}. Choose from: {sorted(MODEL_PROFILES)}")
+    spec = MODEL_PROFILES[key]
+    if manifest is not None:
+        resolved = {}
+        for name in ("encoder.onnx", "tokenizer.json", "verifier.onnx", "verifier.json"):
+            if name not in manifest:
+                raise ValueError(f"Pinned checksum manifest missing required asset {name!r}.")
+            entry = manifest[name]
+            if not (isinstance(entry, (list, tuple)) and len(entry) == 3 and all(isinstance(x, str) and x.strip() for x in entry)):
+                raise ValueError(f"Invalid manifest entry for {name!r}: expected (repo_rev, remote_path, sha256).")
+            resolved[name] = tuple(entry)
+        return key, spec, resolved
+    if spec["assets"] is None:
+        raise ValueError(
+            f"Profile {key!r} is opt-in and requires a pinned SHA-256 asset manifest "
+            "to guarantee checksum-verified downloads."
+        )
+    return key, spec, spec["assets"]
+
+
+def install(directory, *, profile="standard", manifest=None):
+    target = Path(directory)
+    target.mkdir(parents=True, exist_ok=True)
+    key, spec, asset_map = _resolve_assets(profile, manifest=manifest)
+    for name, (repo, remote, expected) in asset_map.items():
+        dest = target / name
         if dest.is_file() and digest(dest) == expected:
             continue
-        fd, temp = tempfile.mkstemp(dir=directory)
+        fd, temp = tempfile.mkstemp(dir=target)
         try:
             with os.fdopen(fd, "wb") as out, urlopen(f"https://huggingface.co/{repo}/{remote}", timeout=90) as data:
                 shutil.copyfileobj(data, out)
@@ -39,3 +130,15 @@ def install(directory):
             os.replace(temp, dest)
         finally:
             Path(temp).unlink(missing_ok=True)
+    marker_payload = {
+        "name": key,
+        "encoder_model": spec["encoder_model"],
+        "verifier_model": spec["verifier_model"],
+    }
+    fd_m, tmp_m = tempfile.mkstemp(dir=target, suffix=".json")
+    try:
+        with os.fdopen(fd_m, "w", encoding="utf-8") as fh:
+            json.dump(marker_payload, fh, indent=2)
+        os.replace(tmp_m, target / PROFILE_MARKER)
+    finally:
+        Path(tmp_m).unlink(missing_ok=True)

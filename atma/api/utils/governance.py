@@ -103,11 +103,12 @@ def path_label(category, path):
     return " → ".join([str(category).title(), *path])
 
 
-def preview(title, description=None, hint=None, *, cursor=None):
+def preview(title, description=None, hint=None, *, cursor=None, resolve_tags=True):
     """What capture would decide for this task, without writing anything.
 
     ``auto`` says whether saving with automatic tagging would link the first suggestion.
-    Each suggestion carries the existing ``tag_id`` for its path, or None when the tag isn't synced.
+    Each suggestion carries the existing ``tag_id`` for its path, or None when the tag isn't synced
+    or ``resolve_tags=False``.
     """
     gate = router.min_confidence()
     if not (title or "").strip():
@@ -123,9 +124,14 @@ def preview(title, description=None, hint=None, *, cursor=None):
         items = [dict(item) for item in (*result.paths, *result.suggested_secondary)]
         extra = {key: value for key, value in (("abstain_reason", result.abstain_reason),
                                                 ("hint_conflict", result.hint_conflict)) if value}
-    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+    if resolve_tags and items:
+        with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+            for item in items:
+                item["tag_id"] = router.find_tree_tag(cur, item["category"], item["path"])
+                item["label"] = path_label(item["category"], item["path"])
+    else:
         for item in items:
-            item["tag_id"] = router.find_tree_tag(cur, item["category"], item["path"])
+            item.setdefault("tag_id", None)
             item["label"] = path_label(item["category"], item["path"])
     return dict(method=method, auto=auto, gate=gate, suggestions=items, **extra)
 

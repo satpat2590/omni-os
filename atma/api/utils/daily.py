@@ -92,9 +92,13 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
     owner = owner_id()
-    policy = hashlib.sha256(json.dumps([mode, profile, model, share_context], sort_keys=True).encode()).hexdigest()
+    router_sig = router._backend() if router.enabled() else "catalog"
+    policy = hashlib.sha256(
+        json.dumps([mode, profile, model, share_context, router_sig], sort_keys=True).encode()
+    ).hexdigest()
     stats = dict(classified=0,pending=0,calls=0,errors=0,skipped=0)
-    # v1 never recorded an explicit category hint. Only revisit its known catch-all.
+    # Revisit legacy/pending tasks, or tasks whose policy/Odin backend/title/description changed.
+    revisit_nlp = semantic is not None or router_sig in ("dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR
@@ -104,7 +108,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
              ((classification->>'method'='needs_context' OR (%s AND classification->>'method'='nlp')) AND classification->>'policy' IS DISTINCT FROM %s)
              OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s) OR title IS DISTINCT FROM classification->>'input_title'
              OR description IS DISTINCT FROM classification->>'input_description')))
-        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,semantic is not None,policy,str(REVISION)))
+        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,revisit_nlp,policy,str(REVISION)))
     for row in rows:
         # A task captured outside governance has no snapshot; its chosen category is the hint.
         old = row["classification"] or {"hint": row["category"] if row["category"] in CATALOG else None}
