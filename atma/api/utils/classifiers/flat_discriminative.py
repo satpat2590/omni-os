@@ -53,13 +53,20 @@ def enforce_hierarchy_coherence(
         node.id: max(0.0, min(1.0, float(scores.get(node.id, 0.0))))
         for node in tree.nodes
     }
-    # Deepest nodes first guarantees every child is finalized before its parent.
-    ordered = sorted(tree.nodes, key=lambda n: len(n.path), reverse=True)
-    for node in ordered:
-        if node.parent is not None and node.parent in coherent:
-            child_score = coherent[node.id]
-            if child_score > coherent[node.parent]:
-                coherent[node.parent] = child_score
+    # Propagate max upward from positive-scored nodes (exact C-HMCNN max-constraint
+    # without O(N log N) sorting on 5,000+ node trees).
+    for node in tree.nodes:
+        val = coherent[node.id]
+        if val <= 0.0:
+            continue
+        cur_parent = node.parent
+        while cur_parent is not None and cur_parent in coherent:
+            if val > coherent[cur_parent]:
+                coherent[cur_parent] = val
+                pnode = tree.get_node(cur_parent)
+                cur_parent = pnode.parent if pnode is not None else None
+            else:
+                break
     return coherent
 
 
@@ -233,6 +240,35 @@ def build_node_hypotheses(node: TreeNode, nearest_facet: str = "") -> tuple[str,
     return tuple(dict.fromkeys(hyps))
 
 
+def build_concise_node_hypotheses(
+    node: TreeNode,
+    nearest_facet: str = "",
+) -> tuple[tuple[bool, str], ...]:
+    """Build at most 2 concise NLI hypotheses for fast conditional reranking.
+
+    Returns ``((use_actor_premise, hypothesis), ...)``:
+    1. Actor-intent hypothesis (``node.outcome``) paired with ``"My task is to ..."``
+       so first-person intent aligns grammatically with DeBERTa NLI.
+    2. Concise topic/facet hypothesis paired with raw ``query_text``.
+    """
+    out: list[tuple[bool, str]] = []
+    outcome = (node.outcome or "").strip()
+    if outcome:
+        out.append((True, outcome))
+    else:
+        out.append((True, f"I intend to work on {node.name}."))
+
+    if node.description:
+        topic_hyp = f"This is about {node.name}: {node.description}"
+    elif nearest_facet:
+        topic_hyp = f"This involves {nearest_facet}."
+    else:
+        topic_hyp = f"This is about {' / '.join(node.path)}."
+    if topic_hyp != out[0][1]:
+        out.append((False, topic_hyp))
+    return tuple(out[:2])
+
+
 # ---------------------------------------------------------------------------
 # Shared Scoring Result
 # ---------------------------------------------------------------------------
@@ -375,20 +411,37 @@ def result_from_node_scores(
 # ---------------------------------------------------------------------------
 
 
-def _entailment_prob_from_logits(logits: np.ndarray) -> np.ndarray:
-    """Convert 3-class NLI logits [contradiction, entailment, neutral] or 1-logit to prob."""
+def _nli_probs_from_logits(logits: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Convert NLI logits into ``(entail_probs, contra_probs)``.
+
+    For 3-class NLI models like ``cross-encoder/nli-deberta-v3-xsmall``,
+    indices are ``[0: contradiction, 1: entailment, 2: neutral]``.
+    For 1-logit binary/regression cross-encoders, ``contra_probs`` is ``1 - entail_probs``.
+    """
     arr = np.asarray(logits, dtype=np.float64)
+    if arr.size == 0:
+        empty = np.zeros((0,), dtype=np.float64)
+        return empty, empty
     if arr.ndim == 1:
-        # Sigmoid for binary/regression cross-encoders
-        return 1.0 / (1.0 + np.exp(-np.clip(arr, -30.0, 30.0)))
+        ent = 1.0 / (1.0 + np.exp(-np.clip(arr, -30.0, 30.0)))
+        return ent, 1.0 - ent
     if arr.shape[1] == 1:
-        return 1.0 / (1.0 + np.exp(-np.clip(arr[:, 0], -30.0, 30.0)))
+        ent = 1.0 / (1.0 + np.exp(-np.clip(arr[:, 0], -30.0, 30.0)))
+        return ent, 1.0 - ent
     shifted = arr - arr.max(axis=1, keepdims=True)
     weights = np.exp(shifted)
     probs = weights / np.maximum(weights.sum(axis=1, keepdims=True), 1e-12)
-    # Cross-encoder nli-deberta-v3-xsmall uses index 1 for entailment (matching semantic.py).
     entail_idx = 1 if probs.shape[1] >= 2 else 0
-    return probs[:, entail_idx]
+    contra_idx = 0 if probs.shape[1] >= 2 else 0
+    ent = probs[:, entail_idx]
+    contra = probs[:, contra_idx] if probs.shape[1] >= 2 else (1.0 - ent)
+    return ent, contra
+
+
+def _entailment_prob_from_logits(logits: np.ndarray) -> np.ndarray:
+    """Convert 3-class NLI logits [contradiction, entailment, neutral] or 1-logit to prob."""
+    ent, _ = _nli_probs_from_logits(logits)
+    return ent
 
 
 class ONNXTextEncoder:
@@ -475,21 +528,24 @@ class ONNXCrossEncoder:
             intra_op_threads=intra_op_threads,
         )
 
-    def predict_entailment(
+    def predict_nli(
         self,
         pairs: Sequence[tuple[str, str]],
         *,
         batch_size: int = 12,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(entail_probs, contra_probs)`` for premise/hypothesis pairs."""
         if not pairs:
-            return np.zeros((0,), dtype=np.float32)
+            empty = np.zeros((0,), dtype=np.float32)
+            return empty, empty
         fields = {
             "input_ids": "ids",
             "attention_mask": "attention_mask",
             "token_type_ids": "type_ids",
         }
         input_nodes = self.session.get_inputs()
-        outputs: list[np.ndarray] = []
+        ent_out: list[np.ndarray] = []
+        con_out: list[np.ndarray] = []
         for start in range(0, len(pairs), batch_size):
             batch = list(pairs[start : start + batch_size])
             encodings = self.tokenizer.encode_batch(batch)
@@ -501,8 +557,19 @@ class ONNXCrossEncoder:
                 for node in input_nodes
             }
             (logits,) = self.session.run(None, inputs)
-            outputs.append(_entailment_prob_from_logits(logits).astype(np.float32))
-        return np.concatenate(outputs)
+            ent, con = _nli_probs_from_logits(logits)
+            ent_out.append(ent.astype(np.float32))
+            con_out.append(con.astype(np.float32))
+        return np.concatenate(ent_out), np.concatenate(con_out)
+
+    def predict_entailment(
+        self,
+        pairs: Sequence[tuple[str, str]],
+        *,
+        batch_size: int = 12,
+    ) -> np.ndarray:
+        ent, _ = self.predict_nli(pairs, batch_size=batch_size)
+        return ent
 
 
 # ---------------------------------------------------------------------------

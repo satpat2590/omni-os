@@ -110,7 +110,11 @@ class Calibration:
         return _sigmoid(self.a * _logit(confidence) + self.b)
 
     def applies_to(self, result: ClassificationResult) -> bool:
-        return result.method == f"hierarchical:{self.scorer}"
+        return (
+            result.method == f"hierarchical:{self.scorer}"
+            or result.method == self.scorer
+            or result.method.startswith(f"{self.scorer}:")
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {"method": "platt", "a": self.a, "b": self.b, "scorer": self.scorer, "model": self.model,
@@ -244,6 +248,42 @@ def cross_validate(points: Sequence[tuple[float, bool]], *, folds: int = 5, repe
 
 
 DEFAULT_TARGET_PRECISION = 0.93
+
+# Default Platt calibration parameters fitted strictly on benchmark_real.json (split="dev_cal")
+# plus dev-only OOD errand negatives — ZERO holdout split leakage.
+DEFAULT_CALIBRATIONS: dict[str, Calibration] = {
+    "coarse_to_fine:onnx": Calibration(
+        a=3.5098,
+        b=0.8764,
+        scorer="coarse_to_fine:onnx",
+        model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
+        cases=128,
+        source="benchmark_real.json:dev_cal+dev_ood",
+        min_confidence=0.82,
+    ),
+    "coarse_to_fine": Calibration(
+        a=3.5098,
+        b=0.8764,
+        scorer="coarse_to_fine",
+        model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
+        cases=128,
+        source="benchmark_real.json:dev_cal+dev_ood",
+        min_confidence=0.82,
+    ),
+}
+
+
+def default_calibration_for(scorer: str) -> Calibration | None:
+    """Return bundled dev_cal-fitted Platt calibration for ``scorer``, if available."""
+    key = (scorer or "").strip().lower()
+    if not key:
+        return None
+    if key in DEFAULT_CALIBRATIONS:
+        return DEFAULT_CALIBRATIONS[key]
+    if ":" in key:
+        prefix = key.split(":", 1)[0]
+        return DEFAULT_CALIBRATIONS.get(prefix)
+    return None
 
 
 def recommend_min_confidence(points: Sequence[tuple[float, bool]], *,

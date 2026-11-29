@@ -35,6 +35,7 @@ from .base import (
     get_classifier,
     register_classifier,
 )
+from .calibration import default_calibration_for
 from .flat_discriminative import (
     NodeScoringResult,
     ONNXFlatMultiLabelClassifier,
@@ -79,7 +80,7 @@ class DualSystemPolicy:
     # Pre-Platt raw score floor: scores below this raw threshold are never inflated
     # by a positive-intercept calibration curve (prevents sub-threshold errands/abstains
     # or background noise from crossing the auto-tag gate).
-    min_raw_score_for_calibration: float = 0.36
+    min_raw_score_for_calibration: float = 0.37
     ui_top_candidates: int = 4
 
 
@@ -435,6 +436,7 @@ class DualSystemClassifier:
         memory: DynamicKNNMemory | None = None,
         system2: Any | None = None,
         calibration: Any | None = None,
+        auto_calibration: bool = True,
         policy: DualSystemPolicy | None = None,
         nlp_dir: str | None = None,
         device: str = "auto",
@@ -468,11 +470,23 @@ class DualSystemClassifier:
         self.memory = memory
         self._system2 = _wrap_system2(system2)
         self.calibration = calibration
+        self.auto_calibration = bool(auto_calibration)
+        self._custom_policy = policy is not None
         self.policy = policy or DualSystemPolicy()
         self.last_top_candidates: list[dict[str, Any]] = []
         self.last_system1_diagnostics: dict[str, Any] = {}
         if name:
             self.name = name
+
+    def _resolve_calibration(self, s1_method: str) -> Any:
+        if self.calibration is not None:
+            return self.calibration
+        if not self.auto_calibration:
+            return None
+        is_neural = getattr(self.system1, "_is_neural_bi_encoder", None)
+        if callable(is_neural) and is_neural():
+            return default_calibration_for(s1_method)
+        return None
 
     def _compute_knn_alpha(self, top_sim: float) -> float:
         p = self.policy
@@ -751,9 +765,12 @@ class DualSystemClassifier:
             blended_raw[node.id] = max(0.0, min(1.0, val))
 
         # Blend abstention probability cleanly (abstain-aware!).
+        s1_abstain = s1.abstain_score
+        if s1.abstain_reason == "ood_below_bi_floor":
+            s1_abstain = max(s1_abstain, p.abstain_threshold)
         knn_abstain = knn_res.abstain_prob if knn_res else 0.0
         if knn_alpha > 0.0:
-            abstain_score = (1.0 - knn_alpha) * s1.abstain_score + knn_alpha * knn_abstain
+            abstain_score = (1.0 - knn_alpha) * s1_abstain + knn_alpha * knn_abstain
             # If user explicitly verified this near-exact task as a real tag (not abstain)
             # within the allowed root scope, personal memory overrides a false System-1 abstain.
             if (
@@ -764,9 +781,9 @@ class DualSystemClassifier:
             ):
                 abstain_score = min(abstain_score, 0.15)
         else:
-            abstain_score = s1.abstain_score
+            abstain_score = s1_abstain
 
-        # Handle explicit abstain / observer signals cleanly BEFORE Platt calibration
+        # Handle explicit abstain / observer / OOD signals cleanly BEFORE Platt calibration
         # inflation so calibration can never distort or lift an abstained query.
         if abstain_score >= p.abstain_threshold:
             reason = s1.abstain_reason or ("memory_abstain" if knn_abstain >= p.abstain_threshold else "abstain")
@@ -783,10 +800,11 @@ class DualSystemClassifier:
         # 3. Apply abstain-aware calibration with pre-Platt raw score floor (preserving zeros,
         # masked nodes, and preventing sub-threshold errands/noise from inflating above gate)
         # + C-HMCNN coherence.
+        eff_calibration = self._resolve_calibration(s1.method)
         calibrated_raw = {
             nid: _apply_calibration(
                 val,
-                self.calibration,
+                eff_calibration,
                 min_raw_score=p.min_raw_score_for_calibration,
             )
             for nid, val in blended_raw.items()
@@ -794,10 +812,18 @@ class DualSystemClassifier:
         coherent_scores = enforce_hierarchy_coherence(calibrated_raw, tree)
 
         # 4. Evaluate candidates, sibling ambiguity, and confidence/margin gate.
+        # When using a bundled dev_cal calibration (no custom policy), honor its fitted
+        # min_confidence gate so precision stays aligned with dev_cal cross-validation.
+        eff_auto_threshold = p.auto_tag_threshold
+        if eff_calibration is not None and not self._custom_policy:
+            cal_gate = getattr(eff_calibration, "min_confidence", None)
+            if cal_gate is not None:
+                eff_auto_threshold = max(eff_auto_threshold, float(cal_gate))
+
         selected = select_multilabel_nodes(
             coherent_scores,
             tree,
-            primary_threshold=p.auto_tag_threshold,
+            primary_threshold=eff_auto_threshold,
             secondary_threshold=p.secondary_threshold,
             secondary_min_ratio=p.secondary_min_ratio,
             max_tags=p.max_tags,
@@ -821,7 +847,7 @@ class DualSystemClassifier:
             )
             sibling_selected = any(s.id in {c.id for c in siblings} for s, _ in selected[1:])
             margin_ok = (primary_score - best_sibling_score >= p.margin_threshold) or sibling_selected
-            if primary_score >= p.auto_tag_threshold and margin_ok:
+            if primary_score >= eff_auto_threshold and margin_ok:
                 has_clear_auto = True
 
         if has_clear_auto:
