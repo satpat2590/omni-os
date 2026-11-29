@@ -30,9 +30,10 @@ def config():
 
 def public():
     cfg = config()
-    from nlp_assets import ASSETS
-    ready = all((STATE/"nlp"/name).is_file() for name in ASSETS)
-    return {"nlpReady":ready, **{k:cfg[k] for k in DEFAULT},"hasKey":bool(cfg.get("key")),
+    from nlp_assets import ASSETS, active_profile
+    nlp_dir = STATE / "nlp"
+    ready = all((nlp_dir / name).is_file() for name in ASSETS)
+    return {"nlpReady":ready, "nlpProfile": active_profile(nlp_dir), **{k:cfg[k] for k in DEFAULT},"hasKey":bool(cfg.get("key")),
             "report":json.loads(REPORT.read_text()) if REPORT.exists() else {}}
 
 
@@ -94,15 +95,31 @@ def run(manual):
         if not (STATE/"postgres/postmaster.pid").exists():
             return
         sys.path.insert(0,str(ROOT/"atma/api"))
+        from utils import router
         from utils.daily import run as classify
         from omnikit.providers import complete
         os.environ.update(OMNI_AI_PROVIDER="compatible" if cfg["mode"] in ("compatible", "api") else "offline",OMNI_AI_BASE_URL=cfg["endpoint"],
                           OMNI_AI_MODEL=cfg["model"],OMNI_AI_KEY=cfg.get("key",""))
-        status=dict(day=today,state="running")
+        if cfg["mode"] == "static":
+            # Static mode stays strictly lexical/offline without neural ONNX assets.
+            os.environ["ATMA_CLASSIFIER_NLP_DIR"] = ""
+            router.reset()
+        backend_name = router._backend() if router.enabled() else "catalog"
+        status=dict(day=today,state="running",backend=backend_name)
         write(REPORT,status)
         try:
             semantic = None
-            if cfg["mode"] in ("offline", "compatible"):
+            # Daily offline/compatible runs now use Odin (dual-system + omni_soul_tree.yaml)
+            # via router.route. Legacy SemanticClassifier only runs when explicitly requested
+            # (ATMA_DAILY_LEGACY_SEMANTIC=1) or when hierarchical routing is disabled (catalog).
+            use_legacy_semantic = (
+                cfg["mode"] in ("offline", "compatible")
+                and (
+                    os.environ.get("ATMA_DAILY_LEGACY_SEMANTIC", "").strip() == "1"
+                    or not router.enabled()
+                )
+            )
+            if use_legacy_semantic:
                 from utils.semantic import SemanticClassifier
                 semantic = SemanticClassifier(STATE/"nlp", cfg["currentState"], cfg["idealState"])
             profile = {key: cfg[key] for key in ("currentState","idealState") if cfg[key]}

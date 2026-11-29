@@ -92,8 +92,20 @@ def seed_owner_sql(uid=None) -> str:
 
 def runtime_env():
     env = {k:v for k,v in os.environ.items() if not k.startswith(("PG","ATMA_","PYTHON"))}
-    env.update(LC_ALL="C", PGHOST=str(SOCKET), PGPORT="5432", ATMA_DATABASE_URL="dbname=atma",
-               OMNI_DATABASE_URL="dbname=omni", ATMA_GOVERNANCE="1", PYTHON_DOTENV_DISABLED="1")
+    env.update(
+        LC_ALL="C",
+        PGHOST=str(SOCKET),
+        PGPORT="5432",
+        ATMA_DATABASE_URL="dbname=atma",
+        OMNI_DATABASE_URL="dbname=omni",
+        ATMA_GOVERNANCE="1",
+        PYTHON_DOTENV_DISABLED="1",
+        TOKENIZERS_PARALLELISM="false",
+        ATMA_CLASSIFIER_INDEX_CACHE_DIR=str(STATE / "classifier_cache"),
+    )
+    nlp_dir = STATE / "nlp"
+    if (nlp_dir / "encoder.onnx").is_file():
+        env["ATMA_CLASSIFIER_NLP_DIR"] = str(nlp_dir)
     return env
 
 
@@ -117,6 +129,8 @@ def main():
     if args.action == "test":
         cluster(bindir, env)
         env["ATMA_TEST_SERVER_URL"] = "dbname=postgres"
+        # Keep baseline unit tests deterministic; ONNX tests opt in via ATMA_TEST_NLP_DIR.
+        env["ATMA_CLASSIFIER_NLP_DIR"] = ""
         # Test fixtures inherit this install's private socket and create disposable databases.
         for component, directory in (("api","atma/api"),):
             cwd = ROOT / directory

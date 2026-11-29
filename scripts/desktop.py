@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,8 @@ import classifier
 from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env, owner_id
 
 SETTINGS = STATE / "desktop-settings.json"
+PREVIEW_SOCKET = STATE / "preview.sock"
+PREVIEW_DAEMON_IDLE_SECONDS = 300.0
 
 
 def save(path, value):
@@ -52,8 +55,168 @@ def suggested_tag(choice, governance, router, db):
         return router.resolve_tree_tag(cur, category, list(path))
 
 
+def _query_preview_daemon(payload, *, socket_path=None, timeout=1.5):
+    """Query the warm local Unix-socket preview daemon if running; None on miss."""
+    sock_path = Path(socket_path) if socket_path is not None else PREVIEW_SOCKET
+    if not sock_path.exists():
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(timeout)
+            client.connect(str(sock_path))
+            client.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+            chunks = []
+            while True:
+                part = client.recv(65536)
+                if not part:
+                    break
+                chunks.append(part)
+                if b"\n" in part:
+                    break
+        raw = b"".join(chunks).decode("utf-8").strip()
+        if not raw:
+            return None
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) and "error" not in parsed else None
+    except OSError:
+        return None
+    except ValueError:
+        return None
+
+
+def _reset_preview_daemon(socket_path=None):
+    """Tell any running warm preview daemon to reload feedback memory / tree cache."""
+    sock_path = Path(socket_path) if socket_path is not None else PREVIEW_SOCKET
+    if not sock_path.exists():
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(0.3)
+            client.connect(str(sock_path))
+            client.sendall(b'{"__reset__": true}\n')
+    except OSError:
+        pass
+
+
+def _maybe_spawn_preview_daemon():
+    """Start the idle-expiring warm preview daemon in the background when ONNX assets exist."""
+    if os.environ.get("ATMA_DESKTOP_NO_DAEMON") == "1":
+        return
+    if PREVIEW_SOCKET.exists() or not (STATE / "nlp" / "encoder.onnx").is_file():
+        return
+    try:
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "preview-daemon"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        pass
+
+
+def _stop_preview_daemon(socket_path=None):
+    """Ask any running local preview daemon to shut down cleanly."""
+    sock_path = Path(socket_path) if socket_path is not None else PREVIEW_SOCKET
+    if not sock_path.exists():
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(0.5)
+            client.connect(str(sock_path))
+            client.sendall(b'{"__shutdown__": true}\n')
+    except OSError:
+        pass
+    try:
+        sock_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def serve_preview_daemon(*, socket_path=None, idle_seconds=PREVIEW_DAEMON_IDLE_SECONDS):
+    """Serve lock-free read-only task previews over a private Unix socket with warm Odin models."""
+    sock_path = Path(socket_path) if socket_path is not None else PREVIEW_SOCKET
+    if len(os.fsencode(sock_path)) >= 104:
+        return
+    lock_path = sock_path.with_suffix(".lock")
+    sock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a") as guard:
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        os.environ.update(runtime_env())
+        sys.path.insert(0, str(ROOT / "atma/api"))
+        from utils import governance, router
+
+        # Pre-warm classifier + persisted GraphSubtreeIndex once before accepting requests.
+        if router.enabled():
+            try:
+                clf, tree_view = router._load()
+                s1 = getattr(clf, "system1", clf)
+                if hasattr(s1, "get_index"):
+                    s1.get_index(tree_view)
+            except Exception:
+                pass
+
+        try:
+            sock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
+            os.umask(0o077)
+            srv.bind(str(sock_path))
+            srv.listen(16)
+            srv.settimeout(float(idle_seconds))
+            try:
+                while True:
+                    try:
+                        conn, _ = srv.accept()
+                    except socket.timeout:
+                        break
+                    with conn:
+                        conn.settimeout(2.0)
+                        data = b""
+                        while b"\n" not in data and len(data) < 65536:
+                            chunk = conn.recv(65536)
+                            if not chunk:
+                                break
+                            data += chunk
+                        try:
+                            req = json.loads(data.decode("utf-8").strip() or "{}")
+                        except ValueError:
+                            conn.sendall(b'{"error":"invalid_json"}\n')
+                            continue
+                        try:
+                            if req.get("__shutdown__"):
+                                conn.sendall(b'{"ok":true}\n')
+                                break
+                            if req.get("__reset__"):
+                                router.reset()
+                                conn.sendall(b'{"ok":true}\n')
+                                continue
+                            title = str(req.get("title") or "").strip()
+                            description = str(req.get("description") or "").strip() or None
+                            try:
+                                res = governance.preview(title[:500], description and description[:2000])
+                            except Exception as exc:
+                                res = {"error": str(exc)}
+                            conn.sendall((json.dumps(res) + "\n").encode("utf-8"))
+                        except OSError:
+                            continue
+            finally:
+                try:
+                    sock_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+
 def preview(payload):
     """Read-only: what automatic tagging would do for a draft task. Takes no desktop lock."""
+    warm = _query_preview_daemon(payload)
+    if warm is not None:
+        return warm
     os.environ.update(runtime_env())
     sys.path.insert(0, str(ROOT/"atma/api"))
     from utils import governance
@@ -97,6 +260,7 @@ def operation(action, data):
                 fcntl.flock(guard,fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ValueError("An automation is running. Stop Omni after it finishes.")
+            _stop_preview_daemon()
             subprocess.run([bindir/"pg_ctl","-w","-D",PG,"stop"],check=True)
         running = False
     if action in ("domain","job","enable","run","removeJob","removeDomain"):
@@ -164,6 +328,7 @@ def operation(action, data):
     if action == "add":
         governance.create(TaskCreate(title=data["title"].strip(), description=data.get("description") or None,
                                    tag_id=data.get("tag_id"), routine=data.get("routine")), uid, uid)
+        _reset_preview_daemon()
     elif action in ("edit","complete","archive","accept"):
         tid = int(data["id"])
         if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
@@ -173,14 +338,19 @@ def operation(action, data):
         elif action == "accept":
             if not governance.accept_suggestion(tid, uid, int(data.get("index", 0))):
                 raise ValueError("This task is no longer active.")
+            _reset_preview_daemon()
         elif action == "edit":
             changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
             if changes.get("routine"):
                 changes["routine"] = Routine.model_validate(changes["routine"])
             if not governance.edit(tid, changes, owner=uid):
                 raise ValueError("This task is no longer active.")
+            if "tag_id" in data or "category" in data:
+                _reset_preview_daemon()
         else:
             governance.edit(tid, {"is_active":False}, owner=uid)
+    if action in ("openAtma", "startAtma"):
+        _maybe_spawn_preview_daemon()
     from utils.change_feed import revision
     with db.cursor() as cur:
         snapshot_revision = revision(cur)
@@ -233,6 +403,10 @@ if __name__ == "__main__":
         elif action == "preview":
             with contextlib.redirect_stdout(sys.stderr):
                 result = preview(payload)
+        elif action == "preview-daemon":
+            with contextlib.redirect_stdout(sys.stderr):
+                serve_preview_daemon()
+                result = {"ok": True}
         else:
             with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
                 fcntl.flock(lock,fcntl.LOCK_EX)
