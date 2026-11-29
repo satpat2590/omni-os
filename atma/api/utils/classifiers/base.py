@@ -652,6 +652,26 @@ _LAZY_BACKENDS: dict[str, tuple[str, str, str]] = {
         "ONNXFlatMultiLabelClassifier",
         "Alias for onnx_flat (System-1 flat multi-label ONNX classifier).",
     ),
+    "coarse_to_fine": (
+        ".coarse_to_fine",
+        "CoarseToFineGraphClassifier",
+        "Graph-theoretic coarse-to-fine multi-subtree beam classifier with Global Safety-Net Teleport and C-HMCNN coherence.",
+    ),
+    "coarse-to-fine": (
+        ".coarse_to_fine",
+        "CoarseToFineGraphClassifier",
+        "Alias for coarse_to_fine (graph-theoretic coarse-to-fine classifier).",
+    ),
+    "graph_filter": (
+        ".coarse_to_fine",
+        "CoarseToFineGraphClassifier",
+        "Alias for coarse_to_fine (graph-theoretic coarse-to-fine classifier).",
+    ),
+    "graph-filter": (
+        ".coarse_to_fine",
+        "CoarseToFineGraphClassifier",
+        "Alias for coarse_to_fine (graph-theoretic coarse-to-fine classifier).",
+    ),
     "modern_discriminative": (
         ".flat_discriminative",
         "ModernDiscriminativeClassifier",

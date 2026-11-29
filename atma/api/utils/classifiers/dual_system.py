@@ -32,6 +32,7 @@ from .base import (
     SoulTreeClassifier,
     SoulTreeView,
     TreeNode,
+    get_classifier,
     register_classifier,
 )
 from .flat_discriminative import (
@@ -51,7 +52,7 @@ class DualSystemPolicy:
 
     auto_tag_threshold: float = 0.78
     secondary_threshold: float = 0.62
-    secondary_min_ratio: float = 0.0
+    secondary_min_ratio: float = 0.80
     margin_threshold: float = 0.08
     # Hierarchical parent backoff when two children of the same parent are ambiguous.
     sibling_backoff_enabled: bool = True
@@ -75,6 +76,10 @@ class DualSystemPolicy:
     allow_same_root_multi: bool = True
     specificity_ratio: float = 0.78
     abstain_threshold: float = 0.65
+    # Pre-Platt raw score floor: scores below this raw threshold are never inflated
+    # by a positive-intercept calibration curve (prevents sub-threshold errands/abstains
+    # or background noise from crossing the auto-tag gate).
+    min_raw_score_for_calibration: float = 0.36
     ui_top_candidates: int = 4
 
 
@@ -333,17 +338,29 @@ def _adapt_system1_result(
     )
 
 
-def _apply_calibration(score: float, calibration: Any) -> float:
+def _apply_calibration(
+    score: float,
+    calibration: Any,
+    *,
+    min_raw_score: float = 0.0,
+) -> float:
     val = float(score)
     if val <= 0.0:
         return 0.0
     if calibration is None:
         return min(1.0, val)
     if hasattr(calibration, "apply") and callable(calibration.apply):
-        return max(0.0, min(1.0, float(calibration.apply(val))))
-    if callable(calibration):
-        return max(0.0, min(1.0, float(calibration(val))))
-    return min(1.0, val)
+        cal_val = max(0.0, min(1.0, float(calibration.apply(val))))
+    elif callable(calibration):
+        cal_val = max(0.0, min(1.0, float(calibration(val))))
+    else:
+        cal_val = min(1.0, val)
+    if val < float(min_raw_score):
+        # Never allow a positive-intercept calibration curve to inflate a sub-threshold
+        # raw score above its raw value (preserves ranking for UI suggestions while
+        # preventing errands/abstains from crossing the auto-tag gate).
+        return min(val, cal_val)
+    return cal_val
 
 
 def _noisy_or(a: float, b: float) -> float:
@@ -381,7 +398,11 @@ def top_candidates_from_result(
     """Extract 1-tap UI confirmation candidates from a ``DualSystemClassifier`` result."""
     scores_map: dict[str, float] = {}
     for step in reversed(result.trace):
-        if step.scope in ("dual_decision", "dual_system2", "dual_blend", "flat_multilabel") and step.scores:
+        if (
+            step.scope
+            in ("dual_decision", "dual_system2", "dual_blend", "flat_multilabel", "coarse_to_fine_rerank")
+            and step.scores
+        ):
             scores_map = dict(step.scores)
             break
     ranked = sorted(scores_map.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
@@ -409,7 +430,7 @@ class DualSystemClassifier:
 
     def __init__(
         self,
-        system1: SoulTreeClassifier | None = None,
+        system1: SoulTreeClassifier | str | None = None,
         *,
         memory: DynamicKNNMemory | None = None,
         system2: Any | None = None,
@@ -419,16 +440,37 @@ class DualSystemClassifier:
         device: str = "auto",
         name: str | None = None,
     ) -> None:
-        self.system1: SoulTreeClassifier = (
-            system1
-            if system1 is not None
-            else ONNXFlatMultiLabelClassifier(nlp_dir=nlp_dir, device=device)
-        )
+        if isinstance(system1, str):
+            kw: dict[str, Any] = {}
+            if nlp_dir is not None:
+                kw["nlp_dir"] = nlp_dir
+            if device is not None:
+                kw["device"] = device
+            resolved_s1: SoulTreeClassifier | None = None
+            for attempt in (
+                kw,
+                {k: v for k, v in kw.items() if k != "device"},
+                {k: v for k, v in kw.items() if k != "nlp_dir"},
+                {},
+            ):
+                try:
+                    resolved_s1 = get_classifier(system1, **attempt)
+                    break
+                except TypeError:
+                    continue
+            if resolved_s1 is None:
+                resolved_s1 = get_classifier(system1)
+            self.system1 = resolved_s1
+        elif system1 is not None:
+            self.system1 = system1
+        else:
+            self.system1 = ONNXFlatMultiLabelClassifier(nlp_dir=nlp_dir, device=device)
         self.memory = memory
         self._system2 = _wrap_system2(system2)
         self.calibration = calibration
         self.policy = policy or DualSystemPolicy()
         self.last_top_candidates: list[dict[str, Any]] = []
+        self.last_system1_diagnostics: dict[str, Any] = {}
         if name:
             self.name = name
 
@@ -637,9 +679,15 @@ class DualSystemClassifier:
             s1 = _adapt_system1_result(s1_res, tree)
 
         candidates_evaluated = s1.candidates_evaluated
+        self.last_system1_diagnostics = dict(s1.diagnostics) if s1.diagnostics else {}
         s1_top = dict(
             sorted(s1.coherent_scores.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
         )
+        s1_reason = f"{s1.method}"
+        if s1.abstain_reason:
+            s1_reason += f":abstain={s1.abstain_reason}"
+        if "prune_ratio" in self.last_system1_diagnostics:
+            s1_reason += f":prune={float(self.last_system1_diagnostics['prune_ratio']):.3f}"
         trace.append(
             DrillStep(
                 level=0,
@@ -648,7 +696,7 @@ class DualSystemClassifier:
                 chosen=next(iter(s1_top), None),
                 score=next(iter(s1_top.values()), 0.0),
                 scores=s1_top,
-                reason=f"{s1.method}" + (f":abstain={s1.abstain_reason}" if s1.abstain_reason else ""),
+                reason=s1_reason,
             )
         )
 
@@ -718,23 +766,32 @@ class DualSystemClassifier:
         else:
             abstain_score = s1.abstain_score
 
-        # 3. Apply abstain-aware calibration (preserving zeros / masked nodes) + C-HMCNN coherence.
-        calibrated_raw = {
-            nid: _apply_calibration(val, self.calibration)
-            for nid, val in blended_raw.items()
-        }
-        coherent_scores = enforce_hierarchy_coherence(calibrated_raw, tree)
-
+        # Handle explicit abstain / observer signals cleanly BEFORE Platt calibration
+        # inflation so calibration can never distort or lift an abstained query.
         if abstain_score >= p.abstain_threshold:
             reason = s1.abstain_reason or ("memory_abstain" if knn_abstain >= p.abstain_threshold else "abstain")
+            raw_coherent = enforce_hierarchy_coherence(blended_raw, tree)
             return self._finalize_needs_context(
                 reason=reason,
                 confidence=abstain_score,
-                scores=coherent_scores,
+                scores=raw_coherent,
                 trace=trace,
                 candidates_evaluated=candidates_evaluated,
                 tree=tree,
             )
+
+        # 3. Apply abstain-aware calibration with pre-Platt raw score floor (preserving zeros,
+        # masked nodes, and preventing sub-threshold errands/noise from inflating above gate)
+        # + C-HMCNN coherence.
+        calibrated_raw = {
+            nid: _apply_calibration(
+                val,
+                self.calibration,
+                min_raw_score=p.min_raw_score_for_calibration,
+            )
+            for nid, val in blended_raw.items()
+        }
+        coherent_scores = enforce_hierarchy_coherence(calibrated_raw, tree)
 
         # 4. Evaluate candidates, sibling ambiguity, and confidence/margin gate.
         selected = select_multilabel_nodes(

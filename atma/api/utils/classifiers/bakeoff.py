@@ -39,9 +39,9 @@ from .eval import (
 
 
 def _register_all_classifiers() -> None:
-    """Ensure built-in and OMNI-40 classifier backends are registered in the global registry."""
+    """Ensure built-in, OMNI-40, and OMNI-45 classifier backends are registered in the global registry."""
     # Imports trigger module-level register_classifier(...) calls cleanly.
-    from . import dual_system, flat_discriminative, hierarchical, runtime  # noqa: F401
+    from . import coarse_to_fine, dual_system, flat_discriminative, hierarchical, runtime  # noqa: F401
 
 
 @dataclass(frozen=True)
@@ -334,7 +334,12 @@ def render_markdown_table(report: Mapping[str, Any]) -> str:
 
 
 def resolve_contender(spec: str, **kwargs: Any) -> BakeoffContender:
-    """Resolve ``[label=]backend_spec`` into a ``BakeoffContender``."""
+    """Resolve ``[label=]backend_spec`` into a ``BakeoffContender``.
+
+    Also supports ``dual_system(<inner_backend>)`` / ``dual-system(<inner_backend>)``
+    so any System-1 backend (e.g. ``onnx_flat`` or ``coarse_to_fine``) can be wrapped
+    directly from the ``atma-bakeoff`` CLI.
+    """
     _register_all_classifiers()
     raw = spec.strip()
     if "=" in raw:
@@ -344,6 +349,24 @@ def resolve_contender(spec: str, **kwargs: Any) -> BakeoffContender:
     else:
         label = raw
         backend_spec = raw
+
+    lowered = backend_spec.lower()
+    for prefix in ("dual_system(", "dual-system("):
+        if lowered.startswith(prefix) and backend_spec.endswith(")"):
+            inner_spec = backend_spec[len(prefix) : -1].strip()
+            inner = resolve_contender(inner_spec, **kwargs)
+            from .dual_system import DualSystemClassifier
+
+            return BakeoffContender(
+                label=label,
+                classifier=DualSystemClassifier(
+                    system1=inner.classifier,
+                    nlp_dir=kwargs.get("nlp_dir"),
+                    device=str(kwargs.get("device") or "auto"),
+                    name=label,
+                ),
+                spec=backend_spec,
+            )
 
     # Pass the richest subset of kwargs accepted by the resolved backend (never silently
     # dropping --nlp-dir just because a backend does not accept --device, or vice versa).
