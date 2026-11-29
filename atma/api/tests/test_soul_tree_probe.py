@@ -34,6 +34,7 @@ from atma.soul_tree import (  # noqa: E402
     board_release,
     board_show,
     probe_task,
+    probe_suite,
     render_board_result,
     render_probe_report,
 )
@@ -504,3 +505,72 @@ def test_atma_bin_soul_tree_probe_live_subprocess():
     assert data["backends"]["instant"]["available"] is True
     assert data["backends"]["local"]["available"] is True
     assert data["diagnosis"]["verdict"] == "unverified"
+
+
+def test_probe_suite_triages_failures_and_skips_passes(monkeypatch, tmp_path):
+    """OMNI-62: probe_suite runs every case, files a card per failing case, and skips passes."""
+    monkeypatch.setenv("ATMA_DISABLE_DEFAULT_NLP_CACHE", "1")
+    monkeypatch.delenv("ATMA_CLASSIFIER_NLP_DIR", raising=False)
+    monkeypatch.delenv("ATMA_NLP_DIR", raising=False)
+    monkeypatch.delenv("ATMA_TEST_NLP_DIR", raising=False)
+
+    recorded: list[list[str]] = []
+    open_cards: list[dict[str, Any]] = []
+
+    def fake_runner(cmd, **kwargs):
+        recorded.append(list(cmd))
+        if cmd[1] == "list":
+            return _completed(cmd, 0, stdout=json.dumps(open_cards))
+        if cmd[1] == "add":
+            new_card = {
+                "id": 901,
+                "title": cmd[2],
+                "status": "ready" if "--ready" in cmd else "backlog",
+                "domain": "soul-tree",
+                "priority": 2,
+                "labels": ["triage"],
+            }
+            open_cards.append(new_card)
+            return _completed(cmd, 0, stdout=json.dumps(new_card))
+        raise AssertionError(f"unexpected board cmd {cmd}")
+
+    benchmark = [
+        {
+            "id": "pass-hiragana",
+            "title": "Practice hiragana",
+            "description": "",
+            "expected_category": "mental",
+            "expected_path": ["Languages", "Japanese", "Hiragana"],
+            "expect_abstain": False,
+        },
+        {
+            "id": "fail-missing-node",
+            "title": "Read a book",
+            "description": "",
+            "expected_category": "mental",
+            "expected_path": ["Reading and Research", "Literature and Fiction"],
+            "expect_abstain": False,
+        },
+    ]
+
+    rollup = probe_suite(
+        benchmark,
+        backends="instant,local",
+        create_card=True,
+        ready=True,
+        board_bin=tmp_path / "omni-board",
+        board_runner=fake_runner,
+    )
+
+    assert rollup["total"] == 2
+    assert rollup["passed"] == 1
+    assert rollup["triaged"] == 1
+    by_id = {c["id"]: c for c in rollup["cases"]}
+    assert by_id["pass-hiragana"]["verdict"] == "correct"
+    assert by_id["pass-hiragana"]["card_created"] is False
+    assert by_id["fail-missing-node"]["verdict"] != "correct"
+    assert by_id["fail-missing-node"]["card_created"] is True
+    add_cmds = [c for c in recorded if c[1] == "add"]
+    assert len(add_cmds) == 1
+    assert "--domain" in add_cmds[0]
+    assert add_cmds[0][add_cmds[0].index("--domain") + 1] == "soul-tree"
