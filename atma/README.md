@@ -80,7 +80,7 @@ that gate. Refit after every retrain: a calibration belongs to one model.
 
 Choose **New task** to set the activity, outcome, tag and schedule together. Automatic tagging considers the activity and outcome. Choosing a tree path yourself takes precedence over classification. In **Edit task**, keep the current tags, select a replacement or switch back to automatic classification.
 
-For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. Each accepted routine check-in earns 10 points. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **World Tree** uses the current tree for rollups.
+For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. Each accepted routine check-in earns 10 points. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **Soul Tree** uses the current tree for rollups.
 
 ## Structure
 

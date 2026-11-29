@@ -15,14 +15,16 @@ runner, the run ledger, and the development board. The full map is in
 
 Run `whoami` first.
 
-| Account | What it is | What you do here |
+| Role | What it is | What you do here |
 |---|---|---|
-| `omnidev` | The sole base development & GitHub PR account. Has no personal instance secrets, runs its own Postgres, and authenticates to GitHub (`gh auth login`) scoped strictly to the public base repo. | All **base** work: branches, tests, commits, pushes, GitHub PRs, reviews, and merges directly to `main` on GitHub. |
-| `omni` | The personal live instance: the owner's real Omni, with private domains and secrets. | **Read-only consumer of base `main`** (pulls merged updates from GitHub into `instance/<name>`). Instance-only work happens in a worktree, never in `~/omni` itself (services run from it). **NEVER** a coding, PR, review, or merge account for base. |
+| dev account | The sole base development and GitHub PR role. No instance secrets. Its own Postgres. GitHub auth (`gh auth login`) scoped to the public base repo. | All **base** work: branches, tests, commits, pushes, GitHub PRs, reviews, and merges to `main` on GitHub. |
+| instance account | A personal checkout of base `main`, with that machine's domains and secrets. | **Read-only consumer of base `main`** (pulls merged updates into `instance/<name>`). Instance-only work happens in a worktree, never in `$OMNI_ROOT`. **Never** a coding, PR, review, or merge account for base. |
 | anything else | A fresh install or a contributor's machine. | Base work, through a fork or pull request. |
 
-Base is everything on `main` of `github.com/satpat2590/omni-os`. An instance is a branch such as
-`instance/<name>` that adds one machine's domains, registry and configuration.
+Account names and machine paths belong in `~/.config/omni/host.env` (see `host.env.example`).
+`$OMNI_ROOT` defaults to `$HOME/omni`. Base is `main` of `github.com/satpat2590/omni-os`. An
+instance is a branch such as `instance/<name>` that adds one machine's domains, registry and
+configuration.
 
 ## The loop: card, branch, test, commit, pull request
 
@@ -46,16 +48,15 @@ commit can be traced to the card and the agent behind it.
    Agent: <the same value as OMNI_AGENT>
    ```
    CI rejects commits without them. Keep your tool's own trailer (Co-Authored-By) as well.
-7. **Push and open the pull request on GitHub.** As `omnidev` (authenticated via `gh auth login`
-   scoped strictly to the base repo), push the branch directly to the public GitHub remote
-   (`github`, or `origin` when cloned directly from GitHub) and open the pull request with
+7. **Push and open the pull request on GitHub.** As the dev account (authenticated via `gh auth login`
+   scoped strictly to the base repo), push the branch to the public GitHub remote
+   (`github`, or `origin` when cloned from GitHub) and open the pull request with
    `gh pr create`. Then link the PR (`omni-board link <id> --pr <url>`) and move the card to
-   `review`. **Never** treat a local bare repo as a final merge destination while leaving the
-   public GitHub repo stale or empty, and **never** use the personal `omni` account to open,
-   review, or merge base PRs.
-8. **Done means merged on GitHub.** As `omnidev`, merge the pull request into `main` on GitHub once
-   CI is green and review passes, then move the card to `done`. The personal `omni` instance pulls
-   merged updates read-only from public `main`. Release a card you stop working on
+   `review`. **Never** treat a local bare repo as the merge destination while leaving the
+   public GitHub repo stale, and **never** use the instance account to open, review, or merge base PRs.
+8. **Done means merged on GitHub.** As the dev account, merge into `main` once CI is green and
+   review passes, then move the card to `done`. The instance account pulls merged updates
+   read-only from public `main`. Release a card you stop working on
    (`omni-board release <id> --note ...`); don't leave it claimed.
 
 `OMNI_AGENT` names you on the board and in trailers: `claude-code`, `codex`, `antigravity`,
@@ -80,8 +81,8 @@ These come from real incidents in this repository.
 - **Migrations are append-only.** Never edit a migration that may have run somewhere. Add the next
   number. Each one must apply to an empty database and to an existing one; the tests build every
   database from the migrations.
-- **Never touch the live tree or the live services.** On `omni`, work in a worktree. Never run
-  `omni launchd apply` or `launchctl` as `omnidev`. Never stop processes by pattern
+- **Never edit `$OMNI_ROOT` in place.** Instance work uses a worktree. Never run
+  `omni launchd apply` or `launchctl` from the dev account. Never stop processes by pattern
   (`pkill -f`, `killall`); kill only PIDs you started.
 - **Never `git stash`, never force-push a shared branch, never rewrite published history.**
 - **Money and production data need the owner.** No trades, transfers, or production database
@@ -106,7 +107,7 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 | `omni-review` | Reviewing a branch or a pull request, yours or someone else's. |
 | `omni-architecture` | You need to know how a part works, or where something belongs. |
 | `omni-migrations` | You're changing a database schema. |
-| `omni-release` | Opening/merging base PRs on GitHub as `omnidev`, or pulling read-only `main` updates into a personal instance (`omni`). |
+| `omni-release` | Opening or merging base PRs on GitHub as the dev account, or pulling read-only `main` into an instance checkout. |
 | `atma-soul-tree` | You're adding, moving, renaming, or validating nodes in Atma's Soul Tree YAML. |
 
 ## This machine
