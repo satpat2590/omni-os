@@ -16,6 +16,7 @@ you need to read the result.
 ```bash
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
+core/bin/omni-board doctor                       # your role and identity, schema state, what you can't do
 core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
 core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
 core/bin/omni-board graph                        # dependency DAG view (--format text|dot|json)
@@ -32,6 +33,20 @@ core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comm
 scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
 scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan
 ```
+
+## When a board command is refused
+
+Run `core/bin/omni-board doctor`. It says which role you connect as and which migrations or
+privileges are missing.
+
+- **"schema is behind"**: the board lacks migrations that your checkout has. Only the board's
+  owner can apply them (`omni board migrate` with `OMNI_BOARD_OWNER_URL`). Don't try to get around
+  this: comment on your card with what you couldn't record, and add a card for the owner if there
+  isn't one already.
+- **"insufficient database privilege"**: your role isn't a member yet, or it lost a grant. The
+  owner runs `omni board grant <your role>`.
+- Never borrow another account's board URL or the owner's. The role on every event is how the board
+  tells accounts apart.
 
 ## What the statuses mean
 

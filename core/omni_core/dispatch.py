@@ -420,10 +420,13 @@ def delegate(
                 )
                 return updated
     except psycopg2.errors.UndefinedTable:
-        raise DispatchError("the board has no tables yet: run `omni board migrate`") from None
+        raise DispatchError(
+            "the board has no tables yet: its owner runs `omni board migrate` (see `omni board doctor`)"
+        ) from None
     except psycopg2.errors.UndefinedColumn:
         raise DispatchError(
-            "board schema is missing delegation columns: run `omni board migrate`"
+            "the board's schema is missing the delegation columns (003_delegation): its owner runs "
+            "`omni board migrate` with OMNI_BOARD_OWNER_URL (see `omni board doctor`)"
         ) from None
     finally:
         con.close()
