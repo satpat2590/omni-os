@@ -379,13 +379,13 @@ struct AtmaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("View", selection: $section) {
-                ForEach(["Tasks","History","World Tree"],id: \.self) { Text($0) }
+                ForEach(["Tasks","History","Soul Tree"],id: \.self) { Text($0) }
             }.pickerStyle(.segmented).labelsHidden()
             if !store.data.running {
                 Text("Omni is stopped.").font(.title2)
                 Button("Start Omni") { store.request("startAtma") }
                 Spacer()
-            } else if section == "World Tree" {
+            } else if section == "Soul Tree" {
                 List(store.data.tree ?? [],children: \.children) { TreeRow(node:$0) }
             } else if section == "History" {
                 List {

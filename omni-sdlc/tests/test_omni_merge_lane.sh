@@ -148,6 +148,77 @@ check "refusal names the base"                   "echo \"\$OUT5\" | grep -q \"no
 check "live tree left on main"                   "[ \"\$(git -C '$LIVE' branch --show-current)\" = main ]"
 check "instance/me not merged into"              "[ \"\$(git -C '$LIVE' rev-parse instance/me)\" = '$INST_BEFORE' ]"
 
+echo "== 6. domain_gates runs extra verification in the detached worktree when matching paths change"
+cat > "$WORK/repos-domain.yaml" <<YAML
+repos:
+  t:
+    path: "$LIVE"
+    remote: "x"
+    base: "main"
+    test: '$GATE_CMD'
+    test_env:
+      PROBE_ROOT: "{root}"
+    domain_gates:
+      "atma/soul_tree/**": 'python3 -c "import os, pathlib, sys; sys.exit(0 if pathlib.Path(\"atma/soul_tree/tree.yaml\").read_text().strip() == \"VALID_TREE\" and os.environ.get(\"PROBE_ROOT\") == os.getcwd() else 1)"'
+      "docs/blocked/**": "exit 1"
+    note: "domain gate fixture"
+policy:
+  test_gate: true
+  require_push: true
+  reconcile_on_conflict: true
+  tag_on_merge: true
+YAML
+export OMNI_SDLC_REPOS="$WORK/repos-domain.yaml"
+git -C "$LIVE" checkout -q main
+echo 'V = "MAIN"' > "$LIVE/src/probemod.py"
+git -C "$LIVE" commit -qam "reset module for domain gate tests"
+git -C "$LIVE" push -q origin main
+
+# 6a. Matching path with valid domain gate passes and merges.
+bash "$BRANCH_TOOL" "$LIVE" dev omni-54-soul-tree-ok --base origin/main >/dev/null 2>&1
+WT6A="$LIVE/.worktrees/dev-omni-54-soul-tree-ok"
+echo 'V = "BRANCH_ONLY"' > "$WT6A/src/probemod.py"
+mkdir -p "$WT6A/atma/soul_tree"
+echo 'VALID_TREE' > "$WT6A/atma/soul_tree/tree.yaml"
+git -C "$WT6A" add -A && git -C "$WT6A" commit -qm "valid soul tree change"
+git -C "$WT6A" push -q -u origin agent/dev/omni-54-soul-tree-ok 2>/dev/null
+OUT6A_DRY="$("$PY" "$LANE" t agent/dev/omni-54-soul-tree-ok --dry-run 2>&1)"; RC6A_DRY=$?
+check "dry-run reports matched domain gate"      "[ $RC6A_DRY -eq 0 ] && echo \"\$OUT6A_DRY\" | grep -q 'DOMAIN GATE (atma/soul_tree/\*\*)'"
+OUT6A="$("$PY" "$LANE" t agent/dev/omni-54-soul-tree-ok 2>&1)"; RC6A=$?
+echo "$OUT6A" | sed 's/^/     | /'
+check "domain gate pass -> exit 0"               "[ $RC6A -eq 0 ]"
+check "reports domain gate passed"               "echo \"\$OUT6A\" | grep -q 'domain gate passed (atma/soul_tree/\*\*, exit 0)'"
+check "main carries soul tree change"            "grep -q VALID_TREE '$LIVE/atma/soul_tree/tree.yaml'"
+check "no lane-gate worktree left behind"        "! git -C '$LIVE' worktree list --porcelain | grep -q 'lane-gate-'"
+
+# 6b. Matching path with FAILING domain gate blocks merge and leaves main untouched.
+echo 'V = "MAIN"' > "$LIVE/src/probemod.py"
+git -C "$LIVE" commit -qam "reset module for domain gate fail test"
+git -C "$LIVE" push -q origin main
+bash "$BRANCH_TOOL" "$LIVE" dev omni-54-soul-tree-bad --base origin/main >/dev/null 2>&1
+WT6B="$LIVE/.worktrees/dev-omni-54-soul-tree-bad"
+echo 'V = "BRANCH_ONLY"' > "$WT6B/src/probemod.py"
+mkdir -p "$WT6B/atma/soul_tree"
+echo 'BROKEN_TREE' > "$WT6B/atma/soul_tree/tree.yaml"
+git -C "$WT6B" add -A && git -C "$WT6B" commit -qm "broken soul tree change"
+git -C "$WT6B" push -q -u origin agent/dev/omni-54-soul-tree-bad 2>/dev/null
+BEFORE6B="$(git -C "$LIVE" rev-parse HEAD)"
+OUT6B="$("$PY" "$LANE" t agent/dev/omni-54-soul-tree-bad 2>&1)"; RC6B=$?
+check "failing domain gate -> exit 1"            "[ $RC6B -eq 1 ]"
+check "reports DOMAIN GATE FAILED"               "echo \"\$OUT6B\" | grep -q 'DOMAIN GATE FAILED (atma/soul_tree/\*\*)'"
+check "main untouched by failing domain gate"    "[ \"\$(git -C '$LIVE' rev-parse HEAD)\" = '$BEFORE6B' ]"
+check "no lane-gate worktree left behind"        "! git -C '$LIVE' worktree list --porcelain | grep -q 'lane-gate-'"
+
+# 6c. Non-matching path skips domain gates (docs/blocked/** gate does not fire).
+bash "$BRANCH_TOOL" "$LIVE" dev non-domain --base origin/main >/dev/null 2>&1
+WT6C="$LIVE/.worktrees/dev-non-domain"
+echo 'V = "BRANCH_ONLY"' > "$WT6C/src/probemod.py"
+echo 'plain' > "$WT6C/plain.txt"
+git -C "$WT6C" add -A && git -C "$WT6C" commit -qm "non-domain change"
+git -C "$WT6C" push -q -u origin agent/dev/non-domain 2>/dev/null
+OUT6C="$("$PY" "$LANE" t agent/dev/non-domain 2>&1)"; RC6C=$?
+check "non-matching path skips domain gates"     "[ $RC6C -eq 0 ] && ! echo \"\$OUT6C\" | grep -q 'DOMAIN GATE'"
+
 echo
 if [ "$FAIL" -eq 0 ]; then
   echo "ALL TESTS PASSED"

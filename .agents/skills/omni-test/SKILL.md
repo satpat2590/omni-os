@@ -1,6 +1,6 @@
 ---
 name: omni-test
-description: Which Omni OS test suites exist, what each needs (local Postgres, models, interpreters), and how to run them in the testing ground, in an installed checkout, or the way CI does. Use before committing, before review, and when a test fails.
+description: Which Omni OS test suites exist, what each needs (local Postgres, models, interpreters), and how to run them in a card worktree on the production forgery, in an installed checkout, or the way CI does. Use before committing, before review, and when a test fails.
 ---
 
 # Testing Omni OS
@@ -32,7 +32,7 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 | Public hygiene | `python3 scripts/hygiene.py` | nothing |
 | Commit trailers | `python3 scripts/check_trailers.py origin/main..HEAD` | the branch's history |
 
-**Server URLs.** As `omnidev`, the testing ground's own cluster:
+**Server URLs.** On the production forgery, a local test cluster that is never production:
 
 ```bash
 export ATMA_TEST_SERVER_URL="postgresql:///postgres?host=$HOME/pgdata&port=5434"
@@ -51,7 +51,8 @@ Run with a clean environment so nothing from the shell leaks in, for example
 `.github/workflows/ci.yml` runs every suite above on Ubuntu with Postgres 16, on every pull request
 and every push to `main`. The macOS installer and the SwiftUI apps aren't covered by CI: changes to
 `install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual
-check in the testing ground, recorded on the card.
+check in a throwaway install on the forgery (never the production checkout or the owner's
+personal test instance), recorded on the card.
 
 ## When a test fails
 

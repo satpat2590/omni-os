@@ -6,9 +6,13 @@
   in the `Agent:` commit trailer.
 - The skills in `.agents/skills/` are linked into `.claude/skills/`, so `omni-board`,
   `omni-change`, `omni-test`, `omni-review`, `omni-architecture`, `omni-migrations`,
-  `omni-release`, and `atma-soul-tree` are available by name.
-- All base development, branch pushes, GitHub pull requests, reviews, and merges run exclusively as
-  `omnidev` directly against the public GitHub repo (never via the personal `omni` account, which
-  only pulls read-only updates from public `main`).
+  `omni-release`, `atma-soul-tree`, `soul-tree-probe`, `soul-tree-curate`, `soul-tree-audit`,
+  and `soul-tree-retrain` are available by name.
+- For work inside `atma/soul_tree/`, follow the folder-local contract in `atma/soul_tree/AGENTS.md`
+  and `.agents/agents/soul-tree/manifest.yaml`.
+- All agent work (sessions, card worktrees, branch pushes, GitHub pull requests, reviews, and
+  merges) runs on the production forgery against the public GitHub repo. Nothing agent-run may
+  run, be scheduled, or read or write the owner's personal test instance. Roles are in
+  `AGENTS.md`. Host names and paths are in `host.env.example`.
 - For an independent review, use the `omni-reviewer` subagent (`.claude/agents/omni-reviewer.md`).
   It reads and runs checks; it never edits.

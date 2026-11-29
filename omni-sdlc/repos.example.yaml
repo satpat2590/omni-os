@@ -4,12 +4,14 @@
 # in `repos.yaml` on its instance branch, and the tools read that instead when it exists.
 #
 # Fields:
-#   path        — absolute-ish path under $HOME (tilde expands at runtime)
-#   remote      — expected github remote URL ('' = no remote expected)
-#   base        — the branch the merge lane merges into and omni-branch draws from (main if unset)
-#   test        — command run in the merge lane to verify a change ('' = none)
-#   test_env    — env vars the test cmd needs; "{root}" expands to the checkout under test
-#   note        — human description
+#   path         — absolute-ish path under $HOME (tilde expands at runtime)
+#   remote       — expected github remote URL ('' = no remote expected)
+#   base         — the branch the merge lane merges into and omni-branch draws from (main if unset)
+#   test         — command run in the merge lane to verify a change ('' = none)
+#   test_env     — env vars the test cmd needs; "{root}" expands to the checkout under test
+#   domain_gates — optional mapping of path globs -> extra domain verification command run
+#                  inside the detached merge-gate worktree when a branch touches matching files
+#   note         — human description
 
 repos:
   omni:
@@ -17,6 +19,9 @@ repos:
     remote: ""
     base: "main"
     test: "cd core && .venv/bin/python -m pytest -q"
+    domain_gates:
+      "atma/soul_tree/**": "atma/bin/atma soul-tree validate --json && atma/bin/atma soul-tree audit --strict --json && atma/bin/atma soul-tree expand-check --against latest --json"
+      "atma/api/utils/classifiers/benchmark*.json": "atma/bin/atma soul-tree validate --json && atma/bin/atma soul-tree audit --strict --json && atma/bin/atma soul-tree expand-check --against latest --json"
     note: "Omni OS: core, Atma, SDLC tooling"
 
 policy:

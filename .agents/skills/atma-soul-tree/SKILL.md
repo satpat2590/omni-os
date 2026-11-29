@@ -76,13 +76,14 @@ Soul Tree curation runs under a dedicated 3-layer isolation stack:
 
 1. **Antigravity Plugin (`.agents/plugins/omni-soul-tree/`):**
    - Ships opt-in (`"disabled": true` in `plugin.json`) so general Omni OS sessions can edit `core/`, `docs/`, `scripts/`, etc. without lockout; enable it in Antigravity Customizations for dedicated Soul Tree sessions.
-   - `hooks/guard_scope.py` (`PreToolUse`): enforces the allowlist in `.agents/agents/soul-tree/manifest.yaml` and hard-blocks live owner home paths, `~/.config/omni/*.env`, `launchctl`, and direct commits to `main`.
+   - `hooks/guard_scope.py` (`PreToolUse`): enforces the allowlist/denylist in `.agents/agents/soul-tree/manifest.yaml` (including blocking edits to `atma/soul_tree/AGENTS.md`) and hard-blocks live owner home paths, `~/.config/omni/*.env`, `launchctl`, and direct commits to `main`.
    - `hooks/post_edit_validate.py` (`PostToolUse`): runs fast `atma soul-tree validate` after every Soul Tree YAML edit.
    - `hooks/stop_audit_gate.py` (`Stop`): blocks completion if any dirty Soul Tree YAML fails `validate` or `audit --strict`.
-   - Non-self-grading subagents (`soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`) and focused skills (`soul-tree-curate`, `soul-tree-audit`, `soul-tree-retrain`).
-2. **Cross-Harness Agent Mirror & Scoped Dispatch (`.agents/agents/soul-tree/`):**
-   - `.agents/agents/soul-tree/manifest.yaml` is the single source of truth for `allowed_globs`, `denied_globs`, `verification_cmds`, and `drift_policy`.
-   - Dispatch any supported harness (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`, `dsh`) with `--profile soul-tree` to export `OMNI_SCOPE=soul-tree` and inject the scoped prompt:
+   - Non-self-grading 4-role subagents (`soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`) and focused skills (`soul-tree-probe`, `soul-tree-curate`, `soul-tree-audit`, `soul-tree-retrain`) kept in byte-for-byte parity with `.agents/skills/soul-tree-*/SKILL.md`.
+2. **Folder-Local Rules, Cross-Harness Agent Mirror & Scoped Dispatch (`atma/soul_tree/AGENTS.md`, `.agents/agents/soul-tree/`):**
+   - `atma/soul_tree/AGENTS.md` is auto-loaded by CLI harnesses working in `atma/soul_tree/` and embeds the Skill Routing Table, 4-role split, live probe loop, and Kanban-first triage contract.
+   - `.agents/agents/soul-tree/manifest.yaml` is the single source of truth for `allowed_globs`, `denied_globs` (including `atma/soul_tree/AGENTS.md`), `verification_cmds`, and `drift_policy`.
+   - Dispatch any supported harness (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`, `dsh`) with `omni dispatch plan <card> --harness <harness>` (auto-activates `--profile soul-tree` and `OMNI_SCOPE=soul-tree` for cards with `domain=soul-tree`):
      ```bash
      omni dispatch plan <card> --harness <harness> --profile soul-tree
      ```
@@ -136,6 +137,16 @@ Use this repeatable loop whenever expanding domains, splitting overloaded nodes,
    - Run full test suites, public hygiene, and commit trailer checks before opening a PR.
 
 ## CLI Quick Reference
+
+### Probe, Triage & Soul Tree Kanban Board
+```bash
+atma/bin/atma soul-tree probe "<title>" [--description "..."] [--expected <node_id|abstain>] [--create-card] [--json]
+atma/bin/atma soul-tree board list --json
+atma/bin/atma soul-tree board add "<title>" --kind <missing-node|rubric-overlap|classifier-bug|calibration|expansion> [--ready]
+atma/bin/atma soul-tree board next
+atma/bin/atma soul-tree board claim <id>
+atma/bin/atma soul-tree board comment <id> "<results>"
+```
 
 ### Inspect, Validate, Audit, Snapshot, Drift & Expand-Check
 ```bash

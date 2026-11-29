@@ -5,7 +5,7 @@ description: Execute Atma's 3-tier Soul Tree drift retraining workflow (Tier 0 z
 
 # Retraining & Snapshotting After Soul Tree Drift
 
-1. **Evaluate drift tier against the latest trained baseline:**
+1. **Evaluate drift tier against the latest trained baseline (see `atma/soul_tree/AGENTS.md` and `atma/soul_tree/drift_policy.yaml`):**
    ```bash
    atma/bin/atma soul-tree drift --against v2-baseline --json
    ```
@@ -28,4 +28,4 @@ description: Execute Atma's 3-tier Soul Tree drift retraining workflow (Tier 0 z
    ```bash
    atma/bin/atma soul-tree snapshot --tag <new-tag> --mark-trained --manifest <path/to/manifest.json> --json
    ```
-4. Never tune parameters on `holdout` and never modify `omni_soul_tree.yaml` inside the trainer role.
+4. Record exact eval/promotion results on the card (`atma/bin/atma soul-tree board comment <id> ...`). Never tune parameters on `holdout` and never modify `omni_soul_tree.yaml` or `atma/soul_tree/AGENTS.md` inside the trainer role.
