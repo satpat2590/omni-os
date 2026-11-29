@@ -147,6 +147,7 @@ class DispatchPlan:
     executed: bool = False
     exit_code: Optional[int] = None
     profile: str = "default"
+    domain: Optional[str] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -159,6 +160,29 @@ def _normalize_profile(profile: Optional[str]) -> str:
             f"unknown profile {profile!r}; expected one of {', '.join(DISPATCH_PROFILES)}"
         )
     return resolved
+
+
+def resolve_profile(card: Optional[dict] = None, profile: Optional[str] = None) -> str:
+    """Resolve dispatch profile: explicit override wins; else auto-select 'soul-tree' for soul-tree cards."""
+    if profile is not None:
+        return _normalize_profile(profile)
+    if card and card.get("domain") == "soul-tree":
+        return "soul-tree"
+    return "default"
+
+
+def default_branch_name(card: dict, *, agent_id: str, profile: Optional[str] = None) -> str:
+    """Return the card's existing branch or compute the default agent branch (adding soul-tree- slug when scoped)."""
+    if card.get("branch"):
+        return str(card["branch"])
+    cid = card["id"]
+    slug = slugify(card.get("title") or "")
+    resolved_profile = resolve_profile(card, profile)
+    if resolved_profile == "soul-tree":
+        if slug == "soul-tree" or slug.startswith("soul-tree-"):
+            return f"agent/{agent_id}/omni-{cid}-{slug}"
+        return f"agent/{agent_id}/omni-{cid}-soul-tree-{slug}"
+    return f"agent/{agent_id}/omni-{cid}-{slug}"
 
 
 def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
@@ -195,8 +219,10 @@ def build_soul_tree_profile_section(repo_root: Optional[Path] = None) -> str:
 
     lines = [
         "## Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)",
+        "- Folder-local governance rules: `atma/soul_tree/AGENTS.md` (read before making changes).",
         f"- Manifest (single source of truth): `{_SOUL_TREE_MANIFEST_REL.as_posix()}`",
-        "- Role contracts: `.agents/agents/soul-tree/{curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+        "- Role contracts: `.agents/agents/soul-tree/{triager,curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+        "- Live probe & Soul Tree board commands: `atma/bin/atma soul-tree probe \"<title>\" --json` (alias `triage`) and `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>`.",
         "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
         f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
         "- **Benchmark Anti-Leakage:** every new or moved/renamed node requires `>= 2` cases in `benchmark_real.json` split across `dev_cal` and `holdout` with zero copied example titles.",
@@ -442,12 +468,15 @@ def build_prompt(
     profile: Optional[str] = None,
 ) -> str:
     """Compose a structured, concrete engineering brief from a board card (never a vague prompt)."""
-    resolved_profile = _normalize_profile(profile)
+    resolved_profile = resolve_profile(card, profile)
     cid = card["id"]
     card_key = f"OMNI-{cid}"
     title = (card.get("title") or "").strip()
     body = (card.get("body") or "").strip()
     scope = card.get("scope") or "base"
+    domain = card.get("domain")
+    labels = card.get("labels") or []
+    metadata = card.get("metadata") or {}
     priority = card.get("priority", 3)
     review_tier = card.get("review_tier") or "auto"
     target_harness = card.get("target_harness") or "(explicit dispatch)"
@@ -458,16 +487,28 @@ def build_prompt(
         f"{cid}`) and confirm exact scope and acceptance criteria before modifying files."
     )
 
+    meta_lines = [
+        f"- Card: {card_key}",
+        f"- Title: {title}",
+        f"- Scope: {scope}",
+    ]
+    if domain:
+        meta_lines.append(f"- Domain: {domain}")
+    if labels:
+        meta_lines.append(f"- Labels: {', '.join(labels)}")
+    if metadata:
+        meta_lines.append(f"- Metadata: {json.dumps(metadata, ensure_ascii=False, sort_keys=True)}")
+    meta_lines.extend([
+        f"- Priority: p{priority}",
+        f"- Review Tier: {review_tier}",
+        f"- Target Harness: {target_harness}",
+    ])
+
     lines = [
         f"# Engineering Brief: {card_key} — {title}",
         "",
         "## Card Metadata",
-        f"- Card: {card_key}",
-        f"- Title: {title}",
-        f"- Scope: {scope}",
-        f"- Priority: p{priority}",
-        f"- Review Tier: {review_tier}",
-        f"- Target Harness: {target_harness}",
+        *meta_lines,
         "",
         "## Workspace & Git Contract",
         f"- Repository Root: {repo_root}",
@@ -695,7 +736,7 @@ def dispatch_card(
     approve: bool = False,
 ) -> DispatchPlan:
     """Verify card + dependencies, prepare/plan isolated worktree, and build/execute harness dispatch."""
-    resolved_profile = _normalize_profile(profile)
+    explicit_profile = _normalize_profile(profile) if profile is not None else None
     repo = Path(repo_root).expanduser()
     wt_root = Path(worktrees_dir).expanduser()
     check_not_live_instance(repo, home=home)
@@ -736,9 +777,9 @@ def dispatch_card(
             f"unknown harness {chosen!r}; expected one of {', '.join(DISPATCH_HARNESSES)}"
         )
 
+    resolved_profile = resolve_profile(card, explicit_profile)
     resolved_agent = agent_id or HARNESSES[chosen].default_agent
-    slug = slugify(card.get("title") or "")
-    branch = card.get("branch") or f"agent/{resolved_agent}/omni-{cid}-{slug}"
+    branch = default_branch_name(card, agent_id=resolved_agent, profile=resolved_profile)
     worktree = wt_root / f"omni-{cid}"
     check_not_live_instance(worktree, home=home)
 
@@ -802,6 +843,7 @@ def dispatch_card(
         executed=executed,
         exit_code=exit_code,
         profile=base_plan.profile,
+        domain=card.get("domain"),
     )
 
 
@@ -848,8 +890,8 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
         sp.add_argument(
             "--profile",
             choices=DISPATCH_PROFILES,
-            default="default",
-            help="scoped agent profile (e.g. soul-tree exports OMNI_SCOPE=soul-tree and injects scoped rules)",
+            default=None,
+            help="scoped agent profile (default: auto-select soul-tree when card domain is soul-tree, else default)",
         )
         sp.add_argument("--repo-root", type=Path, default=None)
         sp.add_argument("--worktrees-dir", type=Path, default=None)
@@ -875,6 +917,8 @@ def _print_plan(plan: DispatchPlan, as_json: bool) -> None:
     mode_tag = "DRY-RUN" if plan.dry_run else ("EXECUTED" if plan.executed else "PREPARED")
     print(f"[{mode_tag}] {plan.card_key} -> {plan.harness} ({status})")
     print(f"  agent:       OMNI_AGENT={plan.agent_id}")
+    if plan.domain:
+        print(f"  domain:      {plan.domain}")
     if plan.profile != "default":
         print(f"  profile:     {plan.profile} (OMNI_SCOPE={plan.env.get('OMNI_SCOPE', '-')})")
     print(f"  branch:      {plan.branch}")
@@ -936,7 +980,7 @@ def run(opts) -> int:
                 base_ref=opts.base_ref,
                 dry_run=not do_execute,
                 execute=do_execute,
-                profile=getattr(opts, "profile", "default"),
+                profile=getattr(opts, "profile", None),
                 approve=do_approve,
             )
             _print_plan(plan, opts.json)
