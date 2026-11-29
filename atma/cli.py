@@ -14,11 +14,23 @@ import sys
 from typing import Any, Optional, Sequence
 
 from atma.soul_tree import (
+    BOARD_STATUSES,
+    DEFAULT_PROBE_BACKENDS,
     DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
     DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
     DEFAULT_TREE_PATH,
+    SOUL_TREE_BOARD_DOMAIN,
+    VALID_BOARD_KINDS,
     add_node,
     audit_tree,
+    board_add,
+    board_claim,
+    board_comment,
+    board_list,
+    board_move,
+    board_next,
+    board_release,
+    board_show,
     build_snapshot,
     diff_snapshots,
     diff_trees,
@@ -28,11 +40,14 @@ from atma.soul_tree import (
     load_snapshot,
     load_tree,
     move_node,
+    probe_task,
     remove_node,
     rename_node,
     render_audit_report,
+    render_board_result,
     render_drift_report,
     render_expand_check_report,
+    render_probe_report,
     render_text,
     resolve_tree_path,
     save_snapshot,
@@ -356,6 +371,86 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
             f"{result['created_count']} created, {result['updated_count']} updated, "
             f"{result['unchanged_count']} unchanged ({result['total_nodes']} total)"
         )
+    return 0
+
+
+def _cmd_tree_probe(args: argparse.Namespace) -> int:
+    report = probe_task(
+        args.title,
+        description=args.description or "",
+        hint=args.hint,
+        expected=args.expected,
+        backends=args.backends,
+        tree_ref=args.file,
+        nlp_dir=args.nlp_dir,
+        create_card=bool(args.create_card),
+        ready=bool(args.ready),
+        board_domain=args.board_domain,
+    )
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_probe_report(report))
+    return 0
+
+
+def _cmd_tree_board(args: argparse.Namespace) -> int:
+    action = args.board_cmd
+    if action == "list":
+        payload: Any = board_list(
+            statuses=args.status,
+            labels=args.label or (),
+            mine=bool(args.mine),
+            include_all=bool(args.all),
+            scope=args.scope,
+            domain=args.domain,
+        )
+    elif action == "next":
+        payload = board_next(
+            labels=args.label or (),
+            scope=args.scope,
+            domain=args.domain,
+        )
+    elif action == "show":
+        payload = board_show(args.card)
+    elif action == "add":
+        body = args.body_file.read_text(encoding="utf-8") if args.body_file else (args.body or "")
+        metadata = None
+        if args.meta_json:
+            try:
+                parsed_meta = json.loads(args.meta_json)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"--meta-json must be valid JSON ({exc}).") from exc
+            if not isinstance(parsed_meta, dict):
+                raise ValueError("--meta-json must be a JSON object.")
+            metadata = parsed_meta
+        payload = board_add(
+            args.title,
+            body=body,
+            scope=args.scope,
+            priority=args.priority,
+            ready=bool(args.ready),
+            kind=args.kind,
+            labels=args.label or (),
+            metadata=metadata,
+            domain=args.domain,
+            deduplicate=bool(args.deduplicate),
+        )
+    elif action == "claim":
+        payload = board_claim(args.card, branch=args.branch, force=bool(args.force))
+    elif action == "comment":
+        payload = board_comment(args.card, args.text)
+    elif action == "move":
+        payload = board_move(args.card, args.status, note=args.note or "", force=bool(args.force))
+    elif action == "release":
+        payload = board_release(args.card, note=args.note or "", force=bool(args.force))
+    else:
+        raise ValueError(f"Unknown Soul Tree board subcommand: {action!r}.")
+
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(render_board_result(action, payload))
     return 0
 
 
@@ -1100,6 +1195,108 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Preview sync without modifying the database.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_sync)
+
+    p = tree_sub.add_parser(
+        "probe",
+        aliases=["triage"],
+        help="Run a sample task through live Atma classifiers, inspect Soul Tree rubrics, and diagnose root causes.",
+    )
+    p.add_argument("title", help="Sample task title to classify and diagnose.")
+    p.add_argument("--description", default="", help="Optional task description or context.")
+    p.add_argument("--hint", default=None, help="Optional root category hint (physical|mental|financial|social).")
+    p.add_argument(
+        "--expected",
+        default=None,
+        help="Optional expected Soul Tree node ID, display path, or 'abstain' for root-cause diagnosis.",
+    )
+    p.add_argument(
+        "--backends",
+        default=None,
+        help=(
+            "Comma-separated backends to probe "
+            f"(default: {','.join(DEFAULT_PROBE_BACKENDS)})."
+        ),
+    )
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
+    p.add_argument(
+        "--create-card",
+        action="store_true",
+        help="Automatically file a deduplicated Soul Tree Kanban card when --expected diagnoses a defect.",
+    )
+    p.add_argument("--ready", action="store_true", help="Start created card in 'ready' status instead of 'backlog'.")
+    p.add_argument(
+        "--board-domain",
+        default=SOUL_TREE_BOARD_DOMAIN,
+        help=f"Target board domain for --create-card (default: {SOUL_TREE_BOARD_DOMAIN}).",
+    )
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_probe)
+
+    board_p = tree_sub.add_parser(
+        "board",
+        help="Manage Soul Tree Kanban board cards via core/bin/omni-board (--domain soul-tree).",
+    )
+    board_common = argparse.ArgumentParser(add_help=False)
+    board_common.add_argument("--json", action="store_true", help="Emit JSON output.")
+    board_sub = board_p.add_subparsers(dest="board_cmd", required=True)
+
+    bl = board_sub.add_parser("list", parents=[board_common], help="List open Soul Tree board cards.")
+    bl.add_argument("--status", nargs="+", choices=BOARD_STATUSES, default=None)
+    bl.add_argument("--label", action="append", default=[], help="Filter by label (repeatable).")
+    bl.add_argument("--mine", action="store_true", help="Show only cards claimed by OMNI_AGENT.")
+    bl.add_argument("--all", action="store_true", help="Include done and dropped cards.")
+    bl.add_argument("--scope", choices=("base", "instance"), default=None)
+    bl.add_argument("--domain", default=SOUL_TREE_BOARD_DOMAIN)
+    bl.set_defaults(func=_cmd_tree_board)
+
+    bn = board_sub.add_parser("next", parents=[board_common], help="Show runnable ready Soul Tree cards.")
+    bn.add_argument("--label", action="append", default=[], help="Filter by label (repeatable).")
+    bn.add_argument("--scope", choices=("base", "instance"), default=None)
+    bn.add_argument("--domain", default=SOUL_TREE_BOARD_DOMAIN)
+    bn.set_defaults(func=_cmd_tree_board)
+
+    bs = board_sub.add_parser("show", parents=[board_common], help="Show one Soul Tree board card.")
+    bs.add_argument("card", help="Card ID (e.g. 52 or OMNI-52).")
+    bs.set_defaults(func=_cmd_tree_board)
+
+    ba = board_sub.add_parser("add", parents=[board_common], help="Create a Soul Tree Kanban board card.")
+    ba.add_argument("title", help="Short imperative card title.")
+    ba.add_argument("--body", default="", help="Markdown card body.")
+    ba.add_argument("--body-file", type=Path, default=None, help="Read card body from a file.")
+    ba.add_argument("--scope", choices=("base", "instance"), default="base")
+    ba.add_argument("--priority", type=int, default=2, choices=range(1, 6))
+    ba.add_argument("--ready", action="store_true", help="Start card in 'ready' instead of 'backlog'.")
+    ba.add_argument("--kind", choices=VALID_BOARD_KINDS, default=None, help="Triage/work kind mapped to labels.")
+    ba.add_argument("--label", action="append", default=[], help="Additional label (repeatable).")
+    ba.add_argument("--meta-json", default=None, help="Optional JSON object stored in card metadata.")
+    ba.add_argument("--domain", default=SOUL_TREE_BOARD_DOMAIN)
+    ba.add_argument("--deduplicate", action="store_true", help="Return matching open card instead of duplicating.")
+    ba.set_defaults(func=_cmd_tree_board)
+
+    bc = board_sub.add_parser("claim", parents=[board_common], help="Claim a Soul Tree board card.")
+    bc.add_argument("card")
+    bc.add_argument("--branch", default=None)
+    bc.add_argument("--force", action="store_true")
+    bc.set_defaults(func=_cmd_tree_board)
+
+    bcm = board_sub.add_parser("comment", parents=[board_common], help="Comment on a Soul Tree board card.")
+    bcm.add_argument("card")
+    bcm.add_argument("text")
+    bcm.set_defaults(func=_cmd_tree_board)
+
+    bm = board_sub.add_parser("move", parents=[board_common], help="Move a Soul Tree board card status.")
+    bm.add_argument("card")
+    bm.add_argument("status", choices=BOARD_STATUSES)
+    bm.add_argument("--note", default="")
+    bm.add_argument("--force", action="store_true")
+    bm.set_defaults(func=_cmd_tree_board)
+
+    br = board_sub.add_parser("release", parents=[board_common], help="Release a claimed Soul Tree board card.")
+    br.add_argument("card")
+    br.add_argument("--note", default="")
+    br.add_argument("--force", action="store_true")
+    br.set_defaults(func=_cmd_tree_board)
 
     # --- task / dharma ---
     task_p = sub.add_parser(

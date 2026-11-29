@@ -84,47 +84,53 @@ def execute(argv, *, cwd: Path, timeout_s: int, log, out=sys.stdout, err=sys.std
     """
     lock = threading.Lock()
     kept: list = []
-
-    try:
-        # stdin is closed: `opencode run` blocks forever on an open, silent stdin.
-        proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, start_new_session=True,
-                                env={**os.environ, **env} if env else None)
-    except OSError as exc:
-        log.write(f"could not start: {exc}\n".encode())
-        return Execution("failed", 127, f"could not start: {exc}", "")
-
-    def pump(pipe, stream, tag: bytes, keep: bool):
-        for line in iter(pipe.readline, b""):
-            text = line.decode(errors="replace")
-            with lock:
-                log.write(tag + line)
-                log.flush()
-                try:
-                    stream.write(text)
-                    stream.flush()
-                except (OSError, ValueError):
-                    pass
-            if keep:
-                kept.append(text)
-        pipe.close()
-
-    pumps = [threading.Thread(target=pump, args=(proc.stdout, out, b"", keep_stdout), daemon=True),
-             threading.Thread(target=pump, args=(proc.stderr, err, b"! ", False), daemon=True)]
-    for t in pumps:
-        t.start()
-
     stopped_by: list = []
+    started: list = []
 
     def stop_group(signum, _frame):
         stopped_by.append(signal.Signals(signum).name)
-        _signal_group(proc, signal.SIGTERM)
+        if started:
+            _signal_group(started[0], signal.SIGTERM)
 
+    # Before the child starts. A SIGTERM in the gap after the child prints its first
+    # line (launchd stopping a job that has just come up) otherwise hits the default
+    # handler and kills the runner before the group is signalled.
     previous = {}
     if threading.current_thread() is threading.main_thread():
         for sig in (signal.SIGTERM, signal.SIGINT):
             previous[sig] = signal.signal(sig, stop_group)
+    pumps: list = []
     try:
+        try:
+            # stdin is closed: `opencode run` blocks forever on an open, silent stdin.
+            proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, start_new_session=True,
+                                    env={**os.environ, **env} if env else None)
+        except OSError as exc:
+            log.write(f"could not start: {exc}\n".encode())
+            return Execution("failed", 127, f"could not start: {exc}", "")
+        started.append(proc)
+
+        def pump(pipe, stream, tag: bytes, keep: bool):
+            for line in iter(pipe.readline, b""):
+                text = line.decode(errors="replace")
+                with lock:
+                    log.write(tag + line)
+                    log.flush()
+                    try:
+                        stream.write(text)
+                        stream.flush()
+                    except (OSError, ValueError):
+                        pass
+                if keep:
+                    kept.append(text)
+            pipe.close()
+
+        pumps = [threading.Thread(target=pump, args=(proc.stdout, out, b"", keep_stdout), daemon=True),
+                 threading.Thread(target=pump, args=(proc.stderr, err, b"! ", False), daemon=True)]
+        for t in pumps:
+            t.start()
+
         try:
             exit_code = proc.wait(timeout=timeout_s)
             timed_out = False
