@@ -11,6 +11,12 @@ same board, so two of them never build the same thing in silos.
 The board lives in its own Postgres schema, `board`, at OMNI_BOARD_URL (else OMNI_DATABASE_URL, the
 ledger's database). Writes require OMNI_AGENT, e.g. "claude-code", "codex", "opencode/omni-dev",
 "pi", or "human".
+
+Access. One owner role owns the schema; it alone changes it. Every account connects as its own
+member role, which may read cards and write through the commands below, but never edit or delete
+history (ACCESS). The owner runs `omni board migrate` with OMNI_BOARD_OWNER_URL, which applies the
+pending migrations and re-grants every member exactly ACCESS, and `omni board grant|revoke ROLE`
+to add or remove an account. `omni board doctor` tells any caller what it can and cannot do.
 """
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
+from psycopg2 import sql
 
 from . import board_graph
 
@@ -34,6 +41,18 @@ LIST_ORDER = ("in_progress", "review", "blocked", "ready", "backlog", "done", "d
 OPEN = ("backlog", "ready", "in_progress", "review", "blocked")
 SCOPES = ("base", "instance")
 _AGENT = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,59}$")
+
+# What a member role may do to each board table: exactly what the commands need. History is
+# append-only, so no member updates or deletes an event. A table missing here is read-only to
+# members; a migration that adds a table adds its rule here (a test checks).
+ACCESS = {
+    "cards": ("SELECT", "INSERT", "UPDATE"),
+    "events": ("SELECT", "INSERT"),
+    "card_dependencies": ("SELECT", "INSERT", "DELETE"),
+    "schema_migrations": ("SELECT",),
+}
+SEQUENCE_ACCESS = ("USAGE", "SELECT")
+_FIX = "see `omni board doctor`"
 
 
 class BoardError(RuntimeError):
@@ -46,6 +65,20 @@ def dsn(env: Optional[dict] = None) -> str:
     if not url:
         raise BoardError("no board: set OMNI_BOARD_URL (or OMNI_DATABASE_URL); core/bin/omni-svc loads it")
     return url
+
+
+def owner_dsn(env: Optional[dict] = None) -> str:
+    """The board owner's connection (OMNI_BOARD_OWNER_URL), else the ordinary one.
+
+    Only the owner's account sets it; agents never receive it (scripts/omni-dispatch passes only
+    OMNI_BOARD_URL).
+    """
+    env = os.environ if env is None else env
+    return env.get("OMNI_BOARD_OWNER_URL") or dsn(env)
+
+
+def available_migrations() -> list:
+    return sorted(p.stem for p in MIGRATIONS.glob("*.sql"))
 
 
 def agent(env: Optional[dict] = None) -> str:
@@ -74,28 +107,109 @@ class Board:
         self._url = url
         self._actor = actor
 
-    def _connect(self):
+    def _connect(self, url: Optional[str] = None):
         try:
-            return psycopg2.connect(self._url or dsn(), connect_timeout=5)
+            return psycopg2.connect(url or self._url or dsn(), connect_timeout=5)
         except psycopg2.Error as exc:
             raise BoardError(f"board unreachable: {str(exc).splitlines()[0]}") from None
 
     def _actor_name(self) -> str:
         return self._actor or agent()
 
-    def _run(self, fn):
-        con = self._connect()
+    def _run(self, fn, url: Optional[str] = None):
+        con = self._connect(url)
         try:
             with con:
                 with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                     return fn(cur)
-        except psycopg2.errors.UndefinedTable:
-            raise BoardError("the board has no tables yet: run `omni board migrate`") from None
+        except (psycopg2.errors.UndefinedTable, psycopg2.errors.UndefinedColumn):
+            raise BoardError(self._behind()) from None
         except psycopg2.errors.InsufficientPrivilege as exc:
             first = str(exc).strip().splitlines()[0]
-            raise BoardError(f"insufficient database privilege ({first}); run migrations as the board owner") from None
+            raise BoardError(f"insufficient database privilege ({first}); the board's owner runs "
+                             f"`omni board grant <your role>` ({_FIX})") from None
         finally:
             con.close()
+
+    def _behind(self) -> str:
+        """Why a table or column is missing: which migrations this checkout has that the board lacks."""
+        try:
+            con = self._connect()
+            try:
+                with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                    pending = self._pending(cur)
+            finally:
+                con.close()
+        except (BoardError, psycopg2.Error):
+            pending = None
+        if pending is None:
+            return f"a board table or column is missing, and the board's migrations can't be read ({_FIX})"
+        if pending == available_migrations():
+            return f"the board has no tables yet: its owner runs `omni board migrate` ({_FIX})"
+        if not pending:
+            return f"the board's schema doesn't match this checkout; update the checkout ({_FIX})"
+        return (f"the board's schema is behind this checkout (pending: {', '.join(pending)}); its owner runs "
+                f"`omni board migrate` with OMNI_BOARD_OWNER_URL ({_FIX})")
+
+    @staticmethod
+    def _pending(cur) -> list:
+        cur.execute("select to_regclass('board.schema_migrations') is not null as ok")
+        if not cur.fetchone()["ok"]:
+            return available_migrations()
+        cur.execute("select version from board.schema_migrations")
+        done = {r["version"] for r in cur.fetchall()}
+        return [v for v in available_migrations() if v not in done]
+
+    @staticmethod
+    def _ownership(cur) -> tuple:
+        """(the board schema's owner role or None, whether the current role may act as it)."""
+        cur.execute("select r.rolname as owner, pg_has_role(current_user, n.nspowner, 'USAGE') as mine "
+                    "from pg_namespace n join pg_roles r on r.oid = n.nspowner where n.nspname = 'board'")
+        row = cur.fetchone()
+        if not row:
+            cur.execute("select has_database_privilege(current_database(), 'CREATE') as mine")
+            return None, bool(cur.fetchone()["mine"])
+        return row["owner"], bool(row["mine"])
+
+    @staticmethod
+    def _members(cur) -> list:
+        """Roles granted USAGE on the board schema, other than its owner."""
+        cur.execute("select distinct r.rolname from pg_namespace n cross join lateral aclexplode(n.nspacl) a "
+                    "join pg_roles r on r.oid = a.grantee where n.nspname = 'board' "
+                    "and a.privilege_type = 'USAGE' and a.grantee <> n.nspowner order by 1")
+        return [r["rolname"] for r in cur.fetchall()]
+
+    @staticmethod
+    def _relations(cur) -> list:
+        cur.execute("select c.relname, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                    "where n.nspname = 'board' and c.relkind in ('r', 'p', 'v', 'S') order by c.relname")
+        return [dict(r) for r in cur.fetchall()]
+
+    @classmethod
+    def _apply_access(cls, cur, roles) -> dict:
+        """Give each member role exactly ACCESS on every board table (and use of its sequences)."""
+        granted = {}
+        for rel in cls._relations(cur):
+            sequence = rel["relkind"] == "S"
+            privs = SEQUENCE_ACCESS if sequence else ACCESS.get(rel["relname"], ("SELECT",))
+            kind = sql.SQL("sequence" if sequence else "table")
+            target = sql.Identifier("board", rel["relname"])
+            for role in roles:
+                who = sql.Identifier(role)
+                cur.execute(sql.SQL("revoke all on {} {} from {}").format(kind, target, who))
+                cur.execute(sql.SQL("grant {} on {} {} to {}").format(
+                    sql.SQL(", ").join(sql.SQL(p) for p in privs), kind, target, who))
+            granted[rel["relname"]] = list(privs)
+        return granted
+
+    def _require_owner(self, cur, action: str) -> str:
+        owner, mine = self._ownership(cur)
+        if owner is None:
+            raise BoardError(f"the board has no tables yet: its owner runs `omni board migrate` first ({_FIX})")
+        if not mine:
+            raise BoardError(f"only the board's owner ({owner}) can {action}: set OMNI_BOARD_OWNER_URL "
+                             f"to its connection ({_FIX})")
+        return owner
 
     def _event(self, cur, cid: int, kind: str, data: Optional[dict] = None) -> None:
         cur.execute("insert into board.events (card_id, os_user, actor, kind, data) values (%s, %s, %s, %s, %s)",
@@ -113,24 +227,119 @@ class Board:
         cur.execute("select card_id, depends_on_id from board.card_dependencies order by card_id, depends_on_id")
         return [(r["card_id"], r["depends_on_id"]) for r in cur.fetchall()]
 
-    # ---- schema
+    # ---- schema and access (the owner's commands, except doctor)
+    def _owner_url(self) -> Optional[str]:
+        return self._url or owner_dsn()
+
     def migrate(self) -> list:
+        """Apply pending migrations as the owner, then re-grant every member exactly ACCESS.
+
+        A member may run it: with nothing pending it changes nothing; with migrations pending it is
+        refused with what is pending and who can apply it.
+        """
         def go(cur):
-            cur.execute("select 1 from information_schema.schemata where schema_name = 'board'")
-            if not cur.fetchone():
+            owner, mine = self._ownership(cur)
+            pending = self._pending(cur) if owner else available_migrations()
+            if not mine:
+                if not pending:
+                    return []
+                raise BoardError(f"the board's schema is behind this checkout (pending: {', '.join(pending)}); only "
+                                 f"its owner ({owner or 'a role that may create schemas'}) can apply them: set "
+                                 f"OMNI_BOARD_OWNER_URL to the owner's connection and rerun ({_FIX})")
+            if owner is None:
                 cur.execute("create schema board")
             cur.execute("create table if not exists board.schema_migrations ("
                         "version text primary key, applied_at timestamptz not null default now())")
-            cur.execute("select version from board.schema_migrations")
-            done = {r["version"] for r in cur.fetchall()}
             applied = []
             for path in sorted(MIGRATIONS.glob("*.sql")):
-                if path.stem in done:
+                if path.stem not in pending:
                     continue
                 cur.execute(path.read_text())
                 cur.execute("insert into board.schema_migrations (version) values (%s)", (path.stem,))
                 applied.append(path.name)
+            self._apply_access(cur, self._members(cur))
             return applied
+        return self._run(go, self._owner_url())
+
+    def grant(self, role: str) -> dict:
+        """Make an existing login role a board member (owner only)."""
+        def go(cur):
+            self._require_owner(cur, "grant access")
+            cur.execute("select rolname from pg_roles where rolname = %s", (role,))
+            if not cur.fetchone():
+                raise BoardError(f"no database role {role!r}: create it first (create role ... login)")
+            who = sql.Identifier(role)
+            cur.execute("select current_database() as db")
+            cur.execute(sql.SQL("grant connect on database {} to {}").format(
+                sql.Identifier(cur.fetchone()["db"]), who))
+            cur.execute(sql.SQL("grant usage on schema board to {}").format(who))
+            return {"role": role, "granted": self._apply_access(cur, [role])}
+        return self._run(go, self._owner_url())
+
+    def revoke(self, role: str) -> dict:
+        """Remove a member role's access to the board (owner only). Its history stays."""
+        def go(cur):
+            owner = self._require_owner(cur, "revoke access")
+            if role == owner:
+                raise BoardError("the owner can't revoke itself")
+            if role not in self._members(cur):
+                return {"role": role, "revoked": False}
+            who = sql.Identifier(role)
+            for rel in self._relations(cur):
+                kind = sql.SQL("sequence" if rel["relkind"] == "S" else "table")
+                cur.execute(sql.SQL("revoke all on {} {} from {}").format(
+                    kind, sql.Identifier("board", rel["relname"]), who))
+            cur.execute(sql.SQL("revoke usage on schema board from {}").format(who))
+            return {"role": role, "revoked": True}
+        return self._run(go, self._owner_url())
+
+    def doctor(self) -> dict:
+        """What this caller can do on the board: its identity, the schema's state, missing privileges."""
+        try:
+            actor, actor_error = self._actor_name(), None
+        except BoardError as exc:
+            actor, actor_error = None, str(exc)
+        def go(cur):
+            cur.execute("select current_user as role, current_database() as db")
+            me = cur.fetchone()
+            owner, mine = self._ownership(cur)
+            cur.execute("select has_schema_privilege(current_user, n.oid, 'USAGE') as ok "
+                        "from pg_namespace n where n.nspname = 'board'")
+            row = cur.fetchone()
+            if row and not row["ok"]:
+                problems = [f"no access to the board: its owner ({owner}) runs `omni board grant {me['role']}`"]
+                problems += [actor_error] if actor_error else []
+                return {"role": me["role"], "database": me["db"], "os_user": getpass.getuser(), "agent": actor,
+                        "owner": owner, "is_owner": False, "applied": [], "pending": [], "members": [],
+                        "missing": {}, "problems": problems, "ok": False}
+            pending = self._pending(cur) if owner else available_migrations()
+            missing = {}
+            if owner:
+                for rel in self._relations(cur):
+                    sequence = rel["relkind"] == "S"
+                    needed = SEQUENCE_ACCESS if sequence else ACCESS.get(rel["relname"], ("SELECT",))
+                    check = "has_sequence_privilege" if sequence else "has_table_privilege"
+                    lacks = []
+                    for priv in needed:
+                        cur.execute(f"select {check}(current_user, %s, %s) as ok", (f"board.{rel['relname']}", priv))
+                        if not cur.fetchone()["ok"]:
+                            lacks.append(priv)
+                    if lacks:
+                        missing[rel["relname"]] = lacks
+            problems = []
+            if pending:
+                problems.append(f"schema behind: {', '.join(pending)} pending; the owner"
+                                + (" (you)" if mine else f" ({owner})" if owner else "")
+                                + " runs `omni board migrate`")
+            if missing:
+                problems.append("missing privileges: " + "; ".join(f"{t} {', '.join(p)}" for t, p in missing.items())
+                                + f"; the owner runs `omni board grant {me['role']}`")
+            if actor_error:
+                problems.append(actor_error)
+            return {"role": me["role"], "database": me["db"], "os_user": getpass.getuser(), "agent": actor,
+                    "owner": owner, "is_owner": mine, "applied": [v for v in available_migrations() if v not in pending],
+                    "pending": pending, "members": self._members(cur) if owner else [], "missing": missing,
+                    "problems": problems, "ok": not problems}
         return self._run(go)
 
     # ---- reads
@@ -434,7 +643,12 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     sub = p.add_subparsers(dest="board_cmd", required=True)
     _add = sub.add_parser
     sub.add_parser = lambda *a, **k: _add(*a, parents=[common], **k)
-    sub.add_parser("migrate", help="create or update the board's tables")
+    sub.add_parser("migrate", help="create or update the board's tables and members' access (owner)")
+    sub.add_parser("doctor", help="who you are on the board, its schema state, and what you can't do")
+    gt = sub.add_parser("grant", help="let a database role use the board (owner)")
+    gt.add_argument("role")
+    rv = sub.add_parser("revoke", help="take a role's board access away; its history stays (owner)")
+    rv.add_argument("role")
     ls = sub.add_parser("list", help="open cards (default), or --status ...")
     ls.add_argument("--status", nargs="+", choices=STATUSES)
     ls.add_argument("--scope", choices=SCOPES)
@@ -532,7 +746,34 @@ def run(opts, board: Optional[Board] = None) -> int:
         c = opts.board_cmd
         if c == "migrate":
             applied = board.migrate()
-            print("applied: " + (", ".join(applied) or "nothing (up to date)"))
+            if opts.json:
+                print(json.dumps({"applied": applied}))
+            else:
+                print("applied: " + (", ".join(applied) or "nothing (up to date)"))
+            return 0
+        if c == "doctor":
+            report = board.doctor()
+            if opts.json:
+                print(json.dumps(report, indent=2))
+            else:
+                owner = report["owner"] or "(no board schema yet)"
+                print(f"role      {report['role']}{' (owner)' if report['is_owner'] else ''} on {report['database']}"
+                      f"  os user {report['os_user']}")
+                print(f"agent     {report['agent'] or '(OMNI_AGENT not set)'}")
+                print(f"owner     {owner}")
+                print(f"members   {', '.join(report['members']) or '(none)'}")
+                print(f"schema    applied {', '.join(report['applied']) or '(none)'}"
+                      + (f"; pending {', '.join(report['pending'])}" if report["pending"] else ""))
+                print("ok" if report["ok"] else "\n".join(f"problem   {p}" for p in report["problems"]))
+            return 0 if report["ok"] else 1
+        if c in ("grant", "revoke"):
+            result = board.grant(opts.role) if c == "grant" else board.revoke(opts.role)
+            if opts.json:
+                print(json.dumps(result, indent=2))
+            elif c == "grant":
+                print(f"granted {opts.role}: " + "; ".join(f"{t} {', '.join(p)}" for t, p in result["granted"].items()))
+            else:
+                print(f"revoked {opts.role}" if result["revoked"] else f"{opts.role} had no board access")
             return 0
         if c == "list":
             statuses = opts.status or (STATUSES if opts.all else OPEN)

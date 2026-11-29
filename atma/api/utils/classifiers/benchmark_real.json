@@ -2,12 +2,12 @@
   "version": 2,
   "name": "atma-real-phrasing",
   "review_status": "draft: expanded for Soul Tree v2 Wave 1 (STEM & Core Academics + Strength pull/core) with stratified dev_cal/holdout splits; pending human review before treating as gold",
-  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree v2 Wave 1 hierarchy. Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples (except real-* owner tasks) so exact-match fast paths do not inflate scores.",
+  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree v2 Wave 1 hierarchy. Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples so exact-match fast paths do not inflate scores.",
   "cases": [
     {
-      "id": "real-hiragana",
-      "title": "Learn the hiragana alphabet",
-      "description": "",
+      "id": "lang-kana-rows",
+      "title": "copy the a-row and ka-row kana chart by hand",
+      "description": "practice stroke order for the first two hiragana rows",
       "expected_category": "mental",
       "expected_path": [
         "Languages",
@@ -18,9 +18,9 @@
       "split": "dev_cal"
     },
     {
-      "id": "real-curry",
-      "title": "cook massaman curry",
-      "description": "be able to create a massaman curry using a recipe from the internet",
+      "id": "cook-weeknight-stew",
+      "title": "simmer a weeknight peanut stew",
+      "description": "follow a written recipe for a coconut peanut stew and serve it with rice",
       "expected_category": "physical",
       "expected_path": [
         "Nutrition",
@@ -30,9 +30,9 @@
       "split": "holdout"
     },
     {
-      "id": "real-blog",
-      "title": "write blog on uncertainty",
-      "description": "write my blog on how uncertainty stems from our innate belief systems",
+      "id": "write-short-essay",
+      "title": "draft a short essay on measurement error",
+      "description": "write a 600-word essay on how measurement error shows up in a lab notebook",
       "expected_category": "mental",
       "expected_path": [
         "Writing",
