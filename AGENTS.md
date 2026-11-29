@@ -107,7 +107,13 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 | `omni-architecture` | You need to know how a part works, or where something belongs. |
 | `omni-migrations` | You're changing a database schema. |
 | `omni-release` | Opening/merging base PRs on GitHub as `omnidev`, or pulling read-only `main` updates into a personal instance (`omni`). |
-| `atma-soul-tree` | You're adding, moving, renaming, or validating nodes in Atma's Soul Tree YAML. |
+| `atma-soul-tree` | You need the Soul Tree schema v2, Soul Tree Pack, or general `atma soul-tree` CLI reference. |
+| `soul-tree-probe` | You're probing how live capture + Odin classifiers tag a task, diagnosing mis-tags, or triaging onto the Soul Tree board. |
+| `soul-tree-curate` | You're adding, splitting, merging, moving, or refining nodes, rubrics, examples, and stratified benchmarks in Atma's Soul Tree. |
+| `soul-tree-audit` | You're running independent strict validation, dense semantic audit, drift tiering, `expand-check`, and hygiene checks. |
+| `soul-tree-retrain` | You're executing Tier 0/1/2 classifier refreshes, calibration, full retraining, or trained baseline snapshots after Soul Tree drift. |
+
+For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul_tree/AGENTS.md` (and `.agents/agents/soul-tree/manifest.yaml`) before editing.
 
 ## This machine
 

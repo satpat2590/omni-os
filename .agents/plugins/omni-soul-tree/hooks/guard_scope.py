@@ -22,6 +22,7 @@ DEFAULT_ALLOWED_GLOBS: tuple[str, ...] = (
     "atma/api/utils/classifiers/benchmark*.json",
     "atma/api/tests/test_soul_tree_*.py",
     ".agents/skills/atma-soul-tree/**",
+    ".agents/skills/soul-tree-*/**",
     ".agents/agents/soul-tree/**",
     ".agents/plugins/omni-soul-tree/**",
 )
@@ -29,6 +30,7 @@ DEFAULT_ALLOWED_GLOBS: tuple[str, ...] = (
 DEFAULT_DENIED_GLOBS: tuple[str, ...] = (
     "AGENTS.md",
     "CLAUDE.md",
+    "atma/soul_tree/AGENTS.md",
     "docs/**",
     "scripts/**",
     "core/**",
@@ -325,12 +327,21 @@ def find_repo_root(payload: Mapping[str, Any]) -> Optional[Path]:
     return candidates[0].resolve() if candidates else None
 
 
+_IMMUTABLE_GOVERNANCE_GLOBS: tuple[str, ...] = (
+    "AGENTS.md",
+    "CLAUDE.md",
+    "atma/soul_tree/AGENTS.md",
+)
+
+
 def load_scope_rules(repo_root: Optional[Path]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    allowed, denied = DEFAULT_ALLOWED_GLOBS, DEFAULT_DENIED_GLOBS
     if repo_root is not None:
         manifest = repo_root / ".agents" / "agents" / "soul-tree" / "manifest.yaml"
         if manifest.is_file():
-            return _parse_manifest_globs(manifest)
-    return DEFAULT_ALLOWED_GLOBS, DEFAULT_DENIED_GLOBS
+            allowed, denied = _parse_manifest_globs(manifest)
+    merged_denied = tuple(dict.fromkeys((*denied, *_IMMUTABLE_GOVERNANCE_GLOBS)))
+    return allowed, merged_denied
 
 
 def is_rel_path_allowed(
