@@ -8,6 +8,7 @@ card worktree, and building or executing a secret-free harness launch.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import getpass
 import json
 import os
@@ -55,6 +56,17 @@ _SENSITIVE_ENV_KEYS = frozenset({
     "ATMA_DATABASE_URL",
     "DATABASE_URL",
     "OMNI_ENV_DIR",
+})
+# Globs applied to the uppercased name. Plus the explicit set above.
+_SENSITIVE_ENV_GLOBS = ("*_TOKEN", "*_KEY", "*_SECRET", "*PASSWORD*", "PG*")
+# Wins over the globs, the explicit set, and keys named in ~/.config/omni/*.env.
+# Libpq settings that are not secrets, and the scope-guard home list (not a secret).
+_CHILD_ENV_ALLOW = frozenset({
+    "PGHOST",
+    "PGPORT",
+    "PGUSER",
+    "PGDATABASE",
+    "OMNI_PROTECTED_HOMES",
 })
 
 
@@ -458,7 +470,7 @@ def build_prompt(
         f"- Repository Root: {repo_root}",
         f"- Isolated Worktree: {worktree}",
         f"- Target Branch: {branch}",
-        "- Work ONLY inside the isolated worktree above. Never edit a live `~/omni` instance tree or run `launchctl` as `omnidev`.",
+        "- Work ONLY inside the isolated worktree above. Never edit `$OMNI_ROOT` in place or run `launchctl` from the dev account.",
         "- Read `AGENTS.md` and `.agents/skills/omni-change/SKILL.md` before making changes.",
         "- Keep changes strictly within this card's scope.",
         "",
@@ -493,6 +505,7 @@ def build_launch(
     env: Optional[dict] = None,
     home: Optional[Path] = None,
     profile: Optional[str] = None,
+    approve: bool = False,
 ) -> DispatchPlan:
     """Build a secret-free launch plan (argv, OMNI_AGENT/OMNI_SCOPE env, cwd, availability) for a harness."""
     if harness not in HARNESSES:
@@ -555,7 +568,10 @@ def build_launch(
             argv += ["-m", model]
         argv.append(prompt)
     elif harness == "pi":
-        argv = [cmd, "-p", "--approve"]
+        # Auto-approve is opt-in, same as running the harness (`--execute --approve`).
+        argv = [cmd, "-p"]
+        if approve:
+            argv.append("--approve")
         if model:
             argv += ["--model", model]
         argv.append(prompt)
@@ -609,9 +625,16 @@ def _env_file_secret_keys(env_map: dict, home: Optional[Path] = None) -> set[str
     return keys
 
 
+def _matches_sensitive_env_glob(key: str) -> bool:
+    upper = key.upper()
+    return any(fnmatch.fnmatchcase(upper, pattern) for pattern in _SENSITIVE_ENV_GLOBS)
+
+
 def _sanitized_child_env(plan_env: dict[str, str], *, home: Optional[Path] = None) -> dict[str, str]:
     """Build a child process env free of Omni machine secrets, overlaying OMNI_AGENT only."""
     blocked = set(_SENSITIVE_ENV_KEYS) | _env_file_secret_keys(os.environ, home=home)
+    blocked.update(key for key in os.environ if _matches_sensitive_env_glob(key))
+    blocked -= _CHILD_ENV_ALLOW
     child = {k: v for k, v in os.environ.items() if k not in blocked}
     child.update(plan_env)
     return child
@@ -666,6 +689,7 @@ def dispatch_card(
     execute: bool = False,
     home: Optional[Path] = None,
     profile: Optional[str] = None,
+    approve: bool = False,
 ) -> DispatchPlan:
     """Verify card + dependencies, prepare/plan isolated worktree, and build/execute harness dispatch."""
     resolved_profile = _normalize_profile(profile)
@@ -737,6 +761,7 @@ def dispatch_card(
         repo_root=repo,
         home=home,
         profile=resolved_profile,
+        approve=approve,
     )
 
     executed = False
@@ -832,6 +857,11 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
                 action="store_true",
                 help="create/reuse worktree and invoke harness (defaults to safe dry-run)",
             )
+            sp.add_argument(
+                "--approve",
+                action="store_true",
+                help="opt in to harness auto-approve (pi adds --approve only when this is set)",
+            )
 
 
 def _print_plan(plan: DispatchPlan, as_json: bool) -> None:
@@ -892,6 +922,7 @@ def run(opts) -> int:
             repo = opts.repo_root or _default_repo_root()
             wt_dir = opts.worktrees_dir or _default_worktrees_dir(repo)
             do_execute = bool(getattr(opts, "execute", False)) if cmd == "run" else False
+            do_approve = bool(getattr(opts, "approve", False)) if cmd == "run" else False
             plan = dispatch_card(
                 opts.card,
                 harness=opts.harness,
@@ -903,6 +934,7 @@ def run(opts) -> int:
                 dry_run=not do_execute,
                 execute=do_execute,
                 profile=getattr(opts, "profile", "default"),
+                approve=do_approve,
             )
             _print_plan(plan, opts.json)
             if plan.executed and plan.exit_code is not None:
