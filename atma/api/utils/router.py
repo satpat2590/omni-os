@@ -210,10 +210,11 @@ def route(title: str, description: str | None = "", hint: str | None = None) -> 
     )
 
 
-def resolve_tree_tag(cur, category: str, path: list[str]) -> int:
+def resolve_tree_tag(cur, category: str, path: list[str], *, create: bool = True) -> int | None:
     """The tag id for a Soul Tree path, creating governed (not auto) tags for missing levels.
 
     Matches each level by normalized name under its parent, the same key ``atma tree sync`` uses.
+    With ``create=False`` it only reads, and returns None when a level is missing.
     """
     from .governance import normalized
 
@@ -225,6 +226,8 @@ def resolve_tree_tag(cur, category: str, path: list[str]) -> int:
         )
         match = next((row["id"] for row in cur.fetchall() if normalized(row["name"]) == normalized(name)), None)
         if match is None:
+            if not create:
+                return None
             cur.execute(
                 "INSERT INTO tags(name,category,parent_tag_id,auto_created) VALUES (%s,%s,%s,false) RETURNING id",
                 (name, category, parent),
@@ -232,6 +235,26 @@ def resolve_tree_tag(cur, category: str, path: list[str]) -> int:
             match = cur.fetchone()["id"]
         parent = match
     return parent
+
+
+def find_tree_tag(cur, category: str, path: list[str]) -> int | None:
+    """The existing tag id for a Soul Tree path, or None. Never writes."""
+    return resolve_tree_tag(cur, category, path, create=False)
+
+
+def tree_has_path(category: str, path: list[str]) -> bool:
+    """Whether the configured Soul Tree (ATMA_SOUL_TREE_PATH) has this exact path.
+
+    Loads only the tree, not the classifier, so a request can afford it.
+    """
+    from .classifiers import SoulTreeView
+
+    if not isinstance(category, str) or not isinstance(path, list) or not path:
+        return False
+    if not all(isinstance(name, str) and name.strip() for name in path):
+        return False
+    tree = SoulTreeView.load_default(os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or None)
+    return tree.find_by_path(category, path) is not None
 
 
 def tag_path(cur, tag_id: int) -> tuple[str | None, list[str]]:

@@ -42,6 +42,26 @@ def tree(tasks, tags, links):
     return list(roots.values())
 
 
+def suggested_tag(choice, governance, router, db):
+    """The tag for a suggestion the owner picked: an existing tag, or a Soul Tree path made one."""
+    category, path = (choice or {}).get("category"), (choice or {}).get("path")
+    if not router.tree_has_path(category, path):
+        raise ValueError("That suggestion is no longer in the Soul Tree. Choose another tag.")
+    with db.cursor() as cur:
+        cur.execute(governance.LOCK)
+        return router.resolve_tree_tag(cur, category, list(path))
+
+
+def preview(payload):
+    """Read-only: what automatic tagging would do for a draft task. Takes no desktop lock."""
+    os.environ.update(runtime_env())
+    sys.path.insert(0, str(ROOT/"atma/api"))
+    from utils import governance
+    title = str(payload.get("title") or "").strip()
+    description = str(payload.get("description") or "").strip() or None
+    return governance.preview(title[:500], description and description[:2000])
+
+
 def operation(action, data):
     os.environ.update(runtime_env())
     _, bindir = preflight()
@@ -116,7 +136,7 @@ def operation(action, data):
                 "jobs":[dict(name=k,domain=v["domain"],enabled=v.get("enabled",True)) for k,v in registry["jobs"].items()]}
     if action == "classify":
         platform["classifier"]["report"]["state"] = "running"
-    if not running or action not in ("openAtma","startAtma","tasks","add","edit","complete","archive"):
+    if not running or action not in ("openAtma","startAtma","tasks","add","edit","complete","archive","accept"):
         if running and platform["jobs"]:
             import psycopg2
             conn = psycopg2.connect("dbname=omni")
@@ -130,7 +150,7 @@ def operation(action, data):
                 conn.close()
         return platform
     sys.path.insert(0,str(ROOT/"atma/api"))
-    from utils import governance
+    from utils import governance, router
     from utils.data import TaskCreate, CompletionData
     from utils.routines import Routine, progress
     from utils.daily import tag_paths
@@ -139,15 +159,20 @@ def operation(action, data):
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
     uid = owner_id()
+    if action in ("add","edit") and data.get("tag_path"):
+        data = dict(data, tag_id=suggested_tag(data["tag_path"], governance, router, db))
     if action == "add":
         governance.create(TaskCreate(title=data["title"].strip(), description=data.get("description") or None,
                                    tag_id=data.get("tag_id"), routine=data.get("routine")), uid, uid)
-    elif action in ("edit","complete","archive"):
+    elif action in ("edit","complete","archive","accept"):
         tid = int(data["id"])
         if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
             raise ValueError("This task is no longer active.")
         if action == "complete":
             complete_task_record(tid,CompletionData(notes=data.get("notes", "")))
+        elif action == "accept":
+            if not governance.accept_suggestion(tid, uid, int(data.get("index", 0))):
+                raise ValueError("This task is no longer active.")
         elif action == "edit":
             changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
             if changes.get("routine"):
@@ -161,7 +186,8 @@ def operation(action, data):
         snapshot_revision = revision(cur)
     tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,t.created_at,t.routine,
         t.is_recurring,t.recurrence_pattern,
-        t.classification->>'method' as classification_method,coalesce(sum(c.points),0)::int points
+        t.classification->>'method' as classification_method,t.classification as classification,
+        coalesce(sum(c.points),0)::int points
         from tasks t left join task_completions c on c.task_id=t.id
         where t.assigned_to=%s or t.assigned_to is null group by t.id order by t.id desc""",(uid,))
     tags = db.query("select id,parent_tag_id,name,category from tags order by name,id")
@@ -183,6 +209,10 @@ def operation(action, data):
     now = datetime.now(timezone.utc)
     for task in tasks:
         task["labels"] = sorted(labels[task["id"]])
+        decision = task.pop("classification", None)
+        task["suggestions"] = [] if task["labels"] else [
+            dict(label=governance.path_label(item["category"], item["path"]), confidence=item.get("confidence"))
+            for item in governance.suggested_paths(decision)]
         if task["routine"]:
             task["progress"] = progress(task["routine"],datetime.fromisoformat(task["created_at"]),now,stamps[task["id"]])
     return dict(platform,revision=snapshot_revision,tasks=tasks,tree=tree(tasks,tags,links),history=history,
@@ -200,6 +230,9 @@ if __name__ == "__main__":
             sys.path.insert(0, str(ROOT/"atma/api"))
             from utils.change_feed import wait
             result = {"revision": wait(int(payload["revision"]), 25)}
+        elif action == "preview":
+            with contextlib.redirect_stdout(sys.stderr):
+                result = preview(payload)
         else:
             with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
                 fcntl.flock(lock,fcntl.LOCK_EX)

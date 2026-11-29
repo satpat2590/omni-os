@@ -27,6 +27,8 @@ Optional **Current situation** and **What do you want to work toward?** settings
 
 Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means the classifier abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
 
+As you type a new task, Atma suggests Soul Tree tags with their confidence. A suggestion below the automatic-tagging threshold is shown, not applied: pick it to confirm it, choose any tag with **Choose…**, or leave **Automatic** for the daily pass. A pending task in the list shows its suggestion with **Accept**. Confirmed suggestions are recorded as classification feedback.
+
 ## CLI-first Atma & Soul Tree
 
 Atma's backend is runnable directly from the CLI (for both humans and agents) alongside the native Mac apps. Install the `atma` command onto your `PATH` from any checkout:

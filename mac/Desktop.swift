@@ -6,7 +6,18 @@ struct Item: Codable, Identifiable {
     let description: String?, classification_method: String?
     let routine: Routine?, progress: PeriodProgress?, labels: [String]
     let is_recurring: Bool?, recurrence_pattern: String?
+    let suggestions: [SuggestionLabel]?
 }
+struct SuggestionLabel: Codable { let label: String, confidence: Double? }
+struct Suggestion: Decodable, Hashable {
+    let category: String, path: [String], label: String, confidence: Double, tag_id: Int?
+    var short: String { path.suffix(2).joined(separator: " → ") }
+}
+struct Preview: Decodable {
+    let method: String, auto: Bool, gate: Double, suggestions: [Suggestion]
+    let abstain_reason: String?
+}
+func percent(_ value: Double?) -> String { "\(Int(((value ?? 0) * 100).rounded()))%" }
 struct Routine: Codable {
     let kind: String, count: Int, timezone: String
     var label: String { kind == "weekly" ? "\(count) days/week" : (count == 1 ? "Daily" : "Every \(count) days") }
@@ -89,6 +100,11 @@ struct Snapshot: Decodable {
         }
     }
 
+    /// Read-only: what automatic tagging would do for a draft. Never touches `busy` or `data`.
+    func preview(title: String, description: String) async -> Preview? {
+        try? await rpc("preview", ["title": title, "description": description], as: Preview.self)
+    }
+
     func request(_ action: String, _ values: [String: Any] = [:], then: (() -> Void)? = nil) {
         guard !busy else { return }
         busy = true
@@ -119,15 +135,91 @@ struct TreeRow: View {
     }
 }
 
+/// Wraps its children onto as many rows as the width needs.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            x += size.width + spacing
+            row = max(row, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + row)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
+    }
+}
+
+struct Chip: View {
+    let text: String
+    var detail: String? = nil
+    var systemImage: String? = nil
+    let selected: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let systemImage { Image(systemName: systemImage) }
+                Text(text).lineLimit(1)
+                if let detail { Text(detail).foregroundStyle(.secondary).monospacedDigit() }
+            }
+            .font(.callout).padding(.horizontal, 10).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Color.accentColor.opacity(0.16) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.35)))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+struct TagPicker: View {
+    let options: [TagOption]
+    let pick: (TagOption) -> Void
+    @State private var query = ""
+    var matches: [TagOption] {
+        let words = query.lowercased().split(separator: " ")
+        return words.isEmpty ? options : options.filter { option in words.allSatisfy { option.label.lowercased().contains($0) } }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Search the Soul Tree", text: $query).textFieldStyle(.roundedBorder)
+            if matches.isEmpty {
+                Text("No tag matches \u{201C}\(query)\u{201D}.").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                List(matches) { option in
+                    Button(option.label) { pick(option) }.buttonStyle(.plain)
+                }.listStyle(.plain)
+            }
+        }.padding(12).frame(width: 400, height: 320)
+    }
+}
+
+enum TagChoice: Hashable { case keep, automatic, suggested(Suggestion), tag(Int) }
+
 struct TaskEditor: View {
     @ObservedObject var store: Store
     var task: Item?
     @Environment(\.dismiss) var dismiss
     @State private var title: String
     @State private var context: String
+    @State private var showContext: Bool
     @State private var kind: String
     @State private var count: Int
-    @State private var tag: Int
+    @State private var choice: TagChoice
+    @State private var preview: Preview?
+    @State private var previewing = false
+    @State private var picking = false
     let zone: String
 
     init(store: Store, task: Item?) {
@@ -135,54 +227,145 @@ struct TaskEditor: View {
         self.task = task
         _title = State(initialValue:task?.title ?? "")
         _context = State(initialValue:task?.description ?? "")
+        _showContext = State(initialValue:!(task?.description ?? "").isEmpty)
         let kind = task?.routine?.kind ?? (task?.is_recurring == true ? "legacy" : "once")
         _kind = State(initialValue:kind == "interval" && task?.routine?.count == 1 ? "daily" : kind)
         _count = State(initialValue:task?.routine?.count ?? 1)
-        _tag = State(initialValue:task == nil ? 0 : -1)
+        _choice = State(initialValue:task == nil ? .automatic : .keep)
         zone = task?.routine?.timezone ?? TimeZone.current.identifier
     }
 
+    var trimmed: String { title.trimmingCharacters(in:.whitespacesAndNewlines) }
+    /// Chips to confirm. A catalog match tags itself on save, so it is reported, not offered.
+    var suggestions: [Suggestion] {
+        guard let preview, !["empty", "catalog"].contains(preview.method) else { return [] }
+        return preview.suggestions
+    }
+
+    var status: (String, String, Color) {
+        switch choice {
+        case .keep:
+            return ("tag", task?.labels.isEmpty == false ? "Keeps \(task!.labels.joined(separator: ", "))." : "Keeps the current classification.", .secondary)
+        case .suggested(let pick):
+            return ("checkmark.circle", "You're confirming \(pick.label). Atma learns from this.", .green)
+        case .tag(let id):
+            let label = store.data.tag_options?.first { $0.id == id }?.label ?? "your tag"
+            return ("hand.point.up.left", "Tagged with \(label).", .secondary)
+        case .automatic:
+            if trimmed.isEmpty { return ("sparkles", "Suggestions appear as you type.", .secondary) }
+            guard let preview else { return ("sparkles", "Looking for a match…", .secondary) }
+            if preview.auto, let first = preview.suggestions.first {
+                return ("checkmark.circle", "Will be tagged \(first.label).", .green)
+            }
+            if let first = suggestions.first {
+                return ("questionmark.circle", "Best match is \(percent(first.confidence)), and automatic tagging needs \(percent(preview.gate)). Pick a suggestion to confirm it, or leave it for the daily pass.", .orange)
+            }
+            if preview.abstain_reason == "question" {
+                return ("questionmark.circle", "Questions wait for you. Phrase it as an action, or choose a tag.", .orange)
+            }
+            return ("questionmark.circle", "No match yet. Add an intended outcome, or choose a tag.", .orange)
+        }
+    }
+
+    func save() {
+        guard !trimmed.isEmpty, !store.busy else { return }
+        var values: [String:Any] = ["title":trimmed,"description":context]
+        if let task { values["id"] = task.id }
+        switch choice {
+        case .keep: break
+        case .automatic: values["tag_id"] = NSNull()
+        case .tag(let id): values["tag_id"] = id
+        case .suggested(let pick):
+            if let id = pick.tag_id { values["tag_id"] = id } else { values["tag_path"] = ["category": pick.category, "path": pick.path] as [String: Any] }
+        }
+        if ["daily","weekly","interval"].contains(kind) {
+            values["routine"] = ["kind":kind == "daily" ? "interval" : kind,"count":kind == "daily" ? 1 : count,"timezone":zone] as [String:Any]
+        } else if kind == "once" && task?.is_recurring == true { values["routine"] = NSNull() }
+        store.request(task == nil ? "add" : "edit",values) { dismiss() }
+    }
+
     var body: some View {
-        Form {
-            Text(task == nil ? "New task" : "Edit task").font(.headline)
-            TextField("Activity", text:$title)
-            TextField("Intended outcome (optional)",text:$context,axis:.vertical)
-            Picker("Tag",selection:$tag) {
-                if task != nil { Text("Keep current tags").tag(-1) }
-                Text("Classify automatically").tag(0)
-                ForEach(store.data.tag_options ?? []) { Text($0.label).tag($0.id) }
-            }
-            Picker("Schedule",selection:$kind) {
-                Text("One time").tag("once")
-                Text("Daily").tag("daily")
-                Text("Every N days").tag("interval")
-                Text("Days per week").tag("weekly")
-                if task?.is_recurring == true && task?.routine == nil {
-                    Text(task?.recurrence_pattern ?? "Existing schedule").tag("legacy")
+        VStack(alignment: .leading, spacing: 16) {
+            Text(task == nil ? "New task" : "Edit task").font(.title2.weight(.semibold))
+
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Activity", text: $title, prompt: Text("Practice katakana for 20 minutes"))
+                    .textFieldStyle(.roundedBorder).font(.title3).onSubmit(save)
+                if showContext {
+                    TextField("Intended outcome", text: $context, prompt: Text("Read hiragana signs without help"), axis: .vertical)
+                        .textFieldStyle(.roundedBorder).lineLimit(2...4)
+                } else {
+                    Button { showContext = true } label: { Label("Add intended outcome (helps tagging)", systemImage: "plus.circle") }
+                        .buttonStyle(.link).font(.callout)
                 }
-            }.onChange(of:kind) { if $0 == "weekly" { count = min(7,count) } }
-            if kind == "weekly" {
-                Stepper("\(count) distinct days per week",value:$count,in:1...7)
-            } else if kind == "interval" {
-                Stepper(count == 1 ? "Every day" : "Once every \(count) days",value:$count,in:1...365)
             }
-            if ["daily","weekly","interval"].contains(kind) {
-                Text("10 points per check-in · \(zone)").font(.caption)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("Soul Tree tag").font(.headline)
+                    if previewing { ProgressView().controlSize(.small) }
+                }
+                FlowLayout {
+                    if task != nil { Chip(text: "Keep current", selected: choice == .keep) { choice = .keep } }
+                    Chip(text: "Automatic", systemImage: "sparkles", selected: choice == .automatic) { choice = .automatic }
+                    ForEach(suggestions, id: \.self) { item in
+                        Chip(text: item.short, detail: percent(item.confidence), selected: choice == .suggested(item)) { choice = .suggested(item) }
+                            .help(item.label)
+                    }
+                    Chip(text: { if case .tag(let id) = choice { return store.data.tag_options?.first { $0.id == id }?.label ?? "Chosen tag" }; return "Choose…" }(),
+                         systemImage: "magnifyingglass", selected: { if case .tag = choice { return true }; return false }()) { picking = true }
+                        .popover(isPresented: $picking, arrowEdge: .bottom) {
+                            TagPicker(options: store.data.tag_options ?? []) { option in choice = .tag(option.id); picking = false }
+                        }
+                }
+                let (icon, message, tint) = status
+                Label(message, systemImage: icon).font(.caption).foregroundStyle(tint).fixedSize(horizontal: false, vertical: true)
             }
-            if !store.error.isEmpty { Text(store.error).foregroundStyle(.red) }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Schedule").font(.headline)
+                Picker("Schedule",selection:$kind) {
+                    Text("Once").tag("once")
+                    Text("Daily").tag("daily")
+                    Text("Every N days").tag("interval")
+                    Text("Days per week").tag("weekly")
+                    if task?.is_recurring == true && task?.routine == nil {
+                        Text(task?.recurrence_pattern ?? "Existing schedule").tag("legacy")
+                    }
+                }.pickerStyle(.segmented).labelsHidden()
+                .onChange(of:kind) { if $0 == "weekly" { count = min(7,count) } }
+                if kind == "weekly" {
+                    Stepper("\(count) distinct days per week",value:$count,in:1...7)
+                } else if kind == "interval" {
+                    Stepper(count == 1 ? "Every day" : "Once every \(count) days",value:$count,in:1...365)
+                }
+                if ["daily","weekly","interval"].contains(kind) {
+                    Text("10 points per check-in · \(zone)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            if !store.error.isEmpty { Text(store.error).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                Button("Cancel") { dismiss() }
-                Button("Save") {
-                    var values: [String:Any] = ["title":title.trimmingCharacters(in:.whitespacesAndNewlines),"description":context]
-                    if let task { values["id"] = task.id }
-                    if tag >= 0 { values["tag_id"] = tag == 0 ? NSNull() as Any : tag as Any }
-                    if ["daily","weekly","interval"].contains(kind) {
-                        values["routine"] = ["kind":kind == "daily" ? "interval" : kind,"count":kind == "daily" ? 1 : count,"timezone":zone] as [String:Any]
-                    } else if kind == "once" && task?.is_recurring == true { values["routine"] = NSNull() }
-                    store.request(task == nil ? "add" : "edit",values) { dismiss() }
-                }.keyboardShortcut(.defaultAction).disabled(store.busy || title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                Text("Return saves · Esc cancels").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(task == nil ? "Add task" : "Save", action: save)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .disabled(store.busy || trimmed.isEmpty)
             }
-        }.padding(22).frame(width:470)
+        }
+        .padding(24).frame(width: 540)
+        .task(id: "\(trimmed)\u{1}\(context)") {
+            guard !trimmed.isEmpty else { preview = nil; return }
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            if Task.isCancelled { return }
+            previewing = true
+            let next = await store.preview(title: trimmed, description: context)
+            previewing = false
+            if Task.isCancelled { return }
+            preview = next
+            if case .suggested(let pick) = choice, !(next?.suggestions.contains(pick) ?? false) { choice = .automatic }
+        }
     }
 }
 
@@ -223,13 +406,31 @@ struct AtmaView: View {
                     if !archived.isEmpty { Section("Closed tasks") { ForEach(archived) { Text($0.title) } } }
                 }
             } else {
-                Button("New task") { edited=nil; editing=true }
+                Button { edited=nil; editing=true } label: { Label("New task", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent).keyboardShortcut("n")
                 List((store.data.tasks ?? []).filter { $0.is_active }) { task in
                     HStack {
                         VStack(alignment:.leading) {
                             Text(task.title)
-                            Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
-                                .font(.caption).foregroundStyle(.secondary)
+                            if task.labels.isEmpty, let options = task.suggestions, let first = options.first {
+                                HStack(spacing: 6) {
+                                    Label("Suggested: \(first.label) · \(percent(first.confidence))", systemImage: "sparkles")
+                                        .font(.caption).foregroundStyle(.orange)
+                                    Menu {
+                                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                                            Button("\(option.label) · \(percent(option.confidence))") {
+                                                store.request("accept", ["id": task.id, "index": index])
+                                            }
+                                        }
+                                    } label: { Text("Accept") } primaryAction: {
+                                        store.request("accept", ["id": task.id, "index": 0])
+                                    }.menuStyle(.borderlessButton).fixedSize().font(.caption)
+                                    .help(options.count > 1 ? "Accept the first suggestion, or open the menu for the others" : "Tag this task with the suggestion")
+                                }
+                            } else {
+                                Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                             if let p=task.progress, let r=task.routine {
                                 Text("\(r.label) · \(p.done)/\(p.target) this period · \(task.points) pts").font(.caption)
                             }
