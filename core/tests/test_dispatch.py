@@ -352,6 +352,55 @@ def test_dispatch_cli_subcommands(db_url, tmp_path, monkeypatch):
     assert ran["mode"] == "handoff"
 
 
+def test_child_env_strips_secret_globs_and_keeps_allowlist(tmp_path, monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "gh")
+    monkeypatch.setenv("GITHUB_TOKEN", "ght")
+    monkeypatch.setenv("PGPASSWORD", "pw")
+    monkeypatch.setenv("ATMA_BEARER_TOKEN", "bearer")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tg")
+    monkeypatch.setenv("OPENAI_API_KEY", "key")
+    monkeypatch.setenv("ATMA_SECRET", "sec")
+    monkeypatch.setenv("DB_PASSWORD", "pw2")
+    monkeypatch.setenv("PGHOST", "localhost")
+    monkeypatch.setenv("PGPORT", "5432")
+    monkeypatch.setenv("PGUSER", "postgres")
+    monkeypatch.setenv("PGDATABASE", "postgres")
+    monkeypatch.setenv("OMNI_PROTECTED_HOMES", "/home/instance:~instance")
+    monkeypatch.setenv("SAFE_MODE", "1")
+    monkeypatch.setenv("OMNI_BOARD_URL", "postgresql://board")
+    monkeypatch.delenv("OMNI_ENV_DIR", raising=False)
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    (env_dir / "machine.env").write_text(
+        "PGHOST=from-file\nLEAKED_FROM_FILE=1\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OMNI_ENV_DIR", str(env_dir))
+
+    child = dispatch._sanitized_child_env({"OMNI_AGENT": "pi"}, home=tmp_path)
+    for key in (
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "PGPASSWORD",
+        "ATMA_BEARER_TOKEN",
+        "TELEGRAM_BOT_TOKEN",
+        "OPENAI_API_KEY",
+        "ATMA_SECRET",
+        "DB_PASSWORD",
+        "OMNI_BOARD_URL",
+        "LEAKED_FROM_FILE",
+        "OMNI_ENV_DIR",
+    ):
+        assert key not in child, key
+    assert child["PGHOST"] == "localhost"
+    assert child["PGPORT"] == "5432"
+    assert child["PGUSER"] == "postgres"
+    assert child["PGDATABASE"] == "postgres"
+    assert child["OMNI_PROTECTED_HOMES"] == "/home/instance:~instance"
+    assert child["SAFE_MODE"] == "1"
+    assert child["OMNI_AGENT"] == "pi"
+
+
 # ------------------------------------------------------------------ prompt & command builder tests
 
 def test_build_prompt_produces_structured_non_vague_brief(tmp_path):
@@ -440,8 +489,12 @@ def test_build_launch_all_six_harnesses_and_local_binary_resolution(tmp_path):
         "pi", prompt, worktree=wt, model="m-pi", repo_root=repo, env=env, home=tmp_path
     )
     assert p_pi.available is True
-    assert p_pi.argv == [str(pi_bin), "-p", "--approve", "--model", "m-pi", prompt]
+    assert p_pi.argv == [str(pi_bin), "-p", "--model", "m-pi", prompt]
     assert p_pi.env == {"OMNI_AGENT": "pi"}
+    p_pi_approved = dispatch.build_launch(
+        "pi", prompt, worktree=wt, model="m-pi", repo_root=repo, env=env, home=tmp_path, approve=True
+    )
+    assert p_pi_approved.argv == [str(pi_bin), "-p", "--approve", "--model", "m-pi", prompt]
 
     p_dsh = dispatch.build_launch(
         "dsh", prompt, worktree=wt, model="deepseek-chat", repo_root=repo, env=env, home=tmp_path

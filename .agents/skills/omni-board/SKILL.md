@@ -5,9 +5,9 @@ description: Use the shared Omni development board to find work, claim a card, r
 
 # The Omni development board
 
-One board is shared by every agent and every account on the machine. It's how Claude Code, Codex,
-OpenCode, Pi and the owner avoid building the same thing twice, or building something nobody asked
-for.
+One board is shared by every agent on the production forgery, and by the owner. It's how Claude
+Code, Codex, OpenCode, Pi and the owner avoid building the same thing twice, or building
+something nobody asked for.
 
 Run it through `core/bin/omni-board`, which loads the board's address (`OMNI_BOARD_URL`) the same
 way services load their secrets. Set `OMNI_AGENT` on every write. Add `--json` to any command when
@@ -16,6 +16,7 @@ you need to read the result.
 ```bash
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
+core/bin/omni-board doctor                       # your role and identity, schema state, what you can't do
 core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
 core/bin/omni-board list --domain soul-tree --label missing-node  # filter by domain and/or label(s)
 core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
@@ -37,6 +38,20 @@ scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
 scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan (auto-profiles soul-tree cards)
 ```
 
+## When a board command is refused
+
+Run `core/bin/omni-board doctor`. It says which role you connect as and which migrations or
+privileges are missing.
+
+- **"schema is behind"**: the board lacks migrations that your checkout has. Only the board's
+  owner can apply them (`omni board migrate` with `OMNI_BOARD_OWNER_URL`). Don't try to get around
+  this: comment on your card with what you couldn't record, and add a card for the owner if there
+  isn't one already.
+- **"insufficient database privilege"**: your role isn't a member yet, or it lost a grant. The
+  owner runs `omni board grant <your role>`.
+- Never borrow another account's board URL or the owner's. The role on every event is how the board
+  tells accounts apart.
+
 ## What the statuses mean
 
 | Status | Meaning | Who moves it there |
@@ -44,7 +59,7 @@ scripts/omni-dispatch plan 12 --json             # build structured card brief &
 | `backlog` | Known work, not ready to start. | Anyone adding a card. |
 | `ready` | Clear enough that an agent can pick it up. | Whoever refines the card. |
 | `in_progress` | Claimed. **Exactly one agent holds it.** | `claim` does this. |
-| `review` | A pull request is open on GitHub. | The holder (`omnidev` for base), after pushing to GitHub and opening the PR. |
+| `review` | A pull request is open on GitHub. | The holder, after pushing to GitHub from the production forgery and opening the PR. |
 | `blocked` | Waiting on a decision or another card. Say which in a comment. | The holder. |
 | `done` | Merged into public `main` on GitHub (or `instance/<name>` for instance cards), with CI green. | The holder or the owner, after the merge. |
 | `dropped` | Not going to happen. Say why. | The owner. |
@@ -64,11 +79,11 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
 - **New findings become cards.** A bug you noticed, a refactor you'd like, a review comment
   outside the change: `add` it with enough context that someone else can start, and don't do it in
   your current branch.
-- **Scope.** `base` is work for the public repo — branches, pushes, GitHub PRs, reviews, and merges
-  are done exclusively as `omnidev` directly against `github.com/satpat2590/omni-os` (never left
-  only in a local bare repo and never routed through `omni`). `instance` is work on one machine's
-  private `instance/<name>` branch (done as `omni` in a worktree; `omni` only pulls read-only base
-  updates from public `main`).
+- **Scope.** `base` is work for the public repo. Branches, pushes, GitHub PRs, reviews, and merges
+  are done on the production forgery against `github.com/satpat2590/omni-os` (never left only in
+  a local bare repo). `instance` is the production `instance/<name>` branch, also done in a
+  worktree on the forgery. No card is ever worked on the owner's personal test instance. Roles
+  are in `AGENTS.md`.
 
 - **Domain, labels, and metadata.** `domain` is orthogonal to `scope` (`base`/`instance`): use a
   lowercase slug (`^[a-z0-9][a-z0-9-]{0,39}$`, default `platform`, e.g. `soul-tree`, `odin`) so

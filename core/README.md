@@ -25,7 +25,7 @@ through `bin/omni-svc`, so it has `OMNI_DATABASE_URL` and the job's secrets.
 | `omni launchd diff\|apply [JOB...]` | Shows or writes the launchd plists the registry implies (`apply` uses `sudo`). |
 | `omni diagram [--write]` | Mermaid for the system and every plan. |
 | `omni migrate` | Creates or updates the ledger tables. |
-| `omni board ...` | The shared development board: `list`, `show`, `add`, `claim`, `move`, `release`, `comment`, `link`, `edit`, `migrate`. Writes need `OMNI_AGENT`; the database is `OMNI_BOARD_URL` (else the ledger's). `bin/omni-board` loads the settings. |
+| `omni board ...` | The shared development board: `list`, `show`, `add`, `claim`, `move`, `release`, `comment`, `link`, `edit`, `depend`, `graph`, `next`, `doctor`, and the owner's `migrate`, `grant`, `revoke`. Writes need `OMNI_AGENT`; the database is `OMNI_BOARD_URL` (else the ledger's), and the owner's commands use `OMNI_BOARD_OWNER_URL` when set. `bin/omni-board` loads the settings. |
 
 ## The registry
 
@@ -49,7 +49,8 @@ the runner never starts them. `plans` group jobs into stages for `omni plan` and
 - `bin/omni-job` is what launchd runs. If Omni itself cannot start, it runs a script job's own
   command directly, so a broken platform never stops a feed. Agent jobs have no such fallback.
 - `omni launchd apply` never rewrites a plist that runs as another user. On a machine with two
-  Omni installs (an instance and a testing ground), give each registry its own labels.
+  Omni installs (the production forgery and the owner's personal test instance), give each
+  registry its own labels.
 
 ## Tests
 

@@ -13,16 +13,22 @@ runner, the run ledger, and the development board. The full map is in
 
 ## Where you are decides what you may do
 
-Run `whoami` first.
+Run `whoami` first. A machine that runs Omni for real has two roles, each its own OS account.
+Account names and paths belong in `~/.config/omni/host.env` (see `host.env.example`).
 
-| Account | What it is | What you do here |
+| Role | What it is | What you do here |
 |---|---|---|
-| `omnidev` | The sole base development & GitHub PR account. Has no personal instance secrets, runs its own Postgres, and authenticates to GitHub (`gh auth login`) scoped strictly to the public base repo. | All **base** work: branches, tests, commits, pushes, GitHub PRs, reviews, and merges directly to `main` on GitHub. |
-| `omni` | The personal live instance: the owner's real Omni, with private domains and secrets. | **Read-only consumer of base `main`** (pulls merged updates from GitHub into `instance/<name>`). Instance-only work happens in a worktree, never in `~/omni` itself (services run from it). **NEVER** a coding, PR, review, or merge account for base. |
+| production forgery | The agent-managed production account. Agent sessions, card worktrees, and refinement happen here, and production services run here. | **All agent work**, in worktrees: tests, commits, pushes, GitHub PRs, reviews, and merges. A deploy, migration, or restart needs the owner's explicit OK each time. |
+| owner's personal test instance | The owner's own Omni. The owner uses it alone to test against their own goals. | **Stay off it.** Nothing agent-run may run, be scheduled, or read or write there. The owner updates it by hand. |
 | anything else | A fresh install or a contributor's machine. | Base work, through a fork or pull request. |
 
-Base is everything on `main` of `github.com/satpat2590/omni-os`. An instance is a branch such as
-`instance/<name>` that adds one machine's domains, registry and configuration.
+If `whoami` matches the personal test instance in `host.env`, stop and tell the owner.
+`$OMNI_ROOT` defaults to `$HOME/omni`. On the production forgery that checkout is on
+`instance/<name>`; never edit it in place. `$OMNI_DEV_ROOT` (default `$HOME/omni-main`) is the
+base checkout, with card worktrees beside it. GitHub auth (`gh auth login`) is scoped to the
+base repo. Services load secrets through `omni-svc`; agent sessions do not get them. Base is
+`main` of `github.com/satpat2590/omni-os`. An instance branch such as `instance/<name>` adds one
+machine's domains, registry, and configuration.
 
 ## The loop: card, branch, test, commit, pull request
 
@@ -46,16 +52,15 @@ commit can be traced to the card and the agent behind it.
    Agent: <the same value as OMNI_AGENT>
    ```
    CI rejects commits without them. Keep your tool's own trailer (Co-Authored-By) as well.
-7. **Push and open the pull request on GitHub.** As `omnidev` (authenticated via `gh auth login`
-   scoped strictly to the base repo), push the branch directly to the public GitHub remote
-   (`github`, or `origin` when cloned directly from GitHub) and open the pull request with
+7. **Push and open the pull request on GitHub.** On the production forgery (authenticated via `gh auth login`
+   scoped strictly to the base repo), push the branch to the public GitHub remote
+   (`github`, or `origin` when cloned from GitHub) and open the pull request with
    `gh pr create`. Then link the PR (`omni-board link <id> --pr <url>`) and move the card to
-   `review`. **Never** treat a local bare repo as a final merge destination while leaving the
-   public GitHub repo stale or empty, and **never** use the personal `omni` account to open,
-   review, or merge base PRs.
-8. **Done means merged on GitHub.** As `omnidev`, merge the pull request into `main` on GitHub once
-   CI is green and review passes, then move the card to `done`. The personal `omni` instance pulls
-   merged updates read-only from public `main`. Release a card you stop working on
+   `review`. **Never** treat a local bare repo as the merge destination while leaving the
+   public GitHub repo stale, and **never** work from the owner's personal test instance.
+8. **Done means merged on GitHub.** On the production forgery, merge into `main` once CI is green
+   and review passes, then move the card to `done`. Merged `main` reaches production only through
+   the `omni-release` deploy, with the owner's OK. Release a card you stop working on
    (`omni-board release <id> --note ...`); don't leave it claimed.
 
 `OMNI_AGENT` names you on the board and in trailers: `claude-code`, `codex`, `antigravity`,
@@ -80,9 +85,12 @@ These come from real incidents in this repository.
 - **Migrations are append-only.** Never edit a migration that may have run somewhere. Add the next
   number. Each one must apply to an empty database and to an existing one; the tests build every
   database from the migrations.
-- **Never touch the live tree or the live services.** On `omni`, work in a worktree. Never run
-  `omni launchd apply` or `launchctl` as `omnidev`. Never stop processes by pattern
-  (`pkill -f`, `killall`); kill only PIDs you started.
+- **Never edit `$OMNI_ROOT` in place.** Instance work uses a worktree. `omni launchd apply` and
+  `launchctl` run only on the production forgery, and only for a deploy, migration, or restart
+  the owner approved. Never stop processes by pattern (`pkill -f`, `killall`); kill only PIDs
+  you started.
+- **Never touch the owner's personal test instance.** Nothing agent-run may run, be scheduled,
+  or read or write its files, database, or secrets.
 - **Never `git stash`, never force-push a shared branch, never rewrite published history.**
 - **Money and production data need the owner.** No trades, transfers, or production database
   writes outside the code path a card asks for.
@@ -106,7 +114,7 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 | `omni-review` | Reviewing a branch or a pull request, yours or someone else's. |
 | `omni-architecture` | You need to know how a part works, or where something belongs. |
 | `omni-migrations` | You're changing a database schema. |
-| `omni-release` | Opening/merging base PRs on GitHub as `omnidev`, or pulling read-only `main` updates into a personal instance (`omni`). |
+| `omni-release` | Opening or merging base PRs on GitHub from the production forgery, or deploying merged `main` to production with the owner's OK. |
 | `atma-soul-tree` | You're adding, moving, renaming, or validating nodes in Atma's Soul Tree YAML. |
 
 ## This machine

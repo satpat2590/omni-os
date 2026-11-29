@@ -36,3 +36,14 @@ state/
 
 # Local install (private PostgreSQL cluster, token and per-component environments)
 .omni-local/
+
+# Secrets and keys. Examples stay tracked.
+.env
+*.env
+!*.env.example
+!host.env.example
+*.pem
+*.key
+id_*
+!id_*.pub
+!*.pub
