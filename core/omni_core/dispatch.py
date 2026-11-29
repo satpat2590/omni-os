@@ -473,7 +473,7 @@ def build_prompt(
         f"- Repository Root: {repo_root}",
         f"- Isolated Worktree: {worktree}",
         f"- Target Branch: {branch}",
-        "- Work ONLY inside the isolated worktree above. Never edit `$OMNI_ROOT` in place or run `launchctl` from the dev account.",
+        "- Work ONLY inside the isolated worktree above. Never edit `$OMNI_ROOT` in place. Run `launchctl` only on the production forgery, and only for a deploy, migration, or restart the owner approved. Never read or write the owner's personal test instance.",
         "- Read `AGENTS.md` and `.agents/skills/omni-change/SKILL.md` before making changes.",
         "- Keep changes strictly within this card's scope.",
         "",

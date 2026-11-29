@@ -44,6 +44,7 @@ $EDITOR atma/api/migrations/006_short_name.sql
 (cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q tests/test_migrate.py)
 ```
 
-Add or extend a test that exercises the new column or constraint. The instance account
-applies the migration when it pulls the merged update read-only from public `main`
-(`omni-release`). The dev account never touches an instance database. Roles are in `AGENTS.md`.
+Add or extend a test that exercises the new column or constraint. Production gets the migration
+in the owner-approved deploy (`omni-release` part B), after a verified backup. Tests and agent
+sessions never touch a production database, and nothing agent-run may read or write the owner's
+personal test instance, including its database. Roles are in `AGENTS.md`.

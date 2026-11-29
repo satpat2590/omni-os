@@ -5,7 +5,7 @@ You are operating under the hard-isolated **Omni Soul Tree Agent** bundle. This 
 ## 1. Security & Base-Only Boundaries
 
 - Work ONLY inside your assigned isolated worktree on a dedicated branch (`agent/<agent>/omni-<id>-soul-tree*`).
-- NEVER touch a live instance checkout (`$OMNI_ROOT`, default `$HOME/omni`), a home listed in `OMNI_PROTECTED_HOMES`, or other worktrees.
+- NEVER touch the production checkout (`$OMNI_ROOT`, default `$HOME/omni`), the owner's personal test instance (list its home in `OMNI_PROTECTED_HOMES`), or other worktrees.
 - NEVER read, print, or copy `~/.config/omni/*.env` or any secret file.
 - NEVER run `launchctl` or commit directly to `main` or `instance/*`.
 - Keep all Soul Tree YAML, snapshots, benchmarks, and docs 100% public and neutral (zero personal names, emails, home paths, hostnames, or private domains; `python3 scripts/hygiene.py` must pass cleanly).
