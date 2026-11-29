@@ -6,7 +6,7 @@ Omni runs a personal growth platform on your Mac. Atma is its built-in product. 
 
 Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` for prerequisites and `./install.sh` to install. The installer builds two native applications in your user Applications folder and provisions a private PostgreSQL cluster inside the checkout's ignored `.omni-local` directory. The apps use that installation's code and data. After moving a checkout, rerun the installer from its new location.
 
-Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **World Tree** shows the current tag hierarchy.
+Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **Soul Tree** shows the current tag hierarchy.
 
 Open **Omni** to start or stop the platform, choose whether opening Atma starts it, and configure domains and automations. An automation runs an executable you choose under your own account. Use **Run** to start it on demand. Its status comes from the Omni run ledger. Closing a window leaves the platform available. **Stop Omni** shuts down this installation's database.
 
@@ -49,11 +49,16 @@ atma tree show                     # view the Soul Tree hierarchy
 atma tree validate                 # verify schema, roots, slugs, and acyclicity
 atma tree sync                     # idempotently sync Soul Tree nodes into public.tags
 scripts/atma-classify eval         # benchmark the swappable hierarchical classifier
-scripts/atma-classify classify --title "Write blog on uncertainty" --json
+scripts/atma-classify classify --title "Draft a short essay on measurement error" --json
 ```
 
 ## Development
 
-Atma's local service code lives in `atma/api`, its declarative Soul Tree in `atma/soul_tree`, its CLI in `atma/cli.py` (`atma/bin/atma`), and its swappable two-stage hierarchical classifier in `atma/api/utils/classifiers`. The two SwiftUI apps live in `mac` and share a local command interface in `scripts/desktop.py`. Routine Mac use requires no HTTP listener. The script runner, run ledger, Kanban dependency DAG (`board_graph.py`), and multi-harness card dispatcher (`dispatch.py`) live in `core`. Repo-managed git hooks (`scripts/install_hooks.py`) and the risk-tiered review gate (`scripts/review_gate.py`) live in `scripts/` and `omni-sdlc/`. Environment-specific registries, agent harnesses and other domains can be added by an instance owner. See the [product requirements](docs/PRODUCT.md), [data model](docs/DATA-MODEL.md) and [base development workflow](docs/DEVELOPMENT.md). Coding agents start with [`AGENTS.md`](AGENTS.md).
-
-Run `./install.sh test` after installation for the integrated suites. Install the app build again after changing Swift code. This is a locally compiled macOS alpha. A distribution license has yet to be selected.
+- Atma API: `atma/api`. Soul Tree: `atma/soul_tree`. CLI: `atma/cli.py` (`atma/bin/atma`). Classifier: `atma/api/utils/classifiers`.
+- SwiftUI apps: `mac/`, through `scripts/desktop.py`. Routine Mac use needs no HTTP listener.
+- Core: script runner, run ledger, board graph (`board_graph.py`), dispatch (`dispatch.py`).
+- Hooks and review gate: `scripts/install_hooks.py`, `scripts/review_gate.py`, `omni-sdlc/`.
+- An instance owner can add registries, harnesses, and other domains. Those stay off base `main`.
+- Roles and the card loop: [`AGENTS.md`](AGENTS.md). Checkout and test sketch: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+- Product and data model: [`docs/PRODUCT.md`](docs/PRODUCT.md), [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md).
+- After install, `./install.sh test`. Rebuild the app after Swift changes. Locally compiled macOS alpha. A distribution license is not selected yet.

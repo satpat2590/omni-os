@@ -10,8 +10,8 @@ Your board identity is `opencode/omni-dev`: set `OMNI_AGENT=opencode/omni-dev` o
 
 Work like this, every time:
 
-1. `whoami` and `git branch --show-current`. Base work happens as `omnidev`. On `omni`, work only
-   in a worktree, never in `~/omni`.
+1. `whoami` and `git branch --show-current`. All work happens on the production forgery, in a
+   worktree, never in `$OMNI_ROOT`. On the owner's personal test instance, stop. Roles are in `AGENTS.md`.
 2. Find your card (`core/bin/omni-board list --json`). Claim it before editing anything. If it is
    held by someone else, stop and say so.
 3. Load the `omni-change` skill and follow it, with `omni-test` for testing and `omni-migrations`

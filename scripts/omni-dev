@@ -5,7 +5,8 @@
 #   scripts/omni-dev pi -p "Work card OMNI-12"  # Pi, one-shot
 #
 # Both read AGENTS.md and the skills in .agents/skills/. This only sets the agent's board identity
-# (OMNI_AGENT) and refuses to start in a live instance tree. It does NOT load this machine's secrets
+# (OMNI_AGENT) and refuses to start in the production checkout. Do not start it on the owner's
+# personal test instance: that account is the owner's alone. It does NOT load this machine's secrets
 # into the agent: the board wrapper (core/bin/omni-board) loads what it needs in its own process, and
 # each harness keeps its own model credentials (`opencode auth login`, Pi's own config).
 set -euo pipefail
@@ -13,7 +14,7 @@ tool="${1:-}"; shift || true
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "omni-dev: run inside an Omni checkout" >&2; exit 2; }
 branch="$(git -C "$root" branch --show-current 2>/dev/null || true)"
 if [ "$root" = "$HOME/omni" ] && [[ "$branch" == instance/* ]]; then
-    echo "omni-dev: $root is the live instance (services run from it). Work in a worktree:" >&2
+    echo "omni-dev: $root is the production checkout (services run from it). Work in a worktree:" >&2
     echo "  git -C $root worktree add ../worktrees/<card> -b agent/<agent>/omni-<id>-<slug>" >&2
     exit 2
 fi
