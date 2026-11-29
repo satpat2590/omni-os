@@ -14,16 +14,28 @@ import sys
 from typing import Any, Optional, Sequence
 
 from atma.soul_tree import (
+    DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
+    DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
     DEFAULT_TREE_PATH,
     add_node,
     audit_tree,
+    build_snapshot,
+    diff_snapshots,
     diff_trees,
+    evaluate_drift,
+    expand_check,
+    load_drift_policy,
+    load_snapshot,
     load_tree,
     move_node,
     remove_node,
     rename_node,
     render_audit_report,
+    render_drift_report,
+    render_expand_check_report,
     render_text,
+    resolve_tree_path,
+    save_snapshot,
     save_tree,
     sync_to_db,
     validate_tree,
@@ -97,10 +109,11 @@ def _cmd_tree_show(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_validate(args: argparse.Namespace) -> int:
-    tree = load_tree(args.file)
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
     errors = validate_tree(tree)
     result = {
-        "file": str(Path(args.file) if args.file else DEFAULT_TREE_PATH),
+        "file": str(path),
         "tree": tree.name,
         "version": tree.version,
         "node_count": len(tree.nodes),
@@ -119,12 +132,18 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_audit(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     report = audit_tree(
         tree,
         max_depth=args.max_depth,
         min_examples=args.min_examples,
+        semantic=bool(getattr(args, "semantic", False)),
+        embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
+        cross_branch_embed_threshold=float(
+            getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
+        ),
+        nlp_dir=getattr(args, "nlp_dir", None),
     )
     report["file"] = str(path)
     report["strict"] = bool(args.strict)
@@ -136,8 +155,87 @@ def _cmd_tree_audit(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    snap, snap_path, latest_path = save_snapshot(
+        tree,
+        tag=args.tag,
+        snapshots_dir=args.snapshots_dir,
+        mark_trained=bool(args.mark_trained),
+        manifest_path=args.manifest,
+        update_latest=not bool(args.no_latest),
+    )
+    payload = {
+        "action": "snapshot",
+        "file": str(path),
+        "snapshot_file": str(snap_path),
+        "latest_file": str(latest_path) if latest_path is not None else None,
+        "tag": snap["tag"],
+        "node_count": snap["node_count"],
+        "structure_hash": snap["structure_hash"],
+        "content_hash": snap["content_hash"],
+        "trained_manifest": snap["trained_manifest"],
+    }
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(
+            f"Saved snapshot {snap['tag']} ({snap['node_count']} nodes) -> {snap_path}\n"
+            f"  structure_hash: {snap['structure_hash']}\n"
+            f"  content_hash:   {snap['content_hash']}"
+        )
+        if snap["trained_manifest"]:
+            print("  trained:        yes")
+    return 0
+
+
+def _cmd_tree_drift(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    baseline = load_snapshot(
+        args.against,
+        snapshots_dir=args.snapshots_dir,
+        tree_ref=args.file,
+    )
+    current = build_snapshot(tree, tag="working-tree")
+    diff = diff_snapshots(baseline, current)
+    policy = load_drift_policy(args.policy, tree_ref=args.file)
+    report = evaluate_drift(diff, policy=policy, baseline_ref=args.against)
+    report["file"] = str(path)
+    report["against"] = args.against
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_drift_report(report))
+    return 0
+
+
+def _cmd_tree_expand_check(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    baseline = load_snapshot(
+        args.against,
+        snapshots_dir=args.snapshots_dir,
+        tree_ref=args.file,
+    )
+    report = expand_check(
+        tree,
+        baseline_snapshot=baseline,
+        benchmark_path=args.benchmark,
+        min_cases_per_node=args.min_cases,
+    )
+    report["file"] = str(path)
+    report["against"] = args.against
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_expand_check_report(report))
+    return 0 if report["passed"] else 1
+
+
 def _cmd_tree_add(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     node = add_node(
         tree,
@@ -159,7 +257,7 @@ def _cmd_tree_add(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_move(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     new_parent = None if args.parent in ("root", "none", "") else args.parent
     updated = move_node(tree, args.node_id, new_parent)
@@ -176,7 +274,7 @@ def _cmd_tree_move(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_rename(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     updated = rename_node(tree, args.node_id, args.name)
     save_tree(updated, path)
@@ -206,7 +304,7 @@ def _cmd_tree_rename(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_remove(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     updated = remove_node(tree, args.node_id, recursive=args.recursive)
     removed_ids = sorted(set(tree.node_map()) - set(updated.node_map()))
@@ -219,7 +317,7 @@ def _cmd_tree_remove(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_diff(args: argparse.Namespace) -> int:
-    base_path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    base_path = resolve_tree_path(args.file)
     other_path = Path(args.other_file)
     old_tree = load_tree(base_path)
     new_tree = load_tree(other_path)
@@ -245,7 +343,7 @@ def _cmd_tree_diff(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_sync(args: argparse.Namespace) -> int:
-    path = Path(args.file) if args.file else DEFAULT_TREE_PATH
+    path = resolve_tree_path(args.file)
     tree = load_tree(path)
     db_url = _resolve_db_url()
     result = sync_to_db(tree, db_url, dry_run=args.dry_run)
@@ -902,12 +1000,60 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_tree_validate)
 
     p = tree_sub.add_parser("audit", help="Lint a Soul Tree for structural hygiene, rubrics, duplicates, and collisions.")
-    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors.")
     p.add_argument("--max-depth", type=int, default=3, help="Maximum allowed depth below root (default: 3).")
     p.add_argument("--min-examples", type=int, default=5, help="Minimum examples required per node (default: 5).")
+    p.add_argument(
+        "--semantic",
+        action="store_true",
+        help="Run optional dense ONNX embedding collision and cross-branch duplicate detection.",
+    )
+    p.add_argument(
+        "--embed-threshold",
+        type=float,
+        default=DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
+        help=f"Dense cosine threshold for sibling collisions (default: {DEFAULT_SEMANTIC_SIBLING_THRESHOLD}).",
+    )
+    p.add_argument(
+        "--cross-embed-threshold",
+        type=float,
+        default=DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
+        help=f"Dense cosine threshold for cross-branch duplicate candidates (default: {DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD}).",
+    )
+    p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_audit)
+
+    p = tree_sub.add_parser("snapshot", help="Record a dual-hash snapshot of the Soul Tree.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--tag", default=None, help="Snapshot tag name (default: v<version>-<hash8>).")
+    p.add_argument("--snapshots-dir", default=None, help="Directory to store snapshot JSON files.")
+    p.add_argument("--mark-trained", action="store_true", help="Record that classifier artifacts were trained on this snapshot.")
+    p.add_argument("--manifest", default=None, help="Path to ModelArtifactManifest JSON (used with --mark-trained).")
+    p.add_argument("--no-latest", action="store_true", help="Do not update latest.json pointer.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_snapshot)
+
+    p = tree_sub.add_parser("drift", help="Compare Soul Tree against a baseline snapshot and classify retrain tier.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--against", default="latest", help="Baseline snapshot tag or JSON path (default: latest).")
+    p.add_argument("--policy", default=None, help="Path to drift_policy.yaml.")
+    p.add_argument("--snapshots-dir", default=None, help="Directory containing snapshot JSON files.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_drift)
+
+    p = tree_sub.add_parser(
+        "expand-check",
+        help="Verify benchmark split coverage, zero example leakage, and zero broken paths for new/renamed nodes.",
+    )
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--against", default="latest", help="Baseline snapshot tag or JSON path (default: latest).")
+    p.add_argument("--benchmark", default=None, help="Path to benchmark JSON (default: benchmark_real.json).")
+    p.add_argument("--min-cases", type=int, default=2, help="Minimum benchmark cases per new/renamed node (default: 2).")
+    p.add_argument("--snapshots-dir", default=None, help="Directory containing snapshot JSON files.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_expand_check)
 
     p = tree_sub.add_parser("add", help="Add a node to a Soul Tree YAML file.")
     p.add_argument("name", help="Display name for the new node.")

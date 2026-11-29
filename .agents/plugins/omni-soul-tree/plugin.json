@@ -1,0 +1,12 @@
+{
+  "name": "omni-soul-tree",
+  "displayName": "Omni Soul Tree Agent",
+  "description": "Hard-isolated Soul Tree curation, dense semantic collision auditing, benchmark expansion verification, and 3-tier drift retraining workflow for Atma.",
+  "version": "1.0.0",
+  "disabled": true,
+  "suggestedPrompts": [
+    "Audit the Soul Tree strictly with dense semantic duplicate detection",
+    "Check Soul Tree drift against v2-baseline and recommend the retraining tier",
+    "Expand a Soul Tree branch with contrastive rubrics, >=5 examples, and stratified benchmark coverage"
+  ]
+}

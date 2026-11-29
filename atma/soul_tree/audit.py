@@ -1,15 +1,20 @@
-"""Continuous refinement linter and scale diagnostics for Atma's Soul Tree.
+"""Continuous refinement linter and unbounded-scale local hygiene diagnostics for Atma's Soul Tree.
 
-Checks structural hygiene, example quality, contrastive rubric coverage, sibling and
-cross-branch lexical collisions (TF-IDF cosine + normalized token Jaccard), and root balance.
+Checks local structural hygiene (no arbitrary global node count cap), example quality,
+contrastive rubric coverage, sibling and cross-branch lexical collisions (TF-IDF cosine +
+normalized token Jaccard), optional dense semantic embedding collisions & cross-branch
+duplicate detection (positive node docs only, keeping `excludes` separate), and root balance.
 """
 from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
 import math
+import os
+from pathlib import Path
 import re
-from typing import Any, Mapping, Optional
+import sys
+from typing import Any, Mapping, Optional, Union
 
 from .schema import SoulNode, SoulTree, validate_tree
 
@@ -19,6 +24,8 @@ DEFAULT_DUP_JACCARD_THRESHOLD = 0.75
 DEFAULT_CROSS_DUP_JACCARD_THRESHOLD = 0.80
 DEFAULT_SIBLING_OVERLAP_THRESHOLD = 0.45
 DEFAULT_CROSS_BRANCH_OVERLAP_THRESHOLD = 0.45
+DEFAULT_SEMANTIC_SIBLING_THRESHOLD = 0.78
+DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD = 0.75
 DEFAULT_MIN_ROOT_SHARE_PCT = 8.0
 DEFAULT_MAX_ROOT_SHARE_PCT = 60.0
 
@@ -146,6 +153,20 @@ def _is_ancestor(a_id: str, b_id: str) -> bool:
     return b_id.startswith(a_id + "/") or a_id.startswith(b_id + "/")
 
 
+def node_positive_doc(node: SoulNode) -> str:
+    """Build positive-only text for dense semantic embedding (strictly omits contrastive `excludes`)."""
+    parts: list[str] = [node.name.strip()]
+    if node.description.strip():
+        parts.append(node.description.strip())
+    if node.outcome.strip():
+        parts.append(node.outcome.strip())
+    if node.includes:
+        parts.append("Includes: " + "; ".join(item.strip() for item in node.includes if item.strip()))
+    if node.examples:
+        parts.append("Examples: " + "; ".join(ex.strip() for ex in node.examples if ex.strip()))
+    return "\n".join(parts)
+
+
 def _node_semantic_tokens(node: SoulNode) -> list[str]:
     """Positive semantic tokens for overlap checks (excludes contrastive `excludes`)."""
     parts = [node.name, node.description, node.outcome, *node.includes, *node.examples]
@@ -156,6 +177,186 @@ def _node_semantic_tokens(node: SoulNode) -> list[str]:
             if len(stemmed) >= 2 and stemmed not in _STOPWORDS:
                 tokens.append(stemmed)
     return tokens
+
+
+def _has_onnx_encoder_files(directory: Path) -> bool:
+    return (directory / "encoder.onnx").is_file() and (directory / "tokenizer.json").is_file()
+
+
+def _resolve_nlp_dir(nlp_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:
+    if nlp_dir is not None:
+        cand = Path(nlp_dir).expanduser()
+        return cand if _has_onnx_encoder_files(cand) else None
+
+    for env_key in ("ATMA_NLP_DIR", "ATMA_TEST_NLP_DIR"):
+        raw = (os.environ.get(env_key) or "").strip()
+        if raw:
+            cand = Path(raw).expanduser()
+            if _has_onnx_encoder_files(cand):
+                return cand
+
+    if os.environ.get("ATMA_DISABLE_DEFAULT_NLP_CACHE", "").strip() != "1":
+        default_cache = Path.home() / ".cache" / "atma-bakeoff-nlp"
+        if _has_onnx_encoder_files(default_cache):
+            return default_cache
+    return None
+
+
+def _load_onnx_text_encoder(nlp_dir: Path) -> Any:
+    """Lazily load existing ONNXTextEncoder without imposing a hard runtime dependency."""
+    api_dir = str(Path(__file__).resolve().parents[1] / "api")
+    if api_dir not in sys.path:
+        sys.path.insert(0, api_dir)
+    from utils.classifiers.flat_discriminative import ONNXTextEncoder  # type: ignore[import-not-found]
+
+    return ONNXTextEncoder(nlp_dir)
+
+
+def _l2_normalize_rows(matrix: Any) -> list[list[float]]:
+    rows: list[list[float]] = []
+    for raw_row in matrix:
+        vec = [float(x) for x in raw_row]
+        norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+        rows.append([v / norm for v in vec])
+    return rows
+
+
+def _dense_cosine(vec_a: list[float], vec_b: list[float]) -> float:
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    return sum(a * b for a, b in zip(vec_a, vec_b))
+
+
+def _run_semantic_audit(
+    ordered: list[SoulNode],
+    *,
+    embed_threshold: float,
+    cross_branch_embed_threshold: float,
+    nlp_dir: Optional[Union[str, Path]],
+    encoder: Any,
+    top_overlaps: int,
+) -> tuple[list[AuditFinding], dict[str, Any]]:
+    """Run dense embedding sibling collision and cross-branch duplicate audit with offline fallback."""
+    resolved_dir: Optional[Path] = None
+    active_encoder = encoder
+    if active_encoder is None:
+        resolved_dir = _resolve_nlp_dir(nlp_dir)
+        if resolved_dir is None:
+            reason = (
+                f"ONNX encoder files (encoder.onnx + tokenizer.json) not found in {nlp_dir}."
+                if nlp_dir is not None
+                else "No ONNX NLP directory configured (set --nlp-dir, ATMA_NLP_DIR, or ATMA_TEST_NLP_DIR)."
+            )
+            return [], {
+                "enabled": True,
+                "available": False,
+                "fallback": "lexical_only",
+                "reason": reason,
+                "embed_threshold": embed_threshold,
+                "cross_branch_embed_threshold": cross_branch_embed_threshold,
+                "top_sibling_collisions": [],
+                "top_cross_branch_duplicates": [],
+            }
+        try:
+            active_encoder = _load_onnx_text_encoder(resolved_dir)
+        except Exception as exc:
+            return [], {
+                "enabled": True,
+                "available": False,
+                "fallback": "lexical_only",
+                "nlp_dir": str(resolved_dir),
+                "reason": f"Failed to initialize ONNXTextEncoder ({type(exc).__name__}: {exc}).",
+                "embed_threshold": embed_threshold,
+                "cross_branch_embed_threshold": cross_branch_embed_threshold,
+                "top_sibling_collisions": [],
+                "top_cross_branch_duplicates": [],
+            }
+
+    if not ordered:
+        return [], {
+            "enabled": True,
+            "available": True,
+            "nlp_dir": str(resolved_dir) if resolved_dir is not None else None,
+            "embed_threshold": embed_threshold,
+            "cross_branch_embed_threshold": cross_branch_embed_threshold,
+            "nodes_embedded": 0,
+            "sibling_collision_count": 0,
+            "cross_branch_duplicate_count": 0,
+            "top_sibling_collisions": [],
+            "top_cross_branch_duplicates": [],
+        }
+
+    positive_docs = [node_positive_doc(node) for node in ordered]
+    raw_embeddings = active_encoder.encode(positive_docs)
+    vectors = _l2_normalize_rows(raw_embeddings)
+
+    semantic_warnings: list[AuditFinding] = []
+    sibling_pairs: list[dict[str, Any]] = []
+    cross_branch_pairs: list[dict[str, Any]] = []
+    sibling_hits = 0
+    cross_hits = 0
+
+    for i in range(len(ordered)):
+        a = ordered[i]
+        vec_a = vectors[i]
+        for j in range(i + 1, len(ordered)):
+            b = ordered[j]
+            if _is_ancestor(a.id, b.id):
+                continue
+            sim = _dense_cosine(vec_a, vectors[j])
+            pair_info = {
+                "node_a": a.id,
+                "node_b": b.id,
+                "embedding_cosine": round(sim, 4),
+            }
+            if a.category == b.category and a.parent == b.parent:
+                sibling_pairs.append(pair_info)
+                if sim >= embed_threshold:
+                    sibling_hits += 1
+                    semantic_warnings.append(
+                        AuditFinding(
+                            "warning",
+                            "sibling_semantic_collision",
+                            f"Dense semantic sibling collision between {a.id!r} and {b.id!r} "
+                            f"(embedding_cosine={sim:.3f} >= {embed_threshold:.2f}); "
+                            f"sharpen contrastive includes/excludes or merge.",
+                            node_id=a.id,
+                            peer_id=b.id,
+                            metric=sim,
+                        )
+                    )
+            else:
+                cross_branch_pairs.append(pair_info)
+                if sim >= cross_branch_embed_threshold:
+                    cross_hits += 1
+                    semantic_warnings.append(
+                        AuditFinding(
+                            "warning",
+                            "cross_branch_semantic_duplicate",
+                            f"Cross-branch semantic duplicate candidate between {a.id!r} and {b.id!r} "
+                            f"(embedding_cosine={sim:.3f} >= {cross_branch_embed_threshold:.2f}); "
+                            f"sharpen boundaries, merge, or cross-link via tag_dependencies.",
+                            node_id=a.id,
+                            peer_id=b.id,
+                            metric=sim,
+                        )
+                    )
+
+    sibling_pairs.sort(key=lambda p: (-p["embedding_cosine"], p["node_a"], p["node_b"]))
+    cross_branch_pairs.sort(key=lambda p: (-p["embedding_cosine"], p["node_a"], p["node_b"]))
+
+    return semantic_warnings, {
+        "enabled": True,
+        "available": True,
+        "nlp_dir": str(resolved_dir) if resolved_dir is not None else None,
+        "embed_threshold": embed_threshold,
+        "cross_branch_embed_threshold": cross_branch_embed_threshold,
+        "nodes_embedded": len(ordered),
+        "sibling_collision_count": sibling_hits,
+        "cross_branch_duplicate_count": cross_hits,
+        "top_sibling_collisions": sibling_pairs[:top_overlaps],
+        "top_cross_branch_duplicates": cross_branch_pairs[:top_overlaps],
+    }
 
 
 def _build_tfidf_vectors(docs: dict[str, list[str]]) -> dict[str, dict[str, float]]:
@@ -212,11 +413,20 @@ def audit_tree(
     cross_dup_jaccard_threshold: float = DEFAULT_CROSS_DUP_JACCARD_THRESHOLD,
     sibling_overlap_threshold: float = DEFAULT_SIBLING_OVERLAP_THRESHOLD,
     cross_branch_overlap_threshold: float = DEFAULT_CROSS_BRANCH_OVERLAP_THRESHOLD,
+    semantic: bool = False,
+    embed_threshold: float = DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
+    cross_branch_embed_threshold: float = DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
+    nlp_dir: Optional[Union[str, Path]] = None,
+    encoder: Any = None,
     min_root_share_pct: float = DEFAULT_MIN_ROOT_SHARE_PCT,
     max_root_share_pct: float = DEFAULT_MAX_ROOT_SHARE_PCT,
     top_overlaps: int = 10,
 ) -> dict[str, Any]:
-    """Audit a SoulTree for structural hygiene, example quality, rubrics, collisions, and balance."""
+    """Audit a SoulTree for local neighborhood hygiene, rubrics, lexical/semantic collisions, and balance.
+
+    Enforces local structural & semantic hygiene with NO artificial global node count cap so the
+    Soul Tree can expand across the full universe of skills and subjects.
+    """
     errors: list[AuditFinding] = []
     warnings: list[AuditFinding] = []
 
@@ -444,6 +654,19 @@ def audit_tree(
     sibling_pairs.sort(key=lambda p: (-max(p["tfidf_cosine"], p["token_jaccard"]), p["node_a"], p["node_b"]))
     cross_branch_pairs.sort(key=lambda p: (-max(p["tfidf_cosine"], p["token_jaccard"]), p["node_a"], p["node_b"]))
 
+    # (d2) Optional dense semantic embedding collision & cross-branch duplicate audit
+    semantic_info: Optional[dict[str, Any]] = None
+    if semantic:
+        sem_warnings, semantic_info = _run_semantic_audit(
+            ordered,
+            embed_threshold=embed_threshold,
+            cross_branch_embed_threshold=cross_branch_embed_threshold,
+            nlp_dir=nlp_dir,
+            encoder=encoder,
+            top_overlaps=top_overlaps,
+        )
+        warnings.extend(sem_warnings)
+
     # (e) Root balance report & node scale summary
     total_nodes = len(ordered)
     leaf_nodes = sum(1 for n in ordered if n.id not in children_by_parent)
@@ -504,6 +727,13 @@ def audit_tree(
         "root_balance": root_balance,
     }
 
+    diagnostics: dict[str, Any] = {
+        "top_sibling_overlaps": sibling_pairs[:top_overlaps],
+        "top_cross_branch_overlaps": cross_branch_pairs[:top_overlaps],
+    }
+    if semantic_info is not None:
+        diagnostics["semantic_audit"] = semantic_info
+
     return {
         "passed": len(errors) == 0,
         "strict_passed": len(errors) == 0 and len(warnings) == 0,
@@ -512,10 +742,7 @@ def audit_tree(
         "summary": summary,
         "errors": [f.to_dict() for f in errors],
         "warnings": [f.to_dict() for f in warnings],
-        "diagnostics": {
-            "top_sibling_overlaps": sibling_pairs[:top_overlaps],
-            "top_cross_branch_overlaps": cross_branch_pairs[:top_overlaps],
-        },
+        "diagnostics": diagnostics,
     }
 
 
@@ -570,6 +797,28 @@ def render_audit_report(report: Mapping[str, Any], *, strict: bool = False) -> s
             lines.append(
                 f"    - {p['node_a']} <-> {p['node_b']} "
                 f"(cosine={p['tfidf_cosine']:.3f}, jaccard={p['token_jaccard']:.3f})"
+            )
+
+    sem = report.get("diagnostics", {}).get("semantic_audit")
+    if isinstance(sem, Mapping):
+        if sem.get("available"):
+            lines.append(
+                f"  Semantic audit (ONNX positive-only): {sem.get('nodes_embedded', 0)} nodes embedded, "
+                f"{sem.get('sibling_collision_count', 0)} sibling collision(s) (>={sem.get('embed_threshold')}), "
+                f"{sem.get('cross_branch_duplicate_count', 0)} cross-branch duplicate candidate(s) "
+                f"(>={sem.get('cross_branch_embed_threshold')})"
+            )
+            for p in sem.get("top_sibling_collisions", [])[:5]:
+                lines.append(
+                    f"    - [sib] {p['node_a']} <-> {p['node_b']} (embed_cosine={p['embedding_cosine']:.3f})"
+                )
+            for p in sem.get("top_cross_branch_duplicates", [])[:5]:
+                lines.append(
+                    f"    - [cross] {p['node_a']} <-> {p['node_b']} (embed_cosine={p['embedding_cosine']:.3f})"
+                )
+        else:
+            lines.append(
+                f"  Semantic audit (offline fallback -> lexical_only): {sem.get('reason', 'unavailable')}"
             )
 
     return "\n".join(lines)
