@@ -1,0 +1,137 @@
+# Fast, Postgres-free domain CI gate for Atma Soul Tree changes.
+# Complements (never replaces) the full repo-wide .github/workflows/ci.yml gate.
+name: soul-tree-ci
+
+on:
+  pull_request:
+    paths:
+      - "atma/soul_tree/**"
+      - "atma/api/utils/classifiers/benchmark*.json"
+      - "atma/api/tests/test_soul_tree_*.py"
+      - ".agents/skills/atma-soul-tree/**"
+      - ".agents/skills/soul-tree-*/**"
+      - ".agents/agents/soul-tree/**"
+      - ".agents/plugins/omni-soul-tree/**"
+      - ".github/workflows/soul-tree-ci.yml"
+      - "scripts/domain_ops.py"
+  push:
+    branches: [main]
+    paths:
+      - "atma/soul_tree/**"
+      - "atma/api/utils/classifiers/benchmark*.json"
+      - "atma/api/tests/test_soul_tree_*.py"
+      - ".agents/skills/atma-soul-tree/**"
+      - ".agents/skills/soul-tree-*/**"
+      - ".agents/agents/soul-tree/**"
+      - ".agents/plugins/omni-soul-tree/**"
+      - ".github/workflows/soul-tree-ci.yml"
+      - "scripts/domain_ops.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soul-tree-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  soul-tree-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHON_DOTENV_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Setup Soul Tree Python environment
+        run: |
+          uv venv --python 3.12 atma/api/.venv
+          uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
+
+      - name: Validate Soul Tree schema
+        run: atma/bin/atma soul-tree validate --json
+
+      - name: Audit Soul Tree invariants (--strict)
+        run: atma/bin/atma soul-tree audit --strict --json
+
+      - name: Evaluate Soul Tree drift against latest snapshot
+        run: |
+          drift_json="$(atma/bin/atma soul-tree drift --against latest --json)"
+          echo "$drift_json"
+          python3 -c '
+          import json, os, sys
+          rep = json.loads(sys.argv[1])
+          d = rep.get("diff") or {}
+          tier = rep.get("tier")
+          label = rep.get("tier_label", "")
+          action = rep.get("action", "")
+          base_tag = d.get("baseline_tag")
+          cur_tag = d.get("current_tag")
+          base_n = d.get("baseline_node_count")
+          cur_n = d.get("current_node_count")
+          n_add = len(d.get("added") or [])
+          n_rem = len(d.get("removed") or [])
+          n_mov = len(d.get("moved_or_renamed") or [])
+          n_rub = len(d.get("rubric_edited") or [])
+          n_l1 = len(d.get("new_l1_subtrees") or [])
+          s_pct = d.get("structural_churn_pct", 0.0)
+          s_cnt = d.get("structural_churn_count", 0)
+          c_pct = d.get("content_churn_pct", 0.0)
+          c_cnt = d.get("content_churn_count", 0)
+          lines = [
+              f"### Soul Tree Drift: Tier `{tier}` — {label}",
+              "",
+              f"- **Baseline -> Current:** `{base_tag}` -> `{cur_tag}` ({base_n} -> {cur_n} nodes)",
+              f"- **Changes:** +{n_add} added, -{n_rem} removed, ~{n_mov} moved/renamed, *{n_rub} rubric_edited, {n_l1} new_l1",
+              f"- **Churn:** structural `{s_pct:.2f}%` ({s_cnt}), content `{c_pct:.2f}%` ({c_cnt})",
+              f"- **Recommended Action:** `{action}`",
+          ]
+          reasons = rep.get("reasons") or []
+          if reasons:
+              lines.append("- **Reasons:**")
+              for r in reasons:
+                  lines.append(f"  - {r}")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          ' "$drift_json"
+
+      - name: Verify benchmark expansion quality
+        run: atma/bin/atma soul-tree expand-check --against latest --json
+
+      - name: Enforce Soul Tree branch scope fence
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        run: |
+          case "$PR_HEAD_REF" in
+            agent/*/omni-*-soul-tree*)
+              changed=()
+              while IFS= read -r -d '' path; do
+                changed+=("$path")
+              done < <(git diff --name-only --diff-filter=ACMRD -z "origin/${PR_BASE_REF}...HEAD")
+              if [ "${#changed[@]}" -gt 0 ]; then
+                python3 scripts/domain_ops.py fence --domain soul-tree "${changed[@]}"
+              fi
+              ;;
+            *)
+              echo "Skipping Soul Tree branch scope fence for non-scoped branch: $PR_HEAD_REF"
+              ;;
+          esac
+
+      - name: Fast Soul Tree pytest slice
+        run: |
+          tests=(
+            tests/test_soul_tree_cli.py
+            tests/test_soul_tree_agent_and_drift.py
+          )
+          if [ -f atma/api/tests/test_soul_tree_probe.py ]; then
+            tests+=(tests/test_soul_tree_probe.py)
+          fi
+          cd atma/api && .venv/bin/python -m pytest -q "${tests[@]}"
