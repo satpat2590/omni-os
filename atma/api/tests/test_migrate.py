@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 14, "v": 3}          # 13 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 19, "v": 3}          # 18 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()
@@ -41,8 +41,34 @@ def test_the_base_schema_carries_no_domain_or_supabase_leftovers(make_database):
     tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}
     assert "candidate_gates" not in tables
     assert _one(url, "select count(*) from pg_policies")[0][0] == 0
-    with pytest.raises(psycopg2.errors.CheckViolation):
-        _one(url, "insert into tasks (title, category) values ('x', 'edoras')")
+    for allowed in ("mental", "physical", "social", "financial", "unclassified"):
+        _one(url, f"insert into tasks (title, category) values ('ok-{allowed}', '{allowed}')")
+    for rejected in ("omni", "finance", "custom_domain"):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            _one(url, f"insert into tasks (title, category) values ('bad', '{rejected}')")
+
+
+def test_category_restriction_preserves_existing_db_and_rejects_new_domain_names(make_database, tmp_path):
+    url = make_database()
+    # Apply only 000..003 first to simulate an existing DB upgraded from before 004.
+    for version, path in migrations():
+        if version <= "003":
+            (tmp_path / path.name).write_text(path.read_text())
+    assert migrate(url, directory=tmp_path, out=io.StringIO()) == ["000", "001", "002", "003"]
+    _one(url, "insert into tasks (title, category) values ('base task', 'mental'), ('legacy task', 'omni')")
+
+    # Now apply 004+ from the full migrations directory: existing rows stay intact, new domain writes fail.
+    applied = migrate(url, out=io.StringIO())
+    assert applied == [v for v, _ in migrations() if v >= "004"]
+    assert "004" in applied
+    assert _one(url, "select title, category from tasks order by id") == [
+        ("base task", "mental"),
+        ("legacy task", "omni"),
+    ]
+    _one(url, "insert into tasks (title, category) values ('inbox item', 'unclassified')")
+    for rejected in ("omni", "finance", "custom_domain"):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            _one(url, f"insert into tasks (title, category) values ('new domain task', '{rejected}')")
 
 
 def test_an_existing_atma_database_needs_baseline_and_is_not_rebuilt(make_database):
@@ -62,3 +88,18 @@ def test_an_existing_atma_database_needs_baseline_and_is_not_rebuilt(make_databa
     assert _one(url, "select title, owner_type from tasks order by id") == [("old", "owner"), ("a", "agent")]
     assert _one(url, "select column_default from information_schema.columns "
                      "where table_name='tasks' and column_name='owner_type'")[0][0].startswith("'owner'")
+
+
+def test_routines_and_agent_connections_migrations_are_idempotent(make_database):
+    url = make_database()
+    applied = migrate(url, out=io.StringIO())
+    assert {"005", "006"} <= set(applied)
+    by_version = dict(migrations())
+    assert by_version["005"].name == "005_routines.sql"
+    assert by_version["006"].name == "006_agent_connections.sql"
+    # Re-running 005 and 006 by hand with an empty search_path must be harmless (omni-migrations rules 5 & 6).
+    for version in ("005", "006"):
+        _one(url, "SET LOCAL search_path = '';\n" + by_version[version].read_text())
+    _one(url, "INSERT INTO public.tasks(title, routine) VALUES ('Stretch', '{\"kind\":\"interval\",\"days\":1}'::jsonb)")
+    assert _one(url, "SELECT count(*) FROM public.task_schedule_revisions")[0][0] == 1
+    assert _one(url, "SELECT revision FROM public.atma_change_clock")[0][0] >= 1

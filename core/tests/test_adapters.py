@@ -23,15 +23,15 @@ def test_script_runs_its_command_at_zero_known_cost(tmp_path):
 
 
 def test_script_arguments_starting_with_tilde_are_expanded(tmp_path):
-    job = _job("script", command=("/bin/bash", "~/edoras/scripts/run.sh", "-c", "cd ~/edoras && x"))
+    job = _job("script", command=("/bin/bash", "~/trading/scripts/run.sh", "-c", "cd ~/trading && x"))
     inv = adapters.build(SCRIPT, job, None, tmp_path)
     home = os.path.expanduser("~")
-    assert inv.argv == ["/bin/bash", f"{home}/edoras/scripts/run.sh", "-c", "cd ~/edoras && x"]
+    assert inv.argv == ["/bin/bash", f"{home}/trading/scripts/run.sh", "-c", "cd ~/trading && x"]
 
 
 def test_hermes_oneshot_with_profile_model_and_usage_file(tmp_path):
-    inv = adapters.build(HERMES, _job("hermes", prompt="p", profile="argus", model="m"), "p", tmp_path)
-    assert inv.argv == ["/bin/echo", "-p", "argus", "-z", "p", "--usage-file",
+    inv = adapters.build(HERMES, _job("hermes", prompt="p", profile="watcher", model="m"), "p", tmp_path)
+    assert inv.argv == ["/bin/echo", "-p", "watcher", "-z", "p", "--usage-file",
                         str(tmp_path / "hermes-usage.json"), "-m", "m"]
 
 

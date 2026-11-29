@@ -7,15 +7,33 @@ description: Map of Omni OS components, their boundaries, data flows and where a
 
 Read `docs/PRODUCT.md` for intent and `docs/DATA-MODEL.md` for records. This skill is the map.
 
+## Atma's three-pillar architecture
+
+Atma is organized into three decoupled pillars so any person, organization, or group can swap its
+own taxonomy without coupling task history or governance rules to a single fixed tree:
+
+1. **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` /
+   `atma task ...`, `tasks`, `task_schedule_revisions`, `task_completions`). Decoupled from the
+   Soul Tree so tasks and history survive tree swaps and reorganizations.
+2. **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling
+   (`atma tree` / `atma soul-tree`, `atma/soul_tree/omni_soul_tree.yaml`), and the classification &
+   training pipeline (`atma/api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`,
+   `scripts/atma-train`, `scripts/atma-bakeoff`). **Sprint #4 primary focus.**
+3. **Dokim** — Governance rules, verification, testing, and validated point awarding
+   (`atma/api/utils/governance.py`, `utils/verifiers.py`, `verifications`, and future Opt-Out
+   Exams). **Explicitly left untouched during Sprint #4** while Soul Tree is paramount.
+
 ## Components and what each owns
 
 | Path | Owns | Never does |
 |---|---|---|
-| `core/omni_core/` | The **registry** (`registry.py`) binding jobs to harnesses; the **runner** (`runner.py`, `adapters.py`: script, hermes, opencode, pi); the **run ledger** (`ledger.py`, Postgres `core.runs`, spend caps); **launchd** plists from the registry (`launchd.py`); `status`/`plan`/`diagram`; the **development board** (`board.py`, schema `board`) | Interpret a domain's data |
+| `core/omni_core/` | The **registry** (`registry.py`) binding jobs to harnesses; the **runner** (`runner.py`, `adapters.py`: script, hermes, opencode, pi, dsh); the **run ledger** (`ledger.py`, Postgres `core.runs`, spend caps); **launchd** plists from the registry (`launchd.py`); `status`/`plan`/`diagram`; the **development board** (`board.py`, `board_graph.py`, `dispatch.py`, schema `board`) | Interpret a domain's data |
 | `core/bin/` | `omni-svc` (loads `~/.config/omni/*.env`), `omni-job` (what launchd runs), `omni-board` (the board CLI with env loaded) | Hold secrets |
-| `atma/api/` | Atma's REST service (`main.py`, FastAPI). `utils/governance.py`: governed task creation and tag moves under a table lock. `utils/taxonomy.py`: the activity catalog. `utils/semantic.py`: offline NLP ranking and entailment. `utils/daily.py`: the daily classification pass. `utils/db.py`: the query builder over psycopg2. `utils/auth.py`: bearer tokens. `utils/verifiers.py`: evidence checks. `migrations/` + `scripts/migrate.py` | Call a paid model unless the owner configured one |
-| `atma/mcp/` | An MCP server that exposes Atma to agents over HTTP to the API | Talk to the database directly |
-| `mac/Desktop.swift` | One SwiftUI binary, built as two apps: **Atma.app** (capture, history, World Tree) and **Omni.app** (start/stop, domains, automations, classifier settings) | Hold business logic; every action goes through `scripts/desktop.py` |
+| `atma/soul_tree/` & `atma/cli.py` | The decoupled declarative **Soul Tree** (`omni_soul_tree.yaml`, `schema.py`) and **CLI-first Atma backend** (`atma/bin/atma`: interactive & `--json` **Dharma** `dharma`/`task`, **Soul Tree** `tree`/`soul-tree`, and migration commands) | Couple Dharma task history to one Soul Tree |
+| `atma/api/` | Atma's REST service (`main.py`, FastAPI). **Dokim**: `utils/governance.py` (governed task creation and tag moves under a table lock), `utils/verifiers.py` (evidence checks). **Soul Tree**: `utils/taxonomy.py` (activity catalog), `utils/semantic.py` (offline NLP ranking/entailment), `utils/classifiers/` (swappable hierarchical classifier, training & eval harness), `utils/daily.py` (daily classification pass). **Dharma**: `utils/routines.py` & `utils/connections.py` (routines, receipts, scoped grants). Shared: `utils/db.py` (query builder over psycopg2), `utils/auth.py` (bearer tokens), `migrations/` (`000`–`007`) + `scripts/migrate.py` | Call a paid model unless the owner configured one |
+| `atma/mcp/` | Scoped local MCP bridge (`local_server.py`), Telegram check-in pilot (`telegram_agent.py`), and legacy remote HTTP adapter | Bypass domain rules or leak credentials |
+| `scripts/hooks/`, `scripts/install_hooks.py`, `scripts/review_gate.py`, `scripts/omni-dispatch`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff` | Repo-managed git hooks (`pre-commit`, `commit-msg`, `pre-push`), risk-tiered review gate (`auto` vs `human`), multi-harness card dispatch, and Soul Tree classifier/training/bakeoff CLIs | Touch live instance services |
+| `mac/Desktop.swift` | One SwiftUI binary, built as two apps: **Atma.app** (Dharma capture & history, Soul Tree / World Tree) and **Omni.app** (start/stop, domains, automations, classifier settings) | Hold business logic; every action goes through `scripts/desktop.py` |
 | `scripts/local.py` | The installer (`./install.sh`): prerequisites, the private Postgres cluster in `.omni-local/`, the venvs (`api`, `base`), migrations, app bundles, the classifier schedule | Touch another checkout or system daemons |
 | `scripts/desktop.py` | The apps' local RPC: one JSON request on stdin, one reply on stdout, under a file lock | Listen on a port |
 | `scripts/classifier.py` | Classifier settings, the 03:00 LaunchAgent (`dev.omni.atma-classifier`), the daily run and its report | Run while Omni is stopped |
@@ -30,26 +48,30 @@ Read `docs/PRODUCT.md` for intent and `docs/DATA-MODEL.md` for records. This ski
   `atma` and `omni`, apps in `~/Applications`, and per-user state in `.omni-local/`. Several
   checkouts can each have their own install, but the app bundles in `~/Applications` point at
   the last one installed.
-- **The live instance** (the operator's `~/omni`): long-running services under launchd
+- **The personal live instance** (`omni` at `~/omni`): long-running services under launchd
   (`/Library/LaunchDaemons/dev.omni.*`: the Atma API on 8602, the MCP server, the dashboards), the
-  machine's Postgres, and its own env file. Base code must work for both, so every
+  machine's Postgres, and its own env file. It is a **read-only consumer** of public `main` from
+  GitHub (never a base dev, PR, review, or merge account). Base code must work for both, so every
   machine-specific value is configuration.
 
 ## The main flows
 
-1. **Capture.** In Atma.app: `desktop.py add` → `governance.create`. Over HTTP: `POST /api/tasks`
-   (governed when `ATMA_GOVERNANCE=1` or when no category is given). Governance runs `taxonomy.lookup`:
-   an exact catalog activity is tagged immediately; anything else is `pending`.
-2. **Classification.** `scripts/classifier.py` runs `utils/daily.run` at 03:00, or on **Classify
-   now**. It works through the catalog, then local NLP (`semantic.choose`, which abstains when
-   unsure), then the provider when the owner enabled one, within a per-pass call budget. It never
-   changes tags the owner linked by hand; every decision goes into `tasks.classification`.
-3. **Completion.** `complete_task_record` writes `task_completions` with points (10 × priority,
-   adjusted for recurrence, quality and lateness). The tree rolls points up the current ancestry.
+1. **Capture (Dharma + Dokim).** In Atma.app or CLI (`atma dharma add`): `desktop.py add` →
+   `governance.create`. Over HTTP: `POST /api/tasks` (governed when `ATMA_GOVERNANCE=1` or when no
+   category is given). Governance runs `taxonomy.lookup`: an exact catalog activity is tagged
+   immediately; anything else is `pending`.
+2. **Classification (Soul Tree).** `scripts/classifier.py` runs `utils/daily.run` at 03:00, or on
+   **Classify now**. It works through the catalog, then local NLP (`semantic.choose`, which abstains
+   when unsure), then the provider when the owner enabled one, within a per-pass call budget. It
+   never changes tags the owner linked by hand; every decision goes into `tasks.classification`.
+3. **Completion (Dharma + Dokim).** `complete_task_record` writes `task_completions` with validated
+   points (10 × priority, adjusted for recurrence, quality and lateness). The Soul Tree rolls points
+   up the current ancestry.
 4. **Automation.** `omni run JOB` (or **Run** in Omni.app) reads the registry, checks the cap,
    runs the harness, and writes `core.runs`.
-5. **Development.** Cards on the board → agent branches → pull requests → CI → merge → the
-   operator publishes and updates the instance (`omni-release`).
+5. **Development.** Cards on the board → agent branches in worktrees (`omnidev`) → GitHub PRs
+   (`omnidev`) → CI & review → merge to `main` on GitHub (`omnidev`) → personal instance (`omni`)
+   pulls read-only updates from public `main` (`omni-release`).
 
 ## Where does my change go?
 

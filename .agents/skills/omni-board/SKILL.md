@@ -14,17 +14,23 @@ way services load their secrets. Set `OMNI_AGENT` on every write. Add `--json` t
 you need to read the result.
 
 ```bash
-export OMNI_AGENT=codex            # or claude-code, opencode/omni-dev, pi, human
+export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
-core/bin/omni-board list                         # open cards, most urgent first
+core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
+core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
+core/bin/omni-board graph                        # dependency DAG view (--format text|dot|json)
 core/bin/omni-board list --mine                  # what you hold
-core/bin/omni-board show 12                      # one card and its full history
+core/bin/omni-board show 12                      # one card, its dependencies, and its full history
 core/bin/omni-board add "Short imperative title" --body-file notes.md --scope base --priority 2
+core/bin/omni-board depend 15 --on 12            # declare OMNI-15 depends on OMNI-12 (cycle-checked)
+core/bin/omni-board undepend 15 --on 12          # remove dependency edge
 core/bin/omni-board claim 12 --branch agent/codex/omni-12-fix-categories
 core/bin/omni-board comment 12 "core: 138 passed; api: 105 passed"
 core/bin/omni-board link 12 --pr https://github.com/satpat2590/omni-os/pull/7
 core/bin/omni-board move 12 review
 core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comment"
+scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
+scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan
 ```
 
 ## What the statuses mean
@@ -34,9 +40,9 @@ core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comm
 | `backlog` | Known work, not ready to start. | Anyone adding a card. |
 | `ready` | Clear enough that an agent can pick it up. | Whoever refines the card. |
 | `in_progress` | Claimed. **Exactly one agent holds it.** | `claim` does this. |
-| `review` | A pull request is open. | The holder, after pushing. |
+| `review` | A pull request is open on GitHub. | The holder (`omnidev` for base), after pushing to GitHub and opening the PR. |
 | `blocked` | Waiting on a decision or another card. Say which in a comment. | The holder. |
-| `done` | Merged, with CI green. | The holder or the owner, after the merge. |
+| `done` | Merged into public `main` on GitHub (or `instance/<name>` for instance cards), with CI green. | The holder or the owner, after the merge. |
 | `dropped` | Not going to happen. Say why. | The owner. |
 
 Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
@@ -54,8 +60,11 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
 - **New findings become cards.** A bug you noticed, a refactor you'd like, a review comment
   outside the change: `add` it with enough context that someone else can start, and don't do it in
   your current branch.
-- **Scope.** `base` is work for the public repo (done as `omnidev`). `instance` is work on one
-  machine's instance branch (done as the operator, in a worktree).
+- **Scope.** `base` is work for the public repo — branches, pushes, GitHub PRs, reviews, and merges
+  are done exclusively as `omnidev` directly against `github.com/satpat2590/omni-os` (never left
+  only in a local bare repo and never routed through `omni`). `instance` is work on one machine's
+  private `instance/<name>` branch (done as `omni` in a worktree; `omni` only pulls read-only base
+  updates from public `main`).
 
 ## Writing a good card
 

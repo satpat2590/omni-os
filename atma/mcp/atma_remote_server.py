@@ -1,11 +1,13 @@
 import os
+from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any, Dict, Optional
 
 import httpx
 from mcp.server.fastmcp import FastMCP
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
 ATMA_BASE_URL = os.getenv("ATMA_BASE_URL")
 ATMA_BEARER_TOKEN = os.getenv("ATMA_BEARER_TOKEN")
@@ -17,6 +19,12 @@ if not ATMA_BASE_URL:
 if not ATMA_BEARER_TOKEN:
     raise RuntimeError("ATMA_BEARER_TOKEN must be set")
 
+
+url = urlsplit(ATMA_BASE_URL)
+if not url.hostname or url.username is not None or url.query or url.fragment or not (
+    url.scheme == "https" or (url.scheme == "http" and url.hostname in ("localhost","127.0.0.1","::1"))
+):
+    raise RuntimeError("Use HTTPS or a loopback HTTP URL for the Atma API")
 
 mcp = FastMCP(
     "Atma Remote",
@@ -135,17 +143,21 @@ async def atma_list_completed_tasks(limit: int = 20, offset: int = 0) -> list[di
 @mcp.tool()
 async def atma_create_task(
     title: str,
-    category: str,
+    category: Optional[str] = None,
     description: Optional[str] = None,
     priority: int = 3,
     due_date: Optional[str] = None,
     is_recurring: bool = False,
     recurrence_pattern: Optional[str] = None,
+    routine: Optional[dict] = None,
+    tag_id: Optional[int] = None,
 ) -> dict:
     """Create a new Atma task."""
     body = _drop_none(
         {
             "title": title,
+            "routine": routine,
+            "tag_id": tag_id,
             "description": description,
             "category": category,
             "priority": priority,
@@ -168,11 +180,15 @@ async def atma_update_task(
     is_recurring: Optional[bool] = None,
     recurrence_pattern: Optional[str] = None,
     is_active: Optional[bool] = None,
+    routine: Optional[dict] = None,
+    tag_id: Optional[int] = None,
 ) -> dict:
     """Update an existing Atma task."""
     body = _drop_none(
         {
             "title": title,
+            "routine": routine,
+            "tag_id": tag_id,
             "description": description,
             "category": category,
             "priority": priority,
@@ -197,12 +213,9 @@ async def atma_complete_task(task_id: int, quality: int = 3, notes: str = "") ->
 
 def main() -> None:
     transport = os.getenv("ATMA_TRANSPORT", "stdio")
-    if transport == "streamable-http":
-        mcp.run(transport="streamable-http")
-    elif transport == "sse":
-        mcp.run(transport="sse")
-    else:
-        mcp.run()
+    if transport != "stdio":
+        raise RuntimeError("Use the installed Atma bridge for authenticated HTTP")
+    mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":

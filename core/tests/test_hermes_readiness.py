@@ -32,10 +32,10 @@ def _registry(tmp_path, extra=""):
     path.write_text(textwrap.dedent(f"""
         version: 1
         harnesses: {{script: {{kind: script}}, hermes: {{kind: hermes, bin: /bin/echo}}}}
-        domains: {{edoras: {{workdir: {tmp_path}}}, omni: {{workdir: {tmp_path}}}}}
+        domains: {{trading: {{workdir: {tmp_path}}}, omni: {{workdir: {tmp_path}}}}}
         jobs:
-          brief: {{domain: edoras, harness: hermes, profile: default, hermes_cron: "abc"}}
-          feed: {{domain: edoras, harness: script, command: [/bin/echo], launchd: dev.omni.feed, schedule: "every 15m"}}
+          brief: {{domain: trading, harness: hermes, profile: default, hermes_cron: "abc"}}
+          feed: {{domain: trading, harness: script, command: [/bin/echo], launchd: dev.omni.feed, schedule: "every 15m"}}
     """) + extra)
     return load(path)
 
@@ -45,7 +45,7 @@ def test_a_hermes_cron_job_takes_no_prompt_and_is_never_run_by_omni(tmp_path):
     registry = _registry(tmp_path)
     assert runner._refusal(registry, registry.job("brief"), ledger=None).startswith("fired by Hermes cron")
     with pytest.raises(RegistryError, match="hermes harness"):
-        _registry(tmp_path, '  bad: {domain: edoras, harness: script, hermes_cron: "x"}\n')
+        _registry(tmp_path, '  bad: {domain: trading, harness: script, hermes_cron: "x"}\n')
 
 
 @pytest.mark.parametrize("job, status, fragment", [
@@ -74,12 +74,12 @@ class Ledger:
 
 
 def test_sync_records_finished_sessions_once_matched_by_title(tmp_path):
-    home = _hermes_home(tmp_path, [{"id": "abc", "name": "Argus Brief", "enabled": True}], sessions=[
-        ("s1", "cron", "Argus Brief · Nov 18 09:00", "m", NOW - 100, NOW - 50, "cron_complete", 10, 2, None, 0.25),
+    home = _hermes_home(tmp_path, [{"id": "abc", "name": "Watcher Brief", "enabled": True}], sessions=[
+        ("s1", "cron", "Watcher Brief · Nov 18 09:00", "m", NOW - 100, NOW - 50, "cron_complete", 10, 2, None, 0.25),
         ("s2", "cron", "Something Else · Nov 18", "m", NOW - 100, NOW - 50, None, 1, 1, 0.01, None),
         ("s3", "cron", None, "m", NOW - 100, NOW - 50, "cron_complete", 0, 0, None, None),
-        ("s4", "cron", "Argus Brief · Nov 18 10:00", "m", NOW - 40, None, None, 0, 0, None, None),
-        ("s5", "cron", "Argus Brief · Nov 18 11:00", "m", NOW - 30, NOW - 20, "startup_orphan_reap", 0, 0, None, None),
+        ("s4", "cron", "Watcher Brief · Nov 18 10:00", "m", NOW - 40, None, None, 0, 0, None, None),
+        ("s5", "cron", "Watcher Brief · Nov 18 11:00", "m", NOW - 30, NOW - 20, "startup_orphan_reap", 0, 0, None, None),
     ])
     registry, ledger = _registry(tmp_path), Ledger()
     assert hermes_cron.sync(registry, ledger, home=home, now=NOW) == {"recorded": 3, "already": 0, "unmatched": 1}
@@ -93,7 +93,7 @@ def test_sync_records_finished_sessions_once_matched_by_title(tmp_path):
 
 READY = """
 readiness:
-  domains: [edoras]
+  domains: [trading]
   min_success: 0.9
   freshness:
     candles: {sqlite: /tmp/x.db, query: "select 1", max_age: 1h}

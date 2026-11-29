@@ -48,8 +48,12 @@ def test_a_machine_can_add_private_patterns_without_publishing_them(tmp_path, mo
     assert _scan(tmp_path, "Alice's tasks", **hygiene.extra_patterns()) == ["machine pattern 1"]
 
 
-def test_the_repository_itself_is_clean():
-    os.chdir(ROOT)
+@pytest.mark.skipif(
+    (ROOT / "core" / "registry.yaml").exists(),
+    reason="instance branch (core/registry.yaml present); repository hygiene check is base-only",
+)
+def test_the_repository_itself_is_clean(monkeypatch):
+    monkeypatch.chdir(ROOT)
     assert hygiene.main([]) == 0
 
 

@@ -3,7 +3,7 @@
 
 Architecture:
   Tier 0: You (center anchor)
-  Tier 1: Domains   (physical, mental, financial, social, edoras)
+  Tier 1: Domains   (physical, mental, financial, social, ...)
   Tier 2: Fields    (root tags: Health, Computer Science, Finance, ...)
   Tier 3: Subfields (child tags: Strength Training, NLP, Poetry, ...)
   Tier 4: Tasks     (leaves, only rendered at deep zoom by frontend)
@@ -13,21 +13,6 @@ Edges:
   - cross-pollination: subfields linked when a task shares both tags
   - membership: task -> its tags
 """
-import os, sys
-
-# Cron may invoke this via bare `python3` (ignoring shebang). If any required
-# package is missing, re-exec under the conda interpreter which has them all.
-try:
-    import psycopg2  # noqa: F401
-    import sklearn  # noqa: F401
-    import numpy  # noqa: F401
-except ImportError:
-    conda = os.path.expanduser("~/miniconda3/bin/python3")
-    if os.path.exists(conda) and os.path.realpath(conda) != os.path.realpath(sys.executable):
-        os.execv(conda, [conda, os.path.abspath(__file__)] + sys.argv[1:])
-    raise
-
-
 import json
 import os
 from collections import defaultdict
@@ -36,7 +21,6 @@ from pathlib import Path
 
 import numpy as np
 
-HOME = Path.home()
 OUT_DIR = Path(__file__).resolve().parent / "static"
 GRAPH_JSON = OUT_DIR / "graph.json"
 

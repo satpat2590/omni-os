@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# omni-review-gate — risk-tiered automated review and merge gate wrapper.
+set -euo pipefail
+
+SELF="$0"
+while [ -L "$SELF" ]; do
+  _dir="$(cd "$(dirname "$SELF")" && pwd)"
+  SELF="$(readlink "$SELF")"
+  case "$SELF" in /*) : ;; *) SELF="$_dir/$SELF" ;; esac
+done
+BIN="$(cd "$(dirname "$SELF")" && pwd)"
+ROOT="$(cd "$BIN/../.." && pwd)"
+PY="${OMNI_PYTHON:-$ROOT/core/.venv/bin/python}"
+[ -x "$PY" ] || PY=python3
+
+exec "$PY" "$ROOT/scripts/review_gate.py" "$@"

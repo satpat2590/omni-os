@@ -8,8 +8,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from collections import defaultdict
+from datetime import datetime, timezone
+
 import classifier
-from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env
+from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env, owner_id
 
 SETTINGS = STATE / "desktop-settings.json"
 
@@ -128,34 +131,62 @@ def operation(action, data):
         return platform
     sys.path.insert(0,str(ROOT/"atma/api"))
     from utils import governance
-    from utils.data import TaskCreate
+    from utils.data import TaskCreate, CompletionData
+    from utils.routines import Routine, progress
+    from utils.daily import tag_paths
     from utils.db import db
     from main import complete_task_record
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
+    uid = owner_id()
     if action == "add":
-        governance.create(TaskCreate(title=data["title"].strip()),1,1)
+        governance.create(TaskCreate(title=data["title"].strip(), description=data.get("description") or None,
+                                   tag_id=data.get("tag_id"), routine=data.get("routine")), uid, uid)
     elif action in ("edit","complete","archive"):
         tid = int(data["id"])
-        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=1 or assigned_to is null)",(tid,)):
+        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
             raise ValueError("This task is no longer active.")
         if action == "complete":
-            complete_task_record(tid,None)
+            complete_task_record(tid,CompletionData(notes=data.get("notes", "")))
         elif action == "edit":
-            if "description" in data:
-                db.query("update tasks set title=%s, description=%s where id=%s",
-                         (data["title"].strip(), data["description"].strip() or None, tid))
-            else:
-                db.query("update tasks set title=%s where id=%s",(data["title"].strip(),tid))
+            changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
+            if changes.get("routine"):
+                changes["routine"] = Routine.model_validate(changes["routine"])
+            if not governance.edit(tid, changes, owner=uid):
+                raise ValueError("This task is no longer active.")
         else:
-            db.query("update tasks set is_active=false where id=%s",(tid,))
-    tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,
+            governance.edit(tid, {"is_active":False}, owner=uid)
+    from utils.change_feed import revision
+    with db.cursor() as cur:
+        snapshot_revision = revision(cur)
+    tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,t.created_at,t.routine,
+        t.is_recurring,t.recurrence_pattern,
         t.classification->>'method' as classification_method,coalesce(sum(c.points),0)::int points
         from tasks t left join task_completions c on c.task_id=t.id
-        where t.assigned_to=1 or t.assigned_to is null group by t.id order by t.id desc""")
+        where t.assigned_to=%s or t.assigned_to is null group by t.id order by t.id desc""",(uid,))
     tags = db.query("select id,parent_tag_id,name,category from tags order by name,id")
     links = db.query("select task_id,tag_id from task_tags")
-    return dict(platform,tasks=tasks,tree=tree(tasks,tags,links))
+    paths = {r["id"]:" → ".join([r["category"].title(), *r["path"]]) for r in tag_paths()}
+    labels = defaultdict(list)
+    for link in links:
+        if link["tag_id"] in paths:
+            labels[link["task_id"]].append(paths[link["tag_id"]])
+    history = db.query("""select c.id,c.task_id,c.completed_at,c.points,c.notes,c.check_in,t.title
+        from task_completions c join tasks t on t.id=c.task_id where t.assigned_to=%s or t.assigned_to is null
+        order by c.completed_at desc,c.id desc""",(uid,))
+    stamps = defaultdict(list)
+    for event in history:
+        stamp = datetime.fromisoformat(event["completed_at"])
+        stamps[event["task_id"]].append(stamp)
+        snap = event.get("check_in") or {}
+        event.update(title=snap.get("title", event["title"]), day=snap.get("local_day") or stamp.astimezone().date().isoformat())
+    now = datetime.now(timezone.utc)
+    for task in tasks:
+        task["labels"] = sorted(labels[task["id"]])
+        if task["routine"]:
+            task["progress"] = progress(task["routine"],datetime.fromisoformat(task["created_at"]),now,stamps[task["id"]])
+    return dict(platform,revision=snapshot_revision,tasks=tasks,tree=tree(tasks,tags,links),history=history,
+                tag_options=[dict(id=i,label=label) for i,label in sorted(paths.items(),key=lambda pair:pair[1])])
 
 
 if __name__ == "__main__":
@@ -163,9 +194,16 @@ if __name__ == "__main__":
     os.dup2(sys.stderr.fileno(),sys.stdout.fileno())
     try:
         os.umask(0o077)
-        with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
-            fcntl.flock(lock,fcntl.LOCK_EX)
-            result = operation(sys.argv[1],json.load(sys.stdin))
+        action, payload = sys.argv[1], json.load(sys.stdin)
+        if action == "watch":
+            os.environ.update(runtime_env())
+            sys.path.insert(0, str(ROOT/"atma/api"))
+            from utils.change_feed import wait
+            result = {"revision": wait(int(payload["revision"]), 25)}
+        else:
+            with (STATE/"desktop.lock").open("a") as lock, contextlib.redirect_stdout(sys.stderr):
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                result = operation(action, payload)
         print(json.dumps(result),file=output,flush=True)
     except Exception as exc:
         print(json.dumps({"error":str(exc)}),file=output,flush=True)

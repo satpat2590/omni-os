@@ -71,3 +71,40 @@ jobs:
           fetch-depth: 0
       - name: Every commit names its card and agent
         run: python3 scripts/check_trailers.py "origin/${{ github.base_ref }}..HEAD"
+
+  review-tier:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify review tier
+        run: |
+          verdict="$(python3 scripts/review_gate.py "origin/${{ github.base_ref }}...HEAD" --json)"
+          echo "$verdict"
+          python3 -c '
+          import json, os, sys
+          v = json.loads(sys.argv[1])
+          tier = v["tier"]
+          n_files = len(v["changed_files"])
+          lines_changed = v["lines_changed"]
+          eligible = v["auto_merge_eligible"]
+          badge = "auto-merge eligible" if tier == "auto" else "requires human / architectural review"
+          lines = [
+              f"### Review Tier: `{tier}` ({badge})",
+              "",
+              f"- **Changed files:** {n_files}",
+              f"- **Lines changed:** {lines_changed}",
+              f"- **Auto-merge eligible (once checks pass):** `{eligible}`",
+          ]
+          if v["reasons"]:
+              lines.append("- **Reasons:**")
+              for r in v["reasons"]:
+                  lines.append(f"  - {r}")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          ' "$verdict"

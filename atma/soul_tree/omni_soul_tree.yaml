@@ -1,0 +1,2109 @@
+version: 2
+name: omni-soul-tree
+roots:
+  - physical
+  - mental
+  - financial
+  - social
+root_descriptions:
+  physical:
+    description: Physical fitness, strength training, cardiovascular endurance, daily movement, athletics, nutrition, sleep
+      hygiene, recovery, and preventive medical care.
+    outcome: I intend to train, nourish, recover, or maintain my physical body and health.
+  mental:
+    description: Intellectual growth, mathematics, computer science, software engineering, human languages, music, writing,
+      science, reading, meta-learning, and mindful focus.
+    outcome: I intend to learn, study, build cognitive or technical craft, or train my mind.
+  financial:
+    description: Personal finance, budgeting, bills, emergency savings, investing, retirement, taxes, debt management, credit
+      health, and career income.
+    outcome: I intend to manage, protect, or grow my personal financial well-being and career income.
+  social:
+    description: Family, friendships, romantic partnerships, community volunteering, professional networking, public speaking,
+      mentorship, and interpersonal communication.
+    outcome: I intend to connect with people, contribute to community, or strengthen communication.
+nodes:
+  - id: physical/endurance
+    name: Endurance
+    category: physical
+    parent: null
+    description: Sustained aerobic and cardiovascular conditioning that raises heart rate and stamina.
+    outcome: I intend to build cardiovascular stamina and aerobic capacity.
+    includes:
+      - Mixed-modality cardio, jump rope, stair climber, elliptical, or zone-2 aerobic blocks
+      - General cardiovascular conditioning not specific to running, cycling, or swimming/rowing
+    excludes:
+      - Running (use physical/endurance/running), cycling (use physical/endurance/cycling), or swimming/rowing
+      - Casual low-effort strolls (use physical/movement/walking) or resistance lifting (use physical/strength-training)
+    examples:
+      - Zone-2 aerobic cardio block
+      - Thirty minutes on the stair climber
+      - Jump rope conditioning intervals
+      - Elliptical heart-rate endurance drill
+      - Cross-training aerobic stamina circuit
+    governance: null
+  - id: physical/endurance/cycling
+    name: Cycling
+    category: physical
+    parent: physical/endurance
+    description: Outdoor road, gravel, mountain, or indoor stationary biking for cardiovascular fitness.
+    outcome: I intend to ride a bicycle or train on an indoor bike.
+    includes:
+      - Road cycling, bike commuting for fitness, spin classes, and indoor trainer intervals
+      - FTP tests, cadence drills, and endurance bicycle rides
+    excludes:
+      - Running or rowing cardio (use sibling endurance nodes)
+      - Bicycle repair errands without riding (abstain)
+    examples:
+      - Go cycling
+      - Forty-five minute indoor spin ride
+      - Road bike climb along the river loop
+      - Bike commute round trip for cardio
+      - Threshold cadence intervals on stationary trainer
+    governance: null
+  - id: physical/endurance/running
+    name: Running
+    category: physical
+    parent: physical/endurance
+    description: Road, trail, treadmill, and track running for pace, distance, and race preparation.
+    outcome: I intend to go running or train for a running distance.
+    includes:
+      - Jogging, tempo runs, track intervals, hill sprints, and 5k/10k/marathon prep
+      - Treadmill or trail running workouts focused on pace or mileage
+    excludes:
+      - Casual walking or trail hiking (use physical/movement/walking or physical/movement/hiking)
+      - Cycling or swimming cardio (use sibling endurance nodes)
+    examples:
+      - Go for a run
+      - Five-kilometer tempo jog in the park
+      - Track intervals eight by four hundred meters
+      - Half-marathon long slow distance run
+      - Treadmill hill sprint progression
+    governance: null
+  - id: physical/endurance/swimming-and-rowing
+    name: Swimming and Rowing
+    category: physical
+    parent: physical/endurance
+    description: Low-impact aquatic lap swimming and rowing ergometer endurance workouts.
+    outcome: I intend to swim laps or row for cardiovascular conditioning.
+    includes:
+      - Pool freestyle, breaststroke, kickboard drills, and open-water swim conditioning
+      - Concept2 ergometer rowing splits, 2k/5k rows, and paddling stamina
+    excludes:
+      - Watching someone else swim or photographing a pool lesson (abstain)
+      - Barbell bent-over rows for hypertrophy (use physical/strength-training)
+    examples:
+      - Go swimming
+      - Freestyle pool laps for thirty minutes
+      - Five-kilometer ergometer rowing piece
+      - Two-thousand-meter rowing split benchmark
+      - Open-water endurance swim drill
+    governance: null
+  - id: physical/movement
+    name: Movement
+    category: physical
+    parent: null
+    description: Everyday active living, low-impact movement habits, and general kinetic routines.
+    outcome: I intend to stay physically active through everyday movement.
+    includes:
+      - General non-specific movement breaks, dance flow, or staying active across the day
+      - Light active-recovery movement that spans multiple styles
+    excludes:
+      - Heavy barbell lifting (use physical/strength-training) or sustained cardio (use physical/endurance)
+      - Dedicated walking, hiking, yoga, pilates, or mobility/stretching children
+    examples:
+      - Take hourly movement breaks at home
+      - Light calisthenic flow for daily energy
+      - Dance around the living room for twenty minutes
+      - Active outdoor movement circuit
+      - Keep my body moving between errands
+    governance: null
+  - id: physical/movement/hiking
+    name: Hiking
+    category: physical
+    parent: physical/movement
+    description: Outdoor trail trekking, elevation climbs, and backcountry day hikes.
+    outcome: I intend to hike an outdoor trail.
+    includes:
+      - Mountain summit hikes, state park loops, ridge scrambles, and backpacking treks
+      - Planning and completing elevation trail outings
+    excludes:
+      - Flat neighborhood walking or daily step errands (use physical/movement/walking)
+      - Trail running for race pace (use physical/endurance/running)
+    examples:
+      - Go hiking
+      - Climb the ridge trail this weekend
+      - State park loop hike with elevation gain
+      - Pack daypack for a mountain summit trek
+      - Forest trail outing to the scenic lookout
+    governance: null
+  - id: physical/movement/mobility-and-stretching
+    name: Mobility and Stretching
+    category: physical
+    parent: physical/movement
+    description: Active joint range-of-motion drills, dynamic warmups, and muscle-lengthening flexibility stretches.
+    outcome: I intend to improve joint mobility and muscular flexibility.
+    includes:
+      - Hip openers, 90/90 switches, shoulder dislocates, band pull-aparts, and scapular wall slides
+      - Static hamstring/back/neck stretches and pre-workout or post-workout flexibility routines
+    excludes:
+      - Prescribed injury rehabilitation exercises (use physical/sleep-and-recovery/rest-and-rehab)
+      - Full yoga classes (use physical/movement/yoga) or loaded lifting sets (use physical/strength-training)
+    examples:
+      - Do stretches
+      - Full-body hamstring and hip-flexor flexibility routine
+      - Ninety-ninety hip switches and ankle mobility drills
+      - Shoulder dislocates and scapular wall slides before overhead work
+      - Post-desk neck and thoracic spine stretching
+    governance: null
+  - id: physical/movement/pilates
+    name: Pilates
+    category: physical
+    parent: physical/movement
+    description: Controlled core stabilization, reformer conditioning, and mat Pilates sequences.
+    outcome: I intend to practice Pilates.
+    includes:
+      - Reformer Pilates studio classes and guided mat Pilates routines
+      - Pelvic stability, spinal articulation, and controlled core endurance
+    excludes:
+      - Yoga flows and sun salutations (use physical/movement/yoga)
+      - Heavy barbell resistance lifting (use physical/strength-training)
+    examples:
+      - Do Pilates
+      - Book a reformer Pilates studio session
+      - Mat Pilates core stabilization routine
+      - Follow a thirty-minute Pilates video
+      - Controlled pelvic and spinal Pilates drill
+    governance: null
+  - id: physical/movement/walking
+    name: Walking
+    category: physical
+    parent: physical/movement
+    description: Low-impact daily walking for step targets, fresh air, and gentle circulation.
+    outcome: I intend to go for a walk.
+    includes:
+      - Neighborhood strolls, lunchtime walks, walking commutes, and step-count goals
+      - Incline treadmill walking for low-impact steps
+    excludes:
+      - Mountain or elevation trail hikes (use physical/movement/hiking)
+      - Running or jogging workouts (use physical/endurance/running)
+    examples:
+      - Go for a walk
+      - Hit ten thousand daily steps
+      - Stroll around the neighborhood after dinner
+      - Walk to the coffee shop instead of driving
+      - Brisk lunchtime walk through the park
+    governance: null
+  - id: physical/movement/yoga
+    name: Yoga
+    category: physical
+    parent: physical/movement
+    description: Asana postures, vinyasa flows, pranayama breath, and mindful yoga classes.
+    outcome: I intend to practice yoga.
+    includes:
+      - Vinyasa, hatha, yin, ashtanga, hot yoga classes, and sun salutations
+      - Guided yoga flows combining postures and breath
+    excludes:
+      - Seated silent meditation without postures (use mental/mindfulness-and-focus/meditation-and-reflection)
+      - Non-yoga static stretching or joint warmups (use physical/movement/mobility-and-stretching)
+    examples:
+      - Practice yoga
+      - Morning sun salutations on the mat
+      - Attend an evening vinyasa flow class
+      - Restorative yin yoga wind-down
+      - Hot yoga balance and breath sequence
+    governance: null
+  - id: physical/nutrition
+    name: Nutrition
+    category: physical
+    parent: null
+    description: Nourishing eating habits, whole-food choices, kitchen planning, and dietary balance.
+    outcome: I intend to improve my diet and nutritional habits.
+    includes:
+      - Broad nutrition overhauls, dietary check-ins, and healthy eating habits spanning meals and hydration
+      - Consulting nutrition guidelines or resetting weekly eating patterns
+    excludes:
+      - Cooking/meal prep tasks (use physical/nutrition/cooking-and-meal-prep)
+      - Macro tracking or hydration/supplements (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Plan healthy meals
+      - Audit weekly dietary habits for whole foods
+      - Cut back on ultra-processed afternoon snacks
+      - Design a balanced Mediterranean eating plan
+      - Stock the pantry with nutritious staples
+    governance: null
+  - id: physical/nutrition/cooking-and-meal-prep
+    name: Cooking and Meal Prep
+    category: physical
+    parent: physical/nutrition
+    description: Preparing home-cooked meals, batch meal prepping, trying recipes, and healthy grocery shopping.
+    outcome: I intend to cook or prep nutritious meals.
+    includes:
+      - Cooking dinner from scratch, learning a new recipe, and batch-prepping lunches
+      - Making a healthy grocery list and shopping for fresh produce and lean proteins
+    excludes:
+      - Dining out socially with friends (use social/friendships) or budgeting grocery spend (use financial/budgeting-and-cashflow)
+      - Logging calories, protein grams, or water intake (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Batch prep chicken and roasted vegetable lunches
+      - Cook a homemade lentil curry recipe
+      - Shop for fresh produce and lean groceries
+      - Roast sheet-pan salmon and quinoa for dinner
+      - Chop overnight oats and breakfast bowls for weekdays
+    governance: null
+  - id: physical/nutrition/macros-and-hydration
+    name: Macros and Hydration
+    category: physical
+    parent: physical/nutrition
+    description: Tracking protein, calories, micronutrients, daily water intake, electrolytes, and supplements.
+    outcome: I intend to hit my nutrition targets, hydration, or supplement routine.
+    includes:
+      - Logging daily calories, protein, fiber, and carbohydrate macros
+      - Drinking daily water targets, mixing electrolytes, and taking vitamins or creatine
+    excludes:
+      - Cooking recipes or grocery trips (use physical/nutrition/cooking-and-meal-prep)
+      - Filling medical prescriptions from a doctor (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Drink three liters of water across the day
+      - Log daily protein and fiber macros
+      - Take vitamin D and omega-three supplements
+      - Mix electrolytes before summer training
+      - Hit one hundred fifty grams of daily protein
+    governance: null
+  - id: physical/preventive-health
+    name: Preventive Health
+    category: physical
+    parent: null
+    description: Proactive healthcare maintenance, biometric monitoring, and daily physical longevity habits.
+    outcome: I intend to proactively safeguard my long-term physical health.
+    includes:
+      - General preventive health planning, skincare/sunscreen habits, and health record organization
+      - Biometric screening follow-ups not specific to medical appointments or ergonomics
+    excludes:
+      - Doctor, dental, vision, or lab appointments (use physical/preventive-health/medical-and-dental)
+      - Workstation ergonomics and posture checks (use physical/preventive-health/posture-and-ergonomics)
+    examples:
+      - Apply daily broad-spectrum sunscreen outdoors
+      - Update personal vaccination and health history records
+      - Check home blood pressure baseline readings
+      - Wear ear protection at loud live venues
+      - Organize annual preventive wellness checklist
+    governance: null
+  - id: physical/preventive-health/medical-and-dental
+    name: Medical and Dental
+    category: physical
+    parent: physical/preventive-health
+    description: Doctor checkups, dental cleanings, eye exams, bloodwork labs, vaccinations, and prescriptions.
+    outcome: I intend to handle a medical, dental, or vision care appointment.
+    includes:
+      - Annual physicals, primary care visits, dermatologist checks, dental cleanings, and optometry
+      - Lab blood panels, flu/vaccine boosters, and pharmacy prescription refills
+    excludes:
+      - Paying or disputing medical bills (use financial/bills-and-obligations)
+      - Physical therapy rehab exercises (use physical/sleep-and-recovery/rest-and-rehab)
+    examples:
+      - Schedule a checkup
+      - Book semiannual dentist cleaning and exam
+      - Fast overnight for morning bloodwork lipid panel
+      - Refill asthma inhaler prescription at the pharmacy
+      - Get an annual optometrist eye exam
+    governance: null
+  - id: physical/preventive-health/posture-and-ergonomics
+    name: Posture and Ergonomics
+    category: physical
+    parent: physical/preventive-health
+    description: Desk ergonomics, monitor height, standing intervals, and spinal alignment habits.
+    outcome: I intend to improve my posture and workstation ergonomics.
+    includes:
+      - Adjusting chair lumbar support, desk height, keyboard tilt, and eye-level monitor placement
+      - Hourly posture resets, alternating sit-stand intervals, and eye-strain breaks
+    excludes:
+      - Active stretching routines (use physical/movement/mobility-and-stretching)
+      - Core Pilates studio workouts (use physical/movement/pilates)
+    examples:
+      - Raise monitor stand to eye level for neck alignment
+      - Alternate standing desk intervals every forty-five minutes
+      - Configure ergonomic split keyboard and chair lumbar
+      - Check spinal alignment while working at the laptop
+      - Follow twenty-twenty-twenty eye-strain rest breaks
+    governance: null
+  - id: physical/sleep-and-recovery
+    name: Sleep and Recovery
+    category: physical
+    parent: null
+    description: Restorative sleep, deliberate recovery protocols, and physical down-regulation between training days.
+    outcome: I intend to prioritize physical rest and recovery.
+    includes:
+      - General recovery planning balancing sleep, deload weeks, and stress reduction
+      - Contrast therapy, sauna, cold plunge, or restorative rest planning
+    excludes:
+      - Sleep schedule and bedtime habits (use physical/sleep-and-recovery/sleep-hygiene)
+      - Injury rehab, physical therapy, and foam rolling (use physical/sleep-and-recovery/rest-and-rehab)
+    examples:
+      - Plan a deload recovery week after heavy training
+      - Sauna and cold-plunge contrast recovery
+      - Track resting heart rate and recovery readiness
+      - Schedule an unhurried restoration afternoon
+      - Balance weekly training load with recovery
+    governance: null
+  - id: physical/sleep-and-recovery/rest-and-rehab
+    name: Rest and Rehab
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Deliberate rest days, physical therapy exercises, myofascial release, and injury rehabilitation.
+    outcome: I intend to rehabilitate an injury or take restorative physical recovery.
+    includes:
+      - Physical therapy appointments and prescribed tendon/joint rehab exercises
+      - Foam rolling, lacrosse-ball release, icing, and scheduled complete rest days
+    excludes:
+      - Routine flexibility stretching on healthy joints (use physical/movement/mobility-and-stretching)
+      - Annual checkups, dental cleanings, and vaccinations (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Complete prescribed knee physical therapy exercises
+      - Take a full rest day for sore muscles
+      - Foam roll calves and upper back after long mileage
+      - Attend sports physiotherapy evaluation for ankle sprain
+      - Ice inflamed elbow and do eccentric rehab reps
+    governance: null
+  - id: physical/sleep-and-recovery/sleep-hygiene
+    name: Sleep Hygiene
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Consistent bedtimes, circadian alignment, wind-down routines, and restorative sleep duration.
+    outcome: I intend to improve my sleep schedule and quality.
+    includes:
+      - Going to bed on time, screen-free wind-down, morning sunlight, and bedroom darkness/temperature
+      - Fixing irregular sleep schedules and getting eight hours of rest
+    excludes:
+      - Daytime injury rehabilitation or physical therapy (use physical/sleep-and-recovery/rest-and-rehab)
+      - Evening meditation practice (use mental/mindfulness-and-focus/meditation-and-reflection)
+    examples:
+      - Get into bed by eleven for eight hours of sleep
+      - Turn off bright screens an hour before bedtime
+      - Set a consistent morning wake-up alarm
+      - Dim bedroom lights for circadian wind-down
+      - Avoid late-afternoon caffeine to protect deep sleep
+    governance: null
+  - id: physical/sports-and-athletics
+    name: Sports and Athletics
+    category: physical
+    parent: null
+    description: Competitive, recreational, and skill-based athletic sports outside solo gym or cardio routines.
+    outcome: I intend to play or train in an athletic sport.
+    includes:
+      - General multi-sport athletic play, agility drills, and recreational league participation
+      - Skill sports not covered by a single child node
+    excludes:
+      - Watching sports on television or attending a game as a spectator (abstain)
+      - Solo running, cycling, swimming (use physical/endurance) or lifting (use physical/strength-training)
+    examples:
+      - Cone agility and footwork drills on the field
+      - Play a recreational pickup sport at the park
+      - Train athletic hand-eye coordination drills
+      - Join weekend intramural athletic scrimmage
+      - Skiing or snowboarding day on the slopes
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing
+    name: Martial Arts and Climbing
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Combat sport sparring, martial arts technique, indoor bouldering, and rock climbing.
+    outcome: I intend to train martial arts or go climbing.
+    includes:
+      - Boxing heavy-bag rounds, Muay Thai, Brazilian jiu-jitsu rolling, judo, and karate
+      - Indoor bouldering problems, top-rope climbing, lead climbing, and hangboard grip drills
+    excludes:
+      - Ball, field, and racket games (use physical/sports-and-athletics/team-and-racket-sports)
+      - Hiking mountain trails without technical climbing (use physical/movement/hiking)
+    examples:
+      - Indoor bouldering session at the climbing wall
+      - Brazilian jiu-jitsu sparring and guard drills
+      - Boxing heavy-bag combinations and footwork
+      - Top-rope lead climbing at the crag
+      - Muay Thai pad work and clinching class
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports
+    name: Team and Racket Sports
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Court and field games including basketball, soccer, volleyball, tennis, pickleball, and badminton.
+    outcome: I intend to play or drill a team or racket sport.
+    includes:
+      - Tennis serves, pickleball doubles, squash, badminton, and table tennis rallies
+      - Pickup basketball, soccer matches, ultimate frisbee, and volleyball leagues
+    excludes:
+      - Combat sports or climbing (use physical/sports-and-athletics/martial-arts-and-climbing)
+      - Spectating a professional basketball or soccer broadcast (abstain)
+    examples:
+      - Play tennis singles at the neighborhood courts
+      - Pickup basketball run at the community gym
+      - Pickleball doubles match with partners
+      - Evening recreational soccer league game
+      - Badminton footwork and smash drills
+    governance: null
+  - id: physical/strength-training
+    name: Strength Training
+    category: physical
+    parent: null
+    description: Resistance workouts using free weights, machines, cables, or bodyweight to build muscular force and hypertrophy.
+    outcome: I intend to build muscular strength through resistance training.
+    includes:
+      - Full-body or split resistance sessions with barbells, dumbbells, kettlebells, or bands
+      - Pull-ups, rows, overhead presses, and progressive overload lifting
+    excludes:
+      - Specific named compound lifts with dedicated children (Squats, Deadlifts, Bench Press, Push-ups)
+      - Aerobic cardio sessions (use physical/endurance) or mobility warmups (use physical/movement/mobility-and-stretching)
+    examples:
+      - Lift weights
+      - Do strength training
+      - Full body dumbbell resistance session
+      - Upper-body pull day with rows and chin-ups
+      - Kettlebell hypertrophy circuit
+    governance: null
+  - id: physical/strength-training/bench-press
+    name: Bench Press
+    category: physical
+    parent: physical/strength-training
+    description: Horizontal barbell or dumbbell pressing focused on chest, triceps, and bench press progression.
+    outcome: I intend to train the bench press.
+    includes:
+      - Flat, incline, or close-grip barbell and dumbbell bench press sets
+      - Bench press technique work, pause reps, or testing a bench max
+    excludes:
+      - Bodyweight push-ups (use physical/strength-training/push-ups)
+      - General full-body or non-bench resistance sessions (use physical/strength-training)
+    examples:
+      - Practice bench press
+      - Barbell bench five sets of five
+      - Incline dumbbell press progression
+      - Pause bench technique work
+      - Test one-rep max on flat bench
+    governance: null
+  - id: physical/strength-training/deadlifts
+    name: Deadlifts
+    category: physical
+    parent: physical/strength-training
+    description: Posterior-chain hip-hinge lifting focused on conventional, sumo, trap-bar, and Romanian deadlift variations.
+    outcome: I intend to perform deadlift strength training.
+    includes:
+      - Conventional, sumo, Romanian, stiff-leg, or trap-bar deadlifts
+      - Deadlift lockout, grip strength, and hip-hinge barbell pulls
+    excludes:
+      - Knee-dominant leg exercises (use physical/strength-training/squats)
+      - Hamstring flexibility stretches without heavy load (use physical/movement/mobility-and-stretching)
+    examples:
+      - Do deadlifts
+      - Conventional barbell deadlift triples
+      - Romanian deadlifts for hamstrings
+      - Trap-bar hinge pulls at working weight
+      - Sumo deadlift form and lockout drill
+    governance: null
+  - id: physical/strength-training/push-ups
+    name: Push-ups
+    category: physical
+    parent: physical/strength-training
+    description: Bodyweight horizontal pushing exercises, high-rep push-up sets, and calisthenic progressions.
+    outcome: I intend to perform bodyweight push-ups.
+    includes:
+      - Standard, diamond, archer, incline, decline, or one-arm push-up drills
+      - Daily push-up volume challenges and calisthenics pushing sets
+    excludes:
+      - Weighted barbell or dumbbell bench pressing (use physical/strength-training/bench-press)
+      - Yoga chaturanga flow sequences (use physical/movement/yoga)
+    examples:
+      - Do push-ups
+      - Complete fifty strict push-ups
+      - Diamond push-up triceps finisher
+      - Train toward one-arm calisthenics push-ups
+      - Weighted vest push-up pyramid
+    governance: null
+  - id: physical/strength-training/squats
+    name: Squats
+    category: physical
+    parent: physical/strength-training
+    description: Lower-body squat variations building quadriceps, glute, and bracing strength.
+    outcome: I intend to perform squat strength training.
+    includes:
+      - Back squats, front squats, goblet squats, Bulgarian split squats, and box squats
+      - Squat depth, bracing, and lower-body leg-day barbell progressions
+    excludes:
+      - Hip-hinge barbell pulls (use physical/strength-training/deadlifts)
+      - Unloaded hip-opening stretches (use physical/movement/mobility-and-stretching)
+    examples:
+      - Do squats
+      - Do three sets of squats at the gym
+      - Heavy barbell back squat working sets
+      - Front squats with paused bottom position
+      - Goblet and Bulgarian split squat leg day
+    governance: null
+  - id: mental/computer-science
+    name: Computer Science
+    category: mental
+    parent: null
+    description: Foundational computing concepts spanning programming, theory of computation, and technical CS study.
+    outcome: I intend to study general computer science fundamentals.
+    includes:
+      - Broad CS curriculum planning, compilers/automata theory, or multi-topic technical interview prep
+      - General computing study not tied to one language, systems area, or shipping software
+    excludes:
+      - Building, testing, or shipping real software projects (use mental/computer-science/software-engineering)
+      - Dedicated subfields like Algorithms, Databases, Python, JavaScript, Machine Learning, or Systems
+    examples:
+      - Study finite automata and formal grammars
+      - Read a chapter on compiler lexical analysis
+      - Audit undergraduate computer science core syllabus
+      - Explore Turing machines and decidability theory
+      - Review broad technical computing fundamentals
+    governance: null
+  - id: mental/computer-science/algorithms
+    name: Algorithms
+    category: mental
+    parent: mental/computer-science
+    description: Data structures, algorithmic problem solving, dynamic programming, graph traversals, and Big-O analysis.
+    outcome: I intend to practice algorithms and data structures.
+    includes:
+      - LeetCode/competitive programming drills, trees, heaps, tries, union-find, and shortest paths
+      - Dynamic programming, greedy proofs, divide-and-conquer, and time/space complexity analysis
+    excludes:
+      - Pure mathematical induction or combinatorics without code/runtime analysis (use mental/mathematics/discrete-mathematics)
+      - Building production features or debugging app code (use mental/computer-science/software-engineering)
+    examples:
+      - Study algorithms
+      - Solve two dynamic programming knapsack exercises
+      - Implement Dijkstra shortest path with a min-heap
+      - Analyze amortized Big-O complexity of red-black trees
+      - Drill sliding-window and monotonic stack coding puzzles
+    governance: null
+  - id: mental/computer-science/databases
+    name: Databases
+    category: mental
+    parent: mental/computer-science
+    description: Relational data modeling, SQL queries, query optimization, indexing, and transaction isolation.
+    outcome: I intend to study or practice SQL and database design.
+    includes:
+      - Writing complex SQL joins, window functions, CTEs, and query execution plans (EXPLAIN)
+      - Studying PostgreSQL indexing (B-tree, GIN), normalization, MVCC, and ACID isolation levels
+    excludes:
+      - Low-level disk filesystems and raw LSM/WAL storage engines (use mental/computer-science/systems/storage)
+      - Designing app-specific table schemas for a feature build (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Study databases
+      - Practice SQL window functions and recursive CTEs
+      - Inspect PostgreSQL EXPLAIN ANALYZE query plans
+      - Compare B-tree versus GIN index trade-offs
+      - Review MVCC and serializable transaction isolation levels
+    governance: null
+  - id: mental/computer-science/javascript
+    name: JavaScript
+    category: mental
+    parent: mental/computer-science
+    description: JavaScript and TypeScript language semantics, closures, prototypes, promises, and event-loop internals.
+    outcome: I intend to study or practice JavaScript or TypeScript fundamentals.
+    includes:
+      - Learning JS/TS syntax, type narrowing, generics, closures, prototypes, and async promises
+      - Understanding V8 runtime mechanics, microtask queues, and ECMAScript language drills
+    excludes:
+      - Building React/CSS UI components or layouts for an app (use mental/computer-science/software-engineering/frontend-and-ui)
+      - Python language study (use mental/computer-science/python)
+    examples:
+      - Practice JavaScript
+      - Understand JavaScript closures and lexical scope
+      - Trace microtask versus macrotask event loop ordering
+      - Drill TypeScript discriminated unions and generics
+      - Study async promises and iterator protocols in JS
+    governance: null
+  - id: mental/computer-science/machine-learning
+    name: Machine Learning
+    category: mental
+    parent: mental/computer-science
+    description: Statistical learning theory, neural network architectures, optimization, transformers, and ML research papers.
+    outcome: I intend to study machine learning theory and research.
+    includes:
+      - Studying backpropagation, attention/transformers, diffusion, RL, and generalization bounds
+      - Reading arXiv ML papers, taking ML courses, and understanding loss functions or regularization
+    excludes:
+      - Building production training pipelines, ETL exports, or eval harnesses (use mental/computer-science/software-engineering/data-and-ml-systems)
+      - Pure linear algebra or probability theorems without ML context (use mental/mathematics/*)
+    examples:
+      - Study machine learning
+      - Read the transformer self-attention research paper
+      - Derive cross-entropy gradients in backpropagation
+      - Watch graduate lecture on variational autoencoders
+      - Compare LoRA and full-rank adaptation theory
+    governance: null
+  - id: mental/computer-science/python
+    name: Python
+    category: mental
+    parent: mental/computer-science
+    description: Python language idioms, decorators, generators, typing, asyncio semantics, and standard library mastery.
+    outcome: I intend to study or practice Python language fundamentals.
+    includes:
+      - Learning Python decorators, context managers, descriptors, dataclasses, generators, and asyncio
+      - Practicing Pythonic idioms, typing protocols, and CPython memory/GIL behavior
+    excludes:
+      - Refactoring, debugging, or writing unit tests for a software project (use mental/computer-science/software-engineering/debugging-and-testing)
+      - Building production APIs or CLI tools (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Practice Python
+      - Master Python generators and yield-from delegation
+      - Write custom context managers and decorators
+      - Study Python asyncio task groups and coroutines
+      - Explore Python descriptor protocol and dataclasses
+    governance: null
+  - id: mental/computer-science/software-engineering
+    name: Software Engineering
+    category: mental
+    parent: mental/computer-science
+    description: End-to-end delivery of working software projects, refactoring, code quality, and technical execution.
+    outcome: I intend to build, ship, or maintain working software.
+    includes:
+      - General multi-layer software engineering work spanning design, implementation, and shipping
+      - Working on personal coding projects, refactoring modules, or cross-cutting app tasks
+    excludes:
+      - Studying academic CS concepts or language tutorials (use sibling CS nodes)
+      - Specific engineering specialties (Architecture, Backend and APIs, Frontend and UI, Debugging and Testing, DevOps,
+        Data and ML Systems)
+    examples:
+      - Ship an end-to-end feature on my side project
+      - Refactor legacy module boundaries for clarity
+      - Clean up technical debt across the repository
+      - Build a working prototype for a personal utility
+      - Resolve backlog engineering tickets for the release
+    governance: null
+  - id: mental/computer-science/software-engineering/architecture
+    name: Architecture
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: System design, domain schemas, service boundaries, dependency graphs, and technical RFCs.
+    outcome: I intend to design the architecture or data model of a software system.
+    includes:
+      - Writing architecture docs, RFCs, ADRs, API contracts, and domain data schemas
+      - Designing dependency DAGs, module boundaries, state machines, and scaling trade-offs
+    excludes:
+      - Implementing endpoints or CLI commands (use backend-and-apis) or writing unit tests (use debugging-and-testing)
+      - Studying SQL syntax or database internals (use mental/computer-science/databases)
+    examples:
+      - Draft an RFC for service boundary decomposition
+      - Design the relational schema for recurring routines
+      - Model the task dependency DAG scheduling contract
+      - Sketch event-driven message flow architecture
+      - Document trade-offs in an architecture decision record
+    governance: null
+  - id: mental/computer-science/software-engineering/backend-and-apis
+    name: Backend and APIs
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Implementing server endpoints, CLI workflows, business logic, webhooks, and background workers.
+    outcome: I intend to implement backend services, APIs, or CLI commands.
+    includes:
+      - Building REST/GraphQL/RPC endpoints, authentication handlers, and server-side business logic
+      - Adding CLI subcommands, interactive terminal commands, and background worker jobs
+    excludes:
+      - Browser UI components and styling (use frontend-and-ui)
+      - CI pipelines, Docker/deploy scripts, and infrastructure setup (use devops-and-tooling)
+    examples:
+      - Implement pagination on the REST tasks endpoint
+      - Add an interactive menu subcommand to the CLI
+      - Build webhook signature verification middleware
+      - Wire up background worker retry logic in the API
+      - Create idempotent batch-sync server handler
+    governance: null
+  - id: mental/computer-science/software-engineering/data-and-ml-systems
+    name: Data and ML Systems
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Engineering data pipelines, model training workflows, fine-tuning, calibration, and evaluation harnesses.
+    outcome: I intend to build or evaluate a practical data or machine-learning system.
+    includes:
+      - Training or fine-tuning models on labeled datasets, calibrating confidence thresholds, and running eval harnesses
+      - Writing ETL export pipelines, feature stores, distillation scripts, and inference serving wrappers
+    excludes:
+      - Studying ML theory, reading academic papers, or taking ML courses (use mental/computer-science/machine-learning)
+      - Pure probability or linear algebra derivations (use mental/mathematics/*)
+    examples:
+      - Build an offline evaluation harness for the classifier
+      - Fine-tune a compact model on curated task labels
+      - Calibrate Platt confidence thresholds against validation splits
+      - Write a nightly ETL data export pipeline
+      - Benchmark local ONNX model inference latency
+    governance: null
+  - id: mental/computer-science/software-engineering/debugging-and-testing
+    name: Debugging and Testing
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Diagnosing defects, reproducing crashes, writing automated tests, and reviewing pull requests.
+    outcome: I intend to verify software correctness through debugging, testing, or code review.
+    includes:
+      - Fixing failing unit/integration tests, tracking down runtime crashes, and bisecting regressions
+      - Writing pytest/Jest test suites, fixtures, mocks, and conducting thorough pull-request reviews
+    excludes:
+      - Fixing broken CI runner configs or deploy pipelines (use devops-and-tooling)
+      - Practicing Python syntax tutorials without a project codebase (use mental/computer-science/python)
+    examples:
+      - Reproduce and patch a null-pointer crash in production
+      - Write integration tests with isolated database fixtures
+      - Review a teammate's pull request for edge cases
+      - Debug a schema migration permission failure
+      - Refactor flaky async service unit tests
+    governance: null
+  - id: mental/computer-science/software-engineering/devops-and-tooling
+    name: DevOps and Tooling
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: CI/CD pipelines, deployments, release automation, git hooks, containers, and scheduled service runners.
+    outcome: I intend to automate how software is built, deployed, monitored, or operated.
+    includes:
+      - GitHub Actions/CI workflows, Dockerfiles, deployment scripts, and release packaging
+      - Git commit hooks, linters, scheduled cron/launchd agents, and observability alerts
+    excludes:
+      - Studying Linux kernel internals, networking protocols, or Bash tutorials (use mental/computer-science/systems/*)
+      - Writing application unit tests or fixing app logic bugs (use debugging-and-testing)
+    examples:
+      - Fix the flaky continuous integration runner pipeline
+      - Add a git commit-msg hook enforcing ticket trailers
+      - Automate zero-downtime service deployment script
+      - Configure a nightly scheduled background job
+      - Containerize the backend build with multi-stage Docker
+    governance: null
+  - id: mental/computer-science/software-engineering/frontend-and-ui
+    name: Frontend and UI
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Building interactive user interfaces, component layouts, client state, styling, and accessibility.
+    outcome: I intend to build or refine a frontend user interface.
+    includes:
+      - Creating React/SwiftUI/HTML/CSS views, responsive layouts, forms, and onboarding screens
+      - Fixing visual alignment, keyboard accessibility, animations, and client-side state flows
+    excludes:
+      - Studying JavaScript language syntax or event loop theory (use mental/computer-science/javascript)
+      - Building server API endpoints or CLI commands (use backend-and-apis)
+    examples:
+      - Build the multi-step onboarding flow UI screens
+      - Make the dashboard sidebar responsive on mobile
+      - Add keyboard navigation and ARIA accessibility labels
+      - Polish dark-mode CSS typography and spacing
+      - Implement optimistic client state updates in the form
+    governance: null
+  - id: mental/computer-science/systems
+    name: Systems
+    category: mental
+    parent: mental/computer-science
+    description: Operating systems, computer architecture, memory hierarchy, kernels, and low-level systems study.
+    outcome: I intend to study operating systems and low-level computer architecture.
+    includes:
+      - Virtual memory, paging, CPU caches, assembly, syscalls, and OS textbook chapters (OSTEP)
+      - Broad systems engineering concepts spanning OS, hardware, and runtime internals
+    excludes:
+      - CI/CD, deployment tooling, and release pipelines (use software-engineering/devops-and-tooling)
+      - Dedicated systems children (Concurrency, Linux, Networking, Storage)
+    examples:
+      - Read operating systems chapters on virtual memory paging
+      - Study CPU cache lines and branch prediction
+      - Trace POSIX system calls from user space to kernel
+      - Explore ELF binary linking and dynamic loaders
+      - Work through computer architecture pipeline labs
+    governance: null
+  - id: mental/computer-science/systems/concurrency
+    name: Concurrency
+    category: mental
+    parent: mental/computer-science/systems
+    description: Threads, mutexes, lock-free structures, memory ordering, deadlocks, and concurrent runtime design.
+    outcome: I intend to study or practice concurrency and synchronization.
+    includes:
+      - POSIX threads, mutexes, semaphores, condition variables, atomics, and race-condition debugging
+      - Actor models, work-stealing schedulers, memory barriers, and deadlock prevention
+    excludes:
+      - JavaScript promises or Python asyncio syntax tutorials (use javascript or python)
+      - Distributed HTTP routing and TCP sockets (use mental/computer-science/systems/networking)
+    examples:
+      - Study mutexes, semaphores, and condition variables
+      - Analyze memory ordering and compare-and-swap atomics
+      - Diagnose a multi-threaded lock-inversion deadlock
+      - Implement a bounded producer-consumer ring buffer
+      - Explore work-stealing thread pool schedulers
+    governance: null
+  - id: mental/computer-science/systems/linux
+    name: Linux
+    category: mental
+    parent: mental/computer-science/systems
+    description: Linux administration, processes, permissions, systemd, terminal workflows, and Bash/POSIX shell scripting.
+    outcome: I intend to study or practice Linux internals, CLI tools, or shell scripting.
+    includes:
+      - Linux permissions, cgroups, namespaces, systemd, process scheduling, and coreutils
+      - Writing reliable Bash/POSIX shell scripts, loops, pipelines, awk, sed, and terminal automation
+    excludes:
+      - Application CI/CD deployments and git release tooling (use software-engineering/devops-and-tooling)
+      - TCP/IP packet routing and DNS (use mental/computer-science/systems/networking)
+    examples:
+      - Learn Linux file permissions and capabilities
+      - Write a POSIX Bash automation script with awk and sed
+      - Inspect Linux process scheduling and cgroup limits
+      - Practice shell loops, traps, and strict error handling
+      - Explore Linux systemd units and journalctl logs
+    governance: null
+  - id: mental/computer-science/systems/networking
+    name: Networking
+    category: mental
+    parent: mental/computer-science/systems
+    description: TCP/IP, UDP, DNS, TLS, HTTP protocols, sockets, packet capture, and routing diagnostics.
+    outcome: I intend to study or practice computer networking protocols.
+    includes:
+      - TCP three-way handshakes, congestion control, BGP routing, subnets, and OSI layers
+      - DNS resolution, TLS handshakes, HTTP/2-3 framing, socket programming, and Wireshark traces
+    excludes:
+      - Professional career networking with people (use social/professional-network)
+      - Building REST application handlers (use software-engineering/backend-and-apis)
+    examples:
+      - Trace TCP three-way handshake and congestion control
+      - Inspect recursive DNS resolution with dig
+      - Study TLS certificate chains and cipher negotiation
+      - Build a non-blocking TCP echo server using sockets
+      - Analyze HTTP/2 multiplexing frames in packet capture
+    governance: null
+  - id: mental/computer-science/systems/storage
+    name: Storage
+    category: mental
+    parent: mental/computer-science/systems
+    description: Filesystems, write-ahead logs, B-trees, LSM trees, compaction, and crash-safe durable storage engines.
+    outcome: I intend to study storage engines, filesystems, and data durability.
+    includes:
+      - B+ trees, LSM-tree compaction, write-ahead logging (WAL), fsync durability, and page caches
+      - ext4/ZFS/APFS filesystem layouts, RAID levels, and Raft/replicated log durability
+    excludes:
+      - Writing SQL queries and relational schema normalization (use mental/computer-science/databases)
+      - General Linux shell permissions (use mental/computer-science/systems/linux)
+    examples:
+      - Compare B-tree versus LSM-tree compaction trade-offs
+      - Study write-ahead logging and crash recovery protocols
+      - Trace how fsync flushes dirty page-cache blocks
+      - Read about copy-on-write ZFS filesystem snapshots
+      - Analyze RAID parity durability and sector checksums
+    governance: null
+  - id: mental/languages
+    name: Languages
+    category: mental
+    parent: null
+    description: Acquiring and practicing spoken and written human languages across vocabulary, grammar, and immersion.
+    outcome: I intend to study or practice human languages.
+    includes:
+      - Multi-language study comparing two languages or studying a language without a dedicated child (e.g., German, Mandarin,
+        Korean)
+      - General polyglot immersion, linguistics, or language-exchange planning
+    excludes:
+      - Programming languages like Python or JavaScript (use mental/computer-science/*)
+      - French, Spanish, or Japanese study (use the dedicated child nodes)
+    examples:
+      - Practice a language
+      - Practice French and Spanish
+      - Attend a polyglot language exchange meetup
+      - Drill German noun cases with spaced repetition
+      - Study Mandarin tones and pinyin pronunciation
+    governance: null
+  - id: mental/languages/french
+    name: French
+    category: mental
+    parent: mental/languages
+    description: French vocabulary, verb conjugations, pronunciation, reading, and spoken conversation.
+    outcome: I intend to study or practice the French language.
+    includes:
+      - French lessons, Duolingo/Anki French decks, French grammar, and subjunctive conjugations
+      - Reading French novels/articles, listening to French radio, and speaking with French tutors
+    excludes:
+      - Spanish or Japanese study (use sibling language nodes)
+      - Cooking French cuisine (use physical/nutrition/cooking-and-meal-prep)
+    examples:
+      - Practice French
+      - Conjugate irregular French passe compose verbs
+      - Read a short novel chapter in French
+      - Listen to a slow French news broadcast
+      - Drill nasal vowel French pronunciation aloud
+    governance: null
+  - id: mental/languages/japanese
+    name: Japanese
+    category: mental
+    parent: mental/languages
+    description: General Japanese study spanning multiple scripts, JLPT prep, reading, and mixed textbook lessons.
+    outcome: I intend to study or practice the Japanese language.
+    includes:
+      - Mixed Japanese lessons (e.g., Genki chapters, combining hiragana and katakana, general vocabulary)
+      - Speaking practice, pitch accent, and broad JLPT mock exams
+    excludes:
+      - Single-focus drills in Hiragana, Katakana, Kanji, Grammar, or Listening (use dedicated children)
+      - Other human languages (use mental/languages/*)
+    examples:
+      - Practice Japanese
+      - Review hiragana and katakana
+      - Complete chapter four in the Genki Japanese textbook
+      - Practice Japanese self-introduction with a tutor
+      - Take a full-length JLPT N4 mock exam
+    governance: null
+  - id: mental/languages/japanese/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese sentence syntax, particles, verb conjugations, keigo politeness, and grammar patterns.
+    outcome: I intend to study or practice Japanese grammar.
+    includes:
+      - Particles (wa vs ga, ni vs de), te-form, passive/causative conjugations, and JLPT grammar points
+      - Sentence parsing, Bunpro reviews, and keigo honorific structures
+    excludes:
+      - Kana script recognition (use hiragana or katakana) or character stroke/radical recall (use kanji)
+      - Audio comprehension drills (use mental/languages/japanese/listening)
+    examples:
+      - Study Japanese grammar
+      - Contrast wa and ga Japanese particle nuances
+      - Drill te-form and potential verb conjugations
+      - Complete twenty Bunpro Japanese syntax reviews
+      - Practice polite keigo honorific sentence patterns
+    governance: null
+  - id: mental/languages/japanese/hiragana
+    name: Hiragana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, stroke order, and recognition of the Japanese hiragana phonetic syllabary.
+    outcome: I intend to learn or practice Japanese hiragana.
+    includes:
+      - Hiragana chart drills, dakuten/handakuten voiced sounds, and handwriting hiragana from memory
+      - Flashcards or quizzes specifically targeting ひらがな characters
+    excludes:
+      - Katakana loanword script (use katakana) or Chinese-origin characters (use kanji)
+      - Comparing both hiragana and katakana together (use mental/languages/japanese)
+    examples:
+      - Practice hiragana
+      - Learn the hiragana alphabet
+      - Practice ひらがな
+      - Write the a-k-s-t-n hiragana rows from memory
+      - Drill hiragana dakuten and combo syllables
+    governance: null
+  - id: mental/languages/japanese/kanji
+    name: Kanji
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese kanji characters, radicals, stroke order, onyomi/kunyomi readings, and jukugo compounds.
+    outcome: I intend to study or practice Japanese kanji and radicals.
+    includes:
+      - Learning JLPT kanji, WaniKani/Heisig decks, stroke order, and compound readings
+      - Memorizing the 214 kanji radicals and breaking complex characters into semantic components
+    excludes:
+      - Phonetic syllabaries (use hiragana or katakana)
+      - Sentence grammar particles (use mental/languages/japanese/grammar)
+    examples:
+      - Practice kanji
+      - Memorize fifteen new JLPT N5 kanji compounds
+      - Drill semantic kanji radicals for water, fire, and tree
+      - Write kanji stroke order on squared practice sheets
+      - Clear daily WaniKani kanji and radical flashcards
+    governance: null
+  - id: mental/languages/japanese/katakana
+    name: Katakana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, and recognizing the Japanese katakana syllabary and foreign loanwords.
+    outcome: I intend to learn or practice Japanese katakana.
+    includes:
+      - Katakana alphabet recognition, distinguishing shi/tsu and so/n, and writing katakana characters
+      - Reading katakana menus, signs, and foreign loanwords
+    excludes:
+      - Hiragana syllabary (use hiragana) or kanji characters (use kanji)
+      - Studying both kana scripts together (use mental/languages/japanese)
+    examples:
+      - Practice katakana
+      - Practice writing katakana
+      - Read Japanese cafe menu loanwords in katakana
+      - Distinguish shi versus tsu and so versus n katakana
+      - Timed katakana flashcard recognition quiz
+    governance: null
+  - id: mental/languages/japanese/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/japanese
+    description: Spoken Japanese auditory comprehension through podcasts, dialogues, shadowing, and native audio.
+    outcome: I intend to practice Japanese listening comprehension.
+    includes:
+      - Japanese podcasts, NHK Easy audio, shadowing native dialogues, and subtitle-free immersion
+      - JLPT listening section drills and comprehension checks
+    excludes:
+      - Reading/writing scripts (use hiragana, katakana, or kanji) or particle syntax (use grammar)
+      - Passively watching entertainment without language study intent (abstain)
+    examples:
+      - Practice Japanese listening comprehension
+      - Shadow a five-minute native Japanese dialogue
+      - Listen to a Japanese podcast without transcript
+      - Complete JLPT N4 audio comprehension questions
+      - Watch Japanese news clip without English subtitles
+    governance: null
+  - id: mental/languages/spanish
+    name: Spanish
+    category: mental
+    parent: mental/languages
+    description: Spanish vocabulary, grammar, reading, listening, and conversational fluency.
+    outcome: I intend to study or practice the Spanish language.
+    includes:
+      - Spanish tutor conversations, ser/estar and subjunctive drills, and Spanish flashcards
+      - Reading Spanish books/news and listening to Spanish podcasts
+    excludes:
+      - French or Japanese study (use sibling language nodes)
+      - General multi-language study (use mental/languages)
+    examples:
+      - Practice Spanish
+      - Thirty-minute Spanish conversation with a tutor
+      - Drill Spanish preterite versus imperfect tenses
+      - Read a newspaper column in Spanish
+      - Expand everyday Spanish travel vocabulary
+    governance: null
+  - id: mental/learning
+    name: Learning
+    category: mental
+    parent: null
+    description: Meta-learning, study techniques, spaced repetition systems, note-taking workflows, and general coursework
+      when no specific domain fits.
+    outcome: I intend to improve how I learn or complete general self-directed study.
+    includes:
+      - Spaced repetition (Anki) workflow design, Zettelkasten/note-taking systems, memory palaces, and active recall
+      - General interdisciplinary online courses when no dedicated subject node applies
+    excludes:
+      - Reading books or documentaries (use mental/reading-and-research)
+      - Subject-specific study in Math, CS, Science, Languages, Music, or Writing (use those branches)
+    examples:
+      - Organize evergreen Zettelkasten study notes
+      - Design active-recall spaced repetition study schedule
+      - Practice memory palace mnemonic encoding drills
+      - Complete a module in a general humanities course
+      - Review weekly meta-learning retention metrics
+    governance: null
+  - id: mental/mathematics
+    name: Mathematics
+    category: mental
+    parent: null
+    description: Quantitative reasoning, proof techniques, and mathematical problem solving across branches.
+    outcome: I intend to study or solve mathematics problems.
+    includes:
+      - Cross-topic math review, proof-writing foundations, and mixed competition or opt-out math sets
+      - General math study spanning multiple sub-disciplines
+    excludes:
+      - Specific math domains with dedicated children (Algebra, Calculus, Linear Algebra, Probability, etc.)
+      - Algorithmic coding problems (use mental/computer-science/algorithms) or physics formulas (use mental/science/physics)
+    examples:
+      - Work through mixed olympiad math problem sets
+      - Practice writing rigorous mathematical proofs
+      - Review quantitative reasoning diagnostics across topics
+      - Read a chapter on mathematical problem-solving heuristics
+      - Check weak areas across foundational mathematics subjects
+    governance: null
+  - id: mental/mathematics/algebra
+    name: Algebra
+    category: mental
+    parent: mental/mathematics
+    description: Equations, inequalities, polynomials, factoring, logarithms, exponents, and algebraic functions.
+    outcome: I intend to study or solve algebra problems.
+    includes:
+      - Linear and quadratic equations, systems of equations, factoring polynomials, and rational expressions
+      - Exponential and logarithmic equations, absolute-value inequalities, and function composition
+    excludes:
+      - Matrices, vector spaces, and eigenvalues (use mental/mathematics/linear-algebra)
+      - Derivatives and integrals (use mental/mathematics/calculus)
+    examples:
+      - Solve quadratic inequalities and factor cubic polynomials
+      - Find all real solutions to 2^(2x) - 5*2^x + 4 = 0
+      - Simplify logarithmic expressions using change of base
+      - Determine the domain and inverse of f(x) = (3x - 2)/(x + 5)
+      - Solve the system of nonlinear equations x^2 + y^2 = 25 and x - y = 1
+      - Practice completing the square and vertex form
+    governance: null
+  - id: mental/mathematics/arithmetic-and-number-sense
+    name: Arithmetic and Number Sense
+    category: mental
+    parent: mental/mathematics
+    description: Mental calculation, fractions, ratios, percentages, prime factorization, and modular arithmetic.
+    outcome: I intend to practice arithmetic, ratios, or number sense.
+    includes:
+      - Mental math drills, fraction/decimal/percentage conversions, proportions, and order of operations
+      - Divisibility rules, greatest common divisor, prime factorization, and basic modular arithmetic
+    excludes:
+      - Symbolic equations with variables and polynomials (use mental/mathematics/algebra)
+      - Personal household budgeting arithmetic (use financial/budgeting-and-cashflow)
+    examples:
+      - Drill mental multiplication and percentage estimation
+      - Simplify compound fractions and unit ratios
+      - Compute the greatest common divisor of 252 and 198 using Euclid's algorithm
+      - Find the remainder when 7^100 is divided by 5
+      - Convert repeating decimal 0.3636... into a reduced fraction
+      - Practice prime factorization and divisibility tests
+    governance: null
+  - id: mental/mathematics/calculus
+    name: Calculus
+    category: mental
+    parent: mental/mathematics
+    description: Limits, continuity, differentiation, integration, series convergence, and multivariable calculus.
+    outcome: I intend to study or solve calculus problems.
+    includes:
+      - Limits, L'Hopital's rule, chain/product/quotient derivatives, and optimization word problems
+      - Definite and indefinite integrals, integration by parts, Taylor series, gradients, and ODEs
+    excludes:
+      - Pre-calculus algebraic manipulation or trig identities alone (use algebra or geometry-and-trigonometry)
+      - Matrix decomposition and vector spaces (use mental/mathematics/linear-algebra)
+    examples:
+      - Evaluate the limit of (sin(3x) - 3x) / x^3 as x approaches 0
+      - Compute the integral of x * e^(2x) dx using integration by parts
+      - Derive the Maclaurin Taylor series expansion for ln(1 + x)
+      - Find local extrema and saddle points of f(x, y) = x^3 - 3xy + y^3
+      - Solve a first-order separable differential equation initial value problem
+      - Practice multivariable partial derivatives and Jacobian determinants
+    governance: null
+  - id: mental/mathematics/discrete-mathematics
+    name: Discrete Mathematics
+    category: mental
+    parent: mental/mathematics
+    description: Combinatorics, graph theory, formal logic, set theory, recurrence relations, and mathematical induction.
+    outcome: I intend to study or solve discrete mathematics problems.
+    includes:
+      - Permutations, combinations, pigeonhole principle, inclusion-exclusion, and generating functions
+      - Propositional/predicate logic, truth tables, strong induction, relations, and graph proofs
+    excludes:
+      - Coding LeetCode implementations and runtime profiling (use mental/computer-science/algorithms)
+      - Continuous distributions and hypothesis testing (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Prove by strong induction that every integer >= 2 has a prime factorization
+      - Count surjective functions using the inclusion-exclusion principle
+      - Apply the pigeonhole principle to prove two vertices share the same degree
+      - Verify logical equivalence of De Morgan tautologies with truth tables
+      - Solve linear homogeneous recurrence relations via characteristic roots
+      - Prove Euler's planar graph formula V - E + F = 2
+    governance: null
+  - id: mental/mathematics/geometry-and-trigonometry
+    name: Geometry and Trigonometry
+    category: mental
+    parent: mental/mathematics
+    description: Euclidean geometry, triangle proofs, circles, coordinate geometry, and trigonometric identities.
+    outcome: I intend to study or solve geometry and trigonometry problems.
+    includes:
+      - Triangle congruence, circle theorems, area/volume calculations, and geometric constructions
+      - Unit circle values, sine/cosine identities, law of sines/cosines, and polar coordinates
+    excludes:
+      - Pure algebraic factoring without geometric or trig context (use mental/mathematics/algebra)
+      - Vector spaces and linear transformations in R^n (use mental/mathematics/linear-algebra)
+    examples:
+      - Prove the inscribed angle theorem for circles
+      - Verify the trigonometric identity sin(2x) / (1 + cos(2x)) = tan(x)
+      - Find the third side of a triangle with sides 7 and 10 and included angle 60 degrees
+      - Compute the surface area and volume of a frustum cone
+      - Drill unit-circle radian values and inverse trig graphs
+      - Solve a Euclidean similarity proof with parallel transversals
+    governance: null
+  - id: mental/mathematics/linear-algebra
+    name: Linear Algebra
+    category: mental
+    parent: mental/mathematics
+    description: Vector spaces, matrices, determinants, eigenvalues, orthogonality, projections, and SVD.
+    outcome: I intend to study or solve linear algebra problems.
+    includes:
+      - Gaussian elimination, rank-nullity theorem, basis, linear independence, and subspaces
+      - Eigenvalues, eigenvectors, diagonalization, Gram-Schmidt orthogonalization, and singular value decomposition
+    excludes:
+      - Scalar high-school equations (use mental/mathematics/algebra)
+      - Training neural network models in code (use mental/computer-science/machine-learning)
+    examples:
+      - Find the eigenvalues and eigenvectors of a 3x3 symmetric matrix
+      - Apply Gram-Schmidt orthogonalization to a basis of three vectors
+      - Prove the rank-nullity theorem for finite-dimensional linear maps
+      - Compute the singular value decomposition and low-rank approximation
+      - Row-reduce an augmented matrix to identify nullspace dimension
+      - Project a vector onto the column space via least squares
+    governance: null
+  - id: mental/mathematics/probability-and-statistics
+    name: Probability and Statistics
+    category: mental
+    parent: mental/mathematics
+    description: Probability axioms, Bayes' theorem, random variables, distributions, estimation, and hypothesis testing.
+    outcome: I intend to study or solve probability and statistics problems.
+    includes:
+      - Conditional probability, Bayes' rule, expectation, variance, and Markov/Chebyshev bounds
+      - Normal, binomial, Poisson distributions, confidence intervals, p-values, and regression inference
+    excludes:
+      - Deterministic counting graphs or boolean logic (use mental/mathematics/discrete-mathematics)
+      - Neural architecture or ML model engineering (use mental/computer-science/machine-learning)
+    examples:
+      - Apply Bayes' theorem to compute posterior disease prevalence
+      - Derive the mean and variance of a geometric random variable
+      - Run a two-sample t-test and interpret the 95 percent confidence interval
+      - Prove the central limit theorem approximation for binomial sums
+      - Compute covariance and correlation between joint continuous densities
+      - Solve conditional expectation and law of total variance problems
+    governance: null
+  - id: mental/mindfulness-and-focus
+    name: Mindfulness and Focus
+    category: mental
+    parent: null
+    description: Cultivating mental clarity, emotional regulation, intentional attention, and cognitive calm.
+    outcome: I intend to train mental clarity, presence, or intentional focus.
+    includes:
+      - Broad cognitive-hygiene practices balancing stress reduction, presence, and attention management
+      - Weekly mental resets and intentional clarity check-ins
+    excludes:
+      - Seated meditation or reflective journaling (use meditation-and-reflection)
+      - Deep-work blocks and distraction elimination (use deep-work-and-focus)
+    examples:
+      - Reset mental clarity with a quiet afternoon unplug
+      - Practice stress-regulation breathwork between meetings
+      - Audit cognitive overload and mental energy drains
+      - Cultivate calmer awareness during high-pressure days
+      - Review personal mindfulness and attention habits
+    governance: null
+  - id: mental/mindfulness-and-focus/deep-work-and-focus
+    name: Deep Work and Focus
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Sustained distraction-free focus blocks, digital minimalism, attention training, and cognitive flow.
+    outcome: I intend to protect deep focus and minimize digital distractions.
+    includes:
+      - Scheduled ninety-minute deep-work sprints, Pomodoro focus blocks, and phone-free work intervals
+      - Configuring notification blockers, digital declutters, and single-tasking habits
+    excludes:
+      - Meditative sitting or journaling (use meditation-and-reflection)
+      - Study systems, flashcards, and note-taking workflows (use mental/learning)
+    examples:
+      - Block two hours for phone-free deep focus
+      - Audit and disable distracting smartphone notifications
+      - Complete three uninterrupted single-task focus sprints
+      - Run a weekend digital minimalism screen detox
+      - Set up website blockers for morning concentration
+    governance: null
+  - id: mental/mindfulness-and-focus/meditation-and-reflection
+    name: Meditation and Reflection
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Breath meditation, mindfulness sitting, gratitude practice, and personal reflective journaling.
+    outcome: I intend to meditate or practice personal self-reflection.
+    includes:
+      - Silent breath meditation, vipassana, loving-kindness, body scans, and guided mindfulness
+      - Morning/evening reflective journaling, gratitude entries, and weekly personal introspection
+    excludes:
+      - Physical yoga posture flows (use physical/movement/yoga)
+      - Publishing essays, blogs, or creative stories (use mental/writing/*)
+    examples:
+      - Sit for fifteen minutes of breath meditation
+      - Write a morning gratitude and reflection journal entry
+      - Practice a guided body-scan mindfulness exercise
+      - Do a Sunday evening personal values reflection
+      - Complete ten minutes of loving-kindness meditation
+    governance: null
+  - id: mental/music
+    name: Music
+    category: mental
+    parent: null
+    description: General musical craft, ear training, rhythm, production, and instruments outside dedicated branches.
+    outcome: I intend to study or practice music.
+    includes:
+      - Ear training, rhythm/metronome drills, songwriting, DAW production, drums, cello, or saxophone
+      - Broad multi-instrument musical practice
+    excludes:
+      - Piano, Guitar, Violin, Singing, or Music Theory (use dedicated children)
+      - Attending a concert or listening casually to background music (abstain)
+    examples:
+      - Study music
+      - Interval ear training with a metronome
+      - Arrange a four-bar drum groove in the DAW
+      - Practice rhythm subdivisions and syncopation
+      - Transcribe a jazz melody by ear
+    governance: null
+  - id: mental/music/guitar
+    name: Guitar
+    category: mental
+    parent: mental/music
+    description: Acoustic and electric guitar technique, chords, fingerpicking, scales, and song repertoire.
+    outcome: I intend to practice guitar.
+    includes:
+      - Open and barre chords, fingerstyle patterns, pentatonic scales, and alternate picking
+      - Learning songs, strumming grooves, and riffs on acoustic or electric guitar
+    excludes:
+      - Piano, violin, or vocal practice (use sibling music nodes)
+      - Abstract harmony analysis without instrument play (use mental/music/music-theory)
+    examples:
+      - Practice guitar
+      - Clean up F-major barre chord transitions on guitar
+      - Fingerpicking pattern drill on acoustic steel-string
+      - Run minor pentatonic neck positions with alternate picking
+      - Learn a folk song arrangement on guitar
+    governance: null
+  - id: mental/music/music-theory
+    name: Music Theory
+    category: mental
+    parent: mental/music
+    description: Harmony, chord progressions, musical modes, counterpoint, notation, and structural score analysis.
+    outcome: I intend to study music theory and harmony.
+    includes:
+      - Circle of fifths, intervals, diatonic modes, secondary dominants, and voice leading
+      - Reading treble/bass clef sheet notation and analyzing classical or jazz chord charts
+    excludes:
+      - Physical instrument technique practice (use piano, guitar, violin, or singing)
+      - General audio ear-training without theoretical analysis (use mental/music)
+    examples:
+      - Study music theory
+      - Analyze secondary dominant chord progressions in Bach
+      - Memorize the circle of fifths and key signatures
+      - Learn Dorian and Mixolydian modal harmony
+      - Practice bass and treble clef notation drills
+    governance: null
+  - id: mental/music/piano
+    name: Piano
+    category: mental
+    parent: mental/music
+    description: Piano keyboard technique, Hanon exercises, scales, arpeggios, sight-reading, and repertoire.
+    outcome: I intend to learn or practice piano.
+    includes:
+      - Two-hand scales, arpeggios, chord voicings, sight-reading, and pedaling at the keyboard
+      - Practicing classical pieces, jazz standards, or pop arrangements on piano
+    excludes:
+      - Guitar, violin, or vocal training (use sibling music nodes)
+      - Pure written harmony study away from the keyboard (use mental/music/music-theory)
+    examples:
+      - Practice piano
+      - Work through Hanon finger independence exercises on piano
+      - Chopin nocturne left-hand phrasing at slow tempo
+      - Drill two-octave major scales and arpeggios on keyboard
+      - Sight-read a grade-three piano prelude
+    governance: null
+  - id: mental/music/singing
+    name: Singing
+    category: mental
+    parent: mental/music
+    description: Vocal warmups, breath support, pitch intonation, resonance, and vocal repertoire training.
+    outcome: I intend to practice singing and vocal technique.
+    includes:
+      - Lip trills, diaphragmatic breath support, pitch accuracy scales, and voice lessons
+      - Rehearsing choir parts or solo vocal melodies
+    excludes:
+      - Spoken speeches and presentations (use social/communication-and-mentorship/public-speaking)
+      - Instrumental practice (use piano, guitar, or violin)
+    examples:
+      - Practice singing
+      - Lip trills and diaphragmatic breath support warmups
+      - Drill vocal pitch accuracy across chest-to-head register
+      - Rehearse soprano choir harmony part
+      - Take a private vocal coaching lesson
+    governance: null
+  - id: mental/music/violin
+    name: Violin
+    category: mental
+    parent: mental/music
+    description: Violin bow control, left-hand intonation, vibrato, shifting, etudes, and repertoire.
+    outcome: I intend to practice violin.
+    includes:
+      - Open-string bowing, shifting positions, vibrato drills, Kreutzer/Suzuki etudes, and concertos
+      - Practicing violin scales and orchestral excerpts
+    excludes:
+      - Guitar, piano, or singing (use sibling music nodes)
+      - Pure sheet-music theory without the instrument (use mental/music/music-theory)
+    examples:
+      - Practice violin
+      - Smooth detaché and spiccato violin bowing drills
+      - Check third-position shifting intonation on violin
+      - Play through a Bach solo violin partita movement
+      - Work on Kreutzer etude number two on violin
+    governance: null
+  - id: mental/reading-and-research
+    name: Reading and Research
+    category: mental
+    parent: null
+    description: Reading books, history, philosophy, biographies, documentaries, and synthesizing deep-dive research.
+    outcome: I intend to read books or research a topic deeply.
+    includes:
+      - Reading non-fiction or literary books (history, biography, philosophy, classics)
+      - Watching educational documentaries, synthesizing articles, and conducting literature deep dives
+    excludes:
+      - Studying structured domain subjects like CS, Math, Science, Music, or Languages (use dedicated branches)
+      - Meta-learning techniques and spaced-repetition systems (use mental/learning)
+    examples:
+      - Read a book
+      - Finish two chapters of a world history biography
+      - Watch a documentary on ancient Roman engineering
+      - Synthesize primary sources on stoic philosophy
+      - Deep-dive research on renewable grid battery policy
+    governance: null
+  - id: mental/science
+    name: Science
+    category: mental
+    parent: null
+    description: Natural and empirical sciences including chemistry, astronomy, earth science, and scientific methodology.
+    outcome: I intend to study scientific concepts or empirical inquiry.
+    includes:
+      - Chemistry, astronomy, geology, climate science, and experimental design
+      - Interdisciplinary natural science study outside physics, biology/neuroscience, or economics
+    excludes:
+      - Physics, Biology and Neuroscience, or Economics and Decision Science (use dedicated children)
+      - Pure mathematics proofs (use mental/mathematics/*) or casual reading of history/fiction (use reading-and-research)
+    examples:
+      - Study organic chemistry reaction mechanisms
+      - Learn how exoplanet transit spectroscopy works
+      - Read about plate tectonics and volcanic geology
+      - Review controlled experimental design and falsifiability
+      - Explore atmospheric carbon cycle science
+    governance: null
+  - id: mental/science/biology-and-neuroscience
+    name: Biology and Neuroscience
+    category: mental
+    parent: mental/science
+    description: Cellular biology, genetics, human physiology, neuroanatomy, synaptic plasticity, and evolutionary biology.
+    outcome: I intend to study biology, physiology, or neuroscience.
+    includes:
+      - Molecular genetics, DNA transcription, immunology, metabolism, and evolutionary mechanisms
+      - Action potentials, neurotransmitters, circadian neurobiology, and cognitive neuroscience
+    excludes:
+      - Personal doctor visits or lab blood tests (use physical/preventive-health/medical-and-dental)
+      - Personal sleep bedtime habits (use physical/sleep-and-recovery/sleep-hygiene)
+    examples:
+      - Study synaptic long-term potentiation in neuroscience
+      - Review cellular respiration and ATP synthesis pathways
+      - Read about CRISPR gene-editing mechanisms
+      - Learn how circadian rhythms regulate melatonin neurons
+      - Explore adaptive immunity T-cell signaling biology
+    governance: null
+  - id: mental/science/economics-and-decision-science
+    name: Economics and Decision Science
+    category: mental
+    parent: mental/science
+    description: Microeconomics, macroeconomics, game theory, mechanism design, and behavioral decision-making.
+    outcome: I intend to study economics, game theory, or decision science.
+    includes:
+      - Supply/demand equilibrium, monetary policy, inflation, trade theory, and market failures
+      - Nash equilibrium, auction theory, cognitive biases, expected utility, and forecasting
+    excludes:
+      - Managing personal investments, budgets, or taxes (use financial/*)
+      - Pure mathematical probability distributions without economic agents (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Solve Nash equilibrium payoffs in game theory
+      - Study central bank monetary policy and inflation
+      - Read behavioral economics research on loss aversion
+      - Analyze Vickrey second-price auction mechanism design
+      - Review comparative advantage in international trade
+    governance: null
+  - id: mental/science/physics
+    name: Physics
+    category: mental
+    parent: mental/science
+    description: Classical mechanics, electromagnetism, thermodynamics, optics, relativity, and quantum physics.
+    outcome: I intend to study or solve physics problems.
+    includes:
+      - Newtonian mechanics, Lagrangian dynamics, Maxwell's equations, circuits, and wave optics
+      - Thermodynamics, entropy, special relativity, and introductory quantum mechanics
+    excludes:
+      - Pure calculus exercises without physical laws (use mental/mathematics/calculus)
+      - Biological systems (use biology-and-neuroscience) or economics (use economics-and-decision-science)
+    examples:
+      - Solve classical mechanics Lagrangian pendulum problems
+      - Study Maxwell's equations for electromagnetic waves
+      - Review second law of thermodynamics and Carnot cycles
+      - Derive time dilation in special relativity
+      - Work through quantum harmonic oscillator wavefunctions
+    governance: null
+  - id: mental/writing
+    name: Writing
+    category: mental
+    parent: null
+    description: Developing written clarity, editing craft, style, and structured written expression.
+    outcome: I intend to practice writing and refine my written craft.
+    includes:
+      - General writing exercises, copy-editing practice, outlining, and style workshops
+      - Writing sessions that span multiple genres or focus on prose mechanics
+    excludes:
+      - Essays/blogs/newsletters (use essays-and-articles), docs/specs (use technical-writing), or fiction/poetry (use creative-writing)
+      - Reflective personal gratitude journaling (use mental/mindfulness-and-focus/meditation-and-reflection)
+    examples:
+      - Edit prose drafts for conciseness and rhythm
+      - Outline three article ideas in my writing notebook
+      - Study clear sentence structure and style principles
+      - Run a thirty-minute daily freewriting warmup
+      - Revise paragraph transitions across my drafts
+    governance: null
+  - id: mental/writing/creative-writing
+    name: Creative Writing
+    category: mental
+    parent: mental/writing
+    description: Fiction, short stories, novels, poetry, dialogue scenes, and imaginative screenwriting.
+    outcome: I intend to write creative fiction, poetry, or scripts.
+    includes:
+      - Short stories, novel chapters, poems, character sketches, worldbuilding, and screenplays
+      - Creative narrative drafting and dialogue revision
+    excludes:
+      - Non-fiction essays and blog posts (use essays-and-articles)
+      - Technical documentation and runbooks (use technical-writing)
+    examples:
+      - Write a poem
+      - Draft a thousand-word science fiction short story
+      - Revise character dialogue in chapter three of my novel
+      - Sketch a five-page dramatic screenplay scene
+      - Compose a sonnet exploring seasonal change
+    governance: null
+  - id: mental/writing/essays-and-articles
+    name: Essays and Articles
+    category: mental
+    parent: mental/writing
+    description: Long-form essays, blog posts, opinion pieces, and regular written newsletters.
+    outcome: I intend to write or revise an essay, blog post, or newsletter.
+    includes:
+      - Drafting personal or analytical essays, Substack/blog posts, book reviews, and weekly newsletters
+      - Structuring arguments and publishing non-fiction commentary
+    excludes:
+      - API docs, runbooks, and engineering tutorials (use mental/writing/technical-writing)
+      - Short stories, novels, and poems (use mental/writing/creative-writing)
+    examples:
+      - Write an essay
+      - Write a blog post
+      - Publish this week's analytical newsletter issue
+      - Outline an opinion piece on urban transit design
+      - Revise my long-form essay on free will
+    governance: null
+  - id: mental/writing/technical-writing
+    name: Technical Writing
+    category: mental
+    parent: mental/writing
+    description: Documentation, how-to guides, API references, onboarding runbooks, and clear technical tutorials.
+    outcome: I intend to write clear technical documentation or guides.
+    includes:
+      - Writing READMEs, developer tutorials, user manuals, API references, and troubleshooting runbooks
+      - Editing technical specifications for clarity and precision
+    excludes:
+      - System architecture design decisions (use mental/computer-science/software-engineering/architecture)
+      - Opinion essays and newsletters (use essays-and-articles) or fiction (use creative-writing)
+    examples:
+      - Write a step-by-step developer quickstart guide
+      - Document CLI flags and JSON output schemas
+      - Draft an incident troubleshooting runbook
+      - Update API reference examples for version two
+      - Edit onboarding documentation for new contributors
+    governance: null
+  - id: financial/bills-and-obligations
+    name: Bills and Obligations
+    category: financial
+    parent: null
+    description: Paying recurring obligations including rent, mortgage, utilities, insurance premiums, and disputing billing
+      errors.
+    outcome: I intend to pay, settle, or resolve a bill or recurring financial obligation.
+    includes:
+      - Rent, mortgage, electricity, gas, water, internet, phone, and insurance premium payments
+      - Disputing duplicate charges, paying credit-card statements on time, and setting up autopay
+    excludes:
+      - Categorizing monthly spending or forecasting budgets (use financial/budgeting-and-cashflow)
+      - Aggressive extra debt-payoff strategies (use financial/debt-and-credit/debt-payoff) or taxes (use taxes-and-compliance)
+    examples:
+      - Pay rent
+      - Pay the electric and broadband utility bills
+      - Dispute a duplicate charge on my billing statement
+      - Renew auto and renters insurance policy payment
+      - Settle monthly credit card statement before due date
+    governance: null
+  - id: financial/budgeting-and-cashflow
+    name: Budgeting and Cashflow
+    category: financial
+    parent: null
+    description: Tracking expenses, categorizing transactions, pruning subscriptions, and planning monthly cash-flow limits.
+    outcome: I intend to track expenses or plan my monthly budget and cash flow.
+    includes:
+      - Reviewing monthly spending, categorizing bank transactions, and auditing recurring subscriptions
+      - Updating budget spreadsheets (e.g., YNAB), setting category caps, and forecasting cash flow
+    excludes:
+      - Paying an individual due invoice or rent (use financial/bills-and-obligations)
+      - Transferring money into emergency reserves (use financial/saving-and-emergency-fund)
+    examples:
+      - Review my budget
+      - Categorize last month's checking and card transactions
+      - Cancel unused streaming and software subscriptions
+      - Update monthly cash-flow spreadsheet spending caps
+      - Audit dining and grocery expenses for the quarter
+    governance: null
+  - id: financial/debt-and-credit
+    name: Debt and Credit
+    category: financial
+    parent: null
+    description: Managing liabilities, borrowing terms, refinancing options, and overall credit profile health.
+    outcome: I intend to manage my debt obligations or credit profile.
+    includes:
+      - Evaluating debt refinancing, loan consolidation, and overall liability-to-asset strategy
+      - Balancing debt reduction alongside creditworthiness
+    excludes:
+      - Specific payoff plans (use debt-payoff) or credit score/report checks (use credit-health)
+      - Routine monthly utility or rent payments (use financial/bills-and-obligations)
+    examples:
+      - Review total outstanding loan balances and APRs
+      - Compare refinancing quotes for lower interest rate
+      - Audit household debt-to-income ratio
+      - Evaluate zero-percent balance transfer terms
+      - Check amortization table across active loans
+    governance: null
+  - id: financial/debt-and-credit/credit-health
+    name: Credit Health
+    category: financial
+    parent: financial/debt-and-credit
+    description: Monitoring credit reports, protecting against fraud, managing utilization ratios, and optimizing credit scores.
+    outcome: I intend to check or protect my credit score and credit reports.
+    includes:
+      - Pulling annual Equifax/Experian/TransUnion reports, placing security freezes, and disputing report errors
+      - Checking credit utilization percentage, card age, and credit-score factors
+    excludes:
+      - Paying down loan principal (use financial/debt-and-credit/debt-payoff)
+      - Paying a monthly utility invoice (use financial/bills-and-obligations)
+    examples:
+      - Pull free annual credit reports from all bureaus
+      - Place security freeze on credit bureau files
+      - Check revolving credit utilization stays under ten percent
+      - Dispute an unrecognized inquiry on credit history
+      - Review credit score factors before mortgage preapproval
+    governance: null
+  - id: financial/debt-and-credit/debt-payoff
+    name: Debt Payoff
+    category: financial
+    parent: financial/debt-and-credit
+    description: Paying down student loans, auto loans, mortgages, or revolving balances via avalanche or snowball plans.
+    outcome: I intend to pay down debt principal and reduce interest.
+    includes:
+      - Making extra principal payments on student loans, car notes, or high-APR balances
+      - Building a debt snowball or avalanche payoff schedule
+    excludes:
+      - Paying routine monthly utilities or rent (use financial/bills-and-obligations)
+      - Monitoring credit scores or freezing credit bureaus (use financial/debt-and-credit/credit-health)
+    examples:
+      - Make extra principal payment toward student loan
+      - Update debt avalanche payoff tracker spreadsheet
+      - Pay off remaining high-interest auto loan balance
+      - Allocate bonus cash to eliminate revolving card debt
+      - Calculate interest saved from biweekly mortgage payments
+    governance: null
+  - id: financial/income-and-career
+    name: Income and Career
+    category: financial
+    parent: null
+    description: Growing earning power, career planning, promotion strategy, and personal income stream administration.
+    outcome: I intend to advance my career trajectory or personal earning capacity.
+    includes:
+      - Long-term career roadmap planning, promotion packets, and exploring higher-income roles
+      - Broad income-growth strategy spanning employment and independent work
+    excludes:
+      - Resume/job interviews (use career-and-interviews), salary negotiation (use compensation-and-negotiation), or client
+        billing (use freelance-and-consulting-admin)
+      - Casual industry coffee chats or meetups (use social/professional-network/*)
+    examples:
+      - Draft quarterly promotion impact brag document
+      - Map two-year career progression milestones
+      - Review annual income growth targets and skills gap
+      - Prepare performance review self-evaluation summary
+      - Evaluate internal transfer opportunities for growth
+    governance: null
+  - id: financial/income-and-career/career-and-interviews
+    name: Career and Interviews
+    category: financial
+    parent: financial/income-and-career
+    description: Updating resumes, applying for jobs, preparing behavioral interviews, and evaluating job prospects.
+    outcome: I intend to prepare for job applications or career interviews.
+    includes:
+      - Polishing resumes, cover letters, portfolios, and submitting job applications
+      - Practicing behavioral STAR interview answers and researching target employers
+    excludes:
+      - Algorithmic LeetCode coding drills (use mental/computer-science/algorithms)
+      - Negotiating salary or equity once an offer arrives (use compensation-and-negotiation)
+    examples:
+      - Update resume with recent project outcomes
+      - Practice behavioral STAR interview stories
+      - Apply to three senior engineering job openings
+      - Research target company interview rubric and team
+      - Refresh portfolio case studies before recruiters reach out
+    governance: null
+  - id: financial/income-and-career/compensation-and-negotiation
+    name: Compensation and Negotiation
+    category: financial
+    parent: financial/income-and-career
+    description: Benchmarking market salaries, negotiating job offers or raises, and reviewing equity and benefits packages.
+    outcome: I intend to evaluate or negotiate my compensation, salary, or equity.
+    includes:
+      - Researching market compensation bands, preparing raise proposals, and negotiating offer letters
+      - Reviewing RSU vesting schedules, stock options, bonuses, and total compensation benefits
+    excludes:
+      - Resume polishing and interview prep (use career-and-interviews)
+      - Managing investment brokerage accounts (use financial/investing/*)
+    examples:
+      - Benchmark market salary bands for my role level
+      - Prepare counteroffer script for base and equity
+      - Draft annual merit raise justification memo
+      - Review RSU vesting calendar and bonus structure
+      - Compare total compensation benefits between two offers
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin
+    name: Freelance and Consulting Admin
+    category: financial
+    parent: financial/income-and-career
+    description: Independent consulting contracts, client invoicing, hourly rate setting, and self-employed bookkeeping.
+    outcome: I intend to manage freelance or consulting income administration.
+    includes:
+      - Sending client invoices, following up on overdue contractor payments, and logging billable hours
+      - Setting consulting day rates, reviewing SOW contracts, and bookkeeping freelance income
+    excludes:
+      - Filing quarterly estimated taxes (use financial/taxes-and-compliance)
+      - Writing software code for a technical deliverable (use mental/computer-science/software-engineering/*)
+    examples:
+      - Send monthly consulting invoice to client billing
+      - Review statement-of-work contract payment terms
+      - Log billable freelance hours for October payout
+      - Recalculate hourly consulting rate for renewals
+      - Reconcile independent contractor bookkeeping ledger
+    governance: null
+  - id: financial/investing
+    name: Investing
+    category: financial
+    parent: null
+    description: Long-term wealth building, portfolio strategy, asset allocation, and investment account management.
+    outcome: I intend to review or manage my overall investment portfolio.
+    includes:
+      - Holistic portfolio asset-allocation reviews, net-worth investment tracking, and brokerage consolidation
+      - Cross-asset rebalancing spanning equities, bonds, and retirement accounts
+    excludes:
+      - Specific security types (equities/index funds, retirement accounts, or fixed income/real estate)
+      - Cash emergency savings (use saving-and-emergency-fund) or tax filing (use taxes-and-compliance)
+    examples:
+      - Review my investments
+      - Audit overall portfolio asset allocation across accounts
+      - Check brokerage fee ratios and dividend reinvestment
+      - Update annual long-term investment policy statement
+      - Consolidate legacy investment brokerage holdings
+    governance: null
+  - id: financial/investing/equities-and-index-funds
+    name: Equities and Index Funds
+    category: financial
+    parent: financial/investing
+    description: Broad-market index funds, ETFs, individual stocks, equity research, and taxable brokerage rebalancing.
+    outcome: I intend to research or manage stock and index-fund investments.
+    includes:
+      - Comparing low-cost total-market ETFs, S&P 500 index funds, and international equity funds
+      - Analyzing company fundamentals, expense ratios, and rebalancing taxable equity positions
+    excludes:
+      - Tax-advantaged 401k/IRA/HSA contributions (use financial/investing/retirement-accounts)
+      - Bonds, treasuries, CDs, and real estate (use financial/investing/fixed-income-and-real-estate)
+    examples:
+      - Research low-cost total stock market ETFs
+      - Rebalance domestic versus international index funds
+      - Compare equity ETF expense ratios and tracking error
+      - Read quarterly earnings report for a public equity
+      - Invest surplus taxable cash into broad index shares
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate
+    name: Fixed Income and Real Estate
+    category: financial
+    parent: financial/investing
+    description: Treasury bills, bonds, certificates of deposit, REITs, and rental or real estate investment analysis.
+    outcome: I intend to evaluate or manage fixed-income or real estate investments.
+    includes:
+      - Building a T-bill or CD ladder, municipal/corporate bonds, and TIPS inflation-protected yields
+      - Evaluating rental property cap rates, mortgage investment yields, and REIT allocations
+    excludes:
+      - Paying personal rent or home utilities (use financial/bills-and-obligations)
+      - Broad stock index funds (use equities-and-index-funds) or cash savings (use saving-and-emergency-fund)
+    examples:
+      - Roll maturing three-month Treasury bill ladder
+      - Compare five-year bond yields versus CD rates
+      - Model cash-on-cash cap rate for a duplex property
+      - Review TIPS inflation-protected bond allocation
+      - Evaluate REIT dividend yield inside portfolio
+    governance: null
+  - id: financial/investing/retirement-accounts
+    name: Retirement Accounts
+    category: financial
+    parent: financial/investing
+    description: Tax-advantaged retirement accounts including 401k, Roth/Traditional IRA, HSA, and retirement projections.
+    outcome: I intend to manage or contribute to my retirement accounts.
+    includes:
+      - Maxing out Roth IRA, adjusting 401k payroll deferral, employer match checks, and HSA investing
+      - Backdoor Roth conversions, target-date retirement funds, and long-term retirement modeling
+    excludes:
+      - Taxable stock or ETF trading outside retirement accounts (use equities-and-index-funds)
+      - Filing annual IRS returns (use financial/taxes-and-compliance)
+    examples:
+      - Max out annual Roth IRA contribution limit
+      - Increase employer 401k payroll deferral percentage
+      - Invest HSA balance into target-date retirement fund
+      - Run retirement age withdrawal projection calculator
+      - Verify beneficiary designations on retirement accounts
+    governance: null
+  - id: financial/saving-and-emergency-fund
+    name: Saving and Emergency Fund
+    category: financial
+    parent: null
+    description: Building liquid emergency cash reserves, high-yield savings transfers, and targeted sinking-fund goals.
+    outcome: I intend to save money or strengthen my cash reserves.
+    includes:
+      - Funding a three-to-six-month emergency reserve and automating high-yield savings transfers
+      - Sinking funds for travel, home down payments, car replacement, or major planned purchases
+    excludes:
+      - Buying stocks, ETFs, or retirement fund securities (use financial/investing/*)
+      - Tracking monthly spending categories (use financial/budgeting-and-cashflow)
+    examples:
+      - Build an emergency fund
+      - Transfer cash into high-yield savings account
+      - Set up recurring payday automatic savings sweep
+      - Fund travel sinking account for autumn trip
+      - Check six-month liquid emergency reserve target
+    governance: null
+  - id: financial/taxes-and-compliance
+    name: Taxes and Compliance
+    category: financial
+    parent: null
+    description: Tax preparation, W2/1099 document collection, deductions, estimated quarterly payments, and filing returns.
+    outcome: I intend to prepare, organize, or file taxes.
+    includes:
+      - Collecting W2, 1099, and 1098 tax forms, organizing deductible receipts, and filing federal/state returns
+      - Paying quarterly estimated taxes, adjusting W4 withholding, and meeting with a CPA
+    excludes:
+      - Paying monthly rent or utility bills (use financial/bills-and-obligations)
+      - Contributing to a Roth IRA or 401k (use financial/investing/retirement-accounts)
+    examples:
+      - File my taxes
+      - Collect W2 and 1099 brokerage tax documents
+      - Submit Q4 estimated quarterly tax payment
+      - Organize charitable and business expense tax receipts
+      - Adjust paycheck W4 tax withholding exemptions
+    governance: null
+  - id: social/communication-and-mentorship
+    name: Communication and Mentorship
+    category: social
+    parent: null
+    description: Developing spoken presence, persuasive clarity, empathetic leadership, and constructive dialogue skills.
+    outcome: I intend to improve my interpersonal communication and leadership skills.
+    includes:
+      - General communication workshops, storytelling craft, facilitation, and leadership communication study
+      - Cross-cutting spoken and interpersonal skill building
+    excludes:
+      - Prepared speeches/presentations (use public-speaking), mentoring (use mentoring-and-coaching), or conflict/listening
+        (use interpersonal-and-conflict)
+      - Written essays or documentation (use mental/writing/*)
+    examples:
+      - Practice concise executive storytelling structure
+      - Facilitate a structured team retrospective smoothly
+      - Study clear persuasive framing for group discussions
+      - Refine vocal clarity and pacing during meetings
+      - Review notes from a communication leadership workshop
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict
+    name: Interpersonal and Conflict
+    category: social
+    parent: social/communication-and-mentorship
+    description: Active listening, navigating difficult conversations, setting boundaries, and resolving interpersonal friction.
+    outcome: I intend to navigate a difficult conversation or strengthen active listening.
+    includes:
+      - Addressing roommate/neighbor/workplace friction constructively, setting healthy boundaries, and mediation
+      - Practicing nonviolent communication, empathetic listening, and giving candid feedback
+    excludes:
+      - Stage presentations and speeches (use public-speaking)
+      - Date nights with a romantic partner (use social/romantic-and-partner)
+    examples:
+      - Have a calm conversation with roommate about quiet hours
+      - Practice active listening without interrupting during feedback
+      - Prepare respectful boundary language for a tricky discussion
+      - De-escalate misunderstanding with a project collaborator
+      - Apply nonviolent communication framing to a tense issue
+    governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching
+    name: Mentoring and Coaching
+    category: social
+    parent: social/communication-and-mentorship
+    description: Mentoring junior peers, holding office hours, advising mentees, and coaching others' growth.
+    outcome: I intend to mentor, advise, or coach someone.
+    includes:
+      - 1:1 mentorship sessions, advising junior engineers/students, reviewing a mentee's career plan, and office hours
+      - Giving constructive developmental coaching and sponsorship
+    excludes:
+      - Casual peer networking chats (use social/professional-network/peer-outreach)
+      - Direct charity labor volunteering (use social/community-and-volunteering/volunteering-and-service)
+    examples:
+      - Hold weekly office hours for junior teammates
+      - Meet with my mentee to discuss career goals
+      - Give portfolio feedback to a university student mentee
+      - Coach a newer colleague on leading design reviews
+      - Prepare constructive growth check-in notes for a direct report
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking
+    name: Public Speaking
+    category: social
+    parent: social/communication-and-mentorship
+    description: Rehearsing presentations, lightning talks, keynotes, Toastmasters speeches, and stage delivery.
+    outcome: I intend to practice or deliver a public presentation or speech.
+    includes:
+      - Rehearsing conference talks, demos, keynote pacing, slide delivery, and Toastmasters clubs
+      - Recording speech practice to reduce filler words and improve stage presence
+    excludes:
+      - Singing vocal technique (use mental/music/singing)
+      - One-on-one hard conversations (use interpersonal-and-conflict)
+    examples:
+      - Practice public speaking
+      - Rehearse ten-minute conference lightning talk aloud
+      - Attend weekly Toastmasters table-topics meeting
+      - Record keynote presentation run-through to check pacing
+      - Polish live demo delivery before stakeholder showcase
+    governance: null
+  - id: social/community-and-volunteering
+    name: Community and Volunteering
+    category: social
+    parent: null
+    description: Contributing to shared communities through mutual aid, philanthropy, neighborhood care, and civic involvement.
+    outcome: I intend to contribute to or participate in my wider community.
+    includes:
+      - General community engagement, donating supplies, and helping neighbors outside formal clubs or volunteer shifts
+      - Organizing local mutual aid and community support efforts
+    excludes:
+      - Hands-on volunteer shifts (use volunteering-and-service) or civic boards/clubs (use civic-and-local-groups)
+      - Professional industry meetups (use social/professional-network/events-and-meetups)
+    examples:
+      - Help an elderly neighbor carry heavy yard supplies
+      - Donate winter coats to the neighborhood drive
+      - Contribute homemade food to the block potluck
+      - Support a local mutual-aid community pantry
+      - Welcome new neighbors who just moved onto the street
+    governance: null
+  - id: social/community-and-volunteering/civic-and-local-groups
+    name: Civic and Local Groups
+    category: social
+    parent: social/community-and-volunteering
+    description: Neighborhood associations, town halls, local clubs, school boards, and civic participation.
+    outcome: I intend to participate in a local civic body or community club.
+    includes:
+      - Attending city council hearings, HOA/neighborhood meetings, library boards, and voter registration drives
+      - Participating in local book clubs, cycling clubs, or community garden committees
+    excludes:
+      - Direct charity labor shifts (use volunteering-and-service)
+      - Industry-specific career conferences (use social/professional-network/events-and-meetups)
+    examples:
+      - Attend monthly neighborhood association meeting
+      - Participate in city council transit zoning hearing
+      - Join the local community garden committee
+      - Register to serve as a local election poll worker
+      - Meet with the neighborhood book club chapter
+    governance: null
+  - id: social/community-and-volunteering/volunteering-and-service
+    name: Volunteering and Service
+    category: social
+    parent: social/community-and-volunteering
+    description: Hands-on volunteer shifts at food banks, shelters, environmental cleanups, and nonprofit service programs.
+    outcome: I intend to volunteer my time in hands-on service.
+    includes:
+      - Serving meals at a soup kitchen, packing food-bank boxes, park/beach cleanups, and animal shelter shifts
+      - Tutoring underserved students or staffing nonprofit charity events
+    excludes:
+      - Neighborhood council meetings and hobby clubs (use civic-and-local-groups)
+      - Career mentorship of industry peers (use social/communication-and-mentorship/mentoring-and-coaching)
+    examples:
+      - Volunteer in my community
+      - Pack grocery boxes at the regional food bank
+      - Join Saturday morning riverfront park cleanup
+      - Serve warm meals at the downtown soup kitchen
+      - Walk rescue dogs during animal shelter volunteer shift
+    governance: null
+  - id: social/family
+    name: Family
+    category: social
+    parent: null
+    description: Nurturing bonds with parents, siblings, children, and extended relatives through calls, visits, and traditions.
+    outcome: I intend to connect with or care for family members.
+    includes:
+      - Calling mom, dad, siblings, or grandparents, and planning family dinners, holidays, or birthdays
+      - Organizing family visits, reunions, and shared milestones
+    excludes:
+      - Hangouts with non-family friends (use social/friendships) or partner dates (use social/romantic-and-partner)
+      - Passively photographing a relative's sports lesson without social focus (abstain)
+    examples:
+      - Call mom
+      - Call dad
+      - Plan sibling birthday dinner with relatives
+      - Video chat with grandparents on Sunday afternoon
+      - Coordinate holiday travel visit home to family
+    governance: null
+  - id: social/friendships
+    name: Friendships
+    category: social
+    parent: null
+    description: Staying close with friends through catch-ups, shared meals, hosting gatherings, and thoughtful check-ins.
+    outcome: I intend to spend time with or check in on friends.
+    includes:
+      - Catching up over dinner/coffee with college or hometown friends, hosting game nights, and texting old pals
+      - Checking in on a friend going through a transition or celebrating a friend's milestone
+    excludes:
+      - Relatives and family gatherings (use social/family) or romantic date nights (use social/romantic-and-partner)
+      - Career coffee chats with industry peers (use social/professional-network/peer-outreach)
+    examples:
+      - Catch up with a friend
+      - Host Friday board-game night for close friends
+      - Grab dinner with old college roommates
+      - Text a hometown buddy I have not seen lately
+      - Write a thoughtful birthday card for my best friend
+    governance: null
+  - id: social/professional-network
+    name: Professional Network
+    category: social
+    parent: null
+    description: Cultivating long-term professional relationships, industry reputation, and peer visibility.
+    outcome: I intend to maintain and grow my professional network.
+    includes:
+      - Broad relationship-tracking CRM updates, curating professional contacts, and staying visible in one's field
+      - Strategic professional networking spanning events and outreach
+    excludes:
+      - Attending meetups/conferences (use events-and-meetups) or 1:1 outreach (use peer-outreach)
+      - Applying for jobs or updating a resume (use financial/income-and-career/career-and-interviews)
+    examples:
+      - Update professional contact list with recent introductions
+      - Share helpful industry insights with former colleagues
+      - Make a warm email introduction between two peers
+      - Audit professional community memberships for the year
+      - Maintain quarterly touchpoints with key industry allies
+    governance: null
+  - id: social/professional-network/events-and-meetups
+    name: Events and Meetups
+    category: social
+    parent: social/professional-network
+    description: Attending professional meetups, industry conferences, workshops, panels, and peer mixers.
+    outcome: I intend to attend a professional event or industry meetup.
+    includes:
+      - Local tech/design/finance meetups, industry summits, conference hallway tracks, and alumni mixers
+      - RSVPing and showing up to meet industry peers in person
+    excludes:
+      - 1:1 coffee chats or LinkedIn DMs (use social/professional-network/peer-outreach)
+      - Giving a prepared keynote speech (use social/communication-and-mentorship/public-speaking)
+    examples:
+      - Attend a networking event
+      - Go to the local Python developers meetup
+      - Register for the autumn systems engineering summit
+      - Attend university alumni professional mixer
+      - Join an evening product builders panel discussion
+    governance: null
+  - id: social/professional-network/peer-outreach
+    name: Peer Outreach
+    category: social
+    parent: social/professional-network
+    description: One-on-one coffee chats, LinkedIn messages, informational interviews, and staying in touch with colleagues.
+    outcome: I intend to reach out to a colleague, peer, or professional contact.
+    includes:
+      - Scheduling 1:1 coffee chats with founders/colleagues, LinkedIn outreach, and thank-you follow-ups
+      - Reconnecting with former managers, alumni, or domain experts
+    excludes:
+      - Group industry events and conferences (use events-and-meetups)
+      - Social dinners with personal friends (use social/friendships)
+    examples:
+      - Schedule coffee chat with a fellow engineer
+      - Message a former colleague on LinkedIn to reconnect
+      - Send follow-up thank-you note after an informational chat
+      - Reach out to an alum working in climate tech
+      - Catch up over lunch with a past teammate
+    governance: null
+  - id: social/romantic-and-partner
+    name: Romantic and Partner
+    category: social
+    parent: null
+    description: Investing in a romantic relationship or marriage through date nights, quality time, and shared rituals.
+    outcome: I intend to invest quality time and care in my romantic relationship.
+    includes:
+      - Planning date nights, anniversaries, weekend getaways, and intentional relationship check-ins
+      - Thoughtful gestures and shared rituals with a partner or spouse
+    excludes:
+      - Extended family visits (use social/family) or friend hangouts (use social/friendships)
+      - Resolving roommate or workplace disputes (use social/communication-and-mentorship/interpersonal-and-conflict)
+    examples:
+      - Plan a Friday evening date night with my partner
+      - Book restaurant for our anniversary celebration
+      - Do a weekly relationship check-in over Sunday coffee
+      - Plan a surprise weekend coastal getaway together
+      - Write a heartfelt anniversary letter to my spouse
+    governance: null

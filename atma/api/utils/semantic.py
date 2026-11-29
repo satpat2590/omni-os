@@ -1,12 +1,48 @@
 """Local English task retrieval and entailment, with no network or generative model."""
 from dataclasses import dataclass
+import os
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
 from .taxonomy import CATALOG
+
+DEFAULT_ONNX_PROVIDER_CASCADE: tuple[str, ...] = (
+    "CUDAExecutionProvider",
+    "ROCMExecutionProvider",
+    "CoreMLExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider",
+)
+
+
+def resolve_onnx_providers(available: Sequence[str] | None = None) -> list[str]:
+    """Select hardware-agnostic ONNX Runtime execution providers with CPU fallback.
+
+    Honors an optional comma-separated ``ATMA_ONNX_PROVIDERS`` environment override.
+    Otherwise prioritizes available hardware accelerators (CUDA, ROCm, CoreML, DirectML)
+    before falling back to ``CPUExecutionProvider``.
+    """
+    avail_list = list(ort.get_available_providers()) if available is None else list(available)
+    avail_set = set(avail_list)
+
+    override = os.environ.get("ATMA_ONNX_PROVIDERS", "").strip()
+    if override:
+        requested: list[str] = []
+        for raw in override.split(","):
+            name = raw.strip()
+            if name and name not in requested:
+                requested.append(name)
+        matched = [p for p in requested if not avail_set or p in avail_set]
+        if matched:
+            return matched
+        return ["CPUExecutionProvider"]
+
+    cascade = [p for p in DEFAULT_ONNX_PROVIDER_CASCADE if p in avail_set]
+    return cascade or ["CPUExecutionProvider"]
 
 
 # These are statements to test against the task, not words to search for in it.
@@ -68,13 +104,23 @@ def candidates(tags, hint=None):
 
 
 class Network:
-    def __init__(self, directory, weights, tokenizer):
+    def __init__(self, directory, weights, tokenizer, *, providers: Sequence[str] | None = None):
         self.tokenizer = Tokenizer.from_file(str(directory / tokenizer))
         self.tokenizer.enable_padding(pad_id=0)
         self.tokenizer.enable_truncation(max_length=256)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
-        self.session = ort.InferenceSession(str(directory / weights), options, providers=["CPUExecutionProvider"])
+        selected = list(providers) if providers is not None else resolve_onnx_providers()
+        try:
+            self.session = ort.InferenceSession(str(directory / weights), options, providers=selected)
+            self.providers = selected
+        except Exception:
+            if selected == ["CPUExecutionProvider"]:
+                raise
+            self.session = ort.InferenceSession(
+                str(directory / weights), options, providers=["CPUExecutionProvider"]
+            )
+            self.providers = ["CPUExecutionProvider"]
 
     def infer(self, texts):
         encodings = self.tokenizer.encode_batch(texts)
@@ -91,12 +137,25 @@ def entailment_scores(logits):
 
 
 class SemanticClassifier:
-    def __init__(self, directory, current="", ideal=""):
-        directory = Path(directory)
-        self.encoder = Network(directory, "encoder.onnx", "tokenizer.json")
-        self.verifier = Network(directory, "verifier.onnx", "verifier.json")
+    def __init__(self, directory, current="", ideal="", *, load_verifier: bool = False):
+        self.directory = Path(directory)
+        self.encoder = Network(self.directory, "encoder.onnx", "tokenizer.json")
+        self._verifier: Network | None = None
         self.index = {}
         self.context = [text for text in (current, ideal) if text.strip()]
+        if load_verifier:
+            _ = self.verifier
+
+    @property
+    def verifier(self) -> Network:
+        """Lazy-load verifier.onnx only when NLI verification is actually invoked."""
+        if self._verifier is None:
+            self._verifier = Network(self.directory, "verifier.onnx", "verifier.json")
+        return self._verifier
+
+    @verifier.setter
+    def verifier(self, value: Network | None) -> None:
+        self._verifier = value
 
     def encode(self, texts):
         hidden, mask = self.encoder.infer(texts)

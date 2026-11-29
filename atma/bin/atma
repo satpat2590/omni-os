@@ -1,0 +1,61 @@
+#!/bin/bash
+# atma ARGS...: CLI-first Atma backend (Soul Tree & Dharma task operations), with machine settings loaded.
+#
+#   atma/bin/atma tree show
+#   atma/bin/atma tree validate --json
+#   atma/bin/atma dharma list --json    # alias for `atma task list --json`
+#
+# ATMA_DATABASE_URL comes from the same env files services use, through omni-svc, unless the caller
+# explicitly provides ATMA_DATABASE_URL (for example in tests or against a local database).
+set -euo pipefail
+source_path="$0"
+while [ -L "$source_path" ]; do
+    link_dir="$(cd -P "$(dirname "$source_path")" && pwd)"
+    target="$(readlink "$source_path")"
+    case "$target" in
+        /*) source_path="$target" ;;
+        *)  source_path="$link_dir/$target" ;;
+    esac
+done
+atma_dir="$(cd -P "$(dirname "$source_path")/.." && pwd)"
+repo_root="$(cd -P "$atma_dir/.." && pwd)"
+
+if [ -n "${OMNI_SVC:-}" ]; then svc="$OMNI_SVC"
+elif [ -x "$HOME/bin/omni-svc" ]; then svc="$HOME/bin/omni-svc"
+else svc="$repo_root/core/bin/omni-svc"; fi
+
+py="${ATMA_PYTHON:-${OMNI_PYTHON:-}}"
+common_root=""
+if git_common="$(git -C "$repo_root" rev-parse --git-common-dir 2>/dev/null)"; then
+    case "$git_common" in
+        /*) common_root="$(dirname "$git_common")" ;;
+        *)  common_root="$(cd "$repo_root/$git_common/.." 2>/dev/null && pwd || true)" ;;
+    esac
+fi
+
+for candidate in \
+    "$atma_dir/api/.venv/bin/python" \
+    "$repo_root/.omni-local/api/bin/python" \
+    "${common_root:+$common_root/atma/api/.venv/bin/python}" \
+    "${common_root:+$common_root/.omni-local/api/bin/python}"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+
+[ -n "$py" ] || {
+    echo "atma: no Python with Atma dependencies (create atma/api/.venv; see .agents/skills/omni-test)" >&2
+    exit 2
+}
+
+py_path="$repo_root:$atma_dir/api:$repo_root/lib/src"
+
+# Preserve explicit caller overrides so tests and local invocations are never clobbered by omni-svc.
+env_args=(PYTHONPATH="$py_path")
+if [ -n "${ATMA_DATABASE_URL:-}" ]; then
+    env_args+=(ATMA_DATABASE_URL="$ATMA_DATABASE_URL")
+fi
+if [ -n "${ATMA_OWNER_ID:-}" ]; then
+    env_args+=(ATMA_OWNER_ID="$ATMA_OWNER_ID")
+fi
+
+exec "$svc" env "${env_args[@]}" "$py" -P -m atma.cli "$@"

@@ -1,0 +1,75 @@
+version: 1
+name: soul-tree
+scope: soul-tree
+description: >-
+  Single source of truth for the hard-isolated Atma Soul Tree curation, audit,
+  and retraining agent scope across Antigravity and CLI coding harnesses.
+drift_policy: atma/soul_tree/drift_policy.yaml
+plugin_root: .agents/plugins/omni-soul-tree
+
+allowed_globs:
+  - "atma/soul_tree/**"
+  - "atma/api/utils/classifiers/benchmark*.json"
+  - "atma/api/tests/test_soul_tree_*.py"
+  - ".agents/skills/atma-soul-tree/**"
+  - ".agents/agents/soul-tree/**"
+  - ".agents/plugins/omni-soul-tree/**"
+
+denied_globs:
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "docs/**"
+  - "scripts/**"
+  - "core/**"
+  - "atma/api/utils/classifiers/*.py"
+  - "atma/api/main.py"
+  - "atma/api/migrations/**"
+  - ".env"
+  - "**/*.env"
+
+forbidden_commands:
+  - "launchctl"
+  - "git commit on main or instance/*"
+  - "reading or copying ~/.config/omni/*.env"
+  - "touching live owner home or instance checkout"
+
+verification_cmds:
+  - "atma/bin/atma soul-tree validate --json"
+  - "atma/bin/atma soul-tree audit --strict --semantic"
+  - "atma/bin/atma soul-tree drift --against v2-baseline --json"
+  - "atma/bin/atma soul-tree expand-check --against v2-baseline --json"
+  - "python3 scripts/hygiene.py"
+  - "python3 scripts/check_trailers.py origin/main..HEAD"
+
+hygiene_invariants:
+  global_node_cap: null
+  max_depth: 3
+  min_examples_per_node: 5
+  disallow_single_child_chains: true
+  require_contrastive_rubrics: true
+  semantic_sibling_threshold: 0.78
+  semantic_cross_branch_threshold: 0.75
+  min_benchmark_cases_per_new_node: 2
+  required_benchmark_splits:
+    - "dev_cal"
+    - "holdout"
+
+roles:
+  curator:
+    file: .agents/agents/soul-tree/curator.md
+    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-curator.md
+    can_edit_tree: true
+    can_approve_audit: false
+    can_promote_model: false
+  auditor:
+    file: .agents/agents/soul-tree/auditor.md
+    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md
+    can_edit_tree: false
+    can_approve_audit: true
+    can_promote_model: false
+  trainer:
+    file: .agents/agents/soul-tree/trainer.md
+    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md
+    can_edit_tree: false
+    can_approve_audit: false
+    can_promote_model: true

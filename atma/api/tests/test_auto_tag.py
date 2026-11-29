@@ -109,10 +109,14 @@ def test_ensure_tag_exists_creates_hierarchy():
 
 # ---------- endpoint-level fail-open (R5 gap closure) ----------
 
-def test_create_task_endpoint_survives_tagging_failure():
+def test_create_task_endpoint_survives_tagging_failure(monkeypatch):
     """All tagging providers raising must not fail task creation (fail-open)."""
     from fastapi.testclient import TestClient
     import main as main_mod
+
+    # The background LLM tagger only runs when explicitly re-enabled.
+    monkeypatch.setenv("ATMA_LEGACY_AUTOTAG", "1")
+    monkeypatch.delenv("ATMA_GOVERNANCE", raising=False)
 
     # fake supabase: tasks.insert works, task_tags insert irrelevant
     fake = MagicMock()

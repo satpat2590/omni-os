@@ -1,0 +1,221 @@
+"""Soul Tree routing at capture and in the daily pass, two-tag links and correction feedback (OMNI-33)."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from main import app
+from utils import auth, router
+from utils.classifiers import ClassificationResult, SoulTreeView
+
+
+@pytest.fixture
+def owner(clean_db, monkeypatch):
+    monkeypatch.setenv("OMNI_AI_PROVIDER", "offline")
+    monkeypatch.setenv("ATMA_AGENT_TOKEN", "owner-test")
+    for name in ("ATMA_CLASSIFIER", "ATMA_CLASSIFIER_BACKEND", "ATMA_AUTOTAG_MIN_CONFIDENCE",
+                 "ATMA_LEGACY_AUTOTAG", "ATMA_GOVERNANCE"):
+        monkeypatch.delenv(name, raising=False)
+    auth.load_agent_registry.cache_clear()
+    router.reset()
+    yield TestClient(app, headers={"Authorization": "Bearer owner-test"})
+    auth.load_agent_registry.cache_clear()
+    router.reset()
+
+
+class _Stub:
+    """A classifier that answers every task with fixed paths."""
+
+    name = "stub"
+
+    def __init__(self, primary, confidence=0.9, secondary=None, secondary_confidence=None):
+        self.primary, self.confidence, self.extra = primary, confidence, secondary
+        self.secondary_confidence = (confidence - 0.1) if secondary_confidence is None else secondary_confidence
+
+    def classify(self, *, title, description="", hint=None, tree=None):
+        category, path = self.primary
+        extra = ()
+        if self.extra:
+            extra = (ClassificationResult(category=self.extra[0], path=list(self.extra[1]), node_id="b",
+                                          confidence=self.secondary_confidence, method="stub"),)
+        return ClassificationResult(category=category, path=list(path), node_id="a",
+                                    confidence=self.confidence, method="stub", secondary=extra)
+
+
+def _use(monkeypatch, stub):
+    tree = SoulTreeView.load_default()
+    monkeypatch.setattr(router, "_load", lambda: (stub, tree))
+
+
+def _paths(db, task_id):
+    rows = db.query("""WITH RECURSIVE up AS (
+        SELECT tt.tag_id AS leaf, t.id, t.name, t.category, t.parent_tag_id, 0 AS depth
+        FROM task_tags tt JOIN tags t ON t.id=tt.tag_id WHERE tt.task_id=%s
+        UNION ALL SELECT up.leaf, t.id, t.name, t.category, t.parent_tag_id, up.depth+1
+        FROM tags t JOIN up ON t.id=up.parent_tag_id)
+        SELECT leaf, category, array_agg(name ORDER BY depth DESC) AS path FROM up GROUP BY leaf, category""",
+        (task_id,))
+    return sorted((r["category"], list(r["path"])) for r in rows)
+
+
+def test_capture_routes_a_task_the_catalog_does_not_know(owner, clean_db):
+    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    assert task["classification"]["method"] == "hierarchical"
+    assert task["category"] == "mental"
+    assert _paths(clean_db, task["id"]) == [("mental", ["Writing", "Essays and Articles"])]
+    # Tags from the governed Soul Tree are not "auto created".
+    assert clean_db.query("select bool_or(auto_created) as any from tags")[0]["any"] is False
+
+
+def test_weak_route_is_a_suggestion_and_the_task_stays_pending(owner, clean_db, monkeypatch):
+    _use(monkeypatch, _Stub(("physical", ["Nutrition"]), confidence=0.4))
+    task = owner.post("/api/tasks", json={"title": "cook massaman curry",
+                                          "description": "from a recipe"}).json()
+    cls = task["classification"]
+    assert cls["method"] == "pending" and cls["tag_id"] is None
+    assert cls["suggestion"][0]["path"] == ["Nutrition"]
+    assert not clean_db.query("select tag_id from task_tags")
+
+
+def test_question_titles_wait_for_the_owner(owner, clean_db):
+    task = owner.post("/api/tasks", json={"title": "Pay rent?"}).json()
+    assert task["classification"]["method"] == "pending"
+    assert task["classification"]["abstain_reason"] == "question"
+
+
+def test_two_tag_route_links_both_tags(owner, clean_db, monkeypatch):
+    _use(monkeypatch, _Stub(("mental", ["Computer Science", "Software Engineering"]),
+                            secondary=("financial", ["Income and Career", "Freelance and Consulting Admin"])))
+    task = owner.post("/api/tasks", json={"title": "deliver api feature for consulting client"}).json()
+    cls = task["classification"]
+    assert len(cls["tag_ids"]) == 2 and cls["tag_id"] == cls["tag_ids"][0]
+    assert _paths(clean_db, task["id"]) == [
+        ("financial", ["Income and Career", "Freelance and Consulting Admin"]),
+        ("mental", ["Computer Science", "Software Engineering"]),
+    ]
+
+
+def test_catalog_mode_keeps_the_old_behaviour(owner, clean_db, monkeypatch):
+    monkeypatch.setenv("ATMA_CLASSIFIER", "catalog")
+    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    assert task["classification"]["method"] == "pending"
+    assert "classifier" not in task["classification"]
+
+
+def test_daily_pass_classifies_tasks_captured_without_a_snapshot(owner, clean_db):
+    from utils.daily import run
+    # A task from the old capture path: a category, no classification, no tags.
+    row = clean_db.query("""insert into tasks(title,category) values
+        ('Write a blog post','mental') returning id""")[0]
+    stats = run(None, mode="static")
+    assert stats["classified"] == 1
+    cls = clean_db.query("select classification from tasks where id=%s", (row["id"],))[0]["classification"]
+    assert cls["method"] == "hierarchical" and cls["hint"] == "mental"
+    assert _paths(clean_db, row["id"]) == [("mental", ["Writing", "Essays and Articles"])]
+    assert run(None, mode="static")["classified"] == 0
+
+
+def test_daily_pass_links_two_tags_and_replaces_its_own(owner, clean_db, monkeypatch):
+    from utils.daily import run
+    _use(monkeypatch, _Stub(("physical", ["Nutrition"]), confidence=0.4))
+    task = owner.post("/api/tasks", json={"title": "ship it", "description": "for my app"}).json()
+    assert task["classification"]["method"] == "pending"
+    _use(monkeypatch, _Stub(("mental", ["Computer Science", "Software Engineering"]),
+                            secondary=("financial", ["Income and Career", "Freelance and Consulting Admin"])))
+    assert run(None, mode="static")["classified"] == 1
+    assert len(_paths(clean_db, task["id"])) == 2
+
+
+def test_manual_tag_records_a_correction_and_category_change_records_feedback(owner, clean_db):
+    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    other = clean_db.query("insert into tags(name,category) values ('Learning','mental') returning id")[0]["id"]
+    res = owner.patch(f"/api/tasks/{task['id']}", json={"tag_id": other})
+    assert res.status_code == 200, res.text
+    rows = clean_db.query("select kind,predicted,corrected_category,corrected_paths from classification_feedback")
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "correction"
+    assert rows[0]["predicted"]["method"] == "hierarchical"
+    assert rows[0]["corrected_paths"] == [{"tag_id": other, "category": "mental", "path": ["Learning"]}]
+
+    second = owner.post("/api/tasks", json={"title": "Write a blog post", "description": "for the company"}).json()
+    owner.patch(f"/api/tasks/{second['id']}", json={"category": "financial"})
+    kinds = [r["kind"] for r in clean_db.query("select kind from classification_feedback order by id")]
+    assert kinds == ["correction", "category"]
+
+
+def test_tag_chosen_at_capture_is_recorded_as_a_manual_label(owner, clean_db):
+    tag = clean_db.query("insert into tags(name,category) values ('Bills','financial') returning id")[0]["id"]
+    owner.post("/api/tasks", json={"title": "the electric thing", "tag_id": tag})
+    row = clean_db.query("select kind,predicted,corrected_paths from classification_feedback")[0]
+    assert row["kind"] == "manual" and row["predicted"] is None
+    assert row["corrected_paths"][0]["path"] == ["Bills"]
+
+
+def test_legacy_autotag_is_opt_in(owner, clean_db, monkeypatch):
+    import main as main_mod
+    calls = []
+
+    async def fake_auto_tag(task):
+        calls.append(task)
+        return []
+
+    monkeypatch.setattr(main_mod, "auto_tag_task", fake_auto_tag)
+    task = owner.post("/api/tasks", json={"title": "Write a blog post", "category": "mental"}).json()
+    assert task["classification"]["method"] == "hierarchical"
+    assert calls == []
+
+
+def test_a_category_hint_is_a_constraint_not_evidence(owner, clean_db, monkeypatch):
+    seen = []
+
+    class Recording(_Stub):
+        def classify(self, *, title, description="", hint=None, tree=None):
+            seen.append(hint)
+            return super().classify(title=title, description=description, hint=hint, tree=tree)
+
+    _use(monkeypatch, Recording(("physical", ["Nutrition"]), confidence=0.95))
+    task = owner.post("/api/tasks", json={"title": "write blog on uncertainty", "category": "mental"}).json()
+    assert seen == [None]  # the hint must not inflate the root score
+    cls = task["classification"]
+    assert cls["method"] == "pending" and cls["hint_conflict"] is True
+    assert task["category"] == "mental"
+    assert not clean_db.query("select tag_id from task_tags")
+
+
+def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db, monkeypatch):
+    # Primary clears 0.65 (0.92), but secondary is weak (0.45) -> MUST NOT ride along blindly!
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.92,
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
+        secondary_confidence=0.45,
+    ))
+    task = owner.post("/api/tasks", json={"title": "fix parser bug"}).json()
+    cls = task["classification"]
+    assert cls["method"] == "hierarchical"
+    assert _paths(clean_db, task["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
+    assert "tag_ids" not in cls
+    assert len(cls["paths"]) == 1
+    assert cls["secondary_suggestions"][0]["path"] == ["Income and Career", "Career and Interviews"]
+    assert cls["secondary_suggestions"][0]["confidence"] == 0.45
+
+    # Respects stricter calibrated threshold too (0.86 blocks a 0.75 secondary, allows 0.89).
+    monkeypatch.setenv("ATMA_AUTOTAG_MIN_CONFIDENCE", "0.86")
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.93,
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
+        secondary_confidence=0.75,
+    ))
+    blocked = owner.post("/api/tasks", json={"title": "refactor db pool"}).json()
+    assert _paths(clean_db, blocked["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
+    assert len(blocked["classification"]["secondary_suggestions"]) == 1
+
+    _use(monkeypatch, _Stub(
+        ("mental", ["Computer Science", "Software Engineering"]),
+        confidence=0.93,
+        secondary=("financial", ["Income and Career", "Career and Interviews"]),
+        secondary_confidence=0.89,
+    ))
+    both = owner.post("/api/tasks", json={"title": "prep coding interview for backend role"}).json()
+    assert len(_paths(clean_db, both["id"])) == 2
+    assert "secondary_suggestions" not in both["classification"]

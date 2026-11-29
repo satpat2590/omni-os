@@ -34,7 +34,7 @@ def url():
     with admin.cursor() as cur:
         cur.execute(f'create database "{name}"')
     dsn = make_dsn(**{**parts, "dbname": name})
-    assert Board(dsn, actor="test").migrate() == ["001_board.sql"]
+    assert Board(dsn, actor="test").migrate() == sorted(p.name for p in board_mod.MIGRATIONS.glob("*.sql"))
     yield dsn
     with admin.cursor() as cur:
         cur.execute(f'drop database if exists "{name}" with (force)')
@@ -97,6 +97,42 @@ def test_list_filters_and_orders_open_cards(url):
     assert all(c["status"] not in ("done", "dropped") for c in b.list())
 
 
+def test_list_orders_actionable_statuses_before_backlog(url):
+    b = as_(url, "antigravity")
+    c_backlog = b.add("Order test backlog", scope="base", priority=1, status="backlog")
+    c_ready_low = b.add("Order test ready p4", scope="base", priority=4, status="ready")
+    c_ready_hi = b.add("Order test ready p2", scope="base", priority=2, status="ready")
+    c_blocked = b.add("Order test blocked", scope="base", priority=3, status="ready")
+    b.claim(c_blocked["id"])
+    b.move(c_blocked["id"], "blocked", note="waiting")
+    c_review = b.add("Order test review", scope="base", priority=3, status="ready")
+    b.claim(c_review["id"])
+    b.move(c_review["id"], "review")
+    c_active = b.add("Order test in_progress", scope="base", priority=5, status="ready")
+    b.claim(c_active["id"])
+    c_done = b.add("Order test done", scope="base", priority=1, status="ready")
+    b.move(c_done["id"], "done")
+    c_dropped = b.add("Order test dropped", scope="base", priority=1, status="ready")
+    b.move(c_dropped["id"], "dropped")
+
+    created = {
+        c_backlog["id"], c_ready_low["id"], c_ready_hi["id"],
+        c_blocked["id"], c_review["id"], c_active["id"],
+        c_done["id"], c_dropped["id"],
+    }
+    open_ids = [c["id"] for c in b.list(scope="base") if c["id"] in created]
+    assert open_ids == [
+        c_active["id"],
+        c_review["id"],
+        c_blocked["id"],
+        c_ready_hi["id"],
+        c_ready_low["id"],
+        c_backlog["id"],
+    ]
+    all_ids = [c["id"] for c in b.list(statuses=board_mod.STATUSES, scope="base") if c["id"] in created]
+    assert all_ids == open_ids + [c_done["id"], c_dropped["id"]]
+
+
 def test_comments_links_and_edits_are_recorded(url):
     b = as_(url, "human")
     card = b.add("Board docs")
@@ -142,3 +178,13 @@ def test_cli_json_output_for_agents(url, monkeypatch):
     monkeypatch.setenv("OMNI_AGENT", "claude-code")
     code, _ = cli("claim", str(cid))
     assert code == 2                                                          # refused, not a crash
+
+
+def test_insufficient_privilege_raises_clean_board_error(url, monkeypatch):
+    b = as_(url, "antigravity")
+
+    def deny(_cur):
+        raise psycopg2.errors.InsufficientPrivilege("permission denied for database omni_board")
+
+    with pytest.raises(BoardError, match="insufficient database privilege"):
+        b._run(deny)

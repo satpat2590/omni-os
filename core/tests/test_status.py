@@ -13,15 +13,15 @@ harnesses:
   script: {kind: script}
 domains:
   omni: {workdir: /tmp}
-  edoras: {workdir: /tmp}
+  market: {workdir: /tmp}
 services:
   postgres: {domain: omni, launchd: dev.omni.postgres, port: 5433}
-  api: {domain: edoras, launchd: dev.omni.edoras-api, port: 8420}
-  realtime: {domain: edoras, launchd: dev.omni.edoras-realtime}
+  api: {domain: market, launchd: dev.omni.market-api, port: 8420}
+  realtime: {domain: market, launchd: dev.omni.market-realtime}
 jobs:
   via-omni: {domain: omni, harness: script, command: [/bin/echo]}
-  via-launchd: {domain: edoras, harness: script, command: [/bin/echo], enabled: false, launchd: dev.omni.x}
-  parked: {domain: edoras, harness: script, command: [/bin/echo], enabled: false}
+  via-launchd: {domain: market, harness: script, command: [/bin/echo], enabled: false, launchd: dev.omni.x}
+  parked: {domain: market, harness: script, command: [/bin/echo], enabled: false}
 """
 
 
@@ -37,7 +37,7 @@ def test_all_up_is_exit_zero_and_jobs_are_grouped_by_who_fires_them(tmp_path):
     lines, code = status.render(registry, states)
     text = "\n".join(lines)
     assert code == 0 and "DOWN" not in text
-    assert "edoras    0 through omni run, 1 fired by launchd directly, 1 disabled" in text
+    assert "market    0 through omni run, 1 fired by launchd directly, 1 disabled" in text
     assert "omni      1 through omni run, 0 fired by launchd directly, 0 disabled" in text
 
 
@@ -60,7 +60,7 @@ def test_a_stopped_service_and_a_closed_port_are_both_down(tmp_path):
     ("{domain: omni, launchd: x, prot: 1}", "unknown key"),
 ])
 def test_invalid_services_are_rejected(tmp_path, entry, message):
-    text = REGISTRY.replace("  realtime: {domain: edoras, launchd: dev.omni.edoras-realtime}",
+    text = REGISTRY.replace("  realtime: {domain: market, launchd: dev.omni.market-realtime}",
                             f"  realtime: {entry}")
     with pytest.raises(RegistryError, match=message):
         _load(tmp_path, text)

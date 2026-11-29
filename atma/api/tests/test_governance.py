@@ -111,7 +111,9 @@ def test_refine_old_languages_link_after_base_moved(owner,clean_db):
     assert run()["classified"] == 0
 
 
-def test_provider_selects_deep_catalog_path(owner,clean_db):
+def test_provider_selects_deep_catalog_path(owner,clean_db,monkeypatch):
+    # The provider pipeline itself: Soul Tree routing would settle this task at capture.
+    monkeypatch.setenv("ATMA_CLASSIFIER","catalog")
     from utils.daily import run, tag_paths
     task = owner.post("/api/tasks",json={"title":"Review flashcards for Japanese characters of Chinese origin"}).json()
     path = ["Languages","Japanese","Kanji"]
@@ -249,3 +251,88 @@ def test_edit_during_model_call_discards_stale_decision(owner, clean_db):
     assert run()["classified"] == 1
     row = clean_db.query("select classification from tasks where id=%s", (task["id"],))[0]
     assert row["classification"]["path"] == ["Languages","Japanese"]
+
+
+def test_daily_respects_atma_owner_id(clean_db, monkeypatch):
+    from utils.daily import run
+    clean_db.query("insert into users (id, name, user_type) values (7, 'Owner7', 'human')")
+    monkeypatch.setenv("ATMA_OWNER_ID", "7")
+
+    owner_task = governance.create(TaskCreate(title="Learn how chords fit together"), 7, 7)
+    unassigned_task = governance.create(TaskCreate(title="Explore counterpoint"), None, 7)
+    other_task = governance.create(TaskCreate(title="Sort out unrelated note"), 1, 1)
+
+    answer = lambda _: '{"target":"mental/Music","source":"title"}'
+    stats = run(answer, "test-model")
+    assert stats["classified"] == 2 and stats["calls"] == 2
+
+    rows = {r["id"]: r for r in clean_db.query("select id, category, classification from tasks")}
+    assert rows[owner_task["id"]]["category"] == "mental"
+    assert rows[unassigned_task["id"]]["category"] == "mental"
+    assert rows[other_task["id"]]["category"] == "unclassified"
+    assert rows[other_task["id"]]["classification"]["method"] == "pending"
+
+
+def test_local_seed_owner_uses_explicit_atma_owner_id(clean_db, monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "scripts"))
+    import local
+
+    clean_db.query("truncate table users restart identity cascade")
+    clean_db.query("select setval(pg_get_serial_sequence('users', 'id'), 15, true)")
+
+    monkeypatch.setenv("ATMA_OWNER_ID", "7")
+    with clean_db.cursor() as cur:
+        cur.execute(local.seed_owner_sql())
+        cur.execute(local.seed_owner_sql())  # idempotent on re-run
+    users = clean_db.query("select id, name from users order by id")
+    assert users == [{"id": 7, "name": "Me"}]
+
+    next_user = clean_db.query("insert into users (name) values ('Helper') returning id")[0]["id"]
+    assert next_user > 7
+
+    # Sequence advanced past 1 still seeds explicit default id=1 when ATMA_OWNER_ID is unset.
+    clean_db.query("truncate table users restart identity cascade")
+    clean_db.query("select setval(pg_get_serial_sequence('users', 'id'), 15, true)")
+    monkeypatch.delenv("ATMA_OWNER_ID", raising=False)
+    with clean_db.cursor() as cur:
+        cur.execute(local.seed_owner_sql())
+    assert clean_db.query("select id, name from users order by id") == [{"id": 1, "name": "Me"}]
+
+
+def test_desktop_operation_uses_atma_owner_id(clean_db, monkeypatch, tmp_path):
+    from pathlib import Path
+    from types import SimpleNamespace
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "scripts"))
+    import desktop
+    import local
+
+    monkeypatch.setenv("ATMA_OWNER_ID", "7")
+    clean_db.query("insert into users (id, name, user_type) values (7, 'Owner7', 'human')")
+
+    other_task = governance.create(TaskCreate(title="Practice Japanese"), 1, 1)
+
+    monkeypatch.setattr(desktop, "SETTINGS", tmp_path / "desktop-settings.json")
+    monkeypatch.setattr(desktop, "REGISTRY", tmp_path / "registry.json")
+    monkeypatch.setattr(desktop, "preflight", lambda: (None, tmp_path))
+    monkeypatch.setattr(desktop, "runtime_env", lambda: {})
+    monkeypatch.setattr(desktop.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(desktop.classifier, "public", lambda: {"mode": "static", "report": {"state": "idle"}})
+
+    added = desktop.operation("add", {"title": "Practice Hiragana Alphabet"})
+    visible_ids = [t["id"] for t in added["tasks"]]
+    assert other_task["id"] not in visible_ids
+    assert len(visible_ids) == 1
+    created_id = visible_ids[0]
+
+    row = clean_db.query("select assigned_to, created_by from tasks where id=%s", (created_id,))[0]
+    assert row == {"assigned_to": 7, "created_by": 7}
+
+    edited = desktop.operation("edit", {"id": created_id, "title": "Practice Japanese"})
+    assert edited["tasks"][0]["title"] == "Practice Japanese"
+
+    with pytest.raises(ValueError, match="no longer active"):
+        desktop.operation("archive", {"id": other_task["id"]})
+
+    completed = desktop.operation("complete", {"id": created_id})
+    assert completed["tasks"][0]["points"] > 0

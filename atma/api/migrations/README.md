@@ -7,6 +7,7 @@
 |---|---|
 | `000_base.sql` | Creates Atma from nothing: 13 tables, 3 views, and the `tasks.updated_at` trigger. It was generated from the live schema with Supabase's RLS policies and a non-Atma table removed. |
 | `001_owner_type.sql` | Makes the human owner's `tasks.owner_type` the value `owner`, in databases from before Omni OS. |
+| `007_classification_feedback.sql` | Records each manual tag or category choice next to the classifier's prediction, the gold labels for evaluation and distillation. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

@@ -1,0 +1,39 @@
+{
+  "soul-tree-scope-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/guard_scope.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "soul-tree-post-edit-validate": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/post_edit_validate.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "soul-tree-stop-audit-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stop_audit_gate.py",
+        "timeout": 30
+      }
+    ]
+  }
+}

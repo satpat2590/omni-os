@@ -1,0 +1,1152 @@
+"""CLI-first backend for Atma: Soul Tree management and task operations.
+
+Every command supports `--json` for agents, scripts, and dashboards.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import decimal
+import json
+import os
+from pathlib import Path
+import sys
+from typing import Any, Optional, Sequence
+
+from atma.soul_tree import (
+    DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
+    DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
+    DEFAULT_TREE_PATH,
+    add_node,
+    audit_tree,
+    build_snapshot,
+    diff_snapshots,
+    diff_trees,
+    evaluate_drift,
+    expand_check,
+    load_drift_policy,
+    load_snapshot,
+    load_tree,
+    move_node,
+    remove_node,
+    rename_node,
+    render_audit_report,
+    render_drift_report,
+    render_expand_check_report,
+    render_text,
+    resolve_tree_path,
+    save_snapshot,
+    save_tree,
+    sync_to_db,
+    validate_tree,
+)
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, (_dt.datetime, _dt.date, _dt.time)):
+        return value.isoformat()
+    if isinstance(value, decimal.Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, Path):
+        return str(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _emit_json(payload: Any) -> None:
+    print(json.dumps(payload, indent=2, ensure_ascii=False, default=_json_default))
+
+
+def _ensure_api_on_path() -> None:
+    api_dir = str(Path(__file__).resolve().parent / "api")
+    if api_dir not in sys.path:
+        sys.path.insert(0, api_dir)
+
+
+def _resolve_db_url(explicit: Optional[str] = None) -> str:
+    url = explicit or os.environ.get("ATMA_DATABASE_URL")
+    if not url:
+        raise RuntimeError("ATMA_DATABASE_URL is not set (run via atma/bin/atma or export ATMA_DATABASE_URL).")
+    return url
+
+
+def _owner_id() -> int:
+    raw = os.environ.get("ATMA_OWNER_ID", "1")
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ValueError(f"ATMA_OWNER_ID must be an integer, got {raw!r}.") from exc
+
+
+def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in row.items():
+        if isinstance(v, (_dt.datetime, _dt.date, _dt.time)):
+            out[k] = v.isoformat()
+        elif isinstance(v, decimal.Decimal):
+            out[k] = int(v) if v == v.to_integral_value() else float(v)
+        else:
+            out[k] = v
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Soul Tree subcommands
+# ---------------------------------------------------------------------------
+
+def _cmd_tree_show(args: argparse.Namespace) -> int:
+    tree = load_tree(args.file)
+    if args.category and args.category not in tree.roots:
+        raise ValueError(f"Unknown category {args.category!r}; valid roots: {', '.join(tree.roots)}.")
+    if args.json:
+        payload = tree.to_dict()
+        if args.category:
+            payload["roots"] = [args.category]
+            payload["nodes"] = [n for n in payload["nodes"] if n["category"] == args.category]
+        _emit_json(payload)
+    else:
+        print(render_text(tree, category=args.category))
+    return 0
+
+
+def _cmd_tree_validate(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    errors = validate_tree(tree)
+    result = {
+        "file": str(path),
+        "tree": tree.name,
+        "version": tree.version,
+        "node_count": len(tree.nodes),
+        "valid": len(errors) == 0,
+        "errors": errors,
+    }
+    if args.json:
+        _emit_json(result)
+    elif errors:
+        print(f"INVALID Soul Tree ({len(errors)} error(s)):", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+    else:
+        print(f"OK: {tree.name} v{tree.version} ({len(tree.nodes)} nodes)")
+    return 0 if not errors else 1
+
+
+def _cmd_tree_audit(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    report = audit_tree(
+        tree,
+        max_depth=args.max_depth,
+        min_examples=args.min_examples,
+        semantic=bool(getattr(args, "semantic", False)),
+        embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
+        cross_branch_embed_threshold=float(
+            getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
+        ),
+        nlp_dir=getattr(args, "nlp_dir", None),
+    )
+    report["file"] = str(path)
+    report["strict"] = bool(args.strict)
+    ok = report["strict_passed"] if args.strict else report["passed"]
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_audit_report(report, strict=bool(args.strict)))
+    return 0 if ok else 1
+
+
+def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    snap, snap_path, latest_path = save_snapshot(
+        tree,
+        tag=args.tag,
+        snapshots_dir=args.snapshots_dir,
+        mark_trained=bool(args.mark_trained),
+        manifest_path=args.manifest,
+        update_latest=not bool(args.no_latest),
+    )
+    payload = {
+        "action": "snapshot",
+        "file": str(path),
+        "snapshot_file": str(snap_path),
+        "latest_file": str(latest_path) if latest_path is not None else None,
+        "tag": snap["tag"],
+        "node_count": snap["node_count"],
+        "structure_hash": snap["structure_hash"],
+        "content_hash": snap["content_hash"],
+        "trained_manifest": snap["trained_manifest"],
+    }
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(
+            f"Saved snapshot {snap['tag']} ({snap['node_count']} nodes) -> {snap_path}\n"
+            f"  structure_hash: {snap['structure_hash']}\n"
+            f"  content_hash:   {snap['content_hash']}"
+        )
+        if snap["trained_manifest"]:
+            print("  trained:        yes")
+    return 0
+
+
+def _cmd_tree_drift(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    baseline = load_snapshot(
+        args.against,
+        snapshots_dir=args.snapshots_dir,
+        tree_ref=args.file,
+    )
+    current = build_snapshot(tree, tag="working-tree")
+    diff = diff_snapshots(baseline, current)
+    policy = load_drift_policy(args.policy, tree_ref=args.file)
+    report = evaluate_drift(diff, policy=policy, baseline_ref=args.against)
+    report["file"] = str(path)
+    report["against"] = args.against
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_drift_report(report))
+    return 0
+
+
+def _cmd_tree_expand_check(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    baseline = load_snapshot(
+        args.against,
+        snapshots_dir=args.snapshots_dir,
+        tree_ref=args.file,
+    )
+    report = expand_check(
+        tree,
+        baseline_snapshot=baseline,
+        benchmark_path=args.benchmark,
+        min_cases_per_node=args.min_cases,
+    )
+    report["file"] = str(path)
+    report["against"] = args.against
+    if args.json:
+        _emit_json(report)
+    else:
+        print(render_expand_check_report(report))
+    return 0 if report["passed"] else 1
+
+
+def _cmd_tree_add(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    node = add_node(
+        tree,
+        name=args.name,
+        category=args.category,
+        parent=args.parent,
+        description=args.description,
+        outcome=args.outcome,
+        examples=args.example or (),
+        includes=args.include or (),
+        excludes=args.exclude or (),
+    )
+    save_tree(tree, path)
+    if args.json:
+        _emit_json({"action": "added", "file": str(path), "node": node.to_dict()})
+    else:
+        print(f"Added {node.id} ({node.name}) to {path}")
+    return 0
+
+
+def _cmd_tree_move(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    new_parent = None if args.parent in ("root", "none", "") else args.parent
+    updated = move_node(tree, args.node_id, new_parent)
+    diff = diff_trees(tree, updated)
+    save_tree(updated, path)
+    if args.json:
+        _emit_json({"action": "moved", "file": str(path), "moved": diff["moved"]})
+    else:
+        for entry in diff["moved"]:
+            print(f"Moved {entry['old_id']} -> {entry['new_id']}")
+        if not diff["moved"]:
+            print(f"No change for {args.node_id}")
+    return 0
+
+
+def _cmd_tree_rename(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    updated = rename_node(tree, args.node_id, args.name)
+    save_tree(updated, path)
+    old_node = tree.get(args.node_id)
+    assert old_node is not None
+    # Locate renamed node by parent + new name
+    renamed = next(
+        n
+        for n in updated.nodes
+        if n.category == old_node.category
+        and n.parent == old_node.parent
+        and n.name == args.name.strip()
+    )
+    if args.json:
+        _emit_json(
+            {
+                "action": "renamed",
+                "file": str(path),
+                "old_id": args.node_id,
+                "new_id": renamed.id,
+                "node": renamed.to_dict(),
+            }
+        )
+    else:
+        print(f"Renamed {args.node_id} -> {renamed.id} ({renamed.name})")
+    return 0
+
+
+def _cmd_tree_remove(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    updated = remove_node(tree, args.node_id, recursive=args.recursive)
+    removed_ids = sorted(set(tree.node_map()) - set(updated.node_map()))
+    save_tree(updated, path)
+    if args.json:
+        _emit_json({"action": "removed", "file": str(path), "removed": removed_ids})
+    else:
+        print(f"Removed {len(removed_ids)} node(s): {', '.join(removed_ids)}")
+    return 0
+
+
+def _cmd_tree_diff(args: argparse.Namespace) -> int:
+    base_path = resolve_tree_path(args.file)
+    other_path = Path(args.other_file)
+    old_tree = load_tree(base_path)
+    new_tree = load_tree(other_path)
+    diff = diff_trees(old_tree, new_tree)
+    if args.json:
+        _emit_json(diff)
+    else:
+        s = diff["summary"]
+        print(
+            f"Diff {base_path} -> {other_path}: "
+            f"+{s['added']} added, -{s['removed']} removed, ~{s['moved']} moved, *{s['modified']} modified"
+        )
+        for item in diff["added"]:
+            print(f"  + {item['id']} ({item['name']})")
+        for item in diff["removed"]:
+            print(f"  - {item['id']} ({item['name']})")
+        for item in diff["moved"]:
+            print(f"  ~ {item['old_id']} -> {item['new_id']}")
+        for item in diff["modified"]:
+            fields = ", ".join(sorted(item["changes"]))
+            print(f"  * {item['id']} ({fields})")
+    return 0
+
+
+def _cmd_tree_sync(args: argparse.Namespace) -> int:
+    path = resolve_tree_path(args.file)
+    tree = load_tree(path)
+    db_url = _resolve_db_url()
+    result = sync_to_db(tree, db_url, dry_run=args.dry_run)
+    if args.json:
+        _emit_json(result)
+    else:
+        mode = "DRY RUN" if args.dry_run else "SYNCED"
+        print(
+            f"[{mode}] {result['tree']} v{result['version']}: "
+            f"{result['created_count']} created, {result['updated_count']} updated, "
+            f"{result['unchanged_count']} unchanged ({result['total_nodes']} total)"
+        )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Interactive terminal helpers (for humans; bypassed by flags / --json)
+# ---------------------------------------------------------------------------
+
+_ROOT_CHOICES = ("physical", "mental", "financial", "social")
+_PRIORITY_LABELS = {
+    1: "Critical",
+    2: "High",
+    3: "Normal",
+    4: "Low",
+    5: "Someday",
+}
+
+
+def _prompt(prompt_text: str, *, default: Optional[str] = None) -> str:
+    try:
+        raw = input(prompt_text)
+    except (EOFError, KeyboardInterrupt) as exc:
+        raise _CancelledError() from exc
+    value = raw.strip()
+    if not value and default is not None:
+        return default
+    return value
+
+
+class _CancelledError(Exception):
+    """Raised when the user cancels an interactive CLI menu."""
+
+
+def _prompt_yes_no(prompt_text: str, *, default: bool = True) -> bool:
+    suffix = " [Y/n]: " if default else " [y/N]: "
+    while True:
+        ans = _prompt(prompt_text + suffix, default="y" if default else "n").lower()
+        if ans in ("y", "yes"):
+            return True
+        if ans in ("n", "no"):
+            return False
+        print("  Please enter y or n.")
+
+
+def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
+    print("\n=== Add Atma Task ===")
+    title = (args.title or "").strip()
+    while not title:
+        title = _prompt("Title: ")
+        if not title:
+            print("  Title is required.")
+
+    description = args.description
+    if description is None:
+        raw_desc = _prompt("Description / intended outcome (optional): ", default="")
+        description = raw_desc or None
+
+    category = args.category
+    if category is None:
+        print("\nCategory (Soul Tree root):")
+        print("  [0] Auto-classify (recommended)")
+        for idx, root in enumerate(_ROOT_CHOICES, start=1):
+            print(f"  [{idx}] {root}")
+        while True:
+            pick = _prompt("Choose [0]: ", default="0").lower()
+            if pick in ("0", "auto", ""):
+                category = None
+                break
+            if pick in _ROOT_CHOICES:
+                category = pick
+                break
+            if pick.isdigit() and 1 <= int(pick) <= len(_ROOT_CHOICES):
+                category = _ROOT_CHOICES[int(pick) - 1]
+                break
+            print(f"  Enter 0-{len(_ROOT_CHOICES)} or a category name.")
+
+    priority = args.priority
+    if priority is None:
+        print("\nPriority:")
+        print("  [1] Critical  [2] High  [3] Normal (default)  [4] Low  [5] Someday")
+        while True:
+            pick = _prompt("Choose [3]: ", default="3")
+            if pick.isdigit() and 1 <= int(pick) <= 5:
+                priority = int(pick)
+                break
+            print("  Enter a number from 1 to 5.")
+
+    print("\n--- Review ---")
+    print(f"  Title:       {title}")
+    print(f"  Description: {description or '(none)'}")
+    print(f"  Category:    {category or 'Auto-classify'}")
+    print(f"  Priority:    {priority} ({_PRIORITY_LABELS.get(priority, priority)})")
+    if not _prompt_yes_no("Submit task?", default=True):
+        print("Cancelled.")
+        return None
+    return {
+        "title": title,
+        "description": description,
+        "category": category,
+        "priority": priority,
+    }
+
+
+def _pick_active_task(db: Any, action_label: str) -> Optional[dict[str, Any]]:
+    tasks = db.table("tasks").select("*").eq("is_active", True).order("id").execute().data or []
+    if not tasks:
+        print("No active tasks found.")
+        return None
+    print(f"\n=== Select Task to {action_label} ===")
+    for idx, task in enumerate(tasks, start=1):
+        cat = task.get("category") or "unclassified"
+        print(f"  [{idx}] #{task['id']} [{cat}] (p{task.get('priority', 3)}) {task['title']}")
+    print("  [0] Cancel")
+    while True:
+        pick = _prompt(f"Choose [0-{len(tasks)}]: ", default="0")
+        if pick == "0":
+            print("Cancelled.")
+            return None
+        if pick.isdigit() and 1 <= int(pick) <= len(tasks):
+            return tasks[int(pick) - 1]
+        print(f"  Enter a number from 0 to {len(tasks)}.")
+
+
+def _cmd_migrate(args: argparse.Namespace) -> int:
+    db_url = _resolve_db_url()
+    scripts_dir = str(Path(__file__).resolve().parent / "api" / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import io
+    import migrate as migrate_mod
+
+    buf = io.StringIO()
+    versions = migrate_mod.migrate(
+        db_url,
+        baseline=bool(args.baseline),
+        status=bool(args.status),
+        out=buf,
+    )
+    if args.json:
+        _emit_json(
+            {
+                "action": "status" if args.status else "migrated",
+                "pending" if args.status else "applied": versions,
+                "output": buf.getvalue().strip().splitlines(),
+            }
+        )
+    else:
+        output = buf.getvalue().rstrip()
+        if output:
+            print(output)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Machine CLI installation (`atma install-cli`)
+# ---------------------------------------------------------------------------
+
+def _cmd_install_cli(args: argparse.Namespace) -> int:
+    source = Path(__file__).resolve().parent / "bin" / "atma"
+    if not source.is_file():
+        raise FileNotFoundError(f"Atma launcher not found at {source}")
+    bin_dir = Path(args.bin_dir).expanduser()
+    target = bin_dir / "atma"
+
+    if args.uninstall:
+        removed = False
+        if target.is_symlink() or target.exists():
+            if not target.is_symlink():
+                raise RuntimeError(f"Refusing to remove non-symlink at {target}")
+            target.unlink()
+            removed = True
+        payload = {"action": "uninstalled", "target": str(target), "removed": removed}
+        if args.json:
+            _emit_json(payload)
+        else:
+            print(f"Removed symlink {target}" if removed else f"No symlink found at {target}")
+        return 0
+
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not target.is_symlink():
+        raise RuntimeError(f"Non-symlink file already exists at {target}; move it before installing.")
+    if target.is_symlink():
+        target.unlink()
+    target.symlink_to(source)
+
+    path_entries = [os.path.realpath(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    on_path = os.path.realpath(str(bin_dir)) in path_entries
+    payload = {
+        "action": "installed",
+        "source": str(source),
+        "target": str(target),
+        "on_path": on_path,
+    }
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(f"Installed atma CLI: {target} -> {source}")
+        if on_path:
+            print("`atma` is on your PATH. Try: atma add-task")
+        else:
+            print(f"Add to your shell profile (~/.zprofile): export PATH=\"{bin_dir}:$PATH\"")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Task subcommands
+# ---------------------------------------------------------------------------
+
+def _fetch_task_tags(db: Any, task_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    if not task_ids:
+        return {}
+    rows = db.query(
+        "SELECT tt.task_id, t.id AS tag_id, t.name, t.category, t.parent_tag_id "
+        "FROM public.task_tags tt JOIN public.tags t ON t.id = tt.tag_id "
+        "WHERE tt.task_id = ANY(%s) ORDER BY t.id",
+        (task_ids,),
+    )
+    grouped: dict[int, list[dict[str, Any]]] = {tid: [] for tid in task_ids}
+    for row in rows:
+        grouped.setdefault(row["task_id"], []).append(
+            {
+                "id": row["tag_id"],
+                "name": row["name"],
+                "category": row["category"],
+                "parent_tag_id": row["parent_tag_id"],
+            }
+        )
+    return grouped
+
+
+def _cmd_task_add(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+
+    interactive = bool(getattr(args, "interactive", False)) or args.title is None
+    if interactive:
+        if args.json:
+            raise ValueError("Task title is required with --json (interactive menu is for terminal use).")
+        collected = _prompt_add_task(args)
+        if collected is None:
+            return 0
+        title = collected["title"]
+        description = collected["description"]
+        category = collected["category"]
+        priority = collected["priority"]
+    else:
+        title = args.title
+        description = args.description
+        category = args.category
+        priority = 3 if args.priority is None else args.priority
+
+    if not (1 <= priority <= 5):
+        raise ValueError("Priority must be between 1 and 5.")
+    from utils import governance
+    from utils.data import TaskCreate
+
+    owner = _owner_id()
+    task_in = TaskCreate(
+        title=title,
+        description=description,
+        category=category,
+        priority=priority,
+    )
+    row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner))
+    if args.json:
+        _emit_json(row)
+    else:
+        print(f"Created task #{row['id']} [{row['category']}] (p{row['priority']}): {row['title']}")
+    return 0
+
+
+def _cmd_task_list(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    query = db.table("tasks").select("*")
+    if not args.all:
+        query = query.eq("is_active", True)
+    if args.category:
+        query = query.eq("category", args.category)
+    tasks = query.order("id").execute().data or []
+    tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])
+    for task in tasks:
+        task["tags"] = tags_by_task.get(task["id"], [])
+
+    if args.json:
+        _emit_json(tasks)
+    elif not tasks:
+        print("No tasks found.")
+    else:
+        for task in tasks:
+            status = "active" if task.get("is_active") else "archived"
+            tag_str = ", ".join(t["name"] for t in task["tags"])
+            suffix = f"  [{tag_str}]" if tag_str else ""
+            print(
+                f"#{task['id']:<4} {status:<8} p{task.get('priority', 3)} "
+                f"{(task.get('category') or 'unclassified'):<12} {task['title']}{suffix}"
+            )
+    return 0
+
+
+def _cmd_task_show(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    task_id = args.id
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Inspect")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+
+    rows = db.table("tasks").select("*").eq("id", task_id).execute().data
+    if not rows:
+        raise LookupError(f"Task #{task_id} not found.")
+    task = rows[0]
+    task["tags"] = _fetch_task_tags(db, [task["id"]]).get(task["id"], [])
+    completions = (
+        db.table("task_completions")
+        .select("*")
+        .eq("task_id", task["id"])
+        .order("completed_at", desc=True)
+        .limit(10)
+        .execute()
+        .data
+        or []
+    )
+    task["completions"] = completions
+
+    if args.json:
+        _emit_json(task)
+    else:
+        status = "active" if task.get("is_active") else "archived"
+        print(f"Task #{task['id']}: {task['title']}")
+        print(f"  Status:      {status}")
+        print(f"  Category:    {task.get('category')}")
+        print(f"  Priority:    {task.get('priority')}")
+        if task.get("description"):
+            print(f"  Description: {task['description']}")
+        if task["tags"]:
+            print(f"  Tags:        {', '.join(t['name'] for t in task['tags'])}")
+        print(f"  Completions: {len(completions)}")
+    return 0
+
+
+def _cmd_task_edit(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    task_id = args.id
+    interactive = bool(getattr(args, "interactive", False)) or task_id is None
+    if interactive:
+        if args.json:
+            raise ValueError("Task ID and fields are required with --json.")
+        if task_id is None:
+            picked = _pick_active_task(db, "Edit")
+            if picked is None:
+                return 0
+            current = picked
+            task_id = current["id"]
+        else:
+            rows = db.table("tasks").select("*").eq("id", task_id).execute().data
+            if not rows:
+                raise LookupError(f"Task #{task_id} not found.")
+            current = rows[0]
+
+        print(f"\n=== Edit Task #{task_id} (press Enter to keep current) ===")
+        new_title = _prompt(f"Title [{current['title']}]: ", default=current["title"])
+        cur_desc = current.get("description") or ""
+        new_desc = _prompt(f"Description [{cur_desc or 'none'}]: ", default=cur_desc)
+        cur_cat = current.get("category") or "unclassified"
+        print(f"Category [{cur_cat}] (Enter to keep, or choose physical/mental/financial/social):")
+        new_cat = _prompt("Category: ", default=cur_cat).lower()
+        cur_prio = int(current.get("priority") or 3)
+        while True:
+            raw_prio = _prompt(f"Priority (1-5) [{cur_prio}]: ", default=str(cur_prio))
+            if raw_prio.isdigit() and 1 <= int(raw_prio) <= 5:
+                new_prio = int(raw_prio)
+                break
+            print("  Enter a number from 1 to 5.")
+
+        update_data: dict[str, Any] = {}
+        if new_title != current["title"]:
+            update_data["title"] = new_title
+        if new_desc != cur_desc:
+            update_data["description"] = new_desc or None
+        if new_cat != cur_cat:
+            if new_cat not in (*_ROOT_CHOICES, "unclassified"):
+                raise ValueError(f"Unknown category {new_cat!r}.")
+            update_data["category"] = new_cat
+            update_data["classification"] = None
+        if new_prio != cur_prio:
+            update_data["priority"] = new_prio
+        if not update_data:
+            print("No changes.")
+            return 0
+        if not _prompt_yes_no("Save changes?", default=True):
+            print("Cancelled.")
+            return 0
+    else:
+        update_data = {}
+        if args.title is not None:
+            if not args.title.strip():
+                raise ValueError("Task title cannot be empty.")
+            update_data["title"] = args.title.strip()
+        if args.description is not None:
+            update_data["description"] = args.description
+        if args.category is not None:
+            update_data["category"] = args.category
+            update_data["classification"] = None
+        if args.priority is not None:
+            if not (1 <= args.priority <= 5):
+                raise ValueError("Priority must be between 1 and 5.")
+            update_data["priority"] = args.priority
+
+        if not update_data:
+            raise ValueError("Provide at least one field to edit (--title, --description, --category, --priority).")
+
+    result = db.table("tasks").update(update_data).eq("id", task_id).execute().data
+    if not result:
+        raise LookupError(f"Task #{task_id} not found.")
+    task = result[0]
+    if args.json:
+        _emit_json(task)
+    else:
+        print(f"Updated task #{task['id']} [{task['category']}] (p{task['priority']}): {task['title']}")
+    return 0
+
+
+def _cmd_task_complete(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from fastapi import HTTPException
+    from main import complete_task_record
+    from utils.data import CompletionData
+    from utils.db import db
+
+    task_id = args.id
+    notes = args.notes
+    quality = args.quality
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Complete")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+        if not notes:
+            notes = _prompt("Completion notes (optional): ", default="")
+        if quality is None:
+            while True:
+                raw_q = _prompt("Quality 1-5 [3]: ", default="3")
+                if raw_q.isdigit() and 1 <= int(raw_q) <= 5:
+                    quality = int(raw_q)
+                    break
+                print("  Enter a number from 1 to 5.")
+        if not _prompt_yes_no(f"Mark task #{task_id} ({picked['title']}) complete?", default=True):
+            print("Cancelled.")
+            return 0
+    if quality is None:
+        quality = 3
+    if not (1 <= quality <= 5):
+        raise ValueError("Quality must be between 1 and 5.")
+
+    try:
+        result = complete_task_record(
+            task_id,
+            CompletionData(notes=notes or "", quality=quality),
+        )
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise LookupError(str(exc.detail)) from exc
+        raise RuntimeError(str(exc.detail)) from exc
+
+    normalized = _normalize_row(result)
+    if args.json:
+        _emit_json(normalized)
+    else:
+        print(normalized["message"])
+    return 0
+
+
+def _cmd_task_archive(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    task_id = args.id
+    if task_id is None:
+        if args.json:
+            raise ValueError("Task ID is required with --json.")
+        picked = _pick_active_task(db, "Archive")
+        if picked is None:
+            return 0
+        task_id = picked["id"]
+        if not _prompt_yes_no(f"Archive task #{task_id} ({picked['title']})?", default=False):
+            print("Cancelled.")
+            return 0
+
+    result = db.table("tasks").update({"is_active": False}).eq("id", task_id).execute().data
+    if not result:
+        raise LookupError(f"Task #{task_id} not found.")
+    task = result[0]
+    if args.json:
+        _emit_json(task)
+    else:
+        print(f"Archived task #{task['id']}: {task['title']}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Argument parser
+# ---------------------------------------------------------------------------
+
+def _add_task_add_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("title", nargs="?", default=None, help="Task title (omit for interactive menu).")
+    p.add_argument("--description", default=None, help="Optional task description.")
+    p.add_argument("--category", default=None, help="Optional root category hint.")
+    p.add_argument("--priority", type=int, default=None, help="Task priority from 1 to 5 (default: 3).")
+    p.add_argument("-i", "--interactive", action="store_true", help="Launch interactive task menu.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_add)
+
+
+def _cmd_task_feedback(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.db import db
+
+    rows = db.query(
+        "SELECT f.id, f.task_id, f.kind, f.predicted, f.corrected_category, f.corrected_paths, f.source, "
+        "f.created_at, t.title, t.description FROM public.classification_feedback f "
+        "JOIN public.tasks t ON t.id = f.task_id ORDER BY f.id"
+    )
+    rows = [_normalize_row(dict(r)) for r in rows]
+    if args.json:
+        _emit_json(rows)
+    elif not rows:
+        print("No classification feedback yet.")
+    else:
+        for r in rows:
+            got = ", ".join("/".join([p.get("category") or "", *p.get("path", [])]) for p in r["corrected_paths"]) \
+                or (r["corrected_category"] or "-")
+            print(f"#{r['task_id']:<5} {r['kind']:<12} {r['title']} -> {got}")
+    return 0
+
+
+def _add_task_list_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
+    p.add_argument("--category", default=None, help="Filter by category.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_list)
+
+
+def _add_task_show_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_show)
+
+
+def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--title", default=None, help="New task title.")
+    p.add_argument("--description", default=None, help="New task description.")
+    p.add_argument("--category", default=None, help="Manual category override.")
+    p.add_argument("--priority", type=int, default=None, help="New priority (1-5).")
+    p.add_argument("-i", "--interactive", action="store_true", help="Edit interactively.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_edit)
+
+
+def _add_task_complete_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--notes", default="", help="Optional completion notes.")
+    p.add_argument("--quality", type=int, default=None, help="Completion quality from 1 to 5 (default: 3).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_complete)
+
+
+def _add_task_archive_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_archive)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="atma",
+        description="CLI-first Atma backend for Soul Tree management and task operations.",
+    )
+    sub = parser.add_subparsers(dest="domain", required=True)
+
+    # --- top-level ergonomic task shortcuts ---
+    _add_task_add_args(
+        sub.add_parser("add-task", help="Create a task (opens interactive menu if title is omitted).")
+    )
+    _add_task_list_args(sub.add_parser("list-tasks", help="List Atma tasks."))
+    _add_task_show_args(sub.add_parser("show-task", help="Show details for a task."))
+    _add_task_edit_args(sub.add_parser("edit-task", help="Edit an existing task."))
+    _add_task_complete_args(sub.add_parser("complete-task", help="Complete a task and award points."))
+    _add_task_archive_args(sub.add_parser("archive-task", help="Archive a task without deleting history."))
+
+    # --- database migrations ---
+    mig = sub.add_parser("migrate", help="Apply pending Atma database migrations (or inspect with --status).")
+    mig.add_argument("--status", action="store_true", help="List applied and pending migrations without changing the DB.")
+    mig.add_argument("--baseline", action="store_true", help="Record 000_base.sql as applied on an existing Atma database.")
+    mig.add_argument("--json", action="store_true", help="Emit JSON output.")
+    mig.set_defaults(func=_cmd_migrate)
+
+    # --- machine CLI installation ---
+    inst = sub.add_parser("install-cli", help="Install or remove the `atma` command symlink on your PATH.")
+    inst.add_argument(
+        "--bin-dir",
+        default=str(Path.home() / ".local" / "bin"),
+        help="Target directory for the `atma` symlink (default: ~/.local/bin).",
+    )
+    inst.add_argument("--uninstall", action="store_true", help="Remove the installed `atma` symlink.")
+    inst.add_argument("--json", action="store_true", help="Emit JSON output.")
+    inst.set_defaults(func=_cmd_install_cli)
+
+    # --- tree / soul-tree ---
+    tree_p = sub.add_parser(
+        "tree",
+        aliases=["soul-tree"],
+        help="Inspect, validate, audit, mutate, diff, and sync the Soul Tree.",
+    )
+    tree_sub = tree_p.add_subparsers(dest="tree_cmd", required=True)
+
+    p = tree_sub.add_parser("show", help="Display the Soul Tree hierarchy.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML (default: omni_soul_tree.yaml).")
+    p.add_argument("--category", default=None, help="Filter to a single root category.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_show)
+
+    p = tree_sub.add_parser("validate", help="Validate a Soul Tree YAML file.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_validate)
+
+    p = tree_sub.add_parser("audit", help="Lint a Soul Tree for structural hygiene, rubrics, duplicates, and collisions.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors.")
+    p.add_argument("--max-depth", type=int, default=3, help="Maximum allowed depth below root (default: 3).")
+    p.add_argument("--min-examples", type=int, default=5, help="Minimum examples required per node (default: 5).")
+    p.add_argument(
+        "--semantic",
+        action="store_true",
+        help="Run optional dense ONNX embedding collision and cross-branch duplicate detection.",
+    )
+    p.add_argument(
+        "--embed-threshold",
+        type=float,
+        default=DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
+        help=f"Dense cosine threshold for sibling collisions (default: {DEFAULT_SEMANTIC_SIBLING_THRESHOLD}).",
+    )
+    p.add_argument(
+        "--cross-embed-threshold",
+        type=float,
+        default=DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
+        help=f"Dense cosine threshold for cross-branch duplicate candidates (default: {DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD}).",
+    )
+    p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_audit)
+
+    p = tree_sub.add_parser("snapshot", help="Record a dual-hash snapshot of the Soul Tree.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--tag", default=None, help="Snapshot tag name (default: v<version>-<hash8>).")
+    p.add_argument("--snapshots-dir", default=None, help="Directory to store snapshot JSON files.")
+    p.add_argument("--mark-trained", action="store_true", help="Record that classifier artifacts were trained on this snapshot.")
+    p.add_argument("--manifest", default=None, help="Path to ModelArtifactManifest JSON (used with --mark-trained).")
+    p.add_argument("--no-latest", action="store_true", help="Do not update latest.json pointer.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_snapshot)
+
+    p = tree_sub.add_parser("drift", help="Compare Soul Tree against a baseline snapshot and classify retrain tier.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--against", default="latest", help="Baseline snapshot tag or JSON path (default: latest).")
+    p.add_argument("--policy", default=None, help="Path to drift_policy.yaml.")
+    p.add_argument("--snapshots-dir", default=None, help="Directory containing snapshot JSON files.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_drift)
+
+    p = tree_sub.add_parser(
+        "expand-check",
+        help="Verify benchmark split coverage, zero example leakage, and zero broken paths for new/renamed nodes.",
+    )
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--against", default="latest", help="Baseline snapshot tag or JSON path (default: latest).")
+    p.add_argument("--benchmark", default=None, help="Path to benchmark JSON (default: benchmark_real.json).")
+    p.add_argument("--min-cases", type=int, default=2, help="Minimum benchmark cases per new/renamed node (default: 2).")
+    p.add_argument("--snapshots-dir", default=None, help="Directory containing snapshot JSON files.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_expand_check)
+
+    p = tree_sub.add_parser("add", help="Add a node to a Soul Tree YAML file.")
+    p.add_argument("name", help="Display name for the new node.")
+    p.add_argument("--category", required=True, help="Root category (physical|mental|financial|social).")
+    p.add_argument("--parent", default=None, help="Parent node ID (omit for top-level under category).")
+    p.add_argument("--description", required=True, help="Clear description of the domain/skill.")
+    p.add_argument("--outcome", required=True, help="First-person outcome hypothesis for classification.")
+    p.add_argument("--example", action="append", default=[], help="Example task title (repeatable).")
+    p.add_argument("--include", action="append", default=[], help="Contrastive inclusion rubric item (repeatable).")
+    p.add_argument("--exclude", action="append", default=[], help="Contrastive exclusion rubric item (repeatable).")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_add)
+
+    p = tree_sub.add_parser("move", help="Move a node (and its subtree) under a new parent.")
+    p.add_argument("node_id", help="ID of the node to move.")
+    p.add_argument("--parent", required=True, help="Destination parent node ID, or 'root' for top-level.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_move)
+
+    p = tree_sub.add_parser("rename", help="Rename a node and update its slug and descendant IDs.")
+    p.add_argument("node_id", help="ID of the node to rename.")
+    p.add_argument("--name", required=True, help="New display name.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_rename)
+
+    p = tree_sub.add_parser("remove", help="Remove a node from a Soul Tree YAML file.")
+    p.add_argument("node_id", help="ID of the node to remove.")
+    p.add_argument("--recursive", action="store_true", help="Also remove all descendant nodes.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_remove)
+
+    p = tree_sub.add_parser("diff", help="Diff a base Soul Tree against another Soul Tree YAML file.")
+    p.add_argument("other_file", help="Path to the target/modified Soul Tree YAML.")
+    p.add_argument("--file", default=None, help="Path to the base Soul Tree YAML (default: omni_soul_tree.yaml).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_diff)
+
+    p = tree_sub.add_parser("sync", help="Idempotently sync Soul Tree nodes into public.tags.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--dry-run", action="store_true", help="Preview sync without modifying the database.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_sync)
+
+    # --- task / dharma ---
+    task_p = sub.add_parser(
+        "task",
+        aliases=["dharma"],
+        help="Create, inspect, update, complete, and archive Dharma tasks.",
+    )
+    task_sub = task_p.add_subparsers(dest="task_cmd", required=True)
+
+    _add_task_add_args(task_sub.add_parser("add", help="Create a new Atma task via governed classification."))
+    _add_task_list_args(task_sub.add_parser("list", help="List Atma tasks."))
+    _add_task_show_args(task_sub.add_parser("show", help="Show details, tags, and completions for a task."))
+    _add_task_edit_args(task_sub.add_parser("edit", help="Edit fields of an existing task."))
+    _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
+    _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
+    fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
+    fb.add_argument("--json", action="store_true", help="Emit JSON output.")
+    fb.set_defaults(func=_cmd_task_feedback)
+
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except _CancelledError:
+        print("\nCancelled.")
+        return 0
+    except Exception as exc:
+        if exc.__class__.__name__ in ("UndefinedColumn", "UndefinedTable"):
+            first_line = str(exc).strip().splitlines()[0]
+            msg = f"Atma database schema is behind ({first_line}). Run: atma migrate"
+            if getattr(args, "json", False):
+                _emit_json({"error": msg})
+            else:
+                print(f"error: {msg}", file=sys.stderr)
+            return 1
+        if isinstance(exc, (ValueError, LookupError, FileNotFoundError, RuntimeError)):
+            if getattr(args, "json", False):
+                _emit_json({"error": str(exc)})
+            else:
+                print(f"error: {exc}", file=sys.stderr)
+            return 1
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

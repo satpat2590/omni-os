@@ -12,8 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from classify import JevClient, OmniClassifier  # noqa: E402
 
 FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixture_ontology.yaml")
-REALMS = ["edoras", "atma", "soma", "raga", "smriti", "omni"]
-AGENTS = ["argus", "paisa", "logistis", "gyani", "veltiosi", "satya"]
+REALMS = ["finance", "atma", "fitness", "music", "notes", "omni"]
+AGENTS = ["trader", "researcher", "bookkeeper", "coach", "librarian", "coordinator"]
 
 
 class FakeResp:
@@ -30,9 +30,9 @@ class FakeResp:
         return False
 
 
-def _answers(primary="edoras", edoras=0.8, agent="argus"):
+def _answers(primary="finance", finance=0.8, agent="trader"):
     realms = {name: {"noul": 0.05} for name in REALMS}
-    realms["edoras"] = {"noul": edoras}
+    realms["finance"] = {"noul": finance}
     agents = {name: {"noul": 0.05} for name in AGENTS}
     agents[agent] = {"noul": 0.7}
     answers = {f"realm_{k}": v for k, v in realms.items()}
@@ -49,9 +49,9 @@ def _answers(primary="edoras", edoras=0.8, agent="argus"):
 # ---- deterministic floor ----
 def test_keyword_floor_hit():
     c = OmniClassifier(ontology_path=FIXTURE)
-    r = c.keyword_classify("rebalance the radagast portfolio and run a backtest")
+    r = c.keyword_classify("rebalance the index portfolio and run a backtest")
     assert r.source == "keyword" and not r.available
-    assert r.realm_scores.get("edoras", 0.0) > 0
+    assert r.realm_scores.get("finance", 0.0) > 0
 
 
 def test_keyword_floor_no_match():
@@ -100,19 +100,19 @@ def test_classify_success(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     c = OmniClassifier(ontology_path=FIXTURE, client=JevClient(api_key="test-key"))
-    r = c.classify("rebalance the Radagast portfolio")
+    r = c.classify("rebalance the index portfolio")
 
     assert r.available and r.source == "jev"
-    assert r.primary_realm == "edoras"
-    assert r.realm_scores["edoras"] > 0.7
-    assert r.responsible_agent() == "argus"
+    assert r.primary_realm == "finance"
+    assert r.realm_scores["finance"] > 0.7
+    assert r.responsible_agent() == "trader"
     assert r.realm_confident(0.6)
 
     q = captured["body"]["questions"]
-    assert "realm_edoras" in q and "primary_realm" in q and "agent_argus" in q
+    assert "realm_finance" in q and "primary_realm" in q and "agent_trader" in q
     assert q["primary_realm"]["type"] == "choice"
-    assert q["realm_edoras"]["type"] == "noul"
-    assert q["agent_argus"]["type"] == "noul"
+    assert q["realm_finance"]["type"] == "noul"
+    assert q["agent_trader"]["type"] == "noul"
 
 
 def test_extra_questions_merged(monkeypatch):
@@ -130,22 +130,27 @@ def test_extra_questions_merged(monkeypatch):
 
 # ---- live smoke (needs a real key) ----
 def _key_available(name):
-    if os.environ.get(name, "").strip():
-        return True
-    try:
-        for line in open(os.path.expanduser("~/.hermes/.env")):
-            if line.startswith(name + "=") and line.split("=", 1)[1].strip().strip('"').strip("'"):
-                return True
-    except OSError:
-        pass
-    return False
+    return bool(os.environ.get(name, "").strip())
+
+
+def test_key_available_checks_environment_only(tmp_path, monkeypatch):
+    hermes_dir = tmp_path / ".hermes"
+    hermes_dir.mkdir()
+    (hermes_dir / ".env").write_text("TYPESAFE_API_KEY=from-file\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    assert not _key_available("TYPESAFE_API_KEY")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "   ")
+    assert not _key_available("TYPESAFE_API_KEY")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "from-env")
+    assert _key_available("TYPESAFE_API_KEY")
 
 
 @pytest.mark.skipif(not _key_available("TYPESAFE_API_KEY"), reason="no TYPESAFE_API_KEY")
 def test_live_smoke():
     c = OmniClassifier(ontology_path=FIXTURE)
     assert c.enabled
-    r = c.classify("rebalance the Radagast portfolio to hit its target allocations")
+    r = c.classify("rebalance the index portfolio to hit its target allocations")
     assert r.available
-    assert r.primary_realm == "edoras"
-    assert r.realm_scores.get("edoras", 0.0) >= 0.5
+    assert r.primary_realm == "finance"
+    assert r.realm_scores.get("finance", 0.0) >= 0.5

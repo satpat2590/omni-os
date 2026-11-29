@@ -1,0 +1,37 @@
+#!/bin/bash
+# atma-distill: build training rows for a small Soul Tree decision model.
+#
+#   scripts/atma-distill teacher-prompts --out requests.jsonl [--per-node 40]
+#   scripts/atma-distill build --teacher cases.jsonl [--reviewed cases.json] [--feedback fb.json] \
+#       --exclude atma/api/utils/classifiers/benchmark_real.json --out rows.jsonl
+set -euo pipefail
+source_path="$0"
+while [ -L "$source_path" ]; do
+    link_dir="$(cd -P "$(dirname "$source_path")" && pwd)"
+    target="$(readlink "$source_path")"
+    case "$target" in
+        /*) source_path="$target" ;;
+        *)  source_path="$link_dir/$target" ;;
+    esac
+done
+root="$(cd -P "$(dirname "$source_path")/.." && pwd)"
+py="${ATMA_PYTHON:-${OMNI_PYTHON:-}}"
+common_root=""
+if git_common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)"; then
+    case "$git_common" in
+        /*) common_root="$(dirname "$git_common")" ;;
+        *)  common_root="$(cd "$root/$git_common/.." 2>/dev/null && pwd || true)" ;;
+    esac
+fi
+for candidate in \
+    "$root/atma/api/.venv/bin/python" \
+    "$root/.omni-local/api/bin/python" \
+    "${common_root:+$common_root/atma/api/.venv/bin/python}" \
+    "${common_root:+$common_root/.omni-local/api/bin/python}" \
+    "$(command -v python3 || true)"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || { echo "atma-distill: no Python interpreter found" >&2; exit 2; }
+export PYTHONPATH="$root/atma/api:$root/lib/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -m utils.classifiers.distill "$@"

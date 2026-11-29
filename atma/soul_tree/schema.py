@@ -1,0 +1,1069 @@
+"""Declarative Soul Tree schema, pure transformations, diffing, and database sync.
+
+Atma's tag hierarchy (the Soul Tree) is stored as a version-controlled YAML catalog,
+decoupled from user tasks and completion history. Users and agents can inspect, validate,
+mutate, diff, and swap Soul Trees independently of `public.tasks` and `public.task_completions`.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import re
+from typing import Any, Iterable, Mapping, Optional, Union
+
+import yaml
+
+DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
+PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
+DEFAULT_PACK_TREE_FILE = "tree.yaml"
+DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
+DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
+VALID_ROOTS = ("physical", "mental", "financial", "social")
+SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
+MAX_TAG_NAME_LEN = 50
+SLUG_SEGMENT_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def slugify(name: str) -> str:
+    """Convert a display name into a canonical lowercase hyphenated slug segment."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Node name must be a non-empty string.")
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    if not slug or not SLUG_SEGMENT_RE.match(slug):
+        raise ValueError(f"Cannot derive a canonical slug from name {name!r}.")
+    return slug
+
+
+@dataclass
+class SoulNode:
+    id: str
+    name: str
+    category: str
+    parent: Optional[str] = None
+    description: str = ""
+    outcome: str = ""
+    includes: list[str] = field(default_factory=list)
+    excludes: list[str] = field(default_factory=list)
+    examples: list[str] = field(default_factory=list)
+    governance: Optional[dict[str, Any]] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "id": self.id,
+            "name": self.name,
+            "category": self.category,
+            "parent": self.parent,
+            "description": self.description,
+            "outcome": self.outcome,
+        }
+        if self.includes or self.excludes:
+            payload["includes"] = list(self.includes)
+            payload["excludes"] = list(self.excludes)
+        payload["examples"] = list(self.examples)
+        payload["governance"] = self.governance
+        return payload
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> "SoulNode":
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"Each Soul Tree node must be a mapping, got {type(raw).__name__}.")
+        examples_raw = raw.get("examples")
+        if examples_raw is None:
+            examples: list[str] = []
+        elif isinstance(examples_raw, list):
+            examples = list(examples_raw)
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} examples must be a list.")
+
+        includes_raw = raw.get("includes")
+        if includes_raw is None:
+            includes: list[str] = []
+        elif isinstance(includes_raw, list):
+            includes = list(includes_raw)
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} includes must be a list.")
+
+        excludes_raw = raw.get("excludes")
+        if excludes_raw is None:
+            excludes: list[str] = []
+        elif isinstance(excludes_raw, list):
+            excludes = list(excludes_raw)
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} excludes must be a list.")
+
+        return cls(
+            id=str(raw.get("id", "")),
+            name=str(raw.get("name", "")),
+            category=str(raw.get("category", "")),
+            parent=None if raw.get("parent") in (None, "") else str(raw.get("parent")),
+            description=str(raw.get("description", "")),
+            outcome=str(raw.get("outcome", "")),
+            includes=includes,
+            excludes=excludes,
+            examples=examples,
+            governance=raw.get("governance"),
+        )
+
+    def copy(self) -> "SoulNode":
+        return SoulNode(
+            id=self.id,
+            name=self.name,
+            category=self.category,
+            parent=self.parent,
+            description=self.description,
+            outcome=self.outcome,
+            includes=list(self.includes),
+            excludes=list(self.excludes),
+            examples=list(self.examples),
+            governance=dict(self.governance) if isinstance(self.governance, dict) else self.governance,
+        )
+
+
+def _copy_root_descriptions(raw: Mapping[str, Any]) -> dict[str, Any]:
+    copied: dict[str, Any] = {}
+    for key, val in raw.items():
+        if isinstance(val, Mapping):
+            copied[str(key)] = {str(k): v for k, v in val.items()}
+        else:
+            copied[str(key)] = val
+    return copied
+
+
+@dataclass
+class SoulTree:
+    version: int = SCHEMA_VERSION
+    name: str = "omni-soul-tree"
+    roots: list[str] = field(default_factory=lambda: list(VALID_ROOTS))
+    nodes: list[SoulNode] = field(default_factory=list)
+    root_descriptions: dict[str, Any] = field(default_factory=dict)
+
+    def node_map(self) -> dict[str, SoulNode]:
+        return {node.id: node for node in self.nodes}
+
+    def get(self, node_id: str) -> Optional[SoulNode]:
+        return self.node_map().get(node_id)
+
+    def children_of(self, parent_id: Optional[str], category: Optional[str] = None) -> list[SoulNode]:
+        children = [
+            node
+            for node in self.nodes
+            if node.parent == parent_id and (category is None or node.category == category)
+        ]
+        return sorted(children, key=lambda n: n.id)
+
+    def sorted_nodes(self) -> list[SoulNode]:
+        """Deterministic DFS-preorder sorting grouped by root order, parents before children."""
+        root_order = {root: idx for idx, root in enumerate(self.roots)}
+        return sorted(
+            self.nodes,
+            key=lambda n: (root_order.get(n.category, len(root_order)), tuple(n.id.split("/"))),
+        )
+
+    def path_names(self, node_id: str) -> list[str]:
+        """Return display-name path from top-level branch down to `node_id`."""
+        nodes = self.node_map()
+        if node_id not in nodes:
+            raise ValueError(f"Unknown node id: {node_id!r}")
+        names: list[str] = []
+        seen: set[str] = set()
+        current: Optional[str] = node_id
+        while current is not None:
+            if current in seen:
+                raise ValueError(f"Cycle detected while resolving path for {node_id!r}")
+            seen.add(current)
+            node = nodes.get(current)
+            if node is None:
+                raise ValueError(f"Missing parent {current!r} for node {node_id!r}")
+            names.append(node.name)
+            current = node.parent
+        names.reverse()
+        return names
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "version": self.version,
+            "name": self.name,
+            "roots": list(self.roots),
+        }
+        if self.root_descriptions:
+            ordered_rd: dict[str, Any] = {}
+            for root in self.roots:
+                if root in self.root_descriptions:
+                    ordered_rd[root] = self.root_descriptions[root]
+            for root, val in self.root_descriptions.items():
+                if root not in ordered_rd:
+                    ordered_rd[root] = val
+            payload["root_descriptions"] = _copy_root_descriptions(ordered_rd)
+        payload["nodes"] = [node.to_dict() for node in self.sorted_nodes()]
+        return payload
+
+    def copy(self) -> "SoulTree":
+        return SoulTree(
+            version=self.version,
+            name=self.name,
+            roots=list(self.roots),
+            nodes=[node.copy() for node in self.nodes],
+            root_descriptions=_copy_root_descriptions(self.root_descriptions),
+        )
+
+
+class _IndentedSafeDumper(yaml.SafeDumper):
+    """SafeDumper that indents sequence items under mapping keys for clean, standard YAML diffs."""
+
+    def increase_indent(self, flow: bool = False, indentless: bool = False):
+        return super().increase_indent(flow, False)
+
+
+@dataclass(frozen=True)
+class SoulTreePack:
+    """Declarative Soul Tree Pack directory bundle (soul-tree-pack.json + tree.yaml + optional metadata)."""
+
+    pack_dir: Path
+    name: str
+    tree_path: Path
+    manifest_path: Path
+    pack_version: int = 1
+    description: str = ""
+    snapshots_dir: Optional[Path] = None
+    drift_policy_path: Optional[Path] = None
+    manifest: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "pack_dir": str(self.pack_dir),
+            "name": self.name,
+            "pack_version": self.pack_version,
+            "description": self.description,
+            "manifest_path": str(self.manifest_path),
+            "tree_path": str(self.tree_path),
+            "snapshots_dir": str(self.snapshots_dir) if self.snapshots_dir is not None else None,
+            "drift_policy_path": str(self.drift_policy_path) if self.drift_policy_path is not None else None,
+        }
+
+
+def _resolve_pack_member(pack_root: Path, rel_path: str, *, field_name: str) -> Path:
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise ValueError(f"Soul Tree Pack {field_name!r} must be a non-empty relative path.")
+    candidate = (pack_root / rel_path.strip()).resolve()
+    resolved_root = pack_root.resolve()
+    if candidate != resolved_root and resolved_root not in candidate.parents:
+        raise ValueError(
+            f"Soul Tree Pack {field_name!r} ({rel_path!r}) must stay within pack directory {resolved_root}."
+        )
+    return candidate
+
+
+def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
+    """Resolve and validate a declarative Soul Tree Pack directory."""
+    root = Path(pack_dir).expanduser().resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(f"Soul Tree Pack directory does not exist: {root}")
+    manifest_path = root / PACK_MANIFEST_FILENAME
+    if not manifest_path.is_file():
+        raise FileNotFoundError(
+            f"Soul Tree Pack directory {root} is missing required {PACK_MANIFEST_FILENAME}."
+        )
+    try:
+        raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in {manifest_path}: {exc}") from exc
+    if not isinstance(raw_manifest, Mapping):
+        raise ValueError(f"{manifest_path} must contain a JSON object.")
+
+    pack_version_raw = raw_manifest.get("pack_version", 1)
+    if not isinstance(pack_version_raw, int) or isinstance(pack_version_raw, bool) or pack_version_raw < 1:
+        raise ValueError(f"{manifest_path}: pack_version must be a positive integer.")
+
+    name = str(raw_manifest.get("name") or root.name).strip()
+    if not name:
+        raise ValueError(f"{manifest_path}: pack name must be non-empty.")
+
+    tree_rel = str(raw_manifest.get("tree_file") or DEFAULT_PACK_TREE_FILE)
+    tree_path = _resolve_pack_member(root, tree_rel, field_name="tree_file")
+    if not tree_path.is_file():
+        raise FileNotFoundError(f"Soul Tree Pack tree file not found: {tree_path}")
+
+    snapshots_dir: Optional[Path] = None
+    if raw_manifest.get("snapshots_dir"):
+        snapshots_dir = _resolve_pack_member(
+            root, str(raw_manifest["snapshots_dir"]), field_name="snapshots_dir"
+        )
+    elif (root / DEFAULT_PACK_SNAPSHOTS_DIR).is_dir():
+        snapshots_dir = (root / DEFAULT_PACK_SNAPSHOTS_DIR).resolve()
+
+    drift_policy_path: Optional[Path] = None
+    if raw_manifest.get("drift_policy"):
+        cand_policy = _resolve_pack_member(
+            root, str(raw_manifest["drift_policy"]), field_name="drift_policy"
+        )
+        if not cand_policy.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack drift_policy file not found: {cand_policy}")
+        drift_policy_path = cand_policy
+    elif (root / DEFAULT_PACK_DRIFT_POLICY_FILE).is_file():
+        drift_policy_path = (root / DEFAULT_PACK_DRIFT_POLICY_FILE).resolve()
+
+    return SoulTreePack(
+        pack_dir=root,
+        name=name,
+        tree_path=tree_path,
+        manifest_path=manifest_path,
+        pack_version=pack_version_raw,
+        description=str(raw_manifest.get("description") or "").strip(),
+        snapshots_dir=snapshots_dir,
+        drift_policy_path=drift_policy_path,
+        manifest=dict(raw_manifest),
+    )
+
+
+def resolve_active_pack(
+    path: Optional[Union[str, Path]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Optional[SoulTreePack]:
+    """Return the active SoulTreePack if `path` or ATMA_SOUL_TREE_PACK points to a pack directory."""
+    if path is not None:
+        cand = Path(path).expanduser()
+        if cand.is_dir():
+            return resolve_soul_tree_pack(cand)
+        return None
+    env_map = os.environ if env is None else env
+    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
+    if pack_env:
+        return resolve_soul_tree_pack(pack_env)
+    return None
+
+
+def resolve_tree_path(
+    path: Optional[Union[str, Path]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Path:
+    """Resolve Soul Tree YAML path via explicit path/pack, ATMA_SOUL_TREE_PACK, ATMA_SOUL_TREE_PATH, or default."""
+    if path is not None:
+        cand = Path(path).expanduser()
+        if cand.is_dir():
+            return resolve_soul_tree_pack(cand).tree_path
+        return cand
+    env_map = os.environ if env is None else env
+    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
+    if pack_env:
+        return resolve_soul_tree_pack(pack_env).tree_path
+    tree_env = (env_map.get("ATMA_SOUL_TREE_PATH") or "").strip()
+    if tree_env:
+        return Path(tree_env).expanduser()
+    return DEFAULT_TREE_PATH
+
+
+def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
+    """Load a SoulTree from a YAML file or Soul Tree Pack (defaults to ATMA_SOUL_TREE_PACK/PATH or canonical YAML)."""
+    target = resolve_tree_path(path)
+    try:
+        with target.open("r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid YAML in {target}: {exc}") from exc
+    if not isinstance(data, Mapping):
+        raise ValueError(f"Soul Tree YAML must be a mapping at top level: {target}")
+    raw_roots = data.get("roots")
+    if raw_roots is None:
+        roots: list[str] = []
+    elif isinstance(raw_roots, list):
+        roots = [str(r) for r in raw_roots]
+    else:
+        raise ValueError("Soul Tree 'roots' must be a list.")
+    raw_root_desc = data.get("root_descriptions")
+    if raw_root_desc is None:
+        root_descriptions: dict[str, Any] = {}
+    elif isinstance(raw_root_desc, Mapping):
+        root_descriptions = _copy_root_descriptions(raw_root_desc)
+    else:
+        raise ValueError("Soul Tree 'root_descriptions' must be a mapping.")
+    raw_nodes = data.get("nodes")
+    if raw_nodes is None:
+        nodes: list[SoulNode] = []
+    elif isinstance(raw_nodes, list):
+        nodes = [SoulNode.from_dict(item) for item in raw_nodes]
+    else:
+        raise ValueError("Soul Tree 'nodes' must be a list.")
+    version = data.get("version")
+    if not isinstance(version, int) or isinstance(version, bool):
+        version_val = -1
+    else:
+        version_val = version
+    name = "" if data.get("name") is None else str(data.get("name"))
+    return SoulTree(
+        version=version_val,
+        name=name,
+        roots=roots,
+        nodes=nodes,
+        root_descriptions=root_descriptions,
+    )
+
+
+def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, validate: bool = True) -> Path:
+    """Write a SoulTree to YAML with deterministic ordering for clean PR diffs."""
+    if validate:
+        errors = validate_tree(tree)
+        if errors:
+            raise ValueError("Cannot save invalid Soul Tree:\n- " + "\n- ".join(errors))
+    target = resolve_tree_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = tree.to_dict()
+    rendered = yaml.dump(
+        payload,
+        Dumper=_IndentedSafeDumper,
+        sort_keys=False,
+        allow_unicode=True,
+        default_flow_style=False,
+        width=120,
+    )
+    target.write_text(rendered, encoding="utf-8")
+    return target
+
+
+def validate_tree(tree: SoulTree) -> list[str]:
+    """Validate SoulTree invariants (v1 and v2) and return a list of error strings (empty if valid)."""
+    errors: list[str] = []
+
+    if tree.version not in SUPPORTED_SCHEMA_VERSIONS:
+        supported = ", ".join(str(v) for v in SUPPORTED_SCHEMA_VERSIONS)
+        errors.append(f"Unsupported Soul Tree version {tree.version!r}; expected one of ({supported}).")
+
+    if not isinstance(tree.name, str) or not tree.name.strip():
+        errors.append("Soul Tree 'name' must be a non-empty string.")
+
+    if not tree.roots:
+        errors.append("Soul Tree 'roots' must not be empty.")
+    seen_roots: set[str] = set()
+    for root in tree.roots:
+        if root not in VALID_ROOTS:
+            errors.append(f"Invalid root {root!r}; allowed roots are {', '.join(VALID_ROOTS)}.")
+        if root in seen_roots:
+            errors.append(f"Duplicate root {root!r}.")
+        seen_roots.add(root)
+
+    if not isinstance(tree.root_descriptions, dict):
+        errors.append("Soul Tree 'root_descriptions' must be a mapping.")
+    else:
+        for root_key, spec in tree.root_descriptions.items():
+            if root_key not in seen_roots:
+                errors.append(
+                    f"root_descriptions entry {root_key!r} is not in declared roots {tree.roots!r}."
+                )
+            if isinstance(spec, str):
+                if not spec.strip():
+                    errors.append(f"root_descriptions[{root_key!r}] must be non-empty.")
+            elif isinstance(spec, Mapping):
+                desc = spec.get("description")
+                if not isinstance(desc, str) or not desc.strip():
+                    errors.append(f"root_descriptions[{root_key!r}].description must be a non-empty string.")
+                if "outcome" in spec and spec["outcome"] is not None:
+                    if not isinstance(spec["outcome"], str) or not spec["outcome"].strip():
+                        errors.append(f"root_descriptions[{root_key!r}].outcome must be a non-empty string.")
+            else:
+                errors.append(
+                    f"root_descriptions[{root_key!r}] must be a non-empty string or mapping with description/outcome."
+                )
+
+    nodes_by_id: dict[str, SoulNode] = {}
+    for idx, node in enumerate(tree.nodes):
+        label = node.id or f"nodes[{idx}]"
+        if not node.id or not isinstance(node.id, str):
+            errors.append(f"Node at index {idx} has an empty id.")
+        elif node.id in nodes_by_id:
+            errors.append(f"Duplicate node id {node.id!r}.")
+        else:
+            nodes_by_id[node.id] = node
+
+        if node.category not in seen_roots:
+            errors.append(
+                f"Node {label!r} has category {node.category!r} which is not in declared roots {tree.roots!r}."
+            )
+
+        if not isinstance(node.name, str) or not node.name.strip():
+            errors.append(f"Node {label!r} must have a non-empty name.")
+        elif len(node.name.strip()) > MAX_TAG_NAME_LEN:
+            errors.append(
+                f"Node {label!r} name exceeds {MAX_TAG_NAME_LEN} characters ({len(node.name.strip())})."
+            )
+
+        if not isinstance(node.description, str) or not node.description.strip():
+            errors.append(f"Node {label!r} must have a non-empty description.")
+
+        if not isinstance(node.outcome, str) or not node.outcome.strip():
+            errors.append(f"Node {label!r} must have a non-empty outcome.")
+
+        if not isinstance(node.includes, list) or any(
+            not isinstance(item, str) or not item.strip() for item in node.includes
+        ):
+            errors.append(f"Node {label!r} includes must be a list of non-empty strings.")
+
+        if not isinstance(node.excludes, list) or any(
+            not isinstance(item, str) or not item.strip() for item in node.excludes
+        ):
+            errors.append(f"Node {label!r} excludes must be a list of non-empty strings.")
+
+        if not isinstance(node.examples, list) or any(
+            not isinstance(ex, str) or not ex.strip() for ex in node.examples
+        ):
+            errors.append(f"Node {label!r} examples must be a list of non-empty strings.")
+
+        if node.governance is not None and not isinstance(node.governance, dict):
+            errors.append(f"Node {label!r} governance must be null or a mapping.")
+
+        # Validate canonical slug id format: category/seg1[/seg2...]
+        if node.id:
+            parts = node.id.split("/")
+            if len(parts) < 2:
+                errors.append(f"Node id {node.id!r} must be at least '<category>/<slug>'.")
+            else:
+                if parts[0] != node.category:
+                    errors.append(
+                        f"Node id {node.id!r} prefix {parts[0]!r} does not match category {node.category!r}."
+                    )
+                for seg in parts:
+                    if not SLUG_SEGMENT_RE.match(seg):
+                        errors.append(
+                            f"Node id {node.id!r} contains invalid slug segment {seg!r}."
+                        )
+                if node.parent is None and len(parts) != 2:
+                    errors.append(
+                        f"Top-level node {node.id!r} has parent=null so id must have 2 segments '<category>/<slug>'."
+                    )
+                elif node.parent is not None:
+                    expected_prefix = f"{node.parent}/"
+                    if not node.id.startswith(expected_prefix) or "/" in node.id[len(expected_prefix):]:
+                        errors.append(
+                            f"Node id {node.id!r} must be '<parent>/<slug>' under parent {node.parent!r}."
+                        )
+
+    # Parent existence, category consistency, and sibling uniqueness
+    siblings: dict[tuple[str, Optional[str], str], str] = {}
+    for node in tree.nodes:
+        if node.parent is not None:
+            if node.parent == node.id:
+                errors.append(f"Node {node.id!r} cannot be its own parent.")
+            elif node.parent not in nodes_by_id:
+                errors.append(f"Node {node.id!r} references missing parent {node.parent!r}.")
+            else:
+                parent_node = nodes_by_id[node.parent]
+                if parent_node.category != node.category:
+                    errors.append(
+                        f"Node {node.id!r} (category {node.category!r}) cannot have parent "
+                        f"{parent_node.id!r} in category {parent_node.category!r}."
+                    )
+
+        sibling_key = (node.category, node.parent, node.name.strip().casefold())
+        if sibling_key in siblings:
+            errors.append(
+                f"Duplicate sibling name {node.name!r} under parent {node.parent or node.category!r} "
+                f"(conflicts with {siblings[sibling_key]!r})."
+            )
+        else:
+            siblings[sibling_key] = node.id
+
+    # Cycle detection
+    reported_cycles: set[str] = set()
+    for node in tree.nodes:
+        visited: list[str] = []
+        visited_set: set[str] = set()
+        current: Optional[str] = node.id
+        while current is not None:
+            if current in visited_set:
+                cycle_nodes = visited[visited.index(current):]
+                cycle_sig = ",".join(sorted(cycle_nodes))
+                if cycle_sig not in reported_cycles:
+                    reported_cycles.add(cycle_sig)
+                    errors.append(f"Cycle detected involving nodes: {' -> '.join(cycle_nodes + [current])}.")
+                break
+            visited.append(current)
+            visited_set.add(current)
+            cur_node = nodes_by_id.get(current)
+            if cur_node is None:
+                break
+            current = cur_node.parent
+
+    return errors
+
+
+def add_node(
+    tree: SoulTree,
+    *,
+    name: str,
+    category: str,
+    parent: Optional[str] = None,
+    description: str,
+    outcome: str,
+    examples: Iterable[str] = (),
+    includes: Iterable[str] = (),
+    excludes: Iterable[str] = (),
+    governance: Optional[dict[str, Any]] = None,
+) -> SoulNode:
+    """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
+    clean_name = name.strip() if isinstance(name, str) else ""
+    if not clean_name:
+        raise ValueError("Node name must be non-empty.")
+    if len(clean_name) > MAX_TAG_NAME_LEN:
+        raise ValueError(f"Node name exceeds {MAX_TAG_NAME_LEN} characters.")
+    if category not in tree.roots:
+        raise ValueError(f"Invalid category {category!r}; must be one of {tree.roots!r}.")
+    clean_desc = description.strip() if isinstance(description, str) else ""
+    clean_outcome = outcome.strip() if isinstance(outcome, str) else ""
+    if not clean_desc:
+        raise ValueError("Node description must be non-empty.")
+    if not clean_outcome:
+        raise ValueError("Node outcome must be non-empty.")
+
+    nodes = tree.node_map()
+    clean_parent = None if parent in (None, "", "root", "none") else parent
+    if clean_parent is not None:
+        parent_node = nodes.get(clean_parent)
+        if parent_node is None:
+            raise ValueError(f"Parent node {clean_parent!r} does not exist.")
+        if parent_node.category != category:
+            raise ValueError(
+                f"Parent node {clean_parent!r} belongs to category {parent_node.category!r}, not {category!r}."
+            )
+
+    slug = slugify(clean_name)
+    node_id = f"{clean_parent}/{slug}" if clean_parent else f"{category}/{slug}"
+    if node_id in nodes:
+        raise ValueError(f"Node id {node_id!r} already exists.")
+
+    for existing in tree.nodes:
+        if (
+            existing.category == category
+            and existing.parent == clean_parent
+            and existing.name.strip().casefold() == clean_name.casefold()
+        ):
+            raise ValueError(
+                f"A sibling named {existing.name!r} already exists under {clean_parent or category!r}."
+            )
+
+    clean_examples = [str(ex).strip() for ex in examples if str(ex).strip()]
+    clean_includes = [str(item).strip() for item in includes if str(item).strip()]
+    clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
+    node = SoulNode(
+        id=node_id,
+        name=clean_name,
+        category=category,
+        parent=clean_parent,
+        description=clean_desc,
+        outcome=clean_outcome,
+        includes=clean_includes,
+        excludes=clean_excludes,
+        examples=clean_examples,
+        governance=governance,
+    )
+    tree.nodes.append(node)
+    tree.nodes = tree.sorted_nodes()
+    return node
+
+
+def _descendant_ids(tree: SoulTree, root_id: str) -> set[str]:
+    by_parent: dict[Optional[str], list[str]] = {}
+    for node in tree.nodes:
+        by_parent.setdefault(node.parent, []).append(node.id)
+    descendants: set[str] = set()
+    stack = list(by_parent.get(root_id, ()))
+    while stack:
+        current = stack.pop()
+        if current in descendants:
+            continue
+        descendants.add(current)
+        stack.extend(by_parent.get(current, ()))
+    return descendants
+
+
+def move_node(tree: SoulTree, node_id: str, new_parent_id: Optional[str]) -> SoulTree:
+    """Return a new SoulTree with `node_id` reparented under `new_parent_id` and descendant IDs rewritten."""
+    nodes = tree.node_map()
+    target = nodes.get(node_id)
+    if target is None:
+        raise ValueError(f"Unknown node id: {node_id!r}")
+
+    clean_parent = None if new_parent_id in (None, "", "root", "none") else new_parent_id
+    descendants = _descendant_ids(tree, node_id)
+
+    if clean_parent is not None:
+        if clean_parent == node_id:
+            raise ValueError(f"Cannot move node {node_id!r} under itself.")
+        if clean_parent in descendants:
+            raise ValueError(f"Cannot move node {node_id!r} under its own descendant {clean_parent!r}.")
+        parent_node = nodes.get(clean_parent)
+        if parent_node is None:
+            raise ValueError(f"Target parent {clean_parent!r} does not exist.")
+        if parent_node.category != target.category:
+            raise ValueError(
+                f"Cannot move node {node_id!r} (category {target.category!r}) under "
+                f"{clean_parent!r} (category {parent_node.category!r})."
+            )
+
+    if target.parent == clean_parent:
+        return tree.copy()
+
+    # Reject case-insensitive sibling collision at destination
+    for existing in tree.nodes:
+        if (
+            existing.id != node_id
+            and existing.category == target.category
+            and existing.parent == clean_parent
+            and existing.name.strip().casefold() == target.name.strip().casefold()
+        ):
+            raise ValueError(
+                f"Destination {clean_parent or target.category!r} already has a sibling named {existing.name!r}."
+            )
+
+    slug = target.id.rsplit("/", 1)[-1]
+    new_id = f"{clean_parent}/{slug}" if clean_parent else f"{target.category}/{slug}"
+    subtree_ids = {node_id} | descendants
+    if new_id in nodes and new_id not in subtree_ids:
+        raise ValueError(f"Target node id {new_id!r} already exists.")
+
+    old_prefix = f"{node_id}/"
+    new_prefix = f"{new_id}/"
+    updated_tree = tree.copy()
+    for node in updated_tree.nodes:
+        if node.id == node_id:
+            node.id = new_id
+            node.parent = clean_parent
+        elif node.id in descendants:
+            node.id = new_prefix + node.id[len(old_prefix):]
+            if node.parent == node_id:
+                node.parent = new_id
+            elif node.parent and node.parent.startswith(old_prefix):
+                node.parent = new_prefix + node.parent[len(old_prefix):]
+
+    updated_tree.nodes = updated_tree.sorted_nodes()
+    errors = validate_tree(updated_tree)
+    if errors:
+        raise ValueError("Move produced an invalid Soul Tree: " + "; ".join(errors))
+    return updated_tree
+
+
+def rename_node(tree: SoulTree, node_id: str, new_name: str) -> SoulTree:
+    """Return a new SoulTree with `node_id` renamed and its slug + descendant IDs updated."""
+    nodes = tree.node_map()
+    target = nodes.get(node_id)
+    if target is None:
+        raise ValueError(f"Unknown node id: {node_id!r}")
+
+    clean_name = new_name.strip() if isinstance(new_name, str) else ""
+    if not clean_name:
+        raise ValueError("New node name must be non-empty.")
+    if len(clean_name) > MAX_TAG_NAME_LEN:
+        raise ValueError(f"New node name exceeds {MAX_TAG_NAME_LEN} characters.")
+
+    for existing in tree.nodes:
+        if (
+            existing.id != node_id
+            and existing.category == target.category
+            and existing.parent == target.parent
+            and existing.name.strip().casefold() == clean_name.casefold()
+        ):
+            raise ValueError(
+                f"Sibling {existing.name!r} already exists under {target.parent or target.category!r}."
+            )
+
+    new_slug = slugify(clean_name)
+    new_id = f"{target.parent}/{new_slug}" if target.parent else f"{target.category}/{new_slug}"
+    descendants = _descendant_ids(tree, node_id)
+    subtree_ids = {node_id} | descendants
+    if new_id in nodes and new_id not in subtree_ids:
+        raise ValueError(f"Renamed node id {new_id!r} conflicts with an existing node.")
+
+    old_prefix = f"{node_id}/"
+    new_prefix = f"{new_id}/"
+    updated_tree = tree.copy()
+    for node in updated_tree.nodes:
+        if node.id == node_id:
+            node.name = clean_name
+            node.id = new_id
+        elif node.id in descendants:
+            if new_id != node_id:
+                node.id = new_prefix + node.id[len(old_prefix):]
+                if node.parent == node_id:
+                    node.parent = new_id
+                elif node.parent and node.parent.startswith(old_prefix):
+                    node.parent = new_prefix + node.parent[len(old_prefix):]
+
+    updated_tree.nodes = updated_tree.sorted_nodes()
+    errors = validate_tree(updated_tree)
+    if errors:
+        raise ValueError("Rename produced an invalid Soul Tree: " + "; ".join(errors))
+    return updated_tree
+
+
+def remove_node(tree: SoulTree, node_id: str, *, recursive: bool = False) -> SoulTree:
+    """Return a new SoulTree with `node_id` removed. Refuses nodes with children unless recursive=True."""
+    nodes = tree.node_map()
+    if node_id not in nodes:
+        raise ValueError(f"Unknown node id: {node_id!r}")
+
+    descendants = _descendant_ids(tree, node_id)
+    if descendants and not recursive:
+        raise ValueError(
+            f"Node {node_id!r} has {len(descendants)} descendant(s); pass recursive=True to remove the subtree."
+        )
+
+    drop_ids = {node_id} | descendants
+    updated_tree = tree.copy()
+    updated_tree.nodes = [n for n in updated_tree.nodes if n.id not in drop_ids]
+    return updated_tree
+
+
+def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[str, Any]]:
+    changes: dict[str, dict[str, Any]] = {}
+    for attr in ("name", "category", "description", "outcome", "includes", "excludes", "examples", "governance"):
+        old_val = getattr(old_node, attr)
+        new_val = getattr(new_node, attr)
+        if old_val != new_val:
+            changes[attr] = {"old": old_val, "new": new_val}
+    return changes
+
+
+def diff_trees(old_tree: SoulTree, new_tree: SoulTree) -> dict[str, Any]:
+    """Compare two SoulTrees and return added, removed, moved, and modified nodes."""
+    old_map = old_tree.node_map()
+    new_map = new_tree.node_map()
+
+    added: list[dict[str, Any]] = []
+    removed: list[dict[str, Any]] = []
+    moved: list[dict[str, Any]] = []
+    modified: list[dict[str, Any]] = []
+
+    shared_ids = sorted(set(old_map) & set(new_map))
+    for nid in shared_ids:
+        old_n = old_map[nid]
+        new_n = new_map[nid]
+        if old_n.parent != new_n.parent:
+            moved.append(
+                {
+                    "old_id": old_n.id,
+                    "new_id": new_n.id,
+                    "name": new_n.name,
+                    "category": new_n.category,
+                    "old_parent": old_n.parent,
+                    "new_parent": new_n.parent,
+                }
+            )
+        changes = _node_field_diffs(old_n, new_n)
+        if changes:
+            modified.append({"id": nid, "changes": changes})
+
+    only_old = [old_map[nid] for nid in sorted(set(old_map) - set(new_map))]
+    only_new = [new_map[nid] for nid in sorted(set(new_map) - set(old_map))]
+
+    # Match reparented nodes whose IDs changed with their parent path (same category + case-insensitive name).
+    old_by_key: dict[tuple[str, str], list[SoulNode]] = {}
+    new_by_key: dict[tuple[str, str], list[SoulNode]] = {}
+    for n in only_old:
+        old_by_key.setdefault((n.category, n.name.strip().casefold()), []).append(n)
+    for n in only_new:
+        new_by_key.setdefault((n.category, n.name.strip().casefold()), []).append(n)
+
+    matched_old_ids: set[str] = set()
+    matched_new_ids: set[str] = set()
+    for key in sorted(set(old_by_key) & set(new_by_key)):
+        if len(old_by_key[key]) == 1 and len(new_by_key[key]) == 1:
+            old_n = old_by_key[key][0]
+            new_n = new_by_key[key][0]
+            matched_old_ids.add(old_n.id)
+            matched_new_ids.add(new_n.id)
+            moved.append(
+                {
+                    "old_id": old_n.id,
+                    "new_id": new_n.id,
+                    "name": new_n.name,
+                    "category": new_n.category,
+                    "old_parent": old_n.parent,
+                    "new_parent": new_n.parent,
+                }
+            )
+            changes = _node_field_diffs(old_n, new_n)
+            if changes:
+                modified.append({"id": new_n.id, "old_id": old_n.id, "changes": changes})
+
+    for n in only_old:
+        if n.id not in matched_old_ids:
+            removed.append({"id": n.id, "name": n.name, "category": n.category, "parent": n.parent})
+
+    for n in only_new:
+        if n.id not in matched_new_ids:
+            added.append({"id": n.id, "name": n.name, "category": n.category, "parent": n.parent})
+
+    return {
+        "old_tree": old_tree.name,
+        "new_tree": new_tree.name,
+        "added": added,
+        "removed": removed,
+        "moved": moved,
+        "modified": modified,
+        "summary": {
+            "added": len(added),
+            "removed": len(removed),
+            "moved": len(moved),
+            "modified": len(modified),
+        },
+    }
+
+
+def render_text(tree: SoulTree, category: Optional[str] = None) -> str:
+    """Render a clean ASCII hierarchy view of the Soul Tree."""
+    if category is not None:
+        if category not in tree.roots:
+            raise ValueError(f"Unknown category {category!r}; valid roots: {', '.join(tree.roots)}.")
+        roots_to_show = [category]
+    else:
+        roots_to_show = list(tree.roots)
+
+    lines: list[str] = [f"{tree.name} (v{tree.version}, {len(tree.nodes)} nodes)"]
+
+    def walk(cat: str, parent_id: Optional[str], prefix: str) -> None:
+        children = tree.children_of(parent_id, category=cat)
+        for idx, child in enumerate(children):
+            is_last = idx == len(children) - 1
+            branch = "└── " if is_last else "├── "
+            lines.append(f"{prefix}{branch}{child.name} [{child.id}]")
+            child_prefix = prefix + ("    " if is_last else "│   ")
+            walk(cat, child.id, child_prefix)
+
+    for root in roots_to_show:
+        lines.append(f"\n{root}")
+        walk(root, None, "")
+
+    return "\n".join(lines)
+
+
+def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Idempotently sync Soul Tree nodes into `public.tags` without touching user tasks or completions.
+
+    Matches existing tags by `(category, parent_tag_id, lower(name))`. Creates missing nodes with
+    `auto_created = false` and promotes matching `auto_created = true` nodes to `false`.
+    Never deletes existing tags, `tasks`, `task_tags`, or `task_completions`.
+    """
+    errors = validate_tree(tree)
+    if errors:
+        raise ValueError("Cannot sync invalid Soul Tree:\n- " + "\n- ".join(errors))
+    if not db_url:
+        raise ValueError("Database URL is required for sync_to_db.")
+
+    import psycopg2
+    import psycopg2.extras
+
+    ordered = tree.sorted_nodes()
+    created: list[dict[str, Any]] = []
+    updated: list[dict[str, Any]] = []
+    unchanged: list[dict[str, Any]] = []
+    tag_ids: dict[str, Optional[int]] = {}
+
+    con = psycopg2.connect(db_url)
+    try:
+        with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            if not dry_run:
+                cur.execute("LOCK TABLE public.tags IN SHARE ROW EXCLUSIVE MODE")
+
+            for node in ordered:
+                parent_db_id: Optional[int]
+                parent_pending = False
+                if node.parent is None:
+                    parent_db_id = None
+                else:
+                    parent_db_id = tag_ids.get(node.parent)
+                    if parent_db_id is None:
+                        parent_pending = True
+
+                existing = None
+                if not parent_pending:
+                    cur.execute(
+                        "SELECT id, name, auto_created FROM public.tags "
+                        "WHERE category = %s AND parent_tag_id IS NOT DISTINCT FROM %s "
+                        "AND LOWER(name) = LOWER(%s) "
+                        "ORDER BY id LIMIT 1",
+                        (node.category, parent_db_id, node.name),
+                    )
+                    existing = cur.fetchone()
+
+                if existing is not None:
+                    tid = int(existing["id"])
+                    tag_ids[node.id] = tid
+                    if existing["auto_created"]:
+                        if not dry_run:
+                            cur.execute(
+                                "UPDATE public.tags SET auto_created = false WHERE id = %s",
+                                (tid,),
+                            )
+                        updated.append(
+                            {
+                                "node_id": node.id,
+                                "name": node.name,
+                                "category": node.category,
+                                "tag_id": tid,
+                                "change": "promoted_from_auto_created",
+                            }
+                        )
+                    else:
+                        unchanged.append(
+                            {
+                                "node_id": node.id,
+                                "name": node.name,
+                                "category": node.category,
+                                "tag_id": tid,
+                            }
+                        )
+                else:
+                    if dry_run:
+                        tag_ids[node.id] = None
+                        created.append(
+                            {
+                                "node_id": node.id,
+                                "name": node.name,
+                                "category": node.category,
+                                "parent": node.parent,
+                                "tag_id": None,
+                            }
+                        )
+                    else:
+                        cur.execute(
+                            "INSERT INTO public.tags (name, category, parent_tag_id, auto_created) "
+                            "VALUES (%s, %s, %s, false) RETURNING id",
+                            (node.name, node.category, parent_db_id),
+                        )
+                        tid = int(cur.fetchone()["id"])
+                        tag_ids[node.id] = tid
+                        created.append(
+                            {
+                                "node_id": node.id,
+                                "name": node.name,
+                                "category": node.category,
+                                "parent": node.parent,
+                                "tag_id": tid,
+                            }
+                        )
+
+        if dry_run:
+            con.rollback()
+        else:
+            con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+    return {
+        "tree": tree.name,
+        "version": tree.version,
+        "dry_run": dry_run,
+        "total_nodes": len(ordered),
+        "created_count": len(created),
+        "updated_count": len(updated),
+        "unchanged_count": len(unchanged),
+        "created": created,
+        "updated": updated,
+        "unchanged": unchanged,
+        "tag_ids": tag_ids,
+    }

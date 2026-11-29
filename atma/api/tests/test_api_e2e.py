@@ -46,3 +46,17 @@ def test_a_task_goes_from_created_to_completed_with_points(client, clean_db):
 def test_writes_need_a_token(client):
     http, _ = client
     assert http.post("/api/tasks", json={"title": "x", "category": "mental"}).status_code in (401, 403)
+
+
+def test_cors_origins_defaults_and_env(monkeypatch):
+    import main as main_mod
+    monkeypatch.delenv("ATMA_CORS_ORIGINS", raising=False)
+    assert main_mod.cors_origins() == ["http://localhost:3000", "http://localhost:5173"]
+
+    monkeypatch.setenv("ATMA_CORS_ORIGINS", "https://app.example.com, http://localhost:3000 , https://ui.example.com")
+    assert main_mod.cors_origins() == [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "https://app.example.com",
+        "https://ui.example.com",
+    ]

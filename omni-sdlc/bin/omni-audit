@@ -9,7 +9,7 @@ destructive path and it requires omni-sdlc/scripts/fix.sh to exist.
 
   omni-audit                 # human-readable report
   omni-audit --json          # machine-readable JSON
-  omni-audit --repo edoras   # audit just one repo
+  omni-audit --repo trading  # audit just one repo
 """
 import json
 import os

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "atma": {
+      "command": "/absolute/path/to/omni/atma/mcp/run_atma_mcp.sh",
+      "env": {
+        "ATMA_CONNECTION_FILE": "/absolute/path/to/private/atma-connection"
+      }
+    }
+  }
+}

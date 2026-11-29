@@ -1,7 +1,90 @@
 # Atma
 
-Atma is the personal growth domain included in Omni OS. Its native Mac application manages tasks and shows the World Tree. Install from the repository root and open Atma from your user Applications folder.
+Atma is the personal growth domain included in Omni OS. It is organized around three decoupled pillars:
 
-Task creation assigns a category and tag through the domain governance rules. Completion records points. Renaming a task keeps its identity and links. Archiving removes a task from the active list and retains its history. The World Tree reads the current tag hierarchy and completion totals from PostgreSQL.
+- **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
+- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`). **Sprint #4 primary focus.**
+- **Dokim** — Governance rules, verification, testing, and validated point awarding (including future Opt-Out Exams). **Explicitly left untouched during Sprint #4** while Soul Tree is paramount.
 
-The `api` directory contains the domain logic, database migrations and optional REST interface. The `mcp` directory contains an optional adapter for external tools. The desktop installation uses the domain logic directly over its private database socket. See [Omni's data model](../docs/DATA-MODEL.md).
+It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
+
+## CLI quickstart
+
+```bash
+atma/bin/atma install-cli          # install `atma` onto ~/.local/bin
+atma migrate                       # apply pending Atma SQL migrations
+atma dharma list                   # list Dharma tasks (alias for `atma task list`)
+atma dharma add "Practice piano"   # create a Dharma task (or `atma add-task` for interactive menu)
+atma complete-task                 # interactive picker (or `atma dharma complete <id>`)
+atma tree show                     # inspect the Soul Tree (alias: `atma soul-tree`)
+atma tree validate                 # validate Soul Tree YAML
+atma tree sync                     # sync Soul Tree nodes into public.tags
+scripts/atma-classify eval         # evaluate hierarchical root -> leaf classification
+scripts/atma-classify eval --benchmark real   # the same on real task phrasing
+```
+
+## Classification
+
+A new task is tagged in this order: an exact catalog activity, then the Soul Tree classifier. A
+route at or above the auto-tag confidence links its tags, and a task can carry tags in two roots
+(a skill and a venture, say). A weaker route is stored on the task as a `suggestion` and the task
+stays `pending` for the daily pass (03:00, or **Classify now**), which also picks up tasks captured
+without any classification. A category you choose is a constraint: a route into another root is
+only a suggestion. Choosing a tag yourself, or changing the category, records a row in
+`classification_feedback`, the labels the classifier is evaluated and distilled on.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off (exact catalog matches only). |
+| `ATMA_CLASSIFIER_BACKEND` | `local` | `local` (offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
+| `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the local backend's embedding boost. |
+| `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
+| `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
+| `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
+| `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
+
+### Distilling a local decision model
+
+The `decision` backend asks one bounded-choice question per tree level. A small model can be
+trained to answer those questions from three sources: your corrections (`atma task feedback
+--json`), reviewed cases in the benchmark format, and cases a strong teacher model writes for each
+node (`scripts/atma-distill teacher-prompts`). `scripts/atma-distill build` turns them into one
+row per level, `{state, questions, gold}`, by walking the real classifier with the gold answers,
+so training requests are identical to inference requests. Pass `--exclude` with the evaluation
+benchmark so it keeps measuring unseen phrasing.
+
+Serve the trained model on this machine and point the backend at it:
+
+| Setting | Meaning |
+|---|---|
+| `ATMA_JEV_LOCAL_URL` | Loopback URL of a Jev-compatible decision server, e.g. `http://127.0.0.1:8426`. When set, it is the only provider: task text is never sent elsewhere. |
+| `ATMA_JEV_LOCAL_MODEL` | Model name to request (default `laya-atma`). |
+
+Promote it only when `scripts/atma-classify eval --benchmark real --backend decision` beats the
+`local` backend on exact path and wrong-answer rate.
+
+A model distilled from teacher-written tasks is overconfident on how you actually phrase tasks, so
+calibrate it on real labeled cases before trusting the auto-tag gate:
+
+    scripts/atma-classify calibrate --backend decision --multi-root --model laya-atma --out calibration.json
+
+The fit is a monotone two-parameter (Platt) map, so it never changes which tag wins. It applies
+only to results the model itself produced; a fallback to `local`, or a catalog match, keeps its own
+confidence. The report is cross-validated, each case remapped by a fit that never saw it, and the
+file records the lowest gate whose held-out precision reaches `--target-precision` (default 0.93)
+on at least a tenth of the answered cases, or none if no gate does.
+Set `ATMA_CLASSIFIER_CALIBRATION` to the file and leave `ATMA_AUTOTAG_MIN_CONFIDENCE` unset to use
+that gate. Refit after every retrain: a calibration belongs to one model.
+
+## Native app & routines
+
+Choose **New task** to set the activity, outcome, tag and schedule together. Automatic tagging considers the activity and outcome. Choosing a tree path yourself takes precedence over classification. In **Edit task**, keep the current tags, select a replacement or switch back to automatic classification.
+
+For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. Each accepted routine check-in earns 10 points. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **World Tree** uses the current tree for rollups.
+
+## Structure
+
+* `soul_tree/` — version-controlled Soul Tree YAML (`omni_soul_tree.yaml`) and pure schema/validation/diff/sync operations (`schema.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
+* `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
+* `api/` — domain logic, append-only SQL migrations (`000`–`007`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
+* `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).

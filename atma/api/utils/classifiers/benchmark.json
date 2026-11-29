@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "name": "atma-hierarchical-benchmark",
+  "cases": [
+    {
+      "id": "phys-deadlifts-freeform",
+      "title": "Heavy barbell deadlift session",
+      "description": "Five working sets focusing on hinge form and progressive overload.",
+      "expected_category": "physical",
+      "expected_path": ["Strength Training", "Deadlifts"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-squats-paraphrase",
+      "title": "Leg day back squats",
+      "description": "Three sets of five reps at the rack.",
+      "expected_category": "physical",
+      "expected_path": ["Strength Training", "Squats"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-bench-press",
+      "title": "Upper body bench press workout",
+      "description": "Warm up with light sets before working weight.",
+      "expected_category": "physical",
+      "expected_path": ["Strength Training", "Bench Press"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-strength-internal",
+      "title": "Lift weights at the gym",
+      "description": "Full body resistance workout with dumbbells.",
+      "expected_category": "physical",
+      "expected_path": ["Strength Training"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-endurance-run",
+      "title": "Morning 5k jog in the park",
+      "description": "Easy aerobic cardio pace.",
+      "expected_category": "physical",
+      "expected_path": ["Endurance", "Running"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-walking-paraphrase",
+      "title": "Take a stroll around the neighborhood",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": ["Movement", "Walking"],
+      "expect_abstain": false
+    },
+    {
+      "id": "phys-nutrition-meals",
+      "title": "Meal prep high protein lunches",
+      "description": "Cook chicken and roasted vegetables for weekday lunches.",
+      "expected_category": "physical",
+      "expected_path": ["Nutrition", "Cooking and Meal Prep"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-math-linear-algebra",
+      "title": "Compute eigenvalues and eigenvectors of a symmetric matrix",
+      "description": "Verify orthogonal diagonalization and nullspace rank.",
+      "expected_category": "mental",
+      "expected_path": ["Mathematics", "Linear Algebra"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-math-calculus",
+      "title": "Integrate x e^(2x) using integration by parts",
+      "description": "Practice definite integrals and Taylor series convergence.",
+      "expected_category": "mental",
+      "expected_path": ["Mathematics", "Calculus"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-hiragana-deep",
+      "title": "Drill Japanese hiragana characters",
+      "description": "Write out the a-k-s-t rows from memory using flashcards.",
+      "expected_category": "mental",
+      "expected_path": ["Languages", "Japanese", "Hiragana"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-kanji-deep",
+      "title": "Review JLPT N5 kanji stroke order",
+      "description": "Practice reading and writing twenty new kanji radicals.",
+      "expected_category": "mental",
+      "expected_path": ["Languages", "Japanese", "Kanji"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-japanese-internal",
+      "title": "Review hiragana and katakana charts",
+      "description": "Compare both Japanese syllabaries side by side.",
+      "expected_category": "mental",
+      "expected_path": ["Languages", "Japanese"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-languages-tie-internal",
+      "title": "Practice French and Spanish vocabulary",
+      "description": "Review common phrases across both Romance languages.",
+      "expected_category": "mental",
+      "expected_path": ["Languages"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-algorithms",
+      "title": "Solve dynamic programming graph algorithms",
+      "description": "Work through three LeetCode recursion problems.",
+      "expected_category": "mental",
+      "expected_path": ["Computer Science", "Algorithms"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-python",
+      "title": "Study Python decorators and async generators",
+      "description": "Practice context managers and typing protocols in Python.",
+      "expected_category": "mental",
+      "expected_path": ["Computer Science", "Python"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-debugging-tests",
+      "title": "Refactor async Python service tests",
+      "description": "Fix flaky unit tests and write clean pytest fixtures for the endpoints.",
+      "expected_category": "mental",
+      "expected_path": ["Computer Science", "Software Engineering", "Debugging and Testing"],
+      "expect_abstain": false
+    },
+    {
+      "id": "mental-piano",
+      "title": "Practice Chopin prelude on piano",
+      "description": "Slow tempo left-hand articulation drill.",
+      "expected_category": "mental",
+      "expected_path": ["Music", "Piano"],
+      "expect_abstain": false
+    },
+    {
+      "id": "fin-investing",
+      "title": "Rebalance index ETF investment portfolio",
+      "description": "Compare total stock market ETF expense ratios and equity index shares.",
+      "expected_category": "financial",
+      "expected_path": ["Investing", "Equities and Index Funds"],
+      "expect_abstain": false
+    },
+    {
+      "id": "fin-taxes",
+      "title": "Gather 1099 and W2 forms for IRS tax filing",
+      "description": "Organize annual deductions before submitting tax return.",
+      "expected_category": "financial",
+      "expected_path": ["Taxes and Compliance"],
+      "expect_abstain": false
+    },
+    {
+      "id": "fin-bills-description-override",
+      "title": "Going to the gym",
+      "description": "Need to dispute a duplicate charge on my monthly billing statement.",
+      "expected_category": "financial",
+      "expected_path": ["Bills and Obligations"],
+      "expect_abstain": false
+    },
+    {
+      "id": "social-networking",
+      "title": "Attend local engineering networking meetup",
+      "description": "Join the evening developers meetup and industry panel.",
+      "expected_category": "social",
+      "expected_path": ["Professional Network", "Events and Meetups"],
+      "expect_abstain": false
+    },
+    {
+      "id": "social-communication",
+      "title": "Rehearse keynote speech for Toastmasters",
+      "description": "Practice pacing and clarity for public speaking presentation.",
+      "expected_category": "social",
+      "expected_path": ["Communication and Mentorship", "Public Speaking"],
+      "expect_abstain": false
+    },
+    {
+      "id": "abstain-observer-weights",
+      "title": "Watched my friend lift weights at the gym",
+      "description": "",
+      "expected_category": null,
+      "expected_path": [],
+      "expect_abstain": true
+    },
+    {
+      "id": "abstain-observer-swimming",
+      "title": "Go to the pool",
+      "description": "I promised to take photographs of my nephew's swimming lesson.",
+      "expected_category": null,
+      "expected_path": [],
+      "expect_abstain": true
+    },
+    {
+      "id": "abstain-negated-hiragana",
+      "title": "Don't practice Hiragana Alphabet",
+      "description": "",
+      "expected_category": null,
+      "expected_path": [],
+      "expect_abstain": true
+    },
+    {
+      "id": "abstain-vague-over-with",
+      "title": "Get it over with",
+      "description": "",
+      "expected_category": null,
+      "expected_path": [],
+      "expect_abstain": true
+    },
+    {
+      "id": "abstain-vague-followup",
+      "title": "Follow up on yesterday's stuff",
+      "description": "",
+      "expected_category": null,
+      "expected_path": [],
+      "expect_abstain": true
+    }
+  ]
+}

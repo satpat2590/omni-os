@@ -250,14 +250,3 @@ def get_tag_path(tag_id):
         current_tag_id = tag.get('parent_tag_id')
     
     return "/".join(path_parts)
-
-
-
-if __name__=="__main__":
-    task = db.table("tasks").select("*").eq(
-        "id", 20
-    ).execute()
-
-    if task.data:
-        tags = auto_tag_task(task.data[0])
-        print(tags)
