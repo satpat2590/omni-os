@@ -14,6 +14,15 @@ import sys
 from typing import Any, Mapping, Optional
 
 _NON_TREE_YAML_NAMES = frozenset({"drift_policy.yaml", "manifest.yaml"})
+_BYPASS_TERMINATION_REASONS = frozenset(
+    {
+        "USER_CANCELED",
+        "ERROR",
+        "MAX_INVOCATIONS",
+        "MAX_FORCED_INVOCATIONS",
+        "MAX_TOKEN_BUDGET_EXCEEDED",
+    }
+)
 
 
 def _find_repo_root(payload: Mapping[str, Any]) -> Optional[Path]:
@@ -100,7 +109,7 @@ def find_dirty_soul_tree_yamls(repo_root: Path) -> list[Path]:
 def evaluate_stop_gate(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Evaluate a Stop hook payload; return ``continue`` if dirty Soul Tree YAML fails strict audit."""
     term = str(payload.get("terminationReason") or "").strip().upper()
-    if term == "USER_CANCELED":
+    if term in _BYPASS_TERMINATION_REASONS:
         return {"decision": "allow"}
 
     repo_root = _find_repo_root(payload)

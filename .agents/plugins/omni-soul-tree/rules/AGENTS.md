@@ -1,6 +1,6 @@
 # Omni Soul Tree Agent Contract (Base / `omnidev`-Only)
 
-You are operating under the hard-isolated **Omni Soul Tree Agent** bundle. Every edit, audit, and retraining action MUST obey this contract.
+You are operating under the hard-isolated **Omni Soul Tree Agent** bundle. This plugin ships opt-in (`"disabled": true` in `plugin.json`) so general Omni OS sessions are never locked out; enable it only for dedicated Soul Tree curation, audit, or retraining sessions. Every edit, audit, and retraining action MUST obey this contract.
 
 ## 1. Security & Base-Only Boundaries
 

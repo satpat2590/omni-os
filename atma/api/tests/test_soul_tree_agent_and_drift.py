@@ -167,6 +167,7 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
     plugin_json = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
     assert set(plugin_json).issubset(valid_plugin_keys)
     assert plugin_json["name"] == "omni-soul-tree"
+    assert plugin_json.get("disabled") is True, "Plugin must ship disabled by default so non-Soul-Tree sessions are not locked out"
     assert 1 <= len(plugin_json["suggestedPrompts"]) <= 3
 
     hooks_json = json.loads((PLUGIN_DIR / "hooks.json").read_text(encoding="utf-8"))
@@ -231,17 +232,24 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path):
     assert call_guard("write_file", {"Path": owner_path})["decision"] == "deny"
     assert call_guard("write_file", {"Path": "~/.config/omni/secrets.env"})["decision"] == "deny"
 
-    # Denied shell commands
+    # Denied shell commands (including unquoted and quoted redirections / tee)
     assert call_guard("run_command", {"CommandLine": f"cat {owner_path}"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "cat ~/.config/omni/board.env"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "launchctl list"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "echo hi > AGENTS.md"})["decision"] == "deny"
+    assert call_guard("run_command", {"CommandLine": 'echo hi > "AGENTS.md"'})["decision"] == "deny"
+    assert call_guard("run_command", {"CommandLine": "echo hi >> 'docs/PLAN.md'"})["decision"] == "deny"
+    assert call_guard("run_command", {"CommandLine": 'printf x | tee "AGENTS.md"'})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "git checkout main && git commit -m 'bad'"})["decision"] == "deny"
     assert call_guard("run_command", {"CommandLine": "OMNI_ALLOW_OUT_OF_SCOPE=1 git commit -m 'bypass'"})["decision"] == "deny"
 
-    # Allowed safe shell commands
+    # Allowed safe shell commands (including quoted `->` / `>` inside messages!)
     assert call_guard("run_command", {"CommandLine": "atma/bin/atma soul-tree audit --strict --semantic"})["decision"] == "allow"
     assert call_guard("run_command", {"CommandLine": "python3 scripts/hygiene.py 2>/dev/null"})["decision"] == "allow"
+    assert call_guard("run_command", {"CommandLine": 'git commit -m "move a -> b"'})["decision"] == "allow"
+    assert call_guard("run_command", {"CommandLine": 'core/bin/omni-board comment 44 "v1 -> v2 (>= 0.78)"'})["decision"] == "allow"
+    assert call_guard("run_command", {"CommandLine": "echo 'tee AGENTS.md > CLAUDE.md'"})["decision"] == "allow"
+    assert call_guard("run_command", {"CommandLine": "echo ok > atma/soul_tree/scratch.yaml"})["decision"] == "allow"
 
     # Direct commit while currently checked out on main must be denied
     main_repo = tmp_path / "main-repo"
@@ -351,8 +359,15 @@ def test_stop_audit_gate_blocks_dirty_invalid_yaml_and_allows_clean_or_valid(tmp
     assert blocked["decision"] == "continue"
     assert "omni_soul_tree.yaml" in blocked["reason"]
 
-    # USER_CANCELED always allowed
-    assert gate.evaluate_stop_gate({"cwd": str(repo), "terminationReason": "USER_CANCELED"})["decision"] == "allow"
+    # USER_CANCELED and non-recoverable termination reasons always allowed
+    for reason in (
+        "USER_CANCELED",
+        "ERROR",
+        "MAX_INVOCATIONS",
+        "MAX_FORCED_INVOCATIONS",
+        "MAX_TOKEN_BUDGET_EXCEEDED",
+    ):
+        assert gate.evaluate_stop_gate({"cwd": str(repo), "terminationReason": reason})["decision"] == "allow"
 
     # Dirty valid Soul Tree YAML that passes audit --strict -> allow
     save_tree(_sample_tree(), bad_yaml)

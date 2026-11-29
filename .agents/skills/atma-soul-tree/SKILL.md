@@ -75,6 +75,7 @@ nodes:
 Soul Tree curation runs under a dedicated 3-layer isolation stack:
 
 1. **Antigravity Plugin (`.agents/plugins/omni-soul-tree/`):**
+   - Ships opt-in (`"disabled": true` in `plugin.json`) so general Omni OS sessions can edit `core/`, `docs/`, `scripts/`, etc. without lockout; enable it in Antigravity Customizations for dedicated Soul Tree sessions.
    - `hooks/guard_scope.py` (`PreToolUse`): enforces the allowlist in `.agents/agents/soul-tree/manifest.yaml` and hard-blocks live owner home paths, `~/.config/omni/*.env`, `launchctl`, and direct commits to `main`.
    - `hooks/post_edit_validate.py` (`PostToolUse`): runs fast `atma soul-tree validate` after every Soul Tree YAML edit.
    - `hooks/stop_audit_gate.py` (`Stop`): blocks completion if any dirty Soul Tree YAML fails `validate` or `audit --strict`.

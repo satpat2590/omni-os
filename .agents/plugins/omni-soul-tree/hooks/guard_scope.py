@@ -53,9 +53,155 @@ _PUSH_PROTECTED_RE = re.compile(
     r"\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*(?:\bmain\b|\bmaster\b|\binstance/)"
 )
 _OVERRIDE_ENV_RE = re.compile(r"\b(?:OMNI_ALLOW_DIRECT_COMMIT|OMNI_ALLOW_OUT_OF_SCOPE)\s*=\s*1\b")
-_REDIR_TARGET_RE = re.compile(r"(?:^|[^0-9])(?:>>?|>\|)\s*([^\s;&|]+)")
-_TEE_TARGET_RE = re.compile(r"(?:^|[;&|(\s])tee\s+(?:-[a-zA-Z]+\s+)*([^\s;&|]+)")
 _SHELL_MUTATORS = frozenset({"rm", "mv", "cp", "touch", "truncate", "chmod", "chown"})
+
+
+def _extract_shell_redir_targets(command: str) -> list[str]:
+    """Extract output redirection targets (`>`, `>>`, `>|`) outside single/double quotes."""
+    targets: list[str] = []
+    i = 0
+    n = len(command)
+    in_single = False
+    in_double = False
+
+    while i < n:
+        ch = command[i]
+        if in_single:
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        if in_double:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "'":
+            in_single = True
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            i += 1
+            continue
+
+        if ch == ">":
+            # Skip `>&fd` or `>&-` fd duplications; advance past `>>` or `>|`
+            i += 1
+            if i < n and command[i] in (">", "|"):
+                i += 1
+            elif i < n and command[i] == "&":
+                i += 1
+                continue
+
+            while i < n and command[i] in (" ", "\t"):
+                i += 1
+            if i >= n:
+                break
+
+            buf: list[str] = []
+            t_single = False
+            t_double = False
+            while i < n:
+                c = command[i]
+                if t_single:
+                    if c == "'":
+                        t_single = False
+                    else:
+                        buf.append(c)
+                    i += 1
+                elif t_double:
+                    if c == "\\" and i + 1 < n:
+                        buf.append(command[i + 1])
+                        i += 2
+                    elif c == '"':
+                        t_double = False
+                        i += 1
+                    else:
+                        buf.append(c)
+                        i += 1
+                else:
+                    if c in (" ", "\t", "\n", ";", "&", "|", ")", "("):
+                        break
+                    if c == "\\" and i + 1 < n:
+                        buf.append(command[i + 1])
+                        i += 2
+                    elif c == "'":
+                        t_single = True
+                        i += 1
+                    elif c == '"':
+                        t_double = True
+                        i += 1
+                    else:
+                        buf.append(c)
+                        i += 1
+            token = "".join(buf).strip()
+            if token:
+                targets.append(token)
+            continue
+
+        i += 1
+
+    return targets
+
+
+def _split_shell_segments(command: str) -> list[str]:
+    """Split shell pipeline/list segments on unquoted `&&`, `||`, `;`, `|`, or newline."""
+    segments: list[str] = []
+    buf: list[str] = []
+    i = 0
+    n = len(command)
+    in_single = False
+    in_double = False
+    while i < n:
+        ch = command[i]
+        if in_single:
+            if ch == "'":
+                in_single = False
+            buf.append(ch)
+            i += 1
+        elif in_double:
+            if ch == "\\" and i + 1 < n:
+                buf.append(command[i : i + 2])
+                i += 2
+            else:
+                if ch == '"':
+                    in_double = False
+                buf.append(ch)
+                i += 1
+        else:
+            if ch == "\\" and i + 1 < n:
+                buf.append(command[i : i + 2])
+                i += 2
+            elif ch == "'":
+                in_single = True
+                buf.append(ch)
+                i += 1
+            elif ch == '"':
+                in_double = True
+                buf.append(ch)
+                i += 1
+            elif command[i : i + 2] in ("&&", "||"):
+                segments.append("".join(buf))
+                buf = []
+                i += 2
+            elif ch in (";", "|", "\n"):
+                segments.append("".join(buf))
+                buf = []
+                i += 1
+            else:
+                buf.append(ch)
+                i += 1
+    if buf:
+        segments.append("".join(buf))
+    return segments
 
 
 def _owner_home_prefixes() -> tuple[str, ...]:
@@ -301,9 +447,8 @@ def _check_shell_command(
                 f"Soul Tree scope guard: direct git commit on protected branch {branch!r} is forbidden."
             )
 
-    # Check redirection targets (`>`, `>>`, `tee`) for writes outside allowlist
-    for match in list(_REDIR_TARGET_RE.finditer(command)) + list(_TEE_TARGET_RE.finditer(command)):
-        target = match.group(1).strip().strip('"').strip("'")
+    # Check unquoted output redirection targets (`>`, `>>`, `>|`) for writes outside allowlist
+    for target in _extract_shell_redir_targets(command):
         if not target or target.startswith("&") or target == "/dev/null":
             continue
         denied = _check_write_path(
@@ -316,8 +461,8 @@ def _check_shell_command(
         if denied is not None:
             return denied
 
-    # Check `sed -i` / mutating file commands (`rm`, `mv`, `cp`, `touch`, etc.)
-    for segment in re.split(r"(?:&&|\|\||;|\|)", command):
+    # Check `tee`, `sed -i`, and mutating file commands (`rm`, `mv`, `cp`, `touch`, etc.) per quote-aware segment
+    for segment in _split_shell_segments(command):
         seg = segment.strip()
         if not seg:
             continue
@@ -335,7 +480,20 @@ def _check_shell_command(
             continue
         exe = Path(tokens[idx]).name
         rest = tokens[idx + 1 :]
-        if exe == "sed" and any(t == "-i" or t.startswith("-i") for t in rest):
+        if exe == "tee":
+            for p in rest:
+                if p.startswith("-") or p == "/dev/null":
+                    continue
+                denied = _check_write_path(
+                    p,
+                    cwd=cwd,
+                    repo_root=repo_root,
+                    allowed_globs=allowed_globs,
+                    denied_globs=denied_globs,
+                )
+                if denied is not None:
+                    return denied
+        elif exe == "sed" and any(t == "-i" or t.startswith("-i") for t in rest):
             file_args = [t for t in rest if not t.startswith("-")]
             # First positional non-flag arg is the sed script unless -e was used
             paths = file_args if "-e" in rest else file_args[1:]
