@@ -86,3 +86,10 @@ roles:
     can_approve_audit: false
     can_promote_model: true
     can_file_cards: true
+  tester:
+    file: .agents/agents/soul-tree/tester.md
+    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-tester.md
+    can_edit_tree: false
+    can_approve_audit: false
+    can_promote_model: false
+    can_file_cards: true

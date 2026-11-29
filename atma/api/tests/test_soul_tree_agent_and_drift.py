@@ -1086,3 +1086,27 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     subprocess.run(["git", "add", "atma/soul_tree/omni_soul_tree.yaml"], cwd=repo, check=True)
     proc_invalid = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
     assert proc_invalid.returncode != 0
+
+
+def test_tester_role_contract():
+    """OMNI-63: the soul-tree-tester role exists, is read-only, files cards, and bans hardcoding."""
+    manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
+    assert "tester" in manifest["roles"]
+    tester = manifest["roles"]["tester"]
+    assert tester["file"] == ".agents/agents/soul-tree/tester.md"
+    assert tester["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-tester.md"
+    assert tester["can_edit_tree"] is False
+    assert tester["can_approve_audit"] is False
+    assert tester["can_promote_model"] is False
+    assert tester["can_file_cards"] is True
+
+    plugin = (PLUGIN_DIR / "agents" / "soul-tree-tester.md").read_text(encoding="utf-8")
+    assert plugin.lstrip().startswith("---")
+    assert "name: soul-tree-tester" in plugin
+    assert "atma/bin/atma soul-tree probe" in plugin
+    assert "atma-classify eval" in plugin or "scripts/atma-classify eval" in plugin
+    assert "hardcode" in plugin.lower()
+
+    mirror = (MIRROR_DIR / "tester.md").read_text(encoding="utf-8")
+    assert "NEVER" in mirror
+    assert "hardcode" in mirror.lower()
