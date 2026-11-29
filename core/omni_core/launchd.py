@@ -81,8 +81,8 @@ def read(label: str, plist_dir: Path = PLIST_DIR) -> Optional[dict]:
 
 def owner(plist: Optional[dict]) -> Optional[str]:
     """The user a plist runs as, when it is not this user. /Library/LaunchDaemons is shared by every
-    account on the machine, so two Omni installs (an instance and a testing ground) can collide on a
-    label; neither may rewrite the other's."""
+    account on the machine, so two Omni installs (the production forgery and the owner's personal
+    test instance) can collide on a label; neither may rewrite the other's."""
     user = (plist or {}).get("UserName")
     return user if user and user != HOME.name else None
 

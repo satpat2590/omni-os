@@ -1,18 +1,19 @@
 ---
 name: omni-release
-description: Publish base pull requests and merges on GitHub as the dev account, and pull read-only updates from public `main` into an instance checkout. Use as the dev account when opening or merging base PRs, or as the instance account when pulling merged public `main` into `instance/<name>`.
+description: Publish base pull requests and merges on GitHub from the production forgery, and deploy merged public `main` into the production checkout (`instance/<name>` at `$OMNI_ROOT`) with the owner's OK. Never used on the owner's personal test instance.
 ---
 
-# Releasing base and updating an instance
+# Releasing base and deploying to production
 
-Roles are in `AGENTS.md`. The dev account opens, reviews, and merges base PRs. The instance
-account only pulls already-merged `main`. Names and paths are in `~/.config/omni/host.env`
-(`host.env.example`). `$OMNI_ROOT` defaults to `$HOME/omni`.
+Roles are in `AGENTS.md`. Everything here runs on the production forgery: part A opens, reviews,
+and merges base PRs, and part B deploys already-merged `main` into production. The owner's
+personal test instance is out of scope. The owner updates it by hand. Names and paths are in
+`~/.config/omni/host.env` (`host.env.example`). `$OMNI_ROOT` defaults to `$HOME/omni`.
 
 > **Hard rule:** A local bare repo is not the merge destination. Public GitHub `main`
 > (`github.com/satpat2590/omni-os`) is the source of truth for base.
 
-## Part A: Open, review, and merge base PRs (dev account)
+## Part A: Open, review, and merge base PRs (production forgery)
 
 | Name | What |
 |---|---|
@@ -52,10 +53,11 @@ core/bin/omni-board move <id> done --note "Merged PR #<pr-number> to github/main
 
 Fast-forward an optional local bare mirror from `github/main` only after the GitHub merge.
 
-## Part B: Pull read-only base updates (instance account)
+## Part B: Deploy merged base to production (production forgery, owner's OK)
 
 Pull already-merged commits from `github.com/satpat2590/omni-os` (`public` remote) into
-`instance/<name>`. Do not merge into `$OMNI_ROOT` without reading the diff.
+`instance/<name>`. Get the owner's explicit OK for this deploy first. Do not merge into
+`$OMNI_ROOT` without reading the diff.
 
 ```bash
 cd "$OMNI_ROOT"

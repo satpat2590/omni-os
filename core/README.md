@@ -49,7 +49,8 @@ the runner never starts them. `plans` group jobs into stages for `omni plan` and
 - `bin/omni-job` is what launchd runs. If Omni itself cannot start, it runs a script job's own
   command directly, so a broken platform never stops a feed. Agent jobs have no such fallback.
 - `omni launchd apply` never rewrites a plist that runs as another user. On a machine with two
-  Omni installs (an instance and a testing ground), give each registry its own labels.
+  Omni installs (the production forgery and the owner's personal test instance), give each
+  registry its own labels.
 
 ## Tests
 

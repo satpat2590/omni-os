@@ -2,8 +2,12 @@
 
 Base is core, Atma, and the SDLC tooling. An instance branch adds one machine's domains.
 
-Account roles, the card loop, and the hard rules are in [AGENTS.md](../AGENTS.md). This page
-is the checkout, test, and release sketch. It does not repeat those rules.
+Account roles, the card loop, and the hard rules are in [AGENTS.md](../AGENTS.md). In short:
+agents work only on the **production forgery**, where agent sessions, card worktrees, and
+refinement happen, and where production services run. The **owner's personal test instance**
+is the owner's alone.
+Nothing agent-run may run, be scheduled, or read or write there. This page is the checkout,
+test, and release sketch. It does not repeat those rules.
 
 Host names and paths go in `~/.config/omni/host.env` (see [`host.env.example`](../host.env.example)).
 `$OMNI_ROOT` defaults to `$HOME/omni`.
@@ -13,7 +17,7 @@ Host names and paths go in `~/.config/omni/host.env` (see [`host.env.example`](.
 | Remote | URL | Use |
 |---|---|---|
 | `github` or `origin` | `https://github.com/satpat2590/omni-os.git` | Canonical base `main` |
-| `public` | same URL, on an instance checkout | Read-only pull of merged `main` |
+| `public` | same URL, on the production checkout `$OMNI_ROOT` | Read-only pull of merged `main` at deploy |
 
 A local bare mirror is an optional cache. GitHub `main` is the merge target.
 
@@ -40,13 +44,16 @@ Instance-only tests live in files base does not have, for example
 `core/tests/test_instance_registry.py`. A base commit that deletes instance files is merged
 with `git merge -s ours`. Atma is the only domain on `main`.
 
-## Testing ground
+## Testing on the forgery
 
-- No secrets in the dev checkout. A test that needs an API key skips when the key is missing.
-- No production databases. Atma tests use `ATMA_TEST_SERVER_URL` and build and drop their own database.
+- Tests and agent sessions run in card worktrees with no secrets loaded. A test that needs an API
+  key skips when the key is missing.
+- No production databases. Atma tests use `ATMA_TEST_SERVER_URL` (a local test cluster, never
+  production) and build and drop their own database.
 - Tools resolve `$OMNI_PYTHON`, then `core/.venv/bin/python`, then `python3`.
-- Do not install launchd jobs from the testing ground. `dev.omni.*` labels are shared.
-  `omni launchd apply` refuses to rewrite another user's plist.
+- Do not install launchd jobs from a worktree or a test run. `dev.omni.*` labels are shared by
+  every account on the machine. `omni launchd apply` refuses to rewrite another user's plist,
+  including the personal test instance's.
 - Quote values in `~/.config/omni/*.env`. An unquoted `&` drops the rest of the line.
 
 Suites and commands: [`.agents/skills/omni-test/SKILL.md`](../.agents/skills/omni-test/SKILL.md).
@@ -54,7 +61,7 @@ Suites and commands: [`.agents/skills/omni-test/SKILL.md`](../.agents/skills/omn
 ## One change
 
 Follow [`.agents/skills/omni-change/SKILL.md`](../.agents/skills/omni-change/SKILL.md).
-As the dev account:
+On the production forgery:
 
 ```bash
 cd "$HOME/omni-main"
@@ -66,8 +73,9 @@ git worktree add -b agent/$OMNI_AGENT/omni-<id>-<slug> "$HOME/omni-worktrees/omn
 Test, commit with `Card:` and `Agent:` trailers, push, and open the PR. Merge steps are in
 [`.agents/skills/omni-release/SKILL.md`](../.agents/skills/omni-release/SKILL.md).
 
-The instance account pulls already-merged `main` into `instance/<name>` from `$OMNI_ROOT`.
-Same skill, part B.
+Deploying merged `main` into the production checkout (`instance/<name>` at `$OMNI_ROOT`) is
+part B of the same skill. It needs the owner's OK. The owner's personal test instance is updated
+by the owner, never by an agent.
 
 ## Agent suite
 
