@@ -18,9 +18,19 @@ async def test_real_stdio_crud_receipts_and_refresh(clean_db, tmp_path):
     ident, secret = connections.issue("pilot", ["manage","check_in"])
     credential = tmp_path/"client"
     credential.write_text(secret)
-    params = StdioServerParameters(command=sys.executable, args=["-c","from local_server import serve; serve('stdio')"],
-                                   env={"PYTHONPATH":str(MCP),"ATMA_DATABASE_URL":db.url(),
-                                        "PGHOST":os.environ.get("PGHOST",""),"ATMA_CONNECTION_FILE":str(credential)})
+    sub_env = {
+        "PYTHONPATH": str(MCP),
+        "ATMA_DATABASE_URL": db.url(),
+        "ATMA_CONNECTION_FILE": str(credential),
+    }
+    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PYTHON_DOTENV_DISABLED"):
+        if key in os.environ:
+            sub_env[key] = os.environ[key]
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-c", "from local_server import serve; serve('stdio')"],
+        env=sub_env,
+    )
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         await session.initialize()
         assert "atma_archive_task" in {t.name for t in (await session.list_tools()).tools}
