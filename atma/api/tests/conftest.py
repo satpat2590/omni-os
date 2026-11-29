@@ -4,7 +4,7 @@ Tests that touch Postgres take the `atma_db` fixture: a brand-new database creat
 session on ATMA_TEST_SERVER_URL, built from nothing by scripts/migrate.py, and dropped at the end.
 Each test that writes takes `clean_db`, which empties every table first and seeds user 1.
 
-    ATMA_TEST_SERVER_URL="postgresql:///postgres?host=$HOME/pgdata&port=5434"   # the omnidev cluster
+    ATMA_TEST_SERVER_URL="postgresql:///postgres?host=$HOME/pgdata&port=5434"
 
 Without ATMA_TEST_SERVER_URL those tests skip. The server must be local (a socket or localhost):
 the fixture refuses anything else, so a test run can never reach a production database.

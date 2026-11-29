@@ -8,7 +8,8 @@ import io
 import json
 import os
 import uuid
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from types import SimpleNamespace
 
 import psycopg2
 import pytest
@@ -188,3 +189,470 @@ def test_insufficient_privilege_raises_clean_board_error(url, monkeypatch):
 
     with pytest.raises(BoardError, match="insufficient database privilege"):
         b._run(deny)
+
+
+def _create_isolated_db():
+    if not SERVER:
+        pytest.skip("OMNI_TEST_SERVER_URL is not set: no local Postgres to test against")
+    parts = parse_dsn(SERVER)
+    host = parts.get("host", "")
+    if host and not (host.startswith("/") or host in ("localhost", "127.0.0.1", "::1")):
+        raise pytest.UsageError("OMNI_TEST_SERVER_URL must be a local server")
+    name = f"omni_board_iso_{uuid.uuid4().hex[:10]}"
+    admin = psycopg2.connect(SERVER)
+    admin.autocommit = True
+    with admin.cursor() as cur:
+        cur.execute(f'create database "{name}"')
+    dsn = make_dsn(**{**parts, "dbname": name})
+    return admin, name, dsn
+
+
+def _drop_isolated_db(admin, name):
+    with admin.cursor() as cur:
+        cur.execute(f'drop database if exists "{name}" with (force)')
+    admin.close()
+
+
+def _migrate_through_003(dsn: str) -> int:
+    con = psycopg2.connect(dsn)
+    try:
+        with con:
+            with con.cursor() as cur:
+                cur.execute("create schema if not exists board")
+                cur.execute(
+                    "create table if not exists board.schema_migrations ("
+                    "version text primary key, applied_at timestamptz not null default now())"
+                )
+                for fname in ("001_board.sql", "002_dependencies.sql", "003_delegation.sql"):
+                    path = board_mod.MIGRATIONS / fname
+                    cur.execute(path.read_text(encoding="utf-8"))
+                    cur.execute("insert into board.schema_migrations (version) values (%s)", (path.stem,))
+                cur.execute(
+                    "insert into board.cards (title, body, status, created_by) "
+                    "values ('Pre-004 card', 'Before domains', 'ready', 'test') returning id"
+                )
+                return int(cur.fetchone()[0])
+    finally:
+        con.close()
+
+
+# ---- access: one owner role changes the schema; each account is a member role with exactly ACCESS
+
+@pytest.fixture
+def roles(tmp_path):
+    """A database owned by a non-superuser owner role, with one member role, like a shared machine's board."""
+    if not SERVER:
+        pytest.skip("OMNI_TEST_SERVER_URL is not set: no local Postgres to test against")
+    parts = parse_dsn(SERVER)
+    tag = uuid.uuid4().hex[:10]
+    owner, member, other = f"board_owner_{tag}", f"board_member_{tag}", f"board_other_{tag}"
+    password = uuid.uuid4().hex
+    name = f"omni_board_access_{tag}"
+    admin = psycopg2.connect(SERVER)
+    admin.autocommit = True
+    with admin.cursor() as cur:
+        for role in (owner, member, other):
+            cur.execute(f"create role \"{role}\" login password '{password}'")
+        cur.execute(f'create database "{name}" owner "{owner}"')
+    as_role = lambda role: make_dsn(**{**parts, "dbname": name, "user": role, "password": password})
+    yield SimpleNamespace(owner=as_role(owner), member=as_role(member), other=as_role(other),
+                          owner_role=owner, member_role=member, other_role=other)
+    with admin.cursor() as cur:
+        cur.execute(f'drop database if exists "{name}" with (force)')
+        for role in (owner, member, other):
+            cur.execute(f'drop role if exists "{role}"')
+    admin.close()
+
+
+def _raw(dsn, statement):
+    con = psycopg2.connect(dsn)
+    try:
+        with con, con.cursor() as cur:
+            cur.execute(statement)
+    finally:
+        con.close()
+
+
+def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_search_path():
+    admin, name, dsn = _create_isolated_db()
+    try:
+        pre_id = _migrate_through_003(dsn)
+
+        applied = Board(dsn, actor="test").migrate()
+        assert applied == ["004_domains_and_labels.sql"]
+        assert Board(dsn, actor="test").migrate() == []
+
+        card = Board(dsn, actor="test").show(pre_id)
+        assert card["domain"] == "platform"
+        assert card["labels"] == []
+        assert card["metadata"] == {}
+
+        sql_004 = (board_mod.MIGRATIONS / "004_domains_and_labels.sql").read_text(encoding="utf-8")
+        con = psycopg2.connect(dsn)
+        try:
+            with con:
+                with con.cursor() as cur:
+                    cur.execute("SET LOCAL search_path = ''")
+                    cur.execute(sql_004)
+                    cur.execute(sql_004)
+                    cur.execute(
+                        "SELECT indexname FROM pg_catalog.pg_indexes "
+                        "WHERE schemaname = 'board' AND tablename = 'cards'"
+                    )
+                    indexes = {row[0] for row in cur.fetchall()}
+                    assert "cards_labels_gin" in indexes
+                    assert "cards_open_domain" in indexes
+
+            # Check constraint rejects invalid domain slugs at DB level
+            for bad in ("BAD", "has_underscore", "-leading", "a" * 41, ""):
+                with pytest.raises(psycopg2.errors.CheckViolation):
+                    with con:
+                        with con.cursor() as cur:
+                            cur.execute(
+                                "INSERT INTO board.cards (title, created_by, domain) VALUES ('x', 'test', %s)",
+                                (bad,),
+                            )
+        finally:
+            con.close()
+    finally:
+        _drop_isolated_db(admin, name)
+
+
+def test_unmigrated_003_db_runs_ordinary_commands_and_gives_actionable_error_for_004_flags():
+    admin, name, dsn = _create_isolated_db()
+    try:
+        pre_id = _migrate_through_003(dsn)
+        b = Board(dsn, actor="antigravity")
+
+        # Ordinary operations must keep working without 004 migrated
+        created = b.add("Ordinary pre-004 card", body="No domain flags", status="ready", priority=2)
+        assert created["title"] == "Ordinary pre-004 card"
+        assert any(c["id"] == pre_id for c in b.list())
+        assert b.show(created["id"])["id"] == created["id"]
+        assert b.edit(created["id"], title="Updated pre-004 card")["title"] == "Updated pre-004 card"
+        assert any(c["id"] == created["id"] for c in b.next_cards())
+        assert created["id"] in b.graph()["order"]
+
+        # Any 004 feature raises a clear actionable error telling the board owner to migrate
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.add("Domain card", domain="soul-tree")
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.add("Label card", labels=["missing-node"])
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.add("Meta card", metadata={"k": "v"})
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.list(domain="soul-tree")
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.list(label="missing-node")
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.next_cards(domain="soul-tree")
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.graph(domain="soul-tree")
+        with pytest.raises(BoardError, match="omni board migrate"):
+            b.edit(created["id"], domain="soul-tree")
+    finally:
+        _drop_isolated_db(admin, name)
+
+
+def test_domain_labels_metadata_filtering_cross_domain_deps_and_validation(url):
+    b = as_(url, "antigravity")
+    odin_blocker = b.add(
+        "Fix lexical verb hijacking",
+        scope="base",
+        priority=1,
+        status="ready",
+        domain="odin",
+        labels=["classifier-bug", "odin"],
+        metadata={"component": "local"},
+    )
+    st_ready = b.add(
+        "Add Russian literature leaf node",
+        scope="base",
+        priority=2,
+        status="ready",
+        domain="soul-tree",
+        labels=["missing-node", "literature", "missing-node"],  # deduplicated
+        metadata={"failure_mode": "missing_soul_tree_node", "node_id": "learning/literature"},
+    )
+    st_blocked = b.add(
+        "Verify probe on classic novel task",
+        scope="base",
+        priority=1,
+        status="ready",
+        domain="soul-tree",
+        labels=["rubric-overlap", "literature"],
+    )
+    b.depend(st_blocked["id"], odin_blocker["id"])
+
+    assert st_ready["domain"] == "soul-tree"
+    assert st_ready["labels"] == ["missing-node", "literature"]
+    assert st_ready["metadata"] == {"failure_mode": "missing_soul_tree_node", "node_id": "learning/literature"}
+
+    # Domain + label filtering on list
+    st_ids = {c["id"] for c in b.list(domain="soul-tree")}
+    assert {st_ready["id"], st_blocked["id"]}.issubset(st_ids)
+    assert odin_blocker["id"] not in st_ids
+
+    lit_missing = [c["id"] for c in b.list(domain="soul-tree", labels=["literature", "missing-node"])]
+    assert st_ready["id"] in lit_missing
+    assert st_blocked["id"] not in lit_missing
+
+    # next_cards respects cross-domain dependency from soul-tree -> odin
+    nxt_before = [c["id"] for c in b.next_cards(domain="soul-tree")]
+    assert st_ready["id"] in nxt_before
+    assert st_blocked["id"] not in nxt_before
+    assert [c["id"] for c in b.next_cards(domain="soul-tree", label="missing-node")] == [st_ready["id"]]
+
+    # graph filters cards to domain while preserving cross-domain runnable accuracy
+    g_before = b.graph(domain="soul-tree")
+    g_ids = {c["id"] for c in g_before["cards"]}
+    assert {st_ready["id"], st_blocked["id"]}.issubset(g_ids)
+    assert odin_blocker["id"] not in g_ids
+    assert st_ready["id"] in g_before["runnable"]
+    assert st_blocked["id"] not in g_before["runnable"]
+
+    # Completing odin_blocker unblocks st_blocked in soul-tree
+    b.claim(odin_blocker["id"])
+    b.move(odin_blocker["id"], "done")
+    nxt_after = [c["id"] for c in b.next_cards(domain="soul-tree")]
+    assert st_blocked["id"] in nxt_after
+
+    # Editing domain, labels, metadata
+    edited = b.edit(
+        st_ready["id"],
+        domain="soul-tree",
+        labels=["expansion"],
+        metadata={"drift_tier": 1, "node_id": "learning/literature"},
+    )
+    assert edited["labels"] == ["expansion"]
+    assert edited["metadata"]["drift_tier"] == 1
+    cleared = b.edit(st_ready["id"], labels=[])
+    assert cleared["labels"] == []
+
+    # Input validation
+    with pytest.raises(BoardError, match="invalid domain"):
+        b.add("Bad domain", domain="Soul_Tree")
+    with pytest.raises(BoardError, match="invalid label"):
+        b.add("Bad label", labels=["has spaces!"])
+    with pytest.raises(BoardError, match="JSON object"):
+        b.add("Bad meta", metadata=["not", "a", "dict"])  # type: ignore[arg-type]
+
+
+def test_cli_frozen_contract_domain_labels_metadata_description_status_priority(url, monkeypatch):
+    monkeypatch.setenv("OMNI_BOARD_URL", url)
+    monkeypatch.setenv("OMNI_AGENT", "antigravity")
+    parser = argparse.ArgumentParser()
+    board_mod.add_arguments(parser)
+
+    def cli(*argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = board_mod.run(parser.parse_args(list(argv)))
+        return code, out.getvalue(), err.getvalue()
+
+    meta_payload = json.dumps({
+        "failure_mode": "missing_soul_tree_node",
+        "probe_title": "Read Chapter 1 of Crime and Punishment",
+    })
+    code, out, err = cli(
+        "add",
+        "Add literature leaf node",
+        "--scope", "base",
+        "--domain", "soul-tree",
+        "--label", "missing-node",
+        "--label", "triage",
+        "--meta-json", meta_payload,
+        "--priority", "p2",
+        "--description", "Auto-filed from probe triage",
+        "--status", "ready",
+        "--json",
+    )
+    assert code == 0, err
+    card = json.loads(out)
+    cid = card["id"]
+    assert card["domain"] == "soul-tree"
+    assert card["labels"] == ["missing-node", "triage"]
+    assert card["metadata"]["failure_mode"] == "missing_soul_tree_node"
+    assert card["priority"] == 2
+    assert card["body"] == "Auto-filed from probe triage"
+    assert card["status"] == "ready"
+
+    code, out, _ = cli("list", "--domain", "soul-tree", "--label", "missing-node", "--status", "ready", "--json")
+    assert code == 0
+    assert cid in [c["id"] for c in json.loads(out)]
+
+    code, out, _ = cli("next", "--domain", "soul-tree", "--label", "missing-node", "--json")
+    assert code == 0
+    assert cid in [c["id"] for c in json.loads(out)]
+
+    code, out, _ = cli("graph", "--domain", "soul-tree", "--json")
+    assert code == 0
+    assert cid in [c["id"] for c in json.loads(out)["cards"]]
+
+    code, out, _ = cli("show", str(cid))
+    assert code == 0
+    assert "domain:     soul-tree" in out
+    assert "labels:     missing-node, triage" in out
+    assert "missing_soul_tree_node" in out
+
+    code, out, _ = cli(
+        "edit", str(cid),
+        "--domain", "odin",
+        "--label", "classifier-bug",
+        "--meta-json", '{"owner": "odin"}',
+        "--priority", "p1",
+        "--json",
+    )
+    assert code == 0
+    edited = json.loads(out)
+    assert edited["domain"] == "odin"
+    assert edited["labels"] == ["classifier-bug"]
+    assert edited["metadata"] == {"owner": "odin"}
+    assert edited["priority"] == 1
+
+    code, out, _ = cli("edit", str(cid), "--clear-labels", "--json")
+    assert code == 0
+    assert json.loads(out)["labels"] == []
+
+    # Invalid JSON and conflicting flags exit 2 cleanly
+    code, _, err = cli("add", "Broken meta", "--meta-json", "{bad json")
+    assert code == 2 and "invalid --meta-json" in err
+
+    code, _, err = cli("add", "Non-object meta", "--meta-json", "[1, 2]")
+    assert code == 2 and "JSON object" in err
+
+    code, _, err = cli("add", "Conflict status", "--ready", "--status", "backlog")
+    assert code == 2 and "--ready" in err
+
+
+def _only_first_migration(monkeypatch, tmp_path):
+    first = sorted(board_mod.MIGRATIONS.glob("*.sql"))[0]
+    (tmp_path / first.name).write_text(first.read_text())
+    real = board_mod.MIGRATIONS
+    monkeypatch.setattr(board_mod, "MIGRATIONS", tmp_path)
+    return lambda: monkeypatch.setattr(board_mod, "MIGRATIONS", real)
+
+
+def test_a_member_works_through_the_commands_but_cannot_rewrite_history(roles):
+    owner = Board(roles.owner, actor="human")
+    owner.migrate()
+    granted = owner.grant(roles.member_role)["granted"]
+    assert granted["events"] == ["SELECT", "INSERT"] and granted["card_dependencies"] == ["SELECT", "INSERT", "DELETE"]
+
+    agent = Board(roles.member, actor="antigravity")
+    first, second = agent.add("First"), agent.add("Second")
+    agent.claim(second["id"])
+    assert agent.depend(second["id"], first["id"])["added"]
+    assert agent.undepend(second["id"], first["id"])["removed"]
+    agent.comment(second["id"], "progress")
+    agent.move(second["id"], "review")
+    events = agent.show(second["id"])["events"]
+    assert {e["account"] for e in events} == {roles.member_role}
+    assert {e["actor"] for e in events} == {"antigravity"}
+
+    for statement in ("update board.events set actor = 'someone-else'", "delete from board.events",
+                      "delete from board.cards", "drop table board.card_dependencies"):
+        with pytest.raises(psycopg2.Error):
+            _raw(roles.member, statement)
+    with pytest.raises(BoardError, match="insufficient database privilege"):
+        Board(roles.other, actor="codex").list()
+
+
+def test_a_member_cannot_migrate_and_is_told_what_is_pending(roles, monkeypatch, tmp_path):
+    # The shared board's real state: the owner migrated 001 long ago; members got row access only.
+    restore = _only_first_migration(monkeypatch, tmp_path)
+    owner = Board(roles.owner, actor="human")
+    assert owner.migrate() == ["001_board.sql"]
+    owner.grant(roles.member_role)
+    restore()
+
+    agent = Board(roles.member, actor="antigravity")
+    pending = [p.stem for p in sorted(board_mod.MIGRATIONS.glob("*.sql"))[1:]]
+    with pytest.raises(BoardError, match="only its owner") as refused:
+        agent.migrate()
+    assert all(v in str(refused.value) for v in pending)
+    card = agent.add("Blocked on the schema")
+    with pytest.raises(BoardError, match="behind this checkout") as behind:
+        agent.depend(card["id"], card["id"] + 1)
+    assert pending[0] in str(behind.value)
+
+    report = agent.doctor()
+    assert not report["ok"] and report["pending"] == pending and report["owner"] == roles.owner_role
+    assert report["role"] == roles.member_role and report["agent"] == "antigravity" and not report["is_owner"]
+
+    applied = owner.migrate()
+    assert [p.removesuffix(".sql") for p in applied] == pending
+    other = agent.add("Other")
+    assert agent.depend(card["id"], other["id"])["added"] and agent.undepend(card["id"], other["id"])["removed"]
+    assert agent.doctor()["ok"] and agent.migrate() == []
+
+
+def test_migrate_restores_exact_access_for_every_member(roles):
+    owner = Board(roles.owner, actor="human")
+    owner.migrate()
+    owner.grant(roles.member_role)
+    _raw(roles.owner, f'revoke delete on board.card_dependencies from "{roles.member_role}"')
+    _raw(roles.owner, f'grant update, delete on board.events to "{roles.member_role}"')
+    report = Board(roles.member, actor="pi").doctor()
+    assert report["missing"] == {"card_dependencies": ["DELETE"]}
+    assert f"omni board grant {roles.member_role}" in report["problems"][0]
+
+    owner.migrate()
+    assert Board(roles.member, actor="pi").doctor()["ok"]
+    with pytest.raises(psycopg2.Error):
+        _raw(roles.member, "delete from board.events")
+
+
+def test_only_the_owner_grants_and_revokes(roles):
+    owner = Board(roles.owner, actor="human")
+    owner.migrate()
+    owner.grant(roles.member_role)
+    with pytest.raises(BoardError, match="only the board's owner"):
+        Board(roles.member, actor="codex").grant(roles.other_role)
+    with pytest.raises(BoardError, match="no database role"):
+        owner.grant("no_such_role_" + uuid.uuid4().hex[:6])
+
+    assert owner.revoke(roles.member_role)["revoked"]
+    assert owner.revoke(roles.member_role) == {"role": roles.member_role, "revoked": False}
+    with pytest.raises(BoardError, match="insufficient database privilege"):
+        Board(roles.member, actor="codex").list()
+
+
+def test_migrate_prefers_the_owner_url(roles, monkeypatch):
+    monkeypatch.setenv("OMNI_BOARD_URL", roles.member)
+    monkeypatch.setenv("OMNI_BOARD_OWNER_URL", roles.owner)
+    assert Board(actor="human").migrate()
+    Board(actor="human").grant(roles.member_role)
+    assert Board(actor="human").doctor()["role"] == roles.member_role   # everything else uses OMNI_BOARD_URL
+
+
+def test_doctor_explains_a_role_with_no_board_access(roles):
+    Board(roles.owner, actor="human").migrate()
+    report = Board(roles.other, actor="codex").doctor()
+    assert not report["ok"] and f"omni board grant {roles.other_role}" in report["problems"][0]
+
+
+def test_every_board_table_has_an_access_rule(url):
+    con = psycopg2.connect(url)
+    try:
+        with con.cursor() as cur:
+            cur.execute("select tablename from pg_tables where schemaname = 'board'")
+            tables = {r[0] for r in cur.fetchall()}
+    finally:
+        con.close()
+    assert tables <= set(board_mod.ACCESS), f"add an ACCESS rule for {sorted(tables - set(board_mod.ACCESS))}"
+
+
+def test_doctor_cli_reports_problems_with_exit_code(roles, monkeypatch, capsys):
+    owner = Board(roles.owner, actor="human")
+    owner.migrate()
+    owner.grant(roles.member_role)
+    monkeypatch.delenv("OMNI_AGENT", raising=False)
+    parser = argparse.ArgumentParser()
+    board_mod.add_arguments(parser)
+    code = board_mod.run(parser.parse_args(["doctor"]), Board(roles.member))
+    out = capsys.readouterr().out
+    assert code == 1 and "OMNI_AGENT" in out and roles.member_role in out
+    monkeypatch.setenv("OMNI_AGENT", "gemini")
+    assert board_mod.run(parser.parse_args(["doctor", "--json"]), Board(roles.member)) == 0
+    assert json.loads(capsys.readouterr().out)["agent"] == "gemini"

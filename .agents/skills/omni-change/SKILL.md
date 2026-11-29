@@ -8,18 +8,21 @@ description: The end-to-end workflow for any change to Omni OS or an Omni instan
 ## 1. Know where you are
 
 ```bash
-whoami                     # omnidev = sole base dev & GitHub PR account; omni = personal instance only
+whoami                     # production forgery = all agent work; owner's personal test instance = stop
 git -C . rev-parse --show-toplevel && git branch --show-current
 ```
 
-- **Base** (anything that ships publicly) is done exclusively as `omnidev` in `~/omni-main` and
-  card worktrees (e.g. `~/omni-worktrees/omni-<id>`), branched from `main` of the public GitHub
-  repo (`github` remote, or `origin` when cloned directly from GitHub). Never treat a local bare
-  repo as a final merge destination while leaving the public GitHub repo stale or empty.
-- **Instance** work is done as `omni`, branched from `instance/<name>`, in a worktree such as
-  `~/worktrees/<card>`. Never edit `~/omni` itself: launchd services run from it. `omni` only pulls
-  read-only base updates from public `main` and is **never** used for base coding, PRs, reviews, or
-  merges.
+Roles are in `AGENTS.md`. Names and paths are in `~/.config/omni/host.env` (`host.env.example`).
+`$OMNI_ROOT` defaults to `$HOME/omni`.
+
+- **Base** (anything that ships publicly) is done on the production forgery in `$HOME/omni-main`
+  and card worktrees (`$HOME/omni-worktrees/omni-<id>`), branched from `main` of the public GitHub
+  repo (`github` remote, or `origin` when cloned from GitHub). A local bare repo is not the
+  merge destination.
+- **Instance** work is also done on the production forgery, branched from `instance/<name>`, in a
+  worktree. Never edit `$OMNI_ROOT` in place: production services run from it.
+- **The owner's personal test instance** is the owner's alone. Do not run, schedule, or read
+  or write there, for base or instance work. If you find yourself there, stop and tell the owner.
 
 ## 2. Card and branch
 
@@ -27,7 +30,7 @@ git -C . rev-parse --show-toplevel && git branch --show-current
 export OMNI_AGENT=<you>
 core/bin/omni-board claim <id>
 git fetch github           # or `origin` if cloned directly from GitHub
-git worktree add -b agent/$OMNI_AGENT/omni-<id>-<slug> ~/omni-worktrees/omni-<id> github/main
+git worktree add -b agent/$OMNI_AGENT/omni-<id>-<slug> "$HOME/omni-worktrees/omni-<id>" github/main
 core/bin/omni-board link <id> --branch agent/$OMNI_AGENT/omni-<id>-<slug>
 ```
 
@@ -68,8 +71,8 @@ checks this locally.
 
 ## 6. Push, pull request, review
 
-`omnidev` is the **only** account for base pushes, GitHub pull requests, reviews, and merges, using
-`gh auth login` scoped strictly to the public base repository:
+Base pushes, GitHub pull requests, reviews, and merges happen only on the production forgery, using
+`gh auth login` scoped strictly to the public base repository. See `AGENTS.md`.
 
 ```bash
 git push -u github agent/$OMNI_AGENT/omni-<id>-<slug>
@@ -79,16 +82,15 @@ core/bin/omni-board link <id> --pr <url>
 core/bin/omni-board move <id> review --note "PR opened on GitHub; awaiting CI and review"
 ```
 
-- **Never** treat a local bare repo (such as `/Users/Shared/omni-os.git`) as a final merge
-  destination while leaving the public GitHub repo stale or empty.
-- **Never** involve the personal `omni` account in opening, reviewing, or merging base pull
-  requests (`omni` only pulls read-only updates from public `main`).
+- **Never** treat a local bare repo as the merge destination while leaving the public GitHub
+  repo stale.
+- **Never** open, review, or merge from the owner's personal test instance.
 
 CI must be green. Another agent, or the owner, reviews with the `omni-review` skill. Fix the
 findings on the same branch, with the same card.
 
 ## 7. After the merge
 
-Merge the PR into `main` on GitHub as `omnidev` (`gh pr merge <num> --repo satpat2590/omni-os`),
-fast-forward `~/omni-main` from `github/main`, and run `omni-board move <id> done`. Delete the
-worktree (`git worktree remove ~/omni-worktrees/omni-<id>`) once it's merged and clean.
+Merge the PR into `main` on GitHub from the production forgery (`gh pr merge <num> --repo satpat2590/omni-os`),
+fast-forward `$HOME/omni-main` from `github/main`, and run `omni-board move <id> done`. Delete the
+worktree (`git worktree remove "$HOME/omni-worktrees/omni-<id>"`) once it's merged and clean.

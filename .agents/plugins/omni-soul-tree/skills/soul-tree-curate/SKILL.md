@@ -5,10 +5,11 @@ description: Expand, split, merge, or refine Atma Soul Tree nodes with contrasti
 
 # Curating Atma's Soul Tree
 
-Follow this procedure when adding or refining Soul Tree domains without imposing any global node count cap:
+Follow this procedure when adding or refining Soul Tree domains without imposing any global node count cap (see `atma/soul_tree/AGENTS.md` and `.agents/agents/soul-tree/manifest.yaml`):
 
-1. **Inspect existing neighborhood & cross-branch overlaps first:**
+1. **Check the Soul Tree board and inspect existing neighborhood & cross-branch overlaps first:**
    ```bash
+   atma/bin/atma soul-tree board list --json
    atma/bin/atma soul-tree show --category <root>
    atma/bin/atma soul-tree audit --strict --semantic
    ```
@@ -25,7 +26,9 @@ Follow this procedure when adding or refining Soul Tree domains without imposing
    atma/bin/atma soul-tree add "<Name>" --category <root> --parent <parent_id> ...
    atma/bin/atma soul-tree validate --json
    ```
-5. **Update stratified benchmarks without leakage:**
+   - Never edit `atma/soul_tree/AGENTS.md`, root `AGENTS.md`, `CLAUDE.md`, or `atma/api/utils/classifiers/*.py` under `OMNI_SCOPE=soul-tree`.
+5. **Update stratified benchmarks without leakage & re-probe triaged tasks:**
    - Add `>= 2` realistic cases per new/renamed node in `atma/api/utils/classifiers/benchmark_real.json`, split across `"split": "dev_cal"` and `"split": "holdout"`.
    - Never copy any Soul Tree `examples` text into non-`real-*` benchmark titles.
+   - If fixing a triaged mis-tag, re-run `atma/bin/atma soul-tree probe "<title>" --expected <node_id|abstain> --json` to confirm the improvement.
 6. **Hand off to `soul-tree-auditor`** for strict verification (`audit --strict --semantic`, `drift`, `expand-check`, `hygiene.py`).

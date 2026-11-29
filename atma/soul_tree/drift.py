@@ -223,7 +223,10 @@ def save_snapshot(
     manifest_path: Optional[Union[str, Path]] = None,
     update_latest: bool = True,
 ) -> tuple[dict[str, Any], Path, Optional[Path]]:
-    """Create and persist a snapshot JSON file (plus optional ``latest.json`` pointer)."""
+    """Create and persist a snapshot JSON file (plus optional ``latest.json`` pointer).
+
+    ``latest.json`` names the current snapshot file. It is not a second copy of the snapshot.
+    """
     structure_hash = compute_structure_hash(tree)
     trained_info = (
         _load_trained_manifest(manifest_path, structure_hash=structure_hash)
@@ -242,7 +245,8 @@ def save_snapshot(
     latest_path: Optional[Path] = None
     if update_latest and snap_path.name != "latest.json":
         latest_path = target_dir / "latest.json"
-        latest_path.write_text(rendered, encoding="utf-8")
+        pointer = {"snapshot": snap_path.name}
+        latest_path.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
     return snap, snap_path, latest_path
 
 
@@ -278,6 +282,18 @@ def load_snapshot(
         raise FileNotFoundError(f"Snapshot {raw_ref!r} not found (checked: {searched}).")
 
     data = json.loads(chosen.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "nodes" not in data and "snapshot" in data:
+        target = data.get("snapshot")
+        if not isinstance(target, str) or not target or Path(target).name != target:
+            raise ValueError(f"Invalid Soul Tree snapshot pointer: {chosen}")
+        pointed = chosen.parent / target
+        if not pointed.is_file():
+            raise FileNotFoundError(
+                f"Snapshot pointer {chosen} names missing file {target!r}."
+            )
+        data = json.loads(pointed.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and "nodes" not in data and "snapshot" in data:
+            raise ValueError(f"Snapshot pointer {chosen} does not name a snapshot.")
     if not isinstance(data, dict) or "nodes" not in data or "structure_hash" not in data:
         raise ValueError(f"Invalid Soul Tree snapshot JSON: {chosen}")
     return data
