@@ -121,6 +121,25 @@ nodes:
       - Active outdoor movement circuit
       - Keep my body moving between errands
     governance: null
+  - id: physical/movement/dance
+    name: Dance
+    category: physical
+    parent: physical/movement
+    description: 'Dance practice and choreography as movement: ballet, contemporary, hip-hop, ballroom, and social dance.'
+    outcome: I intend to practice or learn a form of dance.
+    includes:
+      - Dance classes, choreography practice, and freestyle dance sessions
+      - Learning specific dance styles such as ballet, hip-hop, salsa, or ballroom
+    excludes:
+      - Competitive racket or team sports (use physical/sports-and-athletics/team-and-racket-sports)
+      - Static stretching or yoga flows (use physical/movement/yoga or physical/movement/mobility-and-stretching)
+    examples:
+      - Take a ballet barre class
+      - Practice a hip-hop choreography routine
+      - Go to a salsa social dance night
+      - Learn ballroom waltz footwork
+      - Freestyle dance for cardio and fun
+    governance: null
   - id: physical/movement/hiking
     name: Hiking
     category: physical
@@ -447,6 +466,25 @@ nodes:
       - Pickleball doubles match with partners
       - Evening recreational soccer league game
       - Badminton footwork and smash drills
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field
+    name: Track and Field
+    category: physical
+    parent: physical/sports-and-athletics
+    description: 'Running, jumping, and throwing events: sprints, distance track, hurdles, jumps, and throws.'
+    outcome: I intend to train or compete in a track and field event.
+    includes:
+      - Sprint, middle-distance, and distance track running with timed workouts
+      - Hurdles, long jump, high jump, shot put, and discus technique drills
+    excludes:
+      - Recreational jogging or marathon training outside a track program (use physical/endurance/running)
+      - Team field games like soccer or basketball (use physical/sports-and-athletics/team-and-racket-sports)
+    examples:
+      - Run 400m repeats on the track
+      - Practice block starts for the 100m sprint
+      - Drill long jump approach and takeoff
+      - Do hurdle mobility and technique work
+      - Throw shot put with proper glide technique
     governance: null
   - id: physical/strength-training
     name: Strength Training
@@ -1819,6 +1857,159 @@ nodes:
       - Read a novel by a nineteenth-century Russian author
       - Finish a best-selling non-fiction book and summarize its thesis
     governance: null
+  - id: mental/reading-and-research/genre-fiction
+    name: Genre Fiction
+    category: mental
+    parent: mental/reading-and-research
+    description: 'Plot-driven fiction organized by genre: science fiction, fantasy, mystery, thriller, romance, and horror.'
+    outcome: I intend to read a genre novel or series.
+    includes:
+      - Science fiction, fantasy, mystery, thriller, romance, and horror novels
+      - Series reading and genre fiction with strong plot momentum
+    excludes:
+      - Literary fiction prized for prose and theme (use mental/reading-and-research/literary-fiction)
+      - Non-fiction books or reference reading (use the matching reading branches)
+    examples:
+      - Read a space-opera science fiction novel
+      - Start a fantasy epic series
+      - Read a mystery whodunit
+      - Finish a psychological thriller
+      - Read a romance novel
+    governance: null
+  - id: mental/reading-and-research/history-and-biography
+    name: History and Biography
+    category: mental
+    parent: mental/reading-and-research
+    description: Books about historical events, periods, and the lives of notable people.
+    outcome: I intend to read history or biography.
+    includes:
+      - World, regional, and period histories, and narrative non-fiction about past events
+      - Biographies, memoirs, and diaries of notable figures
+    excludes:
+      - Structured history study for exams or academic research synthesis (use mental/reading-and-research/research-and-synthesis)
+      - Fiction set in historical periods (use genre-fiction or literary-fiction)
+    examples:
+      - Read a history of the Roman Empire
+      - Read a biography of a scientist
+      - Finish a memoir by a public figure
+      - Read a history of the Cold War
+      - Read a biography of a musician
+    governance: null
+  - id: mental/reading-and-research/literary-fiction
+    name: Literary Fiction
+    category: mental
+    parent: mental/reading-and-research
+    description: Literary novels and short fiction valued for prose, theme, and character rather than genre formula.
+    outcome: I intend to read literary novels or short fiction.
+    includes:
+      - Literary novels, classic and contemporary, and short story collections
+      - Book-club fiction with thematic and character depth
+    excludes:
+      - Plot-driven genre fiction such as mystery, romance, or sci-fi (use mental/reading-and-research/genre-fiction)
+      - Non-fiction, history, or biography (use the matching reading branches)
+    examples:
+      - Read a Booker Prize shortlisted novel
+      - Finish a collection of short stories
+      - Read a classic novel by a Russian author
+      - Discuss a literary novel in book club
+      - Read a contemporary literary debut
+    governance: null
+  - id: mental/reading-and-research/philosophy-and-ethics
+    name: Philosophy and Ethics
+    category: mental
+    parent: mental/reading-and-research
+    description: Reading philosophy, ethics, and moral reasoning, from primary texts to accessible explainers.
+    outcome: I intend to read philosophy or think through ethical questions.
+    includes:
+      - Primary philosophy texts, histories of philosophy, and accessible philosophy explainers
+      - Ethics, political philosophy, and moral reasoning books
+    excludes:
+      - Academic study of economics or decision theory (use mental/science/economics-and-decision-science)
+      - Self-help or productivity reading (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Read a primary text by a philosopher
+      - Read an introduction to ethics
+      - Read a history of philosophy
+      - Work through a book on moral philosophy
+      - Read a dialogue by an ancient philosopher
+    governance: null
+  - id: mental/reading-and-research/poetry-and-drama
+    name: Poetry and Drama
+    category: mental
+    parent: mental/reading-and-research
+    description: Poetry collections, plays, and dramatic literature read for enjoyment and analysis.
+    outcome: I intend to read poetry or plays.
+    includes:
+      - Poetry collections, anthologies, and individual poems
+      - Plays, screenplays, and dramatic literature
+    excludes:
+      - Novels and prose fiction (use literary-fiction or genre-fiction)
+      - Writing one's own poetry or fiction (use mental/writing/creative-writing)
+    examples:
+      - Read a poetry collection
+      - Read a Shakespeare play
+      - Read a modern play
+      - Read an anthology of sonnets
+      - Read a verse drama
+    governance: null
+  - id: mental/reading-and-research/research-and-synthesis
+    name: Research and Synthesis
+    category: mental
+    parent: mental/reading-and-research
+    description: 'Structured deep-dive research: gathering sources, synthesizing, and writing up a topic.'
+    outcome: I intend to research a topic in depth and synthesize what I find.
+    includes:
+      - Literature review, source gathering, and note-taking across many sources
+      - Synthesizing a topic into notes, summaries, or an essay
+    excludes:
+      - Leisure reading of a single book (use the matching reading branches)
+      - Studying a structured subject with exercises (use the matching subject branch)
+    examples:
+      - Gather sources for a research topic
+      - Synthesize notes from ten papers
+      - Write a literature review
+      - Deep-dive a policy question with primary sources
+      - Outline an essay from gathered sources
+    governance: null
+  - id: mental/reading-and-research/science-and-nature-reading
+    name: Science and Nature Reading
+    category: mental
+    parent: mental/reading-and-research
+    description: Popular science and nature writing for the general reader, distinct from structured study.
+    outcome: I intend to read popular science or nature writing.
+    includes:
+      - Popular science books, nature writing, and accessible explainers
+      - Science journalism and natural-history narrative
+    excludes:
+      - Structured study of science with problem sets or exams (use mental/science or mental/chemistry)
+      - Academic research literature review (use mental/reading-and-research/research-and-synthesis)
+    examples:
+      - Read a popular science book on physics
+      - Read a book about the natural world
+      - Read science journalism on genetics
+      - Read a nature-writing classic
+      - Read an explainer on the climate
+    governance: null
+  - id: mental/reading-and-research/self-improvement-and-psychology
+    name: Self-Improvement and Psychology
+    category: mental
+    parent: mental/reading-and-research
+    description: Self-help, psychology, habits, and personal growth books for practical application.
+    outcome: I intend to read self-improvement or psychology.
+    includes:
+      - Habit, productivity, mindset, and personal-growth books
+      - Psychology and behavioral science books written for a general audience
+    excludes:
+      - Meditation or mindfulness practice (use mental/mindfulness-and-focus)
+      - Meta-learning and study techniques (use mental/learning)
+      - Academic psychology study (use mental/science/biology-and-neuroscience or economics-and-decision-science)
+    examples:
+      - Read a book on building habits
+      - Read a book on productivity
+      - Read a general-audience psychology book
+      - Read a book on mindset
+      - Read a book on decision making
+    governance: null
   - id: mental/science
     name: Science
     category: mental
@@ -2348,6 +2539,25 @@ nodes:
       - Allocate bonus cash to eliminate revolving card debt
       - Calculate interest saved from biweekly mortgage payments
     governance: null
+  - id: financial/estate-planning
+    name: Estate Planning
+    category: financial
+    parent: null
+    description: Wills, trusts, beneficiaries, power of attorney, and inheritance planning.
+    outcome: I intend to organize my estate and inheritance documents.
+    includes:
+      - Drafting or updating a will, trust, and beneficiary designations
+      - Setting durable power of attorney and advance healthcare directives
+    excludes:
+      - Filing income tax returns or estimated payments (use financial/taxes-and-compliance)
+      - Paying down debt or managing credit (use financial/debt-and-credit)
+    examples:
+      - Draft a will and name beneficiaries
+      - Set up a revocable living trust
+      - Assign durable power of attorney
+      - Document advance healthcare directives
+      - Update the beneficiary on a life insurance policy
+    governance: null
   - id: financial/income-and-career
     name: Income and Career
     category: financial
@@ -2445,6 +2655,25 @@ nodes:
       - Check brokerage fee ratios and dividend reinvestment
       - Update annual long-term investment policy statement
       - Consolidate legacy investment brokerage holdings
+    governance: null
+  - id: financial/investing/alternative-investments
+    name: Alternative Investments
+    category: financial
+    parent: financial/investing
+    description: Crypto, commodities, collectibles, private equity, and other non-traditional asset classes.
+    outcome: I intend to research or manage alternative asset investments.
+    includes:
+      - Cryptocurrency, commodities, real assets, and collectibles as investable assets
+      - Private equity, venture funds, and alternative allocation research
+    excludes:
+      - Public equities and index funds (use financial/investing/equities-and-index-funds)
+      - Retirement account contributions and rollovers (use financial/investing/retirement-accounts)
+    examples:
+      - Research a Bitcoin allocation for a portfolio
+      - Compare gold and commodity ETF exposure
+      - Evaluate a venture fund pitch
+      - Track rare collectible auction pricing
+      - Read up on real estate syndication deals
     governance: null
   - id: financial/investing/equities-and-index-funds
     name: Equities and Index Funds
@@ -2693,6 +2922,44 @@ nodes:
       - Plan sibling birthday dinner with relatives
       - Video chat with grandparents on Sunday afternoon
       - Coordinate holiday travel visit home to family
+    governance: null
+  - id: social/family/extended-family
+    name: Extended Family
+    category: social
+    parent: social/family
+    description: 'Relationships with relatives beyond the immediate household: grandparents, siblings, cousins, and in-laws.'
+    outcome: I intend to maintain relationships with extended family.
+    includes:
+      - Keeping in touch with grandparents, siblings, cousins, and in-laws
+      - Organizing reunions, holiday gatherings, and family check-ins
+    excludes:
+      - Day-to-day parenting of one's own children (use social/family/parenting)
+      - Non-family friendships (use social/friendships)
+    examples:
+      - Call a grandparent on the weekend
+      - Plan a holiday visit with cousins
+      - Organize a family reunion
+      - Check in on an elderly aunt
+      - Catch up with a sibling over video call
+    governance: null
+  - id: social/family/parenting
+    name: Parenting
+    category: social
+    parent: social/family
+    description: 'Raising and caring for children: routines, education, discipline, and family time.'
+    outcome: I intend to plan or handle parenting responsibilities.
+    includes:
+      - Child routines, schooling, and developmental activities
+      - Parenting decisions, discipline approaches, and quality family time
+    excludes:
+      - Maintaining adult family relationships (use social/family or social/family/extended-family)
+      - Volunteering or mentoring non-family youth (use social/community-and-volunteering/volunteering-and-service)
+    examples:
+      - Plan the weekly kids schedule
+      - Help with school homework and projects
+      - Read a parenting book on toddler sleep
+      - Set screen-time rules for the kids
+      - Plan a family outing with the children
     governance: null
   - id: social/friendships
     name: Friendships

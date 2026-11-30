@@ -3200,6 +3200,340 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "lit-prize-novel",
+      "title": "read a novel nominated for a literary prize",
+      "description": "literary fiction",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Literary Fiction"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "classic-nineteenth-novel",
+      "title": "finish a classic nineteenth-century novel for book club",
+      "description": "literary fiction",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Literary Fiction"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fantasy-series",
+      "title": "pick up a new epic fantasy series",
+      "description": "genre fiction",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Genre Fiction"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "detective-mystery",
+      "title": "read a detective mystery on vacation",
+      "description": "genre fiction",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Genre Fiction"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "biography-leader",
+      "title": "read about the life of a famous general",
+      "description": "history and biography",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "History and Biography"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "french-revolution",
+      "title": "read a book about the French Revolution",
+      "description": "history",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "History and Biography"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "moral-philosophy",
+      "title": "read an introduction to moral philosophy",
+      "description": "philosophy",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Philosophy and Ethics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "greek-dialogue",
+      "title": "read a dialogue by a Greek philosopher",
+      "description": "philosophy",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Philosophy and Ethics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "contemporary-poems",
+      "title": "read a collection of contemporary poems",
+      "description": "poetry",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Poetry and Drama"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "one-act-play",
+      "title": "read a modern one-act play",
+      "description": "drama",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Poetry and Drama"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "cosmos-popular-science",
+      "title": "read a popular science book on the cosmos",
+      "description": "science reading",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Science and Nature Reading"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "forest-nature-book",
+      "title": "read a nature book about forests",
+      "description": "nature writing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Science and Nature Reading"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "habits-book",
+      "title": "read a book about building better habits",
+      "description": "self-improvement",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Self-Improvement and Psychology"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "decision-biases-book",
+      "title": "read a psychology book about decision biases",
+      "description": "psychology reading",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Self-Improvement and Psychology"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "research-energy-policy",
+      "title": "gather sources for a research paper on energy policy",
+      "description": "research",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Research and Synthesis"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "synthesize-papers",
+      "title": "synthesize notes from a dozen papers into a summary",
+      "description": "research",
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research",
+        "Research and Synthesis"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "salsa-class",
+      "title": "take a salsa dance class",
+      "description": "dance",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Dance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "ballet-routine",
+      "title": "practice a ballet routine at home",
+      "description": "dance",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Dance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "track-200m-repeats",
+      "title": "run 200 meter repeats on the track",
+      "description": "track",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Track and Field"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "shot-put-technique",
+      "title": "practice shot put technique at the field",
+      "description": "track and field",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Track and Field"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "crypto-allocation",
+      "title": "research a crypto allocation for my portfolio",
+      "description": "alternative investments",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Alternative Investments"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "commodity-etf",
+      "title": "compare commodity ETFs for diversification",
+      "description": "alternative investments",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Alternative Investments"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "draft-will",
+      "title": "draft a will and list beneficiaries",
+      "description": "estate planning",
+      "expected_category": "financial",
+      "expected_path": [
+        "Estate Planning"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "living-trust",
+      "title": "set up a living trust for my family",
+      "description": "estate planning",
+      "expected_category": "financial",
+      "expected_path": [
+        "Estate Planning"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "kids-schedule",
+      "title": "plan the kids after-school schedule",
+      "description": "parenting",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Parenting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "child-science-project",
+      "title": "help my child with a school science project",
+      "description": "parenting",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Parenting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "call-grandma",
+      "title": "call grandma on Sunday",
+      "description": "extended family",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Extended Family"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "cousins-reunion",
+      "title": "plan a cousins reunion this summer",
+      "description": "extended family",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Extended Family"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }
