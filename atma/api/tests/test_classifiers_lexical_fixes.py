@@ -162,7 +162,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
         tree=tree,
     )
     assert r_lit.category == "mental"
-    assert r_lit.path == ["Reading and Research"]
+    assert r_lit.path[:1] == ["Reading and Research"]
     assert all("Mathematics" not in s.path for s in r_lit.secondary)
 
     # 4. Explicit mental hint: routes cleanly to Reading and Research (NOT Mathematics!).

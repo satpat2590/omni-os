@@ -978,11 +978,11 @@ def test_soul_tree_pack_resolution_and_backwards_compatibility(tmp_path, monkeyp
 def test_committed_latest_snapshot_is_a_pointer():
     latest = DEFAULT_SNAPSHOTS_DIR / "latest.json"
     pointer = json.loads(latest.read_text(encoding="utf-8"))
-    assert pointer == {"snapshot": "wave1-stem.json"}
+    assert pointer == {"snapshot": "v2-wave2-reading.json"}
     loaded = load_snapshot("latest")
-    direct = load_snapshot(DEFAULT_SNAPSHOTS_DIR / "wave1-stem.json")
+    direct = load_snapshot(DEFAULT_SNAPSHOTS_DIR / "v2-wave2-reading.json")
     assert loaded["structure_hash"] == direct["structure_hash"]
-    assert loaded["tag"] == "wave1-stem"
+    assert loaded["tag"] == "v2-wave2-reading"
     assert "nodes" in loaded and "nodes" not in pointer
 
 
