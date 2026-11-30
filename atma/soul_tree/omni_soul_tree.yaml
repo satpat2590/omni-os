@@ -51,6 +51,7 @@ nodes:
     includes:
       - Road cycling, bike commuting for fitness, spin classes, and indoor trainer intervals
       - FTP tests, cadence drills, and endurance bicycle rides
+      - Long weekend road rides measured in miles or kilometres
     excludes:
       - Running or rowing cardio (use sibling endurance nodes)
       - Bicycle repair errands without riding (abstain)
@@ -60,6 +61,8 @@ nodes:
       - Road bike climb along the river loop
       - Bike commute round trip for cardio
       - Threshold cadence intervals on stationary trainer
+      - Crush a twenty-mile road ride at tempo pace
+      - Ride sixty kilometres over rolling hills
     governance: null
   - id: physical/endurance/running
     name: Running
@@ -383,6 +386,9 @@ nodes:
       - Set a consistent morning wake-up alarm
       - Dim bedroom lights for circadian wind-down
       - Avoid late-afternoon caffeine to protect deep sleep
+      - Catch some sleep with an early bedtime
+      - Wind down in time to be asleep by eleven
+      - Squeeze in extra sleep to catch up on the week
     governance: null
   - id: physical/sports-and-athletics
     name: Sports and Athletics
@@ -396,6 +402,7 @@ nodes:
     excludes:
       - Watching sports on television or attending a game as a spectator (abstain)
       - Solo running, cycling, swimming (use physical/endurance) or lifting (use physical/strength-training)
+      - Weight-room resistance training, even phrased as a 'leg day' or 'chest day' (use physical/strength-training)
     examples:
       - Cone agility and footwork drills on the field
       - Play a recreational pickup sport at the park
@@ -450,6 +457,7 @@ nodes:
     includes:
       - Full-body or push/pull/legs resistance splits with barbells, dumbbells, kettlebells, or machines
       - Overhead presses, bicep curls, calf raises, and general progressive overload lifting
+      - Chasing the pump, hypertrophy-focused high-rep bodybuilding, and time-under-tension work
     excludes:
       - Named lift children (Bench Press, Deadlifts, Push-ups, Squats, Pulling and Back, Core and Calisthenics)
       - Aerobic cardio sessions (use physical/endurance) or mobility warmups (use physical/movement/mobility-and-stretching)
@@ -459,6 +467,10 @@ nodes:
       - Full body dumbbell resistance session
       - Standing barbell overhead press and lateral raises
       - Kettlebell hypertrophy circuit
+      - Chase a muscle pump with high-rep arm and shoulder sets
+      - Do a hypertrophy bodybuilding session targeting the whole body
+      - Leg day with compound lower-body lifts
+      - Get a good arm pump at the gym
     governance: null
   - id: physical/strength-training/bench-press
     name: Bench Press
@@ -570,6 +582,7 @@ nodes:
     excludes:
       - Hip-hinge barbell pulls (use physical/strength-training/deadlifts)
       - Unloaded hip-opening stretches (use physical/movement/mobility-and-stretching)
+      - General leg-day sessions mixing squats with lunges, deadlifts, and calf work (use physical/strength-training)
     examples:
       - Do squats
       - Do three sets of squats at the gym
@@ -607,6 +620,7 @@ nodes:
     includes:
       - Peptide backbone torsion angles, alpha-helix/beta-sheet folding, allosteric hemoglobin binding, and lipid bilayers
       - Michaelis-Menten Km/Vmax inhibition plots, glycolysis, citric acid cycle, beta-oxidation, and ATP synthase stoichiometry
+      - Krebs (citric acid) cycle, oxidative phosphorylation, and MCAT exam preparation
     excludes:
       - Eukaryotic organelles, mitosis, and transcriptional regulation (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
       - Non-biological carbon synthesis reactions (use mental/chemistry/organic-chemistry)
@@ -618,6 +632,8 @@ nodes:
       - Trace allosteric regulation of phosphofructokinase-1 in hepatic glycolysis
       - Review hemoglobin Bohr effect oxygen-binding cooperativity curves
       - Explain how pyridoxal phosphate cofactor stabilizes transamination Schiff-base intermediates
+      - Diagram the Krebs (citric acid) cycle and count its ATP and NADH yield
+      - Practice MCAT passages on cellular respiration and enzyme kinetics
     governance: null
   - id: mental/chemistry/general-chemistry
     name: General Chemistry
@@ -714,6 +730,7 @@ nodes:
     includes:
       - LeetCode/competitive programming drills, trees, heaps, tries, union-find, and shortest paths
       - Dynamic programming, greedy proofs, divide-and-conquer, and time/space complexity analysis
+      - Grinding problem sets by difficulty level (easy, medium, hard)
     excludes:
       - Pure mathematical induction or combinatorics without code/runtime analysis (use mental/mathematics/discrete-mathematics)
       - Building production features or debugging app code (use mental/computer-science/software-engineering)
@@ -723,6 +740,8 @@ nodes:
       - Implement Dijkstra shortest path with a min-heap
       - Analyze amortized Big-O complexity of red-black trees
       - Drill sliding-window and monotonic stack coding puzzles
+      - Grind leetcode medium graph problems for interviews
+      - Practice medium-difficulty leetcode array and dynamic programming problems
     governance: null
   - id: mental/computer-science/cybersecurity-and-cryptography
     name: Cybersecurity and Cryptography
@@ -777,6 +796,7 @@ nodes:
     includes:
       - Writing complex SQL joins, window functions, CTEs, and query execution plans (EXPLAIN)
       - Studying PostgreSQL indexing (B-tree, GIN), normalization, MVCC, and ACID isolation levels
+      - Query tuning and index selection for slow queries
     excludes:
       - Low-level disk filesystems and raw LSM/WAL storage engines (use mental/computer-science/systems/storage)
       - Designing app-specific table schemas for a feature build (use mental/computer-science/software-engineering/architecture)
@@ -786,6 +806,8 @@ nodes:
       - Inspect PostgreSQL EXPLAIN ANALYZE query plans
       - Compare B-tree versus GIN index trade-offs
       - Review MVCC and serializable transaction isolation levels
+      - Add a covering index to speed up a slow analytics query
+      - Tune a slow SQL query with EXPLAIN and a covering index
     governance: null
   - id: mental/computer-science/distributed-systems
     name: Distributed Systems
@@ -797,6 +819,7 @@ nodes:
     includes:
       - Raft and Paxos leader election, Lamport timestamps, vector clocks, linearizability vs eventual consistency, and CAP/PACELC
       - Consistent hashing rings, two-phase commit (2PC), CRDT state convergence, gossip protocols, and split-brain fencing
+      - Replication, read/write quorums, and leader-based failover
     excludes:
       - Single-node thread mutexes and lock-free atomics (use mental/computer-science/systems/concurrency)
       - Local filesystem layouts and single-machine WAL engines (use mental/computer-science/systems/storage)
@@ -808,6 +831,9 @@ nodes:
       - Calculate key movement ratios when adding a node to a consistent-hashing ring with virtual nodes
       - Explain why two-phase commit blocks when the coordinator crashes after the prepare vote
       - Design a state-based grow-only counter CRDT and verify its join-semilattice merge laws
+      - Read a distributed systems book chapter on replication and consistency
+      - Explain leader-based replication and read/write quorum trade-offs
+      - Read a replication chapter from a distributed systems textbook
     governance: null
   - id: mental/computer-science/hardware-and-electronics
     name: Hardware and Electronics
@@ -860,6 +886,7 @@ nodes:
     includes:
       - Studying backpropagation, attention/transformers, diffusion, RL, and generalization bounds
       - Reading arXiv ML papers, taking ML courses, and understanding loss functions or regularization
+      - Code-along video tutorials and notebooks that build a model from scratch
     excludes:
       - Building production training pipelines, ETL exports, or eval harnesses (use mental/computer-science/software-engineering/data-and-ml-systems)
       - Pure linear algebra or probability theorems without ML context (use mental/mathematics/*)
@@ -869,6 +896,8 @@ nodes:
       - Derive cross-entropy gradients in backpropagation
       - Watch graduate lecture on variational autoencoders
       - Compare LoRA and full-rank adaptation theory
+      - Follow a video tutorial and build a small GPT model from scratch
+      - Watch a lecture on attention and transformers and take notes
     governance: null
   - id: mental/computer-science/python
     name: Python
@@ -918,6 +947,7 @@ nodes:
     includes:
       - Writing architecture docs, RFCs, ADRs, API contracts, and domain data schemas
       - Designing dependency DAGs, module boundaries, state machines, and scaling trade-offs
+      - System design interview preparation and scalability trade-off analysis
     excludes:
       - Implementing endpoints or CLI commands (use backend-and-apis) or writing unit tests (use debugging-and-testing)
       - Studying SQL syntax or database internals (use mental/computer-science/databases)
@@ -927,6 +957,8 @@ nodes:
       - Model the task dependency DAG scheduling contract
       - Sketch event-driven message flow architecture
       - Document trade-offs in an architecture decision record
+      - Practice a system design interview on a URL shortener
+      - Sketch a scalable feed architecture with fan-out trade-offs
     governance: null
   - id: mental/computer-science/software-engineering/backend-and-apis
     name: Backend and APIs
@@ -937,6 +969,7 @@ nodes:
     includes:
       - Building REST/GraphQL/RPC endpoints, authentication handlers, and server-side business logic
       - Adding CLI subcommands, interactive terminal commands, and background worker jobs
+      - Payment and Stripe webhooks, third-party API integrations, and OAuth flows
     excludes:
       - Browser UI components and styling (use frontend-and-ui)
       - CI pipelines, Docker/deploy scripts, and infrastructure setup (use devops-and-tooling)
@@ -946,6 +979,8 @@ nodes:
       - Build webhook signature verification middleware
       - Wire up background worker retry logic in the API
       - Create idempotent batch-sync server handler
+      - Implement a Stripe payment webhook handler with idempotent retries
+      - Add an OAuth token exchange endpoint to the API
     governance: null
   - id: mental/computer-science/software-engineering/data-and-ml-systems
     name: Data and ML Systems
@@ -975,6 +1010,7 @@ nodes:
     includes:
       - Fixing failing unit/integration tests, tracking down runtime crashes, and bisecting regressions
       - Writing pytest/Jest test suites, fixtures, mocks, and conducting thorough pull-request reviews
+      - Triaging flaky or intermittently failing tests and CI test failures
     excludes:
       - Fixing broken CI runner configs or deploy pipelines (use devops-and-tooling)
       - Practicing Python syntax tutorials without a project codebase (use mental/computer-science/python)
@@ -984,6 +1020,8 @@ nodes:
       - Review a teammate's pull request for edge cases
       - Debug a schema migration permission failure
       - Refactor flaky async service unit tests
+      - Stabilize an intermittently failing integration test
+      - Diagnose a test that only fails on the CI runner
     governance: null
   - id: mental/computer-science/software-engineering/devops-and-tooling
     name: DevOps and Tooling
@@ -997,6 +1035,7 @@ nodes:
     excludes:
       - Studying Linux kernel internals, networking protocols, or Bash tutorials (use mental/computer-science/systems/*)
       - Writing application unit tests or fixing app logic bugs (use debugging-and-testing)
+      - Fixing flaky or failing application tests even when they run in CI (use mental/computer-science/software-engineering/debugging-and-testing)
     examples:
       - Fix the flaky continuous integration runner pipeline
       - Add a git commit-msg hook enforcing ticket trailers
@@ -1566,6 +1605,7 @@ nodes:
     includes:
       - Conditional probability, Bayes' rule, expectation, variance, and Markov/Chebyshev bounds
       - Normal, binomial, Poisson distributions, confidence intervals, p-values, and regression inference
+      - Expected value and variance of games of chance (dice, cards, lotteries)
     excludes:
       - Deterministic counting graphs or boolean logic (use mental/mathematics/discrete-mathematics)
       - Neural architecture or ML model engineering (use mental/computer-science/machine-learning)
@@ -1576,6 +1616,8 @@ nodes:
       - Prove the central limit theorem approximation for binomial sums
       - Compute covariance and correlation between joint continuous densities
       - Solve conditional expectation and law of total variance problems
+      - Compute the expected value of a dice roll and its variance
+      - Work out the probability distribution of a dice game
     governance: null
   - id: mental/mindfulness-and-focus
     name: Mindfulness and Focus
@@ -1624,6 +1666,7 @@ nodes:
     includes:
       - Silent breath meditation, vipassana, loving-kindness, body scans, and guided mindfulness
       - Morning/evening reflective journaling, gratitude entries, and weekly personal introspection
+      - Zazen (seated Zen) and other seated stillness practices
     excludes:
       - Physical yoga posture flows (use physical/movement/yoga)
       - Publishing essays, blogs, or creative stories (use mental/writing/*)
@@ -1633,6 +1676,8 @@ nodes:
       - Practice a guided body-scan mindfulness exercise
       - Do a Sunday evening personal values reflection
       - Complete ten minutes of loving-kindness meditation
+      - Sit zazen for fifteen minutes
+      - Do a short seated Zen meditation before work
     governance: null
   - id: mental/music
     name: Music
@@ -1757,6 +1802,7 @@ nodes:
     includes:
       - Reading non-fiction or literary books (history, biography, philosophy, classics)
       - Watching educational documentaries, synthesizing articles, and conducting literature deep dives
+      - Literary fiction, classic novels, popular science, and narrative non-fiction
     excludes:
       - Studying structured domain subjects like CS, Math, Science, Music, or Languages (use dedicated branches)
       - Meta-learning techniques and spaced-repetition systems (use mental/learning)
@@ -1766,6 +1812,12 @@ nodes:
       - Watch a documentary on ancient Roman engineering
       - Synthesize primary sources on stoic philosophy
       - Deep-dive research on renewable grid battery policy
+      - Read a nineteenth-century literary classic cover to cover
+      - Finish a popular-science bestseller about human history
+      - Read a philosophy book and take margin notes on the arguments
+      - Read the opening chapter of a classic novel
+      - Read a novel by a nineteenth-century Russian author
+      - Finish a best-selling non-fiction book and summarize its thesis
     governance: null
   - id: mental/science
     name: Science
@@ -1936,6 +1988,7 @@ nodes:
       - Competitive supply-demand curves and monopoly pricing (use mental/science/economics-and-decision-science/microeconomics)
       - OLS causal inference and panel econometrics (use mental/science/economics-and-decision-science/econometrics)
       - Mindful meditation or habit focus apps (use mental/mindfulness-and-focus/*)
+      - Calculating a random variable's expectation, variance, or dice and card game probabilities (use mental/mathematics/probability-and-statistics)
     examples:
       - Find all pure and mixed-strategy Nash equilibria in a two-player asymmetric payoff bimatrix
       - Prove why truthful bidding is a weakly dominant strategy in a Vickrey second-price sealed auction
@@ -2327,6 +2380,7 @@ nodes:
     excludes:
       - Algorithmic LeetCode coding drills (use mental/computer-science/algorithms)
       - Negotiating salary or equity once an offer arrives (use compensation-and-negotiation)
+      - System design or technical interview preparation (use mental/computer-science/software-engineering/architecture)
     examples:
       - Update resume with recent project outcomes
       - Practice behavioral STAR interview stories
@@ -2365,6 +2419,7 @@ nodes:
     excludes:
       - Filing quarterly estimated taxes (use financial/taxes-and-compliance)
       - Writing software code for a technical deliverable (use mental/computer-science/software-engineering/*)
+      - Building a client's application backend or API even when invoicing or billable hours are mentioned (use mental/computer-science/software-engineering/backend-and-apis)
     examples:
       - Send monthly consulting invoice to client billing
       - Review statement-of-work contract payment terms
