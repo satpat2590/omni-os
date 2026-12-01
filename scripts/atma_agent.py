@@ -11,10 +11,6 @@ from local import ROOT, runtime_env
 # A caller may point the bridge at another Atma database (the one its CLI uses, say), as atma/bin/atma
 # allows. Everything else comes from this checkout's runtime.
 KEEP = ("ATMA_DATABASE_URL", "ATMA_OWNER_ID")
-# Private (RFC 1918), loopback and unique-local ranges, as (network, prefix) pairs: base never spells
-# out a private address (scripts/hygiene.py).
-PRIVATE_NETWORKS = ((10 << 24, 8), (172 << 24 | 16 << 16, 12), (192 << 24 | 168 << 16, 16), (127 << 24, 8),
-                    ("fd00::", 8), ("::1", 128))
 
 
 def environment(current=None):
@@ -33,8 +29,9 @@ def _write_private(path, data):
 def issue_tls(names, directory):
     """A private CA (kept in directory) and a server certificate for names, for serving on a LAN.
 
-    The CA may only vouch for private addresses, .local and localhost names, and the names given, so
-    trusting it on a client can't be used to impersonate public sites. Rerun to reissue the server
+    The CA may only vouch for .local and localhost names, plus any DNS name given, so trusting it
+    on a client can't be used to impersonate public sites. It places no constraint on IP addresses:
+    BoringSSL, which Electron uses, rejects IP name constraints. Rerun to reissue the server
     certificate; the CA is reused, so clients that trust it keep working.
     """
     from cryptography import x509
@@ -49,7 +46,6 @@ def issue_tls(names, directory):
     now = datetime.datetime.now(datetime.timezone.utc)
     pem = serialization.Encoding.PEM
     ca_key_path, ca_path = directory/"ca.key", directory/"ca.pem"
-    private = [ipaddress.ip_network(n) for n in PRIVATE_NETWORKS]
     sans, extra = [], []
     for name in names:
         try:
@@ -60,15 +56,12 @@ def issue_tls(names, directory):
                 extra.append(x509.DNSName(name))
             continue
         sans.append(x509.IPAddress(address))
-        if not any(address in network for network in private):
-            extra.append(x509.IPAddress(ipaddress.ip_network(address)))
     if ca_key_path.exists() and ca_path.exists():
         ca_key = serialization.load_pem_private_key(ca_key_path.read_bytes(), None)
         ca = x509.load_pem_x509_certificate(ca_path.read_bytes())
     else:
         ca_key = ec.generate_private_key(ec.SECP256R1())
-        permitted = [x509.IPAddress(network) for network in private]
-        permitted += [x509.DNSName("local"), x509.DNSName("localhost"), *extra]
+        permitted = [x509.DNSName("local"), x509.DNSName("localhost"), *extra]
         subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Atma private LAN CA")])
         ca = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
               .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
