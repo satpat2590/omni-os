@@ -1,0 +1,632 @@
+{
+ "version": 1,
+ "name": "dharma-kinds",
+ "review_status": "draft (sprint 6), owner review pending",
+ "notes": "Dharma kind benchmark: task (growth, one-off), routine (growth on a schedule), errand (no growth), needs_context (waits for the owner). expected_category/path are checked only when present. Errand titles must not near-duplicate errands.yaml (tests enforce it).",
+ "cases": [
+  {
+   "id": "dh-errand-00",
+   "title": "Return this outfit at the store",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-01",
+   "title": "wash dishes after dinner",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-02",
+   "title": "grab the dry cleaning on the way home",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-03",
+   "title": "take out the garbage tonight",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-04",
+   "title": "do a load of laundry",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-05",
+   "title": "renew passport before the trip",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-07",
+   "title": "vacuum the living room",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-08",
+   "title": "mow the front yard",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-09",
+   "title": "reply to the HOA letter",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-10",
+   "title": "pick up my prescription at CVS",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-11",
+   "title": "get a haircut on saturday",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-12",
+   "title": "wash the car",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-13",
+   "title": "mail the package at fedex",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-14",
+   "title": "organize my closet",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-15",
+   "title": "assemble the IKEA desk",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-16",
+   "title": "clean my room",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-17",
+   "title": "book an uber to the airport",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-18",
+   "title": "drop off the library books",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-19",
+   "title": "buy dog food",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-20",
+   "title": "schedule the furnace service",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-21",
+   "title": "take the trash cans in",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-22",
+   "title": "switch the laundry to the dryer",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-23",
+   "title": "buy new sheets at target",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-24",
+   "title": "put gas in the car",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-25",
+   "title": "bring the car in for new brakes",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-26",
+   "title": "make copies of my keys",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-28",
+   "title": "empty the dishwasher",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-29",
+   "title": "hang up the new picture frames",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-30",
+   "title": "pick up packages from the mailroom",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-31",
+   "title": "clean out the junk drawer",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-32",
+   "title": "defrost the freezer",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-33",
+   "title": "return the rental car",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-errand-34",
+   "title": "get the couch cleaned",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal"
+  },
+  {
+   "id": "dh-errand-35",
+   "title": "drop the jacket at the tailor",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout"
+  },
+  {
+   "id": "dh-task-00",
+   "title": "Cook dinner",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": [
+    "Nutrition",
+    "Cooking and Meal Prep"
+   ]
+  },
+  {
+   "id": "dh-task-01",
+   "title": "Meal prep for the week",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "physical",
+   "expected_path": [
+    "Nutrition",
+    "Cooking and Meal Prep"
+   ]
+  },
+  {
+   "id": "dh-task-02",
+   "title": "Walk the dog around the park for 45 minutes",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": [
+    "Movement",
+    "Walking"
+   ]
+  },
+  {
+   "id": "dh-task-03",
+   "title": "Call mom",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "social",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-04",
+   "title": "Go to the gym",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-05",
+   "title": "Read a book",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-06",
+   "title": "Pay the electric bill",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "financial",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-07",
+   "title": "Schedule dentist appointment",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "physical",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-08",
+   "title": "Have dinner with friends",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "social",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-09",
+   "title": "Volunteer at the food bank",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "social",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-10",
+   "title": "Journal for 10 minutes",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-11",
+   "title": "Practice Spanish on Duolingo",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-12",
+   "title": "Review my credit card statement",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "financial",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-13",
+   "title": "Contribute to my Roth IRA",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "financial",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-14",
+   "title": "Practice guitar",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-15",
+   "title": "Run 5k",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "physical",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-16",
+   "title": "Study for the calculus exam",
+   "description": "",
+   "expected_kind": "task",
+   "split": "dev_cal",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-task-17",
+   "title": "Meditate for 10 minutes",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null
+  },
+  {
+   "id": "dh-compound-00",
+   "title": "Go out to get groceries and then cook dinner",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "physical",
+   "expected_path": [
+    "Nutrition",
+    "Cooking and Meal Prep"
+   ],
+   "note": "growth wins over an errand clause"
+  },
+  {
+   "id": "dh-compound-01",
+   "title": "Do laundry and then go for a run",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "physical",
+   "expected_path": [
+    "Endurance",
+    "Running"
+   ],
+   "note": "growth wins over an errand clause"
+  },
+  {
+   "id": "dh-compound-02",
+   "title": "Pick up the dry cleaning, then call grandma",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "expected_category": "social",
+   "expected_path": null,
+   "note": "growth wins over an errand clause"
+  },
+  {
+   "id": "dh-routine-00",
+   "title": "Go to the gym 3 times a week",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "weekly",
+    "count": 3
+   }
+  },
+  {
+   "id": "dh-routine-01",
+   "title": "Meditate every morning",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "interval",
+    "count": 1
+   }
+  },
+  {
+   "id": "dh-routine-02",
+   "title": "Run every other day",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "interval",
+    "count": 2
+   }
+  },
+  {
+   "id": "dh-routine-03",
+   "title": "Practice piano 4x a week",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "weekly",
+    "count": 4
+   }
+  },
+  {
+   "id": "dh-routine-04",
+   "title": "Lift on mondays and thursdays",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "dev_cal",
+   "expected_category": "physical",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "weekly",
+    "count": 2
+   }
+  },
+  {
+   "id": "dh-routine-05",
+   "title": "Read 20 pages daily",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "holdout",
+   "expected_category": "mental",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "interval",
+    "count": 1
+   }
+  },
+  {
+   "id": "dh-routine-06",
+   "title": "Call my parents every Sunday",
+   "description": "",
+   "expected_kind": "routine",
+   "split": "dev_cal",
+   "expected_category": "social",
+   "expected_path": null,
+   "expected_routine": {
+    "kind": "weekly",
+    "count": 1
+   }
+  },
+  {
+   "id": "dh-routine-errand-00",
+   "title": "Take the bins out every Tuesday",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "holdout",
+   "expected_routine": {
+    "kind": "weekly",
+    "count": 1
+   },
+   "note": "a recurring errand is still an errand"
+  },
+  {
+   "id": "dh-routine-errand-01",
+   "title": "Water the garden every evening",
+   "description": "",
+   "expected_kind": "errand",
+   "split": "dev_cal",
+   "expected_routine": {
+    "kind": "interval",
+    "count": 1
+   },
+   "note": "a recurring errand is still an errand"
+  },
+  {
+   "id": "dh-not-routine-00",
+   "title": "call grandma on Sunday",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "note": "a due day or adjective, not a schedule"
+  },
+  {
+   "id": "dh-not-routine-01",
+   "title": "set up the nightly backup job",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "note": "a due day or adjective, not a schedule"
+  },
+  {
+   "id": "dh-not-routine-02",
+   "title": "write the weekly review doc",
+   "description": "",
+   "expected_kind": "task",
+   "split": "holdout",
+   "note": "a due day or adjective, not a schedule"
+  },
+  {
+   "id": "dh-wait-00",
+   "title": "sort it out",
+   "description": "",
+   "expected_kind": "needs_context",
+   "split": "holdout",
+   "note": "vague, negated or observer: waits for the owner, never an errand"
+  },
+  {
+   "id": "dh-wait-01",
+   "title": "do the thing",
+   "description": "",
+   "expected_kind": "needs_context",
+   "split": "holdout",
+   "note": "vague, negated or observer: waits for the owner, never an errand"
+  },
+  {
+   "id": "dh-wait-02",
+   "title": "handle that",
+   "description": "",
+   "expected_kind": "needs_context",
+   "split": "holdout",
+   "note": "vague, negated or observer: waits for the owner, never an errand"
+  },
+  {
+   "id": "dh-wait-03",
+   "title": "don't do laundry today",
+   "description": "",
+   "expected_kind": "needs_context",
+   "split": "holdout",
+   "note": "vague, negated or observer: waits for the owner, never an errand"
+  },
+  {
+   "id": "dh-wait-04",
+   "title": "watch the game on tv",
+   "description": "",
+   "expected_kind": "needs_context",
+   "split": "holdout",
+   "note": "vague, negated or observer: waits for the owner, never an errand"
+  }
+ ]
+}

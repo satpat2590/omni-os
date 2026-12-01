@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from datetime import datetime
 import zoneinfo
 from .routines import Routine
@@ -7,6 +7,9 @@ from .routines import Routine
 
 ######## Data definition for the /api/tasks endpoints pertaining to Tasks table
 class TaskCreate(BaseModel):
+    # Dharma kind. None/"auto": Odin decides growth or errand, and schedule words ("3x a week")
+    # make a routine. "task"/"routine": growth, never an errand. "errand": no Soul Tree, no points.
+    kind: Optional[Literal["auto", "task", "routine", "errand"]] = None
     routine: Optional[Routine] = None
     tag_id: Optional[int] = None
     title: str
@@ -35,6 +38,7 @@ class TaskResponse(BaseModel):
     progress: Optional[dict] = None
     routine: Optional[Routine] = None
     classification: Optional[dict] = None
+    kind: Optional[str] = None
     id: int
     title: str
     description: Optional[str]
@@ -56,6 +60,7 @@ class TaskRemainderResponse(TaskResponse):
     time_remaining: Optional[int] = None
 
 class TaskUpdate(BaseModel):
+    kind: Optional[Literal["task", "routine", "errand"]] = None
     routine: Optional[Routine] = None
     tag_id: Optional[int] = None
     title: Optional[str] = None

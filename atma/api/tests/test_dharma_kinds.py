@@ -1,0 +1,345 @@
+"""Sprint 6: Dharma tells tasks, routines and errands apart.
+
+task     growth, one-off: linked to the Soul Tree, earns points
+routine  growth on a schedule: linked to the Soul Tree, fixed points per check-in
+errand   upkeep with no growth: tracked and completable, never linked to the tree, no points
+
+Growth vs errand is decided by Odin at capture (or by the owner); one-off vs routine by the
+schedule, explicit or read from the title ("3x a week"). The unit tests run offline on the
+hashing encoder. The ONNX test at the end gates the live classifier on benchmark_dharma.json.
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from utils import cadence, governance, router
+from utils.classifiers import errand as errand_mod
+from utils.classifiers.eval import REAL_BENCHMARK_PATH, load_benchmark
+from utils.classifiers.eval_dharma import DHARMA_BENCHMARK_PATH, evaluate, load_cases, predicted_kind
+from utils.classifiers.memory import HashingTextEncoder
+from utils.data import TaskCreate
+
+
+@pytest.fixture
+def offline_router(monkeypatch):
+    """The offline local backend with the hashing errand encoder, as CI runs it."""
+    for key in ("ATMA_CLASSIFIER", "ATMA_CLASSIFIER_BACKEND", "ATMA_CLASSIFIER_CALIBRATION",
+                "ATMA_AUTOTAG_MIN_CONFIDENCE", "ATMA_SOUL_TREE_PATH", "ATMA_ERRANDS"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
+    monkeypatch.setenv("ATMA_TIMEZONE", "UTC")
+    router.reset()
+    yield
+    router.reset()
+
+
+# ---------------------------------------------------------------------------
+# Cadence: one-off vs routine
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,kind,count", [
+    ("Go to the gym 3 times a week", "weekly", 3),
+    ("piano 4x a week", "weekly", 4),
+    ("yoga twice a week", "weekly", 2),
+    ("practice 5 days a week", "weekly", 5),
+    ("lift on mondays and thursdays", "weekly", 2),
+    ("swim every Tuesday", "weekly", 1),
+    ("stretch on weekdays", "weekly", 5),
+    ("water plants weekly", "weekly", 1),
+    ("Go to the gym every day", "interval", 1),
+    ("read 20 pages every morning", "interval", 1),
+    ("meditate daily", "interval", 1),
+    ("floss nightly before bed", "interval", 1),
+    ("run every other day", "interval", 2),
+    ("every 3 days call dad", "interval", 3),
+])
+def test_schedule_words_make_a_routine(text, kind, count):
+    found = cadence.infer(text, timezone="UTC")
+    assert found is not None, text
+    assert (found.routine.kind, found.routine.count) == (kind, count)
+    assert found.phrase.casefold() in text.casefold()
+
+
+@pytest.mark.parametrize("text", [
+    "call grandma on Sunday",            # a due day, not a repeat
+    "set up the nightly job as a launch agent",  # adjective
+    "daily gratitude and reflection",
+    "weekly review of finances",
+    "review the daily standup notes",
+    "bench 5x5",                         # sets and reps
+    "bench 3x8 at 135",
+    "journal for 10 minutes",
+    "pay rent monthly",                  # no structured routine can hold it: left one-off
+    "go to the gym 8 times a week",      # over the weekly limit
+])
+def test_words_that_are_not_a_schedule(text):
+    assert cadence.infer(text, timezone="UTC") is None
+
+
+def test_strip_keeps_the_activity():
+    found = cadence.infer("Go to the gym 3 times a week")
+    assert cadence.strip("Go to the gym 3 times a week", found.phrase) == "Go to the gym"
+    assert cadence.strip("daily", "daily") == "daily"  # never strip a title to nothing
+
+
+# ---------------------------------------------------------------------------
+# Errand detector pieces
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("title,parts", [
+    ("Go out to get groceries and then cook dinner", ["Go out to get groceries", "cook dinner"]),
+    ("Pick up the dry cleaning, then call grandma", ["Pick up the dry cleaning", "call grandma"]),
+    ("Read and summarize a paper", []),           # one-word clause: one activity
+    ("Practice rock and roll guitar", []),
+    ("Go to the gym", []),
+])
+def test_compound_titles_split_into_activities(title, parts):
+    assert errand_mod.clauses(title) == parts
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("sort it out", True), ("prepare for tomorrow", True), ("handle that", True),
+    ("wash the dishes", False), ("pick up the package", False),
+])
+def test_underspecified_titles_wait_for_context(title, expected):
+    assert errand_mod.is_underspecified(title) is expected
+
+
+def test_errand_prototypes_load_and_stay_out_of_benchmarks():
+    bank = errand_mod.load_prototypes()
+    assert len(bank) >= 60
+    norm = lambda t: " ".join(re.findall(r"\w+", t.casefold()))  # noqa: E731
+    bank_n = [norm(b) for b in bank]
+    titles = [c["title"] for c in load_cases()] + [c["title"] for c in load_benchmark(REAL_BENCHMARK_PATH)]
+    leaks = [(t, b) for t in titles for b in bank_n
+             if difflib.SequenceMatcher(None, norm(t), b).ratio() > 0.8]
+    assert not leaks, f"benchmark titles near-duplicate errands.yaml: {leaks[:5]}"
+
+
+def test_detector_contrast_and_gates():
+    det = errand_mod.ErrandDetector(HashingTextEncoder(), prototypes=["Wash the dishes", "Take out the trash",
+                                                                      "Pick up the dry cleaning"],
+                                    growth=["Barbell back squat", "Study calculus derivatives", "Practice guitar"])
+    chore = det.score("wash the dishes")
+    growth = det.score("study calculus derivatives")
+    assert chore.margin > 0 > growth.margin
+    assert det.is_errand(chore, abstain_reason="low_confidence", confident=False)
+    assert not det.is_errand(growth, abstain_reason="low_confidence", confident=False)
+    # "I haven't said what I mean yet" never becomes an errand, however chore-like.
+    for reason in ("question", "negated_intent", "vague_task", "no_content_tokens"):
+        assert not det.is_errand(chore, abstain_reason=reason, confident=False)
+    # Owner corrections extend the bank at runtime.
+    before = det.score("defrost the freezer").errand_similarity
+    det.add_prototypes(["Defrost the freezer"])
+    assert det.score("defrost the freezer").errand_similarity > before
+
+
+# ---------------------------------------------------------------------------
+# Routing and preview (offline, no database)
+# ---------------------------------------------------------------------------
+
+def test_router_files_a_chore_as_an_errand(offline_router):
+    result = router.route("Wash the dishes")
+    assert result.is_errand and result.kind == "errand"
+    assert result.paths == [] and not result.confident
+    snap = result.snapshot()
+    assert snap["kind"] == "errand" and snap["errand"]["margin"] > 0
+
+
+def test_owner_hint_or_growth_kind_or_kill_switch_keeps_growth(offline_router, monkeypatch):
+    assert not router.route("Wash the dishes", hint="physical").is_errand
+    assert not router.route("Wash the dishes", errands=False).is_errand
+    monkeypatch.setenv("ATMA_ERRANDS", "0")
+    assert not router.route("Wash the dishes").is_errand
+
+
+@pytest.mark.parametrize("title", ["Pay rent?", "don't do the laundry today", "sort it out"])
+def test_questions_negations_and_vague_titles_are_never_errands(offline_router, title):
+    result = router.route(title)
+    assert result is not None and not result.is_errand
+
+
+def test_a_compound_title_with_growth_is_not_an_errand(offline_router):
+    assert not router.route("Pick up the dry cleaning, then call grandma").is_errand
+
+
+def test_preview_reports_kind_and_schedule(offline_router):
+    chore = governance.preview("Take out the trash", resolve_tags=False)
+    assert chore["kind"] == "errand" and chore["auto"] is False and chore["suggestions"] == []
+    gym = governance.preview("Go to the gym 3 times a week", resolve_tags=False)
+    assert gym["kind"] == "routine" and gym["auto"] is True
+    assert gym["schedule"]["kind"] == "weekly" and gym["schedule"]["count"] == 3
+    bins = governance.preview("Take out the trash every Tuesday", resolve_tags=False)
+    assert bins["kind"] == "errand" and bins["schedule"]["count"] == 1  # a recurring errand
+    assert predicted_kind(bins) == "errand"
+
+
+# ---------------------------------------------------------------------------
+# Capture, completion, correction and the daily pass (Postgres)
+# ---------------------------------------------------------------------------
+
+def _tags(db, task_id):
+    return [r["tag_id"] for r in db.query("SELECT tag_id FROM task_tags WHERE task_id=%s", (task_id,))]
+
+
+def test_an_errand_is_tracked_but_earns_nothing(clean_db, offline_router):
+    from main import complete_task_record
+
+    row = governance.create(TaskCreate(title="Wash the dishes"), 1, 1)
+    assert row["category"] == "errand" and row["kind"] == "errand"
+    assert row["classification"]["method"] == "errand" and row["classification"]["kind"] == "errand"
+    assert _tags(clean_db, row["id"]) == []
+    done = complete_task_record(row["id"], None)
+    assert done["points_earned"] == 0 and "no Soul Tree points" in done["message"]
+    completion = clean_db.query("SELECT points, check_in FROM task_completions WHERE task_id=%s", (row["id"],))[0]
+    assert completion["points"] == 0 and completion["check_in"]["kind"] == "errand"
+
+
+def test_growth_still_earns_points(clean_db, offline_router):
+    from main import complete_task_record
+
+    row = governance.create(TaskCreate(title="Practice Hiragana Alphabet", priority=4), 1, 1)
+    assert row["kind"] == "task" and row["category"] == "mental" and _tags(clean_db, row["id"])
+    assert complete_task_record(row["id"], None)["points_earned"] > 0
+
+
+def test_schedule_words_create_a_routine(clean_db, offline_router):
+    row = governance.create(TaskCreate(title="Go to the gym 3 times a week"), 1, 1)
+    assert row["kind"] == "routine"
+    assert row["routine"]["kind"] == "weekly" and row["routine"]["count"] == 3
+    assert row["classification"]["schedule_inferred"]["phrase"] == "3 times a week"
+    assert row["category"] == "physical"  # classified as "Go to the gym"
+
+
+def test_explicit_kinds(clean_db, offline_router):
+    errand = governance.create(TaskCreate(title="Go to the gym", kind="errand"), 1, 1)
+    assert errand["kind"] == "errand" and errand["classification"]["kind_source"] == "owner"
+    feedback = clean_db.query("SELECT kind, corrected_category FROM classification_feedback WHERE task_id=%s",
+                              (errand["id"],))
+    assert feedback == [{"kind": "manual", "corrected_category": "errand"}]
+
+    one_off = governance.create(TaskCreate(title="Go to the gym 3 times a week", kind="task"), 1, 1)
+    assert one_off["kind"] == "task" and one_off["routine"] is None
+    growth = governance.create(TaskCreate(title="Wash the dishes", kind="task"), 1, 1)
+    assert growth["kind"] == "task"  # the owner said growth: never filed as an errand
+
+    with pytest.raises(ValueError, match="needs a schedule"):
+        governance.create(TaskCreate(title="Go to the gym", kind="routine"), 1, 1)
+    with pytest.raises(ValueError, match="no Soul Tree tag"):
+        governance.create(TaskCreate(title="Go to the gym", kind="errand", tag_id=1), 1, 1)
+
+
+def test_refiling_between_errand_and_growth(clean_db, offline_router):
+    task = governance.create(TaskCreate(title="Practice Hiragana Alphabet"), 1, 1)
+    assert _tags(clean_db, task["id"])
+    as_errand = governance.edit(task["id"], {"kind": "errand"})
+    assert as_errand["kind"] == "errand" and as_errand["category"] == "errand"
+    assert _tags(clean_db, task["id"]) == []
+    fb = clean_db.query("SELECT kind, corrected_category FROM classification_feedback WHERE task_id=%s ORDER BY id",
+                        (task["id"],))
+    assert fb[-1] == {"kind": "correction", "corrected_category": "errand"}
+
+    back = governance.edit(task["id"], {"kind": "task"})
+    assert back["kind"] == "task" and back["category"] == "mental" and _tags(clean_db, task["id"])
+
+    chore = governance.create(TaskCreate(title="Wash the dishes"), 1, 1)
+    routine = governance.edit(chore["id"], {"kind": "routine", "routine": cadence.infer("every day").routine})
+    assert routine["kind"] == "routine" and routine["category"] != "errand"
+    with pytest.raises(ValueError, match="needs a schedule"):
+        governance.edit(task["id"], {"kind": "routine"})
+
+
+def test_the_daily_pass_files_waiting_chores_as_errands(clean_db, offline_router, monkeypatch):
+    from utils import daily
+
+    # A chore captured before errands existed: it waited as needs_context.
+    monkeypatch.setenv("ATMA_ERRANDS", "0")
+    router.reset()
+    row = governance.create(TaskCreate(title="Take out the trash"), 1, 1)
+    assert row["kind"] == "task" and row["category"] == "unclassified"
+    monkeypatch.setenv("ATMA_ERRANDS", "1")
+    router.reset()
+    stats = daily.run()
+    assert stats["errands"] == 1
+    after = clean_db.query("SELECT kind, category, classification FROM tasks WHERE id=%s", (row["id"],))[0]
+    assert after["kind"] == "errand" and after["classification"]["method"] == "errand"
+    # Errands are settled: the next pass leaves them alone.
+    assert daily.run()["errands"] == 0
+
+
+def test_api_capture_and_listing_by_kind(clean_db, offline_router):
+    from fastapi.testclient import TestClient
+    import main as main_mod
+    from utils import auth as auth_mod
+
+    os.environ["ATMA_AGENT_TOKEN"] = "dharma-token"
+    auth_mod.load_agent_registry.cache_clear()
+    http, auth = TestClient(main_mod.app), {"Authorization": "Bearer dharma-token"}
+    made = {}
+    for title, kind in (("Wash the dishes", None), ("Go to the gym", "task"), ("Run 5k every other day", None)):
+        body = {"title": title, **({"kind": kind} if kind else {})}
+        r = http.post("/api/tasks", json=body, headers=auth)
+        assert r.status_code == 200, r.text
+        made[title] = r.json()
+    assert made["Wash the dishes"]["kind"] == "errand"
+    assert made["Go to the gym"]["kind"] == "task"
+    assert made["Run 5k every other day"]["kind"] == "routine"
+    r = http.patch(f"/api/tasks/{made['Go to the gym']['id']}", json={"kind": "errand"}, headers=auth)
+    assert r.status_code == 200 and r.json()["kind"] == "errand"
+    kinds = {t["title"]: t["kind"] for t in http.get("/api/tasks", headers=auth).json()}
+    assert kinds == {"Wash the dishes": "errand", "Go to the gym": "errand", "Run 5k every other day": "routine"}
+
+
+# ---------------------------------------------------------------------------
+# The benchmark and the live (ONNX) gate
+# ---------------------------------------------------------------------------
+
+def test_dharma_benchmark_is_well_formed():
+    data = json.loads(Path(DHARMA_BENCHMARK_PATH).read_text())
+    ids = [c["id"] for c in data["cases"]]
+    assert len(ids) == len(set(ids)) >= 60
+    kinds = {c["expected_kind"] for c in data["cases"]}
+    assert kinds == {"task", "routine", "errand", "needs_context"}
+    for case in data["cases"]:
+        assert case["split"] in ("dev_cal", "holdout")
+        if case["expected_kind"] == "routine":
+            assert case["expected_routine"]["kind"] in ("weekly", "interval")
+
+
+def test_eval_scores_a_fake_preview():
+    cases = [dict(id="a", title="x", expected_kind="errand"), dict(id="b", title="y", expected_kind="task")]
+    fake = {"x": dict(kind="errand", auto=False, suggestions=[]),
+            "y": dict(kind="errand", auto=False, suggestions=[])}
+    report = evaluate(cases, preview=lambda t, d: fake[t])
+    assert report["growth_as_errand"] == 1 and report["errand_precision"] == 0.5
+
+
+def _nlp_dir():
+    raw = os.environ.get("ATMA_TEST_NLP_DIR", "")
+    return raw if raw and (Path(raw) / "encoder.onnx").is_file() else None
+
+
+@pytest.mark.skipif(_nlp_dir() is None, reason="ATMA_TEST_NLP_DIR with the ONNX encoder is not set")
+def test_live_classifier_meets_the_dharma_gate(monkeypatch, tmp_path):
+    for key in ("ATMA_CLASSIFIER", "ATMA_CLASSIFIER_BACKEND", "ATMA_CLASSIFIER_CALIBRATION",
+                "ATMA_AUTOTAG_MIN_CONFIDENCE", "ATMA_SOUL_TREE_PATH", "ATMA_ERRANDS"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", _nlp_dir())
+    monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("ATMA_TIMEZONE", "UTC")
+    router.reset()
+    try:
+        report = evaluate(load_cases())
+    finally:
+        router.reset()
+    assert report["growth_as_errand"] == 0, [r for r in report["rows"] if r["expected"] != "errand" and r["kind"] == "errand"]
+    assert report["waiting_as_errand"] == 0
+    assert report["errand_precision"] >= 0.95
+    assert report["errand_recall"] >= 0.75
+    assert report["schedule_accuracy"] == 1.0

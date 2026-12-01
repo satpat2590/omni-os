@@ -41,7 +41,7 @@ def test_the_base_schema_carries_no_domain_or_supabase_leftovers(make_database):
     tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}
     assert "candidate_gates" not in tables
     assert _one(url, "select count(*) from pg_policies")[0][0] == 0
-    for allowed in ("mental", "physical", "social", "financial", "unclassified"):
+    for allowed in ("mental", "physical", "social", "financial", "unclassified", "errand"):
         _one(url, f"insert into tasks (title, category) values ('ok-{allowed}', '{allowed}')")
     for rejected in ("omni", "finance", "custom_domain"):
         with pytest.raises(psycopg2.errors.CheckViolation):
@@ -88,6 +88,30 @@ def test_an_existing_atma_database_needs_baseline_and_is_not_rebuilt(make_databa
     assert _one(url, "select title, owner_type from tasks order by id") == [("old", "owner"), ("a", "agent")]
     assert _one(url, "select column_default from information_schema.columns "
                      "where table_name='tasks' and column_name='owner_type'")[0][0].startswith("'owner'")
+
+
+def test_dharma_kinds_migration_derives_kind_and_keeps_old_rows(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version <= "007":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, "insert into tasks (title, category) values ('one-off', 'mental'); "
+              "insert into tasks (title, category, routine) values ('gym', 'physical', '{\"kind\":\"weekly\",\"count\":3}'); "
+              "insert into tasks (title, category, is_recurring, recurrence_pattern) values ('legacy', 'social', true, 'daily'); "
+              "select 1")
+    assert migrate(url, out=io.StringIO()) == ["008"]
+    _one(url, "insert into tasks (title, category) values ('dishes', 'errand'); "
+              "insert into tasks (title, category, routine) values ('bins', 'errand', '{\"kind\":\"weekly\",\"count\":1}'); "
+              "select 1")
+    assert _one(url, "select title, kind from tasks order by id") == [
+        ("one-off", "task"), ("gym", "routine"), ("legacy", "routine"), ("dishes", "errand"), ("bins", "errand")]
+    _one(url, "update tasks set category='mental' where title='dishes'")
+    assert _one(url, "select kind from tasks where title='dishes'") == [("task",)]  # derived, never stale
+    with pytest.raises(psycopg2.errors.CheckViolation):
+        _one(url, "insert into tasks (title, category) values ('bad', 'omni')")
+    # Re-running 008 by hand is harmless.
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["008"].read_text())
 
 
 def test_routines_and_agent_connections_migrations_are_idempotent(make_database):

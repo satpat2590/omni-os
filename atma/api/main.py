@@ -352,7 +352,9 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         quality = completion_data.quality if completion_data and completion_data.quality is not None else 3
         notes = completion_data.notes if completion_data else ""
         late = bool(not rule and due and now > due)
-        points = routines.POINTS if rule else calculate_points(task, quality, late)
+        errand = task.get("category") == governance.ERRAND
+        # An errand is tracked and completed like any task, but it never grows the Soul Tree.
+        points = 0 if errand else (routines.POINTS if rule else calculate_points(task, quality, late))
         cur.execute("""WITH RECURSIVE paths AS (
             SELECT t.id AS leaf,t.category,t.parent_tag_id,ARRAY[t.name::text] AS names
               FROM tags t JOIN task_tags l ON t.id=l.tag_id WHERE l.task_id=%s
@@ -361,7 +363,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             SELECT leaf,category,names FROM paths WHERE parent_tag_id IS NULL ORDER BY leaf""", (task_id,))
         paths = cur.fetchall()
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
-                        tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source="self_report")
+                        tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source="self_report",
+                        kind=governance.task_kind(task))
         next_due = None
         if rule:
             snapshot.update(routine=rule, period_start=state["start"], period_end=state["end"],
@@ -374,7 +377,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
         elif next_due:
             cur.execute("UPDATE tasks SET due_date=%s WHERE id=%s", (next_due,task_id))
-        return dict(message=f"Recorded {points} points", task_id=task_id, completed_at=now, points_earned=points,
+        message = "Errand done (errands earn no Soul Tree points)" if errand else f"Recorded {points} points"
+        return dict(message=message, task_id=task_id, completed_at=now, points_earned=points,
                     is_recurring=recurring, next_due=next_due)
 
 
@@ -694,6 +698,8 @@ async def update_task(
         
         if "routine" in provided:
             update_data["routine"] = task.routine
+        if "kind" in provided and task.kind:
+            update_data["kind"] = task.kind
         if "tag_id" in provided:
             update_data["tag_id"] = task.tag_id
         result = governance.edit(task_id, update_data)

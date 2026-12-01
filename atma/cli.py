@@ -548,6 +548,12 @@ def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
                 break
             print(f"  Enter 0-{len(_ROOT_CHOICES)} or a category name.")
 
+    # Kind stays out of the menu: Odin decides it, and --kind/--schedule or edit-task override it.
+    kind = args.kind
+    schedule = args.schedule
+    if kind == "routine" and not schedule:
+        schedule = _prompt('How often? (e.g. "3x a week", "every day"): ', default="") or None
+
     priority = args.priority
     if priority is None:
         print("\nPriority:")
@@ -563,6 +569,7 @@ def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
     print(f"  Title:       {title}")
     print(f"  Description: {description or '(none)'}")
     print(f"  Category:    {category or 'Auto-classify'}")
+    print(f"  Kind:        {kind or 'Auto'}{f' ({schedule})' if schedule else ''}")
     print(f"  Priority:    {priority} ({_PRIORITY_LABELS.get(priority, priority)})")
     if not _prompt_yes_no("Submit task?", default=True):
         print("Cancelled.")
@@ -572,6 +579,8 @@ def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
         "description": description,
         "category": category,
         "priority": priority,
+        "kind": kind,
+        "schedule": schedule,
     }
 
 
@@ -717,16 +726,29 @@ def _cmd_task_add(args: argparse.Namespace) -> int:
         description = collected["description"]
         category = collected["category"]
         priority = collected["priority"]
+        kind = collected["kind"]
+        schedule = collected["schedule"]
     else:
         title = args.title
         description = args.description
         category = args.category
         priority = 3 if args.priority is None else args.priority
+        kind = args.kind
+        schedule = args.schedule
 
     if not (1 <= priority <= 5):
         raise ValueError("Priority must be between 1 and 5.")
-    from utils import governance
+    from utils import cadence, governance
     from utils.data import TaskCreate
+
+    routine = None
+    if schedule:
+        inferred = cadence.infer(schedule)
+        if inferred is None:
+            raise ValueError(f'Could not read the schedule {schedule!r}. Try "3x a week", "every day" or "every 2 days".')
+        routine = inferred.routine
+        if kind in (None, "auto"):
+            kind = "routine"
 
     owner = _owner_id()
     task_in = TaskCreate(
@@ -734,13 +756,55 @@ def _cmd_task_add(args: argparse.Namespace) -> int:
         description=description,
         category=category,
         priority=priority,
+        kind=kind,
+        routine=routine,
     )
     row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner))
     if args.json:
         _emit_json(row)
     else:
-        print(f"Created task #{row['id']} [{row['category']}] (p{row['priority']}): {row['title']}")
+        print(_describe_created(row))
     return 0
+
+
+def _describe_routine(rule: Optional[dict[str, Any]]) -> str:
+    if not rule:
+        return ""
+    if rule.get("kind") == "weekly":
+        return f"{rule.get('count')}x a week"
+    count = int(rule.get("count") or 1)
+    return "every day" if count == 1 else f"every {count} days"
+
+
+def _tag_label(decision: Optional[dict[str, Any]]) -> str:
+    """The Soul Tree path a capture decision linked, or what it suggested."""
+    decision = decision or {}
+    for key, linked in (("paths", True), ("suggestion", False)):
+        items = decision.get(key) or []
+        if items and isinstance(items[0], dict) and items[0].get("path"):
+            first = items[0]
+            label = " → ".join([str(first.get("category", "")).title(), *first["path"]])
+            return label if linked else f"suggested: {label}"
+    if decision.get("path"):
+        return " → ".join([str(decision.get("assigned_category", "")).title(), *decision["path"]])
+    return ""
+
+
+def _describe_created(row: dict[str, Any]) -> str:
+    kind = row.get("kind") or "task"
+    decision = row.get("classification") or {}
+    # "Created <kind> #ID [category] (pN): title" stays the first part; scripts read it.
+    line = f"Created {kind} #{row['id']} [{row['category']}] (p{row['priority']}): {row['title']}"
+    if kind == "errand":
+        how = "you said so" if decision.get("kind_source") == "owner" else "Odin: no Soul Tree growth"
+        line += f"  ({how}; tracked, no points)"
+    else:
+        line += f"  → {_tag_label(decision) or 'needs context'}"
+    if row.get("routine"):
+        line += f"  · {_describe_routine(row['routine'])}"
+        if decision.get("schedule_inferred"):
+            line += f" (from \"{decision['schedule_inferred'].get('phrase')}\")"
+    return line
 
 
 def _cmd_task_list(args: argparse.Namespace) -> int:
@@ -753,6 +817,8 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
         query = query.eq("is_active", True)
     if args.category:
         query = query.eq("category", args.category)
+    if getattr(args, "kind", None):
+        query = query.eq("kind", args.kind)
     tasks = query.order("id").execute().data or []
     tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])
     for task in tasks:
@@ -767,8 +833,9 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
             status = "active" if task.get("is_active") else "archived"
             tag_str = ", ".join(t["name"] for t in task["tags"])
             suffix = f"  [{tag_str}]" if tag_str else ""
+            kind = task.get("kind") or "task"
             print(
-                f"#{task['id']:<4} {status:<8} p{task.get('priority', 3)} "
+                f"#{task['id']:<4} {status:<8} p{task.get('priority', 3)} {kind:<8} "
                 f"{(task.get('category') or 'unclassified'):<12} {task['title']}{suffix}"
             )
     return 0
@@ -811,6 +878,8 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         status = "active" if task.get("is_active") else "archived"
         print(f"Task #{task['id']}: {task['title']}")
         print(f"  Status:      {status}")
+        print(f"  Kind:        {task.get('kind') or 'task'}"
+              + (f" ({_describe_routine(task['routine'])})" if task.get("routine") else ""))
         print(f"  Category:    {task.get('category')}")
         print(f"  Priority:    {task.get('priority')}")
         if task.get("description"):
@@ -827,6 +896,8 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
     from utils.db import db
 
     task_id = args.id
+    if task_id is not None and (getattr(args, "kind", None) or getattr(args, "schedule", None)):
+        return _edit_task_kind(args)
     interactive = bool(getattr(args, "interactive", False)) or task_id is None
     if interactive:
         if args.json:
@@ -903,6 +974,37 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
         _emit_json(task)
     else:
         print(f"Updated task #{task['id']} [{task['category']}] (p{task['priority']}): {task['title']}")
+    return 0
+
+
+def _edit_task_kind(args: argparse.Namespace) -> int:
+    """`edit-task ID --kind ...`/`--schedule ...`: re-file through governance, which records feedback."""
+    from utils import cadence, governance
+
+    changes: dict[str, Any] = {}
+    for field in ("title", "description", "category", "priority"):
+        value = getattr(args, field, None)
+        if value is not None:
+            changes[field] = value
+    if args.schedule:
+        inferred = cadence.infer(args.schedule)
+        if inferred is None:
+            raise ValueError(f'Could not read the schedule {args.schedule!r}. Try "3x a week" or "every day".')
+        changes["routine"] = inferred.routine
+    if args.kind:
+        changes["kind"] = args.kind
+    if args.kind == "task" and not args.schedule:
+        changes["routine"] = None  # a one-off: drop any schedule
+    task = governance.edit(args.id, changes)
+    if not task:
+        raise LookupError(f"Task #{args.id} not found.")
+    task = _normalize_row(dict(task))
+    if args.json:
+        _emit_json(task)
+    else:
+        print(f"Updated task #{task['id']}: now {task.get('kind') or 'task'}"
+              + (f" [{_tag_label(task.get('classification'))}]" if task.get("kind") != "errand" and _tag_label(task.get("classification")) else "")
+              + f": {task['title']}")
     return 0
 
 
@@ -991,10 +1093,18 @@ def _cmd_task_archive(args: argparse.Namespace) -> int:
 # Argument parser
 # ---------------------------------------------------------------------------
 
+_KIND_CHOICES = ("auto", "task", "routine", "errand")
+
+
 def _add_task_add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("title", nargs="?", default=None, help="Task title (omit for interactive menu).")
     p.add_argument("--description", default=None, help="Optional task description.")
     p.add_argument("--category", default=None, help="Optional root category hint.")
+    p.add_argument("--kind", choices=_KIND_CHOICES, default=None,
+                   help="auto (default): Odin decides growth or errand, and schedule words make a routine. "
+                        "task/routine: growth. errand: tracked, never on the Soul Tree, no points.")
+    p.add_argument("--schedule", default=None,
+                   help='How often, for a routine: "3x a week", "every day", "every other day", "on mondays and thursdays".')
     p.add_argument("--priority", type=int, default=None, help="Task priority from 1 to 5 (default: 3).")
     p.add_argument("-i", "--interactive", action="store_true", help="Launch interactive task menu.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
@@ -1027,6 +1137,7 @@ def _cmd_task_feedback(args: argparse.Namespace) -> int:
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
+    p.add_argument("--kind", choices=("task", "routine", "errand"), default=None, help="Filter by Dharma kind.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_list)
 
@@ -1043,6 +1154,9 @@ def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--description", default=None, help="New task description.")
     p.add_argument("--category", default=None, help="Manual category override.")
     p.add_argument("--priority", type=int, default=None, help="New priority (1-5).")
+    p.add_argument("--kind", choices=("task", "routine", "errand"), default=None,
+                   help="Re-file as growth (task/routine) or as an errand. Odin learns from errand corrections.")
+    p.add_argument("--schedule", default=None, help='New routine schedule, e.g. "3x a week" (makes it a routine).')
     p.add_argument("-i", "--interactive", action="store_true", help="Edit interactively.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_edit)

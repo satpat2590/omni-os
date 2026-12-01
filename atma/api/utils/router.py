@@ -24,12 +24,27 @@ Configuration (environment, neutral defaults):
     ATMA_AUTOTAG_MIN_CONFIDENCE     link tags at or above this confidence (default 0.65)
     ATMA_CLASSIFIER_MULTI_ROOT      ``1`` (default) lets a task carry tags in two roots
     ATMA_SOUL_TREE_PATH             the Soul Tree YAML (see ``SoulTreeView.load_default``)
+    ATMA_ERRANDS                    ``1`` (default) files non-growth tasks as Dharma errands;
+                                    ``0`` restores the old behaviour (they wait as needs_context)
+
+Errands and compound titles (Dharma, sprint 6). When the Soul Tree classifier doesn't tag a task
+with confidence, :func:`route` asks two more questions before leaving it ``needs_context``:
+
+1. Is it several activities in one title ("get groceries and then cook dinner")? Each clause is
+   routed alone, and a confident clause tags the task (``method="compound"``). Growth wins: a
+   task that contains growth is a task, even if it contains an errand too.
+2. Is it an errand ("wash the dishes")? :class:`classifiers.errand.ErrandDetector` compares it
+   with errand prototypes and the Soul Tree's own examples. An errand gets ``kind="errand"``,
+   no paths and no suggestions, and is never linked to the tree.
+
+A confident route is overridden to an errand only by a much stronger errand margin, so growth
+tagging that already works is left as it is.
 """
 from __future__ import annotations
 
 import os
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +69,7 @@ _lock = threading.Lock()
 _cache: dict[tuple, tuple[Any, Any]] = {}
 _memory_cache: dict[tuple, Any] = {}
 _calibration_cache: dict[tuple, Any] = {}
+_errand_cache: dict[tuple, Any] = {}
 
 
 def _repo_root() -> Path:
@@ -178,6 +194,13 @@ class Route:
     abstain_reason: str | None = None
     hint_conflict: bool = False
     suggested_secondary: list[dict[str, Any]] = field(default_factory=list)
+    kind: str = "task"  # "errand": not growth, never linked to the Soul Tree
+    errand: dict[str, Any] | None = None  # the errand detector's evidence, when it ran
+    compound: dict[str, Any] | None = None  # per-clause outcome for a compound title
+
+    @property
+    def is_errand(self) -> bool:
+        return self.kind == "errand"
 
     @property
     def confident(self) -> bool:
@@ -200,6 +223,11 @@ class Route:
             out["paths" if self.confident else "suggestion"] = self.paths
         if self.suggested_secondary:
             out["secondary_suggestions"] = self.suggested_secondary
+        out["kind"] = self.kind
+        if self.errand:
+            out["errand"] = self.errand
+        if self.compound:
+            out["compound"] = self.compound
         return out
 
 
@@ -309,6 +337,89 @@ def reset() -> None:
         _cache.clear()
         _memory_cache.clear()
         _calibration_cache.clear()
+        _errand_cache.clear()
+
+
+def errands_enabled() -> bool:
+    return os.environ.get("ATMA_ERRANDS", "1").strip() != "0"
+
+
+def _encoder_of(classifier: Any) -> Any:
+    """The sentence encoder a loaded classifier already holds, so errands reuse it."""
+    seen = set()
+    stack = [classifier]
+    while stack:
+        obj = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        enc = getattr(obj, "_bi_encoder", None)
+        if enc is not None and hasattr(enc, "encode"):
+            return enc
+        stack.extend(getattr(obj, name, None) for name in ("system1", "inner", "classifier", "base"))
+    return None
+
+
+def _owner_errands() -> list[str]:
+    """Titles the owner marked as errands (latest feedback per task), best-effort."""
+    try:
+        from .db import db
+
+        rows = db.query(
+            """SELECT DISTINCT ON (cf.task_id) cf.corrected_category, t.title,
+                      COALESCE(t.description,'') AS description
+               FROM classification_feedback cf JOIN tasks t ON t.id=cf.task_id
+               WHERE t.category='errand'
+               ORDER BY cf.task_id, cf.created_at DESC, cf.id DESC LIMIT 2000""")
+    except Exception:
+        return []
+    from .classifiers.errand import task_text
+
+    return [task_text(r["title"], r["description"]) for r in rows or () if r.get("corrected_category") == "errand"]
+
+
+def errand_detector() -> Any:
+    """The errand detector for the configured classifier and Soul Tree, built once."""
+    classifier, tree = _load()
+    key = (id(classifier), id(tree))
+    with _lock:
+        if key in _errand_cache:
+            return _errand_cache[key]
+    from .classifiers.errand import ErrandDetector, growth_anchors
+
+    encoder = _encoder_of(classifier)
+    if encoder is None:
+        ndir = nlp_dir()
+        if _has_onnx_assets(ndir):
+            try:
+                from .classifiers.flat_discriminative import ONNXTextEncoder
+
+                encoder = ONNXTextEncoder(ndir)
+            except Exception as exc:
+                print(f"[WARN] errand encoder unavailable, using hashing: {exc}")
+    if encoder is None:
+        from .classifiers.memory import HashingTextEncoder
+
+        encoder = HashingTextEncoder()
+    detector = ErrandDetector(encoder, growth=growth_anchors(tree))
+    detector.add_prototypes(_owner_errands())
+    with _lock:
+        _errand_cache.clear()
+        _errand_cache[key] = detector
+    return detector
+
+
+def teach_errand(title: str, description: str | None = "") -> None:
+    """Add an owner-confirmed errand to the live detector (no retraining)."""
+    with _lock:
+        detectors = list(_errand_cache.values())
+    from .classifiers.errand import task_text
+
+    for detector in detectors:
+        try:
+            detector.add_prototypes([task_text(title, description or "")])
+        except Exception:
+            continue
 
 
 def _notify_memory_feedback(
@@ -328,7 +439,7 @@ def _notify_memory_feedback(
         for item in paths
         if isinstance(item, dict) and item.get("category") and item.get("path")
     ]
-    expect_abstain = (corrected_category == "unclassified" and not parsed_paths)
+    expect_abstain = (corrected_category in ("unclassified", "errand") and not parsed_paths)
     if not parsed_paths and not expect_abstain:
         return
     with _lock:
@@ -400,7 +511,95 @@ def _borderline_suggestions(
     return chosen
 
 
-def route(title: str, description: str | None = "", hint: str | None = None) -> Route | None:
+def route(title: str, description: str | None = "", hint: str | None = None, *,
+          errands: bool | None = None) -> Route | None:
+    """Classify a task: Soul Tree paths, or an errand; None when routing is off or fails.
+
+    ``errands=False`` asks only the Soul Tree question (the owner said this is growth).
+    """
+    tree_route = _route_tree(title, description, hint)
+    if tree_route is None or not (errands if errands is not None else errands_enabled()):
+        return tree_route
+    try:
+        return _dharma(tree_route, title, description or "", hint)
+    except Exception as exc:  # errand detection must never block capture
+        print(f"[WARN] errand detection failed: {exc}")
+        return tree_route
+
+
+def _errand_route(base: Route, evidence: dict[str, Any], compound: dict[str, Any] | None = None) -> Route:
+    return Route(classifier=base.classifier, method="errand", confidence=round(evidence["margin"], 4),
+                 kind="errand", errand=evidence, compound=compound)
+
+
+def _dharma(base: Route, title: str, description: str, hint: str | None) -> Route:
+    """Growth, compound growth, or errand, for a routed task (see the module docstring)."""
+    from .classifiers.errand import clauses, is_underspecified
+
+    if base.method == "needs_context" and base.abstain_reason in ("question", "negated_intent"):
+        return base
+    # A root hint is the owner saying "this is growth, in this root": never file it as an errand.
+    allow_errand = not hint
+    detector = errand_detector()
+    score = detector.score(title, description)
+    evidence = score.snapshot()
+    if base.confident:
+        if allow_errand and detector.is_errand(score, abstain_reason=None, confident=True):
+            return _errand_route(base, {**evidence, "overrode": base.paths[0].get("node_id")})
+        return base
+
+    parts = clauses(title)
+    compound = None
+    errand_parts: set[str] = set()
+    if parts:
+        routed = [(part, _route_tree(part, "", hint)) for part in parts]
+        growth = [(part, r) for part, r in routed if r is not None and r.confident]
+        errand_parts = {part for part, r in routed if not (r is not None and r.confident)
+                        and detector.is_errand(detector.score(part), abstain_reason=None, confident=False)}
+        sure = [r.paths[0] for _, r in growth]
+
+        def agrees(r: Route | None) -> bool:
+            # An unsure clause whose best guess lies on a confident clause's branch adds nothing new.
+            guess = r.paths[0] if r is not None and r.paths else None
+            return bool(guess) and any(
+                guess["category"] == p["category"]
+                and (list(guess["path"][: len(p["path"])]) == list(p["path"])
+                     or list(p["path"][: len(guess["path"])]) == list(guess["path"]))
+                for p in sure)
+
+        agreeing = {part for part, r in routed if not (r is not None and r.confident) and agrees(r)}
+        compound = {"clauses": [
+            {"text": part, "confident": bool(r and r.confident), "errand": part in errand_parts,
+             "path": (r.paths[0]["category"] + "/" + "/".join(r.paths[0]["path"])) if r and r.confident else None}
+            for part, r in routed]}
+        # Tag only when every clause is accounted for: growth the tree is sure of, an errand, or a
+        # guess on the same branch. A clause that points elsewhere may be the real intent, so the
+        # task waits for the owner.
+        if growth and len(growth) + len(errand_parts | agreeing) == len(parts):
+            # Title order: the first growth clause is the primary tag, a second one rides along
+            # (the same two-tag limit as multi-root routing).
+            part, first = growth[0]
+            paths = [first.paths[0]]
+            for _, other in growth[1:]:
+                if len(paths) < 2 and other.paths[0].get("node_id") not in {p.get("node_id") for p in paths}:
+                    paths.append(other.paths[0])
+            return Route(classifier=first.classifier, method="compound", confidence=first.confidence,
+                         paths=paths, hint_conflict=first.hint_conflict, kind="task",
+                         errand=evidence, compound={**compound, "chosen": [p for p, _ in growth][:2]})
+
+    if not allow_errand or is_underspecified(title, description):
+        return replace(base, compound=compound) if compound else base
+    if parts:
+        # Several activities: an errand only if every one of them is. One growth-looking clause
+        # ("..., then call grandma") is enough to keep the task out of the errand list.
+        if len(errand_parts) == len(parts):
+            return _errand_route(base, {**evidence, "by_clauses": True}, compound)
+    elif detector.is_errand(score, abstain_reason=base.abstain_reason, confident=False):
+        return _errand_route(base, evidence, compound)
+    return replace(base, errand=evidence, compound=compound)
+
+
+def _route_tree(title: str, description: str | None = "", hint: str | None = None) -> Route | None:
     """Classify a task against the Soul Tree; None when routing is off or the classifier fails."""
     if not enabled() or not (title or "").strip():
         return None

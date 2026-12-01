@@ -24,8 +24,8 @@ Omni has three schemas, each with its own numbered migrations and runner:
 3. **Plain SQL that psycopg2 can run.** No `psql` meta-commands (`\restrict`, `\connect`, `\i`).
    `pg_dump` adds some; strip them.
 4. **Base values only.** A constraint or default in base must not name a person or one machine's
-   domains. `tasks.category` allows the four roots (`physical`, `mental`, `financial`, `social`)
-   and `unclassified`. An instance that needs more adds its own migration on its instance branch,
+   domains. `tasks.category` allows the four roots (`physical`, `mental`, `financial`, `social`),
+   `unclassified` and `errand` (Dharma's non-growth tasks, migration 008). An instance that needs more adds its own migration on its instance branch,
    numbered high (for example `900_instance_categories.sql`), so base numbering never collides
    with it.
 5. **Qualify names** (`public.tasks`, `core.runs`, `board.cards`). Migrations can run with an
