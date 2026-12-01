@@ -27,6 +27,73 @@ The adapter uses a dedicated Telegram bot and one numeric Telegram user ID. Run 
 
 Open the bot's private chat. Send `/tasks` to see progress, then `/done TASK_ID`. Tap **Confirm check-in** within ten minutes. The adapter ignores other users and group chats. Repeated delivery of the same confirmation reuses its receipt. Telegram handles the messages and can see their contents. The adapter needs the Mac awake, Omni running, and outbound internet access. A dedicated bot token must be available for long polling without an active webhook or a competing poller. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
 
+## Other computers on your network
+
+The HTTP bridge can serve your local network directly, so you can add tasks from another computer without logging in to the Mac. Anything beyond loopback must use TLS: the bridge refuses to start on a LAN address without a certificate and the exact URLs clients use.
+
+1. Issue a certificate for every name clients will use: the Mac's address (`192.0.2.20` below) and its `.local` name. This creates a private CA that can vouch only for private addresses, `.local` names and the names you list.
+
+   ```sh
+   ./.omni-local/api/bin/python scripts/atma_agent.py tls 192.0.2.20 my-mac.local --dir "$HOME/.config/omni/atma-tls"
+   ```
+
+   Give the Mac a fixed address (a DHCP reservation) or use its `.local` name, and rerun the command if the address changes. The CA is kept, so clients keep trusting it.
+
+2. Start the bridge:
+
+   ```sh
+   ATMA_TRANSPORT=streamable-http ATMA_BIND_HOST=0.0.0.0 ATMA_PORT=8766 \
+   ATMA_TLS_CERT="$HOME/.config/omni/atma-tls/server.pem" ATMA_TLS_KEY="$HOME/.config/omni/atma-tls/server.key" \
+   ATMA_PUBLIC_URL="https://192.0.2.20:8766/mcp,https://my-mac.local:8766/mcp" \
+   atma/mcp/run_atma_mcp.sh
+   ```
+
+   The bridge uses this checkout's database. To serve the database your `atma` CLI uses instead, run it under `omni-svc` so `ATMA_DATABASE_URL` comes from the same env file. Run `grant` the same way, so credentials land in that database.
+
+3. Grant each client its own connection (`--allow manage check_in` to create tasks and log check-ins), and copy its credential file to that client over a private channel.
+
+4. On each client computer, trust `ca.pem` (never `ca.key`):
+   - Windows: `certutil -user -addstore Root ca.pem` (or double-click it and install into *Trusted Root Certification Authorities*). curl, PowerShell and browsers then trust the bridge.
+   - Node-based clients such as Claude Code and `mcp-remote` also need `NODE_EXTRA_CA_CERTS` set to the `ca.pem` path.
+   - Python clients: pass the file as `verify=` (httpx, requests) or set `SSL_CERT_FILE`.
+
+### Connecting a client
+
+Claude Code:
+
+```sh
+claude mcp add --transport http atma https://my-mac.local:8766/mcp --header "Authorization: Bearer CREDENTIAL"
+```
+
+Claude Desktop runs local servers, so bridge to the URL with `mcp-remote` in `claude_desktop_config.json`:
+
+```json
+{"mcpServers": {"atma": {"command": "npx", "args": ["-y", "mcp-remote", "https://my-mac.local:8766/mcp",
+  "--header", "Authorization:${ATMA_AUTH}"],
+  "env": {"ATMA_AUTH": "Bearer CREDENTIAL", "NODE_EXTRA_CA_CERTS": "C:\\path\\to\\ca.pem"}}}}
+```
+
+Any other harness that speaks Streamable HTTP MCP takes the URL and the `Authorization: Bearer` header.
+
+### REST
+
+The same listener answers plain HTTP for scripts and harnesses without MCP, with the same credentials and permissions:
+
+| Request | Permission | Does |
+|---|---|---|
+| `GET /api/whoami` | read | The connection's name and permissions |
+| `GET /api/tasks` | read | Active tasks, with `kind` |
+| `GET /api/preview?title=…` | read | How a title would be filed, without saving it |
+| `POST /api/tasks` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
+| `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?}` |
+
+`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header when a client may retry a write, and the retry returns the original result.
+
+```powershell
+$h = @{ Authorization = "Bearer CREDENTIAL" }
+Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -ContentType application/json -Body '{"title":"Practice scales 3x a week"}'
+```
+
 ## Hosted clients
 
 For an agent running elsewhere, the Mac owner can start the authenticated Streamable HTTP bridge with `ATMA_TRANSPORT=streamable-http atma/mcp/run_atma_mcp.sh`. It listens on `127.0.0.1:8765/mcp`. An operator providing remote access must configure a TLS reverse proxy to that listener, set `ATMA_PUBLIC_URL` to the exact external HTTPS URL ending in `/mcp` before launch, and put this client's credential in its secret header configuration as `Authorization: Bearer <credential>`. Route only the MCP endpoint. Keep the legacy REST service, database, and grant commands private. The installer does not publish an endpoint.
