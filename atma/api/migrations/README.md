@@ -10,6 +10,7 @@
 | `007_classification_feedback.sql` | Records each manual tag or category choice next to the classifier's prediction, the gold labels for evaluation and distillation. |
 | `008_dharma_kinds.sql` | Adds the `errand` category and the derived `tasks.kind` (`task`, `routine` or `errand`). |
 | `009_completion_attribution.sql` | Records each completion's `credit_state` (`unverified`, `self_verified`, `verified`), its `source` channel, and the `connection_id` that made it. |
+| `010_evidence.sql` | Adds `evidence` (hashed, append-only pointers to completion proof: media in object storage, telemetry in `meta`) and the `completion_evidence` links. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
