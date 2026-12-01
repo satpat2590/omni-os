@@ -1,6 +1,7 @@
 from pydantic import BaseModel, field_validator
 from typing import Dict, List, Literal, Optional
 from datetime import datetime
+from uuid import UUID
 import zoneinfo
 from .routines import Routine
 
@@ -100,6 +101,9 @@ class CompletionResponse(BaseModel):
     quality: Optional[int] = None
     time_spent_minutes: Optional[int]
     points: int
+    credit_state: str = "unverified"
+    source: str = "self_report"
+    connection_id: Optional[UUID] = None
 
 class CompletionUpdate(BaseModel):
     notes: str

@@ -227,6 +227,9 @@ def transform_completion_rows(rows: List[Dict]) -> List[Dict]:
                 "quality": item.get("completion_quality"),
                 "time_spent_minutes": item.get("time_spent_minutes"),
                 "points": item.get("points", 0) or 0,
+                "credit_state": item.get("credit_state") or "unverified",
+                "source": item.get("source") or SELF_REPORT,
+                "connection_id": item.get("connection_id"),
             }
         )
     return completions
@@ -316,7 +319,13 @@ def calculate_next_due_date(
     return next_after(anchor, timedelta(weeks=1))
 
 
-def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None) -> Dict:
+SELF_REPORT = "self_report"  # the owner's own check-in, and every completion before migration 009
+
+
+def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None,
+                         source: str = SELF_REPORT, connection_id=None) -> Dict:
+    """Record a check-in. source is the channel (self_report, mcp, rest) and connection_id the
+    atma_connections row that made it; credit_state starts unverified until Dokim assesses it."""
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
@@ -363,7 +372,7 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             SELECT leaf,category,names FROM paths WHERE parent_tag_id IS NULL ORDER BY leaf""", (task_id,))
         paths = cur.fetchall()
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
-                        tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source="self_report",
+                        tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source=source,
                         kind=governance.task_kind(task))
         next_due = None
         if rule:
@@ -371,8 +380,10 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                             target=state["target"], local_day=now.astimezone(start.tzinfo).date().isoformat())
         elif recurring:
             next_due = calculate_next_due_date(due or now, task["recurrence_pattern"], completed_at=now)
-        cur.execute("""INSERT INTO task_completions(task_id,completed_at,completion_quality,notes,was_late,points,check_in)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s)""", (task_id,now,quality,notes,late,points,Json(snapshot)))
+        cur.execute("""INSERT INTO task_completions(task_id,completed_at,completion_quality,notes,was_late,points,check_in,
+                                                     source,connection_id)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (task_id,now,quality,notes,late,points,Json(snapshot),source,connection_id))
         if not recurring:
             cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
         elif next_due:

@@ -100,7 +100,7 @@ def test_dharma_kinds_migration_derives_kind_and_keeps_old_rows(make_database, t
               "insert into tasks (title, category, routine) values ('gym', 'physical', '{\"kind\":\"weekly\",\"count\":3}'); "
               "insert into tasks (title, category, is_recurring, recurrence_pattern) values ('legacy', 'social', true, 'daily'); "
               "select 1")
-    assert migrate(url, out=io.StringIO()) == ["008"]
+    assert migrate(url, out=io.StringIO()) == [v for v, _ in migrations() if v >= "008"]
     _one(url, "insert into tasks (title, category) values ('dishes', 'errand'); "
               "insert into tasks (title, category, routine) values ('bins', 'errand', '{\"kind\":\"weekly\",\"count\":1}'); "
               "select 1")

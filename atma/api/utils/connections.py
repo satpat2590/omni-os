@@ -54,6 +54,7 @@ def read_identity(token):
 
 
 def command(token, permission, request_id, operation, arguments, apply):
+    """Run ``apply(cursor, identity)`` once per (connection, request ID) and keep its receipt."""
     if not request_id.strip() or len(request_id) > 180:
         raise ValueError("Supply a stable request ID of 1–180 characters")
     fingerprint = digest(json.dumps([operation,arguments], sort_keys=True, separators=(",",":")))
@@ -66,7 +67,7 @@ def command(token, permission, request_id, operation, arguments, apply):
             if previous["fingerprint"] != fingerprint:
                 raise ValueError("Request ID already used for a different command")
             return previous["result"]
-        result = jsonable_encoder(apply(cur))
+        result = jsonable_encoder(apply(cur, identity))
         cur.execute("INSERT INTO atma_request_receipts VALUES (%s,%s,%s,%s)",
                     (*key, fingerprint, Json(result)))
         return result
