@@ -1,8 +1,10 @@
-# Omni OS product requirements · Sprint 1
+# Omni OS and Atma: product requirements
+
+This page specifies what the base does today. What Omni OS is, and how Atma and the domain subsystems fit together, is in [OMNI-OS.md](OMNI-OS.md).
 
 Omni OS runs personal growth automations on hardware the user controls. Atma supplies the first domain and the first evidence that an automation matters to its owner. A successful first session starts with an activity the person wants to try and ends with a tree they can recognize and correct.
 
-| User | Job | Sprint acceptance |
+| User | Job | Acceptance |
 |---|---|---|
 | New local owner | Start from a clone and keep personal data local | One installer checks prerequisites, creates a private database cluster, migrates both databases and installs Atma.app and Omni.app. Restart preserves tasks. |
 | Person trying an activity | Capture a task without inventing a taxonomy or assigning points | A title alone yields an owned task, a category and an attached tag. The stored decision identifies its source. Completion calculates points. |

@@ -1,6 +1,13 @@
 # Omni OS
 
-Omni runs a personal growth platform on your Mac. Atma is its built-in product. A fresh installation has one domain, Atma, and an empty automation registry. Your tasks, tags, completions and settings belong to your local installation.
+Omni OS is a self-hostable platform for personal growth. It combines two things:
+
+- **Atma**, which lets you "color your soul". Enter what you do, and Atma maps each task onto a Soul Tree of subjects and skills, so completed tasks earn points that roll up the tree.
+- The subsystems that run **domains**: workspaces that automate parts of your life to help that tree grow.
+
+[docs/OMNI-OS.md](docs/OMNI-OS.md) explains how the pieces fit and what is still to build.
+
+Today Omni OS installs on a Mac. A fresh installation has one domain, Atma, and an empty automation registry. Your tasks, tags, completions and settings belong to your local installation.
 
 ## Install on macOS
 
@@ -60,5 +67,5 @@ scripts/atma-classify classify --title "Draft a short essay on measurement error
 - Hooks and review gate: `scripts/install_hooks.py`, `scripts/review_gate.py`, `omni-sdlc/`.
 - An instance owner can add registries, harnesses, and other domains. Those stay off base `main`.
 - Roles and the card loop: [`AGENTS.md`](AGENTS.md). Checkout and test sketch: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
-- Product and data model: [`docs/PRODUCT.md`](docs/PRODUCT.md), [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md).
+- What Omni OS is, product and data model: [`docs/OMNI-OS.md`](docs/OMNI-OS.md), [`docs/PRODUCT.md`](docs/PRODUCT.md), [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md).
 - After install, `./install.sh test`. Rebuild the app after Swift changes. Locally compiled macOS alpha. A distribution license is not selected yet.

@@ -1,6 +1,6 @@
 # Atma
 
-Atma is the personal growth domain included in Omni OS. It is organized around three decoupled pillars:
+Atma is the growth core of Omni OS. You live as usual and enter what you do. Atma maps each task onto your Soul Tree, and completed tasks earn points that roll up the tree, coloring your soul. It runs on its own and as the built-in domain of Omni OS (see [what Omni OS is](../docs/OMNI-OS.md)). It is organized around three decoupled pillars:
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
 - **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`).

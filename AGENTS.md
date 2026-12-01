@@ -3,13 +3,15 @@
 This file is the contract for every agent that changes this repository: Claude Code, Codex,
 OpenCode, Pi, or anything else. `CLAUDE.md` imports it. Read it before changing anything.
 
-Omni OS is a personal growth platform that runs on the owner's Mac. **Atma** (`atma/`) is its one
-built-in domain, organized around three pillars: **Dharma** (personal task manager, routines,
+Omni OS is Omni's self-hostable platform for personal growth: it runs a person's Atma and the
+domains that automate parts of their life. Today it installs on the owner's Mac. **Atma** (`atma/`)
+is its growth core and the one built-in domain, organized around three pillars: **Dharma** (personal task manager, routines,
 schedules, and completions), **Soul Tree** (swappable hierarchical taxonomy of subjects & skills,
 curation tooling, and classification pipeline), and **Dokim** (governance rules, verification,
 testing, and validated point awarding). **Core** (`core/`) is the platform: the job registry, the
 runner, the run ledger, and the development board. The full map is in
-`.agents/skills/omni-architecture/SKILL.md`.
+`.agents/skills/omni-architecture/SKILL.md`; what Omni OS is, and how Atma and domains fit
+together, is in `docs/OMNI-OS.md`.
 
 ## Where you are decides what you may do
 

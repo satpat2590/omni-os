@@ -5,7 +5,9 @@ description: Map of Omni OS components, their boundaries, data flows and where a
 
 # How Omni OS fits together
 
-Read `docs/PRODUCT.md` for intent and `docs/DATA-MODEL.md` for records. This skill is the map.
+Read `docs/OMNI-OS.md` for what Omni OS is (Atma plus the subsystems that run domains),
+`docs/PRODUCT.md` for what the base does today, and `docs/DATA-MODEL.md` for records. This skill
+is the map.
 
 ## Atma's three-pillar architecture
 
