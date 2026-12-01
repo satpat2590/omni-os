@@ -1,16 +1,24 @@
-"""MCP for one installed Omni owner. stdio and HTTP use the same domain commands."""
+"""MCP for one installed Omni owner. stdio and HTTP use the same domain commands.
+
+Over HTTP the same listener also answers a small REST surface under ``/api`` for scripts and
+harnesses that don't speak MCP. Both use the per-connection credentials from ``atma_agent.py grant``.
+"""
 import asyncio
 import os
 import sys
+import uuid
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
+from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.requests import Request
 from starlette.responses import JSONResponse
+from starlette.routing import Route
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
@@ -22,6 +30,10 @@ from utils.routines import Routine
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
 Title = Annotated[str, Field(min_length=1, max_length=255)]
+# auto: Odin decides growth or errand, and schedule words ("3x a week") make a routine.
+# task / routine: growth, linked to the Soul Tree. errand: no Soul Tree tag and no points.
+Kind = Literal["auto", "task", "routine", "errand"]
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
 class TaskFields(BaseModel):
@@ -31,6 +43,18 @@ class TaskFields(BaseModel):
     description: str | None = None
     routine: Routine | None = None
     tag_id: int | None = None
+    kind: Literal["task", "routine", "errand"] | None = None
+
+
+class NewTask(BaseModel):
+    """The body of ``POST /api/tasks``."""
+    model_config = ConfigDict(extra="forbid")
+    title: Title
+    description: str | None = None
+    kind: Kind | None = None
+    routine: Routine | None = None
+    tag_id: int | None = None
+    request_id: RequestId | None = None
 
 
 def token():
@@ -41,6 +65,23 @@ def token():
     if not credential:
         raise PermissionError("Set ATMA_CONNECTION_FILE to this client's private credential file")
     return Path(credential).read_text().strip()
+
+
+def create_task(credential, request_id, draft: TaskCreate):
+    owner = connections.owner_id()
+    return connections.command(credential, "manage", request_id, "create", draft.model_dump(mode="json"),
+                               lambda cur: governance.create(draft, owner, owner, cursor=cur))
+
+
+def complete_task(credential, request_id, task_id, notes=""):
+    return connections.command(credential, "check_in", request_id, "complete", {"task_id":task_id,"notes":notes},
+                               lambda cur: complete_task_record(task_id, CompletionData(notes=notes),
+                                                                cursor=cur, owner=connections.owner_id()))
+
+
+def preview_task(title, description=None):
+    """What capture would decide, without writing: kind, schedule, and the Soul Tree suggestions."""
+    return governance.preview(title, description, None)
 
 
 class Authenticate:
@@ -67,16 +108,24 @@ class Authenticate:
             http_token.reset(ctx)
 
 
-def build_server(public_url=None):
-    hosts = ["localhost:*","127.0.0.1:*","[::1]:*"]
-    origins = ["http://localhost:*","http://127.0.0.1:*","http://[::1]:*"]
-    if public_url:
-        url = urlsplit(public_url)
+def public_urls(raw):
+    """The external HTTPS URLs (comma-separated) clients use, each ending in /mcp."""
+    urls = [u.strip() for u in (raw or "").split(",") if u.strip()]
+    for value in urls:
+        url = urlsplit(value)
         if (url.scheme != "https" or not url.hostname or url.path != "/mcp" or url.username is not None
                 or url.query or url.fragment):
             raise ValueError("Use the exact external HTTPS URL ending in /mcp")
-        hosts.append(url.netloc)
-        origins.append("https://" + url.netloc)
+    return urls
+
+
+def build_server(public_url=None):
+    hosts = ["localhost:*","127.0.0.1:*","[::1]:*"]
+    origins = ["http://localhost:*","http://127.0.0.1:*","http://[::1]:*"]
+    for value in public_urls(public_url):
+        netloc = urlsplit(value).netloc
+        hosts.append(netloc)
+        origins.append("https://" + netloc)
     server = FastMCP("Atma", instructions="Use stable request IDs for writes. Confirm the intended activity before logging it.",
                      stateless_http=True, json_response=True, transport_security=TransportSecuritySettings(
                          enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins))
@@ -88,7 +137,7 @@ def build_server(public_url=None):
 
     @server.tool()
     def atma_list_active_tasks() -> list[dict[str, Any]]:
-        """List the owner's active tasks, including routine quotas and check-in availability."""
+        """List the owner's active tasks, including kind, routine quotas and check-in availability."""
         connections.read_identity(token())
         return fetch_tasks(active_only=True, owner_id=connections.owner_id())
 
@@ -116,12 +165,20 @@ def build_server(public_url=None):
         return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
 
     @server.tool()
+    def atma_preview_task(title: Title, description: str | None = None) -> dict[str, Any]:
+        """Show how a title would be filed (kind, schedule, Soul Tree suggestions) without saving it."""
+        connections.read_identity(token())
+        return preview_task(title, description)
+
+    @server.tool()
     def atma_create_task(request_id: RequestId, title: Title, description: str | None = None,
-                         routine: Routine | None = None, tag_id: int | None = None) -> dict[str, Any]:
-        """Create an owner task with automatic tagging or a selected tag."""
-        draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id)
-        return connections.command(token(), "manage", request_id, "create", draft.model_dump(mode="json"),
-                                   lambda cur: governance.create(draft, connections.owner_id(), connections.owner_id(), cursor=cur))
+                         routine: Routine | None = None, tag_id: int | None = None,
+                         kind: Kind | None = None) -> dict[str, Any]:
+        """Create an owner task. Leave kind unset (auto) to let Atma decide task, routine or errand:
+        schedule words like "3x a week" make a routine, and chores or logistics become errands,
+        which get no Soul Tree tag or points. Pass kind to decide yourself, or tag_id to pick a tag."""
+        draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id, kind=kind)
+        return create_task(token(), request_id, draft)
 
     def edit(request_id, task_id, changes, operation):
         def apply(cur):
@@ -136,7 +193,8 @@ def build_server(public_url=None):
 
     @server.tool()
     def atma_update_task(request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
-        """Update selected fields. An explicit null tag_id restores automatic classification."""
+        """Update selected fields. An explicit null tag_id restores automatic classification.
+        kind refiles the task: errand drops its tags; task or routine reclassifies it as growth."""
         values = {key:getattr(changes,key) for key in changes.model_fields_set}
         if not values or ("title" in values and not (values["title"] or "").strip()):
             raise ValueError("Supply changed fields and a nonempty title")
@@ -150,9 +208,7 @@ def build_server(public_url=None):
     @server.tool()
     def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "") -> dict[str, Any]:
         """Log a confirmed check-in. A retry with the same ID returns the original receipt."""
-        return connections.command(token(), "check_in", request_id, "complete", {"task_id":task_id,"notes":notes},
-                                   lambda cur: complete_task_record(task_id, CompletionData(notes=notes),
-                                                                    cursor=cur, owner=connections.owner_id()))
+        return complete_task(token(), request_id, task_id, notes)
 
     @server.tool()
     async def atma_wait_for_progress(after: Annotated[int,Field(ge=0)] | None = None,
@@ -170,6 +226,123 @@ def build_server(public_url=None):
     return server
 
 
+# REST: the same commands for curl and harnesses without MCP. Authenticate has already checked the
+# credential can read; each write checks its own permission, so a read-only grant gets 403.
+
+def _credential(request: Request) -> str:
+    return request.headers.get("authorization", "").partition(" ")[2]
+
+
+async def _respond(call, *args, status=200):
+    try:
+        result = await asyncio.to_thread(call, *args)
+    except PermissionError as exc:
+        return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
+    except ValidationError as exc:
+        return JSONResponse({"error": "Invalid request", "detail": jsonable_encoder(exc.errors())}, status_code=422)
+    except (ValueError, LookupError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return JSONResponse(jsonable_encoder(result), status_code=status)
+
+
+async def _body(request: Request) -> dict:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise ValueError("Send a JSON object")
+    if not isinstance(body, dict):
+        raise ValueError("Send a JSON object")
+    return body
+
+
+async def rest_whoami(request: Request):
+    return await _respond(lambda: dict(connections.read_identity(_credential(request))))
+
+
+async def rest_list_tasks(request: Request):
+    credential = _credential(request)
+
+    def run():
+        connections.read_identity(credential)
+        return fetch_tasks(active_only=True, owner_id=connections.owner_id())
+    return await _respond(run)
+
+
+async def rest_create_task(request: Request):
+    credential = _credential(request)
+    try:
+        new = NewTask.model_validate(await _body(request))
+    except ValidationError as exc:
+        return JSONResponse({"error": "Invalid task", "detail": jsonable_encoder(exc.errors())}, status_code=422)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    # A client that may retry sends Idempotency-Key (or request_id); otherwise each call is new.
+    request_id = request.headers.get("idempotency-key") or new.request_id or f"rest:{uuid.uuid4()}"
+    draft = TaskCreate(**new.model_dump(exclude={"request_id"}))
+    return await _respond(create_task, credential, request_id, draft, status=201)
+
+
+async def rest_complete_task(request: Request):
+    credential = _credential(request)
+    try:
+        task_id = int(request.path_params["task_id"])
+        body = await _body(request) if await request.body() else {}
+        notes = str(body.get("notes") or "")
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
+    return await _respond(complete_task, credential, str(request_id), task_id, notes)
+
+
+async def rest_preview(request: Request):
+    credential = _credential(request)
+    title = request.query_params.get("title", "")
+    description = request.query_params.get("description")
+
+    def run():
+        connections.read_identity(credential)
+        if not title.strip():
+            raise ValueError("Pass ?title=")
+        return preview_task(title, description)
+    return await _respond(run)
+
+
+def rest_routes():
+    return [
+        Route("/api/whoami", rest_whoami, methods=["GET"]),
+        Route("/api/tasks", rest_list_tasks, methods=["GET"]),
+        Route("/api/tasks", rest_create_task, methods=["POST"]),
+        Route("/api/tasks/{task_id:int}/complete", rest_complete_task, methods=["POST"]),
+        Route("/api/preview", rest_preview, methods=["GET"]),
+    ]
+
+
+def http_app(server):
+    """The authenticated HTTP app: MCP at /mcp and the REST surface under /api."""
+    app = server.streamable_http_app()
+    app.router.routes.extend(rest_routes())
+    app.add_middleware(Authenticate)
+    return app
+
+
+def listen_settings(env=None):
+    """Where the HTTP bridge listens. Anything beyond loopback must use TLS and name its URLs."""
+    env = os.environ if env is None else env
+    host = (env.get("ATMA_BIND_HOST") or "127.0.0.1").strip()
+    cert, key = env.get("ATMA_TLS_CERT") or None, env.get("ATMA_TLS_KEY") or None
+    if bool(cert) != bool(key):
+        raise ValueError("Set both ATMA_TLS_CERT and ATMA_TLS_KEY, or neither")
+    if host not in LOOPBACK:
+        if not cert:
+            raise ValueError("Serving beyond this machine needs TLS: set ATMA_TLS_CERT and ATMA_TLS_KEY")
+        if not public_urls(env.get("ATMA_PUBLIC_URL")):
+            raise ValueError("Set ATMA_PUBLIC_URL to the https://HOST:PORT/mcp URL(s) clients use")
+    for path in filter(None, (cert, key)):
+        if not Path(path).is_file():
+            raise ValueError(f"TLS file not found: {path}")
+    return dict(host=host, port=int(env.get("ATMA_PORT", "8765")), ssl_certfile=cert, ssl_keyfile=key)
+
+
 def serve(transport):
     server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
     if transport == "stdio":
@@ -177,8 +350,6 @@ def serve(transport):
         server.run(transport="stdio")
     elif transport == "streamable-http":
         import uvicorn
-        app = server.streamable_http_app()
-        app.add_middleware(Authenticate)
-        uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("ATMA_PORT","8765")))
+        uvicorn.run(http_app(server), **listen_settings())
     else:
         raise ValueError("Choose stdio or streamable-http")

@@ -128,3 +128,185 @@ def test_owner_id_reads_env_with_default(monkeypatch):
     assert connections.owner_id() == 1
     monkeypatch.setenv("ATMA_OWNER_ID", "42")
     assert connections.owner_id() == 42
+
+
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+
+
+def _rest_client(monkeypatch):
+    import httpx
+    monkeypatch.syspath_prepend(str(MCP))
+    from local_server import build_server, http_app
+    server = build_server()
+    app = http_app(server)
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765")
+    return server, http
+
+
+@pytest.mark.asyncio
+async def test_rest_surface_uses_connection_permissions(clean_db, monkeypatch):
+    server, client = _rest_client(monkeypatch)
+    _, read = connections.issue("observer", ["read"])
+    _, writer = connections.issue("desk", ["manage", "check_in"])
+    auth = lambda t: {"Authorization": f"Bearer {t}"}
+    async with server.session_manager.run(), client as http:
+        assert (await http.get("/api/tasks")).status_code == 401
+        assert (await http.get("/api/tasks", headers=auth("invalid"))).status_code == 401
+        assert (await http.get("/api/whoami", headers=auth(read))).json()["name"] == "observer"
+        assert (await http.post("/api/tasks", json={"title": "Practice Hiragana"}, headers=auth(read))).status_code == 403
+
+        made = await http.post("/api/tasks", json={"title": "Practice Hiragana", "kind": "task"},
+                               headers={**auth(writer), "Idempotency-Key": "k1"})
+        assert made.status_code == 201, made.text
+        task = made.json()
+        assert task["kind"] == "task"
+        again = await http.post("/api/tasks", json={"title": "Practice Hiragana", "kind": "task"},
+                                headers={**auth(writer), "Idempotency-Key": "k1"})
+        assert again.json()["id"] == task["id"]
+        reused = await http.post("/api/tasks", json={"title": "Something else"},
+                                 headers={**auth(writer), "Idempotency-Key": "k1"})
+        assert reused.status_code == 400
+
+        errand = await http.post("/api/tasks", json={"title": "Return the library books", "kind": "errand"},
+                                 headers=auth(writer))
+        assert errand.json()["kind"] == "errand" and errand.json()["category"] == "errand"
+        assert (await http.post("/api/tasks", json={"title": "x", "kind": "errand", "tag_id": 1},
+                                headers=auth(writer))).status_code == 400
+        assert (await http.post("/api/tasks", json={"title": ""}, headers=auth(writer))).status_code == 422
+        assert (await http.post("/api/tasks", json={"title": "a", "owner": 2}, headers=auth(writer))).status_code == 422
+        assert (await http.post("/api/tasks", content=b"not json", headers=auth(writer))).status_code == 400
+
+        listed = (await http.get("/api/tasks", headers=auth(read))).json()
+        assert {t["id"] for t in listed} == {task["id"], errand.json()["id"]}
+
+        preview = (await http.get("/api/preview", params={"title": "Meditate daily"}, headers=auth(read))).json()
+        assert preview["schedule"]["kind"] == "interval" and preview["kind"] in ("task", "routine")
+        assert (await http.get("/api/preview", headers=auth(read))).status_code == 400
+
+        assert (await http.post(f"/api/tasks/{task['id']}/complete", headers=auth(read))).status_code == 403
+        done = await http.post(f"/api/tasks/{task['id']}/complete", json={"notes": "20 min"}, headers=auth(writer))
+        assert done.status_code == 200, done.text
+        assert done.json()["points_earned"] > 0
+        assert clean_db.query("select count(*) as n from task_completions")[0]["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_mcp_kind_and_preview(clean_db, monkeypatch):
+    server, client = _rest_client(monkeypatch)
+    _, writer = connections.issue("desk", ["manage"])
+    async with server.session_manager.run(), client as http:
+        async def tool(name, args):
+            r = await http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                "params": {"name": name, "arguments": args}}, headers={
+                "Accept": "application/json, text/event-stream", "Authorization": f"Bearer {writer}"})
+            result = r.json()["result"]
+            assert not result["isError"], result
+            return result["structuredContent"]
+        task = await tool("atma_create_task", {"request_id": "e1", "title": "Pick up the dry cleaning", "kind": "errand"})
+        assert task["kind"] == "errand"
+        changed = await tool("atma_update_task", {"request_id": "e2", "task_id": task["id"],
+                                                  "changes": {"kind": "routine", "routine": {"kind": "weekly", "count": 1, "timezone": "UTC"}}})
+        assert changed["kind"] == "routine"
+        preview = await tool("atma_preview_task", {"title": "Go to the gym 3x a week"})
+        assert preview["schedule"] == {**preview["schedule"], "kind": "weekly", "count": 3}
+
+
+@pytest.mark.asyncio
+async def test_public_urls_are_allowed_hosts(clean_db, monkeypatch):
+    import httpx
+    monkeypatch.syspath_prepend(str(MCP))
+    from local_server import build_server, http_app
+    server = build_server("https://192.0.2.10:8766/mcp, https://atma-host.local:8766/mcp")
+    _, read = connections.issue("observer", ["read"])
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "atma_whoami", "arguments": {}}}
+    headers = {"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {read}"}
+    app = http_app(server)
+    async with server.session_manager.run():
+        for base, ok in (("https://192.0.2.10:8766", True), ("https://atma-host.local:8766", True),
+                         ("https://198.51.100.7:8766", False)):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=base) as http:
+                r = await http.post("/mcp", json=body, headers=headers)
+                assert (r.status_code == 200) is ok, (base, r.status_code)
+
+
+def test_listen_settings_require_tls_beyond_loopback(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(MCP))
+    from local_server import listen_settings
+    assert listen_settings({}) == dict(host="127.0.0.1", port=8765, ssl_certfile=None, ssl_keyfile=None)
+    cert, key = tmp_path/"server.pem", tmp_path/"server.key"
+    cert.write_text("c"); key.write_text("k")
+    url = "https://192.0.2.10:8766/mcp"
+    with pytest.raises(ValueError, match="TLS"):
+        listen_settings({"ATMA_BIND_HOST": "0.0.0.0", "ATMA_PUBLIC_URL": url})
+    with pytest.raises(ValueError, match="ATMA_PUBLIC_URL"):
+        listen_settings({"ATMA_BIND_HOST": "0.0.0.0", "ATMA_TLS_CERT": str(cert), "ATMA_TLS_KEY": str(key)})
+    with pytest.raises(ValueError, match="both"):
+        listen_settings({"ATMA_TLS_CERT": str(cert)})
+    with pytest.raises(ValueError, match="HTTPS"):
+        listen_settings({"ATMA_BIND_HOST": "0.0.0.0", "ATMA_TLS_CERT": str(cert), "ATMA_TLS_KEY": str(key),
+                         "ATMA_PUBLIC_URL": "http://192.0.2.10:8766/mcp"})
+    with pytest.raises(ValueError, match="not found"):
+        listen_settings({"ATMA_TLS_CERT": str(tmp_path/"missing"), "ATMA_TLS_KEY": str(key)})
+    lan = listen_settings({"ATMA_BIND_HOST": "0.0.0.0", "ATMA_PORT": "8766", "ATMA_TLS_CERT": str(cert),
+                           "ATMA_TLS_KEY": str(key), "ATMA_PUBLIC_URL": url})
+    assert lan == dict(host="0.0.0.0", port=8766, ssl_certfile=str(cert), ssl_keyfile=str(key))
+
+
+def test_agent_keeps_an_explicit_database(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import atma_agent
+    monkeypatch.setattr(atma_agent, "runtime_env", lambda: {"ATMA_DATABASE_URL": "dbname=atma", "PGPORT": "5432"})
+    assert atma_agent.environment({})["ATMA_DATABASE_URL"] == "dbname=atma"
+    chosen = atma_agent.environment({"ATMA_DATABASE_URL": "postgresql:///atma?port=5999", "ATMA_PORT": "1"})
+    assert chosen["ATMA_DATABASE_URL"] == "postgresql:///atma?port=5999" and "ATMA_PORT" not in chosen
+
+
+def test_tls_certificate_verifies_for_its_names_only(monkeypatch, tmp_path):
+    import socket
+    import ssl
+    import threading
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import atma_agent
+    ca, cert, key = atma_agent.issue_tls(["127.0.0.1", "atma-host.local", "192.0.2.20"], tmp_path/"tls")
+    assert oct((tmp_path/"tls"/"ca.key").stat().st_mode & 0o777) == "0o600"
+    assert oct(key.stat().st_mode & 0o777) == "0o600"
+    ca_before = ca.read_bytes()
+    ca, cert, key = atma_agent.issue_tls(["127.0.0.1", "atma-host.local", "192.0.2.20"], tmp_path/"tls")
+    assert ca.read_bytes() == ca_before  # reissuing keeps the CA clients already trust
+
+    server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_ctx.load_cert_chain(cert, key)
+    listener = socket.create_server(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+
+    def accept(n):
+        for _ in range(n):
+            conn, _ = listener.accept()
+            try:
+                with server_ctx.wrap_socket(conn, server_side=True):
+                    pass
+            except (ssl.SSLError, OSError):
+                pass
+
+    names = ("127.0.0.1", "atma-host.local", "192.0.2.20", "elsewhere.example")
+    worker = threading.Thread(target=accept, args=(len(names),), daemon=True)
+    worker.start()
+    client_ctx = ssl.create_default_context(cafile=str(ca))
+    outcome = {}
+    for name in names:
+        with socket.create_connection(("127.0.0.1", port)) as raw:
+            try:
+                with client_ctx.wrap_socket(raw, server_hostname=name):
+                    outcome[name] = True
+            except ssl.SSLCertVerificationError:
+                outcome[name] = False
+    worker.join(5)
+    listener.close()
+    assert outcome == {"127.0.0.1": True, "atma-host.local": True, "192.0.2.20": True, "elsewhere.example": False}
+
+    # The CA's name constraints refuse anything outside private ranges and the names it was made for.
+    from cryptography import x509
+    constraints = x509.load_pem_x509_certificate(ca.read_bytes()).extensions.get_extension_for_class(x509.NameConstraints)
+    assert constraints.critical
+    permitted = {str(n.value) for n in constraints.value.permitted_subtrees}
+    assert {"local", "localhost", "192.0.2.20/32"} <= permitted and "elsewhere.example" not in permitted
