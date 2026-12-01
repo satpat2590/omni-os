@@ -38,6 +38,14 @@ The per-user job runs at 03:00 local time while Omni is running and at login if 
 
 A move updates one parent ID after checking its ancestry. Postgres serializes governed moves and tag creation. Ancestor checks have cost proportional to tree depth. Descendants and completions retain their IDs. The next graph refresh rolls past points up the current ancestry. Historical reports by former ancestry would require a separate history model.
 
+## Tasks, routines and errands
+
+Dharma holds three kinds of entry. A **task** is growth done once: it links to the Soul Tree and earns points. A **routine** is growth on a schedule: it links to the tree and earns fixed points per check-in, so practice compounds. An **errand** keeps life running without growing the person ("wash the dishes", "return this outfit at the store"): Dharma tracks and completes it, but it never links to the tree and never earns points.
+
+Kind has two independent axes. Growth or errand is about the activity, and Odin decides it at capture. One-off or routine is about the schedule: an explicit schedule, or one read from the title ("go to the gym 3 times a week", "meditate every morning", "lift on mondays and thursdays"). Words that name a due day or describe a thing ("call grandma on Sunday", "the nightly job") are not schedules. A recurring errand ("take the bins out every Tuesday") stays an errand.
+
+There is one entry point. The owner types a task, Odin classifies it, and the owner can override with an explicit kind (`atma add-task --kind errand`, `--kind task`, `--schedule "3x a week"`). Odin files a task as an errand only when the Soul Tree classifier would not tag it with confidence, and the errand detector finds it much closer to errand prototypes than to the tree's own examples. Because the growth anchors come from the tree, adding a node for an activity pulls it back to growth. Vague, negated or question-like titles never become errands; they wait for context. A compound title is routed clause by clause, and growth wins: "get groceries and then cook dinner" is a cooking task. When the owner gives a root category or says it is a task, Odin never files it as an errand. Re-filing (`atma edit-task ID --kind errand`) teaches the detector immediately. `ATMA_ERRANDS=0` turns errand detection off.
+
 ## Routines and accountability
 
 New tasks can include an outcome, an existing tag chosen by the owner and a structured schedule. A one-time activity uses the existing priority, quality and lateness formula. A structured routine earns a fixed 10 participation points per accepted check-in. Reporting an activity is a self-report.

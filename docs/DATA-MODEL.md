@@ -25,6 +25,7 @@ erDiagram
           int assigned_to FK
           int created_by FK
           string category
+          string kind
           int priority
           jsonb classification
           jsonb routine }
@@ -71,6 +72,8 @@ Category is a value on a task or tag. The four graph roots are generated. A top-
 The YAML registry identifies jobs by name. Each run records that name and registry revision in the core database. These fields are a logical reference across storage systems. Model calls from Atma are currently direct requests and produce no core run record.
 
 Development work is tracked on the Omni board via `omni board` (`core/bin/omni-board`), stored in the `board` Postgres schema (`core/board/001_board.sql`–`003_delegation.sql`) at `OMNI_BOARD_URL` (falling back to `OMNI_DATABASE_URL`, the core database). `board.cards` holds each card's metadata, workflow status (`backlog`, `ready`, `in_progress`, `review`, `blocked`, `done`, `dropped`), scope (`base` or `instance`), priority (`1`–`5`), single-agent claim (`assignee`, `claimed_at`), delegation (`target_harness`, `review_tier`), and linked `branch`/`pr_url`. `board.card_dependencies` tracks card-to-card DAG edges (`card_id`, `depends_on_id`). `board.events` is an append-only audit log referencing `board.cards(id)` that records every transition (`created`, `edited`, `claimed`, `released`, `moved`, `commented`, `linked`, `dep_added`, `dep_removed`, `delegated`) along with the server-enforced database role (`account`), `os_user`, declared `actor` (`OMNI_AGENT`), and JSONB `data`.
+
+Every task has a Dharma `kind`, derived by the database (migration 008) so it can't drift: `errand` when the category is `errand`, otherwise `routine` when it has a schedule, otherwise `task`. An errand is upkeep with no growth. Like `unclassified`, the `errand` category is a state outside the Soul Tree roots: an errand links no tags and its completions record 0 points, but it is tracked, scheduled and completed like any task. A recurring errand is an errand with a schedule. The classification snapshot records `kind`, who decided it (`kind_source: owner`, else Odin), the errand detector's evidence (`errand`), per-clause routing for a compound title (`compound`) and a schedule read from the title (`schedule_inferred`). Re-filing a task as an errand appends a `classification_feedback` row with `corrected_category = 'errand'`.
 
 A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, and self-report source. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
 

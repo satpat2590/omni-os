@@ -1,0 +1,96 @@
+# Errand prototypes for Dharma's errand detector (utils/classifiers/errand.py).
+#
+# An errand is upkeep that keeps life running but doesn't grow the person: chores, pickups and
+# returns, car and home upkeep, paperwork and logistics. Atma tracks errands in Dharma and never
+# links them to the Soul Tree or awards points for them. These phrasings anchor what an errand
+# looks like; the Soul Tree's own examples anchor what growth looks like, and the detector
+# compares a task against both. Owner corrections (`atma task edit --kind errand`) extend this
+# set at runtime. Keep entries short and generic; never copy a benchmark case here.
+version: 1
+groups:
+  household_chores:
+    - Wash the dishes
+    - Load the dishwasher
+    - Unload the dishwasher
+    - Do the laundry
+    - Fold the laundry
+    - Put away clean clothes
+    - Take out the trash
+    - Take the recycling bins to the curb
+    - Vacuum the floors
+    - Mop the kitchen floor
+    - Clean the bathroom
+    - Scrub the toilet
+    - Dust the shelves
+    - Tidy up the living room
+    - Change the bed sheets
+    - Clean out the fridge
+    - Wipe down the kitchen counters
+    - Clean the windows
+    - Declutter the garage
+    - Iron my work shirts
+    - Water the houseplants
+    - Mow the lawn
+    - Rake the leaves
+    - Shovel the driveway
+    - Replace the air filter
+    - Change the light bulb in the hallway
+    - Unclog the sink
+  shopping_pickups_returns_deliveries:
+    - Return the shoes to the store
+    - Return the Amazon package
+    - Exchange the jacket for a smaller size
+    - Pick up the dry cleaning
+    - Drop off the dry cleaning
+    - Pick up the package from the front desk
+    - Pick up a prescription from the pharmacy
+    - Buy toilet paper and paper towels
+    - Buy a birthday card
+    - Get a new phone charger
+    - Order printer ink
+    - Mail the letter at the post office
+    - Ship the package at UPS
+    - Drop off donations at Goodwill
+    - Pick up takeout
+  car_and_transport:
+    - Get gas
+    - Fill up the tank
+    - Take the car to the car wash
+    - Get the car's oil changed
+    - Rotate the tires
+    - Renew the car registration
+    - Get the car inspected
+    - Pay the parking ticket
+    - Refill the metro card
+    - Pick up a rental car
+  admin_paperwork_logistics:
+    - Renew my passport
+    - Renew my driver's license at the DMV
+    - Fill out the change of address form
+    - Call the internet provider about the outage
+    - Call the landlord about the broken heater
+    - Cancel the streaming subscription
+    - Update the shipping address on my account
+    - Scan and email the signed lease
+    - Print the boarding passes
+    - Book a hotel for the trip
+    - Book flights home for the holidays
+    - Reschedule the cable installation
+    - Wait at home for the repair technician
+    - Let the plumber in
+    - Charge my laptop
+    - Reset my email password
+    - Back up my phone photos
+    - Sort the mail
+    - Shred old documents
+    - Get a haircut
+    - Get my nails done
+    - Pick up the kids from school
+    - Drop the dog at the groomer
+    - Feed the cat
+    - Clean the litter box
+    - Take the dog to the vet for shots
+    - Assemble the new bookshelf
+    - Hang the curtains
+    - Pack for the trip
+    - Unpack the suitcase

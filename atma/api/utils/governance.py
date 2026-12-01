@@ -7,10 +7,21 @@ from psycopg2 import sql
 from psycopg2.extras import Json
 from .db import db
 
-from . import router
+from . import cadence, router
 from .taxonomy import CATALOG, REVISION, lookup
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
+ERRAND = "errand"  # the category an errand is stored under (see migration 008)
+KINDS = ("task", "routine", "errand")
+
+
+def task_kind(row):
+    """task, routine or errand, for a task row (the database derives the same as `tasks.kind`)."""
+    if not row:
+        return None
+    if row.get("category") == ERRAND:
+        return "errand"
+    return "routine" if row.get("routine") or row.get("is_recurring") else "task"
 
 
 def normalized(text):
@@ -50,16 +61,32 @@ def resolve_tag(cur, category, path):
     return parent
 
 
-def selection(cur, title, description, hint, tag_id):
+def activity(title, description=None):
+    """The title to classify (schedule words removed) and the schedule those words ask for."""
+    inferred = cadence.infer(title, description)
+    return (cadence.strip(title, inferred.phrase) if inferred else title), inferred
+
+
+def selection(cur, title, description, hint, tag_id, kind=None):
+    """(category, decision) for a task. ``kind`` is the owner's choice: errand, task/routine, or None.
+
+    An errand links no tags and is stored under the ``errand`` category. ``task``/``routine`` tells
+    the router this is growth, so it never files the task as an errand.
+    """
     routed = {}
-    if tag_id is None:
-        category, path, method = lookup(title, description, hint)
+    if kind == "errand":
+        category, path, method, tags = ERRAND, [], "manual", []
+    elif tag_id is None:
+        text, _ = activity(title, description)
+        category, path, method = lookup(text, description, hint)
         tags = [resolve_tag(cur, category, path)] if path else []
         if not path:
-            result = router.route(title, description, hint)
+            result = router.route(text, description, hint, errands=False if kind in ("task", "routine") else None)
             if result is not None:
                 routed = result.snapshot()
-                if result.confident:
+                if result.is_errand:
+                    category, method = ERRAND, "errand"
+                elif result.confident:
                     category, path, method = result.paths[0]["category"], result.paths[0]["path"], "hierarchical"
                     tags = []
                     for item in result.paths:
@@ -76,6 +103,9 @@ def selection(cur, title, description, hint, tag_id):
     decision = dict(method=method, tag_id=tags[0] if tags else None, path=path, policy_version=2,
                     catalog_revision=REVISION, assigned_category=category, hint=hint, input_title=title,
                     input_description=description, **routed)
+    decision["kind"] = "errand" if category == ERRAND else "task"
+    if kind:
+        decision["kind_source"] = "owner"
     if len(tags) > 1:
         decision["tag_ids"] = tags
     return category, decision
@@ -113,17 +143,25 @@ def preview(title, description=None, hint=None, *, cursor=None, resolve_tags=Tru
     gate = router.min_confidence()
     if not (title or "").strip():
         return dict(method="empty", auto=False, gate=gate, suggestions=[])
-    category, path, method = lookup(title, description, hint)
+    text, inferred = activity(title, description)
+    schedule = dict(inferred.routine.model_dump(), phrase=inferred.phrase) if inferred else None
+    category, path, method = lookup(text, description, hint)
     if path:
         items, auto, extra = [dict(category=category, path=list(path), confidence=1.0)], True, {}
+        kind = "task"
     else:
-        result = router.route(title, description, hint)
+        result = router.route(text, description, hint)
         if result is None:
-            return dict(method=method, auto=False, gate=gate, suggestions=[])
-        method, auto = result.method, result.confident
+            return dict(method=method, auto=False, gate=gate, kind="task", schedule=schedule, suggestions=[])
+        method, auto, kind = result.method, result.confident, result.kind
         items = [dict(item) for item in (*result.paths, *result.suggested_secondary)]
         extra = {key: value for key, value in (("abstain_reason", result.abstain_reason),
-                                                ("hint_conflict", result.hint_conflict)) if value}
+                                                ("hint_conflict", result.hint_conflict),
+                                                ("errand", result.errand if result.is_errand else None),
+                                                ("compound", result.compound)) if value}
+    # The Dharma kind capture would store: an errand stays an errand even with a schedule.
+    extra["kind"] = "errand" if kind == "errand" else ("routine" if schedule else "task")
+    extra["schedule"] = schedule
     if resolve_tags and items:
         with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
             for item in items:
@@ -154,9 +192,21 @@ def accept_suggestion(task_id, owner=None, index=0, *, cursor=None):
 
 def create(task, assigned, creator, *, cursor=None):
     rule = task.routine
+    kind = getattr(task, "kind", None)
+    kind = None if kind in (None, "auto") else kind
+    if kind == "errand" and task.tag_id is not None:
+        raise ValueError("An errand has no Soul Tree tag: choose a tag or the errand kind, not both")
+    inferred = None
+    if not rule and not task.is_recurring and not task.recurrence_pattern and task.due_date is None and kind != "task":
+        _, inferred = activity(task.title, task.description)
+        rule = inferred.routine if inferred else None
+    if kind == "routine" and not (rule or task.is_recurring):
+        raise ValueError("A routine needs a schedule: say how often (\"3x a week\", \"every day\") or pass one")
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
-        category, decision = selection(cur, task.title, task.description, task.category, task.tag_id)
+        category, decision = selection(cur, task.title, task.description, task.category, task.tag_id, kind)
+        if inferred:
+            decision["schedule_inferred"] = dict(inferred.routine.model_dump(), phrase=inferred.phrase)
         cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,routine,
                        recurrence_pattern,assigned_to,created_by,classification) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                        RETURNING *""", (task.title,task.description,category,task.priority,task.due_date,
@@ -166,7 +216,8 @@ def create(task, assigned, creator, *, cursor=None):
         for tag in decision_tags(decision):
             cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
         if decision["method"] == "manual":
-            router.record_feedback(cur, row["id"], None, kind="manual", corrected_tag_ids=decision_tags(decision))
+            router.record_feedback(cur, row["id"], None, kind="manual", corrected_tag_ids=decision_tags(decision),
+                                   corrected_category=ERRAND if category == ERRAND else None)
         return row
 
 
@@ -178,13 +229,49 @@ def edit(task_id, changes, owner=None, *, cursor=None):
         task = cur.fetchone()
         if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
             return None
+        kind = values.pop("kind", None)
+        if kind not in (None, *KINDS):
+            raise ValueError(f"Kind must be one of {', '.join(KINDS)}")
         if "routine" in values:
             rule = values["routine"]
             values.update(routine=Json(rule.model_dump()) if rule else None, is_recurring=bool(rule),
                           recurrence_pattern=rule.pattern() if rule else None)
         elif task["routine"] and {"recurrence_pattern","is_recurring"}.intersection(values):
             raise ValueError("Edit this task's routine to change its schedule")
-        if "tag_id" in values:
+        if kind == "routine" and not values.get("is_recurring", task["routine"] or task["is_recurring"]):
+            raise ValueError("A routine needs a schedule: pass one with the kind")
+        refiled = False  # the kind change below already set category, tags and feedback
+        if kind == "errand":
+            if values.get("tag_id") is not None:
+                raise ValueError("An errand has no Soul Tree tag: choose a tag or the errand kind, not both")
+            values.pop("tag_id", None)
+            values.pop("category", None)
+            if task["category"] != ERRAND:
+                previous = task["classification"]
+                _, decision = selection(cur, values.get("title", task["title"]),
+                                        values.get("description", task["description"]), None, None, "errand")
+                values.update(category=ERRAND, classification=Json(decision))
+                cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
+                automatic = bool(previous) and previous.get("method") not in (None, "manual")
+                was_errand = bool(previous) and previous.get("kind") == "errand"
+                router.record_feedback(cur, task_id, previous, corrected_category=ERRAND,
+                                       kind="confirmation" if was_errand else ("correction" if automatic else "manual"))
+                router.teach_errand(values.get("title", task["title"]), values.get("description", task["description"]))
+                refiled = True
+        elif kind in ("task", "routine") and task["category"] == ERRAND and "tag_id" not in values \
+                and values.get("category") in (None, ERRAND):
+            # Back to growth: classify again, never as an errand. Weak routes wait as suggestions.
+            values.pop("category", None)
+            title, description = values.get("title", task["title"]), values.get("description", task["description"])
+            category, decision = selection(cur, title, description, None, None, kind)
+            decision["kind_source"] = "owner"
+            values.update(category=category, classification=Json(decision))
+            for tag in decision_tags(decision):
+                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (task_id, tag))
+            refiled = True
+        if refiled:
+            pass
+        elif "tag_id" in values:
             previous = task["classification"]
             category, decision = selection(cur, values.get("title", task["title"]),
                                            values.get("description", task["description"]),

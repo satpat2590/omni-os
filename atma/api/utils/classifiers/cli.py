@@ -285,6 +285,24 @@ def _cmd_remap(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_dharma_eval(args: argparse.Namespace) -> int:
+    """Score task/routine/errand decisions through live capture routing (governance.preview)."""
+    from .eval_dharma import evaluate, load_cases
+
+    report = evaluate(load_cases(args.benchmark, split=args.split))
+    if args.json:
+        _print_json(report)
+        return 0
+    for row in report["rows"]:
+        if not row["ok"] or row.get("schedule_ok") is False:
+            print(f"  [miss] {row['id']}: expected {row['expected']}, got {row['kind']} ({row['method']})  {row['title']}")
+    keys = ("total", "kind_accuracy", "errand_precision", "errand_recall", "growth_as_errand",
+            "waiting_as_errand", "growth_waiting", "schedule_accuracy", "category_accuracy")
+    for key in keys:
+        print(f"{key:20} {report[key]}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atma-classify",
@@ -359,6 +377,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_remap.add_argument("--preserve-hint", action="store_true", help="Keep previous category as root hint if present in target tree.")
     p_remap.add_argument("--json", action="store_true", help="Emit JSON output.")
     p_remap.set_defaults(func=_cmd_remap)
+
+    p_dh = sub.add_parser("dharma-eval", help="Score task/routine/errand decisions through live capture routing.")
+    p_dh.add_argument("--benchmark", default=None, help="Dharma benchmark JSON (default: benchmark_dharma.json).")
+    p_dh.add_argument("--split", default="all", help="dev_cal, holdout or all (default).")
+    p_dh.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_dh.set_defaults(func=_cmd_dharma_eval)
 
     return parser
 

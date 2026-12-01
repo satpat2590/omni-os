@@ -411,7 +411,8 @@ class FeedbackMemoryStore:
                 node_ids=tuple(dict.fromkeys(node_ids)),
                 paths=tuple(parsed_paths),
                 kind=str(row.get("kind") or "correction"),
-                expect_abstain=(default_cat == "unclassified" and not parsed_paths),
+                # An errand is "never tag this to the tree", the same as an abstention for routing.
+                expect_abstain=(default_cat in ("unclassified", "errand") and not parsed_paths),
                 created_at=created_str or _utc_now_iso(),
                 metadata={"task_id": task_id, "source": "postgres"},
             )

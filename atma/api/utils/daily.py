@@ -93,10 +93,12 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     profile = profile or {}
     owner = owner_id()
     router_sig = router._backend() if router.enabled() else "catalog"
+    if router.enabled() and router.errands_enabled():
+        router_sig += "+errands"  # turning errand detection on or off revisits waiting tasks
     policy = hashlib.sha256(
         json.dumps([mode, profile, model, share_context, router_sig], sort_keys=True).encode()
     ).hexdigest()
-    stats = dict(classified=0,pending=0,calls=0,errors=0,skipped=0)
+    stats = dict(classified=0,pending=0,errands=0,calls=0,errors=0,skipped=0)
     # Revisit legacy/pending tasks, or tasks whose policy/Odin backend/title/description changed.
     revisit_nlp = semantic is not None or router_sig in ("dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
@@ -119,23 +121,27 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         hint = old.get("hint")
         if row["category"] != old.get("assigned_category",row["category"]):
             continue
-        root,path,method = lookup(row["title"],row["description"],hint)
+        text, _ = governance.activity(row["title"], row["description"])
+        root,path,method = lookup(text,row["description"],hint)
         selection = None
         existing = None
         support = None
         tags = []
         routed = {}
         route_paths = []
+        errand = False
         if not path:
-            result = router.route(row["title"], row["description"], hint)
+            result = router.route(text, row["description"], hint)
             if result is not None:
                 routed = result.snapshot()
-                if result.confident:
+                if result.is_errand:
+                    root, method, errand = governance.ERRAND, "errand", True
+                elif result.confident:
                     root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
                     route_paths = result.paths
-        if not path and (semantic or complete):
+        if not path and not errand and (semantic or complete):
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
-        if not path and semantic:
+        if not path and not errand and semantic:
             from .semantic import candidates
             ranked = semantic.rank(row, candidates(tags, hint))
             tags_by_id = {t["id"]: t for t in tags}
@@ -147,7 +153,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 method = "nlp"
             elif not complete:
                 method = "needs_context"
-        if not path and complete and stats["calls"] < limit:
+        if not path and not errand and complete and stats["calls"] < limit:
             stats["calls"] += 1
             try:
                 selection = assisted(row, hint, complete, tags, profile if share_context else None)
@@ -158,7 +164,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                     method = "needs_context"
             except Exception:
                 stats["errors"] += 1
-        elif not path and complete and old.get("method")=="pending":
+        elif not path and not errand and complete and old.get("method")=="pending":
             stats["pending"] += 1
             continue
         with db.cursor() as cur:
@@ -199,6 +205,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                             attempted_at=datetime.now(timezone.utc).isoformat(), **routed)
             if len(new_tags) > 1:
                 decision["tag_ids"] = new_tags
+            decision["kind"] = "errand" if errand else "task"
             if support is not None:
                 decision.update(encoder="all-MiniLM-L6-v2", verifier="nli-deberta-v3-xsmall", entailment=support)
             if complete and method in ("provider", "needs_context"):
@@ -206,5 +213,5 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
             if selection:
                 decision["evidence_source"] = selection.evidence_source
             cur.execute("UPDATE tasks SET classification=%s,category=%s WHERE id=%s",(json.dumps(decision),root,row["id"]))
-            stats["classified" if tag else "pending"] += 1
+            stats["errands" if errand else ("classified" if tag else "pending")] += 1
     return stats
