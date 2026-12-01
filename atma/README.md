@@ -3,8 +3,8 @@
 Atma is the personal growth domain included in Omni OS. It is organized around three decoupled pillars:
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
-- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`). **Sprint #4 primary focus.**
-- **Dokim** — Governance rules, verification, testing, and validated point awarding (including future Opt-Out Exams). **Explicitly left untouched during Sprint #4** while Soul Tree is paramount.
+- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`).
+- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). Opt-Out Exams are future work.
 
 It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
 
@@ -86,5 +86,5 @@ For a daily gym goal choose **Daily**. For gym every third day choose three. For
 
 * `soul_tree/` — version-controlled Soul Tree YAML (`omni_soul_tree.yaml`) and pure schema/validation/diff/sync operations (`schema.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
 * `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
-* `api/` — domain logic, append-only SQL migrations (`000`–`007`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
+* `api/` — domain logic, append-only SQL migrations (`000`–`011`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
 * `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).

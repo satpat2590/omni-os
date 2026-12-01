@@ -102,7 +102,7 @@ Grok Bot documents both a command that runs on the bot's computer and a remote H
 
 ## Write and refresh contract
 
-Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time.
+Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest` and the connection's ID, and it stays `unverified` until Dokim assesses it.
 
 Call `atma_wait_for_progress` without a cursor for the active-task snapshot. Save its `revision` after processing the snapshot. Pass that revision as `after` on subsequent calls. A changed revision returns a new snapshot. An unchanged timeout returns only the cursor and `changed: false`. Reconnect using the last processed revision and reread history or tags when needed. Several committed changes may be covered by one snapshot. Consumers that need an individual record of every side effect will need a separate durable event log.
 
