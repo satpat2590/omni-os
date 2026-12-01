@@ -5,7 +5,9 @@ description: Map of Omni OS components, their boundaries, data flows and where a
 
 # How Omni OS fits together
 
-Read `docs/PRODUCT.md` for intent and `docs/DATA-MODEL.md` for records. This skill is the map.
+Read `docs/OMNI-OS.md` for what Omni OS is (Atma plus the subsystems that run domains),
+`docs/PRODUCT.md` for what the base does today, and `docs/DATA-MODEL.md` for records. This skill
+is the map.
 
 ## Atma's three-pillar architecture
 
@@ -18,10 +20,11 @@ own taxonomy without coupling task history or governance rules to a single fixed
 2. **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling
    (`atma tree` / `atma soul-tree`, `atma/soul_tree/omni_soul_tree.yaml`), and the classification &
    training pipeline (`atma/api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`,
-   `scripts/atma-train`, `scripts/atma-bakeoff`). **Sprint #4 primary focus.**
+   `scripts/atma-train`, `scripts/atma-bakeoff`).
 3. **Dokim** — Governance rules, verification, testing, and validated point awarding
-   (`atma/api/utils/governance.py`, `utils/verifiers.py`, `verifications`, and future Opt-Out
-   Exams). **Explicitly left untouched during Sprint #4** while Soul Tree is paramount.
+   (`atma/api/utils/governance.py`, `utils/verifiers.py`, `utils/dokim.py`). Completion proof
+   lives in `evidence`, `completion_evidence` and the append-only `dokim_assessments` ledger;
+   `verifications` covers lesson grading. Opt-Out Exams are future work.
 
 ## Components and what each owns
 
@@ -30,7 +33,7 @@ own taxonomy without coupling task history or governance rules to a single fixed
 | `core/omni_core/` | The **registry** (`registry.py`) binding jobs to harnesses; the **runner** (`runner.py`, `adapters.py`: script, hermes, opencode, pi, dsh); the **run ledger** (`ledger.py`, Postgres `core.runs`, spend caps); **launchd** plists from the registry (`launchd.py`); `status`/`plan`/`diagram`; the **development board** (`board.py`, `board_graph.py`, `dispatch.py`, schema `board`) | Interpret a domain's data |
 | `core/bin/` | `omni-svc` (loads `~/.config/omni/*.env`), `omni-job` (what launchd runs), `omni-board` (the board CLI with env loaded) | Hold secrets |
 | `atma/soul_tree/` & `atma/cli.py` | The decoupled declarative **Soul Tree** (`omni_soul_tree.yaml`, `schema.py`) and **CLI-first Atma backend** (`atma/bin/atma`: interactive & `--json` **Dharma** `dharma`/`task`, **Soul Tree** `tree`/`soul-tree`, and migration commands) | Couple Dharma task history to one Soul Tree |
-| `atma/api/` | Atma's REST service (`main.py`, FastAPI). **Dokim**: `utils/governance.py` (governed task creation and tag moves under a table lock), `utils/verifiers.py` (evidence checks). **Soul Tree**: `utils/taxonomy.py` (activity catalog), `utils/semantic.py` (offline NLP ranking/entailment), `utils/classifiers/` (swappable hierarchical classifier, training & eval harness), `utils/daily.py` (daily classification pass). **Dharma**: `utils/routines.py` & `utils/connections.py` (routines, receipts, scoped grants). Shared: `utils/db.py` (query builder over psycopg2), `utils/auth.py` (bearer tokens), `migrations/` (`000`–`007`) + `scripts/migrate.py` | Call a paid model unless the owner configured one |
+| `atma/api/` | Atma's REST service (`main.py`, FastAPI). **Dokim**: `utils/governance.py` (governed task creation and tag moves under a table lock), `utils/verifiers.py` (evidence checks), `utils/dokim.py` (the deciding assessment for a completion). **Soul Tree**: `utils/taxonomy.py` (activity catalog), `utils/semantic.py` (offline NLP ranking/entailment), `utils/classifiers/` (swappable hierarchical classifier, training & eval harness), `utils/daily.py` (daily classification pass). **Dharma**: `utils/routines.py` & `utils/connections.py` (routines, receipts, scoped grants). Shared: `utils/db.py` (query builder over psycopg2), `utils/auth.py` (bearer tokens), `migrations/` (`000`–`011`) + `scripts/migrate.py` | Call a paid model unless the owner configured one |
 | `atma/mcp/` | Scoped local MCP bridge (`local_server.py`), Telegram check-in pilot (`telegram_agent.py`), and legacy remote HTTP adapter | Bypass domain rules or leak credentials |
 | `scripts/hooks/`, `scripts/install_hooks.py`, `scripts/review_gate.py`, `scripts/omni-dispatch`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff` | Repo-managed git hooks (`pre-commit`, `commit-msg`, `pre-push`), risk-tiered review gate (`auto` vs `human`), multi-harness card dispatch, and Soul Tree classifier/training/bakeoff CLIs | Touch production services |
 | `mac/Desktop.swift` | One SwiftUI binary, built as two apps: **Atma.app** (Dharma capture and history, Soul Tree) and **Omni.app** (start/stop, domains, automations, classifier settings) | Hold business logic; every action goes through `scripts/desktop.py` |
@@ -68,8 +71,9 @@ read or write there. Roles are in `AGENTS.md`.
    when unsure), then the provider when the owner enabled one, within a per-pass call budget. It
    never changes tags the owner linked by hand; every decision goes into `tasks.classification`.
 3. **Completion (Dharma + Dokim).** `complete_task_record` writes `task_completions` with validated
-   points (10 × priority, adjusted for recurrence, quality and lateness). The Soul Tree rolls points
-   up the current ancestry.
+   points (10 × priority, adjusted for recurrence, quality and lateness). Each row records its
+   channel (`source`), the connection that made it, and `credit_state` (`unverified` until Dokim
+   assesses it). The Soul Tree rolls points up the current ancestry.
 4. **Automation.** `omni run JOB` (or **Run** in Omni.app) reads the registry, checks the cap,
    runs the harness, and writes `core.runs`.
 5. **Development.** Cards on the board → agent branches in worktrees on the production forgery
