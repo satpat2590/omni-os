@@ -304,9 +304,11 @@ def test_tls_certificate_verifies_for_its_names_only(monkeypatch, tmp_path):
     listener.close()
     assert outcome == {"127.0.0.1": True, "atma-host.local": True, "192.0.2.20": True, "elsewhere.example": False}
 
-    # The CA's name constraints refuse anything outside private ranges and the names it was made for.
+    # The CA constrains DNS names only: IP name constraints break BoringSSL clients such as Electron.
     from cryptography import x509
     constraints = x509.load_pem_x509_certificate(ca.read_bytes()).extensions.get_extension_for_class(x509.NameConstraints)
     assert constraints.critical
-    permitted = {str(n.value) for n in constraints.value.permitted_subtrees}
-    assert {"local", "localhost", "192.0.2.20/32"} <= permitted and "elsewhere.example" not in permitted
+    permitted = constraints.value.permitted_subtrees
+    dns = {str(n.value) for n in permitted if isinstance(n, x509.DNSName)}
+    assert {"local", "localhost"} <= dns and "elsewhere.example" not in dns
+    assert not any(isinstance(n, x509.IPAddress) for n in permitted)

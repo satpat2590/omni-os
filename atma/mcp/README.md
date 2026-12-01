@@ -31,7 +31,7 @@ Open the bot's private chat. Send `/tasks` to see progress, then `/done TASK_ID`
 
 The HTTP bridge can serve your local network directly, so you can add tasks from another computer without logging in to the Mac. Anything beyond loopback must use TLS: the bridge refuses to start on a LAN address without a certificate and the exact URLs clients use.
 
-1. Issue a certificate for every name clients will use: the Mac's address (`192.0.2.20` below) and its `.local` name. This creates a private CA that can vouch only for private addresses, `.local` names and the names you list.
+1. Issue a certificate for every name clients will use: the Mac's address (`192.0.2.20` below) and its `.local` name. This creates a private CA that can vouch only for `.local` and `localhost` names and the names you list. It places no constraint on IP addresses, because BoringSSL (Electron) rejects IP name constraints.
 
    ```sh
    ./.omni-local/api/bin/python scripts/atma_agent.py tls 192.0.2.20 my-mac.local --dir "$HOME/.config/omni/atma-tls"
