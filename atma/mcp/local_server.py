@@ -70,13 +70,15 @@ def token():
 def create_task(credential, request_id, draft: TaskCreate):
     owner = connections.owner_id()
     return connections.command(credential, "manage", request_id, "create", draft.model_dump(mode="json"),
-                               lambda cur: governance.create(draft, owner, owner, cursor=cur))
+                               lambda cur, _: governance.create(draft, owner, owner, cursor=cur))
 
 
-def complete_task(credential, request_id, task_id, notes=""):
+def complete_task(credential, request_id, task_id, notes="", source="mcp"):
+    """Check in as this connection: the completion records the channel and the connection's id."""
     return connections.command(credential, "check_in", request_id, "complete", {"task_id":task_id,"notes":notes},
-                               lambda cur: complete_task_record(task_id, CompletionData(notes=notes),
-                                                                cursor=cur, owner=connections.owner_id()))
+                               lambda cur, identity: complete_task_record(
+                                   task_id, CompletionData(notes=notes), cursor=cur, owner=connections.owner_id(),
+                                   source=source, connection_id=identity["id"]))
 
 
 def preview_task(title, description=None):
@@ -181,7 +183,7 @@ def build_server(public_url=None):
         return create_task(token(), request_id, draft)
 
     def edit(request_id, task_id, changes, operation):
-        def apply(cur):
+        def apply(cur, _identity):
             result = governance.edit(task_id, changes, owner=connections.owner_id(), cursor=cur)
             if not result:
                 raise ValueError("Unknown or archived task")
@@ -291,7 +293,7 @@ async def rest_complete_task(request: Request):
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
-    return await _respond(complete_task, credential, str(request_id), task_id, notes)
+    return await _respond(complete_task, credential, str(request_id), task_id, notes, "rest")
 
 
 async def rest_preview(request: Request):

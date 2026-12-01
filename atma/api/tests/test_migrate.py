@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 19, "v": 3}          # 18 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 22, "v": 3}          # 21 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()
@@ -100,7 +100,7 @@ def test_dharma_kinds_migration_derives_kind_and_keeps_old_rows(make_database, t
               "insert into tasks (title, category, routine) values ('gym', 'physical', '{\"kind\":\"weekly\",\"count\":3}'); "
               "insert into tasks (title, category, is_recurring, recurrence_pattern) values ('legacy', 'social', true, 'daily'); "
               "select 1")
-    assert migrate(url, out=io.StringIO()) == ["008"]
+    assert migrate(url, out=io.StringIO()) == [v for v, _ in migrations() if v >= "008"]
     _one(url, "insert into tasks (title, category) values ('dishes', 'errand'); "
               "insert into tasks (title, category, routine) values ('bins', 'errand', '{\"kind\":\"weekly\",\"count\":1}'); "
               "select 1")
