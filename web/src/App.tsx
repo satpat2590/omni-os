@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  ApiError,
+  api,
+  type Completion,
+  type Connection,
+  can,
+  Offline,
+  type Task,
+  Unsupported,
+} from "./api/client";
+import { Complete } from "./screens/Complete";
+import { History } from "./screens/History";
+import { Pair } from "./screens/Pair";
+import { TaskForm } from "./screens/TaskForm";
+import { Today } from "./screens/Today";
+import { forgetDevice, loadConnection, saveConnection, suggestedBridge } from "./store/connection";
+import { cachedRead, kv } from "./store/db";
+import { type CheckInResult, pending, type QueuedCheckIn, replay } from "./store/queue";
+
+type View =
+  | { name: "today" }
+  | { name: "add" }
+  | { name: "edit"; task: Task }
+  | { name: "complete"; task: Task }
+  | { name: "history" }
+  | { name: "settings" };
+
+const isOffline = (error: unknown) => error instanceof Offline;
+
+export function App() {
+  const [conn, setConn] = useState<Connection | null | undefined>(undefined);
+  const [view, setView] = useState<View>({ name: "today" });
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [completions, setCompletions] = useState<Completion[] | null | "unsupported">(null);
+  const [queued, setQueued] = useState<QueuedCheckIn[]>([]);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+
+  useEffect(() => {
+    loadConnection().then((saved) => setConn(saved ?? null));
+  }, []);
+
+  const refresh = useCallback(async (c: Connection) => {
+    setQueued(await pending());
+    try {
+      const read = await cachedRead("tasks", () => api.listTasks(c), isOffline);
+      setTasks(read.value);
+      setSavedAt(read.savedAt);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return setRevoked(true);
+      setFlash(
+        error instanceof Offline ? "Can't reach the bridge, and there is no saved copy yet." : String(error),
+      );
+      setTasks((current) => current ?? []);
+    }
+    try {
+      const read = await cachedRead("completions", () => api.listCompletions(c), isOffline);
+      setCompletions(read.value);
+    } catch (error) {
+      setCompletions(error instanceof Unsupported ? "unsupported" : []);
+    }
+  }, []);
+
+  const sync = useCallback(
+    async (c: Connection) => {
+      const result = await replay(c);
+      const notes: string[] = [];
+      if (result.sent) notes.push(`Sent ${result.sent} saved check-in${result.sent === 1 ? "" : "s"}.`);
+      for (const r of result.refused) notes.push(`“${r.item.taskTitle}” wasn't recorded: ${r.error}`);
+      if (notes.length) setFlash(notes.join(" "));
+      await refresh(c);
+    },
+    [refresh],
+  );
+
+  useEffect(() => {
+    if (!conn) return;
+    sync(conn);
+    const up = () => {
+      setOnline(true);
+      sync(conn);
+    };
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    const timer = window.setInterval(() => {
+      pending().then((items) => {
+        if (items.length) sync(conn);
+      });
+    }, 30000);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+      window.clearInterval(timer);
+    };
+  }, [conn, sync]);
+
+  if (conn === undefined) return null;
+  if (conn === null) {
+    return (
+      <Pair
+        suggested={suggestedBridge(window.location)}
+        onPaired={async (paired) => {
+          await saveConnection(paired);
+          setRevoked(false);
+          setView({ name: "today" });
+          setConn(paired);
+        }}
+      />
+    );
+  }
+
+  async function unpair() {
+    await forgetDevice();
+    setTasks(null);
+    setCompletions(null);
+    setQueued([]);
+    setConn(null);
+  }
+
+  function checkedIn(result: CheckInResult) {
+    setFlash(
+      result.status === "sent"
+        ? result.receipt.message
+        : "You're offline. The check-in is saved on this device and will be sent when you're back.",
+    );
+    setView({ name: "today" });
+    if (conn) refresh(conn);
+  }
+
+  function saved(task: Task) {
+    setFlash(view.name === "edit" ? `Saved “${task.title}”.` : `Added “${task.title}”.`);
+    setView({ name: "today" });
+    if (conn) refresh(conn);
+  }
+
+  async function confirmed(updated: Completion) {
+    if (!Array.isArray(completions)) return;
+    const next = completions.map((c) => (c.id === updated.id ? updated : c));
+    setCompletions(next);
+    await kv.set("cache:completions", { at: new Date().toISOString(), value: next });
+    setFlash(`Confirmed “${updated.task_title}”.`);
+  }
+
+  const tab = (name: "today" | "history" | "settings", label: string) => (
+    <button
+      type="button"
+      className={view.name === name ? "tab active" : "tab"}
+      aria-current={view.name === name ? "page" : undefined}
+      onClick={() => setView({ name } as View)}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="app">
+      <header className="top">
+        <span className="brand">Atma</span>
+        <nav aria-label="Main">
+          {tab("today", "Today")}
+          {tab("history", "History")}
+          {tab("settings", "Settings")}
+        </nav>
+      </header>
+      {(!online || savedAt) && (
+        <p className="banner" role="status">
+          {online ? "Can't reach the bridge." : "You're offline."}
+          {savedAt && ` Showing what was saved ${new Date(savedAt).toLocaleString()}.`}
+          {queued.length > 0 &&
+            ` ${queued.length} check-in${queued.length === 1 ? "" : "s"} waiting to send.`}
+        </p>
+      )}
+      {revoked && (
+        <p className="banner error" role="alert">
+          This device's connection was revoked.{" "}
+          <button type="button" className="quiet" onClick={unpair}>
+            Pair again
+          </button>
+        </p>
+      )}
+      {flash && (
+        <p className="flash" role="status">
+          {flash}{" "}
+          <button type="button" className="quiet" aria-label="Dismiss" onClick={() => setFlash(null)}>
+            ×
+          </button>
+        </p>
+      )}
+      <main>
+        {view.name === "today" && (
+          <Today
+            tasks={tasks}
+            queued={queued}
+            canManage={can(conn, "manage")}
+            canCheckInAtAll={can(conn, "check_in")}
+            onAdd={() => setView({ name: "add" })}
+            onEdit={(task) => setView({ name: "edit", task })}
+            onComplete={(task) => setView({ name: "complete", task })}
+          />
+        )}
+        {view.name === "add" && (
+          <TaskForm conn={conn} onSaved={saved} onCancel={() => setView({ name: "today" })} />
+        )}
+        {view.name === "edit" && (
+          <TaskForm
+            conn={conn}
+            task={view.task}
+            onSaved={saved}
+            onCancel={() => setView({ name: "today" })}
+          />
+        )}
+        {view.name === "complete" && (
+          <Complete
+            conn={conn}
+            task={view.task}
+            onDone={checkedIn}
+            onCancel={() => setView({ name: "today" })}
+          />
+        )}
+        {view.name === "history" && (
+          <History
+            conn={conn}
+            completions={completions}
+            queued={queued}
+            canConfirm={can(conn, "confirm")}
+            onConfirmed={confirmed}
+          />
+        )}
+        {view.name === "settings" && <Settings conn={conn} onUnpair={unpair} />}
+      </main>
+    </div>
+  );
+}
+
+function Settings({ conn, onUnpair }: { conn: Connection; onUnpair: () => void }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <section aria-labelledby="settings-title">
+      <h1 id="settings-title">Settings</h1>
+      <dl className="card facts">
+        <dt>Connection</dt>
+        <dd>{conn.name}</dd>
+        <dt>Bridge</dt>
+        <dd>{conn.bridge}</dd>
+        <dt>Allowed to</dt>
+        <dd>{conn.permissions.join(", ")}</dd>
+      </dl>
+      <p className="muted">
+        Unpairing removes this device's credential, its saved copy and any check-ins not yet sent. The owner
+        can also revoke the connection from the bridge.
+      </p>
+      {sure ? (
+        <div className="row">
+          <button type="button" className="danger" onClick={onUnpair}>
+            Yes, unpair
+          </button>
+          <button type="button" className="quiet" onClick={() => setSure(false)}>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="quiet" onClick={() => setSure(true)}>
+          Unpair this device
+        </button>
+      )}
+    </section>
+  );
+}

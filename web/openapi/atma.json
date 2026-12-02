@@ -1,0 +1,416 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Atma bridge REST API (app subset)",
+    "version": "1",
+    "description": "What the Atma app calls. A stand-in until the bridge publishes /api/openapi.json (OMNI-113); then run `npm run gen:api -- <bridge>/api/openapi.json`. Paths marked x-atma-optional may be missing on an older bridge, and the app degrades without them."
+  },
+  "paths": {
+    "/.well-known/atma": {
+      "get": {
+        "operationId": "discover",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Bridge description",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Discovery" } } }
+          }
+        }
+      }
+    },
+    "/api/pair": {
+      "post": {
+        "operationId": "pair",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code"],
+                "properties": { "code": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Paired",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Paired" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/whoami": {
+      "get": {
+        "operationId": "whoami",
+        "responses": {
+          "200": {
+            "description": "This connection",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "responses": {
+          "200": {
+            "description": "Active tasks",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTask",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewTask" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/tasks/{task_id}": {
+      "x-atma-optional": "OMNI-113",
+      "get": {
+        "operationId": "getTask",
+        "parameters": [{ "$ref": "#/components/parameters/TaskId" }],
+        "responses": {
+          "200": {
+            "description": "One task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateTask",
+        "parameters": [
+          { "$ref": "#/components/parameters/TaskId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskFields" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/complete": {
+      "post": {
+        "operationId": "completeTask",
+        "parameters": [
+          { "$ref": "#/components/parameters/TaskId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CheckIn" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded (or the original receipt for a retried request id)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CompletionReceipt" } }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/preview": {
+      "get": {
+        "operationId": "preview",
+        "parameters": [
+          { "name": "title", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "description", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "How the title would be filed",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Preview" } } }
+          }
+        }
+      }
+    },
+    "/api/tags": {
+      "x-atma-optional": "OMNI-113",
+      "get": {
+        "operationId": "listTags",
+        "responses": {
+          "200": {
+            "description": "Soul Tree tags",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Tag" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/completions": {
+      "get": {
+        "operationId": "listCompletions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check-ins, newest first",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Completion" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/completions/{completion_id}/confirm": {
+      "post": {
+        "operationId": "confirmCompletion",
+        "parameters": [
+          { "name": "completion_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed for the owner",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Confirmation" } } }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "security": [{ "bearer": [] }],
+  "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer" } },
+    "parameters": {
+      "TaskId": { "name": "task_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "schema": { "type": "string", "minLength": 1, "maxLength": 180 }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Refused",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string" }, "detail": {} }
+      },
+      "Permission": { "type": "string", "enum": ["read", "manage", "check_in", "confirm"] },
+      "Discovery": {
+        "type": "object",
+        "required": ["service", "version", "rest_base"],
+        "properties": {
+          "service": { "type": "string", "const": "atma" },
+          "version": { "type": "integer" },
+          "mcp_url": { "type": "string" },
+          "rest_base": { "type": "string" },
+          "permissions": { "type": "array", "items": { "$ref": "#/components/schemas/Permission" } }
+        }
+      },
+      "Identity": {
+        "type": "object",
+        "required": ["id", "name", "permissions"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "permissions": { "type": "array", "items": { "$ref": "#/components/schemas/Permission" } }
+        }
+      },
+      "Paired": {
+        "type": "object",
+        "required": ["connection_id", "name", "permissions", "credential", "rest_base"],
+        "properties": {
+          "connection_id": { "type": "string" },
+          "name": { "type": "string" },
+          "permissions": { "type": "array", "items": { "$ref": "#/components/schemas/Permission" } },
+          "credential": { "type": "string" },
+          "mcp_url": { "type": "string" },
+          "rest_base": { "type": "string" }
+        }
+      },
+      "Kind": { "type": "string", "enum": ["task", "routine", "errand"] },
+      "Routine": {
+        "type": "object",
+        "required": ["kind", "count"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["interval", "weekly"] },
+          "count": { "type": "integer", "minimum": 1, "maximum": 365 },
+          "timezone": { "type": "string" }
+        }
+      },
+      "Progress": {
+        "type": "object",
+        "required": ["start", "end", "target", "done", "can_check_in"],
+        "properties": {
+          "start": { "type": "string" },
+          "end": { "type": "string" },
+          "target": { "type": "integer" },
+          "done": { "type": "integer" },
+          "can_check_in": { "type": "boolean" }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": ["id", "title", "category", "is_active", "kind"],
+        "properties": {
+          "id": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "category": { "type": "string" },
+          "priority": { "type": ["integer", "null"] },
+          "due_date": { "type": ["string", "null"] },
+          "is_recurring": { "type": "boolean" },
+          "recurrence_pattern": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" },
+          "created_at": { "type": "string" },
+          "routine": { "oneOf": [{ "$ref": "#/components/schemas/Routine" }, { "type": "null" }] },
+          "kind": { "$ref": "#/components/schemas/Kind" },
+          "progress": { "$ref": "#/components/schemas/Progress" }
+        }
+      },
+      "NewTask": {
+        "type": "object",
+        "required": ["title"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "description": { "type": ["string", "null"] },
+          "kind": { "type": "string", "enum": ["auto", "task", "routine", "errand"] },
+          "routine": { "oneOf": [{ "$ref": "#/components/schemas/Routine" }, { "type": "null" }] },
+          "tag_id": { "type": ["integer", "null"] },
+          "request_id": { "type": "string" }
+        }
+      },
+      "TaskFields": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "description": { "type": ["string", "null"] },
+          "routine": { "oneOf": [{ "$ref": "#/components/schemas/Routine" }, { "type": "null" }] },
+          "tag_id": { "type": ["integer", "null"] },
+          "kind": { "$ref": "#/components/schemas/Kind" }
+        }
+      },
+      "CheckIn": {
+        "type": "object",
+        "properties": {
+          "notes": { "type": "string" },
+          "quality": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "request_id": { "type": "string" }
+        }
+      },
+      "CreditState": { "type": "string", "enum": ["verified", "self_verified", "unverified"] },
+      "CompletionReceipt": {
+        "type": "object",
+        "required": ["message", "task_id", "points_earned"],
+        "properties": {
+          "message": { "type": "string" },
+          "task_id": { "type": "integer" },
+          "completed_at": { "type": "string" },
+          "points_earned": { "type": "integer" },
+          "completion_id": { "type": ["integer", "null"] },
+          "credit_state": { "oneOf": [{ "$ref": "#/components/schemas/CreditState" }, { "type": "null" }] }
+        }
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": ["category", "path", "confidence"],
+        "properties": {
+          "category": { "type": "string" },
+          "path": { "type": "array", "items": { "type": "string" } },
+          "confidence": { "type": "number" },
+          "tag_id": { "type": ["integer", "null"] },
+          "label": { "type": "string" }
+        }
+      },
+      "Preview": {
+        "type": "object",
+        "required": ["kind", "suggestions"],
+        "properties": {
+          "kind": { "$ref": "#/components/schemas/Kind" },
+          "schedule": {},
+          "auto": { "type": "boolean" },
+          "suggestions": { "type": "array", "items": { "$ref": "#/components/schemas/Suggestion" } }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "required": ["id", "category", "path"],
+        "properties": {
+          "id": { "type": "integer" },
+          "category": { "type": "string" },
+          "path": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Verdict": { "type": "string", "enum": ["accepted", "rejected", "needs_owner"] },
+      "Completion": {
+        "type": "object",
+        "required": ["id", "task_id", "task_title", "completed_at", "points", "credit_state", "source"],
+        "properties": {
+          "id": { "type": "integer" },
+          "task_id": { "type": "integer" },
+          "task_title": { "type": "string" },
+          "task_category": { "type": "string" },
+          "completed_at": { "type": "string" },
+          "notes": { "type": ["string", "null"] },
+          "quality": { "type": ["integer", "null"] },
+          "points": { "type": "integer" },
+          "credit_state": { "$ref": "#/components/schemas/CreditState" },
+          "source": { "type": "string" },
+          "verdict": { "oneOf": [{ "$ref": "#/components/schemas/Verdict" }, { "type": "null" }] },
+          "rationale": { "type": ["string", "null"] }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "required": ["completion_id", "verdict", "credit_state"],
+        "properties": {
+          "completion_id": { "type": "integer" },
+          "verdict": { "$ref": "#/components/schemas/Verdict" },
+          "credit_state": { "$ref": "#/components/schemas/CreditState" }
+        }
+      }
+    }
+  }
+}
