@@ -193,11 +193,15 @@ def classify_active_tasks(tasks: List[Dict], due_soon_hours: int, now: Optional[
 
 
 def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None) -> List[Dict]:
-    """Completions, newest first, each with its task's title and category under "tasks"."""
+    """Completions, newest first, each with its task's title and category under "tasks", and the
+    verdict and rationale of Dokim's latest assessment (None when it was never assessed)."""
     statement = (
         "select c.*, case when t.id is null then null"
-        " else json_build_object('title', t.title, 'category', t.category) end as tasks"
+        " else json_build_object('title', t.title, 'category', t.category) end as tasks,"
+        " a.verdict, a.rationale"
         " from task_completions c left join tasks t on t.id = c.task_id"
+        " left join lateral (select verdict, rationale from dokim_assessments d where d.completion_id = c.id"
+        " order by d.created_at desc, d.id desc limit 1) a on true"
     )
     params: list = []
     if owner_id is not None:
@@ -230,6 +234,8 @@ def transform_completion_rows(rows: List[Dict]) -> List[Dict]:
                 "credit_state": item.get("credit_state") or "unverified",
                 "source": item.get("source") or SELF_REPORT,
                 "connection_id": item.get("connection_id"),
+                "verdict": item.get("verdict"),
+                "rationale": item.get("rationale"),
             }
         )
     return completions

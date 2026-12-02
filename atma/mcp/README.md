@@ -13,7 +13,7 @@ export ATMA_CONNECTION_FILE="$HOME/.atma-phone"
 ./.omni-local/api/bin/python scripts/atma_agent.py list
 ```
 
-Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
+Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. `confirm` lets a client attest for the owner: it settles a check-in that Dokim left waiting for the owner (verdict `needs_owner`). Grant it only to a client that the owner alone uses, such as their own [Atma app](../../web/README.md). To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
 
 ## Pair a client with a one-time code
 
@@ -109,6 +109,8 @@ The same listener answers plain HTTP for scripts and harnesses without MCP, with
 | `GET /api/preview?title=…` | read | How a title would be filed, without saving it |
 | `POST /api/tasks` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
 | `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
+| `GET /api/completions?limit=&offset=` | read | Check-in history, newest first, with `credit_state` and Dokim's latest `verdict` and `rationale` |
+| `POST /api/completions/{id}/confirm` | confirm | The owner confirms a `needs_owner` check-in; its credit becomes `self_verified`. 409 if it isn't waiting |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header when a client may retry a write, and the retry returns the original result.
 
@@ -116,6 +118,10 @@ The same listener answers plain HTTP for scripts and harnesses without MCP, with
 $h = @{ Authorization = "Bearer CREDENTIAL" }
 Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -ContentType application/json -Body '{"title":"Practice scales 3x a week"}'
 ```
+
+### The Atma app
+
+The bridge serves the [Atma app](../../web/README.md) (an installable web app) at `/app/` once it is built (`cd web && npm ci && npm run build`), or from `ATMA_APP_DIR`. Those files are public; the app holds no data until it pairs, and every `/api` call it makes carries its own credential. To use the app from another origin (a hosted copy, the Vite dev server, a desktop shell), list that origin in `ATMA_APP_ORIGINS`, comma-separated: `https://app.example.org,http://localhost:5173`. Only listed origins get CORS headers, and credentials are never sent as cookies. An `http://` origin must be on this machine.
 
 ## Hosted clients
 

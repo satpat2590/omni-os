@@ -100,6 +100,32 @@ def judge(policy: Dict, *, source: str, quality: int, evidence: Optional[Dict]) 
     return dict(verdict="accepted", credit_state="verified", rationale="evidence meets the task's agent policy")
 
 
+class NotPending(ValueError):
+    """The completion is not waiting for the owner, so there is nothing to confirm."""
+
+
+def confirm(cur, completion_id: int, *, owner: int, actor: str) -> Dict:
+    """The owner confirms a completion whose latest verdict is ``needs_owner``: append an accepted
+    assessment that supersedes it, and the credit becomes ``self_verified`` (the owner attested it).
+    Confirming again changes nothing; a completion that never waited for the owner is refused."""
+    cur.execute("""SELECT c.id, c.task_id, t.verification FROM task_completions c JOIN tasks t ON t.id = c.task_id
+                   WHERE c.id = %s AND (t.assigned_to = %s OR t.assigned_to IS NULL) FOR UPDATE OF c""",
+                (completion_id, owner))
+    row = cur.fetchone()
+    if not row:
+        raise LookupError("Unknown completion")
+    latest = latest_assessment(completion_id, cursor=cur)
+    key = f"static:owner_confirm:completion:{completion_id}"
+    if latest and latest["idempotency_key"] == key:
+        return dict(completion_id=completion_id, verdict="accepted", credit_state="self_verified")
+    if not latest or latest["verdict"] != "needs_owner":
+        raise NotPending("This completion is not waiting for the owner")
+    assess(cur, completion_id=completion_id, task_id=row["task_id"], tier="static", policy=policy_of(row) or {},
+           actor=actor, verdict="accepted", credit_state="self_verified", rationale="the owner confirmed it",
+           inputs={"supersedes": latest["id"]}, skill="owner_confirm", idempotency_key=key)
+    return dict(completion_id=completion_id, verdict="accepted", credit_state="self_verified")
+
+
 def assess(cur, *, completion_id: int, task_id: int, tier: str, policy: Dict, actor: str, verdict: str,
            credit_state: str, rationale: str, inputs=None, skill=None, skill_version=None,
            confidence=None, idempotency_key=None) -> Dict:

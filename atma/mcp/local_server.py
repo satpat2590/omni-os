@@ -4,6 +4,9 @@ Over HTTP the same listener also answers a small REST surface under ``/api`` for
 harnesses that don't speak MCP. Both use the per-connection credentials from ``atma_agent.py grant``,
 or ones a client obtains itself by redeeming a pairing code (``atma_agent.py invite``, ``POST
 /api/pair``). ``/.well-known/atma`` describes the bridge to a client that is setting itself up.
+
+The Atma app (``web/``) is one such client. The bridge serves its build at ``/app/`` (``ATMA_APP_DIR``),
+and answers browsers on the origins in ``ATMA_APP_ORIGINS`` when the app is served from elsewhere.
 """
 import asyncio
 import hashlib
@@ -23,14 +26,16 @@ from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse
-from starlette.routing import Route
+from starlette.responses import JSONResponse, RedirectResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, governance
+from utils import change_feed, connections, dokim, governance
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -44,6 +49,9 @@ Kind = Literal["auto", "task", "routine", "errand"]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Reachable without a credential: what a new client needs to set itself up, and nothing else.
 PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair")
+# The app's own files are public too: it holds no data until it pairs, and every /api call it makes
+# carries its credential.
+APP_PREFIX = "/app"
 DISCOVERY_VERSION = 1
 
 
@@ -102,6 +110,13 @@ def complete_task(credential, request_id, task_id, notes="", source="mcp", quali
                                           "name":identity["name"]}))
 
 
+def confirm_completion(credential, request_id, completion_id):
+    """Confirm, for the owner, a completion Dokim left waiting for them. Needs the confirm permission."""
+    return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id},
+                               lambda cur, identity: dokim.confirm(cur, completion_id, owner=connections.owner_id(),
+                                                                   actor=f"connection:{identity['id']}"))
+
+
 def preview_task(title, description=None):
     """What capture would decide, without writing: kind, schedule, and the Soul Tree suggestions."""
     return governance.preview(title, description, None)
@@ -112,7 +127,9 @@ class Authenticate:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] in PUBLIC_PATHS:
+        path = scope.get("path", "")
+        if (scope["type"] != "http" or path in PUBLIC_PATHS or path == APP_PREFIX
+                or path.startswith(APP_PREFIX + "/")):
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
@@ -240,6 +257,12 @@ def build_server(public_url=None):
         return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence)
 
     @server.tool()
+    def atma_confirm_completion(request_id: RequestId, completion_id: int) -> dict[str, Any]:
+        """Confirm, as the owner, a check-in whose verdict is needs_owner: its credit becomes
+        self_verified. Needs the confirm permission, which only the owner's own clients should hold."""
+        return confirm_completion(token(), request_id, completion_id)
+
+    @server.tool()
     async def atma_wait_for_progress(after: Annotated[int,Field(ge=0)] | None = None,
                                      seconds: Annotated[int,Field(ge=0,le=25)] = 20) -> dict[str, Any]:
         """First call returns a progress snapshot. Reuse revision to wait for committed changes."""
@@ -329,6 +352,38 @@ async def rest_complete_task(request: Request):
         return JSONResponse({"error": str(exc)}, status_code=400)
     request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
     return await _respond(complete_task, credential, str(request_id), task_id, notes, "rest", quality, evidence)
+
+
+async def rest_list_completions(request: Request):
+    credential = _credential(request)
+
+    def run():
+        connections.read_identity(credential)
+        try:
+            limit = int(request.query_params.get("limit", "20"))
+            offset = int(request.query_params.get("offset", "0"))
+        except ValueError:
+            raise ValueError("limit and offset are whole numbers")
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("limit is 1 to 100 and offset is 0 or more")
+        return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
+    return await _respond(run)
+
+
+async def rest_confirm_completion(request: Request):
+    credential = _credential(request)
+    completion_id = int(request.path_params["completion_id"])
+    body = await _body(request) if await request.body() else {}
+    request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
+
+    def run():
+        try:
+            return confirm_completion(credential, str(request_id), completion_id)
+        except dokim.NotPending as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+    return await _respond(run)
 
 
 async def rest_preview(request: Request):
@@ -458,14 +513,86 @@ def rest_routes():
         Route("/api/tasks", rest_create_task, methods=["POST"]),
         Route("/api/tasks/{task_id:int}/complete", rest_complete_task, methods=["POST"]),
         Route("/api/preview", rest_preview, methods=["GET"]),
+        Route("/api/completions", rest_list_completions, methods=["GET"]),
+        Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
     ]
 
 
-def http_app(server):
-    """The authenticated HTTP app: MCP at /mcp and the REST surface under /api."""
+# The app: its build served from the bridge, and the browser origins allowed to call /api.
+
+APP_HEADERS = {
+    "Content-Security-Policy": ("default-src 'self'; connect-src 'self' https: http://localhost:* "
+                                "http://127.0.0.1:* http://[::1]:*; img-src 'self' data:; "
+                                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def app_dir(env=None):
+    """The built app to serve at /app/: ATMA_APP_DIR, else web/dist in this checkout if it was built."""
+    env = os.environ if env is None else env
+    explicit = env.get("ATMA_APP_DIR")
+    directory = Path(explicit) if explicit else ROOT / "web" / "dist"
+    if (directory / "index.html").is_file():
+        return directory
+    if explicit:
+        raise ValueError(f"ATMA_APP_DIR has no index.html: {explicit}")
+    return None
+
+
+def app_origins(raw):
+    """Browser origins (comma-separated) allowed to call /api: scheme://host[:port], nothing more.
+    A desktop or mobile shell has its own origin (tauri://localhost, http://tauri.localhost)."""
+    origins = [o.strip().rstrip("/") for o in (raw or "").split(",") if o.strip()]
+    for value in origins:
+        url = urlsplit(value)
+        if (url.scheme not in ("https", "http", "tauri") or not url.hostname or url.path or url.query
+                or url.fragment or url.username is not None or value == "*"):
+            raise ValueError(f"ATMA_APP_ORIGINS takes origins like https://app.example.org, not {value!r}")
+        if url.scheme == "http" and url.hostname not in (*LOOPBACK, "tauri.localhost"):
+            raise ValueError(f"An http:// app origin must be on this machine: {value!r}")
+    return origins
+
+
+class AppFiles:
+    """The built app, with the headers a page holding a credential should have. index.html and the
+    service worker are revalidated on every load, so an update reaches the app at once."""
+
+    def __init__(self, directory):
+        self.files = StaticFiles(directory=directory, html=True)
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        fresh = path.endswith(("/", ".html", "sw.js", ".webmanifest"))
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = message.setdefault("headers", [])
+                for name, value in APP_HEADERS.items():
+                    headers.append((name.lower().encode(), value.encode()))
+                hashed = "/assets/" in path and not fresh  # Vite puts a content hash in these names
+                headers.append((b"cache-control", b"public, max-age=31536000, immutable" if hashed else b"no-cache"))
+            await send(message)
+        await self.files(scope, receive, with_headers)
+
+
+def http_app(server, env=None):
+    """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/."""
+    env = os.environ if env is None else env
     app = server.streamable_http_app()
     app.router.routes.extend(rest_routes())
+    built = app_dir(env)
+    if built:
+        app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
+        app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(Authenticate)
+    origins = app_origins(env.get("ATMA_APP_ORIGINS"))
+    if origins:  # outermost, so a preflight is answered before Authenticate asks for a credential
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
+                           allow_methods=["GET", "POST", "PATCH"],
+                           allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+                           expose_headers=["Retry-After"], max_age=600)
     return app
 
 

@@ -102,11 +102,11 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     grant = sub.add_parser("grant")
     grant.add_argument("name")
-    grant.add_argument("--allow", choices=("read","manage","check_in"), nargs="+", default=["read"])
+    grant.add_argument("--allow", choices=("read","manage","check_in","confirm"), nargs="+", default=["read"])
     grant.add_argument("--file", type=Path, required=True)
     invite = sub.add_parser("invite", help="issue a one-time pairing code a client redeems for its own credential")
     invite.add_argument("name", help="what this connection will be called, e.g. phone or laptop-claude-code")
-    invite.add_argument("--allow", choices=("read","manage","check_in"), nargs="+", default=["read"])
+    invite.add_argument("--allow", choices=("read","manage","check_in","confirm"), nargs="+", default=["read"])
     invite.add_argument("--minutes", type=int, default=15, help="how long the code stays valid (default 15)")
     invite.add_argument("--url", help="the bridge URL clients use (default: the first ATMA_PUBLIC_URL)")
     invite.add_argument("--ca", type=Path, help="the private CA clients pin (default: ATMA_TLS_CA, or ca.pem "

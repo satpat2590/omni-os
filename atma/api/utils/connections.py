@@ -12,7 +12,9 @@ from psycopg2.extras import Json
 
 from .db import db
 
-PERMISSIONS = {"read", "manage", "check_in"}
+# confirm: attest for the owner, settling a completion Dokim left waiting for them (needs_owner).
+# Grant it only to a client the owner alone uses, such as their own app.
+PERMISSIONS = {"read", "manage", "check_in", "confirm"}
 
 
 def owner_id() -> int:
