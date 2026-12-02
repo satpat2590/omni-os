@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
 from utils import change_feed, connections, governance
-from utils.data import CompletionData, TaskCreate
+from fastapi import HTTPException
+from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
 
 http_token = ContextVar("atma_http_token", default=None)
@@ -73,12 +74,22 @@ def create_task(credential, request_id, draft: TaskCreate):
                                lambda cur, _: governance.create(draft, owner, owner, cursor=cur))
 
 
-def complete_task(credential, request_id, task_id, notes="", source="mcp"):
-    """Check in as this connection: the completion records the channel and the connection's id."""
-    return connections.command(credential, "check_in", request_id, "complete", {"task_id":task_id,"notes":notes},
+def complete_task(credential, request_id, task_id, notes="", source="mcp", quality=None,
+                  evidence: CompletionEvidence | None = None):
+    """Check in as this connection: the completion records the channel, the connection (its id and
+    the name it had when it acted) and any evidence offered."""
+    data = CompletionData(notes=notes, quality=quality, evidence=evidence)
+    args = {"task_id":task_id, "notes":notes}
+    if quality is not None:
+        args["quality"] = quality
+    if evidence is not None:
+        args["evidence"] = evidence.model_dump(mode="json", exclude_none=True)
+    return connections.command(credential, "check_in", request_id, "complete", args,
                                lambda cur, identity: complete_task_record(
-                                   task_id, CompletionData(notes=notes), cursor=cur, owner=connections.owner_id(),
-                                   source=source, connection_id=identity["id"]))
+                                   task_id, data, cursor=cur, owner=connections.owner_id(),
+                                   source=source, connection_id=identity["id"],
+                                   actor={"kind":"connection", "connection_id":str(identity["id"]),
+                                          "name":identity["name"]}))
 
 
 def preview_task(title, description=None):
@@ -208,9 +219,15 @@ def build_server(public_url=None):
         return edit(request_id, task_id, {"is_active": False}, "archive")
 
     @server.tool()
-    def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "") -> dict[str, Any]:
-        """Log a confirmed check-in. A retry with the same ID returns the original receipt."""
-        return complete_task(token(), request_id, task_id, notes)
+    def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "",
+                           quality: Annotated[int, Field(ge=1, le=5)] | None = None,
+                           evidence: CompletionEvidence | None = None) -> dict[str, Any]:
+        """Log a confirmed check-in. A retry with the same ID returns the original receipt.
+        When the activity came from a device or service (a Whoop or Apple Watch workout), pass
+        evidence with its source and external_id (the workout's ID) and a short summary, plus
+        meta such as duration_min: the same workout is never counted twice, and a task whose
+        policy trusts that source records the completion as verified."""
+        return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence)
 
     @server.tool()
     async def atma_wait_for_progress(after: Annotated[int,Field(ge=0)] | None = None,
@@ -240,6 +257,8 @@ async def _respond(call, *args, status=200):
         result = await asyncio.to_thread(call, *args)
     except PermissionError as exc:
         return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
+    except HTTPException as exc:
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
     except ValidationError as exc:
         return JSONResponse({"error": "Invalid request", "detail": jsonable_encoder(exc.errors())}, status_code=422)
     except (ValueError, LookupError) as exc:
@@ -290,10 +309,16 @@ async def rest_complete_task(request: Request):
         task_id = int(request.path_params["task_id"])
         body = await _body(request) if await request.body() else {}
         notes = str(body.get("notes") or "")
+        quality = body.get("quality")
+        if quality is not None and (not isinstance(quality, int) or not 1 <= quality <= 5):
+            raise ValueError("quality is a whole number from 1 to 5")
+        evidence = CompletionEvidence.model_validate(body["evidence"]) if body.get("evidence") else None
+    except ValidationError as exc:
+        return JSONResponse({"error": "Invalid evidence", "detail": jsonable_encoder(exc.errors())}, status_code=422)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
-    return await _respond(complete_task, credential, str(request_id), task_id, notes, "rest")
+    return await _respond(complete_task, credential, str(request_id), task_id, notes, "rest", quality, evidence)
 
 
 async def rest_preview(request: Request):

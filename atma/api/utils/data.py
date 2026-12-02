@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Dict, List, Literal, Optional
 from datetime import datetime
 from uuid import UUID
@@ -85,9 +85,29 @@ class TaskUpdate(BaseModel):
 
 ######## Data definition for the /completed tasks endpoints retrieving all finished tasks
 
+class CompletionEvidence(BaseModel):
+    """Proof offered with a check-in (stored as an evidence row, migrations 010 and 012).
+
+    source names the instrument or service the proof came from (whoop, apple_health, strava, photo),
+    not the agent that relays it. external_id is that service's ID for the observed thing (the
+    workout ID): the same (source, external_id) is recorded once, so a retry, replay or second agent
+    reporting the same workout cannot complete the task again.
+    """
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["file", "image", "audio", "video", "text", "telemetry"] = "telemetry"
+    source: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9_.:-]*$")
+    external_id: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    summary: Optional[str] = Field(default=None, max_length=500)
+    uri: Optional[str] = Field(default=None, max_length=2000)
+    content_hash: Optional[str] = Field(default=None, max_length=200)
+    mime: Optional[str] = Field(default=None, max_length=200)
+    meta: Dict = Field(default_factory=dict)
+
+
 class CompletionData(BaseModel):
     notes: Optional[str] = ""
     quality: Optional[int] = 3
+    evidence: Optional[CompletionEvidence] = None
 
 class CompletionResponse(BaseModel):
     check_in: Optional[dict] = None
@@ -116,6 +136,9 @@ class CompletionActionResponse(BaseModel):
     points_earned: int
     is_recurring: bool
     next_due: Optional[datetime] = None
+    completion_id: Optional[int] = None
+    credit_state: Optional[str] = None
+    evidence_id: Optional[UUID] = None
 
 
 class DomainSummaryTotals(BaseModel):
