@@ -8,7 +8,7 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
-from .taxonomy import CATALOG
+from .taxonomy import catalog_paths, outcome as tree_outcome
 
 DEFAULT_ONNX_PROVIDER_CASCADE: tuple[str, ...] = (
     "CUDAExecutionProvider",
@@ -89,6 +89,18 @@ OUTCOMES = {
     "Learning": "I intend to learn something by studying or reading.",
     "Languages": "I intend to practice a language.",
     "Writing": "I intend to create a piece of writing.",
+    # The same statements under the v2 Soul Tree names the activity catalog uses. Any other node
+    # falls back to the tree's own outcome statement.
+    "Bills and Obligations": "I intend to handle a payment or billing issue.",
+    "Preventive Health": "I intend to take care of my health.",
+    "Family": "I intend to spend time with or reconnect with someone close to me.",
+    "Friendships": "I intend to spend time with or reconnect with someone close to me.",
+    "Communication and Mentorship": "I intend to improve how I communicate.",
+    "Professional Network": "I intend to develop professional connections.",
+    "Community and Volunteering": "I intend to contribute to my community.",
+    "Budgeting and Cashflow": "I intend to plan or track my spending.",
+    "Saving and Emergency Fund": "I intend to save money.",
+    "Taxes and Compliance": "I intend to work on my taxes.",
 }
 
 
@@ -108,11 +120,10 @@ class Candidate:
 
 def candidates(tags, hint=None):
     available = {}
-    for root, branches in CATALOG.items():
-        if hint and root != hint:
-            continue
+    for root, branches in catalog_paths(hint).items():
         for path, examples in branches.items():
-            outcome = OUTCOMES.get(path[-1], f"I intend to practice {path[-1]}.")
+            outcome = (OUTCOMES.get(path[-1]) or tree_outcome(root, path)
+                       or f"I intend to practice {path[-1]}.")
             available[root, path] = Candidate(root, path, (*examples, outcome), outcome)
     for tag in tags:
         root, path = tag["category"], tuple(tag["path"])

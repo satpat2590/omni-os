@@ -34,7 +34,6 @@ from atma.soul_tree import (  # noqa: E402
     sync_to_db,
     validate_tree,
 )
-from utils.taxonomy import CATALOG  # noqa: E402
 
 ATMA_BIN = REPO_ROOT / "atma" / "bin" / "atma"
 

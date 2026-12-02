@@ -20,6 +20,7 @@ PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
 DEFAULT_PACK_TREE_FILE = "tree.yaml"
 DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
 DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
+DEFAULT_PACK_CATALOG_FILE = "activity_catalog.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
 SUPPORTED_SCHEMA_VERSIONS = (1, 2)
@@ -230,6 +231,7 @@ class SoulTreePack:
     snapshots_dir: Optional[Path] = None
     drift_policy_path: Optional[Path] = None
     manifest: dict[str, Any] = field(default_factory=dict)
+    catalog_path: Optional[Path] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -241,6 +243,7 @@ class SoulTreePack:
             "tree_path": str(self.tree_path),
             "snapshots_dir": str(self.snapshots_dir) if self.snapshots_dir is not None else None,
             "drift_policy_path": str(self.drift_policy_path) if self.drift_policy_path is not None else None,
+            "catalog_path": str(self.catalog_path) if self.catalog_path is not None else None,
         }
 
 
@@ -305,6 +308,17 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     elif (root / DEFAULT_PACK_DRIFT_POLICY_FILE).is_file():
         drift_policy_path = (root / DEFAULT_PACK_DRIFT_POLICY_FILE).resolve()
 
+    catalog_path: Optional[Path] = None
+    if raw_manifest.get("catalog_file"):
+        cand_catalog = _resolve_pack_member(
+            root, str(raw_manifest["catalog_file"]), field_name="catalog_file"
+        )
+        if not cand_catalog.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack catalog_file not found: {cand_catalog}")
+        catalog_path = cand_catalog
+    elif (root / DEFAULT_PACK_CATALOG_FILE).is_file():
+        catalog_path = (root / DEFAULT_PACK_CATALOG_FILE).resolve()
+
     return SoulTreePack(
         pack_dir=root,
         name=name,
@@ -315,6 +329,7 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
         snapshots_dir=snapshots_dir,
         drift_policy_path=drift_policy_path,
         manifest=dict(raw_manifest),
+        catalog_path=catalog_path,
     )
 
 

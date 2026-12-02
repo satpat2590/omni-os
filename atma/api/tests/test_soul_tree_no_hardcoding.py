@@ -6,7 +6,8 @@ from pathlib import Path
 from utils.classifiers.eval import REAL_BENCHMARK_PATH, load_benchmark
 
 # Classifier + routing runtime that must stay benchmark-agnostic. Deliberately excludes
-# taxonomy.py (the CATALOG is task data the benchmark is derived from) and eval.py (the harness).
+# taxonomy.py (it loads the activity catalog, task data the benchmark is derived from) and eval.py
+# (the harness).
 RUNTIME_SOURCE_FILES = (
     "atma/api/utils/classifiers/backends.py",
     "atma/api/utils/classifiers/coarse_to_fine.py",

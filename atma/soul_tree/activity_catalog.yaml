@@ -1,0 +1,457 @@
+# Atma activity catalog: everyday activities pre-tagged onto this Soul Tree.
+#
+# Capture and preview check this list before any classifier, so a common activity is tagged with
+# confidence 1.0 and no model at all (utils/taxonomy.py). A title matches an entry when, with no
+# description:
+#   - it equals the phrase or an alias (case and punctuation ignored), or
+#   - its content words equal the phrase's or an alias's as a set, ignoring filler ("a", "the",
+#     "today", "this morning") and numbers ("run 10k" matches "run 5k", "read 30 pages" matches
+#     "read 20 pages").
+# Questions and negations ("no run today") never match.
+#
+# Each entry:
+#   phrase    the activity, as a person would type it
+#   aliases   other ways to say exactly the same activity
+#   nodes     Soul Tree node ids it tags (1 or 2, primary first); an errand lists none
+#   kind      task, routine (usually repeated) or errand (upkeep: never tagged, earns no points)
+#   cadence   optional hint for how often it is usually done, in words Atma's schedule reader
+#             understands ("every day", "3x a week"); shown as a hint, never applied on its own
+#
+# Rules for adding entries:
+#   - Only unambiguous everyday activities: if a reasonable person could mean two different nodes,
+#     leave it to the classifier.
+#   - No personal names, places or brands that identify anyone.
+#   - Bump `revision` whenever entries change: the daily pass re-tags catalog decisions recorded
+#     under an older revision.
+#   - `atma/bin/atma soul-tree validate` must pass: every node id must exist in the tree.
+version: 1
+revision: 4
+name: omni-activity-catalog
+entries:
+  # --- physical ---------------------------------------------------------------------------------
+  - phrase: Lift weights
+    aliases: [lift, lifting, go lifting, weights, weight training, hit the weights, lifting session]
+    nodes: [physical/strength-training]
+    kind: routine
+    cadence: 3x a week
+  - phrase: Do strength training
+    aliases: [strength training, strength workout, full body workout, resistance training]
+    nodes: [physical/strength-training]
+    kind: routine
+    cadence: 3x a week
+  - phrase: Leg day
+    aliases: [leg workout, train legs]
+    nodes: [physical/strength-training]
+    kind: routine
+    cadence: once a week
+  - phrase: Do deadlifts
+    aliases: [deadlifts, deadlift, deadlift session]
+    nodes: [physical/strength-training/deadlifts]
+    kind: routine
+  - phrase: Do squats
+    aliases: [squats, back squats, squat session, do three sets of squats at the gym]
+    nodes: [physical/strength-training/squats]
+    kind: routine
+  - phrase: Practice bench press
+    aliases: [bench press, do bench press, bench press session]
+    nodes: [physical/strength-training/bench-press]
+    kind: routine
+  - phrase: Do push-ups
+    aliases: [push-ups, pushups, push ups, do pushups]
+    nodes: [physical/strength-training/push-ups]
+    kind: routine
+    cadence: every day
+  - phrase: Do pull-ups
+    aliases: [pull-ups, pullups, pull ups, do pullups, chin-ups]
+    nodes: [physical/strength-training/pulling-and-back]
+    kind: routine
+  - phrase: Core workout
+    aliases: [ab workout, abs workout, do planks, plank]
+    nodes: [physical/strength-training/core-and-calisthenics]
+    kind: routine
+  - phrase: Go to the gym
+    aliases: [going to the gym, gym, hit the gym, gym session, workout, work out]
+    nodes: [physical/movement]
+    kind: routine
+    cadence: 3x a week
+  - phrase: Go for a run
+    aliases: [run, go running, running, morning run, easy run, jog, go jogging, jogging, go for a jog, run 5k, run a 5k]
+    nodes: [physical/endurance/running]
+    kind: routine
+    cadence: 3x a week
+  - phrase: Go cycling
+    aliases: [bike ride, go for a bike ride, ride my bike, cycling, spin class]
+    nodes: [physical/endurance/cycling]
+    kind: routine
+  - phrase: Go swimming
+    aliases: [swim, swimming, go for a swim, swim laps]
+    nodes: [physical/endurance/swimming-and-rowing]
+    kind: routine
+  - phrase: Rowing workout
+    aliases: [erg workout, row on the erg, indoor rowing]
+    nodes: [physical/endurance/swimming-and-rowing]
+    kind: routine
+  - phrase: Do cardio
+    aliases: [cardio, cardio workout, jump rope, elliptical workout, stair climber]
+    nodes: [physical/endurance]
+    kind: routine
+  - phrase: Go for a walk
+    aliases: [walk, take a walk, go walking, evening walk, walk 10000 steps]
+    nodes: [physical/movement/walking]
+    kind: routine
+    cadence: every day
+  - phrase: Go hiking
+    aliases: [hike, go on a hike, hiking]
+    nodes: [physical/movement/hiking]
+    kind: task
+  - phrase: Practice yoga
+    aliases: [yoga, do yoga, yoga class, morning yoga]
+    nodes: [physical/movement/yoga]
+    kind: routine
+  - phrase: Do Pilates
+    aliases: [pilates, pilates class]
+    nodes: [physical/movement/pilates]
+    kind: routine
+  - phrase: Do stretches
+    aliases: [stretch, stretching, mobility work, foam roll, foam rolling]
+    nodes: [physical/movement/mobility-and-stretching]
+    kind: routine
+    cadence: every day
+  - phrase: Dance class
+    aliases: [go dancing, dance practice]
+    nodes: [physical/movement/dance]
+    kind: routine
+  - phrase: Play tennis
+    aliases: [tennis, tennis practice]
+    nodes: [physical/sports-and-athletics/team-and-racket-sports]
+    kind: task
+  - phrase: Play basketball
+    aliases: [basketball, pickup basketball]
+    nodes: [physical/sports-and-athletics/team-and-racket-sports]
+    kind: task
+  - phrase: Play soccer
+    aliases: [soccer, soccer practice]
+    nodes: [physical/sports-and-athletics/team-and-racket-sports]
+    kind: task
+  - phrase: Play pickleball
+    aliases: [pickleball]
+    nodes: [physical/sports-and-athletics/team-and-racket-sports]
+    kind: task
+  - phrase: Go climbing
+    aliases: [rock climbing, bouldering, go bouldering, climbing gym]
+    nodes: [physical/sports-and-athletics/martial-arts-and-climbing]
+    kind: task
+  - phrase: Martial arts class
+    aliases: [boxing class, karate class, jiu-jitsu class, bjj class]
+    nodes: [physical/sports-and-athletics/martial-arts-and-climbing]
+    kind: routine
+  - phrase: Plan healthy meals
+    aliases: [meal planning, plan meals for the week]
+    nodes: [physical/nutrition]
+    kind: task
+  - phrase: Meal prep
+    aliases: [meal prep for the week, prep meals, batch cook]
+    nodes: [physical/nutrition/cooking-and-meal-prep]
+    kind: routine
+    cadence: once a week
+  - phrase: Cook dinner
+    aliases: [cook a healthy dinner, cook dinner at home]
+    nodes: [physical/nutrition/cooking-and-meal-prep]
+    kind: task
+  - phrase: Drink more water
+    aliases: [drink water, drink 8 glasses of water, hydrate]
+    nodes: [physical/nutrition/macros-and-hydration]
+    kind: routine
+    cadence: every day
+  - phrase: Track my macros
+    aliases: [track macros, log my food, count calories]
+    nodes: [physical/nutrition/macros-and-hydration]
+    kind: routine
+  - phrase: Schedule a checkup
+    aliases: [annual checkup, book a checkup, annual physical]
+    nodes: [physical/preventive-health/medical-and-dental]
+    kind: task
+  - phrase: Schedule dentist appointment
+    aliases: [dentist appointment, go to the dentist, dental cleaning, book a dentist appointment]
+    nodes: [physical/preventive-health/medical-and-dental]
+    kind: task
+  - phrase: Go to bed early
+    aliases: [early bedtime, sleep 8 hours, get 8 hours of sleep, lights out by 10]
+    nodes: [physical/sleep-and-recovery/sleep-hygiene]
+    kind: routine
+    cadence: every night
+  - phrase: Do my physical therapy exercises
+    aliases: [physical therapy, pt exercises, do my pt exercises, rehab exercises]
+    nodes: [physical/sleep-and-recovery/rest-and-rehab]
+    kind: routine
+
+  # --- mental -----------------------------------------------------------------------------------
+  - phrase: Meditate
+    aliases: [meditation, meditate 10 min, meditate for 10 minutes, morning meditation, guided meditation]
+    nodes: [mental/mindfulness-and-focus/meditation-and-reflection]
+    kind: routine
+    cadence: every day
+  - phrase: Journal
+    aliases: [journaling, journal for 10 minutes, write in my journal, gratitude journal]
+    nodes: [mental/mindfulness-and-focus/meditation-and-reflection]
+    kind: routine
+    cadence: every day
+  - phrase: Deep work session
+    aliases: [deep work, deep work block, focus block, phone-free focus block]
+    nodes: [mental/mindfulness-and-focus/deep-work-and-focus]
+    kind: routine
+  - phrase: Read a book
+    aliases: [read 20 pages, read a chapter, read for 30 minutes, reading time, read before bed]
+    nodes: [mental/reading-and-research]
+    kind: routine
+    cadence: every day
+  - phrase: Read a novel
+    aliases: [read fiction]
+    nodes: [mental/reading-and-research]
+    kind: routine
+  - phrase: Study algorithms
+    aliases: [algorithms practice, practice algorithms]
+    nodes: [mental/computer-science/algorithms]
+    kind: routine
+  - phrase: Do a leetcode problem
+    aliases: [leetcode, do leetcode, leetcode practice, solve a leetcode problem]
+    nodes: [mental/computer-science/algorithms]
+    kind: routine
+    cadence: every day
+  - phrase: Practice Python
+    aliases: [python practice, learn python]
+    nodes: [mental/computer-science/python]
+    kind: routine
+  - phrase: Practice JavaScript
+    aliases: [javascript practice, learn javascript]
+    nodes: [mental/computer-science/javascript]
+    kind: routine
+  - phrase: Study databases
+    aliases: [learn sql, practice sql]
+    nodes: [mental/computer-science/databases]
+    kind: routine
+  - phrase: Study machine learning
+    aliases: [learn machine learning, machine learning course]
+    nodes: [mental/computer-science/machine-learning]
+    kind: routine
+  - phrase: Practice a language
+    aliases: [language practice, study a language]
+    nodes: [mental/languages]
+    kind: routine
+  - phrase: Duolingo lesson
+    aliases: [duolingo, do duolingo, keep my duolingo streak]
+    nodes: [mental/languages]
+    kind: routine
+    cadence: every day
+  - phrase: Practice French
+    aliases: [french practice, study french, learn french]
+    nodes: [mental/languages/french]
+    kind: routine
+  - phrase: Practice Spanish
+    aliases: [spanish practice, study spanish, learn spanish]
+    nodes: [mental/languages/spanish]
+    kind: routine
+  - phrase: Practice Japanese
+    aliases: [japanese practice, study japanese, learn japanese]
+    nodes: [mental/languages/japanese]
+    kind: routine
+  - phrase: Study Japanese grammar
+    aliases: [japanese grammar]
+    nodes: [mental/languages/japanese/grammar]
+    kind: routine
+  - phrase: Practice hiragana
+    aliases: [practice hiragana alphabet, learn the hiragana alphabet, practice ひらがな, hiragana practice]
+    nodes: [mental/languages/japanese/hiragana]
+    kind: routine
+  - phrase: Practice katakana
+    aliases: [practice writing katakana, katakana practice]
+    nodes: [mental/languages/japanese/katakana]
+    kind: routine
+  - phrase: Practice kanji
+    aliases: [kanji practice, study kanji]
+    nodes: [mental/languages/japanese/kanji]
+    kind: routine
+  - phrase: Practice piano
+    aliases: [learn piano, piano practice, play piano]
+    nodes: [mental/music/piano]
+    kind: routine
+    cadence: every day
+  - phrase: Practice guitar
+    aliases: [guitar practice, play guitar, learn guitar]
+    nodes: [mental/music/guitar]
+    kind: routine
+    cadence: every day
+  - phrase: Practice violin
+    aliases: [violin practice, play violin]
+    nodes: [mental/music/violin]
+    kind: routine
+  - phrase: Practice singing
+    aliases: [singing practice, voice lesson, vocal warmups]
+    nodes: [mental/music/singing]
+    kind: routine
+  - phrase: Study music theory
+    aliases: [music theory, learn music theory]
+    nodes: [mental/music/music-theory]
+    kind: routine
+  - phrase: Study music
+    aliases: []
+    nodes: [mental/music]
+    kind: routine
+  - phrase: Practice math
+    aliases: [math practice, do math problems]
+    nodes: [mental/mathematics]
+    kind: routine
+  - phrase: Write an essay
+    aliases: [essay writing]
+    nodes: [mental/writing/essays-and-articles]
+    kind: task
+  - phrase: Write a blog post
+    aliases: [blog post, write a newsletter]
+    nodes: [mental/writing/essays-and-articles]
+    kind: task
+  - phrase: Write a poem
+    aliases: [poetry writing]
+    nodes: [mental/writing/creative-writing]
+    kind: task
+  - phrase: Write a short story
+    aliases: [creative writing, work on my novel]
+    nodes: [mental/writing/creative-writing]
+    kind: task
+
+  # --- financial --------------------------------------------------------------------------------
+  - phrase: Pay rent
+    aliases: [pay the rent, pay my rent]
+    nodes: [financial/bills-and-obligations]
+    kind: task
+  - phrase: Pay bills
+    aliases: [pay the bills, pay my bills, pay the electric bill, pay the phone bill, pay the internet bill]
+    nodes: [financial/bills-and-obligations]
+    kind: task
+  - phrase: Review my budget
+    aliases: [budget review, update my budget, do my budget, track my spending]
+    nodes: [financial/budgeting-and-cashflow]
+    kind: routine
+    cadence: once a week
+  - phrase: Review my investments
+    aliases: [check my portfolio, rebalance my portfolio, review my portfolio]
+    nodes: [financial/investing]
+    kind: task
+  - phrase: Contribute to my IRA
+    aliases: [contribute to my roth ira, max out my ira]
+    nodes: [financial/investing/retirement-accounts]
+    kind: task
+  - phrase: Build an emergency fund
+    aliases: [add to my emergency fund, top up the emergency fund]
+    nodes: [financial/saving-and-emergency-fund]
+    kind: task
+  - phrase: Move money to savings
+    aliases: [transfer to savings, put money in savings]
+    nodes: [financial/saving-and-emergency-fund]
+    kind: routine
+  - phrase: File my taxes
+    aliases: [file taxes, do my taxes, do taxes]
+    nodes: [financial/taxes-and-compliance]
+    kind: task
+  - phrase: Pay off my credit card
+    aliases: [pay down my credit card, pay down debt, pay off debt]
+    nodes: [financial/debt-and-credit/debt-payoff]
+    kind: task
+  - phrase: Check my credit score
+    aliases: [check credit score, check my credit report]
+    nodes: [financial/debt-and-credit/credit-health]
+    kind: task
+  - phrase: Update my resume
+    aliases: [update resume, polish my resume, work on my resume]
+    nodes: [financial/income-and-career/career-and-interviews]
+    kind: task
+  - phrase: Interview prep
+    aliases: [prepare for an interview, practice interview questions, mock interview]
+    nodes: [financial/income-and-career/career-and-interviews]
+    kind: task
+
+  # --- social -----------------------------------------------------------------------------------
+  - phrase: Call mom
+    aliases: [call dad, call my mom, call my dad, call my parents, call grandma, call grandpa, call my sister, call my brother, family dinner]
+    nodes: [social/family]
+    kind: routine
+    cadence: once a week
+  - phrase: Help the kids with homework
+    aliases: [help with homework, read to the kids, read a bedtime story]
+    nodes: [social/family/parenting]
+    kind: task
+  - phrase: Organize a family reunion
+    aliases: [plan a family reunion, family reunion]
+    nodes: [social/family/extended-family]
+    kind: task
+  - phrase: Catch up with a friend
+    aliases: [call a friend, coffee with a friend, hang out with friends, dinner with friends, have dinner with friends]
+    nodes: [social/friendships]
+    kind: task
+  - phrase: Date night
+    aliases: [plan a date night, date with my partner, anniversary dinner]
+    nodes: [social/romantic-and-partner]
+    kind: routine
+    cadence: once a week
+  - phrase: Volunteer in my community
+    aliases: [volunteer, volunteering, volunteer at the food bank, volunteer at the soup kitchen]
+    nodes: [social/community-and-volunteering/volunteering-and-service]
+    kind: task
+  - phrase: Attend a networking event
+    aliases: [networking event, go to a meetup, attend a meetup]
+    nodes: [social/professional-network/events-and-meetups]
+    kind: task
+  - phrase: Practice public speaking
+    aliases: [public speaking practice, toastmasters, rehearse my talk]
+    nodes: [social/communication-and-mentorship/public-speaking]
+    kind: task
+  - phrase: Mentoring session
+    aliases: [mentorship session, mentor check-in]
+    nodes: [social/communication-and-mentorship/mentoring-and-coaching]
+    kind: routine
+
+  # --- errands: upkeep, tracked in Dharma, never tagged -----------------------------------------
+  - phrase: Wash the dishes
+    aliases: [do the dishes, dishes, wash dishes, load the dishwasher, unload the dishwasher, empty the dishwasher]
+    kind: errand
+  - phrase: Do the laundry
+    aliases: [laundry, do laundry, do a load of laundry, fold the laundry, fold laundry]
+    kind: errand
+  - phrase: Take out the trash
+    aliases: [take out the garbage, take the trash out, take out the recycling]
+    kind: errand
+  - phrase: Vacuum
+    aliases: [vacuum the floors, vacuum the house, vacuum the living room]
+    kind: errand
+  - phrase: Clean the bathroom
+    aliases: [clean the toilet, scrub the bathroom]
+    kind: errand
+  - phrase: Clean the kitchen
+    aliases: [wipe down the counters, mop the floor, mop the kitchen floor]
+    kind: errand
+  - phrase: Clean my room
+    aliases: [tidy my room, tidy up, tidy the house, clean the house]
+    kind: errand
+  - phrase: Change the bed sheets
+    aliases: [change the sheets, wash the sheets]
+    kind: errand
+  - phrase: Buy groceries
+    aliases: [grocery shopping, go grocery shopping, get groceries, grocery run]
+    kind: errand
+  - phrase: Pick up the dry cleaning
+    aliases: [drop off the dry cleaning, get the dry cleaning]
+    kind: errand
+  - phrase: Mow the lawn
+    aliases: [mow the yard, rake the leaves]
+    kind: errand
+  - phrase: Water the plants
+    aliases: [water the houseplants, water the garden]
+    kind: errand
+  - phrase: Wash the car
+    aliases: [get a car wash, car wash]
+    kind: errand
+  - phrase: Put gas in the car
+    aliases: [get gas, fill up the tank]
+    kind: errand
+  - phrase: Get a haircut
+    aliases: [haircut]
+    kind: errand

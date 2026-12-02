@@ -25,7 +25,14 @@ scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 
 ## Classification
 
-A new task is tagged in this order: an exact catalog activity, then the Soul Tree classifier. A
+A new task is tagged in this order: the activity catalog, then the Soul Tree classifier. The
+catalog (`atma/soul_tree/activity_catalog.yaml`, shipped with the Soul Tree, or a Soul Tree Pack's
+`catalog_file`) pre-tags everyday activities ("leg day", "run 5k", "read 20 pages", "meditate 10
+min") onto tree nodes. A bare title that equals an entry or one of its aliases, or has the same
+content words once filler and numbers are dropped, is tagged with confidence 1.0 and
+`source: catalog`, with no model; a catalog errand ("do the dishes") is filed as an errand.
+Questions, negations and titles with a description go to the classifier. `atma soul-tree validate`
+fails when a catalog entry points at a node the tree doesn't have. A
 route at or above the auto-tag confidence links its tags, and a task can carry tags in two roots
 (a skill and a venture, say). A weaker route is stored on the task as a `suggestion` and the task
 stays `pending` for the daily pass (03:00, or **Classify now**), which also picks up tasks captured
@@ -35,7 +42,8 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off (exact catalog matches only). |
+| `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off: only activity catalog hits are tagged, with no model loaded. |
+| `ATMA_ACTIVITY_CATALOG` | unset | Catalog file to use; `""` turns the catalog off. Unset: the pack's catalog, else `activity_catalog.yaml` beside the Soul Tree YAML. |
 | `ATMA_CLASSIFIER_BACKEND` | `local` | `local` (offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
 | `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the local backend's embedding boost. |
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |

@@ -1,7 +1,8 @@
 """Route a task to Soul Tree tag paths with the Odin / hierarchical classifier.
 
 Capture (``governance.selection``), live preview (``governance.preview``), and the daily
-pass (``daily.run``) call :func:`route` when the exact catalog lookup finds nothing. A
+pass (``daily.run``) call :func:`route` when the activity catalog (``utils/taxonomy.py``) finds
+nothing. A
 confident route at or above the auto-tag gate links its governed Soul Tree tags; a weaker
 one (or a ``needs_context`` route with borderline top candidates) is kept on the task as
 a ``suggestion`` and the task stays ``pending`` for the daily pass, a stronger backend,
@@ -15,7 +16,7 @@ calibration), falling back cleanly to the offline ``local`` backend when ONNX as
 are absent.
 
 Configuration (environment, neutral defaults):
-    ATMA_CLASSIFIER                 ``hierarchical`` (default) or ``catalog`` (exact catalog only)
+    ATMA_CLASSIFIER                 ``hierarchical`` (default) or ``catalog`` (activity catalog only, no model)
     ATMA_CLASSIFIER_BACKEND         auto (``dual-system`` when ONNX present, else ``local``),
                                     or explicit ``local``, ``dual-system``, ``coarse_to_fine``,
                                     ``onnx_flat``, ``decision``, ``llm``, ``hosted``, ``module:Class``

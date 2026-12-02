@@ -75,15 +75,15 @@ def test_local_provider_and_malformed_output_fallback(owner, monkeypatch):
 
 @pytest.mark.parametrize("title,category,path", [
     ("Do three sets of squats at the gym","physical",["Strength Training","Squats"]),
-    ("Practice Python algorithms","mental",["Computer Science"]),
+    ("Study algorithms","mental",["Computer Science","Algorithms"]),
     ("Going to the Gym","physical",["Movement"]),
     ("Practice Hiragana Alphabet","mental",["Languages","Japanese","Hiragana"]),
     ("Practice writing katakana","mental",["Languages","Japanese","Katakana"]),
     ("Review hiragana and katakana","mental",["Languages","Japanese"]),
     ("Practice Japanese","mental",["Languages","Japanese"]),
     ("Practice French and Spanish","mental",["Languages"]),
-    ("Pay rent","financial",["Bills"]),
-    ("Catch up with a friend","social",["Relationships"]),
+    ("Pay rent","financial",["Bills and Obligations"]),
+    ("Catch up with a friend","social",["Friendships"]),
     ("Prepare for tomorrow","unclassified",[]),
 ])
 def test_catalog_capture(owner,title,category,path):
@@ -143,7 +143,7 @@ def test_model_budget_and_manual_links(owner,clean_db):
     from utils.daily import run
     for title in ("Prepare tomorrow","Think ahead","Try something new"):
         owner.post("/api/tasks",json={"title":title})
-    answer = lambda _: '{"target":"social/Community","source":"title"}'
+    answer = lambda _: '{"target":"social/Community and Volunteering","source":"title"}'
     assert run(answer,"example",1)["calls"] == 1
     assert run(answer,"example",1)["classified"] == 1
     unmatched = clean_db.query("select id from tasks where category='unclassified'")[0]["id"]
@@ -210,7 +210,7 @@ def test_unclear_intent_waits_for_context_then_routes_once(owner, clean_db):
     def decide(messages):
         payload = json.loads(messages[-1]["content"])
         assert payload["title"] == task["title"] and payload["description"] == context
-        return json.dumps({"target":"social/Relationships","source":"description"})
+        return json.dumps({"target":"social/Family","source":"description"})
     assert run(decide, "local-test")["classified"] == 1
     assert run(decide)["calls"] == 0
     row = clean_db.query("select category,classification from tasks where id=%s", (task["id"],))[0]

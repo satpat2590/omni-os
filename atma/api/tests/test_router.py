@@ -58,7 +58,7 @@ def _paths(db, task_id):
 
 
 def test_capture_routes_a_task_the_catalog_does_not_know(owner, clean_db):
-    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design"}).json()
     assert task["classification"]["method"] == "hierarchical"
     assert task["category"] == "mental"
     assert _paths(clean_db, task["id"]) == [("mental", ["Writing", "Essays and Articles"])]
@@ -96,7 +96,7 @@ def test_two_tag_route_links_both_tags(owner, clean_db, monkeypatch):
 
 def test_catalog_mode_keeps_the_old_behaviour(owner, clean_db, monkeypatch):
     monkeypatch.setenv("ATMA_CLASSIFIER", "catalog")
-    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design"}).json()
     assert task["classification"]["method"] == "pending"
     assert "classifier" not in task["classification"]
 
@@ -105,7 +105,7 @@ def test_daily_pass_classifies_tasks_captured_without_a_snapshot(owner, clean_db
     from utils.daily import run
     # A task from the old capture path: a category, no classification, no tags.
     row = clean_db.query("""insert into tasks(title,category) values
-        ('Write a blog post','mental') returning id""")[0]
+        ('Outline an opinion piece on urban transit design','mental') returning id""")[0]
     stats = run(None, mode="static")
     assert stats["classified"] == 1
     cls = clean_db.query("select classification from tasks where id=%s", (row["id"],))[0]["classification"]
@@ -126,7 +126,7 @@ def test_daily_pass_links_two_tags_and_replaces_its_own(owner, clean_db, monkeyp
 
 
 def test_manual_tag_records_a_correction_and_category_change_records_feedback(owner, clean_db):
-    task = owner.post("/api/tasks", json={"title": "Write a blog post"}).json()
+    task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design"}).json()
     other = clean_db.query("insert into tags(name,category) values ('Learning','mental') returning id")[0]["id"]
     res = owner.patch(f"/api/tasks/{task['id']}", json={"tag_id": other})
     assert res.status_code == 200, res.text
@@ -136,7 +136,7 @@ def test_manual_tag_records_a_correction_and_category_change_records_feedback(ow
     assert rows[0]["predicted"]["method"] == "hierarchical"
     assert rows[0]["corrected_paths"] == [{"tag_id": other, "category": "mental", "path": ["Learning"]}]
 
-    second = owner.post("/api/tasks", json={"title": "Write a blog post", "description": "for the company"}).json()
+    second = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "description": "for the company"}).json()
     owner.patch(f"/api/tasks/{second['id']}", json={"category": "financial"})
     kinds = [r["kind"] for r in clean_db.query("select kind from classification_feedback order by id")]
     assert kinds == ["correction", "category"]
@@ -159,7 +159,7 @@ def test_legacy_autotag_is_opt_in(owner, clean_db, monkeypatch):
         return []
 
     monkeypatch.setattr(main_mod, "auto_tag_task", fake_auto_tag)
-    task = owner.post("/api/tasks", json={"title": "Write a blog post", "category": "mental"}).json()
+    task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "category": "mental"}).json()
     assert task["classification"]["method"] == "hierarchical"
     assert calls == []
 
