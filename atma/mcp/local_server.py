@@ -1,12 +1,19 @@
 """MCP for one installed Omni owner. stdio and HTTP use the same domain commands.
 
 Over HTTP the same listener also answers a small REST surface under ``/api`` for scripts and
-harnesses that don't speak MCP. Both use the per-connection credentials from ``atma_agent.py grant``.
+harnesses that don't speak MCP. Both use the per-connection credentials from ``atma_agent.py grant``,
+or ones a client obtains itself by redeeming a pairing code (``atma_agent.py invite``, ``POST
+/api/pair``). ``/.well-known/atma`` describes the bridge to a client that is setting itself up.
 """
 import asyncio
+import hashlib
 import os
+import ssl
 import sys
+import threading
+import time
 import uuid
+from collections import deque
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -35,6 +42,9 @@ Title = Annotated[str, Field(min_length=1, max_length=255)]
 # task / routine: growth, linked to the Soul Tree. errand: no Soul Tree tag and no points.
 Kind = Literal["auto", "task", "routine", "errand"]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
+# Reachable without a credential: what a new client needs to set itself up, and nothing else.
+PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair")
+DISCOVERY_VERSION = 1
 
 
 class TaskFields(BaseModel):
@@ -102,7 +112,7 @@ class Authenticate:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope["path"] in PUBLIC_PATHS:
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
@@ -334,8 +344,115 @@ async def rest_preview(request: Request):
     return await _respond(run)
 
 
+# Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
+
+def ca_file(env=None):
+    """The CA clients must trust for this bridge's certificate, if it uses a private one:
+    ATMA_TLS_CA, else ca.pem beside ATMA_TLS_CERT (where ``atma_agent.py tls`` puts it)."""
+    env = os.environ if env is None else env
+    explicit = env.get("ATMA_TLS_CA")
+    if explicit:
+        return Path(explicit) if Path(explicit).is_file() else None
+    cert = env.get("ATMA_TLS_CERT")
+    beside = Path(cert).with_name("ca.pem") if cert else None
+    return beside if beside and beside.is_file() else None
+
+
+def fingerprint(pem_text):
+    """SHA-256 of a certificate's DER bytes, as SHA256:AB:CD:... (what openssl and browsers show)."""
+    der = ssl.PEM_cert_to_DER_cert(pem_text)
+    hexed = hashlib.sha256(der).hexdigest().upper()
+    return "SHA256:" + ":".join(hexed[i:i+2] for i in range(0, len(hexed), 2))
+
+
+def _base_url(request: Request):
+    urls = public_urls(os.environ.get("ATMA_PUBLIC_URL"))
+    host = request.headers.get("host", "")
+    for value in urls:  # answer with the public URL the client used, else the first one
+        if urlsplit(value).netloc == host:
+            return value.removesuffix("/mcp")
+    if urls:
+        return urls[0].removesuffix("/mcp")
+    return f"{request.url.scheme}://{host}"
+
+
+async def well_known(request: Request):
+    base = _base_url(request)
+    ca = ca_file()
+    body = {"service": "atma", "version": DISCOVERY_VERSION, "mcp_url": base + "/mcp", "rest_base": base + "/api",
+            "auth": {"scheme": "bearer", "header": "Authorization",
+                     "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}}},
+            "permissions": sorted(connections.PERMISSIONS),
+            "tls": ({"private_ca": base + "/.well-known/atma/ca.pem", "fingerprint": fingerprint(ca.read_text())}
+                    if ca else {"private_ca": None})}
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+async def well_known_ca(request: Request):
+    ca = ca_file()
+    if not ca:
+        return JSONResponse({"error": "This bridge uses a publicly trusted certificate"}, status_code=404)
+    from starlette.responses import Response
+    return Response(ca.read_text(), media_type="application/x-pem-file")
+
+
+class Throttle:
+    """Refuse pairing attempts after too many failures: per client address and in total, per window."""
+
+    def __init__(self, per_client=10, total=60, window=60.0, clock=time.monotonic):
+        self.per_client, self.total, self.window, self.clock = per_client, total, window, clock
+        self.failures = deque()
+        self.lock = threading.Lock()
+
+    def _trim(self):
+        cutoff = self.clock() - self.window
+        while self.failures and self.failures[0][0] < cutoff:
+            self.failures.popleft()
+
+    def blocked(self, client):
+        with self.lock:
+            self._trim()
+            mine = sum(1 for _, who in self.failures if who == client)
+            return mine >= self.per_client or len(self.failures) >= self.total
+
+    def failed(self, client):
+        with self.lock:
+            self.failures.append((self.clock(), client))
+
+
+PAIRING = Throttle()
+
+
+def _client_address(request: Request):
+    # Behind a tunnel every request comes from the proxy; it forwards the caller's address.
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+
+
+async def rest_pair(request: Request):
+    client = _client_address(request)
+    headers = {"Cache-Control": "no-store"}
+    if PAIRING.blocked(client):
+        return JSONResponse({"error": "Too many pairing attempts. Wait a minute."}, status_code=429,
+                            headers={**headers, "Retry-After": "60"})
+    try:
+        code = str((await _body(request)).get("code") or "")
+        paired = await asyncio.to_thread(connections.redeem, code)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400, headers=headers)
+    except PermissionError as exc:
+        PAIRING.failed(client)
+        return JSONResponse({"error": str(exc)}, status_code=400, headers=headers)
+    base = _base_url(request)
+    return JSONResponse({**jsonable_encoder(paired), "mcp_url": base + "/mcp", "rest_base": base + "/api"},
+                        status_code=201, headers=headers)
+
+
 def rest_routes():
     return [
+        Route("/.well-known/atma", well_known, methods=["GET"]),
+        Route("/.well-known/atma/ca.pem", well_known_ca, methods=["GET"]),
+        Route("/api/pair", rest_pair, methods=["POST"]),
         Route("/api/whoami", rest_whoami, methods=["GET"]),
         Route("/api/tasks", rest_list_tasks, methods=["GET"]),
         Route("/api/tasks", rest_create_task, methods=["POST"]),
