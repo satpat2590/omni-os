@@ -1,7 +1,7 @@
 // The app's only door to the bridge. Every call goes through `request`, which adds the credential as
 // a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
-// Routes a bridge may not have yet (OMNI-113: tags, one task, edits) throw Unsupported, and the
-// screens degrade instead of failing.
+// Routes an older bridge may not have (tags, one task, edits, history, confirm) throw Unsupported,
+// and the screens degrade instead of failing. Types come from the bridge's OpenAPI document.
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -9,15 +9,15 @@ export type Task = Schemas["Task"];
 export type NewTask = Schemas["NewTask"];
 export type TaskFields = Schemas["TaskFields"];
 export type CheckIn = Schemas["CheckIn"];
-export type CompletionReceipt = Schemas["CompletionReceipt"];
+export type CompletionReceipt = Schemas["CheckInResult"];
 export type Completion = Schemas["Completion"];
 export type Confirmation = Schemas["Confirmation"];
 export type Preview = Schemas["Preview"];
-export type Tag = Schemas["Tag"];
 export type Suggestion = Schemas["Suggestion"];
+export type Tag = Schemas["Tag"];
 export type Paired = Schemas["Paired"];
 export type Identity = Schemas["Identity"];
-export type Permission = Schemas["Permission"];
+export type Permission = Identity["permissions"][number];
 
 export interface Connection {
   bridge: string;
@@ -86,7 +86,7 @@ export function normalizeBridge(input: string): string {
 interface Options {
   body?: unknown;
   idempotencyKey?: string;
-  /** The route arrived with OMNI-113; a 404 or 405 means this bridge predates it. */
+  /** A 404 or 405 means this bridge predates the route. */
   optional?: boolean;
   timeoutMs?: number;
 }
@@ -147,7 +147,7 @@ export async function pair(bridgeInput: string, code: string): Promise<Connectio
     credential: paired.credential,
     connectionId: paired.connection_id,
     name: paired.name,
-    permissions: paired.permissions,
+    permissions: paired.permissions as Permission[],
   };
 }
 
@@ -176,5 +176,8 @@ export const api = {
   listCompletions: (conn: Connection, limit = 50, offset = 0) =>
     call<Completion[]>(conn, "GET", `/api/completions?limit=${limit}&offset=${offset}`, { optional: true }),
   confirm: (conn: Connection, completionId: number, key: string) =>
-    call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
+    call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, {
+      idempotencyKey: key,
+      optional: true,
+    }),
 };

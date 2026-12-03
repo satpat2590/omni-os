@@ -22,7 +22,7 @@ The same build is meant to be wrapped by a desktop and mobile shell (OMNI-117).
    `confirm` lets the app settle check-ins that wait for the owner. Leave it out for a device someone else holds.
 3. Open `/app/` on the device, enter the code, and install the app from the browser's menu (Add to Home Screen on iOS).
 
-If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_APP_ORIGINS` (see [the bridge README](../atma/mcp/README.md#the-atma-app)).
+If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already (see [the bridge README](../atma/mcp/README.md#rest)).
 
 ## How it keeps your data
 
@@ -38,7 +38,7 @@ History shows each check-in's credit: **Verified** (a device or the task's polic
 
 ```sh
 npm ci
-npm run dev          # Vite dev server; add its origin to ATMA_APP_ORIGINS on a local bridge
+npm run dev          # Vite dev server; a local bridge allows loopback origins
 npm run check        # Biome lint and format
 npm run typecheck
 npm test             # Vitest + Testing Library
@@ -46,7 +46,7 @@ npm run build
 npm run gen:api      # regenerate src/api/schema.d.ts from openapi/atma.json
 ```
 
-`openapi/atma.json` describes the routes the app calls. It stands in until the bridge publishes `/api/openapi.json` (OMNI-113); then generate from that instead (`npx openapi-typescript <bridge>/api/openapi.json -o src/api/schema.d.ts`). Routes marked `x-atma-optional` may be missing on an older bridge, and the app degrades: no tree search in the picker, no editing.
+`openapi/atma.json` is the bridge's own OpenAPI document (`GET /api/openapi.json`), written by `npm run gen:spec` from `atma/mcp/local_server.py`, and `npm run gen:api` types the client from it. A bridge older than that document lacks some routes (tags, one task, edits, history, confirm); the app degrades instead of failing: no tree search in the picker, no editing, no history.
 
 ### End-to-end tests
 

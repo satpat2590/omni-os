@@ -1,6 +1,6 @@
 """A throwaway Atma bridge for the app's end-to-end tests.
 
-    python e2e/bridge.py serve --port 8799 --db NAME [--app-dir dist] [--origins URL,...]
+    python e2e/bridge.py serve --port 8799 --db NAME [--app-dir dist] [--origins URL,...]   # ATMA_CORS_ORIGINS
     python e2e/bridge.py invite --db NAME --allow check_in manage confirm
     python e2e/bridge.py policy --db NAME --title TITLE
     python e2e/bridge.py drop --db NAME
@@ -72,7 +72,7 @@ def serve(args):
         db = use(args.db)
         db.query("insert into users (id, name, user_type) values (1, 'Owner', 'human') on conflict do nothing")
         db.query("select setval('users_id_seq', 1, true)")
-        env = {"ATMA_APP_ORIGINS": args.origins or ""}
+        env = {"ATMA_CORS_ORIGINS": args.origins or ""}
         if args.app_dir:
             env["ATMA_APP_DIR"] = str(Path(args.app_dir).resolve())
         import signal

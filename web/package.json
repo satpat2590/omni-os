@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "e2e": "playwright test",
-    "gen:api": "openapi-typescript openapi/atma.json -o src/api/schema.d.ts"
+    "gen:api": "openapi-typescript openapi/atma.json --default-non-nullable false -o src/api/schema.d.ts",
+    "gen:spec": "${ATMA_PYTHON:-../atma/api/.venv/bin/python} scripts/openapi.py"
   },
   "dependencies": {
     "react": "19.3.1",

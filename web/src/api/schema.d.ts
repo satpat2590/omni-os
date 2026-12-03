@@ -11,7 +11,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Describe this bridge to a client setting itself up */
         get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/atma/ca.pem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The private CA to trust; compare its fingerprint with the one you were given */
+        get: operations["caCertificate"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29,7 +47,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Redeem a one-time pairing code for a credential */
         post: operations["pair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This document */
+        get: operations["openapi"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -43,6 +79,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * This connection's identity and permissions
+         * @description Needs the `read` permission.
+         */
         get: operations["whoami"];
         put?: never;
         post?: never;
@@ -59,8 +99,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Active tasks, with kind, routine quotas and check-in availability
+         * @description Needs the `read` permission.
+         */
         get: operations["listTasks"];
         put?: never;
+        /**
+         * Create a task. Leave kind unset to let Atma decide
+         * @description Needs the `manage` permission.
+         */
         post: operations["createTask"];
         delete?: never;
         options?: never;
@@ -72,44 +120,66 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
             cookie?: never;
         };
+        /**
+         * One task, including an archived one
+         * @description Needs the `read` permission.
+         */
         get: operations["getTask"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Change the fields you send. Explicit null clears a routine or manual tag; kind refiles the task
+         * @description Needs the `manage` permission.
+         */
         patch: operations["updateTask"];
         trace?: never;
     };
-    "/api/tasks/{task_id}/complete": {
+    "/api/tasks/{task_id}/archive": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        post: operations["completeTask"];
+        /**
+         * Take a task off the active list, keeping its history
+         * @description Needs the `manage` permission.
+         */
+        post: operations["archiveTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/preview": {
+    "/api/tasks/{task_id}/complete": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
             cookie?: never;
         };
-        get: operations["preview"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Log a check-in, with evidence when a device or service saw it
+         * @description Needs the `check_in` permission.
+         */
+        post: operations["completeTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -123,6 +193,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Tags with their category and path, for choosing tag_id
+         * @description Needs the `read` permission.
+         */
         get: operations["listTags"];
         put?: never;
         post?: never;
@@ -139,6 +213,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Check-in history, newest first
+         * @description Needs the `read` permission.
+         */
         get: operations["listCompletions"];
         put?: never;
         post?: never;
@@ -152,12 +230,58 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                completion_id: number;
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
+        /**
+         * Confirm, as the owner, a check-in whose verdict is needs_owner
+         * @description Needs the `confirm` permission.
+         */
         post: operations["confirmCompletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A snapshot; with after=revision, wait up to seconds for the next change
+         * @description Needs the `read` permission.
+         */
+        get: operations["waitForProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a title would be filed, without saving it
+         * @description Needs the `read` permission.
+         */
+        get: operations["previewTask"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -168,137 +292,350 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        Error: {
-            error: string;
-            detail?: unknown;
+        /**
+         * CheckIn
+         * @description The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
+         */
+        CheckIn: {
+            /**
+             * Notes
+             * @default
+             */
+            notes?: string | null;
+            /**
+             * Quality
+             * @default null
+             */
+            quality?: number | null;
+            /** @default null */
+            evidence?: components["schemas"]["CompletionEvidence"] | null;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
-        /** @enum {string} */
-        Permission: "read" | "manage" | "check_in" | "confirm";
-        Discovery: {
-            /** @constant */
-            service: "atma";
-            version: number;
-            mcp_url?: string;
-            rest_base: string;
-            permissions?: components["schemas"]["Permission"][];
+        /**
+         * CompletionEvidence
+         * @description Proof offered with a check-in (stored as an evidence row, migrations 010 and 012).
+         *
+         *     source names the instrument or service the proof came from (whoop, apple_health, strava, photo),
+         *     not the agent that relays it. external_id is that service's ID for the observed thing (the
+         *     workout ID): the same (source, external_id) is recorded once, so a retry, replay or second agent
+         *     reporting the same workout cannot complete the task again.
+         */
+        CompletionEvidence: {
+            /**
+             * Kind
+             * @default telemetry
+             * @enum {string}
+             */
+            kind?: "file" | "image" | "audio" | "video" | "text" | "telemetry";
+            /** Source */
+            source: string;
+            /**
+             * External Id
+             * @default null
+             */
+            external_id?: string | null;
+            /**
+             * Summary
+             * @default null
+             */
+            summary?: string | null;
+            /**
+             * Uri
+             * @default null
+             */
+            uri?: string | null;
+            /**
+             * Content Hash
+             * @default null
+             */
+            content_hash?: string | null;
+            /**
+             * Mime
+             * @default null
+             */
+            mime?: string | null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
         };
-        Identity: {
-            id: string;
-            name: string;
-            permissions: components["schemas"]["Permission"][];
+        /**
+         * NewTask
+         * @description The body of ``POST /api/tasks``.
+         */
+        NewTask: {
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+            /**
+             * Kind
+             * @default null
+             */
+            kind?: ("auto" | "task" | "routine" | "errand") | null;
+            /** @default null */
+            routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Tag Id
+             * @default null
+             */
+            tag_id?: number | null;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
-        Paired: {
-            connection_id: string;
-            name: string;
-            permissions: components["schemas"]["Permission"][];
-            credential: string;
-            mcp_url?: string;
-            rest_base: string;
+        /**
+         * Retry
+         * @description The optional body of ``POST /api/tasks/{id}/archive``.
+         */
+        Retry: {
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
-        /** @enum {string} */
-        Kind: "task" | "routine" | "errand";
+        /** Routine */
         Routine: {
-            /** @enum {string} */
+            /**
+             * Kind
+             * @enum {string}
+             */
             kind: "interval" | "weekly";
+            /** Count */
             count: number;
+            /**
+             * Timezone
+             * @default UTC
+             */
             timezone?: string;
         };
-        Progress: {
-            start: string;
-            end: string;
-            target: number;
-            done: number;
-            can_check_in: boolean;
+        /**
+         * TaskFields
+         * @description Omit fields to keep them. Clear a routine or manual tag with explicit null.
+         */
+        TaskFields: {
+            /**
+             * Title
+             * @default null
+             */
+            title?: string | null;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+            /** @default null */
+            routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Tag Id
+             * @default null
+             */
+            tag_id?: number | null;
+            /**
+             * Kind
+             * @default null
+             */
+            kind?: ("task" | "routine" | "errand") | null;
+        };
+        Error: {
+            /** @description What went wrong, for a person to read. */
+            error: unknown;
+            /** @description Field errors, on 422 */
+            detail?: Record<string, never>[];
+        };
+        Identity: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            permissions: ("check_in" | "confirm" | "manage" | "read")[];
         };
         Task: {
             id: number;
             title: string;
             description?: string | null;
-            category: string;
-            priority?: number | null;
-            due_date?: string | null;
-            is_recurring?: boolean;
-            recurrence_pattern?: string | null;
-            is_active: boolean;
-            created_at?: string;
-            routine?: components["schemas"]["Routine"] | null;
-            kind: components["schemas"]["Kind"];
-            progress?: components["schemas"]["Progress"];
-        };
-        NewTask: {
-            title: string;
-            description?: string | null;
             /** @enum {string} */
-            kind?: "auto" | "task" | "routine" | "errand";
+            kind: "task" | "routine" | "errand";
+            category?: string | null;
+            is_active: boolean;
             routine?: components["schemas"]["Routine"] | null;
-            tag_id?: number | null;
-            request_id?: string;
+            progress?: components["schemas"]["RoutineProgress"];
+            due_date?: string | null;
+            priority?: number | null;
+            is_recurring?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            assigned_to?: number | null;
+            assigned_to_name?: string | null;
+        } & {
+            [key: string]: unknown;
         };
-        TaskFields: {
-            title?: string;
-            description?: string | null;
-            routine?: components["schemas"]["Routine"] | null;
-            tag_id?: number | null;
-            kind?: components["schemas"]["Kind"];
-        };
-        CheckIn: {
-            notes?: string;
-            quality?: number;
-            request_id?: string;
-        };
-        /** @enum {string} */
-        CreditState: "verified" | "self_verified" | "unverified";
-        CompletionReceipt: {
-            message: string;
-            task_id: number;
-            completed_at?: string;
-            points_earned: number;
-            completion_id?: number | null;
-            credit_state?: components["schemas"]["CreditState"] | null;
-        };
-        Suggestion: {
-            category: string;
-            path: string[];
-            confidence: number;
-            tag_id?: number | null;
-            label?: string;
-        };
-        Preview: {
-            kind: components["schemas"]["Kind"];
-            schedule?: unknown;
-            auto?: boolean;
-            suggestions: components["schemas"]["Suggestion"][];
+        /** @description This window's quota and check-ins, for an active routine */
+        RoutineProgress: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            target: number;
+            /** @description Distinct days checked in */
+            done: number;
+            /** @description False once today is logged or the target is met */
+            can_check_in: boolean;
         };
         Tag: {
             id: number;
             category: string;
+            /** @description Root first */
             path: string[];
         };
-        /** @enum {string} */
-        Verdict: "accepted" | "rejected" | "needs_owner";
         Completion: {
             id: number;
             task_id: number;
             task_title: string;
             task_category?: string;
+            /** Format: date-time */
             completed_at: string;
             notes?: string | null;
+            was_late?: boolean | null;
             quality?: number | null;
+            time_spent_minutes?: number | null;
             points: number;
-            credit_state: components["schemas"]["CreditState"];
+            /** @enum {string} */
+            credit_state: "verified" | "self_verified" | "unverified";
             source: string;
-            verdict?: components["schemas"]["Verdict"] | null;
+            connection_id?: string | null;
+            check_in?: Record<string, never> | null;
+            verdict?: ("accepted" | "rejected" | "needs_owner") | null;
             rationale?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         Confirmation: {
             completion_id: number;
-            verdict: components["schemas"]["Verdict"];
-            credit_state: components["schemas"]["CreditState"];
+            /** @enum {string} */
+            verdict: "accepted";
+            /** @enum {string} */
+            credit_state: "self_verified";
+        };
+        CheckInResult: {
+            message: string;
+            task_id: number;
+            points_earned?: number;
+            /** Format: date-time */
+            completed_at?: string;
+            completion_id?: number | null;
+            credit_state?: ("verified" | "self_verified" | "unverified") | null;
+        } & {
+            [key: string]: unknown;
+        };
+        Preview: {
+            method: string;
+            /** @enum {string} */
+            kind?: "task" | "routine" | "errand";
+            schedule?: Record<string, never> | null;
+            suggestions: components["schemas"]["Suggestion"][];
+        } & {
+            [key: string]: unknown;
+        };
+        Suggestion: {
+            category: string;
+            path: string[];
+            confidence: number;
+            label?: string;
+            tag_id?: number | null;
+            node_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        Progress: {
+            /** @description Pass back as after to wait for the next change */
+            revision: number;
+            changed: boolean;
+            /** @description Active tasks, when changed */
+            tasks?: components["schemas"]["Task"][];
+        };
+        Paired: {
+            /** Format: uuid */
+            connection_id: string;
+            name: string;
+            permissions: string[];
+            /** @description Shown once. Send it as Authorization: Bearer. */
+            credential: string;
+            mcp_url: string;
+            rest_base: string;
+        } & {
+            [key: string]: unknown;
+        };
+        Discovery: {
+            [key: string]: unknown;
         };
     };
     responses: {
-        /** @description Refused */
-        Error: {
+        /** @description Not JSON, or the command was refused */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No valid credential */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description This connection lacks the permission */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Unknown task, or not this owner's */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Not in a state this change applies to */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A field failed validation */
+        Invalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Too many failed attempts; wait a minute */
+        TooMany: {
             headers: {
                 [name: string]: unknown;
             };
@@ -309,6 +646,7 @@ export interface components {
     };
     parameters: {
         TaskId: number;
+        /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
         IdempotencyKey: string;
     };
     requestBodies: never;
@@ -326,7 +664,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Bridge description */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -335,6 +673,27 @@ export interface operations {
                     "application/json": components["schemas"]["Discovery"];
                 };
             };
+        };
+    };
+    caCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PEM */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pem-file": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     pair: {
@@ -352,7 +711,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Paired */
+            /** @description Paired: store the credential */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -361,8 +720,28 @@ export interface operations {
                     "application/json": components["schemas"]["Paired"];
                 };
             };
-            400: components["responses"]["Error"];
-            429: components["responses"]["Error"];
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooMany"];
+        };
+    };
+    openapi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
         };
     };
     whoami: {
@@ -374,7 +753,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This connection */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -383,7 +762,7 @@ export interface operations {
                     "application/json": components["schemas"]["Identity"];
                 };
             };
-            401: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     listTasks: {
@@ -395,7 +774,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active tasks */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -404,12 +783,14 @@ export interface operations {
                     "application/json": components["schemas"]["Task"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     createTask: {
         parameters: {
             query?: never;
             header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -430,8 +811,10 @@ export interface operations {
                     "application/json": components["schemas"]["Task"];
                 };
             };
-            403: components["responses"]["Error"];
-            422: components["responses"]["Error"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
         };
     };
     getTask: {
@@ -445,7 +828,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One task */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -454,12 +837,15 @@ export interface operations {
                     "application/json": components["schemas"]["Task"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     updateTask: {
         parameters: {
             query?: never;
             header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -473,7 +859,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -482,12 +868,52 @@ export interface operations {
                     "application/json": components["schemas"]["Task"];
                 };
             };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    archiveTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Retry"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
     completeTask: {
         parameters: {
             query?: never;
             header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -501,40 +927,20 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded (or the original receipt for a retried request id) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CompletionReceipt"];
+                    "application/json": components["schemas"]["CheckInResult"];
                 };
             };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    preview: {
-        parameters: {
-            query: {
-                title: string;
-                description?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description How the title would be filed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Preview"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
     listTags: {
@@ -546,7 +952,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Soul Tree tags */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -555,6 +961,7 @@ export interface operations {
                     "application/json": components["schemas"]["Tag"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listCompletions: {
@@ -569,7 +976,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Check-ins, newest first */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -578,12 +985,15 @@ export interface operations {
                     "application/json": components["schemas"]["Completion"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
         };
     };
     confirmCompletion: {
         parameters: {
             query?: never;
             header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -591,9 +1001,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Retry"];
+            };
+        };
         responses: {
-            /** @description Confirmed for the owner */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -602,9 +1016,62 @@ export interface operations {
                     "application/json": components["schemas"]["Confirmation"];
                 };
             };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    waitForProgress: {
+        parameters: {
+            query?: {
+                after?: number;
+                seconds?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    previewTask: {
+        parameters: {
+            query: {
+                title: string;
+                description?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

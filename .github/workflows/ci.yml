@@ -88,6 +88,13 @@ jobs:
           uv venv --python 3.12 atma/api/.venv
           uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
       - run: npm ci
+      - name: The app's API types match the bridge
+        env:
+          ATMA_PYTHON: ${{ github.workspace }}/atma/api/.venv/bin/python
+        run: |
+          npm run gen:spec
+          npm run gen:api
+          git diff --exit-code -- openapi src/api/schema.d.ts
       - name: Lint, types, unit tests, build
         run: |
           npm run check

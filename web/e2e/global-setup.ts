@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { PYTHON, pythonEnv, SCRIPT, WEB } from "./fixture";
-import { BRIDGE_PORT, PREVIEW_PORT } from "./ports";
+import { BRIDGE_PORT } from "./ports";
 
 async function waitFor(url: string, child: ChildProcess, seconds = 40) {
   for (let i = 0; i < seconds * 4; i += 1) {
@@ -31,18 +31,7 @@ export default async function globalSetup() {
   process.env.E2E_DB = db; // workers inherit it
   const bridge = spawn(
     PYTHON,
-    [
-      SCRIPT,
-      "serve",
-      "--db",
-      db,
-      "--port",
-      String(BRIDGE_PORT),
-      "--app-dir",
-      dist,
-      "--origins",
-      `http://127.0.0.1:${PREVIEW_PORT}`,
-    ],
+    [SCRIPT, "serve", "--db", db, "--port", String(BRIDGE_PORT), "--app-dir", dist],
     { env: pythonEnv(), stdio: ["ignore", "inherit", "inherit"] },
   );
   await waitFor(`http://127.0.0.1:${BRIDGE_PORT}/.well-known/atma`, bridge);

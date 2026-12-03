@@ -3,7 +3,7 @@ import { BRIDGE_PORT, PREVIEW_PORT } from "./e2e/ports";
 
 // End-to-end: the built app against a throwaway bridge and database (e2e/global-setup.ts), on all
 // three engines. The bridge serves the app at /app/; `vite preview` serves the same build on a second
-// origin to exercise the CORS allowlist. Run `npm run build` first.
+// origin to exercise CORS (the bridge allows loopback origins). Run `npm run build` first.
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
