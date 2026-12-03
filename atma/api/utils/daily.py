@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 
 from . import governance, router
 from .db import db
-from .taxonomy import CATALOG, REVISION, lookup, words
+from . import taxonomy
+from .taxonomy import catalog_paths, words
 
 
 def owner_id() -> int:
@@ -33,14 +34,15 @@ class Selection:
 
 def assisted(row, hint, complete, choices, profile=None):
     existing = {f"tag:{tag['id']}": tag for tag in choices[:80]}
+    catalog = catalog_paths(hint)
     paths = {
         "/".join((root, *path)): (root, path)
-        for root, branches in CATALOG.items() if not hint or root == hint
+        for root, branches in catalog.items()
         for path in branches
     }
     # Put the activity last, after the vocabulary, for small context models.
     payload = {
-        "catalog": {name: CATALOG[root][path][0] for name, (root, path) in paths.items()},
+        "catalog": {name: (catalog[root][path] or (path[-1],))[0] for name, (root, path) in paths.items()},
         "existing": {key: "/".join([tag["category"], *tag["path"]]) for key, tag in existing.items()},
         "title": row["title"],
         "description": row["description"],
@@ -110,10 +112,10 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
              ((classification->>'method'='needs_context' OR (%s AND classification->>'method'='nlp')) AND classification->>'policy' IS DISTINCT FROM %s)
              OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s) OR title IS DISTINCT FROM classification->>'input_title'
              OR description IS DISTINCT FROM classification->>'input_description')))
-        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,revisit_nlp,policy,str(REVISION)))
+        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,revisit_nlp,policy,str(taxonomy.revision())))
     for row in rows:
         # A task captured outside governance has no snapshot; its chosen category is the hint.
-        old = row["classification"] or {"hint": row["category"] if row["category"] in CATALOG else None}
+        old = row["classification"] or {"hint": row["category"] if row["category"] in taxonomy.roots() else None}
         ours = set(governance.decision_tags(old))
         if set(row["links"]) != ours:
             stats["skipped"] += 1
@@ -122,7 +124,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         if row["category"] != old.get("assigned_category",row["category"]):
             continue
         text, _ = governance.activity(row["title"], row["description"])
-        root,path,method = lookup(text,row["description"],hint)
+        hit = taxonomy.match(text, row["description"], hint, errands=router.errands_enabled())
         selection = None
         existing = None
         support = None
@@ -130,7 +132,16 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         routed = {}
         route_paths = []
         errand = False
-        if not path:
+        if hit is not None:
+            # The activity catalog: a known everyday activity, tagged (or filed as an errand) as is.
+            root, path, method = governance.catalog_target(hit)
+            errand = hit.is_errand
+            routed = governance.catalog_snapshot(hit)
+            if len(hit.paths) > 1:
+                route_paths = hit.items()
+        else:
+            root, path, method = hint or "unclassified", [], "pending"
+        if not path and not errand:
             result = router.route(text, row["description"], hint)
             if result is not None:
                 routed = result.snapshot()
@@ -200,7 +211,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 for fresh in new_tags:
                     if fresh not in links:
                         cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)",(row["id"],fresh))
-            decision = dict(policy_version=2,policy=policy,catalog_revision=REVISION,method=method,tag_id=tag,path=path,hint=hint,
+            decision = dict(policy_version=2,policy=policy,catalog_revision=taxonomy.revision(),method=method,tag_id=tag,path=path,hint=hint,
                             assigned_category=root,input_title=row["title"],input_description=row["description"],
                             attempted_at=datetime.now(timezone.utc).isoformat(), **routed)
             if len(new_tags) > 1:

@@ -5,7 +5,7 @@ classifier, and a fresh install already tags tasks with an offline scorer that d
 A model only makes the tags better. This page lists every way a task gets onto the Soul Tree,
 from none at all to a fine-tuned model, what each needs, and how to switch.
 
-Capture tries, in order: an exact catalog activity, then the configured Soul Tree backend. A route
+Capture tries, in order: a catalog activity, then the configured Soul Tree backend. A route
 at or above the auto-tag gate links its tags. A weaker one is kept as a suggestion and retried by
 the daily pass. Nothing is ever lost by tagging poorly: an untagged task is still tracked and
 completed, and it earns its points when it is tagged later.
@@ -24,7 +24,7 @@ completed, and it earns its points when it is tagged later.
 
 ### 1. Dharma only
 
-`ATMA_CLASSIFIER=catalog` turns Soul Tree routing off. Tasks matching a catalog activity exactly
+`ATMA_CLASSIFIER=catalog` turns Soul Tree routing off. Tasks matching a catalog activity
 are still tagged; everything else is filed without tags and waits. Use it to run Atma purely as a
 task manager.
 
@@ -37,10 +37,15 @@ paths. The CLI's `atma add-task --category` narrows routing to one root but does
 
 ### 3. Activity catalog
 
-Common activities map straight to a tree path, with confidence 1.0 and no model
-(`utils/taxonomy.py`, `lookup`). Today the catalog is small, hardcoded, and matches exact titles
-only. A versioned, alias-aware catalog shipped with the Soul Tree is planned, so that most everyday
-tasks are tagged with no model at all.
+Everyday activities ("leg day", "run 5k", "read 20 pages", "meditate 10 min") are pre-tagged onto
+tree nodes in `atma/soul_tree/activity_catalog.yaml`, shipped with the Soul Tree (a Soul Tree Pack
+can bring its own `catalog_file`). A title with no description matches an entry when it equals the
+phrase or an alias, or has the same content words once filler and numbers are dropped ("run 10k"
+matches "run 5k"). A match is tagged with confidence 1.0 and `source: catalog`, with no model; a
+catalog errand ("do the dishes") is filed as an errand. Questions and negations ("no run today")
+never match. `ATMA_ACTIVITY_CATALOG` picks another file (`""` turns the catalog off), and
+`atma soul-tree validate` fails when an entry points at a node the tree doesn't have. Adding
+entries is the cheapest way to tag more tasks with no model.
 
 ### 4. Offline scorer (the default)
 

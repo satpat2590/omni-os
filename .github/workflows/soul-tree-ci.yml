@@ -7,6 +7,7 @@ on:
     paths:
       - "atma/soul_tree/**"
       - "atma/api/utils/classifiers/benchmark*.json"
+      - "atma/api/utils/taxonomy.py"
       - "atma/api/tests/test_soul_tree_*.py"
       - ".agents/skills/atma-soul-tree/**"
       - ".agents/skills/soul-tree-*/**"
@@ -19,6 +20,7 @@ on:
     paths:
       - "atma/soul_tree/**"
       - "atma/api/utils/classifiers/benchmark*.json"
+      - "atma/api/utils/taxonomy.py"
       - "atma/api/tests/test_soul_tree_*.py"
       - ".agents/skills/atma-soul-tree/**"
       - ".agents/skills/soul-tree-*/**"

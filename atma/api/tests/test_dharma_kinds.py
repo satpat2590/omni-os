@@ -193,7 +193,8 @@ def test_an_errand_is_tracked_but_earns_nothing(clean_db, offline_router):
 
     row = governance.create(TaskCreate(title="Wash the dishes"), 1, 1)
     assert row["category"] == "errand" and row["kind"] == "errand"
-    assert row["classification"]["method"] == "errand" and row["classification"]["kind"] == "errand"
+    # An everyday chore is a catalog errand: filed with no model (OMNI-115).
+    assert row["classification"]["method"] == "catalog" and row["classification"]["kind"] == "errand"
     assert _tags(clean_db, row["id"]) == []
     done = complete_task_record(row["id"], None)
     assert done["points_earned"] == 0 and "no Soul Tree points" in done["message"]
@@ -268,7 +269,7 @@ def test_the_daily_pass_files_waiting_chores_as_errands(clean_db, offline_router
     stats = daily.run()
     assert stats["errands"] == 1
     after = clean_db.query("SELECT kind, category, classification FROM tasks WHERE id=%s", (row["id"],))[0]
-    assert after["kind"] == "errand" and after["classification"]["method"] == "errand"
+    assert after["kind"] == "errand" and after["classification"]["method"] == "catalog"
     # Errands are settled: the next pass leaves them alone.
     assert daily.run()["errands"] == 0
 

@@ -7,6 +7,7 @@ from .audit import (
     node_positive_doc,
     render_audit_report,
 )
+from .catalog import resolve_catalog_path, validate_catalog
 from .board_facade import (
     BOARD_STATUSES,
     KIND_TO_LABELS,
@@ -142,6 +143,7 @@ __all__ = [
     "render_probe_report",
     "render_text",
     "resolve_active_pack",
+    "resolve_catalog_path",
     "resolve_drift_policy_path",
     "resolve_omni_board_bin",
     "resolve_snapshots_dir",
@@ -152,5 +154,6 @@ __all__ = [
     "save_tree",
     "slugify",
     "sync_to_db",
+    "validate_catalog",
     "validate_tree",
 ]
