@@ -212,7 +212,7 @@ def test_desktop_warm_preview_daemon_serves_and_shuts_down(
             via_daemon = desktop_mod.preview({"title": "Call mom", "description": ""})
             assert via_daemon["method"] == "catalog"
             assert via_daemon["auto"] is True
-            assert via_daemon["suggestions"][0]["label"] == "Social → Relationships"
+            assert via_daemon["suggestions"][0]["label"] == "Social → Family"
 
             desktop_mod._reset_preview_daemon(sock_path)
         finally:

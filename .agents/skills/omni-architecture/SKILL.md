@@ -64,8 +64,9 @@ read or write there. Roles are in `AGENTS.md`.
 
 1. **Capture (Dharma + Dokim).** In Atma.app or CLI (`atma dharma add`): `desktop.py add` →
    `governance.create`. Over HTTP: `POST /api/tasks` (governed when `ATMA_GOVERNANCE=1` or when no
-   category is given). Governance runs `taxonomy.lookup`: an exact catalog activity is tagged
-   immediately; anything else is `pending`.
+   category is given). Governance runs `taxonomy.match` against the activity catalog
+   (`atma/soul_tree/activity_catalog.yaml`): a known everyday activity is tagged immediately with
+   confidence 1.0 (`source: catalog`), or filed as an errand; anything else goes to the router.
 2. **Classification (Soul Tree).** `scripts/classifier.py` runs `utils/daily.run` at 03:00, or on
    **Classify now**. It works through the catalog, then local NLP (`semantic.choose`, which abstains
    when unsure), then the provider when the owner enabled one, within a per-pass call budget. It

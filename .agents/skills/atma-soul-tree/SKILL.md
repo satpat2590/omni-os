@@ -59,6 +59,7 @@ nodes:
 - Sibling names under the same parent are unique (case-insensitive) and at most 50 characters.
 - Every node has a non-empty `description`, first-person `outcome` hypothesis, valid `includes`/`excludes` string lists, and valid `examples`.
 - Content in `omni_soul_tree.yaml` must stay 100% neutral and public (no personal names, emails, machine paths, or private domains).
+- The activity catalog shipped beside the tree (`activity_catalog.yaml`, or a pack manifest's `catalog_file`) is checked too: every entry's `nodes` must exist in the tree (an errand lists none), phrases and aliases must not repeat or collide on content words, and `cadence` hints must be schedules Atma can read. Renaming, moving or removing a node therefore fails `validate` until the catalog is updated (bump its `revision`). `--catalog PATH` checks another file; `--no-catalog` checks the tree alone.
 
 ### Structural & Semantic Hygiene (`atma soul-tree audit --strict [--semantic]`)
 - **Unbounded scale (NO global node count cap):** Omni's Soul Tree has **no artificial global node cap** (never impose a 300-node ceiling). Instead, enforce local neighborhood hygiene and cross-branch duplicate detection so the graph stays crisp as it expands across the full universe of skills and subjects.

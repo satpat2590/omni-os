@@ -50,10 +50,12 @@ from atma.soul_tree import (
     render_expand_check_report,
     render_probe_report,
     render_text,
+    resolve_catalog_path,
     resolve_tree_path,
     save_snapshot,
     save_tree,
     sync_to_db,
+    validate_catalog,
     validate_tree,
 )
 
@@ -128,11 +130,19 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
     errors = validate_tree(tree)
+    # The activity catalog shipped with this tree must point only at nodes the tree has.
+    catalog_file = None
+    if not getattr(args, "no_catalog", False):
+        catalog_file = Path(args.catalog) if getattr(args, "catalog", None) else resolve_catalog_path(args.file)
+    catalog = validate_catalog(tree, catalog_file) if catalog_file is not None else None
+    if catalog:
+        errors = [*errors, *(f"catalog: {err}" for err in catalog["errors"])]
     result = {
         "file": str(path),
         "tree": tree.name,
         "version": tree.version,
         "node_count": len(tree.nodes),
+        "catalog": catalog,
         "valid": len(errors) == 0,
         "errors": errors,
     }
@@ -143,7 +153,8 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
     else:
-        print(f"OK: {tree.name} v{tree.version} ({len(tree.nodes)} nodes)")
+        extra = f", catalog r{catalog['revision']} ({catalog['entries']} activities)" if catalog else ""
+        print(f"OK: {tree.name} v{tree.version} ({len(tree.nodes)} nodes{extra})")
     return 0 if not errors else 1
 
 
@@ -1225,8 +1236,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_show)
 
-    p = tree_sub.add_parser("validate", help="Validate a Soul Tree YAML file.")
-    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p = tree_sub.add_parser("validate", help="Validate a Soul Tree YAML file and its activity catalog.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument("--catalog", default=None,
+                   help="Activity catalog to check (default: the one shipped beside the tree or in the pack).")
+    p.add_argument("--no-catalog", action="store_true", help="Validate the tree alone.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_validate)
 

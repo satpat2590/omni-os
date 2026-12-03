@@ -23,9 +23,9 @@ def test_offline_paraphrases_and_uncertainty(clean_db, local_nlp, monkeypatch):
     monkeypatch.setenv("ATMA_CLASSIFIER", "catalog")
     cases = [
         ("Take a stroll around the block", None, ["Movement", "Walking"]),
-        ("Send the landlord this month's payment", None, ["Bills"]),
-        ("Give my mother a ring", None, ["Relationships"]),
-        ("Going to the gym", "I need to dispute a duplicate charge on my monthly bill.", ["Bills"]),
+        ("Send the landlord this month's payment", None, ["Bills and Obligations"]),
+        ("Give my mother a ring", None, ["Family"]),
+        ("Going to the gym", "I need to dispute a duplicate charge on my monthly bill.", ["Bills and Obligations"]),
         ("Don't practice Hiragana Alphabet", None, []),
         ("Watch my cousin lift weights", None, []),
         ("Go to the pool", "I promised to take photographs of my nephew's swimming lesson.", []),

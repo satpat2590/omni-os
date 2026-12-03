@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Protocol, Sequence, runtime_checkable
 
-from utils.taxonomy import CATALOG, activity_key
+from utils.taxonomy import activity_key
 
 try:
     import yaml as _yaml
@@ -38,6 +38,68 @@ DEFAULT_ROOT_DESCRIPTIONS: dict[str, tuple[str, str]] = {
         "I intend to connect with people, contribute to community, or improve communication.",
     ),
 }
+
+# The small built-in tree ``SoulTreeView.from_catalog`` builds when no Soul Tree YAML is
+# available, and that classifier unit tests use as a fixed fixture. It predates the v2 Soul Tree and
+# is not what capture matches: everyday activities are tagged by the data-driven activity catalog
+# (``utils/taxonomy.py``, ``atma/soul_tree/activity_catalog.yaml``).
+BUILTIN_TREE: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = {
+    "physical": {
+        ("Strength Training",): ("Lift weights", "Do strength training"),
+        ("Strength Training", "Deadlifts"): ("Do deadlifts",),
+        ("Strength Training", "Squats"): ("Do squats", "Do three sets of squats at the gym"),
+        ("Strength Training", "Bench Press"): ("Practice bench press",),
+        ("Strength Training", "Push-ups"): ("Do push-ups",),
+        ("Endurance",): ("Go for a run", "Go swimming", "Go cycling"),
+        ("Movement",): ("Go to the gym", "Going to the gym"),
+        ("Movement", "Walking"): ("Go for a walk",),
+        ("Movement", "Hiking"): ("Go hiking",),
+        ("Movement", "Yoga"): ("Practice yoga",),
+        ("Movement", "Pilates"): ("Do Pilates",),
+        ("Movement", "Stretching"): ("Do stretches",),
+        ("Nutrition",): ("Plan healthy meals",),
+        ("Health",): ("Schedule a checkup",),
+    },
+    "mental": {
+        ("Computer Science",): ("Practice Python algorithms",),
+        ("Computer Science", "Algorithms"): ("Study algorithms",),
+        ("Computer Science", "Python"): ("Practice Python",),
+        ("Computer Science", "JavaScript"): ("Practice JavaScript",),
+        ("Computer Science", "Databases"): ("Study databases",),
+        ("Computer Science", "Machine Learning"): ("Study machine learning",),
+        ("Music",): ("Study music",),
+        ("Music", "Piano"): ("Learn piano", "Practice piano"),
+        ("Music", "Guitar"): ("Practice guitar",),
+        ("Music", "Violin"): ("Practice violin",),
+        ("Music", "Singing"): ("Practice singing",),
+        ("Music", "Music Theory"): ("Study music theory",),
+        ("Languages",): ("Practice a language", "Practice French and Spanish"),
+        ("Languages", "French"): ("Practice French",),
+        ("Languages", "Spanish"): ("Practice Spanish",),
+        ("Languages", "Japanese"): ("Practice Japanese", "Review hiragana and katakana"),
+        ("Languages", "Japanese", "Hiragana"): (
+            "Practice hiragana", "Practice hiragana alphabet", "Learn the hiragana alphabet", "Practice ひらがな",
+        ),
+        ("Languages", "Japanese", "Katakana"): ("Practice katakana", "Practice writing katakana"),
+        ("Languages", "Japanese", "Kanji"): ("Practice kanji",),
+        ("Writing",): ("Write an essay", "Write a poem"),
+        ("Learning",): ("Read a book",),
+    },
+    "financial": {
+        ("Budgeting",): ("Review my budget",),
+        ("Bills",): ("Pay rent", "Pay bills"),
+        ("Investing",): ("Review my investments",),
+        ("Saving",): ("Build an emergency fund",),
+        ("Taxes",): ("File my taxes",),
+    },
+    "social": {
+        ("Relationships",): ("Catch up with a friend", "Call mom", "Call dad"),
+        ("Community",): ("Volunteer in my community",),
+        ("Networking",): ("Attend a networking event",),
+        ("Communication",): ("Practice public speaking",),
+    },
+}
+
 
 CATALOG_OUTCOMES: dict[str, str] = {
     "Strength Training": "I intend to build muscular strength through resistance exercise.",
@@ -569,11 +631,11 @@ class SoulTreeView:
 
     @classmethod
     def from_catalog(cls, name: str = "omni-catalog") -> "SoulTreeView":
-        roots = list(CATALOG.keys())
+        roots = list(BUILTIN_TREE.keys())
         nodes: list[TreeNode] = []
         seen_ids: set[str] = set()
 
-        for root, branches in CATALOG.items():
+        for root, branches in BUILTIN_TREE.items():
             # Ensure parents are created before children.
             sorted_paths = sorted(branches.keys(), key=lambda p: (len(p), p))
             for path in sorted_paths:

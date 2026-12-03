@@ -62,7 +62,7 @@ def _linked(db, task_id):
 def test_preview_reports_a_weak_route_without_writing(routing, clean_db):
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
     before = _counts(clean_db)
-    result = governance.preview("Deadlift 5x5")
+    result = governance.preview("Deadlift triples")
     assert _counts(clean_db) == before
     assert result["auto"] is False and result["gate"] == pytest.approx(0.65)
     [item] = result["suggestions"]
@@ -70,7 +70,7 @@ def test_preview_reports_a_weak_route_without_writing(routing, clean_db):
     assert item["confidence"] == pytest.approx(0.4) and item["tag_id"] is None
 
     tag = _tag(clean_db, "physical", "Strength Training", "Deadlifts")
-    assert governance.preview("Deadlift 5x5")["suggestions"][0]["tag_id"] == tag
+    assert governance.preview("Deadlift triples")["suggestions"][0]["tag_id"] == tag
 
 
 def test_preview_of_a_confident_route_says_it_will_tag_automatically(routing):
@@ -97,7 +97,7 @@ def test_preview_of_a_catalog_title_and_of_an_empty_title(routing):
 def test_accepting_a_suggestion_links_it_and_records_a_confirmation(routing, clean_db):
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4,
                   secondary=("physical", ["Endurance", "Running"])))
-    task = governance.create(TaskCreate(title="Deadlift 5x5"), 1, 1)
+    task = governance.create(TaskCreate(title="Deadlift triples"), 1, 1)
     assert task["classification"]["method"] == "pending" and not _linked(clean_db, task["id"])
 
     row = governance.accept_suggestion(task["id"], 1, index=1)
@@ -116,7 +116,7 @@ def test_accepting_a_suggestion_links_it_and_records_a_confirmation(routing, cle
 
 def test_accept_rejects_a_missing_suggestion_and_someone_elses_task(routing, clean_db):
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
-    task = governance.create(TaskCreate(title="Deadlift 5x5"), 1, 1)
+    task = governance.create(TaskCreate(title="Deadlift triples"), 1, 1)
     with pytest.raises(ValueError, match="no suggestion"):
         governance.accept_suggestion(task["id"], 1, index=3)
     clean_db.query("insert into users (id, name) values (9, 'Other')")
@@ -128,7 +128,7 @@ def test_choosing_a_suggested_tag_confirms_and_another_tag_corrects(routing, cle
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
     suggested = _tag(clean_db, "physical", "Strength Training", "Deadlifts")
     other = _tag(clean_db, "physical", "Mobility")
-    first = governance.create(TaskCreate(title="Deadlift 5x5"), 1, 1)
+    first = governance.create(TaskCreate(title="Deadlift triples"), 1, 1)
     second = governance.create(TaskCreate(title="Deadlift 3x3"), 1, 1)
     governance.edit(first["id"], {"tag_id": suggested}, owner=1)
     governance.edit(second["id"], {"tag_id": other}, owner=1)
@@ -153,7 +153,7 @@ def desktop(clean_db, monkeypatch, tmp_path):
 
 def test_desktop_lists_suggestions_and_accepts_one(routing, desktop, clean_db):
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
-    snapshot = desktop.operation("add", {"title": "Deadlift 5x5"})
+    snapshot = desktop.operation("add", {"title": "Deadlift triples"})
     [task] = snapshot["tasks"]
     assert task["labels"] == [] and "classification" not in task
     assert task["suggestions"] == [{"label": "Physical → Strength Training → Deadlifts", "confidence": 0.4}]
@@ -166,7 +166,7 @@ def test_desktop_lists_suggestions_and_accepts_one(routing, desktop, clean_db):
 def test_desktop_saves_a_picked_suggestion_by_path_and_rejects_unknown_paths(routing, desktop, clean_db):
     routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
     choice = {"category": "physical", "path": ["Strength Training", "Deadlifts"]}
-    [task] = desktop.operation("add", {"title": "Deadlift 5x5", "tag_path": choice})["tasks"]
+    [task] = desktop.operation("add", {"title": "Deadlift triples", "tag_path": choice})["tasks"]
     assert task["labels"] == ["Physical → Strength Training → Deadlifts"]
     assert clean_db.query("select kind from classification_feedback")[0]["kind"] == "manual"
 

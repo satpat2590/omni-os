@@ -7,8 +7,7 @@ from psycopg2 import sql
 from psycopg2.extras import Json
 from .db import db
 
-from . import cadence, router
-from .taxonomy import CATALOG, REVISION, lookup
+from . import cadence, router, taxonomy
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
 ERRAND = "errand"  # the category an errand is stored under (see migration 008)
@@ -35,7 +34,7 @@ def resolve_tag(cur, category, path):
     ids_by_name = {}
     for row in cur.fetchall():
         ids_by_name.setdefault(normalized(row["name"]), []).append(row["id"])
-    catalog = CATALOG[category]
+    catalog = taxonomy.catalog_paths().get(category, {})
     parent = None
     remaining = path
     for depth in range(len(path), 0, -1):
@@ -61,6 +60,37 @@ def resolve_tag(cur, category, path):
     return parent
 
 
+def catalog_target(hit):
+    """(category, path, method) for an activity catalog hit: its first path, or the errand list."""
+    if hit.is_errand:
+        return ERRAND, [], "catalog"
+    first = hit.paths[0]
+    return first.category, list(first.path), "catalog"
+
+
+def catalog_snapshot(hit):
+    """What a decision records about a catalog hit: source, confidence 1.0, and the entry."""
+    out = dict(source="catalog", confidence=1.0, catalog=hit.snapshot(), kind="errand" if hit.is_errand else "task")
+    if hit.paths:
+        out["paths"] = hit.items()
+    return out
+
+
+def catalog_tags(cur, hit):
+    """The tags a catalog hit links, primary first (none for an errand)."""
+    if hit.is_errand:
+        return []
+    if len(hit.paths) == 1:
+        first = hit.paths[0]
+        return [resolve_tag(cur, first.category, list(first.path))]
+    tags = []
+    for item in hit.paths:
+        tag = router.resolve_tree_tag(cur, item.category, list(item.path))
+        if tag not in tags:
+            tags.append(tag)
+    return tags
+
+
 def activity(title, description=None):
     """The title to classify (schedule words removed) and the schedule those words ask for."""
     inferred = cadence.infer(title, description)
@@ -78,9 +108,15 @@ def selection(cur, title, description, hint, tag_id, kind=None):
         category, path, method, tags = ERRAND, [], "manual", []
     elif tag_id is None:
         text, _ = activity(title, description)
-        category, path, method = lookup(text, description, hint)
-        tags = [resolve_tag(cur, category, path)] if path else []
-        if not path:
+        # The owner saying task/routine means growth: a catalog errand never applies then.
+        growth = kind in ("task", "routine")
+        hit = taxonomy.match(text, description, hint, errands=router.errands_enabled() and not growth)
+        if hit is not None:
+            category, path, method = catalog_target(hit)
+            tags = catalog_tags(cur, hit)
+            routed = catalog_snapshot(hit)
+        else:
+            category, path, method, tags = hint or "unclassified", [], "pending", []
             result = router.route(text, description, hint, errands=False if kind in ("task", "routine") else None)
             if result is not None:
                 routed = result.snapshot()
@@ -101,7 +137,7 @@ def selection(cur, title, description, hint, tag_id, kind=None):
             raise ValueError("The selected tag no longer exists")
         category, path, method, tags = row["category"], [], "manual", [tag_id]
     decision = dict(method=method, tag_id=tags[0] if tags else None, path=path, policy_version=2,
-                    catalog_revision=REVISION, assigned_category=category, hint=hint, input_title=title,
+                    catalog_revision=taxonomy.revision(), assigned_category=category, hint=hint, input_title=title,
                     input_description=description, **routed)
     decision["kind"] = "errand" if category == ERRAND else "task"
     if kind:
@@ -145,11 +181,14 @@ def preview(title, description=None, hint=None, *, cursor=None, resolve_tags=Tru
         return dict(method="empty", auto=False, gate=gate, suggestions=[])
     text, inferred = activity(title, description)
     schedule = dict(inferred.routine.model_dump(), phrase=inferred.phrase) if inferred else None
-    category, path, method = lookup(text, description, hint)
-    if path:
-        items, auto, extra = [dict(category=category, path=list(path), confidence=1.0)], True, {}
-        kind = "task"
+    hit = taxonomy.match(text, description, hint, errands=router.errands_enabled())
+    if hit is not None:
+        # A known everyday activity: tagged with confidence 1.0, or filed as an errand, no model.
+        method, items, auto = "catalog", hit.items(), not hit.is_errand
+        kind = "errand" if hit.is_errand else "task"
+        extra = dict(source="catalog", catalog=hit.snapshot())
     else:
+        method = "pending"
         result = router.route(text, description, hint)
         if result is None:
             return dict(method=method, auto=False, gate=gate, kind="task", schedule=schedule, suggestions=[])

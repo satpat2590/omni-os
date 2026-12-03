@@ -511,6 +511,8 @@ def test_stop_audit_gate_blocks_dirty_invalid_yaml_and_allows_clean_or_valid(tmp
     (repo / "atma" / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy2(REPO_ROOT / "atma" / "cli.py", repo / "atma" / "cli.py")
     shutil.copytree(REPO_ROOT / "atma" / "soul_tree", repo / "atma" / "soul_tree")
+    # This test swaps in a small sample tree; the shipped activity catalog points into the real one.
+    (repo / "atma" / "soul_tree" / "activity_catalog.yaml").unlink()
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "init"], cwd=repo, check=True, capture_output=True)
 
@@ -1042,6 +1044,8 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     (repo / "atma" / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy2(REPO_ROOT / "atma" / "cli.py", repo / "atma" / "cli.py")
     shutil.copytree(REPO_ROOT / "atma" / "soul_tree", repo / "atma" / "soul_tree")
+    # This test swaps in a small sample tree; the shipped activity catalog points into the real one.
+    (repo / "atma" / "soul_tree" / "activity_catalog.yaml").unlink()
     (repo / "scripts").mkdir()
     shutil.copy2(REPO_ROOT / "scripts" / "hygiene.py", repo / "scripts" / "hygiene.py")
     (repo / "README.md").write_text("base\n", encoding="utf-8")
