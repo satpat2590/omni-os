@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
 """Nightly auto-verification job for Atma growth tasks (SPEC §3).
 
-For every active recurring task with a `verification` spec, look for evidence
-in the task's current period window and, if found (and the period is not
-already completed), record the completion and advance the recurrence.
+For every active recurring task or routine with a `verification` spec, look for
+evidence in the task's current window and, if found (and the window is not
+already completed), record the completion.
+
+Completions are written by main.complete_task_record, the same writer as every
+other check-in, so they get the tag/routine snapshot, recurrence and routine
+quota rules, source 'verifier', the verifier's evidence (linked, and deduped by
+external ID), and a Dokim assessment (tier 'dynamic') marking them verified.
+
+A routine is checked one local day at a time: the writer applies its period
+quota and once-a-day rule, so a 3x/week routine gets at most one completion a
+day and stops at three.
 
 Usage:
     cd ~/omni/atma/api && python3 scripts/auto_verify.py [--dry-run] [--date YYYY-MM-DD]
@@ -22,8 +31,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import psycopg2  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 
-from utils.db import Database  # noqa: E402
+from utils import dokim  # noqa: E402
+from utils.data import CompletionData, CompletionEvidence  # noqa: E402
+from utils.db import Database, db  # noqa: E402
 
 # Reuse the existing completion rules — import, don't copy.
 import main as main_module  # noqa: E402
@@ -64,10 +76,23 @@ def verification_spec(task):
 
 
 def load_verifiable_tasks(client):
-    """Active recurring tasks where verification->>'verifier' is not null."""
-    resp = execute_with_retry(
-        client.table("tasks").select("*").eq("is_active", True).eq("is_recurring", True))
-    return [t for t in (resp.data or []) if not t.get("routine") and verification_spec(t)]
+    """Active recurring tasks and routines where verification->>'verifier' is not null."""
+    resp = execute_with_retry(client.table("tasks").select("*").eq("is_active", True))
+    return [t for t in (resp.data or [])
+            if (t.get("is_recurring") or t.get("routine")) and verification_spec(t)]
+
+
+def day_window(on_date):
+    """A routine is verified one local day at a time; the writer applies its period quota."""
+    return datetime.combine(on_date, time.min), datetime.combine(on_date, time.max)
+
+
+def completion_time(window_start, window_end, now=None):
+    """When the completion is recorded: now if the window is current, else the window's last moment,
+    so a back-dated run (--date) lands in the period it verified."""
+    now = now or datetime.now(timezone.utc)
+    end = window_end.astimezone()
+    return now if window_start.astimezone() <= now <= end else min(now, end)
 
 
 def period_window(task, on_date):
@@ -100,14 +125,15 @@ def period_window(task, on_date):
     return start, end
 
 
-def already_completed(client, task_id, window_start, window_end):
+def already_completed(client, task_id, window_start, window_end, grace=True):
     """True if a completion for this task already covers this period.
 
     A completion counts if it landed within the window or within one period
     after it (the SPEC's late-grace window) — so post-midnight auto-completions
-    still idempotently block re-runs for the period they verified.
+    still idempotently block re-runs for the period they verified. A routine's
+    day has no grace: the next day is its own check-in.
     """
-    grace_end = window_end + (window_end - window_start)
+    grace_end = window_end + (window_end - window_start) if grace else window_end
     resp = execute_with_retry(
         client.table("task_completions")
         .select("id")
@@ -119,8 +145,28 @@ def already_completed(client, task_id, window_start, window_end):
     return bool(resp.data)
 
 
-def run(client, on_date, dry_run=False):
+def record_verified_completion(task, verifier_name, quality, summary, evidence, at):
+    """Write one verified completion through the shared writer, with its evidence and assessment."""
+    data = CompletionData(notes=f"auto: {summary}", quality=quality,
+                          evidence=CompletionEvidence.model_validate(evidence) if evidence else None)
+    with db.cursor() as cur:
+        result = main_module.complete_task_record(
+            task["id"], data, cursor=cur, source=main_module.VERIFIER, at=at,
+            actor={"kind": "verifier", "verifier": verifier_name})
+        if result.get("completion_id") and not result["message"].startswith("Already recorded"):
+            dokim.assess(cur, completion_id=result["completion_id"], task_id=task["id"], tier="dynamic",
+                         policy=verification_spec(task), actor=f"verifier:{verifier_name}",
+                         skill=verifier_name, verdict="accepted", credit_state="verified",
+                         rationale=summary,
+                         inputs={"evidence": [str(result["evidence_id"])] if result.get("evidence_id") else [],
+                                 "window_end": at.isoformat()})
+            result["credit_state"] = "verified"
+        return result
+
+
+def run(client, on_date, dry_run=False, record=None):
     """Verify all eligible tasks for the period containing on_date."""
+    record = record or record_verified_completion
     results = []
     for task in load_verifiable_tasks(client):
         verifier_name = verification_spec(task)["verifier"]
@@ -129,41 +175,37 @@ def run(client, on_date, dry_run=False):
             results.append({"task": task, "status": "skipped", "detail": f"unknown verifier '{verifier_name}'"})
             continue
 
-        window_start, window_end = period_window(task, on_date)
-        if already_completed(client, task["id"], window_start, window_end):
+        routine = bool(task.get("routine"))
+        window_start, window_end = day_window(on_date) if routine else period_window(task, on_date)
+        if already_completed(client, task["id"], window_start, window_end, grace=not routine):
             results.append({"task": task, "status": "skipped", "detail": "already completed this period"})
             continue
 
-        done, quality, evidence = verifier(task, window_start, window_end)
+        found = verifier(task, window_start, window_end)
+        done, quality, summary = found[:3]
+        evidence = found[3] if len(found) > 3 else None
         if not done:
-            results.append({"task": task, "status": "not_done", "detail": evidence})
+            results.append({"task": task, "status": "not_done", "detail": summary})
             continue
 
         quality = quality if quality is not None else 3
-        points = main_module.calculate_points(task, quality, False)
+        points = main_module.routines.POINTS if routine else main_module.calculate_points(task, quality, False)
         status = "would_complete" if dry_run else "completed"
 
         if not dry_run:
-            now = datetime.now(timezone.utc)
-            execute_with_retry(client.table("task_completions").insert(
-                {
-                    "task_id": task["id"],
-                    "completed_at": now.isoformat(),
-                    "completion_quality": quality,
-                    "notes": f"auto: {evidence}",
-                    "was_late": False,
-                    "time_spent_minutes": None,
-                    "points": points,
-                }
-            ))
-            due = main_module.parse_datetime(task.get("due_date"))
-            next_due = main_module.calculate_next_due_date(due or now, task.get("recurrence_pattern"))
-            execute_with_retry(client.table("tasks").update(
-                {"due_date": next_due.isoformat(), "is_active": True}
-            ).eq("id", task["id"]))
+            try:
+                outcome = record(task, verifier_name, quality, summary, evidence,
+                                 completion_time(window_start, window_end))
+            except HTTPException as refused:  # archived meanwhile, or the policy refuses verifiers
+                results.append({"task": task, "status": "skipped", "detail": str(refused.detail)})
+                continue
+            if outcome["message"].startswith("Already recorded"):
+                results.append({"task": task, "status": "skipped", "detail": outcome["message"]})
+                continue
+            points = outcome["points_earned"]
 
         results.append(
-            {"task": task, "status": status, "detail": evidence, "quality": quality, "points": points}
+            {"task": task, "status": status, "detail": summary, "quality": quality, "points": points}
         )
     return results
 

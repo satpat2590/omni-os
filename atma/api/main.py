@@ -28,7 +28,7 @@ from utils.data import (
 )
 from utils.tags import auto_tag_task
 from psycopg2.extras import Json
-from utils import governance, routines
+from utils import connections, dokim, evidence as evidence_store, governance, routines
 from utils.data import TagMove
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -320,21 +320,44 @@ def calculate_next_due_date(
 
 
 SELF_REPORT = "self_report"  # the owner's own check-in, and every completion before migration 009
+VERIFIER = "verifier"        # a device or data verifier (scripts/auto_verify.py) found the evidence
 
 
 def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None,
-                         source: str = SELF_REPORT, connection_id=None) -> Dict:
-    """Record a check-in. source is the channel (self_report, mcp, rest) and connection_id the
-    atma_connections row that made it; credit_state starts unverified until Dokim assesses it."""
+                         source: str = SELF_REPORT, connection_id=None, actor: Optional[Dict] = None,
+                         at: Optional[datetime] = None) -> Dict:
+    """Record a check-in. Every completion is written here: the app, the CLI, the connection bridge
+    and the nightly verifier.
+
+    source is the channel (self_report, mcp, rest, verifier) and connection_id the atma_connections
+    row that made it; actor names who acted, as the snapshot keeps it. at back-dates the completion
+    (a verifier checking an earlier day); it defaults to now. Evidence offered with the check-in is
+    stored and linked (one row per source and external ID, so the same workout can't complete the
+    task twice), and the task's trust policy (utils/dokim) decides credit_state; without a policy the
+    completion stays unverified."""
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
         if not task or (owner is not None and task["assigned_to"] not in (None, owner)):
             raise HTTPException(status_code=404, detail="Task not found")
-        now = datetime.now(timezone.utc)
+        policy = dokim.policy_of(task)
+        try:
+            dokim.admit(policy, source)
+        except dokim.Refused as refused:
+            raise HTTPException(status_code=403, detail=str(refused))
+        now = at or datetime.now(timezone.utc)
         rule = task["routine"]
         recurring = bool(task["is_recurring"])
         due = task["due_date"]
+        offered = completion_data.evidence.model_dump(mode="json") if completion_data and completion_data.evidence else None
+        holder = owner if owner is not None else (task["assigned_to"] or connections.owner_id())
+        if offered:
+            known = evidence_store.find(cur, holder, offered)
+            backed = known and evidence_store.completion_backed_by(cur, known["id"], task_id)
+            if backed:
+                return dict(message="Already recorded: this evidence already completed the task", task_id=task_id,
+                            completed_at=backed["completed_at"], points_earned=0, is_recurring=recurring,
+                            next_due=due, completion_id=backed["id"], evidence_id=known["id"])
         cur.execute("SELECT completed_at,points FROM task_completions WHERE task_id=%s ORDER BY completed_at DESC LIMIT 1",
                     (task_id,))
         last = cur.fetchone()
@@ -371,9 +394,13 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
               FROM paths p JOIN tags t ON t.id=p.parent_tag_id)
             SELECT leaf,category,names FROM paths WHERE parent_tag_id IS NULL ORDER BY leaf""", (task_id,))
         paths = cur.fetchall()
+        who = actor or ({"kind": "owner"} if source == SELF_REPORT else {"kind": dokim.actor_kind(source)})
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
                         tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source=source,
-                        kind=governance.task_kind(task))
+                        kind=governance.task_kind(task), actor=who)
+        if offered:
+            snapshot["evidence"] = {k: offered.get(k) for k in ("kind", "source", "external_id", "summary")
+                                    if offered.get(k) is not None}
         next_due = None
         if rule:
             snapshot.update(routine=rule, period_start=state["start"], period_end=state["end"],
@@ -382,15 +409,37 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             next_due = calculate_next_due_date(due or now, task["recurrence_pattern"], completed_at=now)
         cur.execute("""INSERT INTO task_completions(task_id,completed_at,completion_quality,notes,was_late,points,check_in,
                                                      source,connection_id)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id, credit_state""",
                     (task_id,now,quality,notes,late,points,Json(snapshot),source,connection_id))
+        completion = cur.fetchone()
+        proof = None
+        if offered:
+            proof = evidence_store.record(cur, holder, task_id, offered)
+            evidence_store.link(cur, completion["id"], proof["id"])
+        credit = completion["credit_state"]
+        if policy is not None and source != VERIFIER:  # a verifier records its own, richer assessment
+            decision = dokim.judge(policy, source=source, quality=quality, evidence=offered)
+            dokim.assess(cur, completion_id=completion["id"], task_id=task_id, tier="static", policy=policy,
+                         actor=_actor_label(who, source), inputs={"evidence": [str(proof["id"])] if proof else []},
+                         **decision)
+            credit = decision["credit_state"]
         if not recurring:
             cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
         elif next_due:
             cur.execute("UPDATE tasks SET due_date=%s WHERE id=%s", (next_due,task_id))
         message = "Errand done (errands earn no Soul Tree points)" if errand else f"Recorded {points} points"
         return dict(message=message, task_id=task_id, completed_at=now, points_earned=points,
-                    is_recurring=recurring, next_due=next_due)
+                    is_recurring=recurring, next_due=next_due, completion_id=completion["id"],
+                    credit_state=credit, evidence_id=proof["id"] if proof else None)
+
+
+def _actor_label(who: Dict, source: str) -> str:
+    """The assessment's actor: the connection, the verifier, or the owner."""
+    if who.get("connection_id"):
+        return f"connection:{who['connection_id']}"
+    if who.get("verifier"):
+        return f"verifier:{who['verifier']}"
+    return who.get("kind") or source
 
 
 def collect_category_set(tasks: List[Dict], completion_rows: List[Dict]) -> List[str]:

@@ -85,7 +85,7 @@ The same listener answers plain HTTP for scripts and harnesses without MCP, with
 | `GET /api/tasks` | read | Active tasks, with `kind` |
 | `GET /api/preview?title=…` | read | How a title would be filed, without saving it |
 | `POST /api/tasks` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
-| `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?}` |
+| `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header when a client may retry a write, and the retry returns the original result.
 
@@ -102,7 +102,22 @@ Grok Bot documents both a command that runs on the bot's computer and a remote H
 
 ## Write and refresh contract
 
-Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest` and the connection's ID, and it stays `unverified` until Dokim assesses it.
+Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest`, the connection's ID, and (in its snapshot) the connection's name at that moment.
+
+### Check-ins with evidence
+
+When an activity came from a device or service, say so. Pass `evidence` to `atma_complete_task` (or in the REST body):
+
+```json
+{"source": "whoop", "external_id": "<the workout's ID>", "summary": "Weightlifting 45 min, strain 9.1",
+ "meta": {"duration_min": 45, "started_at": "2026-12-01T17:05:00Z"}}
+```
+
+- `source` names the service the proof came from (`whoop`, `apple_health`, `strava`), not your agent. Lowercase, no spaces.
+- `external_id` is that service's ID for the workout or activity. The same `(source, external_id)` completes a task once, whatever request ID or connection reports it, and the nightly verifier recognises it too. A repeat returns `Already recorded: this evidence already completed the task`.
+- `kind` defaults to `telemetry`; `file`, `image`, `audio`, `video` and `text` take a `uri` and `content_hash` instead of putting bytes in Atma.
+
+Whether the completion counts as verified depends on the task's trust policy (`verification` on the task, see `docs/DATA-MODEL.md`): an agent's check-in with evidence that meets the policy is `verified`; without a policy, or without matching evidence, it stays `unverified` until the owner confirms it. A task whose policy does not accept agents refuses the check-in with 403.
 
 Call `atma_wait_for_progress` without a cursor for the active-task snapshot. Save its `revision` after processing the snapshot. Pass that revision as `after` on subsequent calls. A changed revision returns a new snapshot. An unchanged timeout returns only the cursor and `changed: false`. Reconnect using the last processed revision and reread history or tags when needed. Several committed changes may be covered by one snapshot. Consumers that need an individual record of every side effect will need a separate durable event log.
 

@@ -90,22 +90,29 @@ def _local_mtime(path):
 # ---------------------------------------------------------------- WHOOP
 
 
-@_fail_open
-def whoop_workout(task_row, window_start, window_end):
-    """Any workout in window with duration >= 20 min (sport 45/63 preferred, others accepted).
+def whoop_workout_detail(task_row, window_start, window_end):
+    """whoop_workout plus the evidence it found: (done, quality, summary, evidence dict or None).
 
-    Quality: strain >= 10 -> 5, >= 6 -> 4, else 3 (q3 if strain absent).
+    The evidence names the workout (source "whoop", external_id = its workout ID when the sync
+    stores one), so the same workout reported later by an agent is recognised as already counted.
     """
+    try:
+        return _whoop_workout(window_start, window_end)
+    except Exception as e:  # noqa: BLE001 - fail-open by design
+        return (False, None, f"verifier error: {e}", None)
+
+
+def _whoop_workout(window_start, window_end):
     ws = _to_utc(window_start).strftime("%Y-%m-%dT%H:%M:%S")
     we = _to_utc(window_end).strftime("%Y-%m-%dT%H:%M:%S.%f")
     with _connect_whoop() as conn:
+        # SELECT *: older syncs may lack workout_id; the verifier must not break on them.
         rows = conn.execute(
-            "SELECT sport_id, start_time, end_time, duration_ms, strain_score "
-            "FROM workouts WHERE start_time >= ? AND start_time <= ? ORDER BY start_time",
+            "SELECT * FROM workouts WHERE start_time >= ? AND start_time <= ? ORDER BY start_time",
             (ws, we),
         ).fetchall()
 
-    best = None  # (strain_sort_key, quality, sport_id, minutes, strain)
+    best = None  # (strain_sort_key, quality, row, minutes, strain)
     for row in rows:
         duration_ms = row["duration_ms"]
         if duration_ms is None:
@@ -124,16 +131,31 @@ def whoop_workout(task_row, window_start, window_end):
             quality = 4
         else:
             quality = 3
-        candidate = (strain if strain is not None else -1.0, quality, row["sport_id"], duration_ms / 60000, strain)
+        candidate = (strain if strain is not None else -1.0, quality, row, duration_ms / 60000, strain)
         if best is None or candidate[0] > best[0]:
             best = candidate
 
     if best is None:
-        return (False, None, f"no workouts >= {MIN_WORKOUT_MINUTES} min in window")
-    _, quality, sport_id, minutes, strain = best
-    sport = SPORT_NAMES.get(sport_id, f"sport {sport_id}")
+        return (False, None, f"no workouts >= {MIN_WORKOUT_MINUTES} min in window", None)
+    _, quality, row, minutes, strain = best
+    sport = SPORT_NAMES.get(row["sport_id"], f"sport {row['sport_id']}")
     strain_txt = f", strain {strain:.1f}" if strain is not None else ""
-    return (True, quality, f"{sport} {minutes:.0f} min{strain_txt}")
+    summary = f"{sport} {minutes:.0f} min{strain_txt}"
+    workout_id = row["workout_id"] if "workout_id" in row.keys() else None
+    evidence = dict(kind="telemetry", source="whoop", summary=summary,
+                    external_id=str(workout_id) if workout_id not in (None, "") else None,
+                    meta=dict(duration_min=round(minutes, 1), strain=strain, sport_id=row["sport_id"],
+                              sport=sport, started_at=row["start_time"], instrument="whoop"))
+    return (True, quality, summary, evidence)
+
+
+@_fail_open
+def whoop_workout(task_row, window_start, window_end):
+    """Any workout in window with duration >= 20 min (sport 45/63 preferred, others accepted).
+
+    Quality: strain >= 10 -> 5, >= 6 -> 4, else 3 (q3 if strain absent).
+    """
+    return whoop_workout_detail(task_row, window_start, window_end)[:3]
 
 
 @_fail_open
@@ -316,7 +338,7 @@ def manual(task_row, window_start, window_end):
 
 
 VERIFIERS = {
-    "whoop_workout": whoop_workout,
+    "whoop_workout": whoop_workout_detail,  # returns its evidence too (see below)
     "whoop_deficit": whoop_deficit,
     "vault_poem": vault_poem,
     "vault_roamings": vault_roamings,
@@ -324,3 +346,8 @@ VERIFIERS = {
     "git_ship": git_ship,
     "manual": manual,
 }
+
+
+# A registry entry returns (done, quality, summary) or, when it can name what it found,
+# (done, quality, summary, evidence): an evidence dict for utils/evidence.record (source,
+# external_id, summary, meta). scripts/auto_verify.py stores that evidence with the completion.

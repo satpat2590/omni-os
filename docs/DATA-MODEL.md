@@ -59,6 +59,8 @@ erDiagram
              string kind
              string uri
              string content_hash
+             string source
+             string external_id
              jsonb meta
              string state }
   COMPLETION_EVIDENCE { int completion_id PK,FK
@@ -102,22 +104,25 @@ Development work is tracked on the Omni board via `omni board` (`core/bin/omni-b
 
 Every task has a Dharma `kind`, derived by the database (migration 008) so it can't drift: `errand` when the category is `errand`, otherwise `routine` when it has a schedule, otherwise `task`. An errand is upkeep with no growth. Like `unclassified`, the `errand` category is a state outside the Soul Tree roots: an errand links no tags and its completions record 0 points, but it is tracked, scheduled and completed like any task. A recurring errand is an errand with a schedule. The classification snapshot records `kind`, who decided it (`kind_source: owner`, else Odin), the errand detector's evidence (`errand`), per-clause routing for a compound title (`compound`) and a schedule read from the title (`schedule_inferred`). Re-filing a task as an errand appends a `classification_feedback` row with `corrected_category = 'errand'`.
 
-A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, and the source channel. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
+A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, the source channel, the actor (`{kind: owner}`, `{kind: connection, connection_id, name}` with the name the connection had when it acted, or `{kind: verifier, verifier}`) and a summary of any evidence offered. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
 
 Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain history; the existing explicit hard-delete API removes dependent records.
 
 ## Completion proof (Dokim)
 
-Migrations 009–011 add the records Dokim needs to decide whether a completion's points can be trusted.
+Migrations 009–012 add the records Dokim needs to decide whether a completion's points can be trusted. Every completion, from the app, the CLI, the connection bridge or the nightly verifier, is written by one function, `main.complete_task_record`, so all of them get the same snapshot, recurrence and routine-quota rules, evidence handling and assessment.
 
-- **Attribution** (`009`). Each `task_completions` row records `credit_state` (`unverified`, `self_verified` or `verified`), `source` and `connection_id`. `source` is the channel: `self_report` for the owner's app, CLI or API token, and `mcp` or `rest` for the connection bridge. `connection_id` is the `atma_connections` grant behind a bridge check-in. The check-in snapshot repeats `source`. Rows from before 009 read `unverified` and `self_report` with no connection. A connection is revoked, never deleted, so the reference stays valid.
+- **Attribution** (`009`). Each `task_completions` row records `credit_state` (`unverified`, `self_verified` or `verified`), `source` and `connection_id`. `source` is the channel: `self_report` for the owner's app, CLI or API token, `mcp` or `rest` for the connection bridge, and `verifier` for the nightly device and data verifiers (`scripts/auto_verify.py`). `connection_id` is the `atma_connections` grant behind a bridge check-in. The check-in snapshot repeats `source`. Rows from before 009 read `unverified` and `self_report` with no connection. A connection is revoked, never deleted, so the reference stays valid.
 - **Evidence** (`010`). An `evidence` row points at proof. It records:
   - `kind`: `file`, `image`, `audio`, `video`, `text` or `telemetry`.
   - `uri`: where the file lives in object storage.
   - `content_hash`, size and MIME type.
   - `meta`: structured signal such as duration, device, metric, value, time window and external ID.
 
-  Telemetry needs no file, and media bytes never go into Postgres. `completion_evidence` links evidence to completions, many to many. After insert only `state` can change, so a verdict made against a hash stays bound to those bytes. Deleting a task keeps its evidence and clears `task_id`.
+  - `source`: the instrument or service the proof came from (`whoop`, `apple_health`, `strava`, `photo`), not the agent that relayed it.
+  - `external_id` (`012`): that service's ID for the observed thing, such as a workout ID. It is unique per owner and source, so a retried or replayed report, a second agent, or the nightly verifier seeing the same workout finds the existing row instead of adding one, and that evidence can complete a given task only once. The same workout may support completions of different tasks.
+
+  A check-in carries evidence as `CompletionData.evidence` (`atma_complete_task`'s `evidence`, or `evidence` in the REST check-in body). Telemetry needs no file, and media bytes never go into Postgres. `completion_evidence` links evidence to completions, many to many. After insert only `state` can change, so a verdict made against a hash stays bound to those bytes. Deleting a task keeps its evidence and clears `task_id`.
 - **Assessments** (`011`). `dokim_assessments` is an append-only ledger with one row per attempt to verify a completion. Each row records:
   - `tier`: `static`, `dynamic` or `agentic`.
   - `policy`, `actor`, and the grader's `skill` and version.
@@ -126,12 +131,19 @@ Migrations 009–011 add the records Dokim needs to decide whether a completion'
 
   Updates are rejected. The latest row for a completion, by `created_at` and then `id`, decides it, so revoking a bad verdict means appending a new one. `utils/dokim.latest_assessment` reads that row.
 
-Three pieces are not wired yet:
-- evidence ingestion and Dokim's MCP tools
-- `auto_verify` writing assessments
-- deriving `credit_state` from the latest assessment
+- **Trust policy.** `tasks.verification` names the nightly verifier and may also say how far to trust a completion (`utils/dokim.py`):
 
-Until they are, new completions are recorded `unverified`. `verifications` remains the record for lesson and artifact grading. The proposed flow for evidence and corrections is in the [accountability architecture](ATMA-ACCOUNTABILITY.md).
+  ```json
+  {"verifier": "whoop_workout",
+   "accept": ["owner", "verifier", "agent"],
+   "agent": {"sources": ["whoop", "apple_health"], "min_duration": 20},
+   "confirm_above_quality": 4}
+  ```
+
+  `accept` lists who may complete the task; a check-in through another channel is refused (403). At check-in Dokim's static tier judges the record and appends an assessment, and `credit_state` follows it: the owner's check-in is `self_verified`; an agent's is `verified` when its evidence comes from a listed source and meets `min_duration`, and otherwise stays `unverified` with verdict `needs_owner`, as does an agent's claim above `confirm_above_quality`. A task with no policy keys keeps the earlier behaviour: `unverified`, no assessment.
+- **Device verification.** `scripts/auto_verify.py` checks recurring tasks and routines with a verifier. A routine is checked one local day at a time and the writer applies its period quota, so a 3x/week routine gets at most one completion a day and stops at three. A verified completion has `source = 'verifier'`, the verifier's evidence (a Whoop workout carries its workout ID), and a `dynamic` assessment that marks it `verified`.
+
+Not wired yet: Dokim's MCP tools (reading and appending assessments, an owner confirming a `needs_owner` completion) and agentic-tier grading. `verifications` remains the record for lesson and artifact grading. The proposed flow for evidence and corrections is in the [accountability architecture](ATMA-ACCOUNTABILITY.md).
 
 ## Agent connections and refresh
 
