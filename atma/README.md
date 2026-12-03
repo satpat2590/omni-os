@@ -25,6 +25,8 @@ scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 
 ## Classification
 
+No model is required: see [tagging tasks with or without a model](../docs/ATMA-CLASSIFIERS.md) for every option, from Dharma only to a fine-tuned model.
+
 A new task is tagged in this order: an exact catalog activity, then the Soul Tree classifier. A
 route at or above the auto-tag confidence links its tags, and a task can carry tags in two roots
 (a skill and a venture, say). A weaker route is stored on the task as a `suggestion` and the task
@@ -86,5 +88,5 @@ For a daily gym goal choose **Daily**. For gym every third day choose three. For
 
 * `soul_tree/` — version-controlled Soul Tree YAML (`omni_soul_tree.yaml`) and pure schema/validation/diff/sync operations (`schema.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
 * `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
-* `api/` — domain logic, append-only SQL migrations (`000`–`011`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
+* `api/` — domain logic, append-only SQL migrations (`000`–`013`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
 * `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).
