@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,8 +18,8 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
-def preflight():
-    uv = shutil.which("uv")
+def find_postgres():
+    """The bin directory of a PostgreSQL 16+ with server tools that can run this cluster, or None."""
     configs = [shutil.which("pg_config")]
     for prefix in ("/opt/homebrew", "/usr/local"):
         configs.extend(str(p) for p in sorted(Path(prefix, "opt").glob("postgresql@*/bin/pg_config"), reverse=True))
@@ -29,8 +30,14 @@ def preflight():
             major = int(version.split(".")[0])
             installed = PG / "PG_VERSION"
             if major >= 16 and (not installed.exists() or str(major) == installed.read_text().strip()):
-                break
-    else:
+                return bindir
+    return None
+
+
+def preflight():
+    uv = shutil.which("uv")
+    bindir = find_postgres()
+    if bindir is None:
         raise SystemExit("Install PostgreSQL 16+ including server tools. Put pg_config on PATH.")
     if not uv:
         raise SystemExit("Install uv and Python 3.12, then rerun ./install.sh.")
@@ -90,20 +97,23 @@ def seed_owner_sql(uid=None) -> str:
     )
 
 
-def runtime_env():
+def runtime_env(state=None):
+    """The environment for this install's processes. `state` points it at another .omni-local."""
+    socket = SOCKET if state is None else state / SOCKET.name
+    state = STATE if state is None else state
     env = {k:v for k,v in os.environ.items() if not k.startswith(("PG","ATMA_","PYTHON"))}
     env.update(
         LC_ALL="C",
-        PGHOST=str(SOCKET),
+        PGHOST=str(socket),
         PGPORT="5432",
         ATMA_DATABASE_URL="dbname=atma",
         OMNI_DATABASE_URL="dbname=omni",
         ATMA_GOVERNANCE="1",
         PYTHON_DOTENV_DISABLED="1",
         TOKENIZERS_PARALLELISM="false",
-        ATMA_CLASSIFIER_INDEX_CACHE_DIR=str(STATE / "classifier_cache"),
+        ATMA_CLASSIFIER_INDEX_CACHE_DIR=str(state / "classifier_cache"),
     )
-    nlp_dir = STATE / "nlp"
+    nlp_dir = state / "nlp"
     if (nlp_dir / "encoder.onnx").is_file():
         env["ATMA_CLASSIFIER_NLP_DIR"] = str(nlp_dir)
     return env
@@ -111,7 +121,14 @@ def runtime_env():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install","check","test"], default="install", nargs="?")
+    actions = ["install","check","test","build","uninstall"]
+    if len(sys.argv) > 1 and sys.argv[1] in ("build","uninstall"):
+        # Neither needs uv or a running PostgreSQL: build packages the commit, uninstall must work
+        # on a half-broken install.
+        module = __import__({"build":"release","uninstall":"uninstall"}[sys.argv[1]])
+        return module.main(sys.argv[2:])
+    parser.add_argument("action", choices=actions, default="install", nargs="?",
+                        help="build: a release bundle (see build --help); uninstall: see uninstall --help")
     parser.add_argument("--static-only", action="store_true", help="Skip the local NLP models")
     args = parser.parse_args()
     uv, bindir = preflight()
