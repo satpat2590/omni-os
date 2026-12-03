@@ -47,3 +47,6 @@ state/
 id_*
 !id_*.pub
 !*.pub
+
+# Release bundles from ./install.sh build
+/dist/
