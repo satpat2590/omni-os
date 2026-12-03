@@ -1,15 +1,17 @@
 """MCP for one installed Omni owner. stdio and HTTP use the same domain commands.
 
-Over HTTP the same listener also answers a small REST surface under ``/api`` for scripts and
-harnesses that don't speak MCP. Both use the per-connection credentials from ``atma_agent.py grant``,
-or ones a client obtains itself by redeeming a pairing code (``atma_agent.py invite``, ``POST
+Over HTTP the same listener also answers a REST surface under ``/api`` for scripts, harnesses and
+app clients that don't speak MCP: every MCP tool has a REST twin, described by the OpenAPI document
+at ``/api/openapi.json``. Both use the per-connection credentials from ``atma_agent.py grant``, or
+ones a client obtains itself by redeeming a pairing code (``atma_agent.py invite``, ``POST
 /api/pair``). ``/.well-known/atma`` describes the bridge to a client that is setting itself up.
 
-The Atma app (``web/``) is one such client. The bridge serves its build at ``/app/`` (``ATMA_APP_DIR``),
-and answers browsers on the origins in ``ATMA_APP_ORIGINS`` when the app is served from elsewhere.
+The Atma app (``web/``) is one such client. The bridge serves its build at ``/app/`` (``ATMA_APP_DIR``,
+else ``web/dist`` once built); served from elsewhere, its origin must pass the CORS allowlist.
 """
 import asyncio
 import hashlib
+import inspect
 import os
 import ssl
 import sys
@@ -26,6 +28,7 @@ from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic.json_schema import models_json_schema
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
@@ -46,13 +49,18 @@ Title = Annotated[str, Field(min_length=1, max_length=255)]
 # auto: Odin decides growth or errand, and schedule words ("3x a week") make a routine.
 # task / routine: growth, linked to the Soul Tree. errand: no Soul Tree tag and no points.
 Kind = Literal["auto", "task", "routine", "errand"]
+Limit = Annotated[int, Field(ge=1, le=100)]
+Offset = Annotated[int, Field(ge=0)]
+Revision = Annotated[int, Field(ge=0)]
+WaitSeconds = Annotated[int, Field(ge=0, le=25)]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Reachable without a credential: what a new client needs to set itself up, and nothing else.
-PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair")
+PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair", "/api/openapi.json")
 # The app's own files are public too: it holds no data until it pairs, and every /api call it makes
 # carries its credential.
 APP_PREFIX = "/app"
 DISCOVERY_VERSION = 1
+API_VERSION = "1.0.0"
 
 
 class TaskFields(BaseModel):
@@ -74,6 +82,35 @@ class NewTask(BaseModel):
     routine: Routine | None = None
     tag_id: int | None = None
     request_id: RequestId | None = None
+
+
+class CheckIn(BaseModel):
+    """The body of ``POST /api/tasks/{id}/complete``. Every field is optional."""
+    notes: str | None = ""
+    quality: Annotated[int, Field(ge=1, le=5)] | None = None
+    evidence: CompletionEvidence | None = None
+    request_id: RequestId | None = None
+
+
+class Retry(BaseModel):
+    """The optional body of ``POST /api/tasks/{id}/archive``."""
+    request_id: RequestId | None = None
+
+
+class CompletionsQuery(BaseModel):
+    """``GET /api/completions``: newest first."""
+    limit: Limit = 20
+    offset: Offset = 0
+
+
+class ProgressQuery(BaseModel):
+    """``GET /api/progress``: omit after for a snapshot, then pass its revision back to wait."""
+    after: Revision | None = None
+    seconds: WaitSeconds = 20
+
+
+class NotFound(LookupError):
+    """An unknown task, or one this owner can't see or change. REST answers 404."""
 
 
 def token():
@@ -110,16 +147,83 @@ def complete_task(credential, request_id, task_id, notes="", source="mcp", quali
                                           "name":identity["name"]}))
 
 
-def confirm_completion(credential, request_id, completion_id):
-    """Confirm, for the owner, a completion Dokim left waiting for them. Needs the confirm permission."""
-    return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id},
-                               lambda cur, identity: dokim.confirm(cur, completion_id, owner=connections.owner_id(),
-                                                                   actor=f"connection:{identity['id']}"))
-
-
 def preview_task(title, description=None):
     """What capture would decide, without writing: kind, schedule, and the Soul Tree suggestions."""
     return governance.preview(title, description, None)
+
+
+# The rest of the commands MCP and REST share. Reads check the credential can read; writes go
+# through connections.command, which checks their own permission and keeps the receipt.
+
+def list_tasks(credential):
+    connections.read_identity(credential)
+    return fetch_tasks(active_only=True, owner_id=connections.owner_id())
+
+
+def list_tags(credential):
+    from utils.daily import tag_paths
+    connections.read_identity(credential)
+    return tag_paths()
+
+
+def get_task(credential, task_id):
+    connections.read_identity(credential)
+    tasks = fetch_tasks(owner_id=connections.owner_id(), task_id=task_id)
+    if not tasks:
+        raise NotFound("Unknown task")
+    return tasks[0]
+
+
+def list_completions(credential, limit=20, offset=0):
+    connections.read_identity(credential)
+    return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
+
+
+def edit_task(credential, request_id, task_id, changes, operation):
+    def apply(cur, _identity):
+        result = governance.edit(task_id, changes, owner=connections.owner_id(), cursor=cur)
+        if not result:
+            raise NotFound("Unknown or archived task")
+        return result
+    args = {"task_id":task_id, **changes}
+    if changes.get("routine"):
+        args["routine"] = changes["routine"].model_dump()
+    return connections.command(credential, "manage", request_id, operation, args, apply)
+
+
+def update_task(credential, request_id, task_id, changes: TaskFields):
+    """Only the fields the caller set change; an explicit null clears a routine or manual tag."""
+    values = {key:getattr(changes,key) for key in changes.model_fields_set}
+    if not values or ("title" in values and not (values["title"] or "").strip()):
+        raise ValueError("Supply changed fields and a nonempty title")
+    return edit_task(credential, request_id, task_id, values, "update")
+
+
+def archive_task(credential, request_id, task_id):
+    return edit_task(credential, request_id, task_id, {"is_active": False}, "archive")
+
+
+def confirm_completion(credential, request_id, completion_id):
+    """Confirm, for the owner, a completion Dokim left waiting for them. Needs the confirm permission."""
+    def apply(cur, identity):
+        try:
+            return dokim.confirm(cur, completion_id, owner=connections.owner_id(), actor=f"connection:{identity['id']}")
+        except dokim.NotPending:
+            raise
+        except LookupError as exc:
+            raise NotFound(str(exc))
+    return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id}, apply)
+
+
+async def wait_for_progress(credential, after=None, seconds=20):
+    """A snapshot when after is None; otherwise wait up to seconds for a revision past it."""
+    await asyncio.to_thread(connections.read_identity, credential)
+    revision = await asyncio.to_thread(change_feed.wait, after, seconds)
+    await asyncio.to_thread(connections.read_identity, credential)   # revoked while waiting?
+    if revision == after:
+        return {"revision":revision, "changed":False}
+    tasks = await asyncio.to_thread(fetch_tasks, True, owner_id=connections.owner_id())
+    return {"revision":revision, "changed":True, "tasks":tasks}
 
 
 class Authenticate:
@@ -178,31 +282,22 @@ def build_server(public_url=None):
     @server.tool()
     def atma_list_active_tasks() -> list[dict[str, Any]]:
         """List the owner's active tasks, including kind, routine quotas and check-in availability."""
-        connections.read_identity(token())
-        return fetch_tasks(active_only=True, owner_id=connections.owner_id())
+        return list_tasks(token())
 
     @server.tool()
     def atma_list_tags() -> list[dict[str, Any]]:
         """List available tags with their category and path for selecting an existing tag."""
-        from utils.daily import tag_paths
-        connections.read_identity(token())
-        return tag_paths()
+        return list_tags(token())
 
     @server.tool()
     def atma_get_task(task_id: int) -> dict[str, Any]:
         """Read one owner task, including an archived task."""
-        connections.read_identity(token())
-        tasks = fetch_tasks(owner_id=connections.owner_id(), task_id=task_id)
-        if not tasks:
-            raise ValueError("Unknown task")
-        return tasks[0]
+        return get_task(token(), task_id)
 
     @server.tool()
-    def atma_list_completed_tasks(limit: Annotated[int,Field(ge=1,le=100)] = 20,
-                                  offset: Annotated[int,Field(ge=0)] = 0) -> list[dict[str, Any]]:
+    def atma_list_completed_tasks(limit: Limit = 20, offset: Offset = 0) -> list[dict[str, Any]]:
         """Read check-in history and the original award and tag snapshots."""
-        connections.read_identity(token())
-        return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
+        return list_completions(token(), limit, offset)
 
     @server.tool()
     def atma_preview_task(title: Title, description: str | None = None) -> dict[str, Any]:
@@ -220,30 +315,16 @@ def build_server(public_url=None):
         draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id, kind=kind)
         return create_task(token(), request_id, draft)
 
-    def edit(request_id, task_id, changes, operation):
-        def apply(cur, _identity):
-            result = governance.edit(task_id, changes, owner=connections.owner_id(), cursor=cur)
-            if not result:
-                raise ValueError("Unknown or archived task")
-            return result
-        args = {"task_id":task_id, **changes}
-        if changes.get("routine"):
-            args["routine"] = changes["routine"].model_dump()
-        return connections.command(token(), "manage", request_id, operation, args, apply)
-
     @server.tool()
     def atma_update_task(request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
         """Update selected fields. An explicit null tag_id restores automatic classification.
         kind refiles the task: errand drops its tags; task or routine reclassifies it as growth."""
-        values = {key:getattr(changes,key) for key in changes.model_fields_set}
-        if not values or ("title" in values and not (values["title"] or "").strip()):
-            raise ValueError("Supply changed fields and a nonempty title")
-        return edit(request_id, task_id, values, "update")
+        return update_task(token(), request_id, task_id, changes)
 
     @server.tool()
     def atma_archive_task(request_id: RequestId, task_id: int) -> dict[str, Any]:
         """Remove a task from the active list and preserve its completion history."""
-        return edit(request_id, task_id, {"is_active": False}, "archive")
+        return archive_task(token(), request_id, task_id)
 
     @server.tool()
     def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "",
@@ -263,43 +344,52 @@ def build_server(public_url=None):
         return confirm_completion(token(), request_id, completion_id)
 
     @server.tool()
-    async def atma_wait_for_progress(after: Annotated[int,Field(ge=0)] | None = None,
-                                     seconds: Annotated[int,Field(ge=0,le=25)] = 20) -> dict[str, Any]:
+    async def atma_wait_for_progress(after: Revision | None = None, seconds: WaitSeconds = 20) -> dict[str, Any]:
         """First call returns a progress snapshot. Reuse revision to wait for committed changes."""
-        credential = token()
-        await asyncio.to_thread(connections.read_identity, credential)
-        revision = await asyncio.to_thread(change_feed.wait, after, seconds)
-        await asyncio.to_thread(connections.read_identity, credential)
-        if revision == after:
-            return {"revision":revision, "changed":False}
-        tasks = await asyncio.to_thread(fetch_tasks, True, owner_id=connections.owner_id())
-        return {"revision":revision, "changed":True, "tasks":tasks}
+        return await wait_for_progress(token(), after, seconds)
 
     return server
 
 
-# REST: the same commands for curl and harnesses without MCP. Authenticate has already checked the
-# credential can read; each write checks its own permission, so a read-only grant gets 403.
+# REST: the same commands for curl, harnesses and app clients without MCP. Authenticate has already
+# checked the credential can read; each write checks its own permission, so a read-only grant gets 403.
 
 def _credential(request: Request) -> str:
     return request.headers.get("authorization", "").partition(" ")[2]
 
 
+def _request_id(request: Request, given=None) -> str:
+    """A client that may retry sends Idempotency-Key (or request_id); otherwise each call is new.
+    Receipts are per connection and request ID, shared with MCP's request_id."""
+    return str(request.headers.get("idempotency-key") or given or f"rest:{uuid.uuid4()}")
+
+
+def _invalid(what, exc: ValidationError):
+    return JSONResponse({"error": what, "detail": jsonable_encoder(exc.errors(include_url=False))}, status_code=422)
+
+
 async def _respond(call, *args, status=200):
     try:
-        result = await asyncio.to_thread(call, *args)
+        if inspect.iscoroutinefunction(call):
+            result = await call(*args)
+        else:
+            result = await asyncio.to_thread(call, *args)
     except PermissionError as exc:
         return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
     except HTTPException as exc:
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
     except ValidationError as exc:
-        return JSONResponse({"error": "Invalid request", "detail": jsonable_encoder(exc.errors())}, status_code=422)
+        return _invalid("Invalid request", exc)
+    except NotFound as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
     except (ValueError, LookupError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return JSONResponse(jsonable_encoder(result), status_code=status)
 
 
-async def _body(request: Request) -> dict:
+async def _body(request: Request, *, optional=False) -> dict:
+    if optional and not await request.body():
+        return {}
     try:
         body = await request.json()
     except ValueError:
@@ -314,12 +404,31 @@ async def rest_whoami(request: Request):
 
 
 async def rest_list_tasks(request: Request):
-    credential = _credential(request)
+    return await _respond(list_tasks, _credential(request))
 
-    def run():
-        connections.read_identity(credential)
-        return fetch_tasks(active_only=True, owner_id=connections.owner_id())
-    return await _respond(run)
+
+async def rest_list_tags(request: Request):
+    return await _respond(list_tags, _credential(request))
+
+
+async def rest_get_task(request: Request):
+    return await _respond(get_task, _credential(request), request.path_params["task_id"])
+
+
+async def rest_list_completions(request: Request):
+    try:
+        query = CompletionsQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _invalid("Invalid query", exc)
+    return await _respond(list_completions, _credential(request), query.limit, query.offset)
+
+
+async def rest_progress(request: Request):
+    try:
+        query = ProgressQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _invalid("Invalid query", exc)
+    return await _respond(wait_for_progress, _credential(request), query.after, query.seconds)
 
 
 async def rest_create_task(request: Request):
@@ -327,62 +436,68 @@ async def rest_create_task(request: Request):
     try:
         new = NewTask.model_validate(await _body(request))
     except ValidationError as exc:
-        return JSONResponse({"error": "Invalid task", "detail": jsonable_encoder(exc.errors())}, status_code=422)
+        return _invalid("Invalid task", exc)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    # A client that may retry sends Idempotency-Key (or request_id); otherwise each call is new.
-    request_id = request.headers.get("idempotency-key") or new.request_id or f"rest:{uuid.uuid4()}"
     draft = TaskCreate(**new.model_dump(exclude={"request_id"}))
-    return await _respond(create_task, credential, request_id, draft, status=201)
+    return await _respond(create_task, credential, _request_id(request, new.request_id), draft, status=201)
+
+
+async def rest_update_task(request: Request):
+    """PATCH semantics are TaskFields': omitted fields stay, an explicit null clears."""
+    credential = _credential(request)
+    try:
+        body = await _body(request)
+        given = body.pop("request_id", None)
+        changes = TaskFields.model_validate(body)
+    except ValidationError as exc:
+        return _invalid("Invalid changes", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(update_task, credential, _request_id(request, given), request.path_params["task_id"],
+                          changes)
+
+
+async def rest_archive_task(request: Request):
+    credential = _credential(request)
+    try:
+        retry = Retry.model_validate(await _body(request, optional=True))
+    except ValidationError as exc:
+        return _invalid("Invalid request", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(archive_task, credential, _request_id(request, retry.request_id),
+                          request.path_params["task_id"])
 
 
 async def rest_complete_task(request: Request):
     credential = _credential(request)
     try:
-        task_id = int(request.path_params["task_id"])
-        body = await _body(request) if await request.body() else {}
-        notes = str(body.get("notes") or "")
-        quality = body.get("quality")
-        if quality is not None and (not isinstance(quality, int) or not 1 <= quality <= 5):
-            raise ValueError("quality is a whole number from 1 to 5")
-        evidence = CompletionEvidence.model_validate(body["evidence"]) if body.get("evidence") else None
+        check_in = CheckIn.model_validate(await _body(request, optional=True))
     except ValidationError as exc:
-        return JSONResponse({"error": "Invalid evidence", "detail": jsonable_encoder(exc.errors())}, status_code=422)
+        return _invalid("Invalid check-in", exc)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
-    return await _respond(complete_task, credential, str(request_id), task_id, notes, "rest", quality, evidence)
-
-
-async def rest_list_completions(request: Request):
-    credential = _credential(request)
-
-    def run():
-        connections.read_identity(credential)
-        try:
-            limit = int(request.query_params.get("limit", "20"))
-            offset = int(request.query_params.get("offset", "0"))
-        except ValueError:
-            raise ValueError("limit and offset are whole numbers")
-        if not 1 <= limit <= 100 or offset < 0:
-            raise ValueError("limit is 1 to 100 and offset is 0 or more")
-        return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
-    return await _respond(run)
+    return await _respond(complete_task, credential, _request_id(request, check_in.request_id),
+                          request.path_params["task_id"], check_in.notes or "", "rest", check_in.quality,
+                          check_in.evidence)
 
 
 async def rest_confirm_completion(request: Request):
     credential = _credential(request)
-    completion_id = int(request.path_params["completion_id"])
-    body = await _body(request) if await request.body() else {}
-    request_id = request.headers.get("idempotency-key") or body.get("request_id") or f"rest:{uuid.uuid4()}"
+    try:
+        retry = Retry.model_validate(await _body(request, optional=True))
+    except ValidationError as exc:
+        return _invalid("Invalid request", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    request_id = _request_id(request, retry.request_id)
 
     def run():
         try:
-            return confirm_completion(credential, str(request_id), completion_id)
+            return confirm_completion(credential, request_id, request.path_params["completion_id"])
         except dokim.NotPending as exc:
             raise HTTPException(status_code=409, detail=str(exc))
-        except LookupError as exc:
-            raise HTTPException(status_code=404, detail=str(exc))
     return await _respond(run)
 
 
@@ -435,6 +550,7 @@ async def well_known(request: Request):
     base = _base_url(request)
     ca = ca_file()
     body = {"service": "atma", "version": DISCOVERY_VERSION, "mcp_url": base + "/mcp", "rest_base": base + "/api",
+            "openapi_url": base + "/api/openapi.json",
             "auth": {"scheme": "bearer", "header": "Authorization",
                      "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}}},
             "permissions": sorted(connections.PERMISSIONS),
@@ -503,22 +619,287 @@ async def rest_pair(request: Request):
                         status_code=201, headers=headers)
 
 
+# The OpenAPI 3.1 document for the REST surface, so a web or desktop client can generate its types.
+# Request bodies come from the same pydantic models the handlers validate with; response shapes
+# name the fields clients rely on and allow more, since rows gain columns as migrations add them.
+
+def _json(schema, description="OK"):
+    return {"description": description, "content": {"application/json": {"schema": schema}}}
+
+
+def _ref(name):
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def _nullable(schema):
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
+RESPONSE_SCHEMAS = {
+    "Error": {"type": "object", "required": ["error"], "properties": {
+        "error": {"description": "What went wrong, for a person to read."},
+        "detail": {"type": "array", "items": {"type": "object"}, "description": "Field errors, on 422"}}},
+    "Identity": {"type": "object", "required": ["id", "name", "permissions"], "properties": {
+        "id": {"type": "string", "format": "uuid"}, "name": {"type": "string"},
+        "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}}}},
+    "Task": {"type": "object", "required": ["id", "title", "is_active", "kind"], "properties": {
+        "id": {"type": "integer"}, "title": {"type": "string"}, "description": _nullable({"type": "string"}),
+        "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
+        "category": _nullable({"type": "string"}), "is_active": {"type": "boolean"},
+        "routine": _nullable(_ref("Routine")),
+        "progress": _ref("RoutineProgress"),
+        "due_date": _nullable({"type": "string", "format": "date-time"}), "priority": _nullable({"type": "integer"}),
+        "is_recurring": {"type": "boolean"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"})},
+        "additionalProperties": True},
+    "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
+                        "required": ["start", "end", "target", "done", "can_check_in"], "properties": {
+        "start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"},
+        "target": {"type": "integer"}, "done": {"type": "integer", "description": "Distinct days checked in"},
+        "can_check_in": {"type": "boolean", "description": "False once today is logged or the target is met"}}},
+    "Tag": {"type": "object", "required": ["id", "category", "path"], "properties": {
+        "id": {"type": "integer"}, "category": {"type": "string"},
+        "path": {"type": "array", "items": {"type": "string"}, "description": "Root first"}}},
+    "Completion": {"type": "object", "required": ["id", "task_id", "task_title", "completed_at", "points",
+                                                   "credit_state", "source"], "properties": {
+        "id": {"type": "integer"}, "task_id": {"type": "integer"}, "task_title": {"type": "string"},
+        "task_category": {"type": "string"}, "completed_at": {"type": "string", "format": "date-time"},
+        "notes": _nullable({"type": "string"}), "was_late": _nullable({"type": "boolean"}),
+        "quality": _nullable({"type": "integer"}), "time_spent_minutes": _nullable({"type": "integer"}),
+        "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
+        "connection_id": _nullable({"type": "string", "format": "uuid"}),
+        "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
+        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
+                              "description": "Dokim's latest verdict; null when it was never assessed"}),
+        "rationale": _nullable({"type": "string"})},
+        "additionalProperties": True},
+    "Confirmation": {"type": "object", "required": ["completion_id", "verdict", "credit_state"], "properties": {
+        "completion_id": {"type": "integer"}, "verdict": {"type": "string", "enum": ["accepted"]},
+        "credit_state": {"type": "string", "enum": ["self_verified"]}}},
+    "CheckInResult": {"type": "object", "required": ["message", "task_id"], "properties": {
+        "message": {"type": "string"}, "task_id": {"type": "integer"},
+        "points_earned": {"type": "integer"}, "completed_at": {"type": "string", "format": "date-time"},
+        "completion_id": _nullable({"type": "integer"}), "credit_state": _nullable({"type": "string", "enum": ["verified", "self_verified", "unverified"]})},
+        "additionalProperties": True},
+    "Preview": {"type": "object", "required": ["method", "suggestions"], "properties": {
+        "method": {"type": "string"}, "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
+        "schedule": _nullable({"type": "object"}), "suggestions": {"type": "array", "items": _ref("Suggestion")}},
+        "additionalProperties": True},
+    "Suggestion": {"type": "object", "required": ["category", "path", "confidence"], "properties": {
+        "category": {"type": "string"}, "path": {"type": "array", "items": {"type": "string"}},
+        "confidence": {"type": "number"}, "label": {"type": "string"},
+        "tag_id": _nullable({"type": "integer"}), "node_id": {"type": "string"}},
+        "additionalProperties": True},
+    "Progress": {"type": "object", "required": ["revision", "changed"], "properties": {
+        "revision": {"type": "integer", "description": "Pass back as after to wait for the next change"},
+        "changed": {"type": "boolean"},
+        "tasks": {"type": "array", "items": _ref("Task"), "description": "Active tasks, when changed"}}},
+    "Paired": {"type": "object", "required": ["connection_id", "name", "permissions", "credential", "mcp_url",
+                                              "rest_base"], "properties": {
+        "connection_id": {"type": "string", "format": "uuid"}, "name": {"type": "string"},
+        "permissions": {"type": "array", "items": {"type": "string"}},
+        "credential": {"type": "string", "description": "Shown once. Send it as Authorization: Bearer."},
+        "mcp_url": {"type": "string"}, "rest_base": {"type": "string"}}, "additionalProperties": True},
+    "Discovery": {"type": "object", "required": ["service", "version", "mcp_url", "rest_base", "auth"],
+                  "additionalProperties": True},
+}
+
+
+def _operation(op_id, summary, permission, response, *, status="200", body=None, params=(), retry=False,
+               public=False, errors=("400",)):
+    """One operation: its permission in the description, its errors, and whether it takes a retry key."""
+    responses = {status: response}
+    if not public:
+        responses["401"] = {"$ref": "#/components/responses/Unauthorized"}
+        if permission != "read":
+            responses["403"] = {"$ref": "#/components/responses/Forbidden"}
+    for code in errors:
+        responses[code] = {"$ref": "#/components/responses/" +
+                           {"400": "BadRequest", "404": "NotFound", "409": "Conflict", "422": "Invalid",
+                            "429": "TooMany"}[code]}
+    operation = {"operationId": op_id, "summary": summary, "responses": responses,
+                 "parameters": [*params, *([{"$ref": "#/components/parameters/IdempotencyKey"}] if retry else [])]}
+    if public:
+        operation["security"] = []
+    else:
+        operation["description"] = f"Needs the `{permission}` permission."
+        operation["x-atma-permission"] = permission
+    if body:
+        operation["requestBody"] = body
+    if not operation["parameters"]:
+        del operation["parameters"]
+    return operation
+
+
+def _query(model):
+    """Query parameters from a pydantic model, so the document and the validation agree."""
+    schema = model.model_json_schema()
+    params = []
+    for name, prop in schema["properties"].items():
+        # a query parameter is absent rather than null: document the value it takes when sent
+        variants = [p for p in prop.pop("anyOf", ()) if p != {"type": "null"}]
+        if variants:
+            prop.update(variants[0])
+        if "default" in prop and prop["default"] is None:
+            del prop["default"]
+        params.append({"name": name, "in": "query", "required": name in schema.get("required", ()), "schema": prop})
+    return params
+
+
+def openapi_document(base_url=""):
+    requests = [NewTask, TaskFields, CheckIn, Retry]
+    _, defs = models_json_schema([(model, "validation") for model in requests],
+                                 ref_template="#/components/schemas/{model}")
+    schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
+    task_id = {"$ref": "#/components/parameters/TaskId"}
+    body = lambda name, required=True: {"required": required,
+                                        "content": {"application/json": {"schema": _ref(name)}}}
+    task, tasks = _json(_ref("Task")), _json({"type": "array", "items": _ref("Task")})
+    paths = {
+        "/.well-known/atma": {"get": _operation(
+            "discover", "Describe this bridge to a client setting itself up", None, _json(_ref("Discovery")),
+            public=True, errors=())},
+        "/.well-known/atma/ca.pem": {"get": _operation(
+            "caCertificate", "The private CA to trust; compare its fingerprint with the one you were given",
+            None, {"description": "PEM", "content": {"application/x-pem-file": {"schema": {"type": "string"}}}},
+            public=True, errors=("404",))},
+        "/api/pair": {"post": _operation(
+            "pair", "Redeem a one-time pairing code for a credential", None,
+            _json(_ref("Paired"), "Paired: store the credential"), status="201", public=True, errors=("400", "429"),
+            body={"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}}}})},
+        "/api/openapi.json": {"get": _operation(
+            "openapi", "This document", None, _json({"type": "object"}), public=True, errors=())},
+        "/api/whoami": {"get": _operation(
+            "whoami", "This connection's identity and permissions", "read", _json(_ref("Identity")), errors=())},
+        "/api/tasks": {
+            "get": _operation("listTasks", "Active tasks, with kind, routine quotas and check-in availability",
+                              "read", tasks, errors=()),
+            "post": _operation("createTask", "Create a task. Leave kind unset to let Atma decide", "manage",
+                               _json(_ref("Task"), "Created"), status="201", body=body("NewTask"), retry=True,
+                               errors=("400", "422"))},
+        "/api/tasks/{task_id}": {
+            "parameters": [task_id],
+            "get": _operation("getTask", "One task, including an archived one", "read", task,
+                              errors=("404",)),
+            "patch": _operation(
+                "updateTask", "Change the fields you send. Explicit null clears a routine or manual tag; "
+                "kind refiles the task", "manage", task, body=body("TaskFields"), retry=True,
+                errors=("400", "404", "422"))},
+        "/api/tasks/{task_id}/archive": {"parameters": [task_id], "post": _operation(
+            "archiveTask", "Take a task off the active list, keeping its history", "manage", task,
+            body=body("Retry", False), retry=True, errors=("400", "404", "422"))},
+        "/api/tasks/{task_id}/complete": {"parameters": [task_id], "post": _operation(
+            "completeTask", "Log a check-in, with evidence when a device or service saw it", "check_in",
+            _json(_ref("CheckInResult")), body=body("CheckIn", False), retry=True, errors=("400", "404", "422"))},
+        "/api/tags": {"get": _operation(
+            "listTags", "Tags with their category and path, for choosing tag_id", "read",
+            _json({"type": "array", "items": _ref("Tag")}), errors=())},
+        "/api/completions": {"get": _operation(
+            "listCompletions", "Check-in history, newest first", "read",
+            _json({"type": "array", "items": _ref("Completion")}), params=_query(CompletionsQuery),
+            errors=("422",))},
+        "/api/completions/{completion_id}/confirm": {
+            "parameters": [{"name": "completion_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
+            "post": _operation(
+                "confirmCompletion", "Confirm, as the owner, a check-in whose verdict is needs_owner", "confirm",
+                _json(_ref("Confirmation")), body=body("Retry", False), retry=True,
+                errors=("400", "404", "409", "422"))},
+        "/api/progress": {"get": _operation(
+            "waitForProgress", "A snapshot; with after=revision, wait up to seconds for the next change", "read",
+            _json(_ref("Progress")), params=_query(ProgressQuery), errors=("422",))},
+        "/api/preview": {"get": _operation(
+            "previewTask", "How a title would be filed, without saving it", "read", _json(_ref("Preview")),
+            params=[{"name": "title", "in": "query", "required": True, "schema": {"type": "string", "minLength": 1}},
+                    {"name": "description", "in": "query", "required": False, "schema": {"type": "string"}}])},
+    }
+    error = lambda text: _json(_ref("Error"), text)
+    return {
+        "openapi": "3.1.0",
+        "info": {"title": "Atma bridge", "version": API_VERSION,
+                 "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), "
+                                "then send it as a bearer token. Send Idempotency-Key on writes you may retry."},
+        "servers": [{"url": base_url}] if base_url else [],
+        "security": [{"bearer": []}],
+        "paths": paths,
+        "components": {
+            "schemas": schemas,
+            "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer",
+                                           "description": "A connection credential from pairing or a grant"}},
+            "parameters": {
+                "TaskId": {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}},
+                "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": False,
+                                   "description": "Retry with the same key to get the original result back. "
+                                                  "Reusing a key for a different change is a 400.",
+                                   "schema": {"type": "string", "minLength": 1, "maxLength": 180}}},
+            "responses": {
+                "BadRequest": error("Not JSON, or the command was refused"),
+                "Unauthorized": error("No valid credential"),
+                "Forbidden": error("This connection lacks the permission"),
+                "NotFound": error("Unknown task, or not this owner's"),
+                "Conflict": error("Not in a state this change applies to"),
+                "Invalid": error("A field failed validation"),
+                "TooMany": error("Too many failed attempts; wait a minute")},
+        },
+    }
+
+
+async def rest_openapi(request: Request):
+    return JSONResponse(openapi_document(_base_url(request)))
+
+
+# CORS for app clients (a PWA, a Tauri webview) calling from their own origin. Loopback origins on
+# any port are allowed for development; anything else must be listed in ATMA_CORS_ORIGINS.
+CORS_LOOPBACK = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?"
+# Tauri's webview origins, for when a desktop or mobile build is listed explicitly.
+CORS_SCHEMES = ("https", "http", "tauri")
+
+
+def cors_origins(raw):
+    """Parse ATMA_CORS_ORIGINS: comma-separated exact origins (scheme://host[:port]), no wildcard."""
+    origins = []
+    for value in (v.strip().rstrip("/") for v in (raw or "").split(",")):
+        if not value:
+            continue
+        url = urlsplit(value)
+        if (value == "*" or url.scheme not in CORS_SCHEMES or not url.hostname or url.path or url.query
+                or url.fragment or url.username is not None or "*" in value):
+            raise ValueError(f"ATMA_CORS_ORIGINS takes exact origins like https://app.example.test, not {value!r}")
+        origins.append(value)
+    return origins
+
+
+def add_cors(app, env=None):
+    env = os.environ if env is None else env
+    app.add_middleware(CORSMiddleware, allow_origins=cors_origins(env.get("ATMA_CORS_ORIGINS")),
+                       allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH"],
+                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+                       expose_headers=["Retry-After"], max_age=600)
+
+
 def rest_routes():
     return [
         Route("/.well-known/atma", well_known, methods=["GET"]),
         Route("/.well-known/atma/ca.pem", well_known_ca, methods=["GET"]),
         Route("/api/pair", rest_pair, methods=["POST"]),
+        Route("/api/openapi.json", rest_openapi, methods=["GET"]),
         Route("/api/whoami", rest_whoami, methods=["GET"]),
         Route("/api/tasks", rest_list_tasks, methods=["GET"]),
         Route("/api/tasks", rest_create_task, methods=["POST"]),
+        Route("/api/tasks/{task_id:int}", rest_get_task, methods=["GET"]),
+        Route("/api/tasks/{task_id:int}", rest_update_task, methods=["PATCH"]),
+        Route("/api/tasks/{task_id:int}/archive", rest_archive_task, methods=["POST"]),
         Route("/api/tasks/{task_id:int}/complete", rest_complete_task, methods=["POST"]),
-        Route("/api/preview", rest_preview, methods=["GET"]),
+        Route("/api/tags", rest_list_tags, methods=["GET"]),
         Route("/api/completions", rest_list_completions, methods=["GET"]),
+        Route("/api/progress", rest_progress, methods=["GET"]),
+        Route("/api/preview", rest_preview, methods=["GET"]),
         Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
     ]
 
 
-# The app: its build served from the bridge, and the browser origins allowed to call /api.
+# The app's build, served from the bridge so running it needs no Node.
 
 APP_HEADERS = {
     "Content-Security-Policy": ("default-src 'self'; connect-src 'self' https: http://localhost:* "
@@ -539,20 +920,6 @@ def app_dir(env=None):
     if explicit:
         raise ValueError(f"ATMA_APP_DIR has no index.html: {explicit}")
     return None
-
-
-def app_origins(raw):
-    """Browser origins (comma-separated) allowed to call /api: scheme://host[:port], nothing more.
-    A desktop or mobile shell has its own origin (tauri://localhost, http://tauri.localhost)."""
-    origins = [o.strip().rstrip("/") for o in (raw or "").split(",") if o.strip()]
-    for value in origins:
-        url = urlsplit(value)
-        if (url.scheme not in ("https", "http", "tauri") or not url.hostname or url.path or url.query
-                or url.fragment or url.username is not None or value == "*"):
-            raise ValueError(f"ATMA_APP_ORIGINS takes origins like https://app.example.org, not {value!r}")
-        if url.scheme == "http" and url.hostname not in (*LOOPBACK, "tauri.localhost"):
-            raise ValueError(f"An http:// app origin must be on this machine: {value!r}")
-    return origins
 
 
 class AppFiles:
@@ -578,7 +945,8 @@ class AppFiles:
 
 
 def http_app(server, env=None):
-    """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/."""
+    """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/. CORS sits outside
+    authentication, so a browser's preflight (which carries no credential) gets its answer."""
     env = os.environ if env is None else env
     app = server.streamable_http_app()
     app.router.routes.extend(rest_routes())
@@ -587,12 +955,7 @@ def http_app(server, env=None):
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(Authenticate)
-    origins = app_origins(env.get("ATMA_APP_ORIGINS"))
-    if origins:  # outermost, so a preflight is answered before Authenticate asks for a credential
-        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
-                           allow_methods=["GET", "POST", "PATCH"],
-                           allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
-                           expose_headers=["Retry-After"], max_age=600)
+    add_cors(app, env)
     return app
 
 

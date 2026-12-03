@@ -1,9 +1,10 @@
 """The bridge side of the Atma app (web/): owner confirmation of needs_owner completions, completion
-history with Dokim's verdict, the CORS allowlist, and serving the built app at /app/."""
+history with Dokim's verdict, and serving the built app at /app/. CORS is covered in test_rest_parity."""
 from pathlib import Path
 
 import httpx
 import pytest
+from jsonschema import Draft202012Validator
 from psycopg2.extras import Json
 
 from utils import connections, dokim
@@ -26,12 +27,18 @@ def _task(db, title="Run 5k", verification=None):
                     (title, Json(verification) if verification is not None else None))[0]["id"]
 
 
-def _client(bridge, env=None, origin=None):
+def _client(bridge, env=None):
     server = bridge.build_server()
     app = bridge.http_app(server, env=env or {})
-    headers = {"Origin": origin} if origin else {}
-    return server, httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765",
-                                     headers=headers)
+    return server, httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765")
+
+
+def _conforms(bridge, name, value):
+    """A live response agrees with the bridge's own OpenAPI component schema."""
+    document = bridge.openapi_document()
+    schema = {"$ref": f"#/components/schemas/{name}", "components": document["components"]}
+    errors = [e.message for e in Draft202012Validator(schema).iter_errors(value)]
+    assert not errors, (name, errors[:3])
 
 
 def _auth(token):
@@ -98,12 +105,14 @@ async def test_history_and_confirm_over_rest(clean_db, bridge):
         [row] = history.json()
         assert row["id"] == cid and row["verdict"] == "needs_owner" and row["credit_state"] == "unverified"
         assert "no evidence" in row["rationale"]
-        assert (await http.get("/api/completions?limit=0", headers=_auth(reader))).status_code == 400
+        _conforms(bridge, "Completion", row)
+        _conforms(bridge, "CheckInResult", done.json())
 
         refused = await http.post(f"/api/completions/{cid}/confirm", headers=_auth(reader))
         assert refused.status_code == 403
         ok = await http.post(f"/api/completions/{cid}/confirm", headers={**_auth(app), "Idempotency-Key": "cf-1"})
         assert ok.status_code == 200 and ok.json()["credit_state"] == "self_verified"
+        _conforms(bridge, "Confirmation", ok.json())
         [row] = (await http.get("/api/completions", headers=_auth(reader))).json()
         assert row["verdict"] == "accepted" and row["credit_state"] == "self_verified"
         assert (await http.post("/api/completions/999999/confirm", headers=_auth(app))).status_code == 404
@@ -111,45 +120,6 @@ async def test_history_and_confirm_over_rest(clean_db, bridge):
         plain = _task(clean_db, title="Read")
         other = (await http.post(f"/api/tasks/{plain}/complete", headers=_auth(app))).json()["completion_id"]
         assert (await http.post(f"/api/completions/{other}/confirm", headers=_auth(app))).status_code == 409
-
-
-# ---------------------------------------------------------------- CORS
-
-def test_app_origins_are_exact_origins(bridge):
-    assert bridge.app_origins(" https://app.example.org, tauri://localhost ,http://localhost:5173") == [
-        "https://app.example.org", "tauri://localhost", "http://localhost:5173"]
-    assert bridge.app_origins("") == []
-    for bad in ("*", "https://app.example.org/path", "ftp://x", "http://app.example.org", "https://u@x.org"):
-        with pytest.raises(ValueError):
-            bridge.app_origins(bad)
-
-
-@pytest.mark.asyncio
-async def test_cors_answers_listed_origins_only(clean_db, bridge):
-    _, token = connections.issue("app", [])
-    env = {"ATMA_APP_ORIGINS": "https://app.example.org"}
-    server, client = _client(bridge, env=env)
-    async with server.session_manager.run(), client as http:
-        preflight = await http.options("/api/tasks", headers={
-            "Origin": "https://app.example.org", "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "authorization, content-type, idempotency-key"})
-        assert preflight.status_code == 200
-        assert preflight.headers["access-control-allow-origin"] == "https://app.example.org"
-        assert "idempotency-key" in preflight.headers["access-control-allow-headers"].lower()
-        assert "access-control-allow-credentials" not in preflight.headers
-        listed = await http.get("/api/tasks", headers={"Origin": "https://app.example.org", **_auth(token)})
-        assert listed.status_code == 200
-        assert listed.headers["access-control-allow-origin"] == "https://app.example.org"
-        stranger = await http.get("/api/tasks", headers={"Origin": "https://evil.example", **_auth(token)})
-        assert "access-control-allow-origin" not in stranger.headers
-        blocked = await http.options("/api/tasks", headers={
-            "Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
-        assert "access-control-allow-origin" not in blocked.headers
-    # Without ATMA_APP_ORIGINS no CORS headers are sent at all.
-    server, client = _client(bridge)
-    async with server.session_manager.run(), client as http:
-        plain = await http.get("/api/tasks", headers={"Origin": "https://app.example.org", **_auth(token)})
-        assert "access-control-allow-origin" not in plain.headers
 
 
 # ---------------------------------------------------------------- serving the built app
