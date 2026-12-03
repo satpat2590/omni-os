@@ -34,7 +34,7 @@ python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:
 How the pieces fit:
 
 - A code is single-use and expires. Only its SHA-256 is stored (migration 013), and the invite stays on record with the connection it created.
-- `POST /api/pair` and `GET /.well-known/atma` need no credential. Discovery returns the MCP URL, the REST base, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
+- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
 - A wrong, expired or used code gets the same answer. After 10 failures from one address, or 60 in total, within a minute, pairing answers 429 for a minute.
 - A client that loses the pairing response needs a new code. Revoke the connection with `revoke` as usual.
 
@@ -100,17 +100,27 @@ Any other harness that speaks Streamable HTTP MCP takes the URL and the `Authori
 
 ### REST
 
-The same listener answers plain HTTP for scripts and harnesses without MCP, with the same credentials and permissions:
+The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin, and a write records the same receipt either way:
 
-| Request | Permission | Does |
-|---|---|---|
-| `GET /api/whoami` | read | The connection's name and permissions |
-| `GET /api/tasks` | read | Active tasks, with `kind` |
-| `GET /api/preview?title=…` | read | How a title would be filed, without saving it |
-| `POST /api/tasks` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
-| `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
+| Request | MCP tool | Permission | Does |
+|---|---|---|---|
+| `GET /api/whoami` | `atma_whoami` | read | The connection's name and permissions |
+| `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
+| `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
+| `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
+| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100) |
+| `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
+| `GET /api/preview?title=…` | `atma_preview_task` | read | How a title would be filed, without saving it |
+| `POST /api/tasks` | `atma_create_task` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
+| `PATCH /api/tasks/{id}` | `atma_update_task` | manage | Change only the fields sent: `{"title"?, "description"?, "routine"?, "tag_id"?, "kind"?}`. An explicit `null` clears a routine or a manual tag; `kind` refiles the task |
+| `POST /api/tasks/{id}/archive` | `atma_archive_task` | manage | Take a task off the active list; its history stays |
+| `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 
-`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header when a client may retry a write, and the retry returns the original result.
+`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, with `detail`).
+
+`GET /api/openapi.json` is the OpenAPI 3.1 description of all of the above, plus pairing and discovery. It needs no credential, so a web or desktop client can generate its types from a running bridge; discovery links it as `openapi_url`.
+
+**Browser clients.** A web app or a Tauri webview calls from its own origin, so the bridge answers CORS. Loopback origins on any port (`http://localhost:5173`, `http://127.0.0.1:1420`) are allowed for development. Anything else must be listed in `ATMA_CORS_ORIGINS`, comma-separated exact origins such as `https://app.example.test,tauri://localhost`; wildcards and paths are refused at startup. CORS only lets a page read the answers: every request still needs its bearer credential, and the bridge sets no cookies.
 
 ```powershell
 $h = @{ Authorization = "Bearer CREDENTIAL" }
