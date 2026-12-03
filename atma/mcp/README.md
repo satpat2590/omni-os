@@ -13,7 +13,7 @@ export ATMA_CONNECTION_FILE="$HOME/.atma-phone"
 ./.omni-local/api/bin/python scripts/atma_agent.py list
 ```
 
-Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
+Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. `confirm` lets a client attest for the owner: it settles a check-in that Dokim left waiting for the owner (verdict `needs_owner`). Grant it only to a client that the owner alone uses, such as their own [Atma app](../../web/README.md). To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
 
 ## Pair a client with a one-time code
 
@@ -108,13 +108,14 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
 | `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
 | `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
-| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100) |
+| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100), with `credit_state` and Dokim's latest `verdict` and `rationale` |
 | `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
 | `GET /api/preview?title=…` | `atma_preview_task` | read | How a title would be filed, without saving it |
 | `POST /api/tasks` | `atma_create_task` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
 | `PATCH /api/tasks/{id}` | `atma_update_task` | manage | Change only the fields sent: `{"title"?, "description"?, "routine"?, "tag_id"?, "kind"?}`. An explicit `null` clears a routine or a manual tag; `kind` refiles the task |
 | `POST /api/tasks/{id}/archive` | `atma_archive_task` | manage | Take a task off the active list; its history stays |
 | `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
+| `POST /api/completions/{id}/confirm` | `atma_confirm_completion` | confirm | The owner confirms a `needs_owner` check-in; its credit becomes `self_verified`. 404 if unknown, 409 if it isn't waiting |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, with `detail`).
 
@@ -126,6 +127,10 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 $h = @{ Authorization = "Bearer CREDENTIAL" }
 Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -ContentType application/json -Body '{"title":"Practice scales 3x a week"}'
 ```
+
+### The Atma app
+
+The bridge serves the [Atma app](../../web/README.md) (an installable web app) at `/app/` once it is built (`cd web && npm ci && npm run build`), or from `ATMA_APP_DIR`. Those files are public; the app holds no data until it pairs, and every `/api` call it makes carries its own credential. To use the app from another origin (a hosted copy or a desktop shell), list that origin in `ATMA_CORS_ORIGINS` (see Browser clients above); loopback origins such as the Vite dev server need nothing.
 
 ## Hosted clients
 

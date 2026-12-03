@@ -27,6 +27,7 @@ TWINS = {
     "atma_archive_task": ("POST", "/api/tasks/{task_id}/archive"),
     "atma_complete_task": ("POST", "/api/tasks/{task_id}/complete"),
     "atma_wait_for_progress": ("GET", "/api/progress"),
+    "atma_confirm_completion": ("POST", "/api/completions/{completion_id}/confirm"),
 }
 
 

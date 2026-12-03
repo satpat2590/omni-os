@@ -1,0 +1,62 @@
+# Atma app
+
+An installable web app (PWA) for Dharma: today's routines, tasks and errands, adding and editing tasks, checking in, and the history of check-ins with how far each one's credit is trusted. It talks to the Atma bridge's REST API as one more paired connection. It runs no classifier: Atma files each task, and picking a Soul Tree path is optional.
+
+The same build is meant to be wrapped by a desktop and mobile shell (OMNI-117).
+
+## Use it
+
+1. Build it once on the machine that runs the bridge (Node from `.node-version`):
+
+   ```sh
+   cd web && npm ci && npm run build
+   ```
+
+   The bridge then serves it at `https://HOST:PORT/app/` (restart the bridge after the first build). Runtime needs no Node.
+2. On the bridge machine, issue a pairing code with every permission the app uses:
+
+   ```sh
+   ./.omni-local/api/bin/python scripts/atma_agent.py invite my-phone --allow manage check_in confirm
+   ```
+
+   `confirm` lets the app settle check-ins that wait for the owner. Leave it out for a device someone else holds.
+3. Open `/app/` on the device, enter the code, and install the app from the browser's menu (Add to Home Screen on iOS).
+
+If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already (see [the bridge README](../atma/mcp/README.md#rest)).
+
+## How it keeps your data
+
+- The credential lives in this browser's IndexedDB only. It is sent as a bearer header to the bridge and never put in a URL, web storage, a cookie or a log. Settings → Unpair removes it, with the saved copy and anything unsent.
+- Reads are saved, so the app opens and shows the last copy offline. The service worker caches only the app's own files, never the API.
+- A check-in gets a request id before it is sent and is queued first. Offline, or when the bridge fails, it stays queued and is sent when the device is back online, with the same id, so the bridge records it once. A check-in the bridge refuses (an archived task, a missing permission) is dropped and reported.
+
+## Credit states
+
+History shows each check-in's credit: **Verified** (a device or the task's policy vouched for it), **Self-verified** (the owner attested it), **Needs you** (Dokim's verdict was `needs_owner`: the task's policy wants evidence or the owner's word), and **Unverified** (the task has no policy). The app's own check-ins come through the REST channel, so on a task with a trust policy they wait for the owner like any agent's. Confirm settles them.
+
+## Develop
+
+```sh
+npm ci
+npm run dev          # Vite dev server; a local bridge allows loopback origins
+npm run check        # Biome lint and format
+npm run typecheck
+npm test             # Vitest + Testing Library
+npm run build
+npm run gen:api      # regenerate src/api/schema.d.ts from openapi/atma.json
+```
+
+`openapi/atma.json` is the bridge's own OpenAPI document (`GET /api/openapi.json`), written by `npm run gen:spec` from `atma/mcp/local_server.py`, and `npm run gen:api` types the client from it. The app ships with its bridge (served at `/app/` from the same checkout), so it targets that bridge's routes only.
+
+### End-to-end tests
+
+Playwright runs the built app on Chromium, Firefox and WebKit against a throwaway bridge and database: pairing, adding, completing and confirming, the offline queue, offline reads, a second origin through CORS, and a refused code. `e2e/bridge.py` creates a database named `atma_e2e_*` on a **local** Postgres server, builds it from the migrations, serves the bridge on `127.0.0.1`, and drops the database when it stops. It never touches an existing database.
+
+```sh
+npx playwright install chromium firefox webkit   # once
+npm run build
+ATMA_TEST_SERVER_URL="postgresql:///postgres?host=/path/to/socket&port=5432" \
+ATMA_PYTHON=../atma/api/.venv/bin/python npm run e2e
+```
+
+`E2E_BRIDGE_PORT` and `E2E_PREVIEW_PORT` (default 18766 and 18767) move the servers if those ports are taken.

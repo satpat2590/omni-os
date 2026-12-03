@@ -143,7 +143,9 @@ Migrations 009–012 add the records Dokim needs to decide whether a completion'
   `accept` lists who may complete the task; a check-in through another channel is refused (403). At check-in Dokim's static tier judges the record and appends an assessment, and `credit_state` follows it: the owner's check-in is `self_verified`; an agent's is `verified` when its evidence comes from a listed source and meets `min_duration`, and otherwise stays `unverified` with verdict `needs_owner`, as does an agent's claim above `confirm_above_quality`. A task with no policy keys keeps the earlier behaviour: `unverified`, no assessment.
 - **Device verification.** `scripts/auto_verify.py` checks recurring tasks and routines with a verifier. A routine is checked one local day at a time and the writer applies its period quota, so a 3x/week routine gets at most one completion a day and stops at three. A verified completion has `source = 'verifier'`, the verifier's evidence (a Whoop workout carries its workout ID), and a `dynamic` assessment that marks it `verified`.
 
-Not wired yet: Dokim's MCP tools (reading and appending assessments, an owner confirming a `needs_owner` completion) and agentic-tier grading. `verifications` remains the record for lesson and artifact grading. The proposed flow for evidence and corrections is in the [accountability architecture](ATMA-ACCOUNTABILITY.md).
+- **Owner confirmation.** A client holding the `confirm` permission (the owner's own app) settles a `needs_owner` completion: `atma_confirm_completion`, or `POST /api/completions/{id}/confirm`. It appends an accepted static assessment (skill `owner_confirm`, its `inputs` naming the assessment it supersedes), and the credit becomes `self_verified`. Completion history carries the latest assessment's `verdict` and `rationale`.
+
+Not wired yet: Dokim's MCP tools for reading and appending assessments, and agentic-tier grading. `verifications` remains the record for lesson and artifact grading. The proposed flow for evidence and corrections is in the [accountability architecture](ATMA-ACCOUNTABILITY.md).
 
 ## Agent connections and refresh
 

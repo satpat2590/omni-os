@@ -53,6 +53,57 @@ jobs:
           bash omni-sdlc/tests/test_omni_branch.sh
           bash omni-sdlc/tests/test_omni_merge_lane.sh
 
+  web:
+    # The Atma app (web/): lint, unit tests, build, and end to end on three engines against a
+    # throwaway bridge and database on the job's own Postgres.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: ci-only-password
+      ATMA_TEST_SERVER_URL: postgresql://postgres@localhost:5432/postgres
+      PYTHON_DOTENV_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Atma environment (for the e2e bridge)
+        working-directory: .
+        run: |
+          uv venv --python 3.12 atma/api/.venv
+          uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
+      - run: npm ci
+      - name: The app's API types match the bridge
+        env:
+          ATMA_PYTHON: ${{ github.workspace }}/atma/api/.venv/bin/python
+        run: |
+          npm run gen:spec
+          npm run gen:api
+          git diff --exit-code -- openapi src/api/schema.d.ts
+      - name: Lint, types, unit tests, build
+        run: |
+          npm run check
+          npm test
+          npm run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: End to end (Chromium, Firefox, WebKit)
+        run: npm run e2e
+
   hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5

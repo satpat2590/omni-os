@@ -5,6 +5,9 @@ app clients that don't speak MCP: every MCP tool has a REST twin, described by t
 at ``/api/openapi.json``. Both use the per-connection credentials from ``atma_agent.py grant``, or
 ones a client obtains itself by redeeming a pairing code (``atma_agent.py invite``, ``POST
 /api/pair``). ``/.well-known/atma`` describes the bridge to a client that is setting itself up.
+
+The Atma app (``web/``) is one such client. The bridge serves its build at ``/app/`` (``ATMA_APP_DIR``,
+else ``web/dist`` once built); served from elsewhere, its origin must pass the CORS allowlist.
 """
 import asyncio
 import hashlib
@@ -28,13 +31,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.json_schema import models_json_schema
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse
-from starlette.routing import Route
+from starlette.responses import JSONResponse, RedirectResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, governance
+from utils import change_feed, connections, dokim, governance
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -52,6 +56,9 @@ WaitSeconds = Annotated[int, Field(ge=0, le=25)]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Reachable without a credential: what a new client needs to set itself up, and nothing else.
 PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair", "/api/openapi.json")
+# The app's own files are public too: it holds no data until it pairs, and every /api call it makes
+# carries its credential.
+APP_PREFIX = "/app"
 DISCOVERY_VERSION = 1
 API_VERSION = "1.0.0"
 
@@ -196,6 +203,18 @@ def archive_task(credential, request_id, task_id):
     return edit_task(credential, request_id, task_id, {"is_active": False}, "archive")
 
 
+def confirm_completion(credential, request_id, completion_id):
+    """Confirm, for the owner, a completion Dokim left waiting for them. Needs the confirm permission."""
+    def apply(cur, identity):
+        try:
+            return dokim.confirm(cur, completion_id, owner=connections.owner_id(), actor=f"connection:{identity['id']}")
+        except dokim.NotPending:
+            raise
+        except LookupError as exc:
+            raise NotFound(str(exc))
+    return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id}, apply)
+
+
 async def wait_for_progress(credential, after=None, seconds=20):
     """A snapshot when after is None; otherwise wait up to seconds for a revision past it."""
     await asyncio.to_thread(connections.read_identity, credential)
@@ -212,7 +231,9 @@ class Authenticate:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] in PUBLIC_PATHS:
+        path = scope.get("path", "")
+        if (scope["type"] != "http" or path in PUBLIC_PATHS or path == APP_PREFIX
+                or path.startswith(APP_PREFIX + "/")):
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
@@ -315,6 +336,12 @@ def build_server(public_url=None):
         meta such as duration_min: the same workout is never counted twice, and a task whose
         policy trusts that source records the completion as verified."""
         return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence)
+
+    @server.tool()
+    def atma_confirm_completion(request_id: RequestId, completion_id: int) -> dict[str, Any]:
+        """Confirm, as the owner, a check-in whose verdict is needs_owner: its credit becomes
+        self_verified. Needs the confirm permission, which only the owner's own clients should hold."""
+        return confirm_completion(token(), request_id, completion_id)
 
     @server.tool()
     async def atma_wait_for_progress(after: Revision | None = None, seconds: WaitSeconds = 20) -> dict[str, Any]:
@@ -454,6 +481,24 @@ async def rest_complete_task(request: Request):
     return await _respond(complete_task, credential, _request_id(request, check_in.request_id),
                           request.path_params["task_id"], check_in.notes or "", "rest", check_in.quality,
                           check_in.evidence)
+
+
+async def rest_confirm_completion(request: Request):
+    credential = _credential(request)
+    try:
+        retry = Retry.model_validate(await _body(request, optional=True))
+    except ValidationError as exc:
+        return _invalid("Invalid request", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    request_id = _request_id(request, retry.request_id)
+
+    def run():
+        try:
+            return confirm_completion(credential, request_id, request.path_params["completion_id"])
+        except dokim.NotPending as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+    return await _respond(run)
 
 
 async def rest_preview(request: Request):
@@ -602,10 +647,17 @@ RESPONSE_SCHEMAS = {
         "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
         "category": _nullable({"type": "string"}), "is_active": {"type": "boolean"},
         "routine": _nullable(_ref("Routine")),
-        "progress": {"type": "object", "description": "This window's quota and check-ins, for an active routine"},
+        "progress": _ref("RoutineProgress"),
+        "due_date": _nullable({"type": "string", "format": "date-time"}), "priority": _nullable({"type": "integer"}),
+        "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
         "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"})},
         "additionalProperties": True},
+    "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
+                        "required": ["start", "end", "target", "done", "can_check_in"], "properties": {
+        "start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"},
+        "target": {"type": "integer"}, "done": {"type": "integer", "description": "Distinct days checked in"},
+        "can_check_in": {"type": "boolean", "description": "False once today is logged or the target is met"}}},
     "Tag": {"type": "object", "required": ["id", "category", "path"], "properties": {
         "id": {"type": "integer"}, "category": {"type": "string"},
         "path": {"type": "array", "items": {"type": "string"}, "description": "Root first"}}},
@@ -615,17 +667,29 @@ RESPONSE_SCHEMAS = {
         "task_category": {"type": "string"}, "completed_at": {"type": "string", "format": "date-time"},
         "notes": _nullable({"type": "string"}), "was_late": _nullable({"type": "boolean"}),
         "quality": _nullable({"type": "integer"}), "time_spent_minutes": _nullable({"type": "integer"}),
-        "points": {"type": "integer"}, "credit_state": {"type": "string"}, "source": {"type": "string"},
+        "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
         "connection_id": _nullable({"type": "string", "format": "uuid"}),
-        "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"})},
+        "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
+        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
+                              "description": "Dokim's latest verdict; null when it was never assessed"}),
+        "rationale": _nullable({"type": "string"})},
         "additionalProperties": True},
+    "Confirmation": {"type": "object", "required": ["completion_id", "verdict", "credit_state"], "properties": {
+        "completion_id": {"type": "integer"}, "verdict": {"type": "string", "enum": ["accepted"]},
+        "credit_state": {"type": "string", "enum": ["self_verified"]}}},
     "CheckInResult": {"type": "object", "required": ["message", "task_id"], "properties": {
         "message": {"type": "string"}, "task_id": {"type": "integer"},
-        "points_earned": {"type": "integer"}, "completed_at": {"type": "string", "format": "date-time"}},
+        "points_earned": {"type": "integer"}, "completed_at": {"type": "string", "format": "date-time"},
+        "completion_id": _nullable({"type": "integer"}), "credit_state": _nullable({"type": "string", "enum": ["verified", "self_verified", "unverified"]})},
         "additionalProperties": True},
     "Preview": {"type": "object", "required": ["method", "suggestions"], "properties": {
         "method": {"type": "string"}, "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
-        "schedule": _nullable({"type": "object"}), "suggestions": {"type": "array", "items": {"type": "object"}}},
+        "schedule": _nullable({"type": "object"}), "suggestions": {"type": "array", "items": _ref("Suggestion")}},
+        "additionalProperties": True},
+    "Suggestion": {"type": "object", "required": ["category", "path", "confidence"], "properties": {
+        "category": {"type": "string"}, "path": {"type": "array", "items": {"type": "string"}},
+        "confidence": {"type": "number"}, "label": {"type": "string"},
+        "tag_id": _nullable({"type": "integer"}), "node_id": {"type": "string"}},
         "additionalProperties": True},
     "Progress": {"type": "object", "required": ["revision", "changed"], "properties": {
         "revision": {"type": "integer", "description": "Pass back as after to wait for the next change"},
@@ -652,7 +716,8 @@ def _operation(op_id, summary, permission, response, *, status="200", body=None,
             responses["403"] = {"$ref": "#/components/responses/Forbidden"}
     for code in errors:
         responses[code] = {"$ref": "#/components/responses/" +
-                           {"400": "BadRequest", "404": "NotFound", "422": "Invalid", "429": "TooMany"}[code]}
+                           {"400": "BadRequest", "404": "NotFound", "409": "Conflict", "422": "Invalid",
+                            "429": "TooMany"}[code]}
     operation = {"operationId": op_id, "summary": summary, "responses": responses,
                  "parameters": [*params, *([{"$ref": "#/components/parameters/IdempotencyKey"}] if retry else [])]}
     if public:
@@ -735,6 +800,12 @@ def openapi_document(base_url=""):
             "listCompletions", "Check-in history, newest first", "read",
             _json({"type": "array", "items": _ref("Completion")}), params=_query(CompletionsQuery),
             errors=("422",))},
+        "/api/completions/{completion_id}/confirm": {
+            "parameters": [{"name": "completion_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
+            "post": _operation(
+                "confirmCompletion", "Confirm, as the owner, a check-in whose verdict is needs_owner", "confirm",
+                _json(_ref("Confirmation")), body=body("Retry", False), retry=True,
+                errors=("400", "404", "409", "422"))},
         "/api/progress": {"get": _operation(
             "waitForProgress", "A snapshot; with after=revision, wait up to seconds for the next change", "read",
             _json(_ref("Progress")), params=_query(ProgressQuery), errors=("422",))},
@@ -767,6 +838,7 @@ def openapi_document(base_url=""):
                 "Unauthorized": error("No valid credential"),
                 "Forbidden": error("This connection lacks the permission"),
                 "NotFound": error("Unknown task, or not this owner's"),
+                "Conflict": error("Not in a state this change applies to"),
                 "Invalid": error("A field failed validation"),
                 "TooMany": error("Too many failed attempts; wait a minute")},
         },
@@ -823,14 +895,65 @@ def rest_routes():
         Route("/api/completions", rest_list_completions, methods=["GET"]),
         Route("/api/progress", rest_progress, methods=["GET"]),
         Route("/api/preview", rest_preview, methods=["GET"]),
+        Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
     ]
 
 
+# The app's build, served from the bridge so running it needs no Node.
+
+APP_HEADERS = {
+    "Content-Security-Policy": ("default-src 'self'; connect-src 'self' https: http://localhost:* "
+                                "http://127.0.0.1:* http://[::1]:*; img-src 'self' data:; "
+                                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def app_dir(env=None):
+    """The built app to serve at /app/: ATMA_APP_DIR, else web/dist in this checkout if it was built."""
+    env = os.environ if env is None else env
+    explicit = env.get("ATMA_APP_DIR")
+    directory = Path(explicit) if explicit else ROOT / "web" / "dist"
+    if (directory / "index.html").is_file():
+        return directory
+    if explicit:
+        raise ValueError(f"ATMA_APP_DIR has no index.html: {explicit}")
+    return None
+
+
+class AppFiles:
+    """The built app, with the headers a page holding a credential should have. index.html and the
+    service worker are revalidated on every load, so an update reaches the app at once."""
+
+    def __init__(self, directory):
+        self.files = StaticFiles(directory=directory, html=True)
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        fresh = path.endswith(("/", ".html", "sw.js", ".webmanifest"))
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = message.setdefault("headers", [])
+                for name, value in APP_HEADERS.items():
+                    headers.append((name.lower().encode(), value.encode()))
+                hashed = "/assets/" in path and not fresh  # Vite puts a content hash in these names
+                headers.append((b"cache-control", b"public, max-age=31536000, immutable" if hashed else b"no-cache"))
+            await send(message)
+        await self.files(scope, receive, with_headers)
+
+
 def http_app(server, env=None):
-    """The authenticated HTTP app: MCP at /mcp and the REST surface under /api. CORS sits outside
+    """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/. CORS sits outside
     authentication, so a browser's preflight (which carries no credential) gets its answer."""
+    env = os.environ if env is None else env
     app = server.streamable_http_app()
     app.router.routes.extend(rest_routes())
+    built = app_dir(env)
+    if built:
+        app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
+        app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(Authenticate)
     add_cors(app, env)
     return app

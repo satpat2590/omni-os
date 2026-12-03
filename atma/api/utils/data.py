@@ -124,6 +124,8 @@ class CompletionResponse(BaseModel):
     credit_state: str = "unverified"
     source: str = "self_report"
     connection_id: Optional[UUID] = None
+    verdict: Optional[str] = None      # Dokim's latest: accepted, rejected or needs_owner
+    rationale: Optional[str] = None
 
 class CompletionUpdate(BaseModel):
     notes: str
