@@ -1,7 +1,7 @@
 // The app's only door to the bridge. Every call goes through `request`, which adds the credential as
 // a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
-// Routes an older bridge may not have (tags, one task, edits, history, confirm) throw Unsupported,
-// and the screens degrade instead of failing. Types come from the bridge's OpenAPI document.
+// The app ships with its bridge (served at /app/ from the same checkout), so every route it
+// calls exists; types come from that bridge's OpenAPI document.
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -43,14 +43,6 @@ export class ApiError extends Error {
   }
 }
 
-/** This bridge does not have the route yet (an older bridge). */
-export class Unsupported extends ApiError {
-  constructor(status: number) {
-    super(status, "This bridge doesn't support that yet. Update the bridge to use it.");
-    this.name = "Unsupported";
-  }
-}
-
 /** The bridge could not be reached: offline, wrong address, or a certificate this device doesn't trust. */
 export class Offline extends Error {
   constructor() {
@@ -86,8 +78,6 @@ export function normalizeBridge(input: string): string {
 interface Options {
   body?: unknown;
   idempotencyKey?: string;
-  /** A 404 or 405 means this bridge predates the route. */
-  optional?: boolean;
   timeoutMs?: number;
 }
 
@@ -117,9 +107,6 @@ async function request<T>(
     throw new Offline();
   }
   if (!response.ok) {
-    if (options.optional && (response.status === 404 || response.status === 405)) {
-      throw new Unsupported(response.status);
-    }
     let message = `The bridge answered ${response.status}.`;
     try {
       const body = (await response.json()) as { error?: unknown };
@@ -164,7 +151,7 @@ export const api = {
   createTask: (conn: Connection, task: NewTask, key: string) =>
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),
   updateTask: (conn: Connection, id: number, fields: TaskFields, key: string) =>
-    call<Task>(conn, "PATCH", `/api/tasks/${id}`, { body: fields, idempotencyKey: key, optional: true }),
+    call<Task>(conn, "PATCH", `/api/tasks/${id}`, { body: fields, idempotencyKey: key }),
   completeTask: (conn: Connection, id: number, checkIn: CheckIn, key: string) =>
     call<CompletionReceipt>(conn, "POST", `/api/tasks/${id}/complete`, {
       body: checkIn,
@@ -172,12 +159,9 @@ export const api = {
     }),
   preview: (conn: Connection, title: string) =>
     call<Preview>(conn, "GET", `/api/preview?title=${encodeURIComponent(title)}`),
-  listTags: (conn: Connection) => call<Tag[]>(conn, "GET", "/api/tags", { optional: true }),
+  listTags: (conn: Connection) => call<Tag[]>(conn, "GET", "/api/tags"),
   listCompletions: (conn: Connection, limit = 50, offset = 0) =>
-    call<Completion[]>(conn, "GET", `/api/completions?limit=${limit}&offset=${offset}`, { optional: true }),
+    call<Completion[]>(conn, "GET", `/api/completions?limit=${limit}&offset=${offset}`),
   confirm: (conn: Connection, completionId: number, key: string) =>
-    call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, {
-      idempotencyKey: key,
-      optional: true,
-    }),
+    call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
 };

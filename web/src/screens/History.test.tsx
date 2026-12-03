@@ -61,8 +61,3 @@ it("offers no confirm without the permission, and labels settled credit", () => 
   expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
   expect(screen.getByText("Verified")).toBeInTheDocument();
 });
-
-it("says when the bridge is too old for history", () => {
-  render(<History conn={conn} completions="unsupported" queued={[]} canConfirm onConfirmed={() => {}} />);
-  expect(screen.getByText(/newer bridge/)).toBeInTheDocument();
-});

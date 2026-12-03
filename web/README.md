@@ -46,7 +46,7 @@ npm run build
 npm run gen:api      # regenerate src/api/schema.d.ts from openapi/atma.json
 ```
 
-`openapi/atma.json` is the bridge's own OpenAPI document (`GET /api/openapi.json`), written by `npm run gen:spec` from `atma/mcp/local_server.py`, and `npm run gen:api` types the client from it. A bridge older than that document lacks some routes (tags, one task, edits, history, confirm); the app degrades instead of failing: no tree search in the picker, no editing, no history.
+`openapi/atma.json` is the bridge's own OpenAPI document (`GET /api/openapi.json`), written by `npm run gen:spec` from `atma/mcp/local_server.py`, and `npm run gen:api` types the client from it. The app ships with its bridge (served at `/app/` from the same checkout), so it targets that bridge's routes only.
 
 ### End-to-end tests
 

@@ -9,7 +9,6 @@ import {
   type Tag,
   type Task,
   type TaskFields,
-  Unsupported,
 } from "../api/client";
 import { localZone } from "../tasks";
 
@@ -43,7 +42,7 @@ function SoulTreePicker({
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
 }) {
-  const [tags, setTags] = useState<Tag[] | null | "unsupported">(null);
+  const [tags, setTags] = useState<Tag[] | null>(null);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -52,7 +51,7 @@ function SoulTreePicker({
     let live = true;
     api.listTags(conn).then(
       (all) => live && setTags(all),
-      (error) => live && setTags(error instanceof Unsupported ? "unsupported" : []),
+      () => live && setTags([]), // offline: suggestions and search wait for the bridge
     );
     return () => {
       live = false;
@@ -135,7 +134,6 @@ function SoulTreePicker({
           ))}
         </ul>
       )}
-      {tags === "unsupported" && <p className="muted">Searching the tree needs a newer bridge.</p>}
       {note && <p className="muted">{note}</p>}
     </fieldset>
   );

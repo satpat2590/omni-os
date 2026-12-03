@@ -1,14 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  ApiError,
-  api,
-  type Connection,
-  newRequestId,
-  normalizeBridge,
-  Offline,
-  pair,
-  Unsupported,
-} from "./client";
+import { ApiError, api, type Connection, newRequestId, normalizeBridge, Offline, pair } from "./client";
 
 const conn: Connection = {
   bridge: "https://bridge.example.test:8766",
@@ -80,15 +71,14 @@ describe("requests", () => {
     expect(JSON.parse(init.body as string)).toEqual({ code: "abcde-fghjk" });
   });
 
-  it("reports the bridge's error, an older bridge, and no connection apart", async () => {
+  it("reports the bridge's error and no connection apart", async () => {
     vi.stubGlobal("fetch", reply(403, { error: "Connection lacks this permission" }));
     await expect(api.listTasks(conn)).rejects.toMatchObject({
       status: 403,
       message: "Connection lacks this permission",
     });
-    vi.stubGlobal("fetch", reply(404, { detail: "Not Found" }));
-    await expect(api.listTags(conn)).rejects.toBeInstanceOf(Unsupported);
-    await expect(api.listTasks(conn)).rejects.not.toBeInstanceOf(Unsupported);
+    vi.stubGlobal("fetch", reply(404, { error: "Unknown task" }));
+    await expect(api.listTags(conn)).rejects.toMatchObject({ status: 404, message: "Unknown task" });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

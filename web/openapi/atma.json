@@ -82,7 +82,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["code"],
+                "required": [
+                  "code"
+                ],
                 "properties": {
                   "code": {
                     "type": "string"
@@ -701,7 +703,14 @@
         "properties": {
           "kind": {
             "default": "telemetry",
-            "enum": ["file", "image", "audio", "video", "text", "telemetry"],
+            "enum": [
+              "file",
+              "image",
+              "audio",
+              "video",
+              "text",
+              "telemetry"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -784,7 +793,9 @@
             "type": "object"
           }
         },
-        "required": ["source"],
+        "required": [
+          "source"
+        ],
         "title": "CompletionEvidence",
         "type": "object"
       },
@@ -813,7 +824,12 @@
           "kind": {
             "anyOf": [
               {
-                "enum": ["auto", "task", "routine", "errand"],
+                "enum": [
+                  "auto",
+                  "task",
+                  "routine",
+                  "errand"
+                ],
                 "type": "string"
               },
               {
@@ -861,7 +877,9 @@
             "title": "Request Id"
           }
         },
-        "required": ["title"],
+        "required": [
+          "title"
+        ],
         "title": "NewTask",
         "type": "object"
       },
@@ -890,7 +908,10 @@
         "additionalProperties": false,
         "properties": {
           "kind": {
-            "enum": ["interval", "weekly"],
+            "enum": [
+              "interval",
+              "weekly"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -906,7 +927,10 @@
             "type": "string"
           }
         },
-        "required": ["kind", "count"],
+        "required": [
+          "kind",
+          "count"
+        ],
         "title": "Routine",
         "type": "object"
       },
@@ -966,7 +990,11 @@
           "kind": {
             "anyOf": [
               {
-                "enum": ["task", "routine", "errand"],
+                "enum": [
+                  "task",
+                  "routine",
+                  "errand"
+                ],
                 "type": "string"
               },
               {
@@ -982,7 +1010,9 @@
       },
       "Error": {
         "type": "object",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "description": "What went wrong, for a person to read."
@@ -998,7 +1028,11 @@
       },
       "Identity": {
         "type": "object",
-        "required": ["id", "name", "permissions"],
+        "required": [
+          "id",
+          "name",
+          "permissions"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -1011,14 +1045,24 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["check_in", "confirm", "manage", "read"]
+              "enum": [
+                "check_in",
+                "confirm",
+                "manage",
+                "read"
+              ]
             }
           }
         }
       },
       "Task": {
         "type": "object",
-        "required": ["id", "title", "is_active", "kind"],
+        "required": [
+          "id",
+          "title",
+          "is_active",
+          "kind"
+        ],
         "properties": {
           "id": {
             "type": "integer"
@@ -1038,7 +1082,11 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["task", "routine", "errand"]
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ]
           },
           "category": {
             "anyOf": [
@@ -1120,7 +1168,13 @@
       "RoutineProgress": {
         "type": "object",
         "description": "This window's quota and check-ins, for an active routine",
-        "required": ["start", "end", "target", "done", "can_check_in"],
+        "required": [
+          "start",
+          "end",
+          "target",
+          "done",
+          "can_check_in"
+        ],
         "properties": {
           "start": {
             "type": "string",
@@ -1145,7 +1199,11 @@
       },
       "Tag": {
         "type": "object",
-        "required": ["id", "category", "path"],
+        "required": [
+          "id",
+          "category",
+          "path"
+        ],
         "properties": {
           "id": {
             "type": "integer"
@@ -1164,7 +1222,15 @@
       },
       "Completion": {
         "type": "object",
-        "required": ["id", "task_id", "task_title", "completed_at", "points", "credit_state", "source"],
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "completed_at",
+          "points",
+          "credit_state",
+          "source"
+        ],
         "properties": {
           "id": {
             "type": "integer"
@@ -1227,7 +1293,11 @@
           },
           "credit_state": {
             "type": "string",
-            "enum": ["verified", "self_verified", "unverified"]
+            "enum": [
+              "verified",
+              "self_verified",
+              "unverified"
+            ]
           },
           "source": {
             "type": "string"
@@ -1258,7 +1328,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["accepted", "rejected", "needs_owner"],
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "needs_owner"
+                ],
                 "description": "Dokim's latest verdict; null when it was never assessed"
               },
               {
@@ -1281,24 +1355,35 @@
       },
       "Confirmation": {
         "type": "object",
-        "required": ["completion_id", "verdict", "credit_state"],
+        "required": [
+          "completion_id",
+          "verdict",
+          "credit_state"
+        ],
         "properties": {
           "completion_id": {
             "type": "integer"
           },
           "verdict": {
             "type": "string",
-            "enum": ["accepted"]
+            "enum": [
+              "accepted"
+            ]
           },
           "credit_state": {
             "type": "string",
-            "enum": ["self_verified"]
+            "enum": [
+              "self_verified"
+            ]
           }
         }
       },
       "CheckInResult": {
         "type": "object",
-        "required": ["message", "task_id"],
+        "required": [
+          "message",
+          "task_id"
+        ],
         "properties": {
           "message": {
             "type": "string"
@@ -1327,7 +1412,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["verified", "self_verified", "unverified"]
+                "enum": [
+                  "verified",
+                  "self_verified",
+                  "unverified"
+                ]
               },
               {
                 "type": "null"
@@ -1339,14 +1428,21 @@
       },
       "Preview": {
         "type": "object",
-        "required": ["method", "suggestions"],
+        "required": [
+          "method",
+          "suggestions"
+        ],
         "properties": {
           "method": {
             "type": "string"
           },
           "kind": {
             "type": "string",
-            "enum": ["task", "routine", "errand"]
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ]
           },
           "schedule": {
             "anyOf": [
@@ -1369,7 +1465,11 @@
       },
       "Suggestion": {
         "type": "object",
-        "required": ["category", "path", "confidence"],
+        "required": [
+          "category",
+          "path",
+          "confidence"
+        ],
         "properties": {
           "category": {
             "type": "string"
@@ -1404,7 +1504,10 @@
       },
       "Progress": {
         "type": "object",
-        "required": ["revision", "changed"],
+        "required": [
+          "revision",
+          "changed"
+        ],
         "properties": {
           "revision": {
             "type": "integer",
@@ -1424,7 +1527,14 @@
       },
       "Paired": {
         "type": "object",
-        "required": ["connection_id", "name", "permissions", "credential", "mcp_url", "rest_base"],
+        "required": [
+          "connection_id",
+          "name",
+          "permissions",
+          "credential",
+          "mcp_url",
+          "rest_base"
+        ],
         "properties": {
           "connection_id": {
             "type": "string",
@@ -1454,7 +1564,13 @@
       },
       "Discovery": {
         "type": "object",
-        "required": ["service", "version", "mcp_url", "rest_base", "auth"],
+        "required": [
+          "service",
+          "version",
+          "mcp_url",
+          "rest_base",
+          "auth"
+        ],
         "additionalProperties": true
       }
     },

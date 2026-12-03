@@ -5,7 +5,7 @@ import { CREDIT_LABELS, creditOf } from "../tasks";
 
 interface Props {
   conn: Connection;
-  completions: Completion[] | null | "unsupported";
+  completions: Completion[] | null;
   queued: QueuedCheckIn[];
   canConfirm: boolean;
   onConfirmed: (completion: Completion) => void;
@@ -101,7 +101,6 @@ export function History({ conn, completions, queued, canConfirm, onConfirmed }: 
         </section>
       )}
       {completions === null && <p className="muted">Loading…</p>}
-      {completions === "unsupported" && <p className="muted">History needs a newer bridge.</p>}
       {Array.isArray(completions) &&
         (completions.length === 0 ? (
           <p className="muted">No check-ins yet.</p>

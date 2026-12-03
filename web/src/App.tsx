@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ApiError,
-  api,
-  type Completion,
-  type Connection,
-  can,
-  Offline,
-  type Task,
-  Unsupported,
-} from "./api/client";
+import { ApiError, api, type Completion, type Connection, can, Offline, type Task } from "./api/client";
 import { Complete } from "./screens/Complete";
 import { History } from "./screens/History";
 import { Pair } from "./screens/Pair";
@@ -32,7 +23,7 @@ export function App() {
   const [conn, setConn] = useState<Connection | null | undefined>(undefined);
   const [view, setView] = useState<View>({ name: "today" });
   const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [completions, setCompletions] = useState<Completion[] | null | "unsupported">(null);
+  const [completions, setCompletions] = useState<Completion[] | null>(null);
   const [queued, setQueued] = useState<QueuedCheckIn[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -60,7 +51,8 @@ export function App() {
       const read = await cachedRead("completions", () => api.listCompletions(c), isOffline);
       setCompletions(read.value);
     } catch (error) {
-      setCompletions(error instanceof Unsupported ? "unsupported" : []);
+      if (!(error instanceof Offline)) setFlash((error as Error).message);
+      setCompletions((current) => current ?? []);
     }
   }, []);
 
