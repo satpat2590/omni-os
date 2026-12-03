@@ -104,6 +104,13 @@ def main():
     grant.add_argument("name")
     grant.add_argument("--allow", choices=("read","manage","check_in"), nargs="+", default=["read"])
     grant.add_argument("--file", type=Path, required=True)
+    invite = sub.add_parser("invite", help="issue a one-time pairing code a client redeems for its own credential")
+    invite.add_argument("name", help="what this connection will be called, e.g. phone or laptop-claude-code")
+    invite.add_argument("--allow", choices=("read","manage","check_in"), nargs="+", default=["read"])
+    invite.add_argument("--minutes", type=int, default=15, help="how long the code stays valid (default 15)")
+    invite.add_argument("--url", help="the bridge URL clients use (default: the first ATMA_PUBLIC_URL)")
+    invite.add_argument("--ca", type=Path, help="the private CA clients pin (default: ATMA_TLS_CA, or ca.pem "
+                                                "beside ATMA_TLS_CERT); omit for a publicly trusted certificate")
     sub.add_parser("list")
     sub.add_parser("revoke").add_argument("id")
     sub.add_parser("serve").add_argument("--transport", choices=("stdio","streamable-http"), default="stdio")
@@ -132,7 +139,19 @@ def main():
                 args.file.unlink(missing_ok=True)
                 raise
         print(f"Granted {ident}. Credential saved in {args.file}")
-    elif args.action == "list":
+    elif args.action == "invite":
+        from local_server import ca_file, fingerprint, public_urls
+        with db.cursor() as cur:
+            _, code, expires = connections.invite(args.name, args.allow, minutes=args.minutes, cursor=cur)
+        urls = public_urls(os.environ.get("ATMA_PUBLIC_URL"))
+        url = (args.url or (urls[0] if urls else "https://HOST:PORT")).removesuffix("/mcp")
+        ca = args.ca or ca_file()
+        pin = f" --fingerprint {fingerprint(ca.read_text())}" if ca else ""
+        print(f"Pairing code for {args.name!r}: {code}  (one use, until {expires.astimezone():%H:%M %Z})")
+        print(f"Permissions: {', '.join(sorted({'read', *args.allow}))}")
+        print("On the client, with atma/mcp/atma_pair.py from this repository (Python 3.9+, nothing to install):")
+        print(f"  python3 atma_pair.py {url} {code}{pin} --client claude-code")
+        print("An agent can run that command itself. Send the code over a private channel.")
         for row in db.query("SELECT id,name,permissions,revoked_at FROM atma_connections ORDER BY created_at"):
             print(row["id"], row["name"], ",".join(row["permissions"]), "revoked" if row["revoked_at"] else "active")
     elif args.action == "revoke":

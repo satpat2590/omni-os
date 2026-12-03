@@ -15,6 +15,29 @@ export ATMA_CONNECTION_FILE="$HOME/.atma-phone"
 
 Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
 
+## Pair a client with a one-time code
+
+Instead of copying a credential file to another machine, give the client a pairing code and let it set itself up. On the Mac, with the bridge running:
+
+```sh
+./.omni-local/api/bin/python scripts/atma_agent.py invite laptop-claude-code --allow check_in manage --url https://my-mac.local:8766
+```
+
+This prints a code such as `K7QW2-M9XRT`, valid once for 15 minutes (`--minutes`), and the command to run on the client:
+
+```sh
+python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:AB:CD:… --client claude-code
+```
+
+[`atma_pair.py`](atma_pair.py) uses only the Python standard library, so it runs on Windows, macOS and Linux, and an agent can run it itself. It downloads the bridge's private CA, keeps it only if it matches the fingerprint, and redeems the code over the verified connection. It then saves the credential (mode 600) and the CA under `~/.config/atma` (`%APPDATA%\atma` on Windows), and prints the setup for `claude-code`, `claude-desktop`, `curl` or `env` (all four by default). The credential itself is never printed. Behind a tunnel or another publicly trusted certificate, leave out `--fingerprint`.
+
+How the pieces fit:
+
+- A code is single-use and expires. Only its SHA-256 is stored (migration 013), and the invite stays on record with the connection it created.
+- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
+- A wrong, expired or used code gets the same answer. After 10 failures from one address, or 60 in total, within a minute, pairing answers 429 for a minute.
+- A client that loses the pairing response needs a new code. Revoke the connection with `revoke` as usual.
+
 For a trusted client running on the same Mac account, copy the command and environment from [the client configuration](client.example.json) and replace both paths. The launcher starts a stdio MCP server. A client running arbitrary code as the Mac owner already has that account's filesystem permissions.
 
 ## Telegram phone pilot
@@ -77,17 +100,27 @@ Any other harness that speaks Streamable HTTP MCP takes the URL and the `Authori
 
 ### REST
 
-The same listener answers plain HTTP for scripts and harnesses without MCP, with the same credentials and permissions:
+The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin, and a write records the same receipt either way:
 
-| Request | Permission | Does |
-|---|---|---|
-| `GET /api/whoami` | read | The connection's name and permissions |
-| `GET /api/tasks` | read | Active tasks, with `kind` |
-| `GET /api/preview?title=…` | read | How a title would be filed, without saving it |
-| `POST /api/tasks` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
-| `POST /api/tasks/{id}/complete` | check_in | Log a check-in: `{"notes"?}` |
+| Request | MCP tool | Permission | Does |
+|---|---|---|---|
+| `GET /api/whoami` | `atma_whoami` | read | The connection's name and permissions |
+| `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
+| `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
+| `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
+| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100) |
+| `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
+| `GET /api/preview?title=…` | `atma_preview_task` | read | How a title would be filed, without saving it |
+| `POST /api/tasks` | `atma_create_task` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
+| `PATCH /api/tasks/{id}` | `atma_update_task` | manage | Change only the fields sent: `{"title"?, "description"?, "routine"?, "tag_id"?, "kind"?}`. An explicit `null` clears a routine or a manual tag; `kind` refiles the task |
+| `POST /api/tasks/{id}/archive` | `atma_archive_task` | manage | Take a task off the active list; its history stays |
+| `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 
-`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header when a client may retry a write, and the retry returns the original result.
+`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, with `detail`).
+
+`GET /api/openapi.json` is the OpenAPI 3.1 description of all of the above, plus pairing and discovery. It needs no credential, so a web or desktop client can generate its types from a running bridge; discovery links it as `openapi_url`.
+
+**Browser clients.** A web app or a Tauri webview calls from its own origin, so the bridge answers CORS. Loopback origins on any port (`http://localhost:5173`, `http://127.0.0.1:1420`) are allowed for development. Anything else must be listed in `ATMA_CORS_ORIGINS`, comma-separated exact origins such as `https://app.example.test,tauri://localhost`; wildcards and paths are refused at startup. CORS only lets a page read the answers: every request still needs its bearer credential, and the bridge sets no cookies.
 
 ```powershell
 $h = @{ Authorization = "Bearer CREDENTIAL" }
@@ -96,13 +129,36 @@ Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -
 
 ## Hosted clients
 
-For an agent running elsewhere, the Mac owner can start the authenticated Streamable HTTP bridge with `ATMA_TRANSPORT=streamable-http atma/mcp/run_atma_mcp.sh`. It listens on `127.0.0.1:8765/mcp`. An operator providing remote access must configure a TLS reverse proxy to that listener, set `ATMA_PUBLIC_URL` to the exact external HTTPS URL ending in `/mcp` before launch, and put this client's credential in its secret header configuration as `Authorization: Bearer <credential>`. Route only the MCP endpoint. Keep the legacy REST service, database, and grant commands private. The installer does not publish an endpoint.
+For an agent running elsewhere, the Mac owner can start the authenticated Streamable HTTP bridge with `ATMA_TRANSPORT=streamable-http atma/mcp/run_atma_mcp.sh`. It listens on `127.0.0.1:8765/mcp`. Remote access goes through a TLS reverse proxy or tunnel (for example a Cloudflare Tunnel, optionally behind Cloudflare Access service tokens) to that loopback listener:
 
-Grok Bot documents both a command that runs on the bot's computer and a remote HTTPS MCP server with custom headers. For a hosted bot, configure the external URL and a dedicated grant. Start with read access and call `atma_whoami`. The pilot supports pre-issued bearer credentials. Clients requiring an interactive OAuth flow need a future authorization service with discovery, consent, and resource-bound tokens. [Grok Bot connection options](https://docs.x.ai/grok-bot/computer-and-apps) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+- Keep the bridge on loopback without its own TLS; the proxy terminates TLS with a publicly trusted certificate.
+- Set `ATMA_PUBLIC_URL` to the exact external HTTPS URL ending in `/mcp` before launch (comma-separate several). Discovery and pairing answer with it, and MCP accepts only those hosts.
+- Route `/mcp`, `/api/` and `/.well-known/atma` to the bridge. Keep the legacy REST service, the database and the grant commands private.
+- Pair the remote client with `invite` and no `--fingerprint`, or put a granted credential in its secret header configuration as `Authorization: Bearer <credential>`. An access layer in front (Access service tokens, mTLS) adds its own headers; the bridge still requires its bearer credential.
+- Pairing throttles by the `CF-Connecting-IP` or `X-Forwarded-For` address the proxy sends; the total cap holds whatever those headers say.
+
+The installer does not publish an endpoint.
+
+Grok Bot documents both a command that runs on the bot's computer and a remote HTTPS MCP server with custom headers. For a hosted bot, configure the external URL and a dedicated grant. Start with read access and call `atma_whoami`. Bearer credentials, pre-issued or obtained by pairing, are supported. Clients that onboard only through an interactive OAuth flow need an authorization service with dynamic client registration and consent (planned). [Grok Bot connection options](https://docs.x.ai/grok-bot/computer-and-apps) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 
 ## Write and refresh contract
 
-Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest` and the connection's ID, and it stays `unverified` until Dokim assesses it.
+Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest`, the connection's ID, and (in its snapshot) the connection's name at that moment.
+
+### Check-ins with evidence
+
+When an activity came from a device or service, say so. Pass `evidence` to `atma_complete_task` (or in the REST body):
+
+```json
+{"source": "whoop", "external_id": "<the workout's ID>", "summary": "Weightlifting 45 min, strain 9.1",
+ "meta": {"duration_min": 45, "started_at": "2026-12-01T17:05:00Z"}}
+```
+
+- `source` names the service the proof came from (`whoop`, `apple_health`, `strava`), not your agent. Lowercase, no spaces.
+- `external_id` is that service's ID for the workout or activity. The same `(source, external_id)` completes a task once, whatever request ID or connection reports it, and the nightly verifier recognises it too. A repeat returns `Already recorded: this evidence already completed the task`.
+- `kind` defaults to `telemetry`; `file`, `image`, `audio`, `video` and `text` take a `uri` and `content_hash` instead of putting bytes in Atma.
+
+Whether the completion counts as verified depends on the task's trust policy (`verification` on the task, see `docs/DATA-MODEL.md`): an agent's check-in with evidence that meets the policy is `verified`; without a policy, or without matching evidence, it stays `unverified` until the owner confirms it. A task whose policy does not accept agents refuses the check-in with 403.
 
 Call `atma_wait_for_progress` without a cursor for the active-task snapshot. Save its `revision` after processing the snapshot. Pass that revision as `after` on subsequent calls. A changed revision returns a new snapshot. An unchanged timeout returns only the cursor and `changed: false`. Reconnect using the last processed revision and reread history or tags when needed. Several committed changes may be covered by one snapshot. Consumers that need an individual record of every side effect will need a separate durable event log.
 

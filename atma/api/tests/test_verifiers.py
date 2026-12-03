@@ -489,21 +489,38 @@ def test_dry_run_would_complete_but_writes_nothing(monkeypatch, capsys):
     assert "1 completion(s) would be recorded." in out
 
 
-def test_real_run_inserts_and_advances_due_date(monkeypatch):
+def test_real_run_records_through_the_shared_writer(monkeypatch):
+    """auto_verify never inserts or updates directly: main.complete_task_record writes (see
+    test_completion_proof.py for the database-backed run)."""
     monkeypatch.setitem(VERIFIERS, "whoop_workout", lambda t, a, b: (True, 4, "workout 45 min"))
-    task = make_task()
-    client, tasks_q, comps_q = make_client([task], completions=[])
-    results = auto_verify.run(client, ON_DATE, dry_run=False)
+    client, tasks_q, comps_q = make_client([make_task()], completions=[])
+    calls = []
 
-    assert results[0]["status"] == "completed"
-    expected_points = main_module.calculate_points(task, 4, False)
-    assert comps_q.inserted["points"] == expected_points
-    assert comps_q.inserted["completion_quality"] == 4
-    assert comps_q.inserted["was_late"] is False
-    assert comps_q.inserted["notes"] == "auto: workout 45 min"
-    # due date advanced by one daily interval: 2026-08-01 -> 2026-08-02
-    assert tasks_q.updated["due_date"].startswith("2026-08-02")
-    assert tasks_q.updated["is_active"] is True
+    def record(task, name, quality, summary, evidence, at):
+        calls.append((task["id"], name, quality, summary, evidence))
+        return {"message": "Recorded 7 points", "points_earned": 7}
+
+    results = auto_verify.run(client, ON_DATE, dry_run=False, record=record)
+    assert results[0]["status"] == "completed" and results[0]["points"] == 7
+    assert calls == [(1, "whoop_workout", 4, "workout 45 min", None)]
+    assert comps_q.inserted is None and tasks_q.updated is None
+
+
+def test_whoop_workout_detail_names_the_workout(tmp_path, monkeypatch):
+    ws, we = day_window(WED)
+    start = datetime.combine(WED, time(10, 0))
+    db = make_whoop_db(tmp_path, workouts=[
+        {"start": as_whoop_ts(start), "end": as_whoop_ts(start + timedelta(minutes=10)), "strain": 15.0},
+        {"start": as_whoop_ts(start), "end": as_whoop_ts(start + timedelta(minutes=45)), "strain": 8.0,
+         "sport_id": 63},
+    ])
+    monkeypatch.setattr(verifiers, "WHOOP_DB_PATH", str(db))
+    done, q, summary, evidence = verifiers.whoop_workout_detail({}, ws, we)
+    assert (done, q, summary) == (True, 4, "Running 45 min, strain 8.0")
+    assert (evidence["source"], evidence["external_id"]) == ("whoop", "w1")  # the 10-min one is too short
+    assert evidence["meta"]["duration_min"] == 45.0
+    assert verifiers.whoop_workout({}, ws, we) == (done, q, summary)
+    assert verifiers.VERIFIERS["whoop_workout"] is verifiers.whoop_workout_detail
 
 
 def test_run_not_done_and_json_string_spec():
@@ -529,8 +546,10 @@ def test_load_verifiable_tasks_filters():
         make_task(id=1),
         make_task(id=2, verification=None),
         make_task(id=3, verification={}),
+        make_task(id=4, is_recurring=False, routine={"kind": "weekly", "count": 3, "timezone": "UTC"}),
+        make_task(id=5, is_recurring=False),
     ]
     client, _, _ = make_client(tasks, completions=[])
     loaded = auto_verify.load_verifiable_tasks(client)
-    # client-side filter keeps only rows with a verifier name
-    assert [t["id"] for t in loaded] == [1]
+    # client-side filter keeps recurring tasks and routines with a verifier name
+    assert [t["id"] for t in loaded] == [1, 4]

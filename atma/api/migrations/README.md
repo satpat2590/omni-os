@@ -12,6 +12,8 @@
 | `009_completion_attribution.sql` | Records each completion's `credit_state` (`unverified`, `self_verified`, `verified`), its `source` channel, and the `connection_id` that made it. |
 | `010_evidence.sql` | Adds `evidence` (hashed, append-only pointers to completion proof: media in object storage, telemetry in `meta`) and the `completion_evidence` links. |
 | `011_dokim_assessments.sql` | Adds `dokim_assessments`, Dokim's append-only ledger of completion verdicts; the latest per completion wins. |
+| `012_evidence_external_id.sql` | Adds `evidence.external_id`, unique per owner and source, so one observed workout or activity is one evidence row however often it is reported. |
+| `013_connection_invites.sql` | Adds `atma_connection_invites`: one-time pairing codes (stored as digests) that a client redeems for its own connection. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
