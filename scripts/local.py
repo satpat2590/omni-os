@@ -97,11 +97,14 @@ def seed_owner_sql(uid=None) -> str:
     )
 
 
-def runtime_env(state=STATE):
+def runtime_env(state=None):
+    """The environment for this install's processes. `state` points it at another .omni-local."""
+    socket = SOCKET if state is None else state / SOCKET.name
+    state = STATE if state is None else state
     env = {k:v for k,v in os.environ.items() if not k.startswith(("PG","ATMA_","PYTHON"))}
     env.update(
         LC_ALL="C",
-        PGHOST=str(state / SOCKET.name),
+        PGHOST=str(socket),
         PGPORT="5432",
         ATMA_DATABASE_URL="dbname=atma",
         OMNI_DATABASE_URL="dbname=omni",
