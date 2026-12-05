@@ -97,7 +97,13 @@ def issue_tls(names, directory):
     return directory/"ca.pem", directory/"server.pem", directory/"server.key"
 
 
-def main():
+def list_connections(db):
+    """Print each granted connection: id, name, permissions, and active or revoked."""
+    for row in db.query("SELECT id,name,permissions,revoked_at FROM atma_connections ORDER BY created_at"):
+        print(row["id"], row["name"], ",".join(row["permissions"]), "revoked" if row["revoked_at"] else "active")
+
+
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     grant = sub.add_parser("grant")
@@ -111,17 +117,23 @@ def main():
     invite.add_argument("--url", help="the bridge URL clients use (default: the first ATMA_PUBLIC_URL)")
     invite.add_argument("--ca", type=Path, help="the private CA clients pin (default: ATMA_TLS_CA, or ca.pem "
                                                 "beside ATMA_TLS_CERT); omit for a publicly trusted certificate")
-    sub.add_parser("list")
+    sub.add_parser("list", help="list granted agent connections")
     sub.add_parser("revoke").add_argument("id")
     sub.add_parser("serve").add_argument("--transport", choices=("stdio","streamable-http"), default="stdio")
     tls = sub.add_parser("tls", help="issue a private CA and server certificate for serving on a LAN")
     tls.add_argument("names", nargs="+", help="host names and IP addresses clients will connect to")
     tls.add_argument("--dir", type=Path, required=True, help="private directory for the CA and certificate")
-    args = parser.parse_args()
+    return parser
+
+
+def dispatch(args, parser):
+    """Run one subcommand. Each action is named; nothing falls through to serve."""
     if args.action == "tls":
         ca, cert, key = issue_tls(args.names, args.dir)
         print(f"Trust {ca} on each client. Serve with ATMA_TLS_CERT={cert} ATMA_TLS_KEY={key}")
         return
+    if args.action not in {"grant", "invite", "list", "revoke", "serve"}:
+        parser.error(f"unhandled command: {args.action}")
     os.environ.update(environment())
     sys.path[:0] = [str(ROOT/"atma/api"), str(ROOT/"atma/mcp")]
     from utils import connections
@@ -152,14 +164,22 @@ def main():
         print("On the client, with atma/mcp/atma_pair.py from this repository (Python 3.9+, nothing to install):")
         print(f"  python3 atma_pair.py {url} {code}{pin} --client claude-code")
         print("An agent can run that command itself. Send the code over a private channel.")
-        for row in db.query("SELECT id,name,permissions,revoked_at FROM atma_connections ORDER BY created_at"):
-            print(row["id"], row["name"], ",".join(row["permissions"]), "revoked" if row["revoked_at"] else "active")
+        list_connections(db)
+    elif args.action == "list":
+        list_connections(db)
     elif args.action == "revoke":
         rows = db.query("UPDATE atma_connections SET revoked_at=now() WHERE id=%s AND revoked_at IS NULL RETURNING id", (args.id,))
         print("Revoked" if rows else "No active connection with that ID")
-    else:
+    elif args.action == "serve":
         from local_server import serve
         serve(args.transport)
+    else:
+        parser.error(f"unhandled command: {args.action}")
+
+
+def main(argv=None):
+    parser = build_parser()
+    dispatch(parser.parse_args(argv), parser)
 
 
 if __name__ == "__main__":
