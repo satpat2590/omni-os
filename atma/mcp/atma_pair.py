@@ -10,7 +10,8 @@ itself. It:
    prints it): it downloads /.well-known/atma/ca.pem without trusting it, and keeps it only if its
    SHA-256 matches. Without --fingerprint it uses the system's trusted CAs (a tunnel or a public
    certificate);
-2. reads /.well-known/atma and redeems the code at /api/pair, over the verified connection;
+2. reads /.well-known/atma and redeems the code at /api/pair, over the verified connection.
+   Every request sends an explicit User-Agent; Cloudflare answers 403 to Python urllib's default;
 3. saves the credential (mode 600) and the CA under --dir, and prints the configuration for your
    client. The credential is never printed.
 """
@@ -27,6 +28,10 @@ from urllib.parse import urlsplit
 
 CLIENTS = ("claude-code", "claude-desktop", "curl", "env")
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
+# Same number as the bridge API (local_server.API_VERSION). Duplicated so this file stays stdlib-only.
+VERSION = "1.0.0"
+# Cloudflare's bot rules (error 1010) block urllib's default "Python-urllib/x.y" User-Agent.
+USER_AGENT = f"atma-pair/{VERSION} (+https://github.com/satpat2590/omni-os)"
 
 
 def default_dir():
@@ -57,15 +62,39 @@ def same_fingerprint(a, b):
     return norm(a) == norm(b)
 
 
+def _http_error(status, message):
+    """Text for a failed bridge call. A 403 is usually a proxy, not a missing bridge."""
+    if status == 403:
+        return f"{message} (HTTP {status}; Cloudflare or a proxy may be blocking the request)"
+    return f"{message} (HTTP {status})"
+
+
+def _json_dict(text):
+    if not text:
+        return {}
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
 def _request(url, *, context, data=None, opener=None):
-    request = urllib.request.Request(url, method="POST" if data is not None else "GET",
-                                     data=json.dumps(data).encode() if data is not None else None,
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+    """Build and send one bridge request. Every call goes through here so the User-Agent is set."""
+    request = urllib.request.Request(
+        url, method="POST" if data is not None else "GET",
+        data=None if data is None else json.dumps(data).encode(),
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+    )
     try:
         with (opener or urllib.request.urlopen)(request, context=context, timeout=20) as response:
             return response.status, response.read().decode()
     except urllib.error.HTTPError as error:
-        return error.code, error.read().decode()
+        return error.code, error.read().decode(errors="replace")
 
 
 def pin_ca(base, expected, *, opener=None):
@@ -75,7 +104,7 @@ def pin_ca(base, expected, *, opener=None):
     blind.verify_mode = ssl.CERT_NONE
     status, pem = _request(base + "/.well-known/atma/ca.pem", context=blind, opener=opener)
     if status != 200:
-        raise RuntimeError(f"The bridge has no private CA to pin (HTTP {status}); drop --fingerprint")
+        raise RuntimeError(_http_error(status, "The bridge has no private CA to pin") + "; drop --fingerprint")
     if not same_fingerprint(fingerprint(pem), expected):
         raise RuntimeError("The bridge's CA does not match the fingerprint you were given. Stop: you may "
                            "not be talking to your bridge.")
@@ -87,14 +116,13 @@ def pair(base, code, *, ca_pem=None, opener=None):
     context = ssl.create_default_context(cadata=ca_pem) if ca_pem else ssl.create_default_context()
     status, text = _request(base + "/.well-known/atma", context=context, opener=opener)
     if status != 200:
-        raise RuntimeError(f"{base} does not look like an Atma bridge (HTTP {status})")
+        raise RuntimeError(_http_error(status, f"{base} does not look like an Atma bridge"))
     discovery = json.loads(text)
     status, text = _request(discovery["auth"]["pairing"]["url"], context=context, data={"code": code},
                             opener=opener)
-    body = json.loads(text) if text else {}
     if status != 201:
-        raise RuntimeError(body.get("error") or f"Pairing failed (HTTP {status})")
-    return discovery, body
+        raise RuntimeError(_json_dict(text).get("error") or _http_error(status, "Pairing failed"))
+    return discovery, json.loads(text) if text else {}
 
 
 def save(directory, name, credential, ca_pem=None, *, force=False):
