@@ -53,7 +53,8 @@ def _exec(url, statement, params=()):
 
 # ---------------------------------------------------------------- migration 014
 
-def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constraints(make_database, tmp_path):
+def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constraints(make_database, tmp_path, monkeypatch):
+    monkeypatch.setenv("ATMA_OWNER_ID", "1")
     url = make_database()
     # Apply 000..013 first to simulate upgrading an existing database.
     for version, path in migrations():
@@ -68,7 +69,8 @@ def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constra
     sql_014 = dict(migrations())["014"].read_text()
     _exec(url, "SET LOCAL search_path = '';\n" + sql_014)
 
-    _exec(url, "INSERT INTO public.users (id, name, user_type) VALUES (1, 'Owner', 'human')")
+    # migrate() already seeds the owner; verify that contract before constraint checks.
+    assert _exec(url, "SELECT id FROM public.users WHERE id = 1") == [(1,)]
     # Check constraints reject invalid review_status and blank required fields.
     with pytest.raises(psycopg2.errors.CheckViolation):
         _exec(
