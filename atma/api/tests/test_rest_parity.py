@@ -36,6 +36,7 @@ TWINS = {
     "atma_list_assessments": ("GET", "/api/completions/{completion_id}/assessments"),
     "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),
     "atma_run_dokim_check": ("POST", "/api/dokim/run"),
+    "atma_get_skill_tree": ("GET", "/api/skill-tree"),
 }
 
 
@@ -290,6 +291,7 @@ async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
         for assess_row in (await http.get(f"/api/completions/{done['completion_id']}/assessments", headers=h)).json():
             conforms(document, "DokimAssessment", assess_row)
         conforms(document, "DokimRunResult", (await http.post("/api/dokim/run", json={"proactive": False}, headers=h)).json())
+        conforms(document, "SkillTree", (await http.get("/api/skill-tree", headers=h)).json())
         conforms(document, "Error", (await http.get("/api/tasks/999999", headers=h)).json())
         conforms(document, "Discovery", (await http.get("/.well-known/atma")).json())
 

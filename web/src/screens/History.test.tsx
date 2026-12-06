@@ -61,3 +61,43 @@ it("offers no confirm without the permission, and labels settled credit", () => 
   expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
   expect(screen.getByText("Verified")).toBeInTheDocument();
 });
+
+it("renders Soul Tree verified vs unverified credit breakdown when provided", () => {
+  render(
+    <History
+      conn={conn}
+      completions={[waiting]}
+      skillTree={{
+        name: "All Skills",
+        credit: "all",
+        points: 30,
+        verified_points: 10,
+        self_verified_points: 10,
+        unverified_points: 10,
+        completed_tasks: 3,
+        verified_completions: 1,
+        children: [
+          {
+            name: "Physical",
+            category: "physical",
+            points: 20,
+            verified_points: 10,
+            self_verified_points: 0,
+            unverified_points: 10,
+            completed_tasks: 2,
+            verified_completions: 1,
+            children: [],
+          },
+        ],
+      }}
+      queued={[]}
+      canConfirm={false}
+      onConfirmed={() => {}}
+    />,
+  );
+  expect(screen.getByLabelText("Soul Tree credit summary")).toBeInTheDocument();
+  expect(screen.getByText("Verified: 10 pts")).toBeInTheDocument();
+  expect(screen.getByText("Self-verified: 10 pts")).toBeInTheDocument();
+  expect(screen.getByText("Unverified: 10 pts")).toBeInTheDocument();
+  expect(screen.getByText("Physical: 10 verified / 20 total")).toBeInTheDocument();
+});

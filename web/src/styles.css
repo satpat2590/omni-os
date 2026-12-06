@@ -163,6 +163,10 @@ fieldset {
   padding: 1rem;
 }
 
+.credit-summary {
+  margin-bottom: 0.9rem;
+}
+
 .stack > * + * {
   margin-top: 0.9rem;
 }

@@ -163,7 +163,11 @@ class DomainSummaryTotals(BaseModel):
     due_soon_tasks: int
     recurring_tasks: int
     completed_tasks: int
+    verified_completions: int = 0
     total_points: int
+    verified_points: int = 0
+    self_verified_points: int = 0
+    unverified_points: int = 0
 
 
 class DomainSummaryItem(BaseModel):
@@ -173,7 +177,11 @@ class DomainSummaryItem(BaseModel):
     due_soon_tasks: int
     recurring_tasks: int
     completed_tasks: int
+    verified_completions: int = 0
     total_points: int
+    verified_points: int = 0
+    self_verified_points: int = 0
+    unverified_points: int = 0
     last_completed_at: Optional[datetime] = None
 
 
@@ -194,6 +202,9 @@ class MaintenanceSnapshotResponse(BaseModel):
     overdue_by_category: Dict[str, int]
     due_soon_by_category: Dict[str, int]
     points_by_category: Dict[str, int]
+    verified_points_by_category: Dict[str, int] = Field(default_factory=dict)
+    self_verified_points_by_category: Dict[str, int] = Field(default_factory=dict)
+    unverified_points_by_category: Dict[str, int] = Field(default_factory=dict)
     overdue_tasks: List[TaskRemainderResponse]
     due_soon_tasks: List[TaskRemainderResponse]
     untagged_active_tasks: List[TaskRemainderResponse]

@@ -27,8 +27,22 @@ def save(path, value):
 
 
 def tree(tasks, tags, links):
-    roots = {c: dict(id=c, title=c.title(), children=[]) for c in ("physical","mental","financial","social")}
-    nodes = {t["id"]: dict(id="tag-"+str(t["id"]),title=t["name"],children=[]) for t in tags}
+    roots = {
+        c: dict(id=c, title=c.title(), points=0, verified_points=0, self_verified_points=0, unverified_points=0, children=[])
+        for c in ("physical", "mental", "financial", "social")
+    }
+    nodes = {
+        t["id"]: dict(
+            id="tag-" + str(t["id"]),
+            title=t["name"],
+            points=0,
+            verified_points=0,
+            self_verified_points=0,
+            unverified_points=0,
+            children=[],
+        )
+        for t in tags
+    }
     for t in tags:
         parent = nodes.get(t["parent_tag_id"]) or roots.get(t["category"])
         if parent:
@@ -38,11 +52,57 @@ def tree(tasks, tags, links):
         by_task.setdefault(link["task_id"], []).append(link["tag_id"])
     for t in tasks:
         if t["category"] == "unclassified" and "unclassified" not in roots:
-            roots["unclassified"] = dict(id="unclassified", title="Unclassified", children=[])
+            roots["unclassified"] = dict(
+                id="unclassified",
+                title="Unclassified",
+                points=0,
+                verified_points=0,
+                self_verified_points=0,
+                unverified_points=0,
+                children=[],
+            )
         parents = [nodes[i] for i in by_task.get(t["id"], []) if i in nodes] or [roots.get(t["category"])]
+        pts = int(t.get("points") or 0)
+        v_pts = int(t.get("verified_points") or 0)
+        sv_pts = int(t.get("self_verified_points") or 0)
+        uv_pts = int(t.get("unverified_points") or 0)
         for parent in filter(None, parents):
-            parent["children"].append(dict(id=f"{parent['id']}-task-{t['id']}",title=t["title"],points=t["points"]))
-    return list(roots.values())
+            parent["children"].append(
+                dict(
+                    id=f"{parent['id']}-task-{t['id']}",
+                    title=t["title"],
+                    points=pts,
+                    verified_points=v_pts,
+                    self_verified_points=sv_pts,
+                    unverified_points=uv_pts,
+                )
+            )
+
+    def _rollup(node):
+        if not node.get("children"):
+            return (
+                int(node.get("points") or 0),
+                int(node.get("verified_points") or 0),
+                int(node.get("self_verified_points") or 0),
+                int(node.get("unverified_points") or 0),
+            )
+        total_p = total_v = total_sv = total_uv = 0
+        for child in node["children"]:
+            cp, cv, csv, cuv = _rollup(child)
+            total_p += cp
+            total_v += cv
+            total_sv += csv
+            total_uv += cuv
+        node["points"] = total_p
+        node["verified_points"] = total_v
+        node["self_verified_points"] = total_sv
+        node["unverified_points"] = total_uv
+        return total_p, total_v, total_sv, total_uv
+
+    result = list(roots.values())
+    for root in result:
+        _rollup(root)
+    return result
 
 
 def suggested_tag(choice, governance, router, db):
@@ -357,7 +417,11 @@ def operation(action, data):
     tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,t.created_at,t.routine,
         t.is_recurring,t.recurrence_pattern,
         t.classification->>'method' as classification_method,t.classification as classification,
-        coalesce(sum(c.points),0)::int points
+        coalesce(sum(c.points),0)::int points,
+        coalesce(sum(c.points) filter (where c.credit_state = 'verified'),0)::int verified_points,
+        coalesce(sum(c.points) filter (where c.credit_state = 'self_verified'),0)::int self_verified_points,
+        coalesce(sum(c.points) filter (where c.credit_state is null or c.credit_state = 'unverified'),0)::int unverified_points,
+        count(c.id) filter (where c.credit_state = 'verified')::int verified_completions
         from tasks t left join task_completions c on c.task_id=t.id
         where t.assigned_to=%s or t.assigned_to is null group by t.id order by t.id desc""",(uid,))
     tags = db.query("select id,parent_tag_id,name,category from tags order by name,id")
@@ -367,7 +431,7 @@ def operation(action, data):
     for link in links:
         if link["tag_id"] in paths:
             labels[link["task_id"]].append(paths[link["tag_id"]])
-    history = db.query("""select c.id,c.task_id,c.completed_at,c.points,c.notes,c.check_in,t.title
+    history = db.query("""select c.id,c.task_id,c.completed_at,c.points,c.credit_state,c.notes,c.check_in,t.title
         from task_completions c join tasks t on t.id=c.task_id where t.assigned_to=%s or t.assigned_to is null
         order by c.completed_at desc,c.id desc""",(uid,))
     stamps = defaultdict(list)

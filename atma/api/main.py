@@ -6,7 +6,7 @@ import re
 from contextlib import nullcontext
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,6 +46,41 @@ DEFAULT_CATEGORIES = ("mental", "physical", "social", "financial")
 DEFAULT_DUE_SOON_HOURS = 24
 DEFAULT_STALE_DAYS = 7
 DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:5173")
+VALID_CREDIT_FILTERS = ("all", "trusted", "verified")
+CreditFilter = Literal["all", "trusted", "verified"]
+
+
+def _normalize_credit_state(raw: Optional[str]) -> str:
+    if raw in ("verified", "self_verified", "unverified"):
+        return raw
+    return "unverified"
+
+
+def _task_credit_mode(task: Optional[Dict]) -> str:
+    if not task:
+        return "standard"
+    spec = dokim_rules.parse_task_verification(task)
+    if spec and spec.get("credit_mode") == "verified_only":
+        return "verified_only"
+    return "standard"
+
+
+def _effective_points(points: float, credit_state: str, credit_filter: str, task_credit_mode: str = "standard") -> float:
+    """Effective points for one completion under the requested credit filter and per-task credit_mode.
+
+    ``task_completions.points`` is never mutated ("book credit once"). A task with
+    ``verification.credit_mode == 'verified_only'`` contributes 0 effective points until
+    ``credit_state == 'verified'``, while still appearing in ``unverified_points`` or
+    ``self_verified_points`` breakdowns.
+    """
+    state = _normalize_credit_state(credit_state)
+    if task_credit_mode == "verified_only" and state != "verified":
+        return 0.0
+    if credit_filter == "verified":
+        return points if state == "verified" else 0.0
+    if credit_filter == "trusted":
+        return points if state in ("verified", "self_verified") else 0.0
+    return points
 
 
 def cors_origins() -> List[str]:
@@ -485,13 +520,20 @@ def collect_category_set(tasks: List[Dict], completion_rows: List[Dict]) -> List
     )
 
 
-def build_domain_summary_payload(due_soon_hours: int = DEFAULT_DUE_SOON_HOURS, recent_completion_limit: int = 10) -> Dict:
+def build_domain_summary_payload(
+    due_soon_hours: int = DEFAULT_DUE_SOON_HOURS,
+    recent_completion_limit: int = 10,
+    credit: CreditFilter = "all",
+) -> Dict:
+    if credit not in VALID_CREDIT_FILTERS:
+        raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
     now = datetime.now(timezone.utc)
     tasks = fetch_tasks(active_only=False)
     active_tasks = [task for task in tasks if task.get("is_active")]
     overdue_tasks, due_soon_tasks, _ = classify_active_tasks(active_tasks, due_soon_hours, now)
     completion_rows = fetch_completion_rows()
     categories = collect_category_set(tasks, completion_rows)
+    credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in tasks}
 
     active_counts = Counter(task["category"] for task in active_tasks if task.get("category"))
     overdue_counts = Counter(task["category"] for task in overdue_tasks if task.get("category"))
@@ -502,7 +544,11 @@ def build_domain_summary_payload(due_soon_hours: int = DEFAULT_DUE_SOON_HOURS, r
         if task.get("category") and task.get("is_recurring")
     )
     completed_counts = Counter()
+    verified_counts = Counter()
     points_by_category = Counter()
+    verified_by_category = Counter()
+    self_verified_by_category = Counter()
+    unverified_by_category = Counter()
     last_completed_at: Dict[str, Optional[datetime]] = {}
 
     for row in completion_rows:
@@ -510,8 +556,21 @@ def build_domain_summary_payload(due_soon_hours: int = DEFAULT_DUE_SOON_HOURS, r
         category = task_info.get("category")
         if not category:
             continue
+        raw_pts = int(row.get("points", 0) or 0)
+        state = _normalize_credit_state(row.get("credit_state"))
+        task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
+        eff_pts = int(_effective_points(raw_pts, state, credit, task_mode))
+
         completed_counts[category] += 1
-        points_by_category[category] += row.get("points", 0) or 0
+        points_by_category[category] += eff_pts
+        if state == "verified":
+            verified_counts[category] += 1
+            verified_by_category[category] += raw_pts
+        elif state == "self_verified":
+            self_verified_by_category[category] += raw_pts
+        else:
+            unverified_by_category[category] += raw_pts
+
         completed_at = parse_datetime(row.get("completed_at"))
         if completed_at and (
             category not in last_completed_at or completed_at > last_completed_at[category]
@@ -528,7 +587,11 @@ def build_domain_summary_payload(due_soon_hours: int = DEFAULT_DUE_SOON_HOURS, r
                 due_soon_tasks=due_soon_counts.get(category, 0),
                 recurring_tasks=recurring_counts.get(category, 0),
                 completed_tasks=completed_counts.get(category, 0),
+                verified_completions=verified_counts.get(category, 0),
                 total_points=points_by_category.get(category, 0),
+                verified_points=verified_by_category.get(category, 0),
+                self_verified_points=self_verified_by_category.get(category, 0),
+                unverified_points=unverified_by_category.get(category, 0),
                 last_completed_at=last_completed_at.get(category),
             ).model_dump()
         )
@@ -539,7 +602,11 @@ def build_domain_summary_payload(due_soon_hours: int = DEFAULT_DUE_SOON_HOURS, r
         due_soon_tasks=len(due_soon_tasks),
         recurring_tasks=sum(1 for task in active_tasks if task.get("is_recurring")),
         completed_tasks=len(completion_rows),
+        verified_completions=sum(verified_counts.values()),
         total_points=sum(points_by_category.values()),
+        verified_points=sum(verified_by_category.values()),
+        self_verified_points=sum(self_verified_by_category.values()),
+        unverified_points=sum(unverified_by_category.values()),
     ).model_dump()
 
     return DomainSummaryResponse(
@@ -555,9 +622,14 @@ def build_maintenance_snapshot_payload(
     due_soon_hours: int = DEFAULT_DUE_SOON_HOURS,
     stale_after_days: int = DEFAULT_STALE_DAYS,
     recent_completion_limit: int = 10,
+    credit: CreditFilter = "all",
 ) -> Dict:
+    if credit not in VALID_CREDIT_FILTERS:
+        raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
     now = datetime.now(timezone.utc)
-    active_tasks = fetch_tasks(active_only=True)
+    all_tasks = fetch_tasks(active_only=False)
+    active_tasks = [task for task in all_tasks if task.get("is_active")]
+    credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in all_tasks}
     overdue_tasks, due_soon_tasks, no_due_date_tasks = classify_active_tasks(active_tasks, due_soon_hours, now)
     task_tags = db.table("task_tags").select("*").execute().data or []
     tagged_task_ids = {row["task_id"] for row in task_tags}
@@ -572,11 +644,26 @@ def build_maintenance_snapshot_payload(
 
     completion_rows = fetch_completion_rows()
     points_by_category = Counter()
+    verified_points_by_category = Counter()
+    self_verified_points_by_category = Counter()
+    unverified_points_by_category = Counter()
+    verified_completions = 0
     for row in completion_rows:
         task_info = row.get("tasks") or {}
         category = task_info.get("category")
-        if category:
-            points_by_category[category] += row.get("points", 0) or 0
+        if not category:
+            continue
+        raw_pts = int(row.get("points", 0) or 0)
+        state = _normalize_credit_state(row.get("credit_state"))
+        task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
+        points_by_category[category] += int(_effective_points(raw_pts, state, credit, task_mode))
+        if state == "verified":
+            verified_completions += 1
+            verified_points_by_category[category] += raw_pts
+        elif state == "self_verified":
+            self_verified_points_by_category[category] += raw_pts
+        else:
+            unverified_points_by_category[category] += raw_pts
 
     return MaintenanceSnapshotResponse(
         generated_at=now,
@@ -591,11 +678,15 @@ def build_maintenance_snapshot_payload(
             "stale_active_tasks": len(stale_active_tasks),
             "recurring_tasks": sum(1 for task in active_tasks if task.get("is_recurring")),
             "completed_tasks": len(completion_rows),
+            "verified_completions": verified_completions,
         },
         active_by_category=dict(Counter(task["category"] for task in active_tasks if task.get("category"))),
         overdue_by_category=dict(Counter(task["category"] for task in overdue_tasks if task.get("category"))),
         due_soon_by_category=dict(Counter(task["category"] for task in due_soon_tasks if task.get("category"))),
         points_by_category=dict(points_by_category),
+        verified_points_by_category=dict(verified_points_by_category),
+        self_verified_points_by_category=dict(self_verified_points_by_category),
+        unverified_points_by_category=dict(unverified_points_by_category),
         overdue_tasks=[with_time_remaining(task, now) for task in overdue_tasks],
         due_soon_tasks=[with_time_remaining(task, now) for task in due_soon_tasks],
         untagged_active_tasks=[with_time_remaining(task, now) for task in sorted(untagged_active_tasks, key=due_sort_key)],
@@ -908,9 +999,10 @@ async def update_completion_notes(
 async def get_domain_summary(
     hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
     recent_completion_limit: int = Query(10, ge=1, le=50),
+    credit: CreditFilter = Query("all"),
 ):
     """Return an LLM-friendly breakdown of task and points state by top-level domain."""
-    return build_domain_summary_payload(hours, recent_completion_limit)
+    return build_domain_summary_payload(hours, recent_completion_limit, credit=credit)
 
 
 @app.get("/api/summary/maintenance", response_model=MaintenanceSnapshotResponse)
@@ -918,20 +1010,60 @@ async def get_maintenance_snapshot(
     hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
     stale_days: int = Query(DEFAULT_STALE_DAYS, ge=1, le=90),
     recent_completion_limit: int = Query(10, ge=1, le=50),
+    credit: CreditFilter = Query("all"),
 ):
     """Return a compact operational view for an LLM or MCP wrapper."""
-    return build_maintenance_snapshot_payload(hours, stale_days, recent_completion_limit)
+    return build_maintenance_snapshot_payload(hours, stale_days, recent_completion_limit, credit=credit)
 
 
 ######## SKILL TREE VISUALIZATION
 
-@app.get("/api/skill-tree")
-async def get_skill_tree():
-    """Get hierarchical skill tree with points"""
+
+def _round_pts(value: float):
+    rounded = round(float(value), 2)
+    return int(rounded) if rounded.is_integer() else rounded
+
+
+def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional[int] = None) -> Dict:
+    """Build hierarchical Soul Tree point rollups segmented by Dokim credit_state.
+
+    Keeps ``task_completions.points`` immutable ("book credit once") and derives
+    ``verified_points``, ``self_verified_points``, ``unverified_points``, and
+    ``verified_completions`` per node, category, and root.
+
+    ``credit`` controls effective ``points``:
+    - ``all``: all credit states (except tasks with ``verification.credit_mode == 'verified_only'``,
+      which contribute 0 effective points until ``credit_state == 'verified'``)
+    - ``trusted``: ``verified`` + ``self_verified`` (respecting ``verified_only``)
+    - ``verified``: ``verified`` only
+    """
+    if credit not in VALID_CREDIT_FILTERS:
+        raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
+
     tags = db.table("tags").select("*").execute().data or []
-    tasks = db.table("tasks").select("id, category").execute().data or []
-    task_tag_rows = db.table("task_tags").select("*").execute().data or []
-    completion_rows = db.table("task_completions").select("task_id, points").execute().data or []
+    if owner_id is not None:
+        tasks = db.query(
+            "SELECT id, category, verification FROM public.tasks WHERE assigned_to = %s OR assigned_to IS NULL",
+            (int(owner_id),),
+        )
+        task_ids_allowed = {t["id"] for t in tasks}
+        task_tag_rows = (
+            db.query("SELECT task_id, tag_id FROM public.task_tags WHERE task_id = ANY(%s)", (list(task_ids_allowed),))
+            if task_ids_allowed
+            else []
+        )
+        completion_rows = (
+            db.query(
+                "SELECT task_id, points, credit_state FROM public.task_completions WHERE task_id = ANY(%s)",
+                (list(task_ids_allowed),),
+            )
+            if task_ids_allowed
+            else []
+        )
+    else:
+        tasks = db.table("tasks").select("id, category, verification").execute().data or []
+        task_tag_rows = db.table("task_tags").select("*").execute().data or []
+        completion_rows = db.table("task_completions").select("task_id, points, credit_state").execute().data or []
 
     tags_by_id = {tag["id"]: tag for tag in tags}
     children_by_parent = defaultdict(list)
@@ -939,6 +1071,7 @@ async def get_skill_tree():
         children_by_parent[tag.get("parent_tag_id")].append(tag)
 
     task_category_by_id = {task["id"]: task.get("category") for task in tasks}
+    task_credit_mode_by_id = {task["id"]: _task_credit_mode(task) for task in tasks}
     task_tags_map = defaultdict(list)
     for row in task_tag_rows:
         task_tags_map[row["task_id"]].append(row["tag_id"])
@@ -962,52 +1095,109 @@ async def get_skill_tree():
         return path_cache[tag_id]
 
     task_counts = Counter()
+    verified_task_counts = Counter()
     tag_points = defaultdict(float)
-    category_points = Counter()
+    tag_verified_points = defaultdict(float)
+    tag_self_verified_points = defaultdict(float)
+    tag_unverified_points = defaultdict(float)
+
+    category_points = defaultdict(float)
+    category_verified_points = defaultdict(float)
+    category_self_verified_points = defaultdict(float)
+    category_unverified_points = defaultdict(float)
+    category_completions = Counter()
+    category_verified_completions = Counter()
+
+    total_verified_completions = 0
 
     for completion in completion_rows:
         task_id = completion["task_id"]
-        points = completion.get("points", 0) or 0
+        raw_points = float(completion.get("points", 0) or 0)
+        state = _normalize_credit_state(completion.get("credit_state"))
+        task_mode = task_credit_mode_by_id.get(task_id, "standard")
+        eff_points = _effective_points(raw_points, state, credit, task_mode)
+
+        if state == "verified":
+            total_verified_completions += 1
+
         category = task_category_by_id.get(task_id)
         if category:
-            category_points[category] += points
+            category_points[category] += eff_points
+            category_completions[category] += 1
+            if state == "verified":
+                category_verified_points[category] += raw_points
+                category_verified_completions[category] += 1
+            elif state == "self_verified":
+                category_self_verified_points[category] += raw_points
+            else:
+                category_unverified_points[category] += raw_points
 
         tag_ids = task_tags_map.get(task_id, [])
         if not tag_ids:
             continue
 
-        split_points = points / len(tag_ids)
+        split_eff = eff_points / len(tag_ids)
+        split_raw = raw_points / len(tag_ids)
         for tag_id in tag_ids:
             tag_path = get_local_tag_path(tag_id)
             task_counts[tag_path] += 1
-            tag_points[tag_path] += split_points
+            tag_points[tag_path] += split_eff
+            if state == "verified":
+                verified_task_counts[tag_path] += 1
+                tag_verified_points[tag_path] += split_raw
+            elif state == "self_verified":
+                tag_self_verified_points[tag_path] += split_raw
+            else:
+                tag_unverified_points[tag_path] += split_raw
 
     def build_tag_node(tag: Dict) -> Dict:
         tag_path = get_local_tag_path(tag["id"])
-        node = {
-            "name": tag["name"],
-            "points": round(tag_points.get(tag_path, 0.0), 2),
-            "completed_tasks": task_counts.get(tag_path, 0),
-            "path": tag_path,
-            "children": [],
-        }
+        pts = tag_points.get(tag_path, 0.0)
+        v_pts = tag_verified_points.get(tag_path, 0.0)
+        sv_pts = tag_self_verified_points.get(tag_path, 0.0)
+        uv_pts = tag_unverified_points.get(tag_path, 0.0)
+        completed = task_counts.get(tag_path, 0)
+        v_completed = verified_task_counts.get(tag_path, 0)
+        children = []
 
         for child in sorted(children_by_parent.get(tag["id"], []), key=lambda item: item["name"]):
             child_node = build_tag_node(child)
-            node["children"].append(child_node)
-            node["completed_tasks"] += child_node["completed_tasks"]
+            children.append(child_node)
+            pts += float(child_node["points"])
+            v_pts += float(child_node["verified_points"])
+            sv_pts += float(child_node["self_verified_points"])
+            uv_pts += float(child_node["unverified_points"])
+            completed += child_node["completed_tasks"]
+            v_completed += child_node["verified_completions"]
 
-        return node
+        return {
+            "name": tag["name"],
+            "points": _round_pts(pts),
+            "verified_points": _round_pts(v_pts),
+            "self_verified_points": _round_pts(sv_pts),
+            "unverified_points": _round_pts(uv_pts),
+            "completed_tasks": completed,
+            "verified_completions": v_completed,
+            "path": tag_path,
+            "children": children,
+        }
 
     root = {
         "name": "All Skills",
-        "points": sum(category_points.values()),
+        "credit": credit,
+        "points": _round_pts(sum(category_points.values())),
+        "verified_points": _round_pts(sum(category_verified_points.values())),
+        "self_verified_points": _round_pts(sum(category_self_verified_points.values())),
+        "unverified_points": _round_pts(sum(category_unverified_points.values())),
         "completed_tasks": len(completion_rows),
+        "verified_completions": total_verified_completions,
         "children": [],
     }
 
-    available_categories = sorted({tag["category"] for tag in tags if tag.get("category")} |
-                                  {task["category"] for task in tasks if task.get("category")})
+    available_categories = sorted(
+        {tag["category"] for tag in tags if tag.get("category")}
+        | {task["category"] for task in tasks if task.get("category")}
+    )
     categories = [category for category in DEFAULT_CATEGORIES if category in available_categories] + [
         category for category in available_categories if category not in DEFAULT_CATEGORIES
     ]
@@ -1015,8 +1205,12 @@ async def get_skill_tree():
     for category in categories:
         category_node = {
             "name": category.title(),
-            "points": category_points.get(category, 0),
-            "completed_tasks": 0,
+            "points": _round_pts(category_points.get(category, 0.0)),
+            "verified_points": _round_pts(category_verified_points.get(category, 0.0)),
+            "self_verified_points": _round_pts(category_self_verified_points.get(category, 0.0)),
+            "unverified_points": _round_pts(category_unverified_points.get(category, 0.0)),
+            "completed_tasks": category_completions.get(category, 0),
+            "verified_completions": category_verified_completions.get(category, 0),
             "category": category,
             "children": [],
         }
@@ -1029,11 +1223,16 @@ async def get_skill_tree():
         for tag in root_tags:
             tag_node = build_tag_node(tag)
             category_node["children"].append(tag_node)
-            category_node["completed_tasks"] += tag_node["completed_tasks"]
 
         root["children"].append(category_node)
 
     return root
+
+
+@app.get("/api/skill-tree")
+async def get_skill_tree(credit: CreditFilter = Query("all")):
+    """Get hierarchical skill tree with credit-segmented points"""
+    return build_skill_tree_payload(credit=credit)
 
 
 ######## Agent-only API surface for Hermes / MCP wrappers
@@ -1168,10 +1367,11 @@ async def agent_update_completion_notes(
 async def agent_get_domain_summary(
     hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
     recent_completion_limit: int = Query(10, ge=1, le=50),
+    credit: CreditFilter = Query("all"),
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
     """Agent-safe domain summary endpoint."""
-    return await get_domain_summary(hours=hours, recent_completion_limit=recent_completion_limit)
+    return await get_domain_summary(hours=hours, recent_completion_limit=recent_completion_limit, credit=credit)
 
 
 @app.get("/api/agent/summary/maintenance", response_model=MaintenanceSnapshotResponse)
@@ -1179,6 +1379,7 @@ async def agent_get_maintenance_snapshot(
     hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
     stale_days: int = Query(DEFAULT_STALE_DAYS, ge=1, le=90),
     recent_completion_limit: int = Query(10, ge=1, le=50),
+    credit: CreditFilter = Query("all"),
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
     """Agent-safe maintenance snapshot endpoint."""
@@ -1186,13 +1387,17 @@ async def agent_get_maintenance_snapshot(
         hours=hours,
         stale_days=stale_days,
         recent_completion_limit=recent_completion_limit,
+        credit=credit,
     )
 
 
 @app.get("/api/agent/skill-tree")
-async def agent_get_skill_tree(agent: AgentPrincipal = Depends(require_read_agent)):
+async def agent_get_skill_tree(
+    credit: CreditFilter = Query("all"),
+    agent: AgentPrincipal = Depends(require_read_agent),
+):
     """Agent-safe skill tree endpoint."""
-    return await get_skill_tree()
+    return await get_skill_tree(credit=credit)
 
 
 ######## Dokim Verification Engine API (OMNI-126)

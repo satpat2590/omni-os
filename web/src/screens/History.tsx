@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { api, type Completion, type Connection, newRequestId, Offline } from "../api/client";
+import { api, type Completion, type Connection, newRequestId, Offline, type SkillTree } from "../api/client";
 import type { QueuedCheckIn } from "../store/queue";
 import { CREDIT_LABELS, creditOf } from "../tasks";
 
 interface Props {
   conn: Connection;
   completions: Completion[] | null;
+  skillTree?: SkillTree | null;
   queued: QueuedCheckIn[];
   canConfirm: boolean;
   onConfirmed: (completion: Completion) => void;
@@ -79,10 +80,36 @@ function Row({
   );
 }
 
-export function History({ conn, completions, queued, canConfirm, onConfirmed }: Props) {
+export function History({ conn, completions, skillTree, queued, canConfirm, onConfirmed }: Props) {
+  const activeDomains = (skillTree?.children ?? []).filter(
+    (d) =>
+      d.points !== 0 || d.verified_points !== 0 || d.self_verified_points !== 0 || d.unverified_points !== 0,
+  );
   return (
     <section aria-labelledby="history-title">
       <h1 id="history-title">History</h1>
+      {skillTree && skillTree.completed_tasks > 0 && (
+        <section aria-label="Soul Tree credit summary" className="card credit-summary">
+          <div className="row between">
+            <strong>Soul Tree Points</strong>
+            <span>{skillTree.points} pts</span>
+          </div>
+          <div className="meta">
+            <span className="credit verified">Verified: {skillTree.verified_points} pts</span>
+            <span className="credit self_verified">Self-verified: {skillTree.self_verified_points} pts</span>
+            <span className="credit unverified">Unverified: {skillTree.unverified_points} pts</span>
+          </div>
+          {activeDomains.length > 0 && (
+            <div className="meta">
+              {activeDomains.map((d) => (
+                <span key={d.category ?? d.name} className="tag">
+                  {d.name}: {d.verified_points} verified / {d.points} total
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {queued.length > 0 && (
         <section aria-label="Waiting to send" className="group">
           <h2>Waiting to send</h2>
