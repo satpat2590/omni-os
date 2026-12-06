@@ -233,6 +233,11 @@ export function Plugins({ conn, canManage, onFlash }: Props) {
       <p className="muted">
         Choose which data streams to sync and how often to refresh. Credentials stay private on your host.
       </p>
+      {!canManage && (
+        <p className="banner" role="status">
+          Read-only connection: re-pair with manage permission to change plugin settings.
+        </p>
+      )}
       {error && (
         <p className="banner error" role="alert">
           {error}
