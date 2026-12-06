@@ -56,6 +56,75 @@ def _has_atma_tables(cur) -> bool:
     return cur.fetchone()[0] > 0
 
 
+def owner_id(env=None) -> int:
+    source = os.environ if env is None else env
+    raw = source.get("ATMA_OWNER_ID", "1")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {raw!r}") from exc
+    if value < 1:
+        raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {value}")
+    return value
+
+
+def _advance_users_seq(cur) -> None:
+    cur.execute("SELECT pg_catalog.pg_get_serial_sequence('public.users', 'id')")
+    row = cur.fetchone()
+    seq = row[0] if row else None
+    if not seq:
+        return
+    cur.execute("SELECT COALESCE(MAX(id), 0) FROM public.users")
+    max_id = cur.fetchone()[0]
+    if max_id < 1:
+        return
+    cur.execute(
+        "SELECT s.last_value FROM pg_catalog.pg_sequences s "
+        "WHERE pg_catalog.to_regclass(pg_catalog.quote_ident(s.schemaname) || '.' || pg_catalog.quote_ident(s.sequencename)) "
+        "      = pg_catalog.to_regclass(%s)",
+        (seq,),
+    )
+    seq_row = cur.fetchone()
+    current = seq_row[0] if seq_row else None
+    if current is None or current < max_id:
+        cur.execute("SELECT pg_catalog.setval(%s, %s, true)", (seq, max_id))
+
+
+def seed_owner(cur, uid: int | None = None) -> bool:
+    """Idempotently ensure the ATMA_OWNER_ID row exists in public.users without overwriting existing rows."""
+    if uid is None:
+        target = owner_id()
+    else:
+        try:
+            target = int(uid)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {uid!r}") from exc
+        if target < 1:
+            raise ValueError(f"ATMA_OWNER_ID must be a positive integer, got {target}")
+    cur.execute("SELECT pg_catalog.to_regclass('public.users') IS NOT NULL")
+    if not cur.fetchone()[0]:
+        return False
+    cur.execute("SELECT 1 FROM public.users WHERE id = %s", (target,))
+    if cur.fetchone() is not None:
+        _advance_users_seq(cur)
+        return False
+    name = "Me"
+    suffix = 0
+    while True:
+        cur.execute("SELECT 1 FROM public.users WHERE name = %s", (name,))
+        if cur.fetchone() is None:
+            break
+        name = f"Owner {target}" if suffix == 0 else f"Owner {target} ({suffix})"
+        suffix += 1
+    cur.execute(
+        "INSERT INTO public.users (id, name) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING RETURNING id",
+        (target, name),
+    )
+    inserted = cur.fetchone() is not None
+    _advance_users_seq(cur)
+    return inserted
+
+
 def migrate(url: str, baseline: bool = False, status: bool = False, directory: Path = MIGRATIONS,
             out=sys.stdout) -> list[str]:
     """Apply what is pending; return the versions applied (or that would be, with status=True)."""
@@ -79,11 +148,14 @@ def migrate(url: str, baseline: bool = False, status: bool = False, directory: P
             for v, p in todo:
                 print(f"{'applied' if v in done else 'pending'}  {p.name}", file=out)
             return [v for v, _ in pending]
+        target_owner = owner_id()
         for v, p in pending:
             with con, con.cursor() as cur:
                 cur.execute(p.read_text())
                 cur.execute("insert into public.schema_migrations (version, name) values (%s, %s)", (v, p.name))
             print(f"applied {p.name}", file=out)
+        with con, con.cursor() as cur:
+            seed_owner(cur, target_owner)
         if not pending:
             print("up to date", file=out)
         return [v for v, _ in pending]
