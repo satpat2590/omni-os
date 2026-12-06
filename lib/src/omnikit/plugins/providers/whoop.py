@@ -56,6 +56,7 @@ TOKEN_SCOPE = "offline"
 DEFAULT_TIMEOUT_S = 10.0
 HEALTH_TIMEOUT_S = 5.0
 DEFAULT_LOOKBACK_DAYS = 7
+DEFAULT_OVERLAP_HOURS = 24
 DEFAULT_PAGE_LIMIT = 25
 MAX_PAGES = 100
 USER_AGENT = "omnikit-plugin-whoop/1.2"
@@ -767,13 +768,27 @@ class WhoopPlugin:
             )
 
         effective_cursor = dict(cursor if cursor is not None else config.cursor)
-        if since is not None:
-            start_dt: Optional[datetime] = ensure_utc(since)
-        elif effective_cursor.get("last_sync_at"):
-            start_dt = ensure_utc(effective_cursor["last_sync_at"])
-        else:
-            lookback_days = int(config.options.get("lookback_days", DEFAULT_LOOKBACK_DAYS))
-            start_dt = started_at - timedelta(days=max(1, lookback_days))
+        overlap_hours = max(0.0, float(config.options.get("overlap_hours", DEFAULT_OVERLAP_HOURS)))
+        raw_stream_cursors = effective_cursor.get("stream_cursors")
+        prior_stream_cursors: Dict[str, Any] = (
+            dict(raw_stream_cursors) if isinstance(raw_stream_cursors, Mapping) else {}
+        )
+        prior_pending_since = effective_cursor.get("pending_since")
+        lookback_days = int(config.options.get("lookback_days", DEFAULT_LOOKBACK_DAYS))
+
+        def _stream_start(stream_name: str) -> datetime:
+            if since is not None:
+                return ensure_utc(since)
+            raw_cursor = prior_stream_cursors.get(stream_name) or effective_cursor.get("last_sync_at")
+            if raw_cursor:
+                base_dt = ensure_utc(raw_cursor) - timedelta(hours=overlap_hours)
+            else:
+                base_dt = started_at - timedelta(days=max(1, lookback_days))
+            if prior_pending_since:
+                pending_dt = ensure_utc(prior_pending_since)
+                if pending_dt < base_dt:
+                    base_dt = pending_dt
+            return base_dt
 
         limit = int(config.options.get("page_limit", DEFAULT_PAGE_LIMIT))
         api_base = self._api_base(config, env)
@@ -795,7 +810,7 @@ class WhoopPlugin:
                         API_ENDPOINTS[stream_name],
                         api_base=api_base,
                         token=access_token,
-                        start=start_dt,
+                        start=_stream_start(stream_name),
                         limit=limit,
                     )
                 except PermissionError as exc:
@@ -867,11 +882,41 @@ class WhoopPlugin:
                     counts["recovery"] += 1
 
         ended_at = datetime.now(timezone.utc)
+        next_stream_cursors: Dict[str, str] = {
+            str(k): format_utc(ensure_utc(v))
+            for k, v in prior_stream_cursors.items()
+            if v
+        }
+        for stream_name in requested_streams:
+            stream_obs = [r.observed_at for r in records if r.stream == stream_name]
+            if not stream_obs:
+                continue
+            stream_max = max(stream_obs)
+            if stream_name in next_stream_cursors:
+                stream_max = max(stream_max, ensure_utc(next_stream_cursors[stream_name]))
+            next_stream_cursors[stream_name] = format_utc(stream_max)
+
         next_cursor: Dict[str, Any] = {"streams": dict(counts)}
+        if next_stream_cursors:
+            next_cursor["stream_cursors"] = next_stream_cursors
+
         if records:
-            next_cursor["last_sync_at"] = format_utc(max(r.observed_at for r in records))
+            overall_max = max(r.observed_at for r in records)
+            if effective_cursor.get("last_sync_at"):
+                overall_max = max(overall_max, ensure_utc(effective_cursor["last_sync_at"]))
+            next_cursor["last_sync_at"] = format_utc(overall_max)
         elif effective_cursor.get("last_sync_at"):
             next_cursor["last_sync_at"] = format_utc(ensure_utc(effective_cursor["last_sync_at"]))
+
+        pending_times = [
+            r.observed_at
+            for r in records
+            if isinstance(r.raw, Mapping)
+            and str(r.raw.get("score_state") or "").upper() == "PENDING_SCORE"
+        ]
+        if pending_times:
+            next_cursor["pending_since"] = format_utc(min(pending_times))
+
         return SyncResult(
             plugin_id="whoop",
             ok=True,
@@ -918,6 +963,8 @@ class WhoopPlugin:
             "zone_duration_ms": zones,
             "elevated_minutes": elevated_minutes,
         }
+        if item.get("score_state") is not None:
+            normalized["score_state"] = str(item["score_state"])
         return PluginRecord(
             plugin_id="whoop",
             stream="workouts",
