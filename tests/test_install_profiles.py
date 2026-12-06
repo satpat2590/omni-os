@@ -256,6 +256,37 @@ def test_non_macos_install_skips_app_bundles(tmp_path):
     assert "install_apps" not in [s.name for s in steps]
 
 
+def test_seed_owner_preserves_atma_owner_id_from_os_environ(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATMA_OWNER_ID", "42")
+    root = tmp_path / "repo"
+    state = root / ".omni-local"
+    root.mkdir()
+    runner = RecordingRunner()
+    env = local.runtime_env(state)
+    assert "ATMA_OWNER_ID" not in env  # runtime_env strips ATMA_* vars
+
+    steps = local.plan_install(
+        "atma",
+        root=root,
+        state=state,
+        uv="/usr/bin/uv",
+        bindir=Path("/pg/bin"),
+        env=env,
+        platform_name="linux",
+        runner=runner,
+        status_runner=_fake_status_running,
+        schedule_installer=lambda _: None,
+    )
+    local.execute_steps(steps)
+
+    seed_calls = [
+        cmd for cmd, _ in runner.calls
+        if Path(cmd[0]).name == "psql" and "-d" in cmd and cmd[cmd.index("-d") + 1] == "atma"
+    ]
+    assert len(seed_calls) == 1
+    assert "VALUES (42, 'Me')" in seed_calls[0][seed_calls[0].index("-c") + 1]
+
+
 # --- 3. local.py in-place upgrade ---
 
 

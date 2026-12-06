@@ -266,6 +266,7 @@ def plan_install(
     status_runner: Callable = subprocess.run,
     apps_installer: Optional[Callable[[Path, Path, Sequence[str]], None]] = None,
     schedule_installer: Optional[Callable[[bool], None]] = None,
+    owner_uid: Optional[int] = None,
 ) -> list[InstallStep]:
     """Build the ordered step plan for installing the given profile ('atma' or 'omni')."""
     profile = validate_profile(profile)
@@ -296,7 +297,7 @@ def plan_install(
             description="Ensure Atma owner row exists",
             do=lambda: runner(
                 bindir / "psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", "atma", "-c",
-                seed_owner_sql(owner_id(env)), env=env,
+                seed_owner_sql(owner_id() if owner_uid is None else owner_uid), env=env,
             ),
         ),
         InstallStep(
