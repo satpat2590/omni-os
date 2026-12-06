@@ -21,6 +21,10 @@ export type Permission = Identity["permissions"][number];
 export type SkillTree = Schemas["SkillTree"];
 export type SkillTreeNode = Schemas["SkillTreeNode"];
 export type CreditFilter = SkillTree["credit"];
+export type PluginConfig = Schemas["PluginConfig"];
+export type PluginConfigUpdateBody = Schemas["PluginConfigUpdateBody"];
+export type PluginContract = Schemas["PluginContract"];
+export type PluginHealthResult = Schemas["PluginHealthResult"];
 
 export interface Connection {
   bridge: string;
@@ -169,4 +173,14 @@ export const api = {
     call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
   getSkillTree: (conn: Connection, credit: CreditFilter = "all") =>
     call<SkillTree>(conn, "GET", `/api/skill-tree?credit=${encodeURIComponent(credit)}`),
+  listPlugins: (conn: Connection) => call<PluginConfig[]>(conn, "GET", "/api/plugins"),
+  listPluginContracts: (conn: Connection) => call<PluginContract[]>(conn, "GET", "/api/plugins/contracts"),
+  configurePlugin: (conn: Connection, pluginId: string, body: PluginConfigUpdateBody) =>
+    call<PluginConfig>(conn, "PUT", `/api/plugins/${encodeURIComponent(pluginId)}/config`, { body }),
+  enablePlugin: (conn: Connection, pluginId: string) =>
+    call<PluginConfig>(conn, "POST", `/api/plugins/${encodeURIComponent(pluginId)}/enable`),
+  disablePlugin: (conn: Connection, pluginId: string) =>
+    call<PluginConfig>(conn, "POST", `/api/plugins/${encodeURIComponent(pluginId)}/disable`),
+  checkPluginHealth: (conn: Connection, pluginId: string) =>
+    call<PluginHealthResult>(conn, "POST", `/api/plugins/${encodeURIComponent(pluginId)}/health`),
 };

@@ -12,6 +12,7 @@ import {
 import { Complete } from "./screens/Complete";
 import { History } from "./screens/History";
 import { Pair } from "./screens/Pair";
+import { Plugins } from "./screens/Plugins";
 import { TaskForm } from "./screens/TaskForm";
 import { Today } from "./screens/Today";
 import { forgetDevice, loadConnection, saveConnection, suggestedBridge } from "./store/connection";
@@ -24,6 +25,7 @@ type View =
   | { name: "edit"; task: Task }
   | { name: "complete"; task: Task }
   | { name: "history" }
+  | { name: "plugins" }
   | { name: "settings" };
 
 const isOffline = (error: unknown) => error instanceof Offline;
@@ -154,7 +156,7 @@ export function App() {
     setFlash(`Confirmed “${updated.task_title}”.`);
   }
 
-  const tab = (name: "today" | "history" | "settings", label: string) => (
+  const tab = (name: "today" | "history" | "plugins" | "settings", label: string) => (
     <button
       type="button"
       className={view.name === name ? "tab active" : "tab"}
@@ -172,6 +174,7 @@ export function App() {
         <nav aria-label="Main">
           {tab("today", "Today")}
           {tab("history", "History")}
+          {tab("plugins", "Plugins")}
           {tab("settings", "Settings")}
         </nav>
       </header>
@@ -239,6 +242,9 @@ export function App() {
             canConfirm={can(conn, "confirm")}
             onConfirmed={confirmed}
           />
+        )}
+        {view.name === "plugins" && (
+          <Plugins conn={conn} canManage={can(conn, "manage")} onFlash={setFlash} />
         )}
         {view.name === "settings" && <Settings conn={conn} onUnpair={unpair} />}
       </main>
