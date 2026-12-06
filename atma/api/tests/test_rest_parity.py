@@ -30,6 +30,8 @@ TWINS = {
     "atma_confirm_completion": ("POST", "/api/completions/{completion_id}/confirm"),
     "atma_log_external_action": ("POST", "/api/external-actions"),
     "atma_list_external_actions": ("GET", "/api/external-actions"),
+    "atma_list_plugins": ("GET", "/api/plugins"),
+    "atma_list_plugin_records": ("GET", "/api/plugins/{plugin_id}/records"),
 }
 
 

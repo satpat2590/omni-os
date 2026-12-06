@@ -38,7 +38,7 @@ from starlette.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, dokim, external_actions, governance
+from utils import change_feed, connections, dokim, external_actions, governance, plugins
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -129,6 +129,13 @@ class ExternalActionsQuery(BaseModel):
     service: Annotated[str, Field(min_length=1, max_length=100)] | None = None
     review_status: ReviewStatus | None = None
     gap_category: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    since: str | None = None
+    limit: Limit = 50
+
+
+class PluginRecordsQuery(BaseModel):
+    """``GET /api/plugins/{plugin_id}/records``: normalized telemetry records, newest first."""
+    record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     since: str | None = None
     limit: Limit = 50
 
@@ -273,6 +280,22 @@ def list_external_actions(credential, service=None, review_status=None, gap_cate
         service=service,
         review_status=review_status,
         gap_category=gap_category,
+        since=since,
+        limit=limit,
+    )
+
+
+def list_plugins_api(credential):
+    connections.read_identity(credential)
+    return plugins.list_plugin_configs(owner_id=connections.owner_id())
+
+
+def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50):
+    connections.read_identity(credential)
+    return plugins.list_plugin_records(
+        plugin_id,
+        owner_id=connections.owner_id(),
+        record_type=record_type,
         since=since,
         limit=limit,
     )
@@ -452,6 +475,28 @@ def build_server(public_url=None):
             service=service,
             review_status=review_status,
             gap_category=gap_category,
+            since=since,
+            limit=limit,
+        )
+
+    @server.tool()
+    def atma_list_plugins() -> list[dict[str, Any]]:
+        """List available plugins and their non-secret status, Dokim compatibility, and health for this owner.
+        Requires the read permission."""
+        return list_plugins_api(token())
+
+    @server.tool()
+    def atma_list_plugin_records(
+        plugin_id: Annotated[str, Field(min_length=1, max_length=64)],
+        record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+        since: str | None = None,
+        limit: Limit = 50,
+    ) -> list[dict[str, Any]]:
+        """List normalized telemetry records ingested for a plugin, newest first. Requires the read permission."""
+        return list_plugin_records_api(
+            token(),
+            plugin_id=plugin_id,
+            record_type=record_type,
             since=since,
             limit=limit,
         )
@@ -644,6 +689,25 @@ async def rest_list_external_actions(request: Request):
         query.service,
         query.review_status,
         query.gap_category,
+        query.since,
+        query.limit,
+    )
+
+
+async def rest_list_plugins(request: Request):
+    return await _respond(list_plugins_api, _credential(request))
+
+
+async def rest_list_plugin_records(request: Request):
+    try:
+        query = PluginRecordsQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _invalid("Invalid query", exc)
+    return await _respond(
+        list_plugin_records_api,
+        _credential(request),
+        request.path_params["plugin_id"],
+        query.record_type,
         query.since,
         query.limit,
     )
@@ -858,6 +922,44 @@ RESPONSE_SCHEMAS = {
         "reviewed_at": _nullable({"type": "string", "format": "date-time"}),
         "created_at": {"type": "string", "format": "date-time"}},
         "additionalProperties": True},
+    "PluginConfig": {"type": "object", "required": [
+        "plugin_id", "display_name", "version", "registered", "enabled", "managed_by",
+        "dokim_registered", "streams", "options", "auth", "atma_compat"], "properties": {
+        "plugin_id": {"type": "string"},
+        "display_name": {"type": "string"},
+        "version": {"type": "string"},
+        "description": {"type": "string"},
+        "registered": {"type": "boolean"},
+        "enabled": {"type": "boolean"},
+        "managed_by": {"type": "string", "enum": ["atma", "omni"]},
+        "dokim_registered": {"type": "boolean"},
+        "streams": {"type": "array", "items": {"type": "string"}},
+        "poll_schedule": _nullable({"type": "string"}),
+        "options": {"type": "object", "additionalProperties": True},
+        "auth": {"type": "object", "additionalProperties": True},
+        "atma_compat": {"type": "object", "additionalProperties": True},
+        "last_health_status": _nullable({"type": "string"}),
+        "last_health_detail": _nullable({"type": "string"}),
+        "last_health_at": _nullable({"type": "string", "format": "date-time"}),
+        "last_sync_status": _nullable({"type": "string"}),
+        "last_sync_at": _nullable({"type": "string", "format": "date-time"}),
+        "last_sync_error": _nullable({"type": "string"})},
+        "additionalProperties": True},
+    "PluginRecord": {"type": "object", "required": [
+        "id", "owner_id", "plugin_id", "stream", "external_id", "record_type",
+        "observed_at", "normalized", "content_hash", "ingested_at"], "properties": {
+        "id": {"type": "integer"},
+        "owner_id": {"type": "integer"},
+        "plugin_id": {"type": "string"},
+        "stream": {"type": "string"},
+        "external_id": {"type": "string"},
+        "record_type": {"type": "string"},
+        "observed_at": {"type": "string", "format": "date-time"},
+        "ended_at": _nullable({"type": "string", "format": "date-time"}),
+        "normalized": {"type": "object", "additionalProperties": True},
+        "content_hash": {"type": "string"},
+        "ingested_at": {"type": "string", "format": "date-time"}},
+        "additionalProperties": True},
 }
 
 
@@ -977,6 +1079,16 @@ def openapi_document(base_url=""):
                 "logExternalAction", "Record an off-Atma action performed on an external service", "log_external",
                 _json(_ref("ExternalAction"), "Created"), status="201",
                 body=body("ExternalActionCreate"), retry=True, errors=("400", "404", "422"))},
+        "/api/plugins": {
+            "get": _operation(
+                "listPlugins", "Available plugins with non-secret status, Dokim compatibility, and health", "read",
+                _json({"type": "array", "items": _ref("PluginConfig")}), errors=())},
+        "/api/plugins/{plugin_id}/records": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "get": _operation(
+                "listPluginRecords", "Normalized telemetry records for one plugin, newest first", "read",
+                _json({"type": "array", "items": _ref("PluginRecord")}),
+                params=_query(PluginRecordsQuery), errors=("400", "422"))},
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -1062,6 +1174,8 @@ def rest_routes():
         Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
         Route("/api/external-actions", rest_list_external_actions, methods=["GET"]),
         Route("/api/external-actions", rest_log_external_action, methods=["POST"]),
+        Route("/api/plugins", rest_list_plugins, methods=["GET"]),
+        Route("/api/plugins/{plugin_id}/records", rest_list_plugin_records, methods=["GET"]),
     ]
 
 

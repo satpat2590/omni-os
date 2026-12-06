@@ -312,6 +312,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available plugins with non-secret status, Dokim compatibility, and health
+         * @description Needs the `read` permission.
+         */
+        get: operations["listPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins/{plugin_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Normalized telemetry records for one plugin, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listPluginRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -665,6 +707,55 @@ export interface components {
             reviewed_at?: string | null;
             /** Format: date-time */
             created_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        PluginConfig: {
+            plugin_id: string;
+            display_name: string;
+            version: string;
+            description?: string;
+            registered: boolean;
+            enabled: boolean;
+            /** @enum {string} */
+            managed_by: "atma" | "omni";
+            dokim_registered: boolean;
+            streams: string[];
+            poll_schedule?: string | null;
+            options: {
+                [key: string]: unknown;
+            };
+            auth: {
+                [key: string]: unknown;
+            };
+            atma_compat: {
+                [key: string]: unknown;
+            };
+            last_health_status?: string | null;
+            last_health_detail?: string | null;
+            last_health_at?: string | null;
+            last_sync_status?: string | null;
+            last_sync_at?: string | null;
+            last_sync_error?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        PluginRecord: {
+            id: number;
+            owner_id: number;
+            plugin_id: string;
+            stream: string;
+            external_id: string;
+            record_type: string;
+            /** Format: date-time */
+            observed_at: string;
+            ended_at?: string | null;
+            normalized: {
+                [key: string]: unknown;
+            };
+            content_hash: string;
+            /** Format: date-time */
+            ingested_at: string;
         } & {
             [key: string]: unknown;
         };
@@ -1222,6 +1313,56 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginConfig"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPluginRecords: {
+        parameters: {
+            query?: {
+                record_type?: string;
+                since?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecord"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Invalid"];
         };
     };
