@@ -312,3 +312,115 @@ def test_tls_certificate_verifies_for_its_names_only(monkeypatch, tmp_path):
     dns = {str(n.value) for n in permitted if isinstance(n, x509.DNSName)}
     assert {"local", "localhost"} <= dns and "elsewhere.example" not in dns
     assert not any(isinstance(n, x509.IPAddress) for n in permitted)
+
+
+def test_connection_expiration_and_last_used_tracking(clean_db):
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    past = now - timedelta(minutes=5)
+    future = now + timedelta(days=7)
+
+    expired_id, expired_token = connections.issue("expired-bot", ["read"], expires_at=past)
+    active_id, active_token = connections.issue("active-bot", ["read", "check_in"], expires_at=future)
+
+    with pytest.raises(PermissionError, match="unavailable"):
+        connections.read_identity(expired_token)
+
+    before = {row["id"]: row for row in connections.list_connections()}
+    assert before[expired_id]["status"] == "expired"
+    assert before[expired_id]["last_used_at"] is None
+    assert before[active_id]["status"] == "active"
+    assert before[active_id]["last_used_at"] is None
+    assert before[active_id]["expires_at"] is not None
+
+    identity = connections.read_identity(active_token)
+    assert identity["name"] == "active-bot"
+
+    after = {row["id"]: row for row in connections.list_connections()}
+    assert after[active_id]["last_used_at"] is not None
+    assert "token_digest" not in after[active_id]
+
+
+def test_rotate_connection_atomically_replaces_token_and_rejects_revoked(clean_db):
+    from datetime import datetime, timedelta, timezone
+
+    conn_id, old_token = connections.issue("hosted-bot", ["read", "check_in"])
+    assert connections.read_identity(old_token)["id"] == conn_id
+
+    new_expiry = datetime.now(timezone.utc) + timedelta(days=30)
+    rotated = connections.rotate_connection("hosted-bot", expires_at=new_expiry)
+    assert rotated["id"] == conn_id
+    assert rotated["name"] == "hosted-bot"
+    assert rotated["permissions"] == ["check_in", "read"]
+    assert rotated["expires_at"] is not None
+    new_token = rotated["token"]
+    assert new_token != old_token
+
+    # Old token is invalidated immediately; new token works immediately.
+    with pytest.raises(PermissionError):
+        connections.read_identity(old_token)
+    assert connections.read_identity(new_token)["id"] == conn_id
+
+    # Rotating by ID without expires_at preserves existing expires_at.
+    rotated_again = connections.rotate_connection(conn_id)
+    assert rotated_again["expires_at"] == rotated["expires_at"]
+    assert rotated_again["token"] != new_token
+    with pytest.raises(PermissionError):
+        connections.read_identity(new_token)
+    assert connections.read_identity(rotated_again["token"])["id"] == conn_id
+
+    # Ambiguous active name requires connection ID.
+    connections.issue("dup-bot", ["read"])
+    connections.issue("dup-bot", ["read"])
+    with pytest.raises(ValueError, match="Multiple active connections"):
+        connections.rotate_connection("dup-bot")
+
+    # Revoked connection cannot be rotated (neither by ID nor by name).
+    clean_db.query("UPDATE atma_connections SET revoked_at=now() WHERE id=%s", (conn_id,))
+    with pytest.raises(ValueError, match="revoked"):
+        connections.rotate_connection(conn_id)
+    with pytest.raises(ValueError, match="revoked"):
+        connections.rotate_connection("hosted-bot")
+
+
+def test_list_invites_reports_statuses_without_secrets(clean_db):
+    pending_id, pending_code, _ = connections.invite("pending-client", ["read"])
+    redeemed_id, redeemed_code, _ = connections.invite("redeemed-client", ["check_in"])
+    expired_id, expired_code, _ = connections.invite("expired-client", ["manage"])
+
+    paired = connections.redeem(redeemed_code)
+    clean_db.query(
+        "UPDATE atma_connection_invites SET created_at=now() - interval '2 hours', "
+        "expires_at=now() - interval '1 hour' WHERE id=%s",
+        (expired_id,),
+    )
+
+    all_invites = {row["id"]: row for row in connections.list_invites(include_expired=True)}
+    assert all_invites[pending_id]["status"] == "pending"
+    assert all_invites[pending_id]["connection_id"] is None
+    assert all_invites[redeemed_id]["status"] == "redeemed"
+    assert all_invites[redeemed_id]["connection_id"] == paired["connection_id"]
+    assert all_invites[expired_id]["status"] == "expired"
+
+    for row in all_invites.values():
+        assert "code_digest" not in row
+        serialized = str(row)
+        assert pending_code not in serialized
+        assert redeemed_code not in serialized
+        assert expired_code not in serialized
+
+    active_only = {row["id"] for row in connections.list_invites(include_expired=False)}
+    assert active_only == {pending_id, redeemed_id}
+
+
+def test_parse_duration():
+    from datetime import timedelta
+
+    assert connections.parse_duration("30d") == timedelta(days=30)
+    assert connections.parse_duration("24h") == timedelta(hours=24)
+    assert connections.parse_duration("15m") == timedelta(minutes=15)
+    assert connections.parse_duration("60s") == timedelta(seconds=60)
+    for bad in ("", "0d", "-5h", "10w", "abc"):
+        with pytest.raises(ValueError):
+            connections.parse_duration(bad)
