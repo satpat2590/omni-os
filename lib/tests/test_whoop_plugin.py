@@ -336,3 +336,262 @@ def test_whoop_sport_map_matches_v2_ids():
     assert SPORT_MAP[70] == "meditation"
     assert SPORT_MAP[97] == "spin"
     assert SPORT_MAP[123] == "strength_trainer"
+
+
+def test_whoop_refresh_on_401_health_check_persists_and_retries(tmp_path):
+    token_file = tmp_path / "plugins.env"
+    token_file.write_text("OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=expired-token\n")
+    calls = []
+
+    def transport(method, url, headers, timeout, body=None):
+        calls.append((method, url, headers, body))
+        if method == "POST":
+            assert headers.get("Content-Type") == "application/x-www-form-urlencoded"
+            form = urllib.parse.parse_qs((body or b"").decode("utf-8"))
+            assert form["grant_type"] == ["refresh_token"]
+            assert form["refresh_token"] == ["refresh-secret"]
+            assert form["client_id"] == ["client-id"]
+            assert form["client_secret"] == ["client-secret"]
+            assert form["scope"] == ["offline"]
+            return 200, {"access_token": "fresh-access", "refresh_token": "fresh-refresh", "expires_in": 3600}
+        if method == "GET":
+            if headers.get("Authorization") == "Bearer fresh-access":
+                return 200, {"user_id": 4242}
+            return 401, b"expired"
+        raise AssertionError(f"unexpected {method} {url}")
+
+    env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "expired-token",
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": "refresh-secret",
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "client-id",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": "client-secret",
+        "OMNI_PLUGIN_WHOOP_TOKEN_URL": "https://mock.whoop.local/oauth/oauth2/token",
+        "OMNI_PLUGIN_WHOOP_TOKEN_FILE": str(token_file),
+    }
+    res = WhoopPlugin(transport=transport).health_check(_cfg(), env)
+    assert res.ok and res.status == "ok" and res.account_hint == "user:4242"
+
+    text = token_file.read_text()
+    assert "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=fresh-access" in text
+    assert "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=fresh-refresh" in text
+    post_urls = [u for m, u, _h, _b in calls if m == "POST"]
+    assert post_urls == ["https://mock.whoop.local/oauth/oauth2/token"]
+
+
+def test_whoop_refresh_on_401_pull_persists_and_retries(tmp_path):
+    token_file = tmp_path / "whoop.env"
+    token_file.write_text("OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=old\nSOMETHING_ELSE=keep-me\n")
+
+    def transport(method, url, headers, timeout, body=None):
+        if method == "POST":
+            return 200, {"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 3600}
+        if "/v2/activity/workout" in url:
+            if headers.get("Authorization") == "Bearer new-access":
+                return 200, {
+                    "records": [
+                        {
+                            "id": "w1",
+                            "sport_name": "running",
+                            "start": "2026-04-01T14:00:00Z",
+                            "end": "2026-04-01T14:30:00Z",
+                            "score": {
+                                "strain": 9.5,
+                                "average_heart_rate": 150,
+                                "max_heart_rate": 170,
+                                "kilojoule": 800.0,
+                            },
+                        }
+                    ],
+                    "next_token": None,
+                }
+            return 401, b"expired"
+        raise AssertionError(f"unexpected URL: {url}")
+
+    env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "old",
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": "refresh-secret",
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "client-id",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": "client-secret",
+        "OMNI_PLUGIN_WHOOP_API_BASE": "https://mock.whoop.local/developer",
+        "OMNI_PLUGIN_WHOOP_TOKEN_URL": "https://mock.whoop.local/oauth/oauth2/token",
+        "OMNI_PLUGIN_WHOOP_TOKEN_FILE": str(token_file),
+    }
+    res = WhoopPlugin(transport=transport).pull(_cfg(streams=("workouts",)), env)
+    assert res.ok and res.counts["workouts"] == 1
+    assert res.records[0].normalized["sport"] == "running"
+
+    text = token_file.read_text()
+    assert "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=new-access" in text
+    assert "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=new-refresh" in text
+    assert "SOMETHING_ELSE=keep-me" in text
+    assert token_file.stat().st_mode & 0o777 == 0o600
+
+
+def test_whoop_refresh_skipped_when_no_token_file(tmp_path):
+    """Never rotate WHOOP tokens when there is no env file to persist the new pair into."""
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    calls = []
+
+    def transport(method, url, headers, timeout, body=None):
+        calls.append(method)
+        return 401, b"expired"
+
+    env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "old",
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": "refresh-secret",
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "client-id",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": "client-secret",
+        "OMNI_ENV_DIR": str(env_dir),
+    }
+    res = WhoopPlugin(transport=transport).health_check(_cfg(), env)
+    assert not res.ok and res.status == "auth_expired"
+    assert calls == ["GET"]
+
+
+def test_whoop_refresh_concurrent_single_flight(tmp_path):
+    """Concurrent health/pull calls on an expired token perform exactly one POST refresh."""
+    import threading
+
+    token_file = tmp_path / "whoop.env"
+    token_file.write_text(
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=expired-access\n"
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=refresh-1\n"
+    )
+    post_lock = threading.Lock()
+    post_count = 0
+    barrier = threading.Barrier(4)
+
+    def transport(method, url, headers, timeout, body=None):
+        nonlocal post_count
+        if method == "POST":
+            with post_lock:
+                post_count += 1
+                # Simulate slow token endpoint so any unserialized caller would race.
+                import time
+                time.sleep(0.05)
+                assert post_count == 1, f"concurrent refresh burned rotated token (post_count={post_count})"
+            return 200, {
+                "access_token": "rotated-access-2",
+                "refresh_token": "rotated-refresh-2",
+                "expires_in": 3600,
+            }
+        if method == "GET":
+            if headers.get("Authorization") == "Bearer rotated-access-2":
+                return 200, {"user_id": 777}
+            return 401, b"expired"
+        raise AssertionError(f"unexpected {method} {url}")
+
+    env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "expired-access",
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": "refresh-1",
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "cid",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": "csecret",
+        "OMNI_PLUGIN_WHOOP_TOKEN_URL": "https://mock.whoop.local/oauth/oauth2/token",
+        "OMNI_PLUGIN_WHOOP_TOKEN_FILE": str(token_file),
+    }
+
+    results = []
+    errors = []
+
+    def worker():
+        try:
+            barrier.wait(timeout=5)
+            results.append(WhoopPlugin(transport=transport).health_check(_cfg(), env))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+
+    assert not errors
+    assert len(results) == 4
+    assert all(r.ok and r.status == "ok" and r.account_hint == "user:777" for r in results)
+    assert post_count == 1
+
+    # A subsequent call with the still-stale in-memory env dict reuses the persisted token on disk.
+    res_seq = WhoopPlugin(transport=transport).health_check(_cfg(), env)
+    assert res_seq.ok and res_seq.status == "ok"
+    assert post_count == 1
+
+
+def test_whoop_refresh_failure_classifications_and_secret_safety(tmp_path):
+    token_file = tmp_path / "whoop.env"
+    token_file.write_text("OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=expired-secret\n")
+    secret_refresh = "super-secret-refresh-token"
+    secret_client = "super-secret-client-secret"
+
+    base_env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "expired-secret",
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": secret_refresh,
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "client-id",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": secret_client,
+        "OMNI_PLUGIN_WHOOP_TOKEN_URL": "https://mock.whoop.local/oauth/oauth2/token",
+        "OMNI_PLUGIN_WHOOP_TOKEN_FILE": str(token_file),
+    }
+
+    # 1. WHOOP rejects refresh token (400 invalid_grant) -> auth_expired, no secrets leaked
+    def rejected_transport(method, url, headers, timeout, body=None):
+        if method == "POST":
+            return 400, {"error": "invalid_grant", "echo": secret_refresh}
+        return 401, b"expired"
+
+    r_auth = WhoopPlugin(transport=rejected_transport).health_check(_cfg(), base_env)
+    assert not r_auth.ok and r_auth.status == "auth_expired"
+    dumped = json.dumps(r_auth.to_dict())
+    assert secret_refresh not in dumped and secret_client not in dumped and "expired-secret" not in dumped
+
+    p_auth = WhoopPlugin(transport=rejected_transport).pull(_cfg(streams=("workouts",)), base_env)
+    assert not p_auth.ok and p_auth.errors
+    err_text = " ".join(p_auth.errors)
+    assert secret_refresh not in err_text and secret_client not in err_text and "expired-secret" not in err_text
+
+    # 2. Token endpoint unreachable -> unreachable
+    def net_err_transport(method, url, headers, timeout, body=None):
+        if method == "POST":
+            raise urllib.error.URLError("dns failure")
+        return 401, b"expired"
+
+    r_unreach = WhoopPlugin(transport=net_err_transport).health_check(_cfg(), base_env)
+    assert not r_unreach.ok and r_unreach.status == "unreachable"
+
+    # 3. Token endpoint rate-limited -> rate_limited
+    def rate_limit_transport(method, url, headers, timeout, body=None):
+        if method == "POST":
+            return 429, b"slow down"
+        return 401, b"expired"
+
+    r_429 = WhoopPlugin(transport=rate_limit_transport).health_check(_cfg(), base_env)
+    assert not r_429.ok and r_429.status == "rate_limited"
+
+
+def test_whoop_missing_access_token_with_refresh_token_refreshes_and_discovers_env_dir(tmp_path):
+    """When ACCESS_TOKEN is missing but REFRESH_TOKEN + $OMNI_ENV_DIR/*.env exist, refresh & persist."""
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    whoop_env = env_dir / "whoop.env"
+    whoop_env.write_text("OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=stale\n")
+
+    def transport(method, url, headers, timeout, body=None):
+        if method == "POST":
+            return 200, {"access_token": "bootstrapped-access", "refresh_token": "bootstrapped-refresh"}
+        if headers.get("Authorization") == "Bearer bootstrapped-access":
+            return 200, {"user_id": 99}
+        return 401, b"unauthorized"
+
+    env = {
+        "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN": "refresh-init",
+        "OMNI_PLUGIN_WHOOP_CLIENT_ID": "cid",
+        "OMNI_PLUGIN_WHOOP_CLIENT_SECRET": "csecret",
+        "OMNI_PLUGIN_WHOOP_TOKEN_URL": "https://mock.whoop.local/oauth/oauth2/token",
+        "OMNI_ENV_DIR": str(env_dir),
+    }
+    res = WhoopPlugin(transport=transport).health_check(_cfg(), env)
+    assert res.ok and res.status == "ok" and res.account_hint == "user:99"
+    text = whoop_env.read_text()
+    assert "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=bootstrapped-access" in text
+    assert "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=bootstrapped-refresh" in text
+    assert whoop_env.stat().st_mode & 0o777 == 0o600

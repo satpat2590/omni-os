@@ -6,18 +6,34 @@ Reads credentials strictly from environment variables (injected via ``omni-svc``
     OMNI_PLUGIN_WHOOP_CLIENT_ID       (optional)
     OMNI_PLUGIN_WHOOP_CLIENT_SECRET   (optional)
     OMNI_PLUGIN_WHOOP_API_BASE        (optional; default https://api.prod.whoop.com/developer)
+    OMNI_PLUGIN_WHOOP_TOKEN_URL       (optional; default https://api.prod.whoop.com/oauth/oauth2/token)
+    OMNI_PLUGIN_WHOOP_TOKEN_FILE      (optional; env file to write refreshed tokens back into)
+
+On a 401/403 the plugin performs a single OAuth2 ``refresh_token`` exchange (``POST
+{token_url}``, ``application/x-www-form-urlencoded``) using the refresh token + client
+credentials, then retries once. The rotated ``access_token``/``refresh_token`` pair is written
+back into the credential env file that supplied it (``$OMNI_ENV_DIR/*.env`` via ``omni-svc``, or
+the explicit ``OMNI_PLUGIN_WHOOP_TOKEN_FILE``), so later scheduled runs stay authenticated. A
+refresh is only attempted when a writable token file is resolvable, so WHOOP's token rotation is
+never stranded in memory.
 
 Uses stdlib ``urllib.request`` with an injectable ``transport`` callable so tests run
 100% offline with zero live credentials.
 """
 from __future__ import annotations
 
+import fcntl
 import json
+import os
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 from ..contract import (
@@ -35,12 +51,14 @@ from ..contract import (
 
 API_VERSION = "v2"
 DEFAULT_API_BASE = "https://api.prod.whoop.com/developer"
+DEFAULT_TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token"
+TOKEN_SCOPE = "offline"
 DEFAULT_TIMEOUT_S = 10.0
 HEALTH_TIMEOUT_S = 5.0
 DEFAULT_LOOKBACK_DAYS = 7
 DEFAULT_PAGE_LIMIT = 25
 MAX_PAGES = 100
-USER_AGENT = "omnikit-plugin-whoop/1.1"
+USER_AGENT = "omnikit-plugin-whoop/1.2"
 
 # WHOOP Developer API v2 collection endpoints. v1 was retired; its workout/recovery paths 404.
 API_ENDPOINTS: Dict[str, str] = {
@@ -100,7 +118,8 @@ TransportResponse = Union[
     Tuple[int, Union[bytes, str, Dict[str, Any]]],
     Tuple[int, Mapping[str, str], Union[bytes, str, Dict[str, Any]]],
 ]
-HttpTransport = Callable[[str, str, Dict[str, str], float], TransportResponse]
+# ``body`` is an optional 5th positional argument used only for the OAuth2 refresh POST.
+HttpTransport = Callable[..., TransportResponse]
 
 
 def _default_urllib_transport(
@@ -108,9 +127,10 @@ def _default_urllib_transport(
     url: str,
     headers: Dict[str, str],
     timeout: float,
+    body: Optional[bytes] = None,
 ) -> Tuple[int, Dict[str, str], bytes]:
     req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **headers}
-    req = urllib.request.Request(url, headers=req_headers, method=method)
+    req = urllib.request.Request(url, headers=req_headers, method=method, data=body)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status = getattr(resp, "status", None) or 200
@@ -124,6 +144,54 @@ def _default_urllib_transport(
             body = b""
         resp_headers = dict(exc.headers.items()) if exc.headers else {}
         return int(exc.code), resp_headers, body
+
+
+_PROCESS_LOCKS_GUARD = threading.Lock()
+_PROCESS_LOCKS: Dict[Path, threading.Lock] = {}
+
+
+def _get_process_lock(path: Path) -> threading.Lock:
+    resolved = path.resolve()
+    with _PROCESS_LOCKS_GUARD:
+        lock = _PROCESS_LOCKS.get(resolved)
+        if lock is None:
+            lock = threading.Lock()
+            _PROCESS_LOCKS[resolved] = lock
+        return lock
+
+
+@contextmanager
+def _token_file_lock(path: Path):
+    """Serialize WHOOP token refreshes across threads (threading.Lock) and processes (fcntl.flock)."""
+    proc_lock = _get_process_lock(path)
+    with proc_lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = path.with_name(f".{path.name}.lock")
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
+class _RefreshConfigError(RuntimeError):
+    """Raised when refresh credentials or a writable token file are missing."""
+
+
+class _RefreshAuthError(RuntimeError):
+    """Raised when WHOOP rejects the refresh_token (HTTP 400/401/403)."""
+
+
+class _RefreshRateLimitError(RuntimeError):
+    """Raised when WHOOP rate-limits the token endpoint (HTTP 429)."""
+
+
+class _RefreshNetworkError(RuntimeError):
+    """Raised when the WHOOP token endpoint is unreachable."""
 
 
 def _num(value: Any) -> Optional[float]:
@@ -175,10 +243,12 @@ class WhoopPlugin:
     ENV_CLIENT_ID = "OMNI_PLUGIN_WHOOP_CLIENT_ID"
     ENV_CLIENT_SECRET = "OMNI_PLUGIN_WHOOP_CLIENT_SECRET"
     ENV_API_BASE = "OMNI_PLUGIN_WHOOP_API_BASE"
+    ENV_TOKEN_URL = "OMNI_PLUGIN_WHOOP_TOKEN_URL"
+    ENV_TOKEN_FILE = "OMNI_PLUGIN_WHOOP_TOKEN_FILE"
 
     _MANIFEST = PluginManifest(
         id="whoop",
-        version="1.1.0",
+        version="1.2.0",
         display_name="WHOOP",
         description=(
             "WHOOP Developer API v2 connector pulling logged workouts, physiological daily "
@@ -192,6 +262,8 @@ class WhoopPlugin:
                 ENV_CLIENT_ID,
                 ENV_CLIENT_SECRET,
                 ENV_API_BASE,
+                ENV_TOKEN_URL,
+                ENV_TOKEN_FILE,
             ),
             refresh_supported=True,
             scopes=("read:profile", "read:workout", "read:cycles", "read:recovery"),
@@ -228,9 +300,12 @@ class WhoopPlugin:
         transport: Optional[HttpTransport] = None,
         *,
         timeout_s: float = DEFAULT_TIMEOUT_S,
+        token_file: Optional[str] = None,
     ) -> None:
         self._transport: HttpTransport = transport or _default_urllib_transport
         self._timeout_s = float(timeout_s)
+        # Optional token-file override for tests/embedding; production resolves it from env.
+        self._token_file_override: Optional[str] = token_file
 
     def manifest(self) -> PluginManifest:
         return self._MANIFEST
@@ -247,11 +322,20 @@ class WhoopPlugin:
         self,
         url: str,
         *,
-        token: str,
+        token: Optional[str] = None,
         timeout: float,
+        method: str = "GET",
+        body: Optional[bytes] = None,
     ) -> Tuple[int, Optional[Dict[str, Any]], str]:
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-        resp = self._transport("GET", url, headers, timeout)
+        headers = {"Accept": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if body is not None:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        if body is not None:
+            resp = self._transport(method, url, headers, timeout, body)
+        else:
+            resp = self._transport(method, url, headers, timeout)
         if len(resp) == 2:
             status, body = resp
         elif len(resp) == 3:
@@ -275,24 +359,246 @@ class WhoopPlugin:
         except json.JSONDecodeError:
             return int(status), None, text
 
-    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
-        token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
-        if not token:
-            return HealthResult(
-                ok=False,
-                status="auth_missing",
-                latency_ms=0,
-                detail=f"missing {self.ENV_ACCESS_TOKEN}",
+    def _token_url(self, env: Mapping[str, str]) -> str:
+        raw = str(env.get(self.ENV_TOKEN_URL, "")).strip() or DEFAULT_TOKEN_URL
+        return raw.rstrip("/")
+
+    def _token_file_path(self, env: Mapping[str, str]) -> Optional[Path]:
+        """Resolve the credential env file to write rotated WHOOP tokens back into."""
+        if self._token_file_override:
+            return Path(self._token_file_override).expanduser()
+        explicit = str(env.get(self.ENV_TOKEN_FILE, "")).strip()
+        if explicit:
+            return Path(explicit).expanduser()
+        env_dir = str(env.get("OMNI_ENV_DIR", "")).strip()
+        base = Path(env_dir).expanduser() if env_dir else Path.home() / ".config" / "omni"
+        if base.is_dir():
+            for candidate in sorted(base.glob("*.env")):
+                if not candidate.is_file():
+                    continue
+                try:
+                    if f"{self.ENV_ACCESS_TOKEN}=" in candidate.read_text():
+                        return candidate
+                except OSError:
+                    continue
+        default = base / "plugins.env"
+        return default if default.exists() else None
+
+    def _read_env_tokens(self, path: Path) -> Tuple[Optional[str], Optional[str]]:
+        """Read current WHOOP access/refresh tokens from ``path`` if it exists."""
+        if not path.exists():
+            return None, None
+        try:
+            text = path.read_text()
+        except OSError:
+            return None, None
+        access: Optional[str] = None
+        refresh: Optional[str] = None
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[len("export "):].lstrip()
+            if line.startswith(f"{self.ENV_ACCESS_TOKEN}="):
+                val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if val:
+                    access = val
+            elif line.startswith(f"{self.ENV_REFRESH_TOKEN}="):
+                val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if val:
+                    refresh = val
+        return access, refresh
+
+    def _persist_refreshed_tokens(
+        self,
+        path: Path,
+        access_token: str,
+        refresh_token: str,
+    ) -> None:
+        """Rewrite the WHOOP token lines in ``path`` atomically with mode 0600, preserving the rest."""
+        try:
+            existing = path.read_text() if path.exists() else ""
+        except OSError as exc:
+            raise RuntimeError(f"cannot read WHOOP token file {path}: {exc}") from exc
+
+        lines = existing.splitlines()
+        out: List[str] = []
+        access_written = False
+        refresh_written = False
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith(f"{self.ENV_ACCESS_TOKEN}=") or stripped.startswith(
+                f"export {self.ENV_ACCESS_TOKEN}="
+            ):
+                out.append(f"{self.ENV_ACCESS_TOKEN}={access_token}")
+                access_written = True
+            elif stripped.startswith(f"{self.ENV_REFRESH_TOKEN}=") or stripped.startswith(
+                f"export {self.ENV_REFRESH_TOKEN}="
+            ):
+                if refresh_token:
+                    out.append(f"{self.ENV_REFRESH_TOKEN}={refresh_token}")
+                    refresh_written = True
+                else:
+                    out.append(line)
+            else:
+                out.append(line)
+        if not access_written:
+            out.append(f"{self.ENV_ACCESS_TOKEN}={access_token}")
+        if refresh_token and not refresh_written:
+            out.append(f"{self.ENV_REFRESH_TOKEN}={refresh_token}")
+        new_text = "\n".join(out).rstrip("\n") + "\n"
+
+        parent = path.parent
+        try:
+            parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError(f"cannot create WHOOP token dir {parent}: {exc}") from exc
+        fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(parent))
+        try:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(new_text)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def _refresh_access_token(
+        self,
+        env: Mapping[str, str],
+        *,
+        stale_access_token: Optional[str] = None,
+    ) -> str:
+        """Refresh the WHOOP access token and persist the rotated pair; returns the new access token.
+
+        Serialized with both an in-process threading.Lock and an advisory fcntl.flock lockfile
+        so concurrent health/pull calls never race and burn a rotated refresh token. Resolves
+        the token file *before* any network call so a refresh is never stranded in memory.
+        """
+        client_id = str(env.get(self.ENV_CLIENT_ID, "")).strip()
+        client_secret = str(env.get(self.ENV_CLIENT_SECRET, "")).strip()
+        env_refresh = str(env.get(self.ENV_REFRESH_TOKEN, "")).strip()
+        if not client_id or not client_secret:
+            raise _RefreshConfigError(
+                f"missing {self.ENV_CLIENT_ID}/{self.ENV_CLIENT_SECRET}; cannot refresh WHOOP access token"
             )
 
-        url = f"{self._api_base(config, env)}{API_ENDPOINTS['profile']}"
-        t0 = time.monotonic()
-        try:
-            status, data, _text = self._request_json(
-                url,
-                token=token,
-                timeout=min(self._timeout_s, HEALTH_TIMEOUT_S),
+        token_file = self._token_file_path(env)
+        if token_file is None:
+            raise _RefreshConfigError(
+                f"no WHOOP token file to persist refreshed tokens into "
+                f"(set {self.ENV_TOKEN_FILE} or place {self.ENV_ACCESS_TOKEN} in $OMNI_ENV_DIR/*.env)"
             )
+
+        with _token_file_lock(token_file):
+            file_access, file_refresh = self._read_env_tokens(token_file)
+            if file_access and (stale_access_token is None or file_access != stale_access_token):
+                return file_access
+
+            refresh_token = file_refresh or env_refresh
+            if not refresh_token:
+                raise _RefreshConfigError(
+                    f"missing {self.ENV_REFRESH_TOKEN}; cannot refresh WHOOP access token"
+                )
+
+            url = self._token_url(env)
+            form = urllib.parse.urlencode(
+                {
+                    "grant_type": "refresh_token",
+                    "refresh_token": refresh_token,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "scope": TOKEN_SCOPE,
+                }
+            ).encode("utf-8")
+            try:
+                status, data, _text = self._request_json(
+                    url,
+                    timeout=min(self._timeout_s, HEALTH_TIMEOUT_S),
+                    method="POST",
+                    body=form,
+                )
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                raise _RefreshNetworkError(f"WHOOP token endpoint unreachable: {type(exc).__name__}") from exc
+
+            if status in (400, 401, 403):
+                raise _RefreshAuthError(f"WHOOP token refresh rejected (HTTP {status})")
+            if status == 429:
+                raise _RefreshRateLimitError("WHOOP token refresh rate limited (HTTP 429)")
+            if status != 200 or not isinstance(data, dict):
+                raise RuntimeError(f"WHOOP token refresh HTTP {status}")
+            new_access = data.get("access_token")
+            new_refresh = data.get("refresh_token")
+            if not isinstance(new_access, str) or not new_access:
+                raise RuntimeError("WHOOP token refresh response missing access_token")
+
+            self._persist_refreshed_tokens(token_file, new_access, str(new_refresh or refresh_token))
+            return new_access
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        t0 = time.monotonic()
+        token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
+        if not token:
+            if not str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+                return HealthResult(
+                    ok=False,
+                    status="auth_missing",
+                    latency_ms=0,
+                    detail=f"missing {self.ENV_ACCESS_TOKEN}",
+                )
+            try:
+                token = self._refresh_access_token(env, stale_access_token=None)
+            except _RefreshConfigError:
+                return HealthResult(
+                    ok=False,
+                    status="auth_missing",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=f"missing {self.ENV_ACCESS_TOKEN}",
+                )
+            except _RefreshAuthError:
+                return HealthResult(
+                    ok=False,
+                    status="auth_expired",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail="WHOOP refresh token rejected or expired",
+                )
+            except _RefreshRateLimitError:
+                return HealthResult(
+                    ok=False,
+                    status="rate_limited",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail="HTTP 429: WHOOP token endpoint rate limit exceeded",
+                )
+            except _RefreshNetworkError as exc:
+                return HealthResult(
+                    ok=False,
+                    status="unreachable",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=str(exc),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return HealthResult(
+                    ok=False,
+                    status="error",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=f"WHOOP token refresh error: {type(exc).__name__}",
+                )
+
+        url = f"{self._api_base(config, env)}{API_ENDPOINTS['profile']}"
+
+        def _profile_status(access_token: str) -> Tuple[int, Optional[Dict[str, Any]]]:
+            return self._request_json(
+                url,
+                token=access_token,
+                timeout=min(self._timeout_s, HEALTH_TIMEOUT_S),
+            )[:2]
+
+        try:
+            status, data = _profile_status(token)
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
             latency_ms = int((time.monotonic() - t0) * 1000)
             return HealthResult(
@@ -309,6 +615,31 @@ class WhoopPlugin:
                 latency_ms=latency_ms,
                 detail=f"WHOOP health check error: {type(exc).__name__}",
             )
+
+        if status in (401, 403):
+            try:
+                new_access = self._refresh_access_token(env, stale_access_token=token)
+                status, data = _profile_status(new_access)
+            except (_RefreshNetworkError, urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+                latency_ms = int((time.monotonic() - t0) * 1000)
+                return HealthResult(
+                    ok=False,
+                    status="unreachable",
+                    latency_ms=latency_ms,
+                    detail="WHOOP API unreachable during token refresh",
+                )
+            except _RefreshRateLimitError:
+                latency_ms = int((time.monotonic() - t0) * 1000)
+                return HealthResult(
+                    ok=False,
+                    status="rate_limited",
+                    latency_ms=latency_ms,
+                    detail="HTTP 429: WHOOP token endpoint rate limit exceeded",
+                )
+            except Exception:  # noqa: BLE001
+                # Missing refresh credentials or WHOOP rejected the refresh: keep the original
+                # auth_expired classification below and never leak token values.
+                pass
 
         latency_ms = int((time.monotonic() - t0) * 1000)
         if status == 200:
@@ -403,13 +734,25 @@ class WhoopPlugin:
         started_at = datetime.now(timezone.utc)
         token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
         if not token:
-            return SyncResult(
-                plugin_id="whoop",
-                ok=False,
-                errors=[f"missing {self.ENV_ACCESS_TOKEN}"],
-                started_at=started_at,
-                ended_at=datetime.now(timezone.utc),
-            )
+            if str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+                try:
+                    token = self._refresh_access_token(env, stale_access_token=None)
+                except Exception as exc:  # noqa: BLE001
+                    return SyncResult(
+                        plugin_id="whoop",
+                        ok=False,
+                        errors=[f"missing {self.ENV_ACCESS_TOKEN}; token refresh failed: {exc}"],
+                        started_at=started_at,
+                        ended_at=datetime.now(timezone.utc),
+                    )
+            else:
+                return SyncResult(
+                    plugin_id="whoop",
+                    ok=False,
+                    errors=[f"missing {self.ENV_ACCESS_TOKEN}"],
+                    started_at=started_at,
+                    ended_at=datetime.now(timezone.utc),
+                )
 
         valid_streams = set(self._MANIFEST.stream_names())
         requested_streams = tuple(config.streams) if config.streams else self._MANIFEST.default_streams()
@@ -440,19 +783,36 @@ class WhoopPlugin:
         raw_recoveries: List[Dict[str, Any]] = []
         errors: List[str] = []
 
-        fetched_raw: Dict[str, List[Dict[str, Any]]] = {}
+        def fetch_all(
+            access_token: str,
+        ) -> Tuple[Dict[str, List[Dict[str, Any]]], List[str], bool]:
+            fetched: Dict[str, List[Dict[str, Any]]] = {}
+            loop_errors: List[str] = []
+            auth_failed = False
+            for stream_name in requested_streams:
+                try:
+                    fetched[stream_name] = self._fetch_paginated(
+                        API_ENDPOINTS[stream_name],
+                        api_base=api_base,
+                        token=access_token,
+                        start=start_dt,
+                        limit=limit,
+                    )
+                except PermissionError as exc:
+                    auth_failed = True
+                    loop_errors.append(f"{stream_name}: {exc}")
+                except Exception as exc:  # noqa: BLE001
+                    loop_errors.append(f"{stream_name}: {exc}")
+            return fetched, loop_errors, auth_failed
 
-        for stream_name in requested_streams:
+        fetched_raw, errors, auth_failed = fetch_all(token)
+
+        if auth_failed:
             try:
-                fetched_raw[stream_name] = self._fetch_paginated(
-                    API_ENDPOINTS[stream_name],
-                    api_base=api_base,
-                    token=token,
-                    start=start_dt,
-                    limit=limit,
-                )
+                new_access = self._refresh_access_token(env, stale_access_token=token)
+                fetched_raw, errors, _ = fetch_all(new_access)
             except Exception as exc:  # noqa: BLE001
-                errors.append(f"{stream_name}: {exc}")
+                errors.append(f"token refresh failed: {exc}")
 
         if errors:
             return SyncResult(
