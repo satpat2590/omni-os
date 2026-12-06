@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from install_profile import INSTALL_STATE_FILENAME, detect_install_profile, profile_databases
 from local import PG, ROOT, STATE, find_postgres, runtime_env
 
 SCHEDULE_LABEL = "dev.omni.atma-classifier"
@@ -29,7 +30,8 @@ DATABASES = ("atma", "omni")
 # What install creates in .omni-local, split by whether it is yours to keep.
 PROGRAMS = ("api", "base", "nlp", "classifier_cache", "OmniDesktop", "preview.sock",
             "classifier.lock", "desktop.lock", "jobs.lock")
-SETTINGS = ("classifier.json", "desktop-settings.json", "registry.json", "classification-report.json")
+SETTINGS = ("classifier.json", "desktop-settings.json", "registry.json", "classification-report.json",
+            INSTALL_STATE_FILENAME)
 
 
 @dataclass
@@ -116,12 +118,13 @@ def cli_steps(inst):
 
 
 def backup_steps(inst, backup):
-    """Dump each database and copy the settings into a new private folder, before anything is deleted."""
+    """Dump each database for this install profile and copy settings into a new private folder."""
     if inst.bindir is None:
         raise SystemExit("--purge backs up your databases first, which needs PostgreSQL's pg_dump. Install "
                          "PostgreSQL 16+ or put pg_config on PATH, then rerun.")
     env = runtime_env(inst.state)
     started = not inst.running()
+    databases = profile_databases(detect_install_profile(inst.root, state=inst.state))
 
     def do():
         backup.mkdir(parents=True, mode=0o700)
@@ -129,7 +132,7 @@ def backup_steps(inst, backup):
             inst.run([str(inst.bindir / "pg_ctl"), "-D", str(inst.cluster), "-l", str(inst.state / "postgres.log"),
                       "-w", "start"], check=True, env=env)
         try:
-            for db in DATABASES:
+            for db in databases:
                 target = backup / f"{db}.dump"
                 inst.run([str(inst.bindir / "pg_dump"), "-Fc", "-d", db, "-f", str(target)], check=True, env=env)
                 os.chmod(target, 0o600)
@@ -140,7 +143,7 @@ def backup_steps(inst, backup):
             if (inst.state / name).is_file():
                 shutil.copy2(inst.state / name, backup / name)
                 os.chmod(backup / name, 0o600)
-    return [Step(f"Back up databases {', '.join(DATABASES)} and settings to {backup}", do)]
+    return [Step(f"Back up databases {', '.join(databases)} and settings to {backup}", do)]
 
 
 def stop_steps(inst):

@@ -1,17 +1,59 @@
-"""Install and operate the single-user Omni OS local alpha."""
+"""Install, upgrade, and operate the single-user Omni OS local alpha.
+
+    ./install.sh [--profile atma|omni] [--static-only]
+    ./install.sh install [--profile atma|omni] [--static-only]
+    ./install.sh upgrade [--static-only]
+    ./install.sh check | test | build | uninstall
+
+Profiles:
+    atma    Standalone Atma (atma DB, api venv, Atma.app, Soul Tree sync, classifier schedule)
+    omni    Full Omni OS + Atma (atma + omni DBs, api + base venvs, Atma.app + Omni.app) [default]
+"""
+from __future__ import annotations
+
 import argparse
-import json
 import os
+import platform as _platform
+import plistlib
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable, Optional, Sequence
+
+from install_profile import (
+    DEFAULT_PROFILE,
+    PROFILES,
+    InstallState,
+    detect_install_profile,
+    install_state_path,
+    profile_apps,
+    profile_databases,
+    profile_venvs,
+    read_install_state,
+    utc_now,
+    validate_profile,
+    write_install_state,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".omni-local"
 PG = STATE / "postgres"
 SOCKET = STATE / "socket"
 REGISTRY = STATE / "registry.json"
+
+_APP_BUNDLES = {
+    "Omni.app": ("Omni", "dev.omni.platform"),
+    "Atma.app": ("Atma", "dev.omni.atma"),
+}
+
+
+@dataclass
+class InstallStep:
+    name: str
+    description: str
+    do: Callable[[], None]
 
 
 def run(*args, **kwargs):
@@ -49,33 +91,62 @@ def preflight():
     return uv, bindir
 
 
-def python(component):
-    return STATE / component / "bin/python"
+def python(component, *, state: Path = STATE):
+    return state / component / "bin/python"
 
 
-def dependencies(uv):
-    packages = {"api": ["-r", ROOT / "atma/api/requirements.txt", "-e", ROOT / "lib"],
-                "base": ["-e", ROOT / "core", "numpy", "scikit-learn"]}
-    for component, deps in packages.items():
-        if not python(component).exists():
-            run(uv, "venv", "--python", "3.12", STATE / component)
-        run(uv, "pip", "install", "--python", python(component), *deps)
+def component_packages(root: Path = ROOT) -> dict[str, list]:
+    return {
+        "api": ["-r", root / "atma/api/requirements.txt", "-e", root / "lib"],
+        "base": ["-e", root / "core", "-e", root / "lib", "numpy", "scikit-learn"],
+    }
 
 
-def cluster(bindir, env):
-    SOCKET.mkdir(exist_ok=True, mode=0o700)
-    if not (PG / "PG_VERSION").exists():
-        run(bindir / "initdb", "-D", PG, "-A", "trust", "--encoding=UTF8", "--locale=C")
-        with (PG / "postgresql.conf").open("a") as conf:
-            socket_dir = str(SOCKET).replace("'", "''")
+def dependencies(
+    uv,
+    components: Optional[Sequence[str]] = None,
+    *,
+    root: Path = ROOT,
+    state: Path = STATE,
+    runner: Callable = run,
+):
+    packages = component_packages(root)
+    targets = profile_venvs(DEFAULT_PROFILE) if components is None else tuple(components)
+    for component in targets:
+        deps = packages[component]
+        if not python(component, state=state).exists():
+            runner(uv, "venv", "--python", "3.12", state / component)
+        runner(uv, "pip", "install", "--python", python(component, state=state), *deps)
+
+
+def cluster(
+    bindir,
+    env,
+    databases: Optional[Sequence[str]] = None,
+    *,
+    state: Path = STATE,
+    runner: Callable = run,
+    status_runner: Callable = subprocess.run,
+):
+    pg = state / PG.name
+    socket = state / SOCKET.name
+    socket.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not (pg / "PG_VERSION").exists():
+        runner(bindir / "initdb", "-D", pg, "-A", "trust", "--encoding=UTF8", "--locale=C")
+        with (pg / "postgresql.conf").open("a") as conf:
+            socket_dir = str(socket).replace("'", "''")
             conf.write("\nlisten_addresses = ''\nunix_socket_directories = '" + socket_dir + "'\nport = 5432\n")
-    if subprocess.run([bindir / "pg_ctl", "-D", PG, "status"], stdout=subprocess.DEVNULL).returncode:
-        run(bindir / "pg_ctl", "-D", PG, "-l", STATE / "postgres.log", "-w", "start", env=env)
-    for db in ("atma", "omni"):
-        exists = run(bindir / "psql", "-XAt", "-d", "postgres", "-c",
-                     "select 1 from pg_database where datname='" + db + "'", env=env, capture_output=True)
+    if status_runner([bindir / "pg_ctl", "-D", pg, "status"], stdout=subprocess.DEVNULL).returncode:
+        runner(bindir / "pg_ctl", "-D", pg, "-l", state / "postgres.log", "-w", "start", env=env)
+    targets = profile_databases(DEFAULT_PROFILE) if databases is None else tuple(databases)
+    for db in targets:
+        exists = runner(
+            bindir / "psql", "-XAt", "-d", "postgres", "-c",
+            "select 1 from pg_database where datname='" + db + "'",
+            env=env, capture_output=True,
+        )
         if not exists.stdout.strip():
-            run(bindir / "createdb", db, env=env)
+            runner(bindir / "createdb", db, env=env)
 
 
 def owner_id(env=None) -> int:
@@ -101,7 +172,7 @@ def runtime_env(state=None):
     """The environment for this install's processes. `state` points it at another .omni-local."""
     socket = SOCKET if state is None else state / SOCKET.name
     state = STATE if state is None else state
-    env = {k:v for k,v in os.environ.items() if not k.startswith(("PG","ATMA_","PYTHON"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "ATMA_", "PYTHON"))}
     env.update(
         LC_ALL="C",
         PGHOST=str(socket),
@@ -119,58 +190,325 @@ def runtime_env(state=None):
     return env
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    actions = ["install","check","test","build","uninstall"]
-    if len(sys.argv) > 1 and sys.argv[1] in ("build","uninstall"):
+def soul_tree_sync_cmd(*, state: Path = STATE) -> list[str]:
+    return [str(python("api", state=state)), "-P", "-m", "atma.cli", "tree", "sync"]
+
+
+def soul_tree_sync_env(env: dict[str, str], *, root: Path = ROOT) -> dict[str, str]:
+    py_path = os.pathsep.join([str(root), str(root / "atma/api"), str(root / "lib/src")])
+    return {**env, "PYTHONPATH": py_path}
+
+
+def install_apps_for_profile(
+    root: Path,
+    state: Path,
+    apps: Sequence[str],
+    *,
+    home: Optional[Path] = None,
+    runner: Callable = run,
+):
+    """Build and install only the macOS .app bundles required for the given profile/action."""
+    if set(apps) == {"Atma.app", "Omni.app"} and home is None and runner is run:
+        from bundles import install_apps
+        install_apps(root, state)
+        return
+
+    apps_dir = (home or Path.home()) / "Applications"
+    binary = state / "OmniDesktop"
+    runner(
+        "xcrun", "swiftc", "-parse-as-library", "-target",
+        _platform.machine() + "-apple-macos13.0",
+        root / "mac/Desktop.swift", "-o", binary,
+    )
+    for app_name in apps:
+        name, identifier = _APP_BUNDLES[app_name]
+        bundle = apps_dir / f"{name}.app"
+        info = bundle / "Contents/Info.plist"
+        if bundle.exists() and (not info.is_file() or plistlib.loads(info.read_bytes()).get("CFBundleIdentifier") != identifier):
+            raise RuntimeError(f"Another application already exists at {bundle}")
+        executable = bundle / "Contents/MacOS" / name
+        executable.parent.mkdir(parents=True, exist_ok=True)
+        replacement = executable.with_suffix(".new")
+        shutil.copy2(binary, replacement)
+        replacement.replace(executable)
+        info.write_bytes(plistlib.dumps(dict(
+            CFBundleName=name,
+            CFBundleIdentifier=identifier,
+            CFBundlePackageType="APPL",
+            CFBundleExecutable=name,
+            CFBundleVersion="1",
+            CFBundleShortVersionString="0.1",
+            LSMinimumSystemVersion="13.0",
+            OmniCheckout=str(root),
+        )))
+        runner("codesign", "--force", "--sign", "-", bundle)
+        print(f"Installed {bundle}")
+
+
+def _configure_classifier(static_only: bool) -> None:
+    from classifier import config, configure, install_schedule
+    if static_only:
+        configure(dict(config(), mode="static"))
+    install_schedule()
+
+
+def plan_install(
+    profile: str = DEFAULT_PROFILE,
+    *,
+    root: Path = ROOT,
+    state: Path = STATE,
+    uv: str,
+    bindir: Path,
+    env: dict[str, str],
+    static_only: bool = False,
+    platform_name: str = sys.platform,
+    runner: Callable = run,
+    status_runner: Callable = subprocess.run,
+    apps_installer: Optional[Callable[[Path, Path, Sequence[str]], None]] = None,
+    schedule_installer: Optional[Callable[[bool], None]] = None,
+    owner_uid: Optional[int] = None,
+) -> list[InstallStep]:
+    """Build the ordered step plan for installing the given profile ('atma' or 'omni')."""
+    profile = validate_profile(profile)
+    dbs = profile_databases(profile)
+    venvs = profile_venvs(profile)
+    apps = profile_apps(profile)
+    install_apps_fn = apps_installer or (lambda r, s, a: install_apps_for_profile(r, s, a, runner=runner))
+    schedule_fn = schedule_installer or _configure_classifier
+
+    steps: list[InstallStep] = [
+        InstallStep(
+            name="dependencies",
+            description=f"Install virtualenvs: {', '.join(venvs)}",
+            do=lambda: dependencies(uv, venvs, root=root, state=state, runner=runner),
+        ),
+        InstallStep(
+            name="cluster",
+            description=f"Initialize PostgreSQL cluster and databases: {', '.join(dbs)}",
+            do=lambda: cluster(bindir, env, dbs, state=state, runner=runner, status_runner=status_runner),
+        ),
+        InstallStep(
+            name="atma_migrate",
+            description="Run Atma database migrations",
+            do=lambda: runner(python("api", state=state), root / "atma/api/scripts/migrate.py", env=env),
+        ),
+        InstallStep(
+            name="seed_owner",
+            description="Ensure Atma owner row exists",
+            do=lambda: runner(
+                bindir / "psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", "atma", "-c",
+                seed_owner_sql(owner_id() if owner_uid is None else owner_uid), env=env,
+            ),
+        ),
+        InstallStep(
+            name="soul_tree_sync",
+            description="Sync Soul Tree nodes into public.tags",
+            do=lambda: runner(*soul_tree_sync_cmd(state=state), env=soul_tree_sync_env(env, root=root)),
+        ),
+    ]
+
+    if profile == "omni":
+        steps.append(
+            InstallStep(
+                name="omni_migrate",
+                description="Run Omni OS database migrations",
+                do=lambda: runner(state / "base/bin/omni", "migrate", env=env),
+            )
+        )
+
+    if platform_name == "darwin":
+        steps.append(
+            InstallStep(
+                name="install_apps",
+                description=f"Build macOS apps: {', '.join(apps)}",
+                do=lambda: install_apps_fn(root, state, apps),
+            )
+        )
+
+    steps.append(
+        InstallStep(
+            name="classifier_schedule",
+            description="Configure and install classifier schedule",
+            do=lambda: schedule_fn(static_only),
+        )
+    )
+
+    def _record_state() -> None:
+        existing = None
+        try:
+            existing = read_install_state(root, state=state)
+        except ValueError:
+            existing = None
+        installed_at = existing.installed_at if existing is not None else utc_now()
+        upgraded_at = existing.upgraded_at if existing is not None else None
+        write_install_state(
+            root,
+            InstallState.for_profile(profile, installed_at=installed_at, upgraded_at=upgraded_at),
+            state=state,
+        )
+
+    steps.append(
+        InstallStep(
+            name="write_install_state",
+            description=f"Record profile '{profile}' in .omni-local/install.json",
+            do=_record_state,
+        )
+    )
+    return steps
+
+
+def plan_upgrade(
+    *,
+    root: Path = ROOT,
+    state: Path = STATE,
+    uv: str,
+    bindir: Path,
+    env: dict[str, str],
+    platform_name: str = sys.platform,
+    runner: Callable = run,
+    status_runner: Callable = subprocess.run,
+    apps_installer: Optional[Callable[[Path, Path, Sequence[str]], None]] = None,
+) -> list[InstallStep]:
+    """Build the ordered step plan for upgrading an installation in-place to full Omni OS.
+
+    Never touches the `atma` database or active Atma connections.
+    """
+    marker_exists = install_state_path(root, state=state).is_file()
+    cluster_exists = (state / PG.name / "PG_VERSION").is_file()
+    if not marker_exists and not cluster_exists:
+        raise SystemExit("No existing installation found in .omni-local. Run ./install.sh first.")
+
+    existing = None
+    try:
+        existing = read_install_state(root, state=state)
+    except ValueError:
+        existing = None
+    current_profile = existing.profile if existing is not None else detect_install_profile(root, state=state)
+    install_apps_fn = apps_installer or (lambda r, s, a: install_apps_for_profile(r, s, a, runner=runner))
+
+    steps: list[InstallStep] = [
+        InstallStep(
+            name="dependencies",
+            description="Install/update Omni OS base virtualenv",
+            do=lambda: dependencies(uv, ("base",), root=root, state=state, runner=runner),
+        ),
+        InstallStep(
+            name="cluster",
+            description="Ensure PostgreSQL cluster is running and omni database exists",
+            do=lambda: cluster(bindir, env, ("omni",), state=state, runner=runner, status_runner=status_runner),
+        ),
+        InstallStep(
+            name="omni_migrate",
+            description="Run Omni OS database migrations",
+            do=lambda: runner(state / "base/bin/omni", "migrate", env=env),
+        ),
+    ]
+
+    if platform_name == "darwin":
+        steps.append(
+            InstallStep(
+                name="install_apps",
+                description="Build macOS app: Omni.app",
+                do=lambda: install_apps_fn(root, state, ("Omni.app",)),
+            )
+        )
+
+    if current_profile == "atma":
+        steps.append(
+            InstallStep(
+                name="migrate_plugins",
+                description="Migrate standalone Atma plugins into Omni OS (no-op if none configured)",
+                do=lambda: runner(state / "base/bin/omni", "plugin", "migrate-from-atma", env=env),
+            )
+        )
+
+    def _record_upgrade() -> None:
+        installed_at = existing.installed_at if existing is not None else utc_now()
+        upgraded_at = utc_now() if current_profile == "atma" else (existing.upgraded_at if existing is not None else None)
+        write_install_state(
+            root,
+            InstallState.for_profile("omni", installed_at=installed_at, upgraded_at=upgraded_at),
+            state=state,
+        )
+
+    steps.append(
+        InstallStep(
+            name="write_install_state",
+            description="Update .omni-local/install.json to profile 'omni'",
+            do=_record_upgrade,
+        )
+    )
+    return steps
+
+
+def execute_steps(steps: Sequence[InstallStep]) -> None:
+    for step in steps:
+        step.do()
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ("build", "uninstall"):
         # Neither needs uv or a running PostgreSQL: build packages the commit, uninstall must work
         # on a half-broken install.
-        module = __import__({"build":"release","uninstall":"uninstall"}[sys.argv[1]])
-        return module.main(sys.argv[2:])
-    parser.add_argument("action", choices=actions, default="install", nargs="?",
-                        help="build: a release bundle (see build --help); uninstall: see uninstall --help")
+        module = __import__({"build": "release", "uninstall": "uninstall"}[argv[0]])
+        return module.main(argv[1:])
+
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    actions = ["install", "upgrade", "check", "test", "build", "uninstall"]
+    parser.add_argument(
+        "action",
+        choices=actions,
+        default="install",
+        nargs="?",
+        help="install (default), upgrade (atma -> omni), check, test, build, or uninstall",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=PROFILES,
+        default=DEFAULT_PROFILE,
+        help=f"install profile: 'atma' (standalone Atma) or 'omni' (full Omni OS, default: {DEFAULT_PROFILE})",
+    )
     parser.add_argument("--static-only", action="store_true", help="Skip the local NLP models")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     uv, bindir = preflight()
     if args.action == "check":
-        run(uv,"python","find","3.12")
-        run("xcrun","--find","swiftc")
+        run(uv, "python", "find", "3.12")
+        if sys.platform == "darwin":
+            run("xcrun", "--find", "swiftc")
         return
     os.umask(0o077)
     STATE.mkdir(exist_ok=True)
     env = runtime_env()
-    if not args.static_only:
+    if not args.static_only and args.action != "upgrade":
         from nlp_assets import install as install_models
-        install_models(STATE/"nlp")
-        env["ATMA_TEST_NLP_DIR"] = str(STATE/"nlp")
+        install_models(STATE / "nlp")
+        env["ATMA_TEST_NLP_DIR"] = str(STATE / "nlp")
     if args.action == "test":
         cluster(bindir, env)
         env["ATMA_TEST_SERVER_URL"] = "dbname=postgres"
         # Keep baseline unit tests deterministic; ONNX tests opt in via ATMA_TEST_NLP_DIR.
         env["ATMA_CLASSIFIER_NLP_DIR"] = ""
         # Test fixtures inherit this install's private socket and create disposable databases.
-        for component, directory in (("api","atma/api"),):
+        for component, directory in (("api", "atma/api"),):
             cwd = ROOT / directory
-            run(uv,"pip","install","--python",python(component),"-r","requirements-dev.txt",cwd=cwd)
-            run(python(component),"-m","pytest","-q","tests",cwd=cwd,env=env)
-        run(uv,"pip","install","--python",python("base"),"pytest","-e",ROOT/"lib")
-        run(python("base"),"-m","pytest","-q","core/tests","classify/tests","lib/tests","tests",cwd=ROOT,env=env)
-        for suite in ("test_omni_branch.sh","test_omni_merge_lane.sh"):
-            run("bash",ROOT/"omni-sdlc/tests"/suite,cwd=ROOT,
-                env={**env,"OMNI_PYTHON":str(python("base"))})
+            run(uv, "pip", "install", "--python", python(component), "-r", "requirements-dev.txt", cwd=cwd)
+            run(python(component), "-m", "pytest", "-q", "tests", cwd=cwd, env=env)
+        run(uv, "pip", "install", "--python", python("base"), "pytest", "-e", ROOT / "lib")
+        run(python("base"), "-m", "pytest", "-q", "core/tests", "classify/tests", "lib/tests", "tests", cwd=ROOT, env=env)
+        for suite in ("test_omni_branch.sh", "test_omni_merge_lane.sh"):
+            run("bash", ROOT / "omni-sdlc/tests" / suite, cwd=ROOT,
+                env={**env, "OMNI_PYTHON": str(python("base"))})
         return
-    dependencies(uv)
-    cluster(bindir, env)
-    run(python("api"), ROOT/"atma/api/scripts/migrate.py", env=env)
-    run(bindir/"psql","-X","-v","ON_ERROR_STOP=1","-d","atma","-c",
-        seed_owner_sql(owner_id()),env=env)
-    run(STATE/"base/bin/omni","migrate",env=env)
-    from bundles import install_apps
-    install_apps(ROOT, STATE)
-    from classifier import config, configure, install_schedule
-    if args.static_only:
-        configure(dict(config(), mode="static"))
-    install_schedule()
+    if args.action == "upgrade":
+        steps = plan_upgrade(uv=uv, bindir=bindir, env=env)
+        execute_steps(steps)
+        return
+    steps = plan_install(args.profile, uv=uv, bindir=bindir, env=env, static_only=args.static_only)
+    execute_steps(steps)
 
 
 if __name__ == "__main__":
