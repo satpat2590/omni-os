@@ -28,6 +28,8 @@ def test_google_drive_manifest_and_atma_compat():
         "OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_ID",
         "OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_SECRET",
         "OMNI_PLUGIN_GOOGLE_DRIVE_API_BASE",
+        "OMNI_PLUGIN_GOOGLE_DRIVE_TOKEN_URL",
+        "OMNI_PLUGIN_GOOGLE_DRIVE_TOKEN_FILE",
     }
     assert m.stream_names() == ("files", "changes")
     assert {s.name: s.record_type for s in m.streams} == {
