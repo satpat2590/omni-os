@@ -1145,6 +1145,93 @@ def _cmd_task_feedback(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# External-action log subcommands (`atma external-actions ...`)
+# ---------------------------------------------------------------------------
+
+_EXTERNAL_ACTION_STATUSES = ("open", "reviewed", "planned", "embedded", "dismissed")
+_EXTERNAL_ACTION_REVIEW_TARGETS = ("reviewed", "planned", "embedded", "dismissed")
+
+
+def _cmd_external_actions_list(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import external_actions
+
+    rows = external_actions.list_external_actions(
+        owner_id=_owner_id(),
+        service=args.service,
+        review_status=args.status,
+        gap_category=args.gap_category,
+        since=args.since,
+        limit=args.limit,
+    )
+    if args.json:
+        _emit_json(rows)
+    elif not rows:
+        print("No external actions found.")
+    else:
+        for row in rows:
+            gap = f"  [gap:{row['gap_category']}]" if row.get("gap_category") else ""
+            print(
+                f"#{row['id']:<4} [{row['review_status']:<9}] "
+                f"{row['service']}/{row['action']} ({row['connection_name']}) "
+                f"{row['occurred_at']}  {row['summary']}{gap}"
+            )
+    return 0
+
+
+def _cmd_external_actions_summary(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import external_actions
+
+    summary = external_actions.summarize_external_actions(
+        owner_id=_owner_id(),
+        review_status=args.status,
+        since=args.since,
+    )
+    if args.json:
+        _emit_json(summary)
+    elif summary["total"] == 0:
+        print("No external actions found.")
+    else:
+        print(f"External actions: {summary['total']}")
+        for heading, key in (
+            ("By service", "by_service"),
+            ("By action", "by_action"),
+            ("By gap category", "by_gap_category"),
+            ("By review status", "by_review_status"),
+        ):
+            counts = summary[key]
+            if counts:
+                print(f"{heading}:")
+                for label, count in counts.items():
+                    print(f"  {label}: {count}")
+    return 0
+
+
+def _cmd_external_actions_review(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import external_actions
+    from utils.db import db
+
+    row = external_actions.review_external_action(
+        db,
+        _owner_id(),
+        args.id,
+        args.status,
+        note=args.note,
+    )
+    if args.json:
+        _emit_json(row)
+    else:
+        suffix = f" ({row['review_note']})" if row.get("review_note") else ""
+        print(f"Updated external action #{row['id']}: {row['review_status']}{suffix}")
+    return 0
+
+
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
@@ -1482,6 +1569,40 @@ def build_parser() -> argparse.ArgumentParser:
     fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
     fb.add_argument("--json", action="store_true", help="Emit JSON output.")
     fb.set_defaults(func=_cmd_task_feedback)
+
+    # --- external-actions ---
+    ext_p = sub.add_parser(
+        "external-actions",
+        help="Inspect, summarize, and review off-Atma actions logged by external agents.",
+    )
+    ext_sub = ext_p.add_subparsers(dest="external_actions_cmd", required=True)
+
+    ext_list = ext_sub.add_parser("list", help="List logged external actions, newest first.")
+    ext_list.add_argument("--service", default=None, help="Filter by external service (e.g. calendar, email).")
+    ext_list.add_argument("--status", choices=_EXTERNAL_ACTION_STATUSES, default=None, help="Filter by review status.")
+    ext_list.add_argument("--gap-category", default=None, help="Filter by capability gap category.")
+    ext_list.add_argument("--since", default=None, help="Only include actions on or after this ISO-8601 timestamp.")
+    ext_list.add_argument("--limit", type=int, default=50, help="Maximum rows to return (1-500, default: 50).")
+    ext_list.add_argument("--json", action="store_true", help="Emit JSON output.")
+    ext_list.set_defaults(func=_cmd_external_actions_list)
+
+    ext_sum = ext_sub.add_parser("summary", help="Summarize logged external actions by service, action, gap, and status.")
+    ext_sum.add_argument("--status", choices=_EXTERNAL_ACTION_STATUSES, default=None, help="Filter by review status.")
+    ext_sum.add_argument("--since", default=None, help="Only include actions on or after this ISO-8601 timestamp.")
+    ext_sum.add_argument("--json", action="store_true", help="Emit JSON output.")
+    ext_sum.set_defaults(func=_cmd_external_actions_summary)
+
+    ext_rev = ext_sub.add_parser("review", help="Update the review status and optional note of a logged external action.")
+    ext_rev.add_argument("id", type=int, help="External action ID.")
+    ext_rev.add_argument(
+        "--status",
+        required=True,
+        choices=_EXTERNAL_ACTION_REVIEW_TARGETS,
+        help="Review decision (reviewed, planned, embedded, or dismissed).",
+    )
+    ext_rev.add_argument("--note", default=None, help="Optional review note.")
+    ext_rev.add_argument("--json", action="store_true", help="Emit JSON output.")
+    ext_rev.set_defaults(func=_cmd_external_actions_review)
 
     return parser
 
