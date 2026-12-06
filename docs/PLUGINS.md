@@ -1,8 +1,8 @@
 # Omni OS & Atma Plugin System
 
-Omni OS plugins pull structured telemetry and personal data from external providers (such as WHOOP
-and Apple Health) into a single canonical record format shared between **Omni OS Core** and
-**standalone Atma**.
+Omni OS plugins pull structured telemetry and personal data from external providers (such as WHOOP,
+Apple Health, Google Drive, and Spotify) into a single canonical record format shared between
+**Omni OS Core** and **standalone Atma**.
 
 ## Architecture
 
@@ -13,7 +13,9 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
 ├── storage.py                      RecordSink, JsonlDumpSink, PostgresSink, CompositeSink
 └── providers/
     ├── whoop.py                    WHOOP Developer API v1 (workouts, cycles -> daily_hr, recovery)
-    └── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
+    ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
+    ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
+    └── spotify.py                  Spotify Web API v1 (recently_played -> listening_event, saved_episodes -> podcast_episode)
 
 core/                               Omni OS full-suite plugin runtime
 ├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
@@ -67,6 +69,22 @@ OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=...
 
 # Apple Health local export (export.xml or export.json)
 OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH=~/exports/apple-health/export.xml
+
+# Google Drive API v3
+OMNI_PLUGIN_GOOGLE_DRIVE_ACCESS_TOKEN=...
+# Optional Google Drive settings:
+# OMNI_PLUGIN_GOOGLE_DRIVE_REFRESH_TOKEN=...
+# OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_ID=...
+# OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_SECRET=...
+# OMNI_PLUGIN_GOOGLE_DRIVE_API_BASE=https://www.googleapis.com/drive/v3
+
+# Spotify Web API v1
+OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN=...
+# Optional Spotify settings:
+# OMNI_PLUGIN_SPOTIFY_REFRESH_TOKEN=...
+# OMNI_PLUGIN_SPOTIFY_CLIENT_ID=...
+# OMNI_PLUGIN_SPOTIFY_CLIENT_SECRET=...
+# OMNI_PLUGIN_SPOTIFY_API_BASE=https://api.spotify.com/v1
 ```
 
 Never place tokens, passwords, or credential-bearing DSNs in `core/registry.yaml`, plugin
@@ -104,6 +122,42 @@ loaded by `omni-svc`.
 - **Atma / Dokim compatibility**: `dokim_sources=["apple_health"]`,
   `signal_types=["workout", "daily_hr"]`,
   `suggested_subtrees=["physical", "physical/movement", "physical/sleep-and-recovery"]`
+
+### Google Drive (`google_drive`)
+- **Auth**: `oauth2` (`OMNI_PLUGIN_GOOGLE_DRIVE_ACCESS_TOKEN`, optional
+  `OMNI_PLUGIN_GOOGLE_DRIVE_REFRESH_TOKEN`, `OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_ID`,
+  `OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_SECRET`, `OMNI_PLUGIN_GOOGLE_DRIVE_API_BASE`)
+- **Health check**: `GET {api_base}/about?fields=user(permissionId),storageQuota(usage,limit)`
+  (classifies `ok`, `auth_missing`, `auth_expired`, `rate_limited`, `unreachable`, `error`;
+  exposes only opaque `permissionId` in `account_hint`, never email or display name)
+- **Non-secret options**: `folder_id`, `mime_types`, `lookback_days`, `page_size`,
+  `include_trashed` / `exclude_trashed`, `include_shared_drives`, `changes_start_page_token`
+- **Streams & canonical `record_type`s**:
+  - `files` -> `document_activity`: `name`, `mime_type`, `modified_time`, `created_time`,
+    `size_bytes`, `parents`, `trashed`, `web_view_link` (paginated via `nextPageToken`)
+  - `changes` -> `file_change`: `file_id`, `change_type`, `removed`, `time`, `name`,
+    `mime_type`, `modified_time`, `size_bytes`, `parents`, `trashed`, `web_view_link`
+    (paginated via Drive `startPageToken` / `nextPageToken` / `newStartPageToken`)
+- **Atma / Dokim compatibility**: `dokim_sources=["google_drive"]`,
+  `signal_types=["document_activity"]`,
+  `suggested_subtrees=["mental/reading-and-research", "mental/writing-and-communication"]`
+
+### Spotify (`spotify`)
+- **Auth**: `oauth2` (`OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN`, optional
+  `OMNI_PLUGIN_SPOTIFY_REFRESH_TOKEN`, `OMNI_PLUGIN_SPOTIFY_CLIENT_ID`,
+  `OMNI_PLUGIN_SPOTIFY_CLIENT_SECRET`, `OMNI_PLUGIN_SPOTIFY_API_BASE`)
+- **Health check**: `GET {api_base}/me` (classifies `ok`, `auth_missing`, `auth_expired`,
+  `rate_limited`, `unreachable`, `error`; exposes only opaque `id` / `product` in `account_hint`,
+  never email or display name)
+- **Non-secret options**: `lookback_days`, `page_limit`, `market`
+- **Streams & canonical `record_type`s**:
+  - `recently_played` -> `listening_event`: `track_id`, `track_name`, `artists`, `album`,
+    `duration_ms`, `context_type`, `played_at` (incremental via `after` epoch ms cursor)
+  - `saved_episodes` -> `podcast_episode`: `episode_id`, `name`, `show_name`, `duration_ms`,
+    `fully_played`, `resume_position_ms`, `added_at` (paginated via `next` / `offset`)
+- **Atma / Dokim compatibility**: `dokim_sources=["spotify"]`,
+  `signal_types=["listening_event", "podcast_episode"]`,
+  `suggested_subtrees=["mental/reading-and-research", "mental/mindfulness-and-focus"]`
 
 ---
 

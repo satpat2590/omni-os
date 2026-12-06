@@ -164,8 +164,12 @@ def test_builtin_registry_and_custom_registration():
     ids = [m.id for m in list_manifests()]
     assert "whoop" in ids
     assert "apple_health" in ids
+    assert "google_drive" in ids
+    assert "spotify" in ids
     assert isinstance(get_plugin("whoop"), Plugin)
     assert isinstance(get_plugin("apple_health"), Plugin)
+    assert isinstance(get_plugin("google_drive"), Plugin)
+    assert isinstance(get_plugin("spotify"), Plugin)
     assert all(p.manifest().atma_compat.compatible for p in list_plugins(atma_compatible_only=True))
 
     class _DummyPlugin:
