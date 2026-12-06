@@ -98,6 +98,29 @@ def test_reconnect_preserves_unrelated_spotify_settings(tmp_path):
 
 def test_scope_presets_and_redirects():
     assert "user-modify-playback-state" in resolve_scopes("all")
+
+
+def test_spotify_auth_interoperates_with_oauth2_iso_expiry_and_token_file(tmp_path):
+    """Credentials persisted by omnikit.plugins.oauth2 (ISO EXPIRES_AT + TOKEN_FILE) work seamlessly."""
+    from omnikit.plugins.oauth2 import OAUTH2_PROVIDERS, persist_env_tokens
+    from omnikit.plugins.providers.spotify_auth import credential_path
+
+    env_file = tmp_path / "spotify.env"
+    persist_env_tokens(
+        env_file,
+        {
+            PREFIX + "ACCESS_TOKEN": "oauth2-access",
+            PREFIX + "REFRESH_TOKEN": "oauth2-refresh",
+            PREFIX + "CLIENT_ID": "client-123",
+            PREFIX + "EXPIRES_AT": "2099-01-01T00:00:00Z",
+        },
+    )
+    env = {PREFIX + "TOKEN_FILE": str(env_file)}
+    assert credential_path(env) == env_file
+
+    creds = SpotifyAuth(clock=lambda: 1000).credentials(env)
+    assert creds[PREFIX + "ACCESS_TOKEN"] == "oauth2-access"
+    assert creds[PREFIX + "REFRESH_TOKEN"] == "oauth2-refresh"
     assert "playlist-modify-private" not in resolve_scopes("read")
     assert resolve_scopes("history") == ("user-read-recently-played",)
     assert resolve_scopes(scopes="user-library-read,user-top-read") == ("user-library-read", "user-top-read")
