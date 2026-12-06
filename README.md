@@ -13,6 +13,12 @@ Today Omni OS installs on a Mac. A fresh installation has one domain, Atma, and 
 
 Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` for prerequisites and `./install.sh` to install. The installer builds two native applications in your user Applications folder and provisions a private PostgreSQL cluster inside the checkout's ignored `.omni-local` directory. The apps use that installation's code and data. After moving a checkout, rerun the installer from its new location.
 
+### Build a release, or uninstall
+
+`./install.sh build` packages the committed tree into `dist/omni-os-<version>.tar.gz` and `.zip`, with the Atma app in `web/` prebuilt (Node 22+ is needed for that step only; `--skip-web` leaves it out) and a `SHA256SUMS` file beside them. Each bundle lists every file's checksum in its `MANIFEST.json`, and two builds of one commit are identical. Unpack a bundle where it will stay and run `./install.sh` inside it.
+
+`./install.sh uninstall` removes what this checkout installed: the daily schedule, the apps built from it, the `atma` command when it points here, and the runtimes and models in `.omni-local`. It stops the database but keeps it and your settings, so installing again picks them up. `--purge` also deletes them, after backing up each database (`pg_dump`) and the settings to a new folder in your home folder (`--backup-dir` to choose). `--dry-run` lists the steps without doing them. The checkout itself is never deleted.
+
 Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **Soul Tree** shows the current tag hierarchy.
 
 Open **Omni** to start or stop the platform, choose whether opening Atma starts it, and configure domains and automations. An automation runs an executable you choose under your own account. Use **Run** to start it on demand. Its status comes from the Omni run ledger. Closing a window leaves the platform available. **Stop Omni** shuts down this installation's database.
