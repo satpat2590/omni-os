@@ -244,3 +244,28 @@ The FastAPI backend (`atma/api/main.py`) additionally exposes `/api/dokim/rules`
 - **Omni OS Full Suite:** `omni plugin sync` projects records via `atma plugin ingest` and invokes
   `atma dokim run --provider <id>`. A commented `dokim-sweep` example job is provided in
   `core/registry.example.yaml` for periodic queue sweeps in `core/registry.yaml`.
+
+### Provider Health Propagation, Degradation Flagging & Fallback (OMNI-147)
+
+When Omni Core runs `omni plugin health` / `omni plugin health --all` or encounters a pull failure
+during `omni plugin sync`, `core/omni_core/plugins.py` propagates the health status to Atma via
+`atma plugin health-report` (persisting `last_health_status`, `last_health_detail`, and
+`last_health_at` in `public.plugin_configs`).
+
+`dokim_signals.classify_health_state()` maps provider health into:
+
+- `healthy`: `ok` / `healthy` / `None`
+- `non_functional`: `auth_missing`, `auth_expired`, `config_error`, `non_functional`
+- `degraded`: `rate_limited`, `unreachable`, or other transient failures
+
+During `dokim_runner.run_dokim_checks()`:
+
+1. If a rule's primary provider is `degraded` or `non_functional` and fails to match, Dokim
+   explicitly flags the check (`health_state`, `degraded_providers`, and a `missing source data`
+   reason in `last_error`) instead of silently expiring with a generic miss.
+2. If a backup is configured—via `fallback` / `fallback_provider` on the rule or via
+   `public.dokim_provider_precedence` in `fallback` mode—Dokim automatically evaluates the healthy
+   fallback provider/rule and records `used_fallback=True` in `rule_snapshot` and
+   `dokim_assessments.inputs`.
+3. `atma dokim providers` and `atma dokim checks` expose `health_state`, `degraded_providers`, and
+   `used_fallback` in both JSON and text output.

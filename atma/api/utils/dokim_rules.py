@@ -43,6 +43,9 @@ ALLOWED_TASK_VERIFICATION_KEYS = frozenset({
     "description",
     "provider_precedence",
     "precedence",
+    "fallback",
+    "fallback_rule",
+    "fallback_provider",
 })
 
 DEFAULT_WINDOW_HOURS = 24
@@ -333,7 +336,37 @@ def validate_verification_rule(rule: Any) -> Dict[str, Any]:
     }
     if rule.get("description") is not None:
         out["description"] = str(rule["description"])
+    if rule.get("fallback_provider") is not None:
+        fp = rule["fallback_provider"]
+        if isinstance(fp, str) and fp.strip():
+            out["fallback_provider"] = fp.strip()
+        elif isinstance(fp, list) and fp and all(isinstance(p, str) and p.strip() for p in fp):
+            out["fallback_provider"] = [p.strip() for p in fp]
+        else:
+            raise ValueError("rule.fallback_provider must be a non-empty string or list of strings")
+    fb_raw = rule.get("fallback") or rule.get("fallback_rule")
+    if fb_raw is not None:
+        out["fallback"] = validate_verification_rule(fb_raw)
     return out
+
+
+def rule_with_fallback_providers(
+    rule: Mapping[str, Any],
+    fallback_providers: Sequence[str],
+) -> Dict[str, Any]:
+    """Return a copy of ``rule`` whose clauses target ``fallback_providers``."""
+    clean = [p.strip() for p in fallback_providers if p and p.strip()]
+    if not clean:
+        raise ValueError("fallback_providers must be non-empty")
+    prov_spec: Any = clean[0] if len(clean) == 1 else clean
+    cloned = dict(rule)
+    cloned.pop("fallback", None)
+    cloned.pop("fallback_rule", None)
+    cloned["clauses"] = [
+        {**dict(c), "provider": prov_spec}
+        for c in (rule.get("clauses") or [])
+    ]
+    return cloned
 
 
 def validate_task_verification(spec: Any) -> Optional[Dict[str, Any]]:
@@ -750,6 +783,10 @@ class EvaluationResult:
     evidence: Optional[Dict[str, Any]] = None
     matched_clauses: List[int] = field(default_factory=list)
     provider_id: Optional[str] = None
+    health_state: str = "healthy"
+    degraded_providers: List[Dict[str, Any]] = field(default_factory=list)
+    used_fallback: bool = False
+    fallback_provider: Optional[str] = None
 
 
 def evaluate_rule(

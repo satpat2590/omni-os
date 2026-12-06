@@ -486,7 +486,8 @@ def list_dokim_providers(
     """
     rows = _query_rows(
         "SELECT plugin_id, enabled, managed_by, dokim_registered, atma_compat, streams, "
-        "poll_schedule, last_health_status, last_sync_status, last_sync_at "
+        "poll_schedule, last_health_status, last_health_detail, last_health_at, "
+        "last_sync_status, last_sync_at "
         "FROM public.plugin_configs "
         "WHERE owner_id = %s AND enabled = TRUE AND dokim_registered = TRUE "
         "ORDER BY plugin_id",
@@ -507,6 +508,8 @@ def list_dokim_providers(
     for row in rows:
         compat = dict(row.get("atma_compat") or {})
         pid = row["plugin_id"]
+        h_status = row.get("last_health_status")
+        h_state = classify_health_state(h_status)
         providers.append({
             "provider_id": pid,
             "kind": "plugin",
@@ -518,7 +521,11 @@ def list_dokim_providers(
             "signal_types": list(compat.get("signal_types") or []),
             "dokim_sources": list(compat.get("dokim_sources") or [pid]),
             "suggested_subtrees": list(compat.get("suggested_subtrees") or []),
-            "last_health_status": row.get("last_health_status"),
+            "last_health_status": h_status,
+            "last_health_detail": row.get("last_health_detail"),
+            "last_health_at": row.get("last_health_at"),
+            "health_state": h_state,
+            "healthy": h_state == "healthy",
             "last_sync_status": row.get("last_sync_status"),
             "last_sync_at": row.get("last_sync_at"),
             "precedence": precedence_summary.get(pid, {"best_rank": None, "rules": []}),
@@ -541,12 +548,82 @@ def list_dokim_providers(
                 "dokim_sources": [name],
                 "suggested_subtrees": list(meta["suggested_subtrees"]),
                 "last_health_status": "ok",
+                "last_health_detail": None,
+                "last_health_at": None,
+                "health_state": "healthy",
+                "healthy": True,
                 "last_sync_status": None,
                 "last_sync_at": None,
                 "precedence": precedence_summary.get(name, {"best_rank": None, "rules": []}),
             })
 
     return providers
+
+
+# ---------------------------------------------------------------------------
+# Provider health classification & lookup (OMNI-147)
+# ---------------------------------------------------------------------------
+
+NON_FUNCTIONAL_HEALTH_STATUSES = frozenset({
+    "auth_missing",
+    "auth_expired",
+    "config_error",
+    "non_functional",
+})
+HEALTHY_STATUSES = frozenset({"ok", "healthy"})
+
+
+def classify_health_state(status: Optional[str]) -> str:
+    """Classify a raw plugin health status into ``'healthy'``, ``'degraded'``, or ``'non_functional'``."""
+    if status is None:
+        return "healthy"
+    clean = str(status).strip().lower()
+    if not clean or clean in HEALTHY_STATUSES:
+        return "healthy"
+    if clean in NON_FUNCTIONAL_HEALTH_STATUSES:
+        return "non_functional"
+    return "degraded"
+
+
+def fetch_provider_health(
+    owner_id: int = 1,
+    *,
+    provider_ids: Optional[Sequence[str]] = None,
+    database: Optional[Database] = None,
+    cursor=None,
+) -> Dict[str, Dict[str, Any]]:
+    """Return health classification map keyed by ``provider_id`` from ``public.plugin_configs``."""
+    clauses = ["owner_id = %s", "enabled = TRUE"]
+    params: List[Any] = [int(owner_id)]
+    if provider_ids:
+        clean = [p.strip() for p in provider_ids if p and p.strip() and p.strip() != "*"]
+        if clean:
+            clauses.append("plugin_id = ANY(%s)")
+            params.append(clean)
+
+    rows = _query_rows(
+        "SELECT plugin_id, last_health_status, last_health_detail, last_health_at, last_sync_status "
+        "FROM public.plugin_configs "
+        f"WHERE {' AND '.join(clauses)}",
+        tuple(params),
+        database=database,
+        cursor=cursor,
+    )
+    out: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        pid = row["plugin_id"]
+        h_status = row.get("last_health_status")
+        h_state = classify_health_state(h_status)
+        out[pid] = {
+            "provider_id": pid,
+            "health_state": h_state,
+            "healthy": h_state == "healthy",
+            "last_health_status": h_status,
+            "last_health_detail": row.get("last_health_detail"),
+            "last_health_at": row.get("last_health_at"),
+            "last_sync_status": row.get("last_sync_status"),
+        }
+    return out
 
 
 # ---------------------------------------------------------------------------
