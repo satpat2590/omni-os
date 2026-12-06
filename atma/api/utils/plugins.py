@@ -503,6 +503,43 @@ def configure_plugin(
     )
 
 
+def auth_plugin(
+    plugin_id: str,
+    *,
+    client_id: Optional[str] = None,
+    client_secret: Optional[str] = None,
+    redirect_uri: Optional[str] = None,
+    scopes: Optional[Sequence[str]] = None,
+    token_file: Optional[str] = None,
+    no_browser: bool = False,
+    manual: bool = False,
+    timeout_s: int = 300,
+    env: Optional[Mapping[str, str]] = None,
+    browser_open=None,
+    input_fn=None,
+    transport=None,
+) -> Dict[str, Any]:
+    """Run interactive OAuth2 authorization for ``plugin_id`` and persist tokens atomically (0600)."""
+    from omnikit.plugins.oauth2 import run_interactive_oauth2_flow
+
+    kwargs: Dict[str, Any] = {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+        "scopes": scopes,
+        "token_file": token_file,
+        "no_browser": no_browser,
+        "manual": manual,
+        "timeout_s": timeout_s,
+        "transport": transport,
+    }
+    if browser_open is not None:
+        kwargs["browser_open"] = browser_open
+    if input_fn is not None:
+        kwargs["input_fn"] = input_fn
+    return run_interactive_oauth2_flow(plugin_id, _env_map(env), **kwargs)
+
+
 def check_plugin_health(
     plugin_id: str,
     owner_id: int = 1,

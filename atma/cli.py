@@ -1291,6 +1291,29 @@ def _parse_plugin_kv_options(pairs: Optional[Sequence[str]]) -> Optional[dict[st
     return out
 
 
+def _cmd_plugin_auth(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    scopes = [s for s in args.scopes.replace(",", " ").split() if s] if args.scopes else None
+    summary = plugins.auth_plugin(
+        args.plugin_id,
+        client_id=args.client_id,
+        client_secret=args.client_secret,
+        redirect_uri=args.redirect_uri,
+        scopes=scopes,
+        token_file=args.token_file,
+        no_browser=bool(args.no_browser),
+        manual=bool(args.manual),
+        timeout_s=int(args.timeout),
+    )
+    if args.json:
+        _emit_json(summary)
+    else:
+        print(f"{summary['plugin_id']}: authorized; tokens saved to {summary['token_file']} (mode 0600)")
+    return 0
+
+
 def _cmd_plugin_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     from utils import plugins
@@ -2044,6 +2067,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Manage standalone Atma plugins and Omni OS CLI handoff (list, enable, config, health, sync, ingest, export, handoff).",
     )
     plug_sub = plug_p.add_subparsers(dest="plugin_cmd", required=True)
+
+    pl_auth = plug_sub.add_parser("auth", help="Authorize an OAuth2 plugin (whoop, google_drive, spotify).")
+    pl_auth.add_argument("plugin_id", help="OAuth2 provider ID.")
+    pl_auth.add_argument("--client-id", default=None, help="OAuth2 client ID (else from env / plugins.env).")
+    pl_auth.add_argument("--client-secret", default=None, help="OAuth2 client secret (else from env / plugins.env).")
+    pl_auth.add_argument("--redirect-uri", default=None, help="Loopback redirect URI override.")
+    pl_auth.add_argument("--scopes", default=None, help="Space- or comma-separated scopes override.")
+    pl_auth.add_argument("--token-file", default=None, help="Private .env token file override.")
+    pl_auth.add_argument("--timeout", type=int, default=300, help="Callback wait timeout in seconds.")
+    pl_auth.add_argument("--no-browser", action="store_true", help="Print URL without opening browser.")
+    pl_auth.add_argument("--manual", action="store_true", help="Paste callback URL or authorization code manually.")
+    pl_auth.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_auth.set_defaults(func=_cmd_plugin_auth)
 
     pl_list = plug_sub.add_parser("list", help="List available plugins and their Atma status.")
     pl_list.add_argument("--atma-only", action="store_true", help="Only show Atma-compatible plugins.")

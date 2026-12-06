@@ -32,6 +32,14 @@ from ..contract import (
     ensure_utc,
     format_utc,
 )
+from ..oauth2 import (
+    OAUTH2_PROVIDERS,
+    OAuth2AuthError,
+    OAuth2ConfigError,
+    OAuth2NetworkError,
+    OAuth2RateLimitError,
+    refresh_oauth2_token,
+)
 
 DEFAULT_API_BASE = "https://www.googleapis.com/drive/v3"
 DEFAULT_TIMEOUT_S = 10.0
@@ -55,7 +63,7 @@ TransportResponse = Union[
     Tuple[int, Union[bytes, str, Dict[str, Any]]],
     Tuple[int, Mapping[str, str], Union[bytes, str, Dict[str, Any]]],
 ]
-HttpTransport = Callable[[str, str, Dict[str, str], float], TransportResponse]
+HttpTransport = Callable[..., TransportResponse]
 
 
 def _default_urllib_transport(
@@ -63,9 +71,10 @@ def _default_urllib_transport(
     url: str,
     headers: Dict[str, str],
     timeout: float,
+    body: Optional[bytes] = None,
 ) -> Tuple[int, Dict[str, str], bytes]:
     req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **headers}
-    req = urllib.request.Request(url, headers=req_headers, method=method)
+    req = urllib.request.Request(url, headers=req_headers, method=method, data=body)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status = getattr(resp, "status", None) or 200
@@ -119,6 +128,8 @@ class GoogleDrivePlugin:
     ENV_CLIENT_ID = "OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_ID"
     ENV_CLIENT_SECRET = "OMNI_PLUGIN_GOOGLE_DRIVE_CLIENT_SECRET"
     ENV_API_BASE = "OMNI_PLUGIN_GOOGLE_DRIVE_API_BASE"
+    ENV_TOKEN_URL = "OMNI_PLUGIN_GOOGLE_DRIVE_TOKEN_URL"
+    ENV_TOKEN_FILE = "OMNI_PLUGIN_GOOGLE_DRIVE_TOKEN_FILE"
 
     _MANIFEST = PluginManifest(
         id="google_drive",
@@ -136,6 +147,8 @@ class GoogleDrivePlugin:
                 ENV_CLIENT_ID,
                 ENV_CLIENT_SECRET,
                 ENV_API_BASE,
+                ENV_TOKEN_URL,
+                ENV_TOKEN_FILE,
             ),
             refresh_supported=True,
             scopes=("https://www.googleapis.com/auth/drive.metadata.readonly",),
@@ -170,9 +183,26 @@ class GoogleDrivePlugin:
         transport: Optional[HttpTransport] = None,
         *,
         timeout_s: float = DEFAULT_TIMEOUT_S,
+        token_file: Optional[str] = None,
     ) -> None:
         self._transport: HttpTransport = transport or _default_urllib_transport
         self._timeout_s = float(timeout_s)
+        self._token_file_override: Optional[str] = token_file
+
+    def _refresh_access_token(
+        self,
+        env: Mapping[str, str],
+        *,
+        stale_access_token: Optional[str] = None,
+    ) -> str:
+        return refresh_oauth2_token(
+            OAUTH2_PROVIDERS["google_drive"],
+            env,
+            stale_access_token=stale_access_token,
+            token_file_override=self._token_file_override,
+            transport=self._transport,
+            timeout_s=min(self._timeout_s, HEALTH_TIMEOUT_S),
+        )
 
     def manifest(self) -> PluginManifest:
         return self._MANIFEST
@@ -218,24 +248,93 @@ class GoogleDrivePlugin:
             return int(status), None, text
 
     def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        t0 = time.monotonic()
         token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
         if not token:
-            return HealthResult(
-                ok=False,
-                status="auth_missing",
-                latency_ms=0,
-                detail=f"missing {self.ENV_ACCESS_TOKEN}",
-            )
+            if not str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+                return HealthResult(
+                    ok=False,
+                    status="auth_missing",
+                    latency_ms=0,
+                    detail=f"missing {self.ENV_ACCESS_TOKEN}",
+                )
+            try:
+                token = self._refresh_access_token(env, stale_access_token=None)
+            except OAuth2ConfigError:
+                return HealthResult(
+                    ok=False,
+                    status="auth_missing",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=f"missing {self.ENV_ACCESS_TOKEN}",
+                )
+            except OAuth2AuthError:
+                return HealthResult(
+                    ok=False,
+                    status="auth_expired",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail="Google Drive refresh token rejected or expired",
+                )
+            except OAuth2RateLimitError:
+                return HealthResult(
+                    ok=False,
+                    status="rate_limited",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail="HTTP 429: Google Drive token endpoint rate limit exceeded",
+                )
+            except OAuth2NetworkError as exc:
+                return HealthResult(
+                    ok=False,
+                    status="unreachable",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=str(exc),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return HealthResult(
+                    ok=False,
+                    status="error",
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    detail=f"Google Drive token refresh error: {type(exc).__name__}",
+                )
 
         query = urllib.parse.urlencode({"fields": _ABOUT_FIELDS}, safe="(),")
         url = f"{self._api_base(config, env)}/about?{query}"
-        t0 = time.monotonic()
         try:
             status, data, _text = self._request_json(
                 url,
                 token=token,
                 timeout=min(self._timeout_s, HEALTH_TIMEOUT_S),
             )
+            if status == 401 and str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+                try:
+                    token = self._refresh_access_token(env, stale_access_token=token)
+                    status, data, _text = self._request_json(
+                        url,
+                        token=token,
+                        timeout=min(self._timeout_s, HEALTH_TIMEOUT_S),
+                    )
+                except OAuth2ConfigError:
+                    pass
+                except OAuth2AuthError:
+                    return HealthResult(
+                        ok=False,
+                        status="auth_expired",
+                        latency_ms=int((time.monotonic() - t0) * 1000),
+                        detail="Google Drive refresh token rejected or expired",
+                    )
+                except OAuth2RateLimitError:
+                    return HealthResult(
+                        ok=False,
+                        status="rate_limited",
+                        latency_ms=int((time.monotonic() - t0) * 1000),
+                        detail="HTTP 429: Google Drive token endpoint rate limit exceeded",
+                    )
+                except OAuth2NetworkError as exc:
+                    return HealthResult(
+                        ok=False,
+                        status="unreachable",
+                        latency_ms=int((time.monotonic() - t0) * 1000),
+                        detail=str(exc),
+                    )
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
             latency_ms = int((time.monotonic() - t0) * 1000)
             return HealthResult(
@@ -493,6 +592,17 @@ class GoogleDrivePlugin:
     ) -> SyncResult:
         started_at = datetime.now(timezone.utc)
         token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
+        if not token and str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+            try:
+                token = self._refresh_access_token(env, stale_access_token=None)
+            except Exception as exc:  # noqa: BLE001
+                return SyncResult(
+                    plugin_id="google_drive",
+                    ok=False,
+                    errors=[str(exc)],
+                    started_at=started_at,
+                    ended_at=datetime.now(timezone.utc),
+                )
         if not token:
             return SyncResult(
                 plugin_id="google_drive",
@@ -541,14 +651,29 @@ class GoogleDrivePlugin:
         )
         errors: List[str] = []
 
+        refreshed_once = False
+
+        def _with_refresh(fn):
+            nonlocal token, refreshed_once
+            try:
+                return fn(token)
+            except PermissionError:
+                if refreshed_once or not str(env.get(self.ENV_REFRESH_TOKEN, "")).strip():
+                    raise
+                token = self._refresh_access_token(env, stale_access_token=token)
+                refreshed_once = True
+                return fn(token)
+
         if "files" in requested_streams:
             try:
-                raw_files = self._fetch_files(
-                    api_base=api_base,
-                    token=token,
-                    start_dt=start_dt,
-                    options=config.options,
-                    page_size=page_size,
+                raw_files = _with_refresh(
+                    lambda tok: self._fetch_files(
+                        api_base=api_base,
+                        token=tok,
+                        start_dt=start_dt,
+                        options=config.options,
+                        page_size=page_size,
+                    )
                 )
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"files: {exc}")
@@ -558,12 +683,14 @@ class GoogleDrivePlugin:
                 str(config.options.get("changes_start_page", "")).strip() or None
             )
             try:
-                raw_changes, next_changes_token = self._fetch_changes(
-                    api_base=api_base,
-                    token=token,
-                    initial_page_token=initial_token,
-                    options=config.options,
-                    page_size=page_size,
+                raw_changes, next_changes_token = _with_refresh(
+                    lambda tok: self._fetch_changes(
+                        api_base=api_base,
+                        token=tok,
+                        initial_page_token=initial_token,
+                        options=config.options,
+                        page_size=page_size,
+                    )
                 )
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"changes: {exc}")

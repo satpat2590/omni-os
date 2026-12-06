@@ -1115,6 +1115,18 @@ def _parse_storage_args(opts: argparse.Namespace) -> Optional[Dict[str, Any]]:
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     sub = parser.add_subparsers(dest="plugin_cmd", required=True)
 
+    auth_p = sub.add_parser("auth", help="authorize an OAuth2 plugin interactively (whoop, google_drive, spotify)")
+    auth_p.add_argument("plugin_id", help="OAuth2 provider ID (e.g. whoop, google_drive, spotify)")
+    auth_p.add_argument("--client-id", help="OAuth2 client ID (else from env / plugins.env)")
+    auth_p.add_argument("--client-secret", help="OAuth2 client secret (else from env / plugins.env)")
+    auth_p.add_argument("--redirect-uri", help="Loopback redirect URI override")
+    auth_p.add_argument("--scopes", help="Space- or comma-separated scopes override")
+    auth_p.add_argument("--token-file", help="Private .env file to persist tokens into (default: ~/.config/omni/plugins.env)")
+    auth_p.add_argument("--timeout", type=int, default=300)
+    auth_p.add_argument("--no-browser", action="store_true", help="Print URL without opening browser")
+    auth_p.add_argument("--manual", action="store_true", help="Paste callback URL or authorization code manually")
+    auth_p.add_argument("--json", dest="as_json", action="store_true")
+
     connect_p = sub.add_parser("connect", help="connect Spotify with OAuth PKCE")
     connect_p.add_argument("plugin_id", choices=["spotify"])
     connect_p.add_argument("--client-id")
@@ -1195,6 +1207,33 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
     as_json = bool(getattr(opts, "as_json", False))
 
     try:
+        if cmd == "auth":
+            from omnikit.plugins.oauth2 import run_interactive_oauth2_flow
+
+            scopes = (
+                [s for s in opts.scopes.replace(",", " ").split() if s]
+                if getattr(opts, "scopes", None)
+                else None
+            )
+            summary = run_interactive_oauth2_flow(
+                opts.plugin_id,
+                mgr._env,
+                client_id=getattr(opts, "client_id", None),
+                client_secret=getattr(opts, "client_secret", None),
+                redirect_uri=getattr(opts, "redirect_uri", None),
+                scopes=scopes,
+                token_file=getattr(opts, "token_file", None),
+                no_browser=bool(getattr(opts, "no_browser", False)),
+                manual=bool(getattr(opts, "manual", False)),
+                timeout_s=int(getattr(opts, "timeout", 300)),
+            )
+            if as_json:
+                print(json.dumps(summary, indent=2))
+            else:
+                print(
+                    f"{summary['plugin_id']}: authorized; tokens saved to {summary['token_file']} (mode 0600)"
+                )
+            return 0
         if cmd in ("connect", "connection", "disconnect", "watch"):
             from . import spotify_connect
             from omnikit.plugins.providers.spotify_auth import SpotifyAuthError
