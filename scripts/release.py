@@ -22,6 +22,8 @@ import time
 import zipfile
 from pathlib import Path
 
+from install_profile import PROFILES
+
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "omni-os"
 # Agent and CI tooling: useful in a development checkout, not in an installation.
@@ -86,6 +88,7 @@ def manifest(files, *, release, commit, committed_at, web):
         "commit": commit,
         "committed_at": committed_at,
         "web": web,
+        "profiles": list(PROFILES),
         "requirements": REQUIREMENTS,
         "files": {path: hashlib.sha256(data).hexdigest() for path, (_, data) in sorted(files.items())},
     }
