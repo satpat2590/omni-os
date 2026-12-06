@@ -17,18 +17,21 @@ from utils.data import (
     CompletionData,
     CompletionResponse,
     CompletionUpdate,
+    DokimRunRequest,
     DomainSummaryItem,
     DomainSummaryResponse,
     DomainSummaryTotals,
     MaintenanceSnapshotResponse,
+    SubtreeRuleCreate,
     TaskCreate,
     TaskRemainderResponse,
     TaskResponse,
     TaskUpdate,
+    TaskVerificationUpdate,
 )
 from utils.tags import auto_tag_task
 from psycopg2.extras import Json
-from utils import connections, dokim, evidence as evidence_store, governance, routines
+from utils import connections, dokim, dokim_rules, dokim_runner, evidence as evidence_store, governance, routines
 from utils.data import TagMove
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -429,6 +432,31 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                          actor=_actor_label(who, source), inputs={"evidence": [str(proof["id"])] if proof else []},
                          **decision)
             credit = decision["credit_state"]
+        if source != VERIFIER and credit != "verified":
+            resolved_rule = dokim_rules.resolve_task_rule(cur, task, holder)
+            if resolved_rule is not None:
+                ws, we = dokim_runner.check_window_for_completion(task, now, resolved_rule)
+                provs = dokim_rules.rule_providers(
+                    resolved_rule.rule,
+                    legacy_verifier=resolved_rule.legacy_verifier,
+                )
+                if provs and len(provs) == 1:
+                    check_provider = next(iter(provs))
+                elif resolved_rule.legacy_verifier in ("whoop_workout", "whoop_deficit"):
+                    check_provider = "whoop"
+                else:
+                    check_provider = None
+                dokim.enqueue_check(
+                    cur,
+                    owner_id=holder,
+                    task_id=task_id,
+                    completion_id=completion["id"],
+                    window_start=ws,
+                    window_end=we,
+                    provider_id=check_provider,
+                    rule_snapshot=resolved_rule.snapshot(),
+                    next_run_at=now,
+                )
         if not recurring:
             cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
         elif next_due:
@@ -768,6 +796,8 @@ async def update_task(
             update_data["kind"] = task.kind
         if "tag_id" in provided:
             update_data["tag_id"] = task.tag_id
+        if "verification" in provided:
+            update_data["verification"] = task.verification
         result = governance.edit(task_id, update_data)
         if not result:
             raise HTTPException(status_code=404, detail="Task not found")
@@ -1163,3 +1193,128 @@ async def agent_get_maintenance_snapshot(
 async def agent_get_skill_tree(agent: AgentPrincipal = Depends(require_read_agent)):
     """Agent-safe skill tree endpoint."""
     return await get_skill_tree()
+
+
+######## Dokim Verification Engine API (OMNI-126)
+
+
+def _default_owner_id() -> int:
+    return int(os.getenv("ATMA_OWNER_ID", "1"))
+
+
+@app.get("/api/dokim/providers")
+async def api_list_dokim_providers(include_builtins: bool = True):
+    """List Dokim verification providers (enabled & registered plugins + built-in verifiers)."""
+    return dokim.list_providers(owner_id=_default_owner_id(), include_builtins=include_builtins)
+
+
+@app.get("/api/dokim/rules")
+async def api_list_dokim_rules(subtree_slug: Optional[str] = None, enabled_only: bool = False):
+    """List declarative Dokim subtree verification rules."""
+    try:
+        return dokim.list_subtree_rules(
+            owner_id=_default_owner_id(),
+            subtree_slug=subtree_slug,
+            enabled_only=enabled_only,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/dokim/rules")
+async def api_upsert_dokim_rule(
+    payload: SubtreeRuleCreate,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Create or update a declarative Dokim subtree verification rule."""
+    try:
+        return dokim.upsert_subtree_rule(
+            owner_id=_default_owner_id(),
+            subtree_slug=payload.subtree_slug,
+            name=payload.name,
+            rule=payload.rule,
+            enabled=payload.enabled,
+            priority=payload.priority,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/dokim/rules/{rule_id}")
+async def api_delete_dokim_rule(
+    rule_id: int,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Delete a Dokim subtree verification rule."""
+    deleted = dokim.delete_subtree_rule(owner_id=_default_owner_id(), rule_id=rule_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Dokim subtree rule not found")
+    return {"deleted": True, "id": rule_id}
+
+
+@app.get("/api/dokim/checks")
+async def api_list_dokim_checks(
+    status: Optional[str] = None,
+    task_id: Optional[int] = None,
+    provider_id: Optional[str] = None,
+    limit: int = Query(50, ge=1, le=500),
+):
+    """List Dokim corroboration checks, newest first."""
+    try:
+        return dokim.list_checks(
+            owner_id=_default_owner_id(),
+            status=status,
+            task_id=task_id,
+            provider_id=provider_id,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/dokim/run")
+async def api_run_dokim_checks(
+    payload: Optional[DokimRunRequest] = None,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Trigger a Dokim check-queue corroboration and optional proactive sweep."""
+    req = payload or DokimRunRequest()
+    return await asyncio.to_thread(
+        dokim_runner.run_dokim_checks,
+        db,
+        _default_owner_id(),
+        provider_id=req.provider_id,
+        task_id=req.task_id,
+        proactive=req.proactive,
+        dry_run=req.dry_run,
+        force_due=req.force_due or bool(req.provider_id),
+    )
+
+
+@app.put("/api/tasks/{task_id}/verification", response_model=TaskResponse)
+async def api_set_task_verification(
+    task_id: int,
+    payload: TaskVerificationUpdate,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Set or clear a task's Dokim verification specification."""
+    try:
+        result = governance.edit(task_id, {"verification": payload.verification})
+        if not result:
+            raise HTTPException(status_code=404, detail="Task not found")
+        result["assigned_to_name"] = _resolve_user_name(result.get("assigned_to"))
+        result["created_by_name"] = _resolve_user_name(result.get("created_by"))
+        return result
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/completions/{completion_id}/assessments")
+async def api_list_completion_assessments(completion_id: int):
+    """List append-only Dokim assessments for a completion, newest first."""
+    try:
+        return dokim.list_assessments(completion_id, owner_id=_default_owner_id())
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

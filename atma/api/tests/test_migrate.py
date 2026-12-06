@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 27, "v": 3}          # 26 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 29, "v": 3}          # 28 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()

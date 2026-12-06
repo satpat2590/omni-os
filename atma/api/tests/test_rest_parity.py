@@ -32,6 +32,10 @@ TWINS = {
     "atma_list_external_actions": ("GET", "/api/external-actions"),
     "atma_list_plugins": ("GET", "/api/plugins"),
     "atma_list_plugin_records": ("GET", "/api/plugins/{plugin_id}/records"),
+    "atma_list_dokim_providers": ("GET", "/api/dokim/providers"),
+    "atma_list_assessments": ("GET", "/api/completions/{completion_id}/assessments"),
+    "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),
+    "atma_run_dokim_check": ("POST", "/api/dokim/run"),
 }
 
 
@@ -281,6 +285,11 @@ async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
         conforms(document, "ExternalAction", ext)
         for ext_row in (await http.get("/api/external-actions", headers=h)).json():
             conforms(document, "ExternalAction", ext_row)
+        for prov in (await http.get("/api/dokim/providers", headers=h)).json():
+            conforms(document, "DokimProvider", prov)
+        for assess_row in (await http.get(f"/api/completions/{done['completion_id']}/assessments", headers=h)).json():
+            conforms(document, "DokimAssessment", assess_row)
+        conforms(document, "DokimRunResult", (await http.post("/api/dokim/run", json={"proactive": False}, headers=h)).json())
         conforms(document, "Error", (await http.get("/api/tasks/999999", headers=h)).json())
         conforms(document, "Discovery", (await http.get("/.well-known/atma")).json())
 
