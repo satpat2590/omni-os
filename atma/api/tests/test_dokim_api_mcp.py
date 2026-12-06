@@ -3,10 +3,16 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional
+
+ROOT = Path(__file__).resolve().parents[3]
+for _p in (str(ROOT), str(ROOT / "lib" / "src")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import httpx
 import pytest
@@ -28,7 +34,6 @@ from omnikit.plugins import (
 )
 from utils import connections, dokim, dokim_rules, plugins
 
-ROOT = Path(__file__).resolve().parents[3]
 MCP = ROOT / "atma" / "mcp"
 BASE = "http://127.0.0.1:8765"
 
