@@ -320,7 +320,8 @@ def test_real_onnx_live_preview_crime_and_punishment_algorithms_and_ood(
     assert p_cp["auto"] is False
     assert p_cp["method"] == "needs_context"
     assert p_cp["suggestions"]
-    assert p_cp["suggestions"][0]["label"] == "Mental → Reading and Research"
+    # The reading subtree now has a Literary Fiction leaf for classic novels.
+    assert p_cp["suggestions"][0]["label"] == "Mental → Reading and Research → Literary Fiction"
     assert "Mathematics" not in p_cp["suggestions"][0]["label"]
 
     # Warm preview latency & accuracy on Algorithms reading
