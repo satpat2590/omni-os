@@ -1232,6 +1232,194 @@ def _cmd_external_actions_review(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Plugin subcommands (`atma plugin ...`)
+# ---------------------------------------------------------------------------
+
+def _parse_plugin_kv_options(pairs: Optional[Sequence[str]]) -> Optional[dict[str, Any]]:
+    if not pairs:
+        return None
+    out: dict[str, Any] = {}
+    for item in pairs:
+        if "=" not in item:
+            raise ValueError(f"invalid --option {item!r}: expected KEY=VALUE")
+        key, raw_val = item.split("=", 1)
+        key = key.strip()
+        val_str = raw_val.strip()
+        try:
+            val: Any = json.loads(val_str)
+        except json.JSONDecodeError:
+            val = val_str
+        out[key] = val
+    return out
+
+
+def _cmd_plugin_list(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    items = plugins.list_plugin_configs(owner_id=_owner_id(), atma_only=bool(args.atma_only))
+    if args.json:
+        _emit_json(items)
+        return 0
+    for item in items:
+        state = "enabled" if item.get("enabled") else "disabled"
+        auth_ok = "auth:ok" if item.get("auth", {}).get("configured") else "auth:missing"
+        health = item.get("last_health_status") or "-"
+        managed = item.get("managed_by") or "atma"
+        dokim_flag = "dokim:yes" if item.get("dokim_registered") else "dokim:no"
+        print(
+            f"{item['plugin_id']:<16} {state:<9} managed:{managed:<5} {dokim_flag:<10} "
+            f"{auth_ok:<13} health:{health}"
+        )
+    return 0
+
+
+def _cmd_plugin_enable_or_config(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    streams = [s.strip() for s in args.streams.split(",") if s.strip()] if args.streams else None
+    options = _parse_plugin_kv_options(args.option)
+    fn = plugins.enable_plugin if args.plugin_cmd == "enable" else plugins.configure_plugin
+    row = fn(
+        args.plugin_id,
+        owner_id=_owner_id(),
+        streams=streams,
+        poll_schedule=args.schedule,
+        options=options,
+    )
+    if args.json:
+        _emit_json(row)
+    else:
+        print(
+            f"{row['plugin_id']}: enabled={row['enabled']} managed_by={row['managed_by']} "
+            f"dokim_registered={row['dokim_registered']} streams={','.join(row['streams'])} "
+            f"schedule={row['poll_schedule']!r}"
+        )
+    return 0
+
+
+def _cmd_plugin_disable(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    row = plugins.disable_plugin(args.plugin_id, owner_id=_owner_id())
+    if args.json:
+        _emit_json(row)
+    else:
+        print(f"{row['plugin_id']}: disabled")
+    return 0
+
+
+def _cmd_plugin_health(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    owner = _owner_id()
+    if args.all_plugins or not args.plugin_id:
+        targets = [item["plugin_id"] for item in plugins.list_plugin_configs(owner_id=owner) if item.get("registered")]
+    else:
+        targets = [args.plugin_id]
+    results = {pid: plugins.check_plugin_health(pid, owner_id=owner) for pid in targets}
+    if args.json:
+        _emit_json(results)
+    else:
+        for pid, r in results.items():
+            hint = f" ({r['account_hint']})" if r.get("account_hint") else ""
+            print(f"{pid:<16} {r['status']:<14} {r['latency_ms']:>4}ms  {r['detail']}{hint}")
+    return 0 if all(r.get("ok") for r in results.values()) else 1
+
+
+def _cmd_plugin_sync(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    owner = _owner_id()
+    if args.all_plugins or not args.plugin_id:
+        results = plugins.sync_all_plugins(
+            owner_id=owner,
+            since=args.since,
+            force=bool(args.force),
+            dry_run=bool(args.dry_run),
+        )
+    else:
+        results = [
+            plugins.sync_plugin(
+                args.plugin_id,
+                owner_id=owner,
+                since=args.since,
+                force=bool(args.force),
+                dry_run=bool(args.dry_run),
+            )
+        ]
+    if args.json:
+        _emit_json(results)
+    else:
+        for r in results:
+            if r.get("skipped"):
+                print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
+            else:
+                status = "ok" if r.get("ok") else "failed"
+                print(
+                    f"{r['plugin_id']:<16} {status:<8} pulled={r.get('records_pulled', 0)} "
+                    f"upserted={r.get('records_upserted', 0)}"
+                )
+    return 0 if all(r.get("ok") for r in results) else 1
+
+
+def _cmd_plugin_ingest(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    jsonl_text = sys.stdin.read()
+    result = plugins.ingest_plugin_records(
+        args.provider,
+        jsonl_text,
+        owner_id=_owner_id(),
+        managed_by=args.managed_by,
+    )
+    if args.json:
+        _emit_json(result)
+    else:
+        print(
+            f"{result['plugin_id']}: ingested={result['records_pulled']} "
+            f"upserted={result['records_upserted']} managed_by={result['managed_by']}"
+        )
+    return 0 if result.get("ok") else 1
+
+
+def _cmd_plugin_export(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    payload = plugins.export_plugins_json(owner_id=_owner_id(), plugin_id=args.provider)
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(
+            f"exported {len(payload['configs'])} config(s) and {len(payload['records'])} record(s) "
+            "(pass --json for machine output)"
+        )
+    return 0
+
+
+def _cmd_plugin_handoff(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    row = plugins.handoff_plugin(
+        args.provider,
+        owner_id=_owner_id(),
+        managed_by=args.managed_by,
+    )
+    if args.json:
+        _emit_json(row)
+    else:
+        print(f"{row['plugin_id']}: managed_by={row['managed_by']}")
+    return 0
+
+
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
@@ -1603,6 +1791,67 @@ def build_parser() -> argparse.ArgumentParser:
     ext_rev.add_argument("--note", default=None, help="Optional review note.")
     ext_rev.add_argument("--json", action="store_true", help="Emit JSON output.")
     ext_rev.set_defaults(func=_cmd_external_actions_review)
+
+    # --- plugin ---
+    plug_p = sub.add_parser(
+        "plugin",
+        help="Manage standalone Atma plugins and Omni OS CLI handoff (list, enable, config, health, sync, ingest, export, handoff).",
+    )
+    plug_sub = plug_p.add_subparsers(dest="plugin_cmd", required=True)
+
+    pl_list = plug_sub.add_parser("list", help="List available plugins and their Atma status.")
+    pl_list.add_argument("--atma-only", action="store_true", help="Only show Atma-compatible plugins.")
+    pl_list.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_list.set_defaults(func=_cmd_plugin_list)
+
+    for pname, phelp in (
+        ("enable", "Enable a plugin in Atma and register Dokim compatibility."),
+        ("config", "Configure a plugin's streams, poll schedule, or non-secret options."),
+    ):
+        pp = plug_sub.add_parser(pname, help=phelp)
+        pp.add_argument("plugin_id", help="Plugin ID (e.g. whoop, apple_health).")
+        pp.add_argument("--streams", default=None, help="Comma-separated stream names.")
+        pp.add_argument("--schedule", default=None, help="Poll schedule expression (e.g. 'every 30m').")
+        pp.add_argument("--option", action="append", help="Non-secret option KEY=VALUE (repeatable).")
+        pp.add_argument("--json", action="store_true", help="Emit JSON output.")
+        pp.set_defaults(func=_cmd_plugin_enable_or_config)
+
+    pl_dis = plug_sub.add_parser("disable", help="Disable a plugin in Atma.")
+    pl_dis.add_argument("plugin_id", help="Plugin ID.")
+    pl_dis.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_dis.set_defaults(func=_cmd_plugin_disable)
+
+    pl_health = plug_sub.add_parser("health", help="Run health check for one plugin or all registered plugins.")
+    pl_health.add_argument("plugin_id", nargs="?", default=None, help="Plugin ID.")
+    pl_health.add_argument("--all", dest="all_plugins", action="store_true", help="Check all registered plugins.")
+    pl_health.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_health.set_defaults(func=_cmd_plugin_health)
+
+    pl_sync = plug_sub.add_parser("sync", help="Sync one plugin or all enabled standalone plugins.")
+    pl_sync.add_argument("plugin_id", nargs="?", default=None, help="Plugin ID.")
+    pl_sync.add_argument("--all", dest="all_plugins", action="store_true", help="Sync all enabled plugins.")
+    pl_sync.add_argument("--since", default=None, help="ISO-8601 UTC start timestamp.")
+    pl_sync.add_argument("--force", action="store_true", help="Sync even if managed_by='omni'.")
+    pl_sync.add_argument("--dry-run", action="store_true", help="Pull records without writing to Postgres.")
+    pl_sync.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_sync.set_defaults(func=_cmd_plugin_sync)
+
+    pl_ingest = plug_sub.add_parser("ingest", help="Ingest canonical PluginRecord JSONL from stdin (used by Omni Core).")
+    pl_ingest.add_argument("--provider", required=True, help="Provider plugin ID.")
+    pl_ingest.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="Polling owner (default: omni).")
+    pl_ingest.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_ingest.set_defaults(func=_cmd_plugin_ingest)
+
+    pl_export = plug_sub.add_parser("export", help="Export standalone plugin configs and records for Omni migration.")
+    pl_export.add_argument("--provider", default=None, help="Optional provider plugin ID filter.")
+    pl_export.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_export.set_defaults(func=_cmd_plugin_export)
+
+    pl_handoff = plug_sub.add_parser("handoff", help="Hand off polling ownership of a plugin (e.g. to Omni OS).")
+    pl_handoff.add_argument("--provider", required=True, help="Provider plugin ID.")
+    pl_handoff.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="New polling owner (default: omni).")
+    pl_handoff.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_handoff.set_defaults(func=_cmd_plugin_handoff)
 
     return parser
 

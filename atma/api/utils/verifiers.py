@@ -87,22 +87,212 @@ def _local_mtime(path):
     return datetime.fromtimestamp(path.stat().st_mtime)
 
 
+# ---------------------------------------------------------------- plugin records bridge
+
+
+def query_plugin_records_in_window(
+    window_start,
+    window_end,
+    *,
+    owner_id=1,
+    plugin_ids=None,
+    record_types=("workout", "daily_hr"),
+    database=None,
+):
+    """Query ``public.plugin_records`` in ``[window_start, window_end]`` (fail-open).
+
+    Returns ``[]`` if ``ATMA_DATABASE_URL`` is unset, Postgres is unreachable, or the
+    ``plugin_records`` table has not been migrated yet, so legacy verifiers keep working.
+    """
+    if database is None and not os.environ.get("ATMA_DATABASE_URL"):
+        return []
+    try:
+        if database is None:
+            from utils.db import db as default_db
+            conn = default_db
+        else:
+            conn = database
+        ws = _to_utc(window_start)
+        we = _to_utc(window_end)
+        rtypes = list(record_types)
+        if plugin_ids is not None:
+            return conn.query(
+                "SELECT id, owner_id, plugin_id, stream, external_id, record_type, "
+                "observed_at, ended_at, normalized, content_hash "
+                "FROM public.plugin_records "
+                "WHERE owner_id = %s AND plugin_id = ANY(%s) AND record_type = ANY(%s) "
+                "  AND observed_at >= %s AND observed_at <= %s "
+                "ORDER BY observed_at ASC, id ASC",
+                (int(owner_id), list(plugin_ids), rtypes, ws, we),
+            )
+        return conn.query(
+            "SELECT r.id, r.owner_id, r.plugin_id, r.stream, r.external_id, r.record_type, "
+            "r.observed_at, r.ended_at, r.normalized, r.content_hash "
+            "FROM public.plugin_records r "
+            "LEFT JOIN public.plugin_configs c "
+            "  ON c.owner_id = r.owner_id AND c.plugin_id = r.plugin_id "
+            "WHERE r.owner_id = %s AND r.record_type = ANY(%s) "
+            "  AND r.observed_at >= %s AND r.observed_at <= %s "
+            "  AND (r.plugin_id = 'whoop' OR (c.enabled = TRUE AND c.dokim_registered = TRUE)) "
+            "ORDER BY r.observed_at ASC, r.id ASC",
+            (int(owner_id), rtypes, ws, we),
+        )
+    except Exception:  # noqa: BLE001 - fail-open bridge to allow SQLite fallback
+        return []
+
+
+def daily_hr_activity_from_plugin_records(
+    window_start,
+    window_end,
+    *,
+    owner_id=1,
+    min_hr_delta_bpm=55.0,
+    min_elevated_minutes=20.0,
+    database=None,
+):
+    """Inspect ``daily_hr`` plugin records in window for elevated-HR activity (gym without logged workout).
+
+    Returns ``(matched: bool, quality: int | None, summary: str, evidence: dict | None)``.
+    """
+    rows = query_plugin_records_in_window(
+        window_start,
+        window_end,
+        owner_id=owner_id,
+        record_types=("daily_hr",),
+        database=database,
+    )
+    best = None
+    for row in rows:
+        norm = row.get("normalized") or {}
+        hr_delta = norm.get("hr_delta_bpm")
+        elevated = norm.get("elevated_minutes")
+        qualifies_delta = hr_delta is not None and float(hr_delta) >= float(min_hr_delta_bpm)
+        qualifies_elev = elevated is not None and float(elevated) >= float(min_elevated_minutes)
+        if not (qualifies_delta or qualifies_elev):
+            continue
+        score = float(hr_delta or 0.0) + float(elevated or 0.0)
+        quality = 4 if (qualifies_delta and qualifies_elev) or (hr_delta is not None and float(hr_delta) >= 85.0) else 3
+        if best is None or score > best[0]:
+            best = (score, quality, row, norm)
+
+    if best is None:
+        return (False, None, "no qualifying daily_hr activity in window", None)
+    _, quality, row, norm = best
+    parts = []
+    if norm.get("hr_delta_bpm") is not None:
+        parts.append(f"HR delta +{float(norm['hr_delta_bpm']):.0f} bpm")
+    if norm.get("elevated_minutes") is not None:
+        parts.append(f"{float(norm['elevated_minutes']):.0f} elevated min")
+    summary = f"{row['plugin_id']} daily HR ({', '.join(parts)})"
+    evidence = dict(
+        kind="telemetry",
+        source=row["plugin_id"],
+        summary=summary,
+        external_id=row["external_id"],
+        content_hash=row["content_hash"],
+        meta={
+            **norm,
+            "plugin_record_id": row["id"],
+            "stream": row["stream"],
+            "record_type": row["record_type"],
+            "observed_at": row["observed_at"],
+            "instrument": row["plugin_id"],
+        },
+    )
+    return (True, quality, summary, evidence)
+
+
+def _whoop_workout_from_plugin_records(window_start, window_end, *, owner_id=1, database=None):
+    rows = query_plugin_records_in_window(
+        window_start,
+        window_end,
+        owner_id=owner_id,
+        record_types=("workout",),
+        database=database,
+    )
+    best = None  # (strain_sort_key, quality, row, minutes, strain, norm)
+    for row in rows:
+        norm = row.get("normalized") or {}
+        minutes = norm.get("duration_min")
+        if minutes is None:
+            start = _parse_iso_utc(row.get("observed_at"))
+            end = _parse_iso_utc(row.get("ended_at"))
+            if start and end:
+                minutes = (end - start).total_seconds() / 60.0
+        if minutes is None or float(minutes) < MIN_WORKOUT_MINUTES:
+            continue
+        minutes = float(minutes)
+        strain = norm.get("strain")
+        strain_f = float(strain) if strain is not None else None
+        if strain_f is None:
+            quality = 3
+        elif strain_f >= 10:
+            quality = 5
+        elif strain_f >= 6:
+            quality = 4
+        else:
+            quality = 3
+        candidate = (strain_f if strain_f is not None else -1.0, quality, row, minutes, strain_f, norm)
+        if best is None or candidate[0] > best[0]:
+            best = candidate
+
+    if best is None:
+        return len(rows), None
+    _, quality, row, minutes, strain, norm = best
+    sport_id = norm.get("sport_id")
+    sport = norm.get("sport") or SPORT_NAMES.get(sport_id, f"sport {sport_id}")
+    strain_txt = f", strain {strain:.1f}" if strain is not None else ""
+    summary = f"{sport} {minutes:.0f} min{strain_txt}"
+    evidence = dict(
+        kind="telemetry",
+        source=row["plugin_id"],
+        summary=summary,
+        external_id=row["external_id"],
+        content_hash=row["content_hash"],
+        meta={
+            **norm,
+            "duration_min": round(minutes, 1),
+            "strain": strain,
+            "sport_id": sport_id,
+            "sport": sport,
+            "started_at": row["observed_at"],
+            "plugin_record_id": row["id"],
+            "stream": row["stream"],
+            "record_type": row["record_type"],
+            "instrument": row["plugin_id"],
+        },
+    )
+    return len(rows), (True, quality, summary, evidence)
+
+
 # ---------------------------------------------------------------- WHOOP
 
 
 def whoop_workout_detail(task_row, window_start, window_end):
     """whoop_workout plus the evidence it found: (done, quality, summary, evidence dict or None).
 
-    The evidence names the workout (source "whoop", external_id = its workout ID when the sync
-    stores one), so the same workout reported later by an agent is recognised as already counted.
+    Checks ``public.plugin_records`` first (WHOOP and any Dokim-registered workout provider),
+    falling back cleanly to the legacy local SQLite ``ATMA_WHOOP_DB``.
     """
     try:
-        return _whoop_workout(window_start, window_end)
+        owner_id = int((task_row or {}).get("assigned_to") or os.environ.get("ATMA_OWNER_ID", "1"))
+        return _whoop_workout(window_start, window_end, owner_id=owner_id)
     except Exception as e:  # noqa: BLE001 - fail-open by design
         return (False, None, f"verifier error: {e}", None)
 
 
-def _whoop_workout(window_start, window_end):
+def _whoop_workout(window_start, window_end, *, owner_id=1, database=None):
+    seen, from_plugins = _whoop_workout_from_plugin_records(
+        window_start, window_end, owner_id=owner_id, database=database
+    )
+    if from_plugins is not None:
+        return from_plugins
+    if seen > 0 and not os.path.exists(WHOOP_DB_PATH):
+        return (False, None, f"no workouts >= {MIN_WORKOUT_MINUTES} min in window", None)
+    return _whoop_workout_sqlite(window_start, window_end)
+
+
+def _whoop_workout_sqlite(window_start, window_end):
     ws = _to_utc(window_start).strftime("%Y-%m-%dT%H:%M:%S")
     we = _to_utc(window_end).strftime("%Y-%m-%dT%H:%M:%S.%f")
     with _connect_whoop() as conn:
@@ -170,14 +360,30 @@ def whoop_deficit(task_row, window_start, window_end):
     end_date = window_end.date()
     if end_date < start_date:
         return (False, None, "empty window")
-    with _connect_whoop() as conn:
-        rows = conn.execute(
-            "SELECT cycle_date, MAX(kilojoules) AS kj FROM daily_cycles "
-            "WHERE cycle_date >= ? AND cycle_date <= ? GROUP BY cycle_date",
-            (start_date.isoformat(), end_date.isoformat()),
-        ).fetchall()
 
-    burned_by_date = {r["cycle_date"]: (r["kj"] or 0.0) * KJ_TO_KCAL for r in rows}
+    owner_id = int((task_row or {}).get("assigned_to") or os.environ.get("ATMA_OWNER_ID", "1"))
+    plugin_rows = query_plugin_records_in_window(
+        window_start,
+        window_end,
+        owner_id=owner_id,
+        record_types=("daily_hr",),
+    )
+    burned_by_date = {}
+    for r in plugin_rows:
+        kj = (r.get("normalized") or {}).get("kilojoules")
+        obs = _parse_iso_utc(r.get("observed_at"))
+        if kj is not None and obs is not None:
+            day_key = obs.date().isoformat()
+            burned_by_date[day_key] = max(burned_by_date.get(day_key, 0.0), float(kj) * KJ_TO_KCAL)
+
+    if not burned_by_date:
+        with _connect_whoop() as conn:
+            rows = conn.execute(
+                "SELECT cycle_date, MAX(kilojoules) AS kj FROM daily_cycles "
+                "WHERE cycle_date >= ? AND cycle_date <= ? GROUP BY cycle_date",
+                (start_date.isoformat(), end_date.isoformat()),
+            ).fetchall()
+        burned_by_date = {r["cycle_date"]: (r["kj"] or 0.0) * KJ_TO_KCAL for r in rows}
     total_days = (end_date - start_date).days + 1
     days_above = sum(1 for kcal in burned_by_date.values() if kcal > ESTIMATED_DAILY_INTAKE_KCAL)
     if days_above < DEFICIT_MIN_DAYS:
