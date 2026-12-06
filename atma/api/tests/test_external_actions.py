@@ -53,7 +53,8 @@ def _exec(url, statement, params=()):
 
 # ---------------------------------------------------------------- migration 014
 
-def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constraints(make_database, tmp_path):
+def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constraints(make_database, tmp_path, monkeypatch):
+    monkeypatch.setenv("ATMA_OWNER_ID", "1")
     url = make_database()
     # Apply 000..013 first to simulate upgrading an existing database.
     for version, path in migrations():
