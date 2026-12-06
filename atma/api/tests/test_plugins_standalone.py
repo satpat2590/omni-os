@@ -542,3 +542,49 @@ async def test_bridge_rest_and_mcp_plugins_endpoints(clean_plugins, bridge, monk
         # Invalid limit returns 422
         bad = await http.get("/api/plugins/whoop/records", params={"limit": 0}, headers=_auth(read_tok))
         assert bad.status_code == 422
+
+        # Contracts endpoints return DataContract schemas
+        contracts_resp = await http.get("/api/plugins/contracts", headers=_auth(read_tok))
+        assert contracts_resp.status_code == 200
+        contracts_body = contracts_resp.json()
+        assert {"whoop", "spotify"} <= {c["plugin_id"] for c in contracts_body}
+        _validate("PluginContract", contracts_body[0])
+
+        # Read-only token cannot mutate plugin config
+        assert (
+            await http.put(
+                "/api/plugins/whoop/config",
+                json={"streams": ["workouts"]},
+                headers=_auth(read_tok),
+            )
+        ).status_code == 403
+
+        # Manage token can update streams & schedule, enable/disable, and check health
+        _, manage_tok = connections.issue("manager", ["read", "manage"])
+        cfg_resp = await http.put(
+            "/api/plugins/whoop/config",
+            json={"streams": ["workouts", "recovery"], "poll_schedule": "every 1h"},
+            headers=_auth(manage_tok),
+        )
+        assert cfg_resp.status_code == 200
+        cfg_body = cfg_resp.json()
+        _validate("PluginConfig", cfg_body)
+        assert cfg_body["streams"] == ["workouts", "recovery"]
+        assert cfg_body["poll_schedule"] == "every 1h"
+
+        # Secret options rejected
+        bad_secret = await http.put(
+            "/api/plugins/whoop/config",
+            json={"options": {"access_token": "leak"}},
+            headers=_auth(manage_tok),
+        )
+        assert bad_secret.status_code == 400
+
+        dis_resp = await http.post("/api/plugins/whoop/disable", headers=_auth(manage_tok))
+        assert dis_resp.status_code == 200 and dis_resp.json()["enabled"] is False
+        en_resp = await http.post("/api/plugins/whoop/enable", headers=_auth(manage_tok))
+        assert en_resp.status_code == 200 and en_resp.json()["enabled"] is True
+
+        health_resp = await http.post("/api/plugins/whoop/health", headers=_auth(manage_tok))
+        assert health_resp.status_code == 200
+        _validate("PluginHealthResult", health_resp.json())

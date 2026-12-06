@@ -152,6 +152,15 @@ class PluginRecordsQuery(BaseModel):
     limit: Limit = 50
 
 
+class PluginConfigUpdateBody(BaseModel):
+    """Body of ``PUT /api/plugins/{plugin_id}/config`` (non-secret settings only)."""
+    model_config = ConfigDict(extra="forbid")
+    streams: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = None
+    poll_schedule: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    options: dict[str, Any] | None = None
+    enabled: bool | None = None
+
+
 class TaskVerificationBody(BaseModel):
     """The body of ``PUT /api/tasks/{task_id}/verification``. Pass null to clear."""
     model_config = ConfigDict(extra="forbid")
@@ -328,6 +337,66 @@ def list_external_actions(credential, service=None, review_status=None, gap_cate
 def list_plugins_api(credential):
     connections.read_identity(credential)
     return plugins.list_plugin_configs(owner_id=connections.owner_id())
+
+
+def _find_plugin_config(owner_id: int, plugin_id: str):
+    for item in plugins.list_plugin_configs(owner_id=owner_id):
+        if item["plugin_id"] == plugin_id:
+            return item
+    raise LookupError(f"unknown plugin {plugin_id!r}")
+
+
+def list_plugin_contracts_api(credential):
+    connections.read_identity(credential)
+    return plugins.list_plugin_data_contracts()
+
+
+def get_plugin_contract_api(credential, plugin_id):
+    connections.read_identity(credential)
+    return plugins.get_plugin_data_contract(plugin_id)
+
+
+def _require_manage(credential):
+    ident = connections.read_identity(credential)
+    if "manage" not in ident.get("permissions", ()):
+        raise PermissionError("Connection is unavailable or lacks this permission")
+    return ident
+
+
+def configure_plugin_api(credential, plugin_id, streams=None, poll_schedule=None, options=None, enabled=None):
+    _require_manage(credential)
+    owner_id = connections.owner_id()
+    plugins.configure_plugin(
+        plugin_id,
+        owner_id=owner_id,
+        streams=streams,
+        poll_schedule=poll_schedule,
+        options=options,
+    )
+    if enabled is True:
+        plugins.enable_plugin(plugin_id, owner_id=owner_id)
+    elif enabled is False:
+        plugins.disable_plugin(plugin_id, owner_id=owner_id)
+    return _find_plugin_config(owner_id, plugin_id)
+
+
+def enable_plugin_api(credential, plugin_id):
+    _require_manage(credential)
+    owner_id = connections.owner_id()
+    plugins.enable_plugin(plugin_id, owner_id=owner_id)
+    return _find_plugin_config(owner_id, plugin_id)
+
+
+def disable_plugin_api(credential, plugin_id):
+    _require_manage(credential)
+    owner_id = connections.owner_id()
+    plugins.disable_plugin(plugin_id, owner_id=owner_id)
+    return _find_plugin_config(owner_id, plugin_id)
+
+
+def check_plugin_health_api(credential, plugin_id):
+    _require_manage(credential)
+    return plugins.check_plugin_health(plugin_id, owner_id=connections.owner_id())
 
 
 def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50):
@@ -846,6 +915,43 @@ async def rest_list_plugins(request: Request):
     return await _respond(list_plugins_api, _credential(request))
 
 
+async def rest_list_plugin_contracts(request: Request):
+    return await _respond(list_plugin_contracts_api, _credential(request))
+
+
+async def rest_get_plugin_contract(request: Request):
+    return await _respond(get_plugin_contract_api, _credential(request), request.path_params["plugin_id"])
+
+
+async def rest_configure_plugin(request: Request):
+    credential = _credential(request)
+    try:
+        body = PluginConfigUpdateBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid plugin config", exc)
+    return await _respond(
+        configure_plugin_api,
+        credential,
+        request.path_params["plugin_id"],
+        body.streams,
+        body.poll_schedule,
+        body.options,
+        body.enabled,
+    )
+
+
+async def rest_enable_plugin(request: Request):
+    return await _respond(enable_plugin_api, _credential(request), request.path_params["plugin_id"])
+
+
+async def rest_disable_plugin(request: Request):
+    return await _respond(disable_plugin_api, _credential(request), request.path_params["plugin_id"])
+
+
+async def rest_check_plugin_health(request: Request):
+    return await _respond(check_plugin_health_api, _credential(request), request.path_params["plugin_id"])
+
+
 async def rest_list_plugin_records(request: Request):
     try:
         query = PluginRecordsQuery.model_validate(dict(request.query_params))
@@ -1148,6 +1254,25 @@ RESPONSE_SCHEMAS = {
         "last_sync_at": _nullable({"type": "string", "format": "date-time"}),
         "last_sync_error": _nullable({"type": "string"})},
         "additionalProperties": True},
+    "PluginContract": {"type": "object", "required": [
+        "plugin_id", "version", "streams", "default_pull"], "properties": {
+        "plugin_id": {"type": "string"},
+        "version": {"type": "string"},
+        "description": {"type": "string"},
+        "streams": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+        "default_pull": {"type": "object", "additionalProperties": True},
+        "hooks": {"type": "object", "additionalProperties": True}},
+        "additionalProperties": True},
+    "PluginHealthResult": {"type": "object", "required": [
+        "plugin_id", "status", "ok", "checked_at"], "properties": {
+        "plugin_id": {"type": "string"},
+        "status": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "detail": _nullable({"type": "string"}),
+        "checked_at": {"type": "string", "format": "date-time"},
+        "latency_ms": _nullable({"type": "integer"}),
+        "account_hint": _nullable({"type": "string"})},
+        "additionalProperties": True},
     "PluginRecord": {"type": "object", "required": [
         "id", "owner_id", "plugin_id", "stream", "external_id", "record_type",
         "observed_at", "normalized", "content_hash", "ingested_at"], "properties": {
@@ -1289,7 +1414,7 @@ def _query(model):
 
 
 def openapi_document(base_url=""):
-    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody]
+    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody, PluginConfigUpdateBody]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -1367,6 +1492,35 @@ def openapi_document(base_url=""):
             "get": _operation(
                 "listPlugins", "Available plugins with non-secret status, Dokim compatibility, and health", "read",
                 _json({"type": "array", "items": _ref("PluginConfig")}), errors=())},
+        "/api/plugins/contracts": {
+            "get": _operation(
+                "listPluginContracts", "Registered plugin data contracts and default pull configs", "read",
+                _json({"type": "array", "items": _ref("PluginContract")}), errors=())},
+        "/api/plugins/{plugin_id}/contract": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "get": _operation(
+                "getPluginContract", "Data contract and extension hooks for one plugin", "read",
+                _json(_ref("PluginContract")), errors=("404",))},
+        "/api/plugins/{plugin_id}/config": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "put": _operation(
+                "configurePlugin", "Update non-secret plugin streams, schedule, options, or enabled state", "manage",
+                _json(_ref("PluginConfig")), body=body("PluginConfigUpdateBody"), errors=("400", "404", "422"))},
+        "/api/plugins/{plugin_id}/enable": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "post": _operation(
+                "enablePlugin", "Enable a plugin for this owner", "manage",
+                _json(_ref("PluginConfig")), errors=("404",))},
+        "/api/plugins/{plugin_id}/disable": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "post": _operation(
+                "disablePlugin", "Disable a plugin for this owner", "manage",
+                _json(_ref("PluginConfig")), errors=("404",))},
+        "/api/plugins/{plugin_id}/health": {
+            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "post": _operation(
+                "checkPluginHealth", "Trigger a live health check for a plugin", "manage",
+                _json(_ref("PluginHealthResult")), errors=("404",))},
         "/api/plugins/{plugin_id}/records": {
             "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
             "get": _operation(
@@ -1482,6 +1636,12 @@ def rest_routes():
         Route("/api/external-actions", rest_list_external_actions, methods=["GET"]),
         Route("/api/external-actions", rest_log_external_action, methods=["POST"]),
         Route("/api/plugins", rest_list_plugins, methods=["GET"]),
+        Route("/api/plugins/contracts", rest_list_plugin_contracts, methods=["GET"]),
+        Route("/api/plugins/{plugin_id}/contract", rest_get_plugin_contract, methods=["GET"]),
+        Route("/api/plugins/{plugin_id}/config", rest_configure_plugin, methods=["PUT"]),
+        Route("/api/plugins/{plugin_id}/enable", rest_enable_plugin, methods=["POST"]),
+        Route("/api/plugins/{plugin_id}/disable", rest_disable_plugin, methods=["POST"]),
+        Route("/api/plugins/{plugin_id}/health", rest_check_plugin_health, methods=["POST"]),
         Route("/api/plugins/{plugin_id}/records", rest_list_plugin_records, methods=["GET"]),
         Route("/api/dokim/providers", rest_list_dokim_providers, methods=["GET"]),
         Route("/api/completions/{completion_id:int}/assessments", rest_list_assessments, methods=["GET"]),
