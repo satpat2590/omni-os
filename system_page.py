@@ -3,7 +3,7 @@
     GET /system        the page (static/system.html)
     GET /api/system    the data behind it: service states, plans as Mermaid, every job's status
 
-Access control is not done here. The dashboard wears ``TunnelGuard`` (server.py), which requires
+Access control is not done here. The dashboard wears ``TunnelGuard`` (dashboard.py), which requires
 the key for every request that arrives through the Cloudflare tunnel, so these routes are covered
 like every other route.
 """
