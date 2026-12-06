@@ -10,15 +10,17 @@ _BUILTINS_LOADED: bool = False
 
 
 def ensure_builtin_plugins() -> None:
-    """Register built-in providers (``whoop``, ``apple_health``) once."""
+    """Register built-in providers (``whoop``, ``apple_health``, ``google_drive``, ``spotify``) once."""
     global _BUILTINS_LOADED
     if _BUILTINS_LOADED:
         return
     _BUILTINS_LOADED = True
     from .providers.apple_health import AppleHealthPlugin
+    from .providers.google_drive import GoogleDrivePlugin
+    from .providers.spotify import SpotifyPlugin
     from .providers.whoop import WhoopPlugin
 
-    for plugin in (WhoopPlugin(), AppleHealthPlugin()):
+    for plugin in (WhoopPlugin(), AppleHealthPlugin(), GoogleDrivePlugin(), SpotifyPlugin()):
         pid = plugin.manifest().id
         if pid not in _PLUGINS:
             _PLUGINS[pid] = plugin
