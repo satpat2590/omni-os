@@ -386,6 +386,30 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tree_points(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from main import build_skill_tree_payload
+
+    payload = build_skill_tree_payload(credit=args.credit, owner_id=_owner_id())
+    if args.json:
+        _emit_json(payload)
+        return 0
+    print(
+        f"Soul Tree points (credit={payload['credit']}): total={payload['points']} "
+        f"(verified={payload['verified_points']}, self={payload['self_verified_points']}, "
+        f"unverified={payload['unverified_points']})"
+    )
+    for cat in payload.get("children", []):
+        print(
+            f"  {cat['name']:<14} total={cat['points']:<6} "
+            f"verified={cat['verified_points']:<6} self={cat['self_verified_points']:<6} "
+            f"unverified={cat['unverified_points']:<6} "
+            f"({cat['verified_completions']}/{cat['completed_tasks']} verified)"
+        )
+    return 0
+
+
 def _cmd_tree_probe_suite(args: argparse.Namespace) -> int:
     rollup = probe_suite(
         args.benchmark,
@@ -1828,6 +1852,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Preview sync without modifying the database.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_sync)
+
+    p = tree_sub.add_parser("points", help="Show live credit-segmented Soul Tree points (verified vs unverified).")
+    p.add_argument("--credit", choices=["all", "trusted", "verified"], default="all",
+                   help="Credit filter for effective points (default: all).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_points)
 
     p = tree_sub.add_parser(
         "probe",

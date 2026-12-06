@@ -1045,6 +1045,49 @@
           }
         }
       }
+    },
+    "/api/skill-tree": {
+      "get": {
+        "operationId": "getSkillTree",
+        "summary": "Hierarchical Soul Tree with credit-segmented point rollups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTree"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
     }
   },
   "components": {
@@ -2839,6 +2882,107 @@
             "items": {
               "type": "object",
               "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeNode": {
+        "type": "object",
+        "required": [
+          "name",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "verified_completions",
+          "children"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "verified_completions": {
+            "type": "integer"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeNode"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTree": {
+        "type": "object",
+        "required": [
+          "name",
+          "credit",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "verified_completions",
+          "children"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string",
+            "enum": [
+              "all",
+              "trusted",
+              "verified"
+            ]
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "verified_completions": {
+            "type": "integer"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeNode"
             }
           }
         },

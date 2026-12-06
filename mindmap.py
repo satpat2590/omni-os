@@ -54,11 +54,28 @@ def fetch_atma():
               "tag_ids": r[5] or []} for r in c.fetchall()]
 
     c.execute("""
-        SELECT task_id, count(*), sum(points), max(completed_at)
+        SELECT task_id,
+               count(*),
+               coalesce(sum(points), 0),
+               max(completed_at),
+               coalesce(sum(points) FILTER (WHERE credit_state = 'verified'), 0),
+               coalesce(sum(points) FILTER (WHERE credit_state = 'self_verified'), 0),
+               coalesce(sum(points) FILTER (WHERE credit_state IS NULL OR credit_state = 'unverified'), 0),
+               count(*) FILTER (WHERE credit_state = 'verified')
         FROM task_completions GROUP BY task_id
     """)
-    stats = {r[0]: {"completions": r[1], "points": r[2] or 0, "last": r[3]}
-             for r in c.fetchall()}
+    stats = {
+        r[0]: {
+            "completions": r[1],
+            "points": r[2] or 0,
+            "last": r[3],
+            "verified_points": r[4] or 0,
+            "self_verified_points": r[5] or 0,
+            "unverified_points": r[6] or 0,
+            "verified_completions": r[7] or 0,
+        }
+        for r in c.fetchall()
+    }
 
     # windowed growth scores (SPEC-growth-system-revamp-2026-08)
     try:
@@ -117,7 +134,8 @@ def main():
 
     # ---- aggregate stats up the tag tree ----
     # task stats roll up to every ancestor tag
-    tag_agg = {t["id"]: {"points": 0, "completions": 0, "last": None, "tasks": 0,
+    tag_agg = {t["id"]: {"points": 0, "verified_points": 0, "self_verified_points": 0, "unverified_points": 0,
+                         "completions": 0, "verified_completions": 0, "last": None, "tasks": 0,
                          "gs_num": 0.0, "gs_den": 0.0, "win_completions": 0}
                for t in tags}
 
@@ -129,8 +147,13 @@ def main():
             cur = tag_by_id[cur]["parent"]
         return chain
 
+    _EMPTY_STAT = {
+        "completions": 0, "verified_completions": 0, "points": 0,
+        "verified_points": 0, "self_verified_points": 0, "unverified_points": 0, "last": None,
+    }
+
     for task in tasks:
-        s = stats.get(task["id"], {"completions": 0, "points": 0, "last": None})
+        s = stats.get(task["id"], _EMPTY_STAT)
         g = growth_of(task["id"])
         seen = set()
         for tid in task["tag_ids"]:
@@ -139,7 +162,11 @@ def main():
                 seen.add(anc)
                 a = tag_agg[anc]
                 a["points"] += s["points"]
+                a["verified_points"] += s.get("verified_points", 0)
+                a["self_verified_points"] += s.get("self_verified_points", 0)
+                a["unverified_points"] += s.get("unverified_points", 0)
                 a["completions"] += s["completions"]
+                a["verified_completions"] += s.get("verified_completions", 0)
                 a["tasks"] += 1
                 a["gs_num"] += g["growth_score"] * g["expected_28d"]
                 a["gs_den"] += g["expected_28d"]
@@ -148,14 +175,19 @@ def main():
                     a["last"] = s["last"]
 
     # tasks without tags still count toward their category domain
-    domain_agg = defaultdict(lambda: {"points": 0, "completions": 0, "last": None, "tasks": 0,
+    domain_agg = defaultdict(lambda: {"points": 0, "verified_points": 0, "self_verified_points": 0, "unverified_points": 0,
+                                      "completions": 0, "verified_completions": 0, "last": None, "tasks": 0,
                                       "gs_num": 0.0, "gs_den": 0.0, "win_completions": 0})
     for task in tasks:
-        s = stats.get(task["id"], {"completions": 0, "points": 0, "last": None})
+        s = stats.get(task["id"], _EMPTY_STAT)
         g = growth_of(task["id"])
         d = domain_agg[fold(task["category"])]
         d["points"] += s["points"]
+        d["verified_points"] += s.get("verified_points", 0)
+        d["self_verified_points"] += s.get("self_verified_points", 0)
+        d["unverified_points"] += s.get("unverified_points", 0)
         d["completions"] += s["completions"]
+        d["verified_completions"] += s.get("verified_completions", 0)
         d["tasks"] += 1
         d["gs_num"] += g["growth_score"] * g["expected_28d"]
         d["gs_den"] += g["expected_28d"]
@@ -175,13 +207,19 @@ def main():
     nodes = []
     # tier 1: domains (exactly the 4 roots)
     for dom in ROOT_DOMAINS:
-        d = domain_agg.get(dom, {"points": 0, "completions": 0, "last": None, "tasks": 0,
+        d = domain_agg.get(dom, {"points": 0, "verified_points": 0, "self_verified_points": 0, "unverified_points": 0,
+                                 "completions": 0, "verified_completions": 0, "last": None, "tasks": 0,
                                  "gs_num": 0.0, "gs_den": 0.0, "win_completions": 0})
         gs = round(d["gs_num"] / d["gs_den"], 2) if d["gs_den"] else 0.0
         nodes.append({
             "id": f"domain-{dom}", "label": dom.capitalize(), "tier": 1,
             "type": "domain", "category": dom,
-            "points": d["points"], "completions": d["completions"],
+            "points": d["points"],
+            "verified_points": d["verified_points"],
+            "self_verified_points": d["self_verified_points"],
+            "unverified_points": d["unverified_points"],
+            "completions": d["completions"],
+            "verified_completions": d["verified_completions"],
             "task_count": d["tasks"], "warmth": round(warmth(d["last"]), 2),
             "growth_score": gs, "score_color": score_color(gs),
             "window_completions": d["win_completions"],
@@ -198,7 +236,12 @@ def main():
             "id": f"tag-{t['id']}", "label": t["name"], "tier": tier,
             "type": "field" if tier == 2 else "subfield",
             "category": t["category"], "parent": t["parent"],
-            "points": a["points"], "completions": a["completions"],
+            "points": a["points"],
+            "verified_points": a["verified_points"],
+            "self_verified_points": a["self_verified_points"],
+            "unverified_points": a["unverified_points"],
+            "completions": a["completions"],
+            "verified_completions": a["verified_completions"],
             "task_count": a["tasks"], "warmth": round(warmth(a["last"]), 2),
             "growth_score": gs, "score_color": score_color(gs),
             "window_completions": a["win_completions"],
@@ -206,13 +249,18 @@ def main():
 
     # tier 4: task leaves
     for task in tasks:
-        s = stats.get(task["id"], {"completions": 0, "points": 0, "last": None})
+        s = stats.get(task["id"], _EMPTY_STAT)
         g = growth_of(task["id"])
         gs = round(g["growth_score"], 2)
         nodes.append({
             "id": f"task-{task['id']}", "label": task["title"][:60], "tier": 4,
             "type": "task", "category": task["category"],
-            "points": s["points"], "completions": s["completions"],
+            "points": s["points"],
+            "verified_points": s.get("verified_points", 0),
+            "self_verified_points": s.get("self_verified_points", 0),
+            "unverified_points": s.get("unverified_points", 0),
+            "completions": s["completions"],
+            "verified_completions": s.get("verified_completions", 0),
             "priority": task["priority"],
             "assigned_to": task["assigned_to"]["name"],
             "assigned_type": task["assigned_to"]["type"],

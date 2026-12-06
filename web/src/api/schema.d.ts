@@ -438,6 +438,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skill-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hierarchical Soul Tree with credit-segmented point rollups
+         * @description Needs the `read` permission.
+         */
+        get: operations["getSkillTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -974,6 +994,34 @@ export interface components {
             results: {
                 [key: string]: unknown;
             }[];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeNode: {
+            name: string;
+            category?: string;
+            path?: string;
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+            completed_tasks: number;
+            verified_completions: number;
+            children: components["schemas"]["SkillTreeNode"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTree: {
+            name: string;
+            /** @enum {string} */
+            credit: "all" | "trusted" | "verified";
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+            completed_tasks: number;
+            verified_completions: number;
+            children: components["schemas"]["SkillTreeNode"][];
         } & {
             [key: string]: unknown;
         };
@@ -1691,6 +1739,30 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getSkillTree: {
+        parameters: {
+            query?: {
+                credit?: "all" | "trusted" | "verified";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillTree"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Invalid"];
         };
     };

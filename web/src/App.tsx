@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, type Completion, type Connection, can, Offline, type Task } from "./api/client";
+import {
+  ApiError,
+  api,
+  type Completion,
+  type Connection,
+  can,
+  Offline,
+  type SkillTree,
+  type Task,
+} from "./api/client";
 import { Complete } from "./screens/Complete";
 import { History } from "./screens/History";
 import { Pair } from "./screens/Pair";
@@ -24,6 +33,7 @@ export function App() {
   const [view, setView] = useState<View>({ name: "today" });
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [completions, setCompletions] = useState<Completion[] | null>(null);
+  const [skillTree, setSkillTree] = useState<SkillTree | null>(null);
   const [queued, setQueued] = useState<QueuedCheckIn[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -53,6 +63,12 @@ export function App() {
     } catch (error) {
       if (!(error instanceof Offline)) setFlash((error as Error).message);
       setCompletions((current) => current ?? []);
+    }
+    try {
+      const read = await cachedRead("skillTree", () => api.getSkillTree(c), isOffline);
+      setSkillTree(read.value);
+    } catch {
+      // Optional on older bridges or offline without cache
     }
   }, []);
 
@@ -109,6 +125,7 @@ export function App() {
     await forgetDevice();
     setTasks(null);
     setCompletions(null);
+    setSkillTree(null);
     setQueued([]);
     setConn(null);
   }
@@ -217,6 +234,7 @@ export function App() {
           <History
             conn={conn}
             completions={completions}
+            skillTree={skillTree}
             queued={queued}
             canConfirm={can(conn, "confirm")}
             onConfirmed={confirmed}

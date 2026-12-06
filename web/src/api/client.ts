@@ -18,6 +18,9 @@ export type Tag = Schemas["Tag"];
 export type Paired = Schemas["Paired"];
 export type Identity = Schemas["Identity"];
 export type Permission = Identity["permissions"][number];
+export type SkillTree = Schemas["SkillTree"];
+export type SkillTreeNode = Schemas["SkillTreeNode"];
+export type CreditFilter = SkillTree["credit"];
 
 export interface Connection {
   bridge: string;
@@ -164,4 +167,6 @@ export const api = {
     call<Completion[]>(conn, "GET", `/api/completions?limit=${limit}&offset=${offset}`),
   confirm: (conn: Connection, completionId: number, key: string) =>
     call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
+  getSkillTree: (conn: Connection, credit: CreditFilter = "all") =>
+    call<SkillTree>(conn, "GET", `/api/skill-tree?credit=${encodeURIComponent(credit)}`),
 };

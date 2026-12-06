@@ -37,7 +37,7 @@ from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
-from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
+from main import build_skill_tree_payload, complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
 from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
@@ -173,6 +173,11 @@ class DokimRunBody(BaseModel):
     dry_run: bool = False
     force_due: bool = False
     request_id: RequestId | None = None
+
+
+class SkillTreeQuery(BaseModel):
+    """``GET /api/skill-tree``: optional credit filter for effective points."""
+    credit: Literal["all", "trusted", "verified"] = "all"
 
 
 class NotFound(LookupError):
@@ -339,6 +344,11 @@ def list_plugin_records_api(credential, plugin_id, record_type=None, since=None,
 def list_dokim_providers_api(credential):
     connections.read_identity(credential)
     return dokim.list_providers(owner_id=connections.owner_id())
+
+
+def get_skill_tree_api(credential, credit: Literal["all", "trusted", "verified"] = "all"):
+    connections.read_identity(credential)
+    return build_skill_tree_payload(credit=credit, owner_id=connections.owner_id())
 
 
 def list_assessments_api(credential, completion_id):
@@ -629,6 +639,16 @@ def build_server(public_url=None):
             force_due=force_due,
         )
 
+    @server.tool()
+    def atma_get_skill_tree(
+        credit: Literal["all", "trusted", "verified"] = "all",
+    ) -> dict[str, Any]:
+        """Return the owner's hierarchical Soul Tree with credit-segmented point rollups
+        (points, verified_points, self_verified_points, unverified_points, verified_completions).
+        Pass credit='all' (default), 'trusted', or 'verified' to filter effective points.
+        Requires the read permission."""
+        return get_skill_tree_api(token(), credit=credit)
+
     return server
 
 
@@ -885,6 +905,14 @@ async def rest_run_dokim_check(request: Request):
             force_due=body.force_due,
         )
     )
+
+
+async def rest_get_skill_tree(request: Request):
+    try:
+        query = SkillTreeQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _invalid("Invalid query", exc)
+    return await _respond(get_skill_tree_api, _credential(request), query.credit)
 
 
 # Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
@@ -1189,6 +1217,33 @@ RESPONSE_SCHEMAS = {
         "proactive_completed": {"type": "integer"},
         "results": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
         "additionalProperties": True},
+    "SkillTreeNode": {"type": "object", "required": [
+        "name", "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "children"], "properties": {
+        "name": {"type": "string"},
+        "category": {"type": "string"},
+        "path": {"type": "string"},
+        "points": {"type": "number"},
+        "verified_points": {"type": "number"},
+        "self_verified_points": {"type": "number"},
+        "unverified_points": {"type": "number"},
+        "completed_tasks": {"type": "integer"},
+        "verified_completions": {"type": "integer"},
+        "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "additionalProperties": True},
+    "SkillTree": {"type": "object", "required": [
+        "name", "credit", "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "children"], "properties": {
+        "name": {"type": "string"},
+        "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
+        "points": {"type": "number"},
+        "verified_points": {"type": "number"},
+        "self_verified_points": {"type": "number"},
+        "unverified_points": {"type": "number"},
+        "completed_tasks": {"type": "integer"},
+        "verified_completions": {"type": "integer"},
+        "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "additionalProperties": True},
 }
 
 
@@ -1337,6 +1392,10 @@ def openapi_document(base_url=""):
                 "runDokimCheck", "Run Dokim corroboration checks and optional proactive auto-verification sweep",
                 "manage", _json(_ref("DokimRunResult")), body=body("DokimRunBody", False), retry=True,
                 errors=("400", "422"))},
+        "/api/skill-tree": {
+            "get": _operation(
+                "getSkillTree", "Hierarchical Soul Tree with credit-segmented point rollups", "read",
+                _json(_ref("SkillTree")), params=_query(SkillTreeQuery), errors=("422",))},
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -1428,6 +1487,7 @@ def rest_routes():
         Route("/api/completions/{completion_id:int}/assessments", rest_list_assessments, methods=["GET"]),
         Route("/api/tasks/{task_id:int}/verification", rest_set_task_verification, methods=["PUT"]),
         Route("/api/dokim/run", rest_run_dokim_check, methods=["POST"]),
+        Route("/api/skill-tree", rest_get_skill_tree, methods=["GET"]),
     ]
 
 
