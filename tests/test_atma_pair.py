@@ -197,3 +197,43 @@ def test_the_header_is_on_the_wire():
     ]
     assert {call["user_agent"] for call in seen} == {atma_pair.USER_AGENT}
     assert all("urllib" not in call["user_agent"].lower() for call in seen)
+
+
+def test_config_supports_remote_mcp_and_mcp_json_without_printing_secret(tmp_path):
+    assert {"remote-mcp", "mcp-json"} <= set(atma_pair.CLIENTS)
+    cred_path = tmp_path / "bot.credential"
+    ca_path = tmp_path / "atma-ca.pem"
+
+    remote_raw = atma_pair.config(
+        "remote-mcp",
+        "https://example.com/mcp",
+        "https://example.com/api",
+        cred_path,
+        ca_path=ca_path,
+    )
+    remote = json.loads(remote_raw)
+    assert remote["mcp_url"] == "https://example.com/mcp"
+    assert remote["rest_base"] == "https://example.com/api"
+    assert remote["headers"] == {"Authorization": f"Bearer <the contents of {cred_path}>"}
+    assert remote["ca_file"] == str(ca_path)
+
+    remote_no_ca = json.loads(
+        atma_pair.config("remote-mcp", "https://example.com/mcp", "https://example.com/api", cred_path)
+    )
+    assert "ca_file" not in remote_no_ca
+
+    mcp_raw = atma_pair.config(
+        "mcp-json",
+        "https://example.com/mcp",
+        "https://example.com/api",
+        cred_path,
+    )
+    mcp = json.loads(mcp_raw)
+    assert mcp == {
+        "mcpServers": {
+            "atma": {
+                "url": "https://example.com/mcp",
+                "headers": {"Authorization": f"Bearer <the contents of {cred_path}>"},
+            }
+        }
+    }

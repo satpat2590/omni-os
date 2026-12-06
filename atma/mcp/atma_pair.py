@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-CLIENTS = ("claude-code", "claude-desktop", "curl", "env")
+CLIENTS = ("claude-code", "claude-desktop", "remote-mcp", "mcp-json", "curl", "env")
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Same number as the bridge API (local_server.API_VERSION). Duplicated so this file stays stdlib-only.
 VERSION = "1.0.0"
@@ -158,6 +158,25 @@ def config(client, mcp_url, rest_base, credential_path, ca_path=None):
             "-y", "mcp-remote", mcp_url, "--header", "Authorization:${ATMA_AUTH}"], "env": env}}}
         return ("Add to claude_desktop_config.json, replacing the placeholder with the credential:\n"
                 + json.dumps(snippet, indent=2))
+    if client == "remote-mcp":
+        snippet = {
+            "mcp_url": mcp_url,
+            "rest_base": rest_base,
+            "headers": {"Authorization": f"Bearer <the contents of {credential_path}>"},
+        }
+        if ca_path:
+            snippet["ca_file"] = str(ca_path)
+        return json.dumps(snippet, indent=2)
+    if client == "mcp-json":
+        snippet = {
+            "mcpServers": {
+                "atma": {
+                    "url": mcp_url,
+                    "headers": {"Authorization": f"Bearer <the contents of {credential_path}>"},
+                }
+            }
+        }
+        return json.dumps(snippet, indent=2)
     if client == "curl":
         cacert = f' --cacert "{ca_path}"' if ca_path else ""
         return f'curl{cacert} -H "Authorization: Bearer {read}" {rest_base}/whoami'

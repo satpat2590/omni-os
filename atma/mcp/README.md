@@ -29,7 +29,7 @@ This prints a code such as `K7QW2-M9XRT`, valid once for 15 minutes (`--minutes`
 python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:AB:CD:… --client claude-code
 ```
 
-[`atma_pair.py`](atma_pair.py) uses only the Python standard library, so it runs on Windows, macOS and Linux, and an agent can run it itself. It downloads the bridge's private CA, keeps it only if it matches the fingerprint, and redeems the code over the verified connection. It then saves the credential (mode 600) and the CA under `~/.config/atma` (`%APPDATA%\atma` on Windows), and prints the setup for `claude-code`, `claude-desktop`, `curl` or `env` (all four by default). The credential itself is never printed. Behind a tunnel or another publicly trusted certificate, leave out `--fingerprint`.
+[`atma_pair.py`](atma_pair.py) uses only the Python standard library, so it runs on Windows, macOS and Linux, and an agent can run it itself. It downloads the bridge's private CA, keeps it only if it matches the fingerprint, and redeems the code over the verified connection. It then saves the credential (mode 600) and the CA under `~/.config/atma` (`%APPDATA%\atma` on Windows), and prints the setup for `claude-code`, `claude-desktop`, `remote-mcp`, `mcp-json`, `curl` or `env` (all six by default). The credential itself is never printed. Behind a tunnel or another publicly trusted certificate, leave out `--fingerprint`.
 
 How the pieces fit:
 
@@ -131,6 +131,37 @@ Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -
 ### The Atma app
 
 The bridge serves the [Atma app](../../web/README.md) (an installable web app) at `/app/` once it is built (`cd web && npm ci && npm run build`), or from `ATMA_APP_DIR`. Those files are public; the app holds no data until it pairs, and every `/api` call it makes carries its own credential. To use the app from another origin (a hosted copy or a desktop shell), list that origin in `ATMA_CORS_ORIGINS` (see Browser clients above); loopback origins such as the Vite dev server need nothing.
+
+## Export bundles, rotation, and connection lifecycle
+
+For hosted remote MCP clients that cannot run `atma_pair.py`, export a scoped configuration bundle directly:
+
+```sh
+./.omni-local/api/bin/python scripts/atma_agent.py export hosted-bot \
+  --allow read check_in \
+  --url https://bridge.example.test/mcp \
+  --expires-in 30d \
+  --format remote-mcp \
+  --out "$HOME/.config/omni/hosted-bot.json"
+```
+
+Supported `--format` values are `remote-mcp` (default, JSON with `mcp_url`, `rest_base`, `headers`, `permissions`, `expires_at`, `ca_fingerprint`), `mcp-json` (standard `mcpServers` JSON), `env`, `curl`, and `bundle` (all formats combined). Passing `--out <path>` writes the file atomically with mode `0600` and prints only the file path to stdout without echoing the token.
+
+Connections record `last_used_at` on each authenticated call and support an optional `expires_at` deadline (migration 017); expired connections are rejected just like revoked ones. Manage the lifecycle from the same CLI:
+
+```sh
+# Inspect active, expired, and revoked connections (including last_used_at and expires_at)
+./.omni-local/api/bin/python scripts/atma_agent.py list
+./.omni-local/api/bin/python scripts/atma_agent.py list --json
+
+# Atomically rotate a connection's bearer token (invalidates the old token immediately)
+./.omni-local/api/bin/python scripts/atma_agent.py rotate hosted-bot \
+  --expires-in 30d --format remote-mcp --out "$HOME/.config/omni/hosted-bot.json"
+
+# Inspect pending, redeemed, and expired pairing invites (secrets are never shown)
+./.omni-local/api/bin/python scripts/atma_agent.py invites
+./.omni-local/api/bin/python scripts/atma_agent.py invites --json
+```
 
 ## Hosted clients
 

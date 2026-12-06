@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
+import re
 import secrets
 import uuid
 
@@ -26,14 +27,48 @@ def owner_id() -> int:
 OWNER = owner_id()
 
 
-def issue(name, permissions, *, cursor=None):
+_UNSET = object()
+_DURATION_RE = re.compile(r"^\s*(\d+)\s*([smhd])\s*$", re.IGNORECASE)
+_DURATION_UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
+
+
+def parse_duration(spec: str) -> timedelta:
+    """Parse a positive duration such as '30d', '24h', '12h', '30m', or '60s'."""
+    match = _DURATION_RE.match(spec or "")
+    if not match:
+        raise ValueError("Duration must look like 30d, 24h, 15m, or 60s")
+    amount = int(match.group(1))
+    if amount <= 0:
+        raise ValueError("Duration must be greater than zero")
+    unit = _DURATION_UNITS[match.group(2).lower()]
+    return timedelta(**{unit: amount})
+
+
+def _normalize_expires_at(expires_at):
+    if expires_at is None:
+        return None
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    if not isinstance(expires_at, datetime):
+        raise ValueError("expires_at must be a datetime or ISO-8601 timestamp")
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at
+
+
+def _iso(value):
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+def issue(name, permissions, *, expires_at=None, cursor=None):
     _validate(name, permissions)
+    expires = _normalize_expires_at(expires_at)
     token = secrets.token_urlsafe(32)
     connection_id = str(uuid.uuid4())
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute("""INSERT INTO atma_connections(id,name,permissions,token_digest)
-                       VALUES (%s,%s,%s,%s)""",
-                    (connection_id, name.strip(), sorted({"read", *permissions}), digest(token)))
+        cur.execute("""INSERT INTO atma_connections(id,name,permissions,token_digest,expires_at)
+                       VALUES (%s,%s,%s,%s,%s)""",
+                    (connection_id, name.strip(), sorted({"read", *permissions}), digest(token), expires))
     return connection_id, token
 
 
@@ -99,12 +134,128 @@ def digest(text):
 def authorize(cur, token, permission, *, lock=False):
     if not token or len(token) > 512:
         raise PermissionError("Connection credential required")
-    cur.execute("SELECT id,name,permissions FROM atma_connections WHERE token_digest=%s AND revoked_at IS NULL"
+    cur.execute("""SELECT id,name,permissions FROM atma_connections
+                   WHERE token_digest=%s AND revoked_at IS NULL
+                     AND (expires_at IS NULL OR expires_at > now())"""
                 + (" FOR UPDATE" if lock else ""), (digest(token),))
     connection = cur.fetchone()
     if not connection or permission not in connection["permissions"]:
         raise PermissionError("Connection is unavailable or lacks this permission")
+    cur.execute("UPDATE atma_connections SET last_used_at=now() WHERE id=%s", (connection["id"],))
     return connection
+
+
+def rotate_connection(connection_id_or_name, *, expires_at=_UNSET, cursor=None):
+    """Atomically replace a connection's bearer token (invalidating the previous one immediately).
+
+    Accepts either a connection UUID or a unique active connection name. Refuses revoked
+    connections. Returns connection metadata alongside the new plaintext ``token`` once.
+    """
+    target = (str(connection_id_or_name) if connection_id_or_name is not None else "").strip()
+    if not target:
+        raise ValueError("Specify a connection ID or name")
+    try:
+        parsed_uuid = str(uuid.UUID(target))
+    except ValueError:
+        parsed_uuid = None
+
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        if parsed_uuid is not None:
+            cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at
+                           FROM atma_connections WHERE id=%s FOR UPDATE""", (parsed_uuid,))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"No connection found with ID {target}")
+            if row["revoked_at"] is not None:
+                raise ValueError("Cannot rotate a revoked connection")
+        else:
+            cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at
+                           FROM atma_connections WHERE name=%s ORDER BY created_at DESC FOR UPDATE""", (target,))
+            rows = cur.fetchall()
+            if not rows:
+                raise ValueError(f"No connection found named {target!r}")
+            active = [r for r in rows if r["revoked_at"] is None]
+            if not active:
+                raise ValueError("Cannot rotate a revoked connection")
+            if len(active) > 1:
+                raise ValueError("Multiple active connections share that name; specify the connection ID")
+            row = active[0]
+
+        next_expires = row["expires_at"] if expires_at is _UNSET else _normalize_expires_at(expires_at)
+        token = secrets.token_urlsafe(32)
+        cur.execute("""UPDATE atma_connections
+                       SET token_digest=%s, expires_at=%s
+                       WHERE id=%s
+                       RETURNING id,name,permissions,created_at,revoked_at,last_used_at,expires_at""",
+                    (digest(token), next_expires, row["id"]))
+        updated = cur.fetchone()
+
+    return {
+        "id": str(updated["id"]),
+        "name": updated["name"],
+        "permissions": sorted(updated["permissions"]),
+        "created_at": _iso(updated["created_at"]),
+        "last_used_at": _iso(updated["last_used_at"]),
+        "expires_at": _iso(updated["expires_at"]),
+        "token": token,
+    }
+
+
+def list_connections(*, cursor=None):
+    """List connections with lifecycle metadata (never exposing token digests)."""
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at,
+                              (expires_at IS NOT NULL AND expires_at <= now()) AS is_expired
+                       FROM atma_connections ORDER BY created_at""")
+        rows = cur.fetchall()
+    result = []
+    for row in rows:
+        if row["revoked_at"] is not None:
+            status = "revoked"
+        elif row["is_expired"]:
+            status = "expired"
+        else:
+            status = "active"
+        result.append({
+            "id": str(row["id"]),
+            "name": row["name"],
+            "permissions": sorted(row["permissions"]),
+            "status": status,
+            "created_at": _iso(row["created_at"]),
+            "revoked_at": _iso(row["revoked_at"]),
+            "last_used_at": _iso(row["last_used_at"]),
+            "expires_at": _iso(row["expires_at"]),
+        })
+    return result
+
+
+def list_invites(*, include_expired=True, cursor=None):
+    """List pairing invites (pending, redeemed, expired) without exposing code digests."""
+    where = "" if include_expired else " WHERE redeemed_at IS NOT NULL OR expires_at > now()"
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""SELECT id,name,permissions,created_at,expires_at,redeemed_at,connection_id,
+                              (redeemed_at IS NULL AND expires_at <= now()) AS is_expired
+                       FROM atma_connection_invites""" + where + " ORDER BY created_at")
+        rows = cur.fetchall()
+    result = []
+    for row in rows:
+        if row["redeemed_at"] is not None:
+            status = "redeemed"
+        elif row["is_expired"]:
+            status = "expired"
+        else:
+            status = "pending"
+        result.append({
+            "id": str(row["id"]),
+            "name": row["name"],
+            "permissions": sorted(row["permissions"]),
+            "status": status,
+            "created_at": _iso(row["created_at"]),
+            "expires_at": _iso(row["expires_at"]),
+            "redeemed_at": _iso(row["redeemed_at"]),
+            "connection_id": str(row["connection_id"]) if row["connection_id"] else None,
+        })
+    return result
 
 
 def read_identity(token):

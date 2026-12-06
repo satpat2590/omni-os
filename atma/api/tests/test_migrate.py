@@ -127,3 +127,29 @@ def test_routines_and_agent_connections_migrations_are_idempotent(make_database)
     _one(url, "INSERT INTO public.tasks(title, routine) VALUES ('Stretch', '{\"kind\":\"interval\",\"days\":1}'::jsonb)")
     assert _one(url, "SELECT count(*) FROM public.task_schedule_revisions")[0][0] == 1
     assert _one(url, "SELECT revision FROM public.atma_change_clock")[0][0] >= 1
+
+
+def test_connection_lifecycle_migration_is_idempotent(make_database):
+    url = make_database()
+    applied = migrate(url, out=io.StringIO())
+    assert "017" in applied
+    by_version = dict(migrations())
+    assert by_version["017"].name == "017_connection_lifecycle.sql"
+    # Re-running 017 under empty search_path must be harmless.
+    _one(url, "SET LOCAL search_path = '';\n" + by_version["017"].read_text())
+    cols = {
+        c for (c,) in _one(
+            url,
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='atma_connections'",
+        )
+    }
+    assert {"last_used_at", "expires_at"} <= cols
+    indexes = {
+        idx for (idx,) in _one(
+            url,
+            "SELECT indexname FROM pg_indexes "
+            "WHERE schemaname='public' AND tablename='atma_connections'",
+        )
+    }
+    assert "idx_atma_connections_expires_at" in indexes
