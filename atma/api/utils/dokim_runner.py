@@ -25,7 +25,7 @@ import zoneinfo
 
 from fastapi import HTTPException
 
-from . import dokim, dokim_rules, dokim_signals, evidence as evidence_store
+from . import dokim, dokim_precedence, dokim_rules, dokim_signals, evidence as evidence_store
 from .data import CompletionData, CompletionEvidence
 from .db import Database, db as default_db
 
@@ -181,7 +181,18 @@ def _evaluate_resolved(
             if not (s.external_id and (s.provider_id, s.external_id) in claimed)
         ]
 
-    res = dokim_rules.evaluate_rule(resolved.rule, signals)
+    sig_types = [str(c["signal"]) for c in (resolved.rule.get("clauses") or []) if c.get("signal")]
+    precedence_map = dokim_precedence.resolve_precedence_map_for_task(
+        cur,
+        task,
+        owner_id,
+        sig_types or ["*"],
+    )
+    res = dokim_rules.evaluate_rule(
+        resolved.rule,
+        signals,
+        precedence=precedence_map or None,
+    )
     if not res.matched:
         return False, res.quality, res.rationale, [], None, resolved.rule_name
     evidence_items = [s.to_evidence_dict() for s in res.matched_signals]

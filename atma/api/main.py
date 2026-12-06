@@ -23,6 +23,7 @@ from utils.data import (
     DomainSummaryTotals,
     MaintenanceSnapshotResponse,
     SubtreeRuleCreate,
+    ProviderPrecedenceCreate,
     TaskCreate,
     TaskRemainderResponse,
     TaskResponse,
@@ -31,7 +32,7 @@ from utils.data import (
 )
 from utils.tags import auto_tag_task
 from psycopg2.extras import Json
-from utils import connections, dokim, dokim_rules, dokim_runner, evidence as evidence_store, governance, routines
+from utils import connections, dokim, dokim_precedence, dokim_rules, dokim_runner, evidence as evidence_store, governance, routines
 from utils.data import TagMove
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -1455,6 +1456,58 @@ async def api_delete_dokim_rule(
     if not deleted:
         raise HTTPException(status_code=404, detail="Dokim subtree rule not found")
     return {"deleted": True, "id": rule_id}
+
+
+@app.get("/api/dokim/precedence")
+async def api_list_dokim_precedence(
+    subtree_slug: Optional[str] = None,
+    record_type: Optional[str] = None,
+    enabled_only: bool = False,
+):
+    """List Dokim provider precedence rules."""
+    try:
+        return dokim_precedence.list_provider_precedence(
+            owner_id=_default_owner_id(),
+            subtree_slug=subtree_slug,
+            record_type=record_type,
+            enabled_only=enabled_only,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/dokim/precedence")
+async def api_upsert_dokim_precedence(
+    payload: ProviderPrecedenceCreate,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Create or update a Dokim provider precedence rule."""
+    try:
+        return dokim_precedence.upsert_provider_precedence(
+            owner_id=_default_owner_id(),
+            subtree_slug=payload.subtree_slug,
+            record_type=payload.record_type,
+            providers=payload.providers,
+            mode=payload.mode,
+            enabled=payload.enabled,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/dokim/precedence/{precedence_id}")
+async def api_delete_dokim_precedence(
+    precedence_id: int,
+    _: AgentPrincipal = Depends(require_write_agent),
+):
+    """Delete a Dokim provider precedence rule."""
+    deleted = dokim_precedence.delete_provider_precedence(
+        owner_id=_default_owner_id(),
+        precedence_id=precedence_id,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Dokim provider precedence rule not found")
+    return {"deleted": True, "id": precedence_id}
 
 
 @app.get("/api/dokim/checks")

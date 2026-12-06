@@ -421,6 +421,44 @@ def list_providers(
     )
 
 
+def _check_precedence_for_row(cur, row: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    from . import dokim_precedence
+
+    snap = row.get("rule_snapshot") or {}
+    if isinstance(snap, Mapping) and isinstance(snap.get("precedence"), Mapping):
+        return dict(snap["precedence"])
+    task_id = row.get("task_id")
+    owner_id = int(row.get("owner_id") or 1)
+    if task_id is None:
+        return None
+    cur.execute("SELECT id, category, verification FROM public.tasks WHERE id = %s", (int(task_id),))
+    task = cur.fetchone()
+    if not task:
+        return None
+    sig_types: List[str] = []
+    if isinstance(snap, Mapping):
+        rule = snap.get("rule") or {}
+        if isinstance(rule, Mapping):
+            sig_types = [str(c["signal"]) for c in (rule.get("clauses") or []) if isinstance(c, Mapping) and c.get("signal")]
+    if not sig_types:
+        resolved_rule = dokim_rules.resolve_task_rule(cur, dict(task), owner_id)
+        if resolved_rule is not None and isinstance(resolved_rule.rule, Mapping):
+            sig_types = [
+                str(c["signal"])
+                for c in (resolved_rule.rule.get("clauses") or [])
+                if isinstance(c, Mapping) and c.get("signal")
+            ]
+    prec_map = dokim_precedence.resolve_precedence_map_for_task(
+        cur,
+        dict(task),
+        owner_id,
+        sig_types or ["*"],
+    )
+    if not prec_map:
+        return None
+    return {k: v.to_dict() for k, v in prec_map.items()}
+
+
 def list_checks(
     owner_id: int = 1,
     *,
@@ -447,18 +485,23 @@ def list_checks(
         clauses.append("c.provider_id = %s")
         params.append(provider_id.strip())
     params.append(int(limit))
-    return conn.query(
-        """SELECT c.id, c.owner_id, c.task_id, t.title AS task_title, c.completion_id,
-                  c.provider_id, c.window_start, c.window_end, c.status, c.attempts,
-                  c.max_attempts, c.next_run_at, c.last_error, c.assessment_id,
-                  c.rule_snapshot, c.created_at, c.updated_at
-           FROM public.dokim_checks c
-           LEFT JOIN public.tasks t ON t.id = c.task_id
-           WHERE """ + " AND ".join(clauses) + """
-           ORDER BY c.created_at DESC, c.id DESC
-           LIMIT %s""",
-        tuple(params),
-    )
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT c.id, c.owner_id, c.task_id, t.title AS task_title, c.completion_id,
+                      c.provider_id, c.window_start, c.window_end, c.status, c.attempts,
+                      c.max_attempts, c.next_run_at, c.last_error, c.assessment_id,
+                      c.rule_snapshot, c.created_at, c.updated_at
+               FROM public.dokim_checks c
+               LEFT JOIN public.tasks t ON t.id = c.task_id
+               WHERE """ + " AND ".join(clauses) + """
+               ORDER BY c.created_at DESC, c.id DESC
+               LIMIT %s""",
+            tuple(params),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+        for row in rows:
+            row["precedence"] = _check_precedence_for_row(cur, row)
+        return rows
 
 
 def list_subtree_rules(

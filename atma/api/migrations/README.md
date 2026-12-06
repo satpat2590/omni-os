@@ -24,6 +24,7 @@
 | `016_dokim_rules_and_checks.sql` | Adds `dokim_subtree_rules` (declarative verification rules attached to Soul Tree subtrees) and `dokim_checks` (corroboration queue with retry/expiry and deduplicated pending checks). |
 | `017_connection_lifecycle.sql` | Adds `last_used_at` and `expires_at` (with a partial active-expiry index) to `atma_connections` for credential lifecycle tracking and time-bounded tokens. |
 | `018_dokim_workout_view.sql` | Creates the `dokim` schema and normalized daily workout views (`dokim.daily_workouts`, `dokim.whoop_daily_workouts`) over `public.plugin_records` (`record_type = 'workout'`). |
+| `019_dokim_provider_precedence.sql` | Adds `dokim_provider_precedence` (per-subtree / per-record-type provider ranking) and `plugin_records.entity_group_key` for cross-provider entity resolution. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

@@ -133,6 +133,7 @@ class SignalRecord:
     plugin_record_id: Optional[int] = None
     evidence_id: Optional[str] = None
     summary: Optional[str] = None
+    entity_group_key: Optional[str] = None
 
     def format_summary(self) -> str:
         if self.summary:
@@ -174,6 +175,8 @@ class SignalRecord:
             meta.setdefault("stream", self.stream)
         if self.plugin_record_id is not None:
             meta.setdefault("plugin_record_id", self.plugin_record_id)
+        if self.entity_group_key is not None:
+            meta.setdefault("entity_group_key", self.entity_group_key)
         meta.setdefault("instrument", self.provider_id)
         return {
             "kind": "telemetry",
@@ -300,7 +303,7 @@ def fetch_signals(
 
     plugin_rows = _query_rows(
         "SELECT r.id, r.owner_id, r.plugin_id, r.stream, r.external_id, r.record_type, "
-        "r.observed_at, r.ended_at, r.normalized, r.content_hash "
+        "r.observed_at, r.ended_at, r.normalized, r.content_hash, r.entity_group_key "
         "FROM public.plugin_records r "
         "JOIN public.plugin_configs c "
         "  ON c.owner_id = r.owner_id AND c.plugin_id = r.plugin_id "
@@ -339,6 +342,7 @@ def fetch_signals(
             content_hash=row.get("content_hash"),
             stream=row.get("stream"),
             plugin_record_id=int(row["id"]),
+            entity_group_key=row.get("entity_group_key"),
         )
         signals.append(sig)
         if sig.external_id:
@@ -397,6 +401,7 @@ def fetch_signals(
             content_hash=row.get("content_hash"),
             evidence_id=row["id"],
             summary=meta.get("summary"),
+            entity_group_key=meta.get("entity_group_key"),
         )
         signals.append(sig)
         if ext_id:
@@ -490,23 +495,33 @@ def list_dokim_providers(
         cursor=cursor,
     )
 
+    from . import dokim_precedence
+
+    precedence_summary = dokim_precedence.get_provider_precedence_summary(
+        owner_id=owner_id,
+        database=database,
+        cursor=cursor,
+    )
+
     providers: List[Dict[str, Any]] = []
     for row in rows:
         compat = dict(row.get("atma_compat") or {})
+        pid = row["plugin_id"]
         providers.append({
-            "provider_id": row["plugin_id"],
+            "provider_id": pid,
             "kind": "plugin",
-            "display_name": row["plugin_id"].replace("_", " ").title(),
+            "display_name": pid.replace("_", " ").title(),
             "enabled": True,
             "dokim_registered": True,
             "managed_by": row.get("managed_by") or "atma",
             "streams": list(row.get("streams") or []),
             "signal_types": list(compat.get("signal_types") or []),
-            "dokim_sources": list(compat.get("dokim_sources") or [row["plugin_id"]]),
+            "dokim_sources": list(compat.get("dokim_sources") or [pid]),
             "suggested_subtrees": list(compat.get("suggested_subtrees") or []),
             "last_health_status": row.get("last_health_status"),
             "last_sync_status": row.get("last_sync_status"),
             "last_sync_at": row.get("last_sync_at"),
+            "precedence": precedence_summary.get(pid, {"best_rank": None, "rules": []}),
         })
 
     if include_builtins:
@@ -528,6 +543,209 @@ def list_dokim_providers(
                 "last_health_status": "ok",
                 "last_sync_status": None,
                 "last_sync_at": None,
+                "precedence": precedence_summary.get(name, {"best_rank": None, "rules": []}),
             })
 
     return providers
+
+
+# ---------------------------------------------------------------------------
+# Cross-provider entity resolution & precedence filtering (OMNI-143)
+# ---------------------------------------------------------------------------
+
+_SPORT_ALIASES: Dict[str, str] = {
+    "run": "running",
+    "running": "running",
+    "treadmill_running": "running",
+    "trail_running": "running",
+    "cycle": "cycling",
+    "cycling": "cycling",
+    "biking": "cycling",
+    "indoor_cycling": "cycling",
+    "spin": "cycling",
+    "weightlifting": "strength",
+    "strength_training": "strength",
+    "functional_fitness": "strength",
+    "strength": "strength",
+    "traditional_strength_training": "strength",
+    "walk": "walking",
+    "walking": "walking",
+    "hike": "hiking",
+    "hiking": "hiking",
+    "swim": "swimming",
+    "swimming": "swimming",
+    "hiit": "hiit",
+    "high_intensity_interval_training": "hiit",
+    "yoga": "yoga",
+    "rowing": "rowing",
+}
+_GENERIC_SPORTS = frozenset({"", "workout", "other", "unknown", "generic", "activity"})
+
+
+def normalize_sport(metrics: Mapping[str, Any]) -> Optional[str]:
+    """Normalize sport/sport_id across providers into a canonical lowercase sport name."""
+    raw = metrics.get("sport")
+    if isinstance(raw, str) and raw.strip():
+        cleaned = raw.strip().lower().replace(" ", "_").replace("-", "_")
+        if cleaned in _GENERIC_SPORTS:
+            return None
+        return _SPORT_ALIASES.get(cleaned, cleaned)
+    sport_id = metrics.get("sport_id")
+    if sport_id is not None and not isinstance(sport_id, bool):
+        try:
+            mapped = verifiers.SPORT_NAMES.get(int(sport_id))
+        except (TypeError, ValueError):
+            mapped = None
+        if isinstance(mapped, str) and mapped.strip():
+            cleaned = mapped.strip().lower().replace(" ", "_").replace("-", "_")
+            if cleaned not in _GENERIC_SPORTS:
+                return _SPORT_ALIASES.get(cleaned, cleaned)
+    return None
+
+
+def signal_duration_min(sig: SignalRecord) -> Optional[float]:
+    """Extract duration in minutes from metrics or ``ended_at - observed_at``."""
+    for key in ("duration_min", "duration_minutes"):
+        val = _as_float(sig.metrics.get(key))
+        if val is not None:
+            return val
+    if sig.ended_at is not None:
+        return round((sig.ended_at - sig.observed_at).total_seconds() / 60.0, 2)
+    return None
+
+
+def signals_match_same_event(
+    a: SignalRecord,
+    b: SignalRecord,
+    *,
+    start_tolerance_sec: float = 900.0,
+) -> bool:
+    """Return True if two signals represent the same physical event across providers."""
+    if a.signal_type != b.signal_type:
+        return False
+
+    if a.entity_group_key and b.entity_group_key:
+        return a.entity_group_key == b.entity_group_key
+
+    if a.provider_id == b.provider_id:
+        return False
+
+    if a.signal_type == "workout":
+        if abs((a.observed_at - b.observed_at).total_seconds()) > start_tolerance_sec:
+            return False
+        dur_a = signal_duration_min(a)
+        dur_b = signal_duration_min(b)
+        if dur_a is not None and dur_b is not None:
+            tol = max(5.0, 0.25 * max(dur_a, dur_b))
+            if abs(dur_a - dur_b) > tol:
+                return False
+        sport_a = normalize_sport(a.metrics)
+        sport_b = normalize_sport(b.metrics)
+        if sport_a is not None and sport_b is not None and sport_a != sport_b:
+            return False
+        return True
+
+    if a.signal_type in ("daily_hr", "recovery"):
+        return a.observed_at.astimezone(timezone.utc).date() == b.observed_at.astimezone(timezone.utc).date()
+
+    return False
+
+
+def resolve_signal_groups(
+    signals: Sequence[SignalRecord],
+    *,
+    start_tolerance_sec: float = 900.0,
+) -> List[List[SignalRecord]]:
+    """Cluster signals into logical physical-event groups across providers."""
+    n = len(signals)
+    if n == 0:
+        return []
+
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x: int, y: int) -> None:
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[ry] = rx
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            if find(i) == find(j):
+                continue
+            if signals_match_same_event(signals[i], signals[j], start_tolerance_sec=start_tolerance_sec):
+                union(i, j)
+
+    buckets: Dict[int, List[SignalRecord]] = {}
+    for idx, sig in enumerate(signals):
+        buckets.setdefault(find(idx), []).append(sig)
+
+    groups = list(buckets.values())
+    for grp in groups:
+        if len(grp) > 1:
+            existing_key = next((s.entity_group_key for s in grp if s.entity_group_key), None)
+            if existing_key is None:
+                earliest = min(s.observed_at for s in grp).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                existing_key = f"{grp[0].signal_type}:{earliest}"
+            for s in grp:
+                if not s.entity_group_key:
+                    s.entity_group_key = existing_key
+    return groups
+
+
+def apply_provider_precedence(
+    signals: Sequence[SignalRecord],
+    precedence: Any,
+    *,
+    start_tolerance_sec: float = 900.0,
+) -> Tuple[List[SignalRecord], Dict[str, Any]]:
+    """Resolve cross-provider entity groups and filter to the precedence winner.
+
+    ``precedence`` may be a ``ResolvedPrecedence`` instance, a mapping of
+    ``record_type -> ResolvedPrecedence`` (with optional ``'*'`` fallback), or ``None``.
+    """
+    groups = resolve_signal_groups(signals, start_tolerance_sec=start_tolerance_sec)
+    if not precedence:
+        return list(signals), {
+            "total_signals": len(signals),
+            "groups_count": len(groups),
+            "deduped_count": 0,
+            "kept_count": len(signals),
+        }
+
+    kept: List[SignalRecord] = []
+    deduped = 0
+
+    for grp in groups:
+        sig_type = grp[0].signal_type
+        if isinstance(precedence, Mapping):
+            prec = precedence.get(sig_type) or precedence.get("*")
+        else:
+            prec = precedence
+
+        if prec is None or not getattr(prec, "providers", None):
+            kept.extend(grp)
+            continue
+
+        if prec.mode == "strict":
+            winner_provider = prec.providers[0]
+            winners = [s for s in grp if s.provider_id == winner_provider]
+            kept.extend(winners)
+            deduped += len(grp) - len(winners)
+        else:
+            best_rank = min(prec.rank_of(s.provider_id) for s in grp)
+            winners = [s for s in grp if prec.rank_of(s.provider_id) == best_rank]
+            kept.extend(winners)
+            deduped += len(grp) - len(winners)
+
+    return kept, {
+        "total_signals": len(signals),
+        "groups_count": len(groups),
+        "deduped_count": deduped,
+        "kept_count": len(kept),
+    }
