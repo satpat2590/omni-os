@@ -260,3 +260,24 @@ What `migrate-from-atma` does:
    export it from `lib/src/omnikit/plugins/providers/__init__.py`.
 4. Add offline unit tests under `lib/tests/test_<provider>_plugin.py` covering manifest metadata,
    all `health_check` classifications, pagination/parsing, and canonical record normalization.
+
+---
+
+## Data Contracts & Extension Hooks
+
+Plugin **connection/auth management** (`AuthSpec`, OAuth token stores, and `~/.config/omni/*.env`) is
+explicitly separated from **Data Contracts** (`lib/src/omnikit/plugins/data_contract.py`):
+
+- **`DataContract` / `StreamContract` / `FieldSpec` / `PullConfig`**: Declarative, non-secret schemas
+  and default pull schedules/limits. Built-in contracts are registered out-of-the-box for `whoop`
+  (`WHOOP_DATA_CONTRACT`) and `spotify` (`SPOTIFY_DATA_CONTRACT`).
+- **Inspect contracts**:
+  ```bash
+  omni plugin contract              # list all registered data contracts
+  omni plugin contract spotify --json
+  ```
+- **Extension Hooks (`HookRegistry`)**: Technical users can register custom `register_pull_hook(...)`
+  (additive records) and `register_transform_hook(...)` (per-record enrichment/filtering) hooks
+  without altering default schemas. Every record produced by `apply_hooks(...)` is validated against
+  the plugin's `DataContract` before being persisted in `PluginManager.sync()` or `atma.api.utils.plugins.sync_plugin()`.
+- Secrets remain strictly in `~/.config/omni/*.env` and never enter `PullConfig` or `DataContract`.

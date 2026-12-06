@@ -625,9 +625,37 @@ def sync_plugin(
             "errors": list(pull_res.errors),
         }
 
+    try:
+        records_to_write = sdk.apply_hooks(
+            manifest.id,
+            pull_res.records,
+            cfg,
+            _env_map(env),
+            since=since_dt,
+            cursor=prior_cursor,
+        )
+    except Exception as exc:  # noqa: BLE001
+        err_msg = f"extension hook failed: {exc}"
+        if sync_run_id is not None:
+            _finish_sync_run(conn, sync_run_id, status="failed", error=err_msg)
+            conn.query(
+                "UPDATE public.plugin_configs SET "
+                "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, updated_at = NOW() "
+                "WHERE owner_id = %s AND plugin_id = %s",
+                (err_msg, int(owner_id), manifest.id),
+            )
+        return {
+            "ok": False,
+            "plugin_id": manifest.id,
+            "sync_run_id": sync_run_id,
+            "records_pulled": 0,
+            "records_upserted": 0,
+            "errors": [err_msg],
+        }
+
     # Preserve prior cursor on empty poll so in-progress workouts/delayed exports are never skipped.
     next_cursor = dict(pull_res.next_cursor or {})
-    if not pull_res.records:
+    if not records_to_write:
         if "last_sync_at" in prior_cursor:
             next_cursor["last_sync_at"] = prior_cursor["last_sync_at"]
         else:
@@ -638,20 +666,20 @@ def sync_plugin(
             "ok": True,
             "dry_run": True,
             "plugin_id": manifest.id,
-            "records_pulled": len(pull_res.records),
+            "records_pulled": len(records_to_write),
             "counts": dict(pull_res.counts),
             "next_cursor": next_cursor,
         }
 
     try:
-        inserted, updated, skipped = _upsert_records(conn, owner_id, pull_res.records)
+        inserted, updated, skipped = _upsert_records(conn, owner_id, records_to_write)
     except Exception as exc:  # noqa: BLE001
         err_msg = f"record upsert failed: {exc}"
         _finish_sync_run(
             conn,
             sync_run_id,
             status="failed",
-            records_pulled=len(pull_res.records),
+            records_pulled=len(records_to_write),
             error=err_msg,
         )
         conn.query(
@@ -667,7 +695,7 @@ def sync_plugin(
         conn,
         sync_run_id,
         status="ok",
-        records_pulled=len(pull_res.records),
+        records_pulled=len(records_to_write),
         records_upserted=upserted,
     )
     conn.query(
@@ -984,3 +1012,32 @@ def list_sync_runs(
         "ORDER BY started_at DESC, id DESC LIMIT %s",
         (int(owner_id), int(limit)),
     )
+
+
+def get_plugin_data_contract(plugin_id: str) -> Dict[str, Any]:
+    """Return the declarative data contract and registered hooks for ``plugin_id``."""
+    sdk = _sdk()
+    pid = (plugin_id or "").strip()
+    if not pid:
+        raise ValueError("plugin_id must be a non-empty string")
+    try:
+        contract = sdk.get_data_contract(pid)
+    except KeyError as exc:
+        raise LookupError(str(exc)) from exc
+    return {
+        **contract.to_dict(),
+        "hooks": sdk.list_hooks(pid).get(pid, {"pull": [], "transform": []}),
+    }
+
+
+def list_plugin_data_contracts() -> List[Dict[str, Any]]:
+    """Return all registered plugin data contracts (separate from auth/connection state)."""
+    sdk = _sdk()
+    hooks = sdk.list_hooks()
+    return [
+        {
+            **c.to_dict(),
+            "hooks": hooks.get(c.plugin_id, {"pull": [], "transform": []}),
+        }
+        for c in sdk.list_data_contracts()
+    ]

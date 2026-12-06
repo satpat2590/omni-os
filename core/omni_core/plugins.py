@@ -425,6 +425,30 @@ class PluginManager:
                 out.append({**saved, "registered": False})
         return out
 
+    def get_data_contract(self, plugin_id: str) -> Dict[str, Any]:
+        """Return the declarative data contract and registered hook names for ``plugin_id``."""
+        sdk = _sdk()
+        try:
+            contract = sdk.get_data_contract(plugin_id)
+        except KeyError as exc:
+            raise PluginCoreError(str(exc)) from exc
+        return {
+            **contract.to_dict(),
+            "hooks": sdk.list_hooks(plugin_id).get(plugin_id, {"pull": [], "transform": []}),
+        }
+
+    def list_data_contracts(self) -> List[Dict[str, Any]]:
+        """Return all registered plugin data contracts (separate from auth/connection state)."""
+        sdk = _sdk()
+        hooks = sdk.list_hooks()
+        return [
+            {
+                **c.to_dict(),
+                "hooks": hooks.get(c.plugin_id, {"pull": [], "transform": []}),
+            }
+            for c in sdk.list_data_contracts()
+        ]
+
     def enable(
         self,
         plugin_id: str,
@@ -714,19 +738,34 @@ class PluginManager:
                 "errors": list(pull_res.errors),
             }
 
+        try:
+            records_to_write = _sdk().apply_hooks(
+                plugin_id,
+                pull_res.records,
+                config,
+                self._env,
+                since=since,
+                cursor=config.cursor,
+            )
+        except Exception as exc:  # noqa: BLE001
+            err_msg = f"extension hook failed: {exc}"
+            if sync_run_id is not None:
+                self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
+            raise PluginCoreError(err_msg) from exc
+
         if dry_run:
             return {
                 "ok": True,
                 "dry_run": True,
                 "plugin_id": plugin_id,
-                "records_fetched": len(pull_res.records),
+                "records_fetched": len(records_to_write),
                 "counts": dict(pull_res.counts),
                 "next_cursor": dict(pull_res.next_cursor),
             }
 
         try:
             sink = build_sink(config.storage, dsn_url=self._dsn(), env=self._env)
-            sink_result = sink.write(pull_res.records)
+            sink_result = sink.write(records_to_write)
             retention_deleted = 0
             if plugin_id == "spotify" and config.options.get("retention_days"):
                 from omnikit.plugins.retention import prune_records
@@ -769,7 +808,7 @@ class PluginManager:
         if "atma" in config.consumers and manifest.atma_compat.compatible:
             atma_ok, atma_detail = self._dispatch_atma_consumer(
                 plugin_id,
-                pull_res.records,
+                records_to_write,
                 run_dokim=run_dokim,
             )
             consumer_results["atma"] = atma_detail
@@ -781,7 +820,7 @@ class PluginManager:
         self._finish_sync_run(
             sync_run_id,
             status=final_status,
-            records_fetched=len(pull_res.records),
+            records_fetched=len(records_to_write),
             records_inserted=sink_result.inserted,
             records_updated=sink_result.updated,
             records_skipped=sink_result.skipped,
@@ -1142,6 +1181,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     mig_p.add_argument("--provider", action="append", dest="providers", help="filter to specific provider ID")
     mig_p.add_argument("--json", dest="as_json", action="store_true")
 
+    contract_p = sub.add_parser(
+        "contract",
+        help="inspect plugin data contracts and registered extension hooks",
+    )
+    contract_p.add_argument("plugin_id", nargs="?")
+    contract_p.add_argument("--json", dest="as_json", action="store_true")
+
 
 def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) -> int:
     mgr = manager or PluginManager()
@@ -1261,6 +1307,22 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                 mode = "dry-run" if summary.get("dry_run") else "migrated"
                 print(f"migrate-from-atma ({mode}): providers={','.join(summary.get('providers') or []) or '(none)'}")
             return 0 if summary.get("ok") else 1
+
+        if cmd == "contract":
+            if opts.plugin_id:
+                data: Any = mgr.get_data_contract(opts.plugin_id)
+                items_c = [data]
+            else:
+                items_c = mgr.list_data_contracts()
+                data = items_c
+            if as_json:
+                print(json.dumps(data, indent=2))
+            else:
+                for c in items_c:
+                    streams = ",".join(s["stream"] for s in c["streams"])
+                    sched = c["default_pull"]["poll_schedule"]
+                    print(f"{c['plugin_id']:<16} v{c['version']:<8} streams={streams} schedule={sched!r}")
+            return 0
 
         raise PluginCoreError(f"unknown plugin command {cmd!r}")
     except RuntimeError as exc:
