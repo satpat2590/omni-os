@@ -1,0 +1,2471 @@
+{
+  "configuration": {
+    "source_commit": "40ae688c2f0a870d0e6b6382429563aa69d3f4d2",
+    "date": "2026-12-05",
+    "architecture": "arm64",
+    "provider": "CPUExecutionProvider",
+    "tree_nodes": 151,
+    "sha256": {
+      "atma/soul_tree/omni_soul_tree.yaml": "a84317d1e6efd7b75c3787fba07ce2de7c03fe9ae5795a8b4aa74790900df78e",
+      "atma/api/utils/classifiers/benchmark_real.json": "66d760ee3d35b822d27c5c83273add89d3ab18d83e6ddcacf74a8f54abb1638a",
+      "atma/api/utils/classifiers/benchmark_curated.json": "ed726e04cdeaf4a0bc8ea5d60e18e62ecfcdbdad50e8ccdd0bf41760bd002c92"
+    },
+    "model_sha256": {
+      "encoder.onnx": "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474",
+      "verifier.onnx": "ef41fe8474f6070373f97fbe8362461d55108f387723280fcdb64f8015133db2"
+    },
+    "prototype": {
+      "artifact": "prototype_head_wave1",
+      "manifest_sha256": "93804eab6174197641ec6eb52f902e501db979eaadc1d445ee4715193880710a",
+      "prototypes_sha256": "6686e50750a3cb7c9514185dce72ba15c05d1885c964f2b10200f374e212078e",
+      "trained_tree_hash": "04a51cc384aa8c30124e36e0bd57abcce1c900d85914cfdd740e1c327b32f93f",
+      "trained_nodes": 137
+    }
+  },
+  "reports": {
+    "local": {
+      "curated/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 59,
+        "classifiable_cases": 51,
+        "abstain_cases": 8,
+        "root_accuracy": 0.7059,
+        "exact_path_accuracy": 0.7059,
+        "strict_exact_match": 0.6471,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7458,
+        "wrong_answer_rate": 0.0508,
+        "path_precision": 0.9231,
+        "path_recall": 0.6429,
+        "path_f1": 0.7579,
+        "expected_calibration_error": 0.4283,
+        "answered_cases": 39,
+        "root_confusion": {
+          "physical": {
+            "mental": 1,
+            "unclassified": 4,
+            "physical": 7
+          },
+          "mental": {
+            "unclassified": 8,
+            "mental": 15,
+            "social": 2
+          },
+          "financial": {
+            "financial": 8,
+            "mental": 1,
+            "unclassified": 1,
+            "social": 1
+          },
+          "social": {
+            "social": 6
+          },
+          "unclassified": {
+            "unclassified": 8
+          }
+        },
+        "avg_candidates_evaluated": 17.39,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8848,
+        "graded_score": 0.7643,
+        "ranked_cases": 51,
+        "ranking_sources": {
+          "returned": 6,
+          "tree_walk": 45
+        },
+        "recall_at_1": 0.7059,
+        "recall_at_3": 0.7059,
+        "recall_at_5": 0.7157,
+        "mrr": 0.7451,
+        "ndcg_at_5": 0.7194,
+        "coverage": 0.661,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1"
+        ]
+      },
+      "curated/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 28,
+        "classifiable_cases": 24,
+        "abstain_cases": 4,
+        "root_accuracy": 0.7083,
+        "exact_path_accuracy": 0.7083,
+        "strict_exact_match": 0.625,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.75,
+        "wrong_answer_rate": 0.0714,
+        "path_precision": 0.8947,
+        "path_recall": 0.6296,
+        "path_f1": 0.7391,
+        "expected_calibration_error": 0.4094,
+        "answered_cases": 19,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 2,
+            "physical": 4
+          },
+          "mental": {
+            "unclassified": 3,
+            "mental": 7,
+            "social": 2
+          },
+          "social": {
+            "social": 3
+          },
+          "financial": {
+            "financial": 3,
+            "mental": 1,
+            "social": 1
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 16.54,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8905,
+        "graded_score": 0.7566,
+        "ranked_cases": 24,
+        "ranking_sources": {
+          "returned": 3,
+          "tree_walk": 21
+        },
+        "recall_at_1": 0.7083,
+        "recall_at_3": 0.7083,
+        "recall_at_5": 0.7083,
+        "mrr": 0.75,
+        "ndcg_at_5": 0.7178,
+        "coverage": 0.6786,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": null,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "curated/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 31,
+        "classifiable_cases": 27,
+        "abstain_cases": 4,
+        "root_accuracy": 0.7037,
+        "exact_path_accuracy": 0.7037,
+        "strict_exact_match": 0.6667,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7419,
+        "wrong_answer_rate": 0.0323,
+        "path_precision": 0.95,
+        "path_recall": 0.6552,
+        "path_f1": 0.7755,
+        "expected_calibration_error": 0.4462,
+        "answered_cases": 20,
+        "root_confusion": {
+          "physical": {
+            "mental": 1,
+            "unclassified": 2,
+            "physical": 3
+          },
+          "mental": {
+            "unclassified": 5,
+            "mental": 8
+          },
+          "financial": {
+            "financial": 5,
+            "unclassified": 1
+          },
+          "social": {
+            "social": 3
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 18.16,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8797,
+        "graded_score": 0.7712,
+        "ranked_cases": 27,
+        "ranking_sources": {
+          "returned": 3,
+          "tree_walk": 24
+        },
+        "recall_at_1": 0.7037,
+        "recall_at_3": 0.7037,
+        "recall_at_5": 0.7222,
+        "mrr": 0.7407,
+        "ndcg_at_5": 0.7209,
+        "coverage": 0.6452,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1"
+        ]
+      },
+      "real/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 284,
+        "classifiable_cases": 270,
+        "abstain_cases": 14,
+        "root_accuracy": 0.7963,
+        "exact_path_accuracy": 0.7333,
+        "strict_exact_match": 0.7148,
+        "abstention_accuracy": 0.7857,
+        "overall_accuracy": 0.7359,
+        "wrong_answer_rate": 0.1127,
+        "path_precision": 0.8609,
+        "path_recall": 0.7071,
+        "path_f1": 0.7765,
+        "expected_calibration_error": 0.3349,
+        "answered_cases": 230,
+        "root_confusion": {
+          "mental": {
+            "mental": 124,
+            "unclassified": 32,
+            "physical": 5,
+            "social": 3,
+            "financial": 3
+          },
+          "physical": {
+            "physical": 44,
+            "unclassified": 8,
+            "mental": 2,
+            "social": 1
+          },
+          "financial": {
+            "financial": 27,
+            "mental": 3,
+            "unclassified": 2
+          },
+          "social": {
+            "unclassified": 4,
+            "social": 20
+          },
+          "unclassified": {
+            "unclassified": 11,
+            "physical": 1,
+            "mental": 2
+          }
+        },
+        "avg_candidates_evaluated": 22.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8489,
+        "graded_score": 0.7794,
+        "ranked_cases": 270,
+        "ranking_sources": {
+          "returned": 4,
+          "tree_walk": 266
+        },
+        "recall_at_1": 0.7574,
+        "recall_at_3": 0.7741,
+        "recall_at_5": 0.8,
+        "mrr": 0.7833,
+        "ndcg_at_5": 0.7807,
+        "coverage": 0.8099,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9412,
+        "ood_false_positive_rate": 0.2143,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.8296,
+        "exact_path_accuracy": 0.763,
+        "strict_exact_match": 0.7407,
+        "abstention_accuracy": 0.7143,
+        "overall_accuracy": 0.7606,
+        "wrong_answer_rate": 0.1197,
+        "path_precision": 0.8583,
+        "path_recall": 0.7357,
+        "path_f1": 0.7923,
+        "expected_calibration_error": 0.3325,
+        "answered_cases": 120,
+        "root_confusion": {
+          "mental": {
+            "mental": 66,
+            "unclassified": 12,
+            "social": 1,
+            "financial": 2,
+            "physical": 1
+          },
+          "physical": {
+            "physical": 23,
+            "unclassified": 3,
+            "mental": 2,
+            "social": 1
+          },
+          "financial": {
+            "financial": 14,
+            "mental": 2
+          },
+          "social": {
+            "unclassified": 3,
+            "social": 9
+          },
+          "unclassified": {
+            "unclassified": 5,
+            "mental": 2
+          }
+        },
+        "avg_candidates_evaluated": 22.82,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8489,
+        "graded_score": 0.7959,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "returned": 3,
+          "tree_walk": 132
+        },
+        "recall_at_1": 0.7778,
+        "recall_at_3": 0.7889,
+        "recall_at_5": 0.8185,
+        "mrr": 0.8042,
+        "ndcg_at_5": 0.8001,
+        "coverage": 0.8451,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9,
+        "ood_false_positive_rate": 0.2857,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.763,
+        "exact_path_accuracy": 0.7037,
+        "strict_exact_match": 0.6889,
+        "abstention_accuracy": 0.8571,
+        "overall_accuracy": 0.7113,
+        "wrong_answer_rate": 0.1056,
+        "path_precision": 0.8636,
+        "path_recall": 0.6786,
+        "path_f1": 0.76,
+        "expected_calibration_error": 0.3541,
+        "answered_cases": 110,
+        "root_confusion": {
+          "physical": {
+            "physical": 21,
+            "unclassified": 5
+          },
+          "mental": {
+            "unclassified": 20,
+            "mental": 58,
+            "physical": 4,
+            "financial": 1,
+            "social": 2
+          },
+          "financial": {
+            "financial": 13,
+            "unclassified": 2,
+            "mental": 1
+          },
+          "social": {
+            "social": 11,
+            "unclassified": 1
+          },
+          "unclassified": {
+            "unclassified": 6,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 22.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8489,
+        "graded_score": 0.7629,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "returned": 1,
+          "tree_walk": 134
+        },
+        "recall_at_1": 0.737,
+        "recall_at_3": 0.7593,
+        "recall_at_5": 0.7815,
+        "mrr": 0.7625,
+        "ndcg_at_5": 0.7612,
+        "coverage": 0.7746,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.1429,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "combined/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "local",
+        "total_cases": 343,
+        "classifiable_cases": 321,
+        "abstain_cases": 22,
+        "root_accuracy": 0.7819,
+        "exact_path_accuracy": 0.729,
+        "strict_exact_match": 0.704,
+        "abstention_accuracy": 0.8636,
+        "overall_accuracy": 0.7376,
+        "wrong_answer_rate": 0.102,
+        "path_precision": 0.8699,
+        "path_recall": 0.6964,
+        "path_f1": 0.7736,
+        "expected_calibration_error": 0.3468,
+        "answered_cases": 269,
+        "root_confusion": {
+          "physical": {
+            "mental": 3,
+            "unclassified": 12,
+            "physical": 51,
+            "social": 1
+          },
+          "mental": {
+            "unclassified": 40,
+            "mental": 139,
+            "social": 5,
+            "physical": 5,
+            "financial": 3
+          },
+          "financial": {
+            "financial": 35,
+            "mental": 4,
+            "unclassified": 3,
+            "social": 1
+          },
+          "social": {
+            "social": 26,
+            "unclassified": 4
+          },
+          "unclassified": {
+            "unclassified": 19,
+            "physical": 1,
+            "mental": 2
+          }
+        },
+        "avg_candidates_evaluated": 21.88,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.8551,
+        "graded_score": 0.7768,
+        "ranked_cases": 321,
+        "ranking_sources": {
+          "returned": 10,
+          "tree_walk": 311
+        },
+        "recall_at_1": 0.7492,
+        "recall_at_3": 0.7632,
+        "recall_at_5": 0.7866,
+        "mrr": 0.7773,
+        "ndcg_at_5": 0.7709,
+        "coverage": 0.7843,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9444,
+        "ood_false_positive_rate": 0.1364,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      }
+    },
+    "onnx_flat": {
+      "curated/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 59,
+        "classifiable_cases": 51,
+        "abstain_cases": 8,
+        "root_accuracy": 0.902,
+        "exact_path_accuracy": 0.7647,
+        "strict_exact_match": 0.6078,
+        "abstention_accuracy": 0.875,
+        "overall_accuracy": 0.7797,
+        "wrong_answer_rate": 0.1356,
+        "path_precision": 0.7593,
+        "path_recall": 0.7321,
+        "path_f1": 0.7455,
+        "expected_calibration_error": 0.3028,
+        "answered_cases": 47,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 3,
+            "physical": 9
+          },
+          "mental": {
+            "mental": 23,
+            "unclassified": 2
+          },
+          "financial": {
+            "financial": 8,
+            "mental": 3
+          },
+          "social": {
+            "social": 6
+          },
+          "unclassified": {
+            "unclassified": 7,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.59,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9497,
+        "graded_score": 0.8197,
+        "ranked_cases": 51,
+        "ranking_sources": {
+          "global": 51
+        },
+        "recall_at_1": 0.7451,
+        "recall_at_3": 0.8922,
+        "recall_at_5": 0.951,
+        "mrr": 0.8732,
+        "ndcg_at_5": 0.8701,
+        "coverage": 0.7966,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9091,
+        "ood_false_positive_rate": 0.125,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 28,
+        "classifiable_cases": 24,
+        "abstain_cases": 4,
+        "root_accuracy": 1.0,
+        "exact_path_accuracy": 0.7917,
+        "strict_exact_match": 0.5833,
+        "abstention_accuracy": 0.75,
+        "overall_accuracy": 0.7857,
+        "wrong_answer_rate": 0.2143,
+        "path_precision": 0.7,
+        "path_recall": 0.7778,
+        "path_f1": 0.7368,
+        "expected_calibration_error": 0.3217,
+        "answered_cases": 25,
+        "root_confusion": {
+          "physical": {
+            "physical": 6
+          },
+          "mental": {
+            "mental": 12
+          },
+          "social": {
+            "social": 3
+          },
+          "financial": {
+            "financial": 3,
+            "mental": 2
+          },
+          "unclassified": {
+            "unclassified": 3,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.71,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9489,
+        "graded_score": 0.8296,
+        "ranked_cases": 24,
+        "ranking_sources": {
+          "global": 24
+        },
+        "recall_at_1": 0.75,
+        "recall_at_3": 0.8958,
+        "recall_at_5": 0.9375,
+        "mrr": 0.8764,
+        "ndcg_at_5": 0.8651,
+        "coverage": 0.8929,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.25,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 31,
+        "classifiable_cases": 27,
+        "abstain_cases": 4,
+        "root_accuracy": 0.8148,
+        "exact_path_accuracy": 0.7407,
+        "strict_exact_match": 0.6296,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7742,
+        "wrong_answer_rate": 0.0645,
+        "path_precision": 0.8333,
+        "path_recall": 0.6897,
+        "path_f1": 0.7547,
+        "expected_calibration_error": 0.3446,
+        "answered_cases": 22,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 3,
+            "physical": 3
+          },
+          "mental": {
+            "mental": 11,
+            "unclassified": 2
+          },
+          "financial": {
+            "financial": 5,
+            "mental": 1
+          },
+          "social": {
+            "social": 3
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 7.48,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9504,
+        "graded_score": 0.8108,
+        "ranked_cases": 27,
+        "ranking_sources": {
+          "global": 27
+        },
+        "recall_at_1": 0.7407,
+        "recall_at_3": 0.8889,
+        "recall_at_5": 0.963,
+        "mrr": 0.8704,
+        "ndcg_at_5": 0.8745,
+        "coverage": 0.7097,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 284,
+        "classifiable_cases": 270,
+        "abstain_cases": 14,
+        "root_accuracy": 0.9333,
+        "exact_path_accuracy": 0.8444,
+        "strict_exact_match": 0.8,
+        "abstention_accuracy": 0.9286,
+        "overall_accuracy": 0.8486,
+        "wrong_answer_rate": 0.088,
+        "path_precision": 0.8699,
+        "path_recall": 0.8357,
+        "path_f1": 0.8525,
+        "expected_calibration_error": 0.3129,
+        "answered_cases": 253,
+        "root_confusion": {
+          "mental": {
+            "mental": 150,
+            "unclassified": 15,
+            "financial": 2
+          },
+          "physical": {
+            "unclassified": 3,
+            "physical": 51,
+            "social": 1
+          },
+          "financial": {
+            "financial": 29,
+            "mental": 3
+          },
+          "social": {
+            "social": 22,
+            "physical": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 13,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9483,
+        "graded_score": 0.8855,
+        "ranked_cases": 270,
+        "ranking_sources": {
+          "global": 270
+        },
+        "recall_at_1": 0.8352,
+        "recall_at_3": 0.9426,
+        "recall_at_5": 0.9759,
+        "mrr": 0.9019,
+        "ndcg_at_5": 0.9157,
+        "coverage": 0.8908,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9524,
+        "ood_false_positive_rate": 0.0714,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.9259,
+        "exact_path_accuracy": 0.8444,
+        "strict_exact_match": 0.7852,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.8521,
+        "wrong_answer_rate": 0.0775,
+        "path_precision": 0.8603,
+        "path_recall": 0.8357,
+        "path_f1": 0.8478,
+        "expected_calibration_error": 0.3319,
+        "answered_cases": 125,
+        "root_confusion": {
+          "mental": {
+            "mental": 73,
+            "unclassified": 9
+          },
+          "physical": {
+            "physical": 27,
+            "unclassified": 1,
+            "social": 1
+          },
+          "financial": {
+            "financial": 14,
+            "mental": 2
+          },
+          "social": {
+            "social": 11,
+            "physical": 1
+          },
+          "unclassified": {
+            "unclassified": 7
+          }
+        },
+        "avg_candidates_evaluated": 7.78,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9485,
+        "graded_score": 0.8864,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.8296,
+        "recall_at_3": 0.9481,
+        "recall_at_5": 0.9704,
+        "mrr": 0.9025,
+        "ndcg_at_5": 0.9141,
+        "coverage": 0.8803,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9268,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.9407,
+        "exact_path_accuracy": 0.8444,
+        "strict_exact_match": 0.8148,
+        "abstention_accuracy": 0.8571,
+        "overall_accuracy": 0.8451,
+        "wrong_answer_rate": 0.0986,
+        "path_precision": 0.8797,
+        "path_recall": 0.8357,
+        "path_f1": 0.8571,
+        "expected_calibration_error": 0.2943,
+        "answered_cases": 128,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 2,
+            "physical": 24
+          },
+          "mental": {
+            "mental": 77,
+            "unclassified": 6,
+            "financial": 2
+          },
+          "financial": {
+            "financial": 15,
+            "mental": 1
+          },
+          "social": {
+            "social": 11,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 6,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.84,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9481,
+        "graded_score": 0.8847,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.8407,
+        "recall_at_3": 0.937,
+        "recall_at_5": 0.9815,
+        "mrr": 0.9013,
+        "ndcg_at_5": 0.9174,
+        "coverage": 0.9014,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9767,
+        "ood_false_positive_rate": 0.1429,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "combined/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "onnx_flat",
+        "total_cases": 343,
+        "classifiable_cases": 321,
+        "abstain_cases": 22,
+        "root_accuracy": 0.9283,
+        "exact_path_accuracy": 0.8318,
+        "strict_exact_match": 0.7695,
+        "abstention_accuracy": 0.9091,
+        "overall_accuracy": 0.8367,
+        "wrong_answer_rate": 0.0962,
+        "path_precision": 0.8514,
+        "path_recall": 0.8185,
+        "path_f1": 0.8346,
+        "expected_calibration_error": 0.3076,
+        "answered_cases": 300,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 6,
+            "physical": 60,
+            "social": 1
+          },
+          "mental": {
+            "mental": 173,
+            "unclassified": 17,
+            "financial": 2
+          },
+          "financial": {
+            "financial": 37,
+            "mental": 6
+          },
+          "social": {
+            "social": 28,
+            "physical": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 20,
+            "physical": 1,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.77,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9485,
+        "graded_score": 0.8742,
+        "ranked_cases": 321,
+        "ranking_sources": {
+          "global": 321
+        },
+        "recall_at_1": 0.8209,
+        "recall_at_3": 0.9346,
+        "recall_at_5": 0.972,
+        "mrr": 0.8973,
+        "ndcg_at_5": 0.9085,
+        "coverage": 0.8746,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9474,
+        "ood_false_positive_rate": 0.0909,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      }
+    },
+    "coarse_to_fine": {
+      "curated/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 59,
+        "classifiable_cases": 51,
+        "abstain_cases": 8,
+        "root_accuracy": 0.9216,
+        "exact_path_accuracy": 0.8824,
+        "strict_exact_match": 0.7647,
+        "abstention_accuracy": 0.875,
+        "overall_accuracy": 0.8814,
+        "wrong_answer_rate": 0.0508,
+        "path_precision": 0.92,
+        "path_recall": 0.8214,
+        "path_f1": 0.8679,
+        "expected_calibration_error": 0.3543,
+        "answered_cases": 48,
+        "root_confusion": {
+          "physical": {
+            "physical": 10,
+            "unclassified": 2
+          },
+          "mental": {
+            "mental": 23,
+            "unclassified": 2
+          },
+          "financial": {
+            "financial": 8,
+            "mental": 3
+          },
+          "social": {
+            "social": 6
+          },
+          "unclassified": {
+            "unclassified": 7,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.58,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9498,
+        "graded_score": 0.8774,
+        "ranked_cases": 51,
+        "ranking_sources": {
+          "global": 51
+        },
+        "recall_at_1": 0.8725,
+        "recall_at_3": 0.951,
+        "recall_at_5": 0.9706,
+        "mrr": 0.9608,
+        "ndcg_at_5": 0.9424,
+        "coverage": 0.8136,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.125,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 28,
+        "classifiable_cases": 24,
+        "abstain_cases": 4,
+        "root_accuracy": 0.9583,
+        "exact_path_accuracy": 0.9167,
+        "strict_exact_match": 0.75,
+        "abstention_accuracy": 0.75,
+        "overall_accuracy": 0.8929,
+        "wrong_answer_rate": 0.0714,
+        "path_precision": 0.8846,
+        "path_recall": 0.8519,
+        "path_f1": 0.8679,
+        "expected_calibration_error": 0.3307,
+        "answered_cases": 24,
+        "root_confusion": {
+          "physical": {
+            "physical": 6
+          },
+          "mental": {
+            "mental": 11,
+            "unclassified": 1
+          },
+          "social": {
+            "social": 3
+          },
+          "financial": {
+            "financial": 3,
+            "mental": 2
+          },
+          "unclassified": {
+            "unclassified": 3,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.71,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9489,
+        "graded_score": 0.8675,
+        "ranked_cases": 24,
+        "ranking_sources": {
+          "global": 24
+        },
+        "recall_at_1": 0.8958,
+        "recall_at_3": 0.9375,
+        "recall_at_5": 0.9583,
+        "mrr": 0.9792,
+        "ndcg_at_5": 0.9461,
+        "coverage": 0.8571,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.25,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 31,
+        "classifiable_cases": 27,
+        "abstain_cases": 4,
+        "root_accuracy": 0.8889,
+        "exact_path_accuracy": 0.8519,
+        "strict_exact_match": 0.7778,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.871,
+        "wrong_answer_rate": 0.0323,
+        "path_precision": 0.9583,
+        "path_recall": 0.7931,
+        "path_f1": 0.8679,
+        "expected_calibration_error": 0.3779,
+        "answered_cases": 24,
+        "root_confusion": {
+          "physical": {
+            "physical": 4,
+            "unclassified": 2
+          },
+          "mental": {
+            "mental": 12,
+            "unclassified": 1
+          },
+          "financial": {
+            "financial": 5,
+            "mental": 1
+          },
+          "social": {
+            "social": 3
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 7.45,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9507,
+        "graded_score": 0.8863,
+        "ranked_cases": 27,
+        "ranking_sources": {
+          "global": 27
+        },
+        "recall_at_1": 0.8519,
+        "recall_at_3": 0.963,
+        "recall_at_5": 0.9815,
+        "mrr": 0.9444,
+        "ndcg_at_5": 0.9391,
+        "coverage": 0.7742,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 1.0,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1"
+        ]
+      },
+      "real/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 284,
+        "classifiable_cases": 270,
+        "abstain_cases": 14,
+        "root_accuracy": 0.9852,
+        "exact_path_accuracy": 0.9074,
+        "strict_exact_match": 0.8481,
+        "abstention_accuracy": 0.9286,
+        "overall_accuracy": 0.9085,
+        "wrong_answer_rate": 0.0775,
+        "path_precision": 0.8685,
+        "path_recall": 0.8964,
+        "path_f1": 0.8822,
+        "expected_calibration_error": 0.2872,
+        "answered_cases": 267,
+        "root_confusion": {
+          "mental": {
+            "mental": 160,
+            "unclassified": 4,
+            "financial": 3
+          },
+          "physical": {
+            "physical": 54,
+            "social": 1
+          },
+          "financial": {
+            "financial": 30,
+            "mental": 2
+          },
+          "social": {
+            "social": 22,
+            "physical": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 13,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.79,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9484,
+        "graded_score": 0.933,
+        "ranked_cases": 270,
+        "ranking_sources": {
+          "global": 270
+        },
+        "recall_at_1": 0.8907,
+        "recall_at_3": 0.9648,
+        "recall_at_5": 0.9722,
+        "mrr": 0.9373,
+        "ndcg_at_5": 0.9394,
+        "coverage": 0.9401,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.938,
+        "ood_false_positive_rate": 0.0714,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.9852,
+        "exact_path_accuracy": 0.9037,
+        "strict_exact_match": 0.8519,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.9085,
+        "wrong_answer_rate": 0.0775,
+        "path_precision": 0.8611,
+        "path_recall": 0.8857,
+        "path_f1": 0.8732,
+        "expected_calibration_error": 0.2915,
+        "answered_cases": 133,
+        "root_confusion": {
+          "mental": {
+            "mental": 79,
+            "unclassified": 2,
+            "financial": 1
+          },
+          "physical": {
+            "physical": 28,
+            "social": 1
+          },
+          "financial": {
+            "financial": 15,
+            "mental": 1
+          },
+          "social": {
+            "social": 11,
+            "physical": 1
+          },
+          "unclassified": {
+            "unclassified": 7
+          }
+        },
+        "avg_candidates_evaluated": 7.76,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9486,
+        "graded_score": 0.9341,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.8852,
+        "recall_at_3": 0.963,
+        "recall_at_5": 0.9778,
+        "mrr": 0.9352,
+        "ndcg_at_5": 0.9401,
+        "coverage": 0.9366,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9508,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1"
+        ]
+      },
+      "real/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.9852,
+        "exact_path_accuracy": 0.9111,
+        "strict_exact_match": 0.8444,
+        "abstention_accuracy": 0.8571,
+        "overall_accuracy": 0.9085,
+        "wrong_answer_rate": 0.0775,
+        "path_precision": 0.8759,
+        "path_recall": 0.9071,
+        "path_f1": 0.8912,
+        "expected_calibration_error": 0.2888,
+        "answered_cases": 134,
+        "root_confusion": {
+          "physical": {
+            "physical": 26
+          },
+          "mental": {
+            "mental": 81,
+            "unclassified": 2,
+            "financial": 2
+          },
+          "financial": {
+            "financial": 15,
+            "mental": 1
+          },
+          "social": {
+            "social": 11,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 6,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9483,
+        "graded_score": 0.9318,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.8963,
+        "recall_at_3": 0.9667,
+        "recall_at_5": 0.9667,
+        "mrr": 0.9393,
+        "ndcg_at_5": 0.9388,
+        "coverage": 0.9437,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9265,
+        "ood_false_positive_rate": 0.1429,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "combined/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "coarse_to_fine",
+        "total_cases": 343,
+        "classifiable_cases": 321,
+        "abstain_cases": 22,
+        "root_accuracy": 0.9751,
+        "exact_path_accuracy": 0.9034,
+        "strict_exact_match": 0.8349,
+        "abstention_accuracy": 0.9091,
+        "overall_accuracy": 0.9038,
+        "wrong_answer_rate": 0.0729,
+        "path_precision": 0.8761,
+        "path_recall": 0.8839,
+        "path_f1": 0.88,
+        "expected_calibration_error": 0.2974,
+        "answered_cases": 315,
+        "root_confusion": {
+          "physical": {
+            "physical": 64,
+            "unclassified": 2,
+            "social": 1
+          },
+          "mental": {
+            "mental": 183,
+            "unclassified": 6,
+            "financial": 3
+          },
+          "financial": {
+            "financial": 38,
+            "mental": 5
+          },
+          "social": {
+            "social": 28,
+            "physical": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 20,
+            "physical": 1,
+            "financial": 1
+          }
+        },
+        "avg_candidates_evaluated": 7.75,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9487,
+        "graded_score": 0.9234,
+        "ranked_cases": 321,
+        "ranking_sources": {
+          "global": 321
+        },
+        "recall_at_1": 0.8879,
+        "recall_at_3": 0.9626,
+        "recall_at_5": 0.972,
+        "mrr": 0.941,
+        "ndcg_at_5": 0.9399,
+        "coverage": 0.9184,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.9429,
+        "ood_false_positive_rate": 0.0909,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "ood_false_positive_rate"
+        ]
+      }
+    },
+    "dual_system": {
+      "curated/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 59,
+        "classifiable_cases": 51,
+        "abstain_cases": 8,
+        "root_accuracy": 0.6275,
+        "exact_path_accuracy": 0.6275,
+        "strict_exact_match": 0.549,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.678,
+        "wrong_answer_rate": 0.0,
+        "path_precision": 0.9697,
+        "path_recall": 0.5714,
+        "path_f1": 0.7191,
+        "expected_calibration_error": 0.065,
+        "answered_cases": 32,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 7,
+            "physical": 5
+          },
+          "mental": {
+            "unclassified": 12,
+            "mental": 13
+          },
+          "financial": {
+            "financial": 8,
+            "mental": 3
+          },
+          "social": {
+            "social": 6
+          },
+          "unclassified": {
+            "unclassified": 8
+          }
+        },
+        "avg_candidates_evaluated": 7.58,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9498,
+        "graded_score": 0.7064,
+        "ranked_cases": 51,
+        "ranking_sources": {
+          "global": 51
+        },
+        "recall_at_1": 0.6765,
+        "recall_at_3": 0.9314,
+        "recall_at_5": 0.951,
+        "mrr": 0.848,
+        "ndcg_at_5": 0.8552,
+        "coverage": 0.5424,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.875,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "curated/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 28,
+        "classifiable_cases": 24,
+        "abstain_cases": 4,
+        "root_accuracy": 0.7083,
+        "exact_path_accuracy": 0.7083,
+        "strict_exact_match": 0.625,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.75,
+        "wrong_answer_rate": 0.0,
+        "path_precision": 1.0,
+        "path_recall": 0.6296,
+        "path_f1": 0.7727,
+        "expected_calibration_error": 0.0644,
+        "answered_cases": 17,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 2,
+            "physical": 4
+          },
+          "mental": {
+            "mental": 7,
+            "unclassified": 5
+          },
+          "social": {
+            "social": 3
+          },
+          "financial": {
+            "financial": 3,
+            "mental": 2
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 7.71,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9489,
+        "graded_score": 0.7637,
+        "ranked_cases": 24,
+        "ranking_sources": {
+          "global": 24
+        },
+        "recall_at_1": 0.75,
+        "recall_at_3": 0.8958,
+        "recall_at_5": 0.9375,
+        "mrr": 0.8854,
+        "ndcg_at_5": 0.8724,
+        "coverage": 0.6071,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8824,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "curated/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 31,
+        "classifiable_cases": 27,
+        "abstain_cases": 4,
+        "root_accuracy": 0.5556,
+        "exact_path_accuracy": 0.5556,
+        "strict_exact_match": 0.4815,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.6129,
+        "wrong_answer_rate": 0.0,
+        "path_precision": 0.9375,
+        "path_recall": 0.5172,
+        "path_f1": 0.6667,
+        "expected_calibration_error": 0.0657,
+        "answered_cases": 15,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 5,
+            "physical": 1
+          },
+          "mental": {
+            "unclassified": 7,
+            "mental": 6
+          },
+          "financial": {
+            "financial": 5,
+            "mental": 1
+          },
+          "social": {
+            "social": 3
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 7.45,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9507,
+        "graded_score": 0.6547,
+        "ranked_cases": 27,
+        "ranking_sources": {
+          "global": 27
+        },
+        "recall_at_1": 0.6111,
+        "recall_at_3": 0.963,
+        "recall_at_5": 0.963,
+        "mrr": 0.8148,
+        "ndcg_at_5": 0.8399,
+        "coverage": 0.4839,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8667,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 284,
+        "classifiable_cases": 270,
+        "abstain_cases": 14,
+        "root_accuracy": 0.7556,
+        "exact_path_accuracy": 0.7074,
+        "strict_exact_match": 0.663,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7218,
+        "wrong_answer_rate": 0.0458,
+        "path_precision": 0.8784,
+        "path_recall": 0.6964,
+        "path_f1": 0.7769,
+        "expected_calibration_error": 0.0148,
+        "answered_cases": 204,
+        "root_confusion": {
+          "mental": {
+            "mental": 112,
+            "unclassified": 54,
+            "financial": 1
+          },
+          "physical": {
+            "unclassified": 8,
+            "physical": 46,
+            "social": 1
+          },
+          "financial": {
+            "financial": 25,
+            "unclassified": 7
+          },
+          "social": {
+            "social": 21,
+            "unclassified": 2,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 14
+          }
+        },
+        "avg_candidates_evaluated": 7.79,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9484,
+        "graded_score": 0.7727,
+        "ranked_cases": 270,
+        "ranking_sources": {
+          "global": 270
+        },
+        "recall_at_1": 0.7278,
+        "recall_at_3": 0.9611,
+        "recall_at_5": 0.9704,
+        "mrr": 0.8395,
+        "ndcg_at_5": 0.8701,
+        "coverage": 0.7183,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8775,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.7704,
+        "exact_path_accuracy": 0.7259,
+        "strict_exact_match": 0.6667,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7394,
+        "wrong_answer_rate": 0.0423,
+        "path_precision": 0.8684,
+        "path_recall": 0.7071,
+        "path_f1": 0.7795,
+        "expected_calibration_error": 0.0054,
+        "answered_cases": 104,
+        "root_confusion": {
+          "mental": {
+            "mental": 57,
+            "unclassified": 24,
+            "financial": 1
+          },
+          "physical": {
+            "physical": 24,
+            "unclassified": 4,
+            "social": 1
+          },
+          "financial": {
+            "financial": 12,
+            "unclassified": 4
+          },
+          "social": {
+            "social": 11,
+            "unclassified": 1
+          },
+          "unclassified": {
+            "unclassified": 7
+          }
+        },
+        "avg_candidates_evaluated": 7.76,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9486,
+        "graded_score": 0.7775,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.7481,
+        "recall_at_3": 0.963,
+        "recall_at_5": 0.9741,
+        "mrr": 0.8562,
+        "ndcg_at_5": 0.8829,
+        "coverage": 0.7324,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8654,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.7407,
+        "exact_path_accuracy": 0.6889,
+        "strict_exact_match": 0.6593,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7042,
+        "wrong_answer_rate": 0.0493,
+        "path_precision": 0.8889,
+        "path_recall": 0.6857,
+        "path_f1": 0.7742,
+        "expected_calibration_error": 0.0246,
+        "answered_cases": 100,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 4,
+            "physical": 22
+          },
+          "mental": {
+            "unclassified": 30,
+            "mental": 55
+          },
+          "financial": {
+            "financial": 13,
+            "unclassified": 3
+          },
+          "social": {
+            "social": 10,
+            "unclassified": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 7
+          }
+        },
+        "avg_candidates_evaluated": 7.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9483,
+        "graded_score": 0.7679,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.7074,
+        "recall_at_3": 0.9593,
+        "recall_at_5": 0.9667,
+        "mrr": 0.8228,
+        "ndcg_at_5": 0.8573,
+        "coverage": 0.7042,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.89,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "combined/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "dual_system",
+        "total_cases": 343,
+        "classifiable_cases": 321,
+        "abstain_cases": 22,
+        "root_accuracy": 0.7352,
+        "exact_path_accuracy": 0.6947,
+        "strict_exact_match": 0.6449,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7143,
+        "wrong_answer_rate": 0.0379,
+        "path_precision": 0.8902,
+        "path_recall": 0.6756,
+        "path_f1": 0.7682,
+        "expected_calibration_error": 0.0082,
+        "answered_cases": 236,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 15,
+            "physical": 51,
+            "social": 1
+          },
+          "mental": {
+            "unclassified": 66,
+            "mental": 125,
+            "financial": 1
+          },
+          "financial": {
+            "financial": 33,
+            "mental": 3,
+            "unclassified": 7
+          },
+          "social": {
+            "social": 27,
+            "unclassified": 2,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 22
+          }
+        },
+        "avg_candidates_evaluated": 7.75,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.9487,
+        "graded_score": 0.7613,
+        "ranked_cases": 321,
+        "ranking_sources": {
+          "global": 321
+        },
+        "recall_at_1": 0.7196,
+        "recall_at_3": 0.9564,
+        "recall_at_5": 0.9673,
+        "mrr": 0.8409,
+        "ndcg_at_5": 0.8677,
+        "coverage": 0.688,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8771,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      }
+    },
+    "prototype_head": {
+      "curated/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 59,
+        "classifiable_cases": 51,
+        "abstain_cases": 8,
+        "root_accuracy": 0.7255,
+        "exact_path_accuracy": 0.6275,
+        "strict_exact_match": 0.5686,
+        "abstention_accuracy": 0.875,
+        "overall_accuracy": 0.661,
+        "wrong_answer_rate": 0.1017,
+        "path_precision": 0.8049,
+        "path_recall": 0.5893,
+        "path_f1": 0.6804,
+        "expected_calibration_error": 0.1931,
+        "answered_cases": 38,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 3,
+            "physical": 9
+          },
+          "mental": {
+            "unclassified": 11,
+            "mental": 13,
+            "financial": 1
+          },
+          "financial": {
+            "financial": 9,
+            "unclassified": 1,
+            "mental": 1
+          },
+          "social": {
+            "social": 6
+          },
+          "unclassified": {
+            "unclassified": 7,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 143.32,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0508,
+        "graded_score": 0.7199,
+        "ranked_cases": 51,
+        "ranking_sources": {
+          "global": 51
+        },
+        "recall_at_1": 0.6275,
+        "recall_at_3": 0.7353,
+        "recall_at_5": 0.8824,
+        "mrr": 0.7405,
+        "ndcg_at_5": 0.7612,
+        "coverage": 0.6441,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8182,
+        "ood_false_positive_rate": 0.125,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 28,
+        "classifiable_cases": 24,
+        "abstain_cases": 4,
+        "root_accuracy": 0.75,
+        "exact_path_accuracy": 0.625,
+        "strict_exact_match": 0.5833,
+        "abstention_accuracy": 0.75,
+        "overall_accuracy": 0.6429,
+        "wrong_answer_rate": 0.1429,
+        "path_precision": 0.7273,
+        "path_recall": 0.5926,
+        "path_f1": 0.6531,
+        "expected_calibration_error": 0.1891,
+        "answered_cases": 19,
+        "root_confusion": {
+          "physical": {
+            "physical": 6
+          },
+          "mental": {
+            "unclassified": 6,
+            "mental": 6
+          },
+          "social": {
+            "social": 3
+          },
+          "financial": {
+            "financial": 3,
+            "unclassified": 1,
+            "mental": 1
+          },
+          "unclassified": {
+            "unclassified": 3,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 145.61,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0357,
+        "graded_score": 0.6947,
+        "ranked_cases": 24,
+        "ranking_sources": {
+          "global": 24
+        },
+        "recall_at_1": 0.6667,
+        "recall_at_3": 0.7708,
+        "recall_at_5": 0.8125,
+        "mrr": 0.7465,
+        "ndcg_at_5": 0.7505,
+        "coverage": 0.6786,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.7778,
+        "ood_false_positive_rate": 0.25,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "curated/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 31,
+        "classifiable_cases": 27,
+        "abstain_cases": 4,
+        "root_accuracy": 0.7037,
+        "exact_path_accuracy": 0.6296,
+        "strict_exact_match": 0.5556,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.6774,
+        "wrong_answer_rate": 0.0645,
+        "path_precision": 0.8947,
+        "path_recall": 0.5862,
+        "path_f1": 0.7083,
+        "expected_calibration_error": 0.1972,
+        "answered_cases": 19,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 3,
+            "physical": 3
+          },
+          "mental": {
+            "unclassified": 5,
+            "mental": 7,
+            "financial": 1
+          },
+          "financial": {
+            "financial": 6
+          },
+          "social": {
+            "social": 3
+          },
+          "unclassified": {
+            "unclassified": 4
+          }
+        },
+        "avg_candidates_evaluated": 141.26,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0645,
+        "graded_score": 0.7427,
+        "ranked_cases": 27,
+        "ranking_sources": {
+          "global": 27
+        },
+        "recall_at_1": 0.5926,
+        "recall_at_3": 0.7037,
+        "recall_at_5": 0.9444,
+        "mrr": 0.7352,
+        "ndcg_at_5": 0.7707,
+        "coverage": 0.6129,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8667,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "real/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 284,
+        "classifiable_cases": 270,
+        "abstain_cases": 14,
+        "root_accuracy": 0.9074,
+        "exact_path_accuracy": 0.7778,
+        "strict_exact_match": 0.7185,
+        "abstention_accuracy": 0.9286,
+        "overall_accuracy": 0.7852,
+        "wrong_answer_rate": 0.1338,
+        "path_precision": 0.7926,
+        "path_recall": 0.7643,
+        "path_f1": 0.7782,
+        "expected_calibration_error": 0.0492,
+        "answered_cases": 248,
+        "root_confusion": {
+          "mental": {
+            "mental": 147,
+            "unclassified": 16,
+            "financial": 4
+          },
+          "physical": {
+            "physical": 52,
+            "unclassified": 2,
+            "social": 1
+          },
+          "financial": {
+            "financial": 28,
+            "mental": 2,
+            "unclassified": 2
+          },
+          "social": {
+            "social": 18,
+            "mental": 2,
+            "unclassified": 3,
+            "physical": 1
+          },
+          "unclassified": {
+            "unclassified": 13,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 148.34,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0176,
+        "graded_score": 0.8394,
+        "ranked_cases": 270,
+        "ranking_sources": {
+          "global": 270
+        },
+        "recall_at_1": 0.7611,
+        "recall_at_3": 0.8593,
+        "recall_at_5": 0.8815,
+        "mrr": 0.8205,
+        "ndcg_at_5": 0.8307,
+        "coverage": 0.8732,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8112,
+        "ood_false_positive_rate": 0.0714,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/dev_cal": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.9333,
+        "exact_path_accuracy": 0.8296,
+        "strict_exact_match": 0.7852,
+        "abstention_accuracy": 0.8571,
+        "overall_accuracy": 0.831,
+        "wrong_answer_rate": 0.1127,
+        "path_precision": 0.8156,
+        "path_recall": 0.8214,
+        "path_f1": 0.8185,
+        "expected_calibration_error": 0.0866,
+        "answered_cases": 128,
+        "root_confusion": {
+          "mental": {
+            "mental": 74,
+            "unclassified": 6,
+            "financial": 2
+          },
+          "physical": {
+            "physical": 28,
+            "social": 1
+          },
+          "financial": {
+            "financial": 14,
+            "mental": 1,
+            "unclassified": 1
+          },
+          "social": {
+            "social": 10,
+            "physical": 1,
+            "unclassified": 1
+          },
+          "unclassified": {
+            "unclassified": 6,
+            "physical": 1
+          }
+        },
+        "avg_candidates_evaluated": 147.81,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0211,
+        "graded_score": 0.8708,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.8111,
+        "recall_at_3": 0.8741,
+        "recall_at_5": 0.8889,
+        "mrr": 0.8537,
+        "ndcg_at_5": 0.8596,
+        "coverage": 0.9014,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.8537,
+        "ood_false_positive_rate": 0.1429,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      },
+      "real/holdout": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 142,
+        "classifiable_cases": 135,
+        "abstain_cases": 7,
+        "root_accuracy": 0.8815,
+        "exact_path_accuracy": 0.7259,
+        "strict_exact_match": 0.6519,
+        "abstention_accuracy": 1.0,
+        "overall_accuracy": 0.7394,
+        "wrong_answer_rate": 0.1549,
+        "path_precision": 0.7674,
+        "path_recall": 0.7071,
+        "path_f1": 0.7361,
+        "expected_calibration_error": 0.0722,
+        "answered_cases": 120,
+        "root_confusion": {
+          "physical": {
+            "physical": 24,
+            "unclassified": 2
+          },
+          "mental": {
+            "mental": 73,
+            "unclassified": 10,
+            "financial": 2
+          },
+          "financial": {
+            "financial": 14,
+            "mental": 1,
+            "unclassified": 1
+          },
+          "social": {
+            "social": 8,
+            "mental": 2,
+            "unclassified": 2
+          },
+          "unclassified": {
+            "unclassified": 7
+          }
+        },
+        "avg_candidates_evaluated": 148.87,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0141,
+        "graded_score": 0.808,
+        "ranked_cases": 135,
+        "ranking_sources": {
+          "global": 135
+        },
+        "recall_at_1": 0.7111,
+        "recall_at_3": 0.8444,
+        "recall_at_5": 0.8741,
+        "mrr": 0.7873,
+        "ndcg_at_5": 0.8018,
+        "coverage": 0.8451,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.7636,
+        "ood_false_positive_rate": 0.0,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "auto_tag_precision"
+        ]
+      },
+      "combined/all": {
+        "tree_name": "omni-soul-tree",
+        "classifier_name": "prototype_head",
+        "total_cases": 343,
+        "classifiable_cases": 321,
+        "abstain_cases": 22,
+        "root_accuracy": 0.8785,
+        "exact_path_accuracy": 0.7539,
+        "strict_exact_match": 0.6947,
+        "abstention_accuracy": 0.9091,
+        "overall_accuracy": 0.7638,
+        "wrong_answer_rate": 0.1283,
+        "path_precision": 0.7942,
+        "path_recall": 0.7351,
+        "path_f1": 0.7635,
+        "expected_calibration_error": 0.0504,
+        "answered_cases": 286,
+        "root_confusion": {
+          "physical": {
+            "unclassified": 5,
+            "physical": 61,
+            "social": 1
+          },
+          "mental": {
+            "unclassified": 27,
+            "mental": 160,
+            "financial": 5
+          },
+          "financial": {
+            "financial": 37,
+            "unclassified": 3,
+            "mental": 3
+          },
+          "social": {
+            "social": 24,
+            "mental": 2,
+            "unclassified": 3,
+            "physical": 1
+          },
+          "unclassified": {
+            "unclassified": 20,
+            "physical": 2
+          }
+        },
+        "avg_candidates_evaluated": 147.48,
+        "total_tree_nodes": 151,
+        "context_reduction_ratio": 0.0233,
+        "graded_score": 0.8188,
+        "ranked_cases": 321,
+        "ranking_sources": {
+          "global": 321
+        },
+        "recall_at_1": 0.7399,
+        "recall_at_3": 0.8396,
+        "recall_at_5": 0.8816,
+        "mrr": 0.8078,
+        "ndcg_at_5": 0.8197,
+        "coverage": 0.8338,
+        "auto_tag_gate": 0.65,
+        "auto_tag_precision": 0.812,
+        "ood_false_positive_rate": 0.0909,
+        "missed_targets": [
+          "strict_exact_match",
+          "path_f1",
+          "abstention_accuracy",
+          "auto_tag_precision",
+          "ood_false_positive_rate"
+        ]
+      }
+    }
+  },
+  "hard_cases": [
+    {
+      "id": "hard-appalachian",
+      "title": "Scale a part of the Appalachian Mountains",
+      "description": "",
+      "hint": null,
+      "expect_abstain": false,
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Hiking"
+      ],
+      "expected_paths": [
+        {
+          "category": "physical",
+          "path": [
+            "Movement",
+            "Hiking"
+          ]
+        }
+      ],
+      "predicted_category": "unclassified",
+      "predicted_path": [],
+      "predicted_paths": [],
+      "predicted_node_id": null,
+      "method": "needs_context",
+      "confidence": 0.3993,
+      "abstain_reason": "low_confidence",
+      "candidates_evaluated": 8,
+      "root_ok": false,
+      "exact_ok": false,
+      "strict_exact_ok": false,
+      "abstain_ok": null,
+      "passed": false,
+      "closeness": 0.15,
+      "rank_of_gold": 2,
+      "ranking_source": "global",
+      "top_k": [
+        {
+          "category": "physical",
+          "path": [
+            "Movement"
+          ]
+        },
+        {
+          "category": "physical",
+          "path": [
+            "Movement",
+            "Hiking"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Earth and Astronomy"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Earth and Astronomy",
+            "Geology and Earth Science"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard-pump",
+      "title": "Get a pump in",
+      "description": "",
+      "hint": null,
+      "expect_abstain": false,
+      "expected_category": "physical",
+      "expected_path": [
+        "Strength Training"
+      ],
+      "expected_paths": [
+        {
+          "category": "physical",
+          "path": [
+            "Strength Training"
+          ]
+        }
+      ],
+      "predicted_category": "unclassified",
+      "predicted_path": [],
+      "predicted_paths": [],
+      "predicted_node_id": null,
+      "method": "needs_context",
+      "confidence": 0.65,
+      "abstain_reason": "ood_below_bi_floor",
+      "candidates_evaluated": 8,
+      "root_ok": false,
+      "exact_ok": false,
+      "strict_exact_ok": false,
+      "abstain_ok": null,
+      "passed": false,
+      "closeness": 0.15,
+      "rank_of_gold": 1,
+      "ranking_source": "global",
+      "top_k": [
+        {
+          "category": "physical",
+          "path": [
+            "Strength Training"
+          ]
+        },
+        {
+          "category": "physical",
+          "path": [
+            "Endurance"
+          ]
+        },
+        {
+          "category": "physical",
+          "path": [
+            "Endurance",
+            "Swimming and Rowing"
+          ]
+        },
+        {
+          "category": "financial",
+          "path": [
+            "Saving and Emergency Fund"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard-dostoevsky",
+      "title": "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky",
+      "description": "",
+      "hint": null,
+      "expect_abstain": false,
+      "expected_category": "mental",
+      "expected_path": [
+        "Reading and Research"
+      ],
+      "expected_paths": [
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research"
+          ]
+        }
+      ],
+      "predicted_category": "unclassified",
+      "predicted_path": [],
+      "predicted_paths": [],
+      "predicted_node_id": null,
+      "method": "needs_context",
+      "confidence": 0.4127,
+      "abstain_reason": "low_confidence",
+      "candidates_evaluated": 8,
+      "root_ok": false,
+      "exact_ok": false,
+      "strict_exact_ok": false,
+      "abstain_ok": null,
+      "passed": false,
+      "closeness": 0.15,
+      "rank_of_gold": 1,
+      "ranking_source": "global",
+      "top_k": [
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research",
+            "Literary Fiction"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research",
+            "Philosophy and Ethics"
+          ]
+        },
+        {
+          "category": "mental",
+          "path": [
+            "Reading and Research",
+            "Self-Improvement and Psychology"
+          ]
+        }
+      ]
+    }
+  ]
+}
