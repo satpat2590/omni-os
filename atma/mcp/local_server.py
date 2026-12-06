@@ -38,7 +38,7 @@ from starlette.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, dokim, governance
+from utils import change_feed, connections, dokim, external_actions, governance
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -53,6 +53,7 @@ Limit = Annotated[int, Field(ge=1, le=100)]
 Offset = Annotated[int, Field(ge=0)]
 Revision = Annotated[int, Field(ge=0)]
 WaitSeconds = Annotated[int, Field(ge=0, le=25)]
+ReviewStatus = Literal["open", "reviewed", "planned", "embedded", "dismissed"]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Reachable without a credential: what a new client needs to set itself up, and nothing else.
 PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair", "/api/openapi.json")
@@ -107,6 +108,29 @@ class ProgressQuery(BaseModel):
     """``GET /api/progress``: omit after for a snapshot, then pass its revision back to wait."""
     after: Revision | None = None
     seconds: WaitSeconds = 20
+
+
+class ExternalActionCreate(BaseModel):
+    """The body of ``POST /api/external-actions``."""
+    model_config = ConfigDict(extra="forbid")
+    service: Annotated[str, Field(min_length=1, max_length=100)]
+    action: Annotated[str, Field(min_length=1, max_length=100)]
+    summary: Annotated[str, Field(min_length=1, max_length=1000)]
+    occurred_at: str | None = None
+    task_id: Annotated[int, Field(ge=1)] | None = None
+    external_ref: Annotated[str, Field(max_length=500)] | None = None
+    gap_category: Annotated[str, Field(max_length=100)] | None = None
+    payload: dict[str, Any] = Field(default_factory=dict)
+    request_id: RequestId | None = None
+
+
+class ExternalActionsQuery(BaseModel):
+    """``GET /api/external-actions``: newest first."""
+    service: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    review_status: ReviewStatus | None = None
+    gap_category: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    since: str | None = None
+    limit: Limit = 50
 
 
 class NotFound(LookupError):
@@ -213,6 +237,45 @@ def confirm_completion(credential, request_id, completion_id):
         except LookupError as exc:
             raise NotFound(str(exc))
     return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id}, apply)
+
+
+def log_external_action(credential, request_id, entry: ExternalActionCreate):
+    """Record an off-Atma action performed on an external service. Needs the log_external permission."""
+    args = entry.model_dump(mode="json", exclude={"request_id"})
+
+    def apply(cur, identity):
+        try:
+            return external_actions.log_external_action(
+                owner_id=connections.owner_id(),
+                connection_id=str(identity["id"]),
+                connection_name=identity["name"],
+                service=entry.service,
+                action=entry.action,
+                summary=entry.summary,
+                occurred_at=entry.occurred_at,
+                task_id=entry.task_id,
+                external_ref=entry.external_ref,
+                gap_category=entry.gap_category,
+                payload=entry.payload,
+                cursor=cur,
+            )
+        except LookupError as exc:
+            raise NotFound(str(exc))
+
+    return connections.command(credential, "log_external", request_id, "log_external_action", args, apply)
+
+
+def list_external_actions(credential, service=None, review_status=None, gap_category=None,
+                          since=None, limit=50):
+    connections.read_identity(credential)
+    return external_actions.list_external_actions(
+        owner_id=connections.owner_id(),
+        service=service,
+        review_status=review_status,
+        gap_category=gap_category,
+        since=since,
+        limit=limit,
+    )
 
 
 async def wait_for_progress(credential, after=None, seconds=20):
@@ -347,6 +410,51 @@ def build_server(public_url=None):
     async def atma_wait_for_progress(after: Revision | None = None, seconds: WaitSeconds = 20) -> dict[str, Any]:
         """First call returns a progress snapshot. Reuse revision to wait for committed changes."""
         return await wait_for_progress(token(), after, seconds)
+
+    @server.tool()
+    def atma_log_external_action(
+        request_id: RequestId,
+        service: Annotated[str, Field(min_length=1, max_length=100)],
+        action: Annotated[str, Field(min_length=1, max_length=100)],
+        summary: Annotated[str, Field(min_length=1, max_length=1000)],
+        occurred_at: str | None = None,
+        task_id: Annotated[int, Field(ge=1)] | None = None,
+        external_ref: Annotated[str, Field(max_length=500)] | None = None,
+        gap_category: Annotated[str, Field(max_length=100)] | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Log an off-Atma action performed on an external service (calendar, email, notes, reminders)
+        so the owner can review capability gaps for Atma. Requires the log_external permission and a
+        stable request_id for idempotent retries."""
+        entry = ExternalActionCreate(
+            service=service,
+            action=action,
+            summary=summary,
+            occurred_at=occurred_at,
+            task_id=task_id,
+            external_ref=external_ref,
+            gap_category=gap_category,
+            payload={} if payload is None else payload,
+        )
+        return log_external_action(token(), request_id, entry)
+
+    @server.tool()
+    def atma_list_external_actions(
+        service: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
+        review_status: ReviewStatus | None = None,
+        gap_category: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
+        since: str | None = None,
+        limit: Limit = 50,
+    ) -> list[dict[str, Any]]:
+        """List logged off-Atma external actions, newest first. Requires the read permission."""
+        return list_external_actions(
+            token(),
+            service=service,
+            review_status=review_status,
+            gap_category=gap_category,
+            since=since,
+            limit=limit,
+        )
 
     return server
 
@@ -512,6 +620,33 @@ async def rest_preview(request: Request):
             raise ValueError("Pass ?title=")
         return preview_task(title, description)
     return await _respond(run)
+
+
+async def rest_log_external_action(request: Request):
+    credential = _credential(request)
+    try:
+        entry = ExternalActionCreate.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid external action", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(log_external_action, credential, _request_id(request, entry.request_id), entry, status=201)
+
+
+async def rest_list_external_actions(request: Request):
+    try:
+        query = ExternalActionsQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _invalid("Invalid query", exc)
+    return await _respond(
+        list_external_actions,
+        _credential(request),
+        query.service,
+        query.review_status,
+        query.gap_category,
+        query.since,
+        query.limit,
+    )
 
 
 # Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
@@ -703,6 +838,26 @@ RESPONSE_SCHEMAS = {
         "mcp_url": {"type": "string"}, "rest_base": {"type": "string"}}, "additionalProperties": True},
     "Discovery": {"type": "object", "required": ["service", "version", "mcp_url", "rest_base", "auth"],
                   "additionalProperties": True},
+    "ExternalAction": {"type": "object", "required": [
+        "id", "owner_id", "connection_name", "occurred_at", "service", "action", "summary",
+        "payload", "review_status", "created_at"], "properties": {
+        "id": {"type": "integer"},
+        "owner_id": {"type": "integer"},
+        "connection_id": _nullable({"type": "string", "format": "uuid"}),
+        "connection_name": {"type": "string"},
+        "occurred_at": {"type": "string", "format": "date-time"},
+        "service": {"type": "string"},
+        "action": {"type": "string"},
+        "summary": {"type": "string"},
+        "task_id": _nullable({"type": "integer"}),
+        "external_ref": _nullable({"type": "string"}),
+        "gap_category": _nullable({"type": "string"}),
+        "payload": {"type": "object", "additionalProperties": True},
+        "review_status": {"type": "string", "enum": ["open", "reviewed", "planned", "embedded", "dismissed"]},
+        "review_note": _nullable({"type": "string"}),
+        "reviewed_at": _nullable({"type": "string", "format": "date-time"}),
+        "created_at": {"type": "string", "format": "date-time"}},
+        "additionalProperties": True},
 }
 
 
@@ -748,7 +903,7 @@ def _query(model):
 
 
 def openapi_document(base_url=""):
-    requests = [NewTask, TaskFields, CheckIn, Retry]
+    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -813,6 +968,15 @@ def openapi_document(base_url=""):
             "previewTask", "How a title would be filed, without saving it", "read", _json(_ref("Preview")),
             params=[{"name": "title", "in": "query", "required": True, "schema": {"type": "string", "minLength": 1}},
                     {"name": "description", "in": "query", "required": False, "schema": {"type": "string"}}])},
+        "/api/external-actions": {
+            "get": _operation(
+                "listExternalActions", "Logged off-Atma actions, newest first", "read",
+                _json({"type": "array", "items": _ref("ExternalAction")}),
+                params=_query(ExternalActionsQuery), errors=("400", "422")),
+            "post": _operation(
+                "logExternalAction", "Record an off-Atma action performed on an external service", "log_external",
+                _json(_ref("ExternalAction"), "Created"), status="201",
+                body=body("ExternalActionCreate"), retry=True, errors=("400", "404", "422"))},
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -896,6 +1060,8 @@ def rest_routes():
         Route("/api/progress", rest_progress, methods=["GET"]),
         Route("/api/preview", rest_preview, methods=["GET"]),
         Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
+        Route("/api/external-actions", rest_list_external_actions, methods=["GET"]),
+        Route("/api/external-actions", rest_log_external_action, methods=["POST"]),
     ]
 
 
