@@ -4,3 +4,13 @@ harnesses:
 domains:
   atma: {workdir: ~/omni/atma}
 jobs: {}
+
+# Optional declarative plugin configuration (secrets live in ~/.config/omni/*.env via omni-svc):
+# plugins:
+#   whoop:
+#     enabled: true
+#     streams: [workouts, cycles, recovery]
+#     schedule: "every 30m"
+#     storage: {kind: omni_db}
+#     consumers: [atma]
+#     options: {lookback_days: 7}

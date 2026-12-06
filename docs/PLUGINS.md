@@ -1,0 +1,193 @@
+# Omni OS & Atma Plugin System
+
+Omni OS plugins pull structured telemetry and personal data from external providers (such as WHOOP
+and Apple Health) into a single canonical record format shared between **Omni OS Core** and
+**standalone Atma**.
+
+## Architecture
+
+```text
+lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
+├── contract.py                     PluginManifest, PluginConfig, HealthResult, PluginRecord, JSONL helpers
+├── registry.py                     Plugin discovery & built-in provider auto-registration
+├── storage.py                      RecordSink, JsonlDumpSink, PostgresSink, CompositeSink
+└── providers/
+    ├── whoop.py                    WHOOP Developer API v1 (workouts, cycles -> daily_hr, recovery)
+    └── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
+
+core/                               Omni OS full-suite plugin runtime
+├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
+├── omni_core/plugins.py            PluginManager, sink builder, Atma CLI handoff, migrate-from-atma
+├── omni_core/registry.py           Optional `plugins:` mapping in registry.yaml
+└── omni_core/cli.py                `omni plugin ...` subcommands
+```
+
+### Design Principles
+
+1. **Zero `core` <-> `atma` database coupling**: Core reads and writes only `OMNI_DATABASE_URL`
+   (`plugins` schema). When `"atma"` is listed in a plugin's `consumers`, Core pipes canonical
+   JSONL records to `atma/bin/atma plugin ingest --provider <id> --managed-by omni` and then
+   invokes `atma/bin/atma dokim run --provider <id>`. Core never reads `ATMA_DATABASE_URL`.
+2. **One canonical record contract**: Every provider emits UTC `PluginRecord` objects with a
+   deterministic `sha256:` `content_hash`. Wearable providers (`whoop`, `apple_health`) share the
+   exact same `workout` and `daily_hr` normalized shapes so downstream Dokim rules work identically
+   regardless of wearable.
+3. **Secrets stay out of Git, YAML, and Postgres**: Plugin manifests declare environment variable
+   *names* only (`OMNI_PLUGIN_<ID>_*`). Non-secret option validation rejects token/secret/password
+   keys in `PluginConfig.options`, `registry.yaml`, and `storage_config`.
+
+---
+
+## Standalone Atma vs. Omni OS Full Suite
+
+| Capability | Standalone Atma | Omni OS Full Suite |
+|---|---|---|
+| Runtime CLI | `atma plugin ...` | `omni plugin ...` |
+| Database | `atma` DB (`public.plugin_*`) | `omni` DB (`plugins.*`) + CLI projection to Atma |
+| Storage sinks | Locked to Atma DB | `omni_db`, `jsonl`, `postgres` (`dsn_env`), or `composite` fan-out |
+| Consumers | Atma / Dokim only | Multi-consumer (e.g., `["atma"]`, future domains) |
+| Scheduling | Per-user timer | `core/registry.yaml` + `omni launchd` + `core.runs` ledger |
+| Credentials | `~/.config/omni/*.env` (`OMNI_PLUGIN_<ID>_*`) | Same (`core/bin/omni-svc`) — zero re-entry on upgrade |
+
+---
+
+## Secrets Configuration (`omni-svc`)
+
+Store provider credentials in `~/.config/omni/plugins.env` (mode `600`, outside Git) and run
+commands through `core/bin/omni-svc`:
+
+```bash
+# WHOOP Developer API v1
+OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=...
+# Optional WHOOP settings:
+# OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=...
+# OMNI_PLUGIN_WHOOP_CLIENT_ID=...
+# OMNI_PLUGIN_WHOOP_CLIENT_SECRET=...
+# OMNI_PLUGIN_WHOOP_API_BASE=https://api.prod.whoop.com/developer
+
+# Apple Health local export (export.xml or export.json)
+OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH=~/exports/apple-health/export.xml
+```
+
+Never place tokens, passwords, or credential-bearing DSNs in `core/registry.yaml`, plugin
+`--option` flags, or `storage_config`. For custom Postgres sinks, pass `dsn_env` naming an env var
+loaded by `omni-svc`.
+
+---
+
+## Built-In Providers & Canonical Signals
+
+### WHOOP (`whoop`)
+- **Auth**: `oauth2` (`OMNI_PLUGIN_WHOOP_ACCESS_TOKEN`)
+- **Health check**: `GET {api_base}/v1/user/profile/basic` (classifies `ok`, `auth_missing`,
+  `auth_expired`, `rate_limited`, `unreachable`, `error`)
+- **Streams & canonical `record_type`s**:
+  - `workouts` -> `workout`: `duration_min`, `strain`, `sport_id`, `sport`, `avg_hr_bpm`,
+    `max_hr_bpm`, `kilojoules`, `zone_duration_ms`, `elevated_minutes` (derived from HR zones 2–5)
+  - `cycles` -> `daily_hr`: `cycle_id`, `avg_hr_bpm`, `max_hr_bpm`, `resting_hr_bpm`,
+    `hr_delta_bpm` (`max_hr_bpm - resting_hr_bpm`, joined across `cycles` + `recovery` by
+    `cycle_id`), `strain`, `kilojoules`, `elevated_minutes` (`null`)
+  - `recovery` -> `recovery`: `cycle_id`, `recovery_score`, `resting_hr_bpm`, `hrv_rmssd_milli`,
+    `spo2_percentage`
+- **Atma / Dokim compatibility**: `dokim_sources=["whoop"]`,
+  `signal_types=["workout", "daily_hr", "recovery"]`,
+  `suggested_subtrees=["physical", "physical/movement", "physical/sleep-and-recovery"]`
+
+### Apple Health (`apple_health`)
+- **Auth**: `local_export` (`OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH`)
+- **Health check**: verifies the XML or JSON export file exists, is readable, and parses cleanly
+- **Streams & canonical `record_type`s**:
+  - `workouts` -> `workout` (same canonical keys as WHOOP, including `elevated_minutes` when HR
+    samples fall within the workout window)
+  - `daily_hr` -> `daily_hr` (aggregated per UTC day with `avg_hr_bpm`, `max_hr_bpm`,
+    `resting_hr_bpm`, `hr_delta_bpm`, and `elevated_minutes`)
+- **Atma / Dokim compatibility**: `dokim_sources=["apple_health"]`,
+  `signal_types=["workout", "daily_hr"]`,
+  `suggested_subtrees=["physical", "physical/movement", "physical/sleep-and-recovery"]`
+
+---
+
+## Omni OS CLI Usage
+
+Ensure `003_plugins.sql` has been applied first:
+
+```bash
+omni-svc omni migrate
+```
+
+Manage plugins from the CLI:
+
+```bash
+# List available providers, auth readiness, and last sync/health status
+omni-svc omni plugin list
+
+# Enable WHOOP with default Omni DB sink and Atma consumer
+omni-svc omni plugin enable whoop --streams workouts,cycles,recovery --schedule "every 30m" --consumers atma
+
+# Configure a composite sink (Omni DB + deduped JSONL archive)
+omni-svc omni plugin config whoop \
+  --storage-json '{"kind":"composite","targets":[{"kind":"omni_db"},{"kind":"jsonl","path":"~/data/whoop.jsonl","dedupe":true}]}'
+
+# Run a live health check (exit 0 when healthy, exit 1 otherwise)
+omni-svc omni plugin health whoop
+
+# Sync one plugin (or --all enabled plugins); --dry-run fetches without writing
+omni-svc omni plugin sync whoop --dry-run
+omni-svc omni plugin sync whoop
+
+# Disable a plugin
+omni-svc omni plugin disable whoop
+```
+
+### Optional `plugins:` Section in `core/registry.yaml`
+
+Instances may declare plugins in `core/registry.yaml` (base ships a commented example in
+`core/registry.example.yaml`):
+
+```yaml
+plugins:
+  whoop:
+    enabled: true
+    streams: [workouts, cycles, recovery]
+    schedule: "every 30m"
+    storage: {kind: omni_db}
+    consumers: [atma]
+    options: {lookback_days: 7}
+```
+
+---
+
+## Upgrading from Standalone Atma to Omni OS
+
+When upgrading an existing standalone Atma installation to full Omni OS:
+
+```bash
+# Preview what will be migrated without making changes
+omni-svc omni plugin migrate-from-atma --dry-run
+
+# Import standalone configs + historical records into Omni DB and hand off ownership
+omni-svc omni plugin migrate-from-atma
+```
+
+What `migrate-from-atma` does:
+1. Calls `atma/bin/atma plugin export --json` to read standalone configs and records over CLI.
+2. Idempotently upserts configs into `plugins.configs` (preserving streams, schedule, cursor, and
+   non-secret options, with `consumers=["atma"]`) and records into `plugins.records` (deduped by
+   `(plugin_id, external_id)` and `content_hash`).
+3. Calls `atma/bin/atma plugin handoff --provider <id> --managed-by omni` so standalone Atma marks
+   the provider as Omni-managed and avoids double polling.
+
+---
+
+## Adding a New Provider
+
+1. Create `lib/src/omnikit/plugins/providers/<provider>.py` implementing the `Plugin` protocol:
+   - `manifest() -> PluginManifest` (declare `AuthSpec` env var *names* only and `AtmaCompatSpec`)
+   - `health_check(config, env) -> HealthResult`
+   - `pull(config, env, *, since=None, cursor=None) -> SyncResult`
+2. Accept an injectable transport or local file path so unit tests run 100% offline with zero live
+   credentials.
+3. Register the provider in `lib/src/omnikit/plugins/registry.py` (`ensure_builtin_plugins`) and
+   export it from `lib/src/omnikit/plugins/providers/__init__.py`.
+4. Add offline unit tests under `lib/tests/test_<provider>_plugin.py` covering manifest metadata,
+   all `health_check` classifications, pagination/parsing, and canonical record normalization.
