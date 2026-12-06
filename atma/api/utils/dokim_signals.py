@@ -95,6 +95,28 @@ def _as_float(value: Any) -> Optional[float]:
         return None
 
 
+def compute_zone3_plus_minutes(metrics: Mapping[str, Any]) -> Optional[float]:
+    """Compute total minutes in HR zones 3, 4, and 5 from ``zone_duration_ms`` when present."""
+    explicit = _as_float(metrics.get("zone3_plus_minutes"))
+    if explicit is not None:
+        return round(explicit, 2)
+    zones = metrics.get("zone_duration_ms")
+    if not isinstance(zones, Mapping) or not zones:
+        return None
+    total_ms = 0.0
+    for short_key, milli_key in (
+        ("zone_3", "zone_three_milli"),
+        ("zone_4", "zone_four_milli"),
+        ("zone_5", "zone_five_milli"),
+    ):
+        val = _as_float(zones.get(short_key))
+        if val is None:
+            val = _as_float(zones.get(milli_key))
+        if val is not None and val > 0:
+            total_ms += val
+    return round(total_ms / 60000.0, 2)
+
+
 @dataclass
 class SignalRecord:
     """Normalized telemetry observation evaluated by Dokim rules."""
@@ -297,8 +319,13 @@ def fetch_signals(
         obs = ensure_utc(row["observed_at"])
         ended = _parse_optional_utc(row.get("ended_at"))
         metrics = dict(row.get("normalized") or {})
-        if row["record_type"] == "workout" and metrics.get("duration_min") is None and ended is not None:
-            metrics["duration_min"] = round((ended - obs).total_seconds() / 60.0, 2)
+        if row["record_type"] == "workout":
+            if metrics.get("duration_min") is None and ended is not None:
+                metrics["duration_min"] = round((ended - obs).total_seconds() / 60.0, 2)
+            if metrics.get("zone3_plus_minutes") is None:
+                z3p = compute_zone3_plus_minutes(metrics)
+                if z3p is not None:
+                    metrics["zone3_plus_minutes"] = z3p
         if row["record_type"] == "daily_hr" and _as_float(metrics.get("hr_delta_bpm")) is None:
             need_recovery_join = True
         sig = SignalRecord(
@@ -349,8 +376,13 @@ def fetch_signals(
         sig_type = _infer_evidence_signal_type(row, meta)
         if wanted_types is not None and sig_type not in wanted_types:
             continue
-        if sig_type == "workout" and meta.get("duration_min") is None and meta.get("duration_minutes") is not None:
-            meta["duration_min"] = meta["duration_minutes"]
+        if sig_type == "workout":
+            if meta.get("duration_min") is None and meta.get("duration_minutes") is not None:
+                meta["duration_min"] = meta["duration_minutes"]
+            if meta.get("zone3_plus_minutes") is None:
+                z3p = compute_zone3_plus_minutes(meta)
+                if z3p is not None:
+                    meta["zone3_plus_minutes"] = z3p
         if sig_type == "daily_hr" and _as_float(meta.get("hr_delta_bpm")) is None:
             need_recovery_join = True
         ended = _parse_optional_utc(meta.get("ended_at"))
