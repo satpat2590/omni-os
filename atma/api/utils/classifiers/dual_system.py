@@ -82,6 +82,8 @@ class DualSystemPolicy:
     # or background noise from crossing the auto-tag gate).
     min_raw_score_for_calibration: float = 0.37
     ui_top_candidates: int = 4
+    # Raw neural retrieval scores need their own selection gate; calibrate only the result.
+    calibrate_after_selection: bool = False
 
 
 @dataclass(frozen=True)
@@ -473,6 +475,7 @@ class DualSystemClassifier:
         self.auto_calibration = bool(auto_calibration)
         self._custom_policy = policy is not None
         self.policy = policy or DualSystemPolicy()
+        self._probability_policy = self.policy
         self.last_top_candidates: list[dict[str, Any]] = []
         self.last_system1_diagnostics: dict[str, Any] = {}
         if name:
@@ -502,9 +505,11 @@ class DualSystemClassifier:
         self,
         scores: Mapping[str, float],
         tree: SoulTreeView,
+        *,
+        policy: DualSystemPolicy | None = None,
     ) -> tuple[TreeNode, list[tuple[TreeNode, float]]] | None:
         """Detect two competing siblings under a strong shared parent node."""
-        p = self.policy
+        p = policy or self.policy
         # Gather non-root nodes that have a non-None parent, grouped by parent_id.
         by_parent: dict[str, list[tuple[TreeNode, float]]] = {}
         for node in tree.nodes:
@@ -607,7 +612,16 @@ class DualSystemClassifier:
         trace: list[DrillStep],
         candidates_evaluated: int,
         tree: SoulTreeView,
+        calibration: Any | None = None,
     ) -> ClassificationResult:
+        if calibration is not None:
+            selected = [
+                (node, _apply_calibration(
+                    score, calibration,
+                    min_raw_score=self.policy.min_raw_score_for_calibration,
+                ))
+                for node, score in selected
+            ]
         primary_node, primary_score = selected[0]
         secondary = tuple(
             ClassificationResult(
@@ -691,6 +705,20 @@ class DualSystemClassifier:
                 title=title, description=description, hint=hint, tree=tree
             )
             s1 = _adapt_system1_result(s1_res, tree)
+
+        self.policy = self._probability_policy
+        if not self._custom_policy and self.calibration is None and self.auto_calibration:
+            from .coarse_to_fine import CoarseToFineGraphClassifier
+
+            if isinstance(self.system1, CoarseToFineGraphClassifier) and self.system1._is_neural_bi_encoder():
+                # Selected on real/dev_cal only; the probability-scale defaults above are
+                # inappropriate for the coarse retriever's raw similarity scores.
+                self.policy = DualSystemPolicy(
+                    auto_tag_threshold=0.42, secondary_threshold=0.42,
+                    secondary_min_ratio=0.84, margin_threshold=0.04,
+                    calibrate_after_selection=True,
+                )
+        p = self.policy
 
         candidates_evaluated = s1.candidates_evaluated
         self.last_system1_diagnostics = dict(s1.diagnostics) if s1.diagnostics else {}
@@ -804,7 +832,7 @@ class DualSystemClassifier:
         calibrated_raw = {
             nid: _apply_calibration(
                 val,
-                eff_calibration,
+                None if p.calibrate_after_selection else eff_calibration,
                 min_raw_score=p.min_raw_score_for_calibration,
             )
             for nid, val in blended_raw.items()
@@ -815,7 +843,7 @@ class DualSystemClassifier:
         # When using a bundled dev_cal calibration (no custom policy), honor its fitted
         # min_confidence gate so precision stays aligned with dev_cal cross-validation.
         eff_auto_threshold = p.auto_tag_threshold
-        if eff_calibration is not None and not self._custom_policy:
+        if eff_calibration is not None and not self._custom_policy and not p.calibrate_after_selection:
             cal_gate = getattr(eff_calibration, "min_confidence", None)
             if cal_gate is not None:
                 eff_auto_threshold = max(eff_auto_threshold, float(cal_gate))
@@ -870,6 +898,7 @@ class DualSystemClassifier:
                 trace=trace,
                 candidates_evaluated=candidates_evaluated,
                 tree=tree,
+                calibration=eff_calibration if p.calibrate_after_selection else None,
             )
 
         # 5. Sibling ambiguity backoff (when policy prefers immediate parent backoff or no System 2)
@@ -901,10 +930,14 @@ class DualSystemClassifier:
                 trace=trace,
                 candidates_evaluated=candidates_evaluated,
                 tree=tree,
+                calibration=eff_calibration if p.calibrate_after_selection else None,
             )
 
         # 6. Escalate ONLY top-K candidate paths + top-K nearest kNN verified examples to System 2.
         if self._system2 is not None:
+            # System 2 returns probabilities. Blend in that scale and retain its
+            # probability policy even when System 1 selected on raw similarities.
+            p = self._probability_policy
             shortlist = self._select_escalation_shortlist(coherent_scores, tree, hint=hint)
             nearest = (
                 knn_res.nearest_examples[: p.escalate_memory_k]
@@ -942,9 +975,15 @@ class DualSystemClassifier:
                 # Merge System-2 scores onto pre-coherence calibrated_raw (and dampen omitted
                 # shortlist nodes) before re-enforcing C-HMCNN coherence so stale propagated
                 # parent scores cannot leak as phantom secondary tags.
-                merged_s2 = dict(calibrated_raw)
-                w2 = p.system2_weight
                 shortlist_ids = {n.id for n in shortlist}
+                # An unreviewed, below-gate raw candidate must not be promoted by
+                # calibration when System 2 rejects the candidates it actually saw.
+                merged_s2 = {
+                    nid: _apply_calibration(val, eff_calibration, min_raw_score=p.min_raw_score_for_calibration)
+                    if self.policy.calibrate_after_selection and nid in shortlist_ids else val
+                    for nid, val in calibrated_raw.items()
+                }
+                w2 = p.system2_weight
                 for nid in shortlist_ids | set(s2_decision.node_scores.keys()):
                     if nid in merged_s2:
                         s2_val = float(s2_decision.node_scores.get(nid, 0.0))
@@ -982,7 +1021,7 @@ class DualSystemClassifier:
                         tree=tree,
                     )
                 # Re-evaluate sibling ambiguity on post-S2 coherent scores (never use stale pre-S2 state).
-                sibling_amb = self._detect_sibling_ambiguity(coherent_s2, tree)
+                sibling_amb = self._detect_sibling_ambiguity(coherent_s2, tree, policy=p)
                 if sibling_amb is not None and p.sibling_backoff_enabled:
                     parent_node, competing_kids = sibling_amb
                     parent_conf = max(
