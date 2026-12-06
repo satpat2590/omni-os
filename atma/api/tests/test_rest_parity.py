@@ -28,6 +28,8 @@ TWINS = {
     "atma_complete_task": ("POST", "/api/tasks/{task_id}/complete"),
     "atma_wait_for_progress": ("GET", "/api/progress"),
     "atma_confirm_completion": ("POST", "/api/completions/{completion_id}/confirm"),
+    "atma_log_external_action": ("POST", "/api/external-actions"),
+    "atma_list_external_actions": ("GET", "/api/external-actions"),
 }
 
 
@@ -83,7 +85,7 @@ async def test_reads(clean_db, bridge):
     tag = clean_db.query("insert into tags(name, category) values ('Languages', 'mental') returning id")[0]["id"]
     clean_db.query("insert into tags(name, category, parent_tag_id) values ('Japanese', 'mental', %s)", (tag,))
     _, read = connections.issue("observer", ["read"])
-    _, writer = connections.issue("desk", ["manage", "check_in"])
+    _, writer = connections.issue("desk", ["manage", "check_in", "log_external"])
     server, client = connect(bridge)
     async with server.session_manager.run(), client as http:
         assert (await http.get("/api/tags")).status_code == 401
@@ -162,7 +164,7 @@ async def test_update_follows_task_fields(clean_db, bridge):
 @pytest.mark.asyncio
 async def test_archive_keeps_history(clean_db, bridge):
     _, read = connections.issue("observer", ["read"])
-    _, writer = connections.issue("desk", ["manage", "check_in"])
+    _, writer = connections.issue("desk", ["manage", "check_in", "log_external"])
     server, client = connect(bridge)
     async with server.session_manager.run(), client as http:
         task = (await http.post("/api/tasks", json={"title": "Read a chapter", "kind": "routine",
@@ -238,7 +240,7 @@ async def test_progress_long_poll(clean_db, bridge):
 @pytest.mark.asyncio
 async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
     tag = clean_db.query("insert into tags(name, category) values ('Music', 'mental') returning id")[0]["id"]
-    _, writer = connections.issue("desk", ["manage", "check_in"])
+    _, writer = connections.issue("desk", ["manage", "check_in", "log_external"])
     server, client = connect(bridge)
     async with server.session_manager.run(), client as http:
         served = await http.get("/api/openapi.json")             # no credential: clients fetch it to build
@@ -270,6 +272,13 @@ async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
         conforms(document, "Preview", (await http.get("/api/preview", params={"title": "Run daily"}, headers=h)).json())
         conforms(document, "Progress", (await http.get("/api/progress", headers=h)).json())
         conforms(document, "Task", (await http.post(f"/api/tasks/{task['id']}/archive", headers=h)).json())
+        ext = (await http.post("/api/external-actions", json={
+            "service": "calendar", "action": "create_event", "summary": "Booked dentist visit",
+            "gap_category": "scheduling", "payload": {"duration_min": 30},
+        }, headers=h)).json()
+        conforms(document, "ExternalAction", ext)
+        for ext_row in (await http.get("/api/external-actions", headers=h)).json():
+            conforms(document, "ExternalAction", ext_row)
         conforms(document, "Error", (await http.get("/api/tasks/999999", headers=h)).json())
         conforms(document, "Discovery", (await http.get("/.well-known/atma")).json())
 
