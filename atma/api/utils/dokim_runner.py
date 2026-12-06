@@ -13,7 +13,13 @@
 2. **Proactive pass** (when ``proactive=True``):
    - Scans active recurring/routine tasks whose resolved rule has ``auto_complete=True`` (or legacy
      ``{"verifier": ...}``).
-   - Never duplicates a completion if one already exists in the current window.
+   - A routine is credited one local day at a time across its current period (Monday–Sunday for a
+     weekly routine, the creation-anchored block for an interval), from the period start through
+     ``now``. Qualifying records earlier in that period count even when they were observed before
+     the task was created. The period quota still applies, and a second workout on a day that
+     already has a completion is not a second credit.
+   - A non-routine recurring task or one-off keeps a single window.
+   - ``checked`` counts due ``dokim_checks`` rows only. A proactive miss is not a checked row.
    - If matching telemetry exists, creates a verified completion via the single writer
      ``main.complete_task_record(..., source="verifier")`` plus a ``dynamic`` assessment.
 """
@@ -27,7 +33,7 @@ from fastapi import HTTPException
 
 from psycopg2.extras import Json
 
-from . import dokim, dokim_precedence, dokim_rules, dokim_signals, evidence as evidence_store
+from . import dokim, dokim_precedence, dokim_rules, dokim_signals, evidence as evidence_store, routines
 from .data import CompletionData, CompletionEvidence
 from .db import Database, db as default_db
 
@@ -161,7 +167,11 @@ def proactive_window_for_task(
     task: Mapping[str, Any],
     now_utc: datetime,
 ) -> Tuple[datetime, datetime, bool]:
-    """Return ``(window_start_utc, window_end_utc, use_grace)`` for a proactive task sweep."""
+    """Return ``(window_start_utc, window_end_utc, use_grace)`` for one proactive window.
+
+    Routines still report the current local day here. The proactive sweep does not use that
+    single day: ``routine_period_day_windows`` walks every local day of the current period.
+    """
     tz = _task_timezone(task)
     local_now = now_utc.astimezone(tz)
     on_day = local_now.date()
@@ -192,6 +202,52 @@ def proactive_window_for_task(
         if due_end < end:
             end = due_end
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc), True
+
+
+def routine_period_day_windows(
+    task: Mapping[str, Any],
+    now_utc: datetime,
+) -> List[Tuple[datetime, datetime]]:
+    """UTC windows for each local day of a routine's current period, through ``now``.
+
+    The period is the same one ``routines.window`` uses for progress: Monday–Sunday for a weekly
+    routine, or the creation-anchored block for an interval. Days after ``now`` are omitted.
+    Records from before ``tasks.created_at`` stay inside the window when they fall in this period.
+    """
+    routine = task.get("routine")
+    if not isinstance(routine, Mapping):
+        return []
+    tz = _task_timezone(task)
+    created = dokim_signals._parse_optional_utc(task.get("created_at")) or now_utc
+    period_start, period_end, _target = routines.window(routine, created, now_utc)
+    first = period_start.astimezone(tz).date()
+    last = (period_end.astimezone(tz) - timedelta(microseconds=1)).date()
+    today = now_utc.astimezone(tz).date()
+    if today < last:
+        last = today
+    windows: List[Tuple[datetime, datetime]] = []
+    day = first
+    while day <= last:
+        start = datetime.combine(day, time.min, tzinfo=tz)
+        end = datetime.combine(day, time.max, tzinfo=tz)
+        windows.append((start.astimezone(timezone.utc), end.astimezone(timezone.utc)))
+        day += timedelta(days=1)
+    return windows
+
+
+def _routine_period_done(cur, task: Mapping[str, Any], now_utc: datetime) -> Tuple[int, int]:
+    """Return ``(distinct local days already completed, period target)``."""
+    routine = task.get("routine") or {}
+    created = dokim_signals._parse_optional_utc(task.get("created_at")) or now_utc
+    start, end, target = routines.window(routine, created, now_utc)
+    cur.execute(
+        """SELECT completed_at FROM public.task_completions
+           WHERE task_id = %s AND completed_at >= %s AND completed_at < %s""",
+        (int(task["id"]), start, end),
+    )
+    stamps = [row["completed_at"] for row in cur.fetchall()]
+    state = routines.progress(routine, created, now_utc, stamps)
+    return int(state["done"]), int(target)
 
 
 def _claimed_external_keys(
@@ -935,88 +991,106 @@ def run_dokim_checks(
                     continue
 
                 is_one_off = not bool(task.get("is_recurring")) and task.get("routine") is None
-                ws, we, use_grace = proactive_window_for_task(task, now_utc)
-                if _has_completion_in_window(
-                    cur, int(task["id"]), ws, we, grace=use_grace, is_one_off=is_one_off
-                ):
-                    continue
+                if task.get("routine"):
+                    windows = routine_period_day_windows(task, now_utc)
+                    done, quota = _routine_period_done(cur, task, now_utc)
+                    use_grace = False
+                else:
+                    window_start, window_end, use_grace = proactive_window_for_task(task, now_utc)
+                    windows = [(window_start, window_end)]
+                    done, quota = 0, None
+                projected = done
+                reported_degraded = False
 
-                matched, quality, rationale, evidence_items, matched_provider, skill_name, health_meta = _evaluate_resolved_with_health(
-                    cur,
-                    owner_id=int(owner_id),
-                    task=task,
-                    resolved=resolved,
-                    window_start=ws,
-                    window_end=we,
-                    exclude_completion_id=None,
-                )
-                if health_meta.get("health_state") != "healthy":
-                    counts["degraded"] += 1
-                if not matched:
-                    continue
+                for ws, we in windows:
+                    if quota is not None and projected >= quota:
+                        break
+                    if _has_completion_in_window(
+                        cur, int(task["id"]), ws, we, grace=use_grace, is_one_off=is_one_off
+                    ):
+                        continue
 
-                if dry_run:
+                    matched, quality, rationale, evidence_items, matched_provider, skill_name, health_meta = _evaluate_resolved_with_health(
+                        cur,
+                        owner_id=int(owner_id),
+                        task=task,
+                        resolved=resolved,
+                        window_start=ws,
+                        window_end=we,
+                        exclude_completion_id=None,
+                    )
+                    if health_meta.get("health_state") != "healthy" and not reported_degraded:
+                        counts["degraded"] += 1
+                        reported_degraded = True
+                    if not matched:
+                        continue
+
+                    if dry_run:
+                        counts["proactive_completed"] += 1
+                        projected += 1
+                        results.append({
+                            "kind": "proactive",
+                            "task_id": int(task["id"]),
+                            "task_title": task["title"],
+                            "provider_id": matched_provider,
+                            "status": "would_complete",
+                            "quality": quality,
+                            "detail": rationale,
+                        })
+                        continue
+
+                    try:
+                        outcome = _record_proactive_completion(
+                            cur,
+                            task=task,
+                            owner_id=int(owner_id),
+                            resolved=resolved,
+                            quality=quality,
+                            rationale=rationale,
+                            evidence_items=evidence_items,
+                            matched_provider=matched_provider or clean_provider or skill_name,
+                            skill_name=skill_name,
+                            at=_proactive_completion_time(ws, we, now_utc),
+                        )
+                    except HTTPException as exc:
+                        counts["skipped"] += 1
+                        results.append({
+                            "kind": "proactive",
+                            "task_id": int(task["id"]),
+                            "task_title": task["title"],
+                            "status": "skipped",
+                            "detail": str(exc.detail),
+                        })
+                        continue
+
+                    if str(outcome.get("message", "")).startswith("Already recorded"):
+                        counts["skipped"] += 1
+                        results.append({
+                            "kind": "proactive",
+                            "task_id": int(task["id"]),
+                            "task_title": task["title"],
+                            "status": "skipped",
+                            "detail": outcome["message"],
+                        })
+                        if outcome.get("message") == "Already recorded":
+                            break
+                        continue
+
                     counts["proactive_completed"] += 1
+                    projected += 1
                     results.append({
                         "kind": "proactive",
                         "task_id": int(task["id"]),
                         "task_title": task["title"],
+                        "completion_id": outcome.get("completion_id"),
+                        "evidence_id": str(outcome["evidence_id"]) if outcome.get("evidence_id") else None,
                         "provider_id": matched_provider,
-                        "status": "would_complete",
+                        "status": "completed",
+                        "credit_state": "verified",
+                        "points": outcome.get("points_earned", 0),
                         "quality": quality,
                         "detail": rationale,
                     })
-                    continue
-
-                try:
-                    outcome = _record_proactive_completion(
-                        cur,
-                        task=task,
-                        owner_id=int(owner_id),
-                        resolved=resolved,
-                        quality=quality,
-                        rationale=rationale,
-                        evidence_items=evidence_items,
-                        matched_provider=matched_provider or clean_provider or skill_name,
-                        skill_name=skill_name,
-                        at=_proactive_completion_time(ws, we, now_utc),
-                    )
-                except HTTPException as exc:
-                    counts["skipped"] += 1
-                    results.append({
-                        "kind": "proactive",
-                        "task_id": int(task["id"]),
-                        "task_title": task["title"],
-                        "status": "skipped",
-                        "detail": str(exc.detail),
-                    })
-                    continue
-
-                if str(outcome.get("message", "")).startswith("Already recorded"):
-                    counts["skipped"] += 1
-                    results.append({
-                        "kind": "proactive",
-                        "task_id": int(task["id"]),
-                        "task_title": task["title"],
-                        "status": "skipped",
-                        "detail": outcome["message"],
-                    })
-                    continue
-
-                counts["proactive_completed"] += 1
-                results.append({
-                    "kind": "proactive",
-                    "task_id": int(task["id"]),
-                    "task_title": task["title"],
-                    "completion_id": outcome.get("completion_id"),
-                    "evidence_id": str(outcome["evidence_id"]) if outcome.get("evidence_id") else None,
-                    "provider_id": matched_provider,
-                    "status": "completed",
-                    "credit_state": "verified",
-                    "points": outcome.get("points_earned", 0),
-                    "quality": quality,
-                    "detail": rationale,
-                })
 
     return {
         "ok": True,
