@@ -595,3 +595,147 @@ def test_whoop_missing_access_token_with_refresh_token_refreshes_and_discovers_e
     assert "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=bootstrapped-access" in text
     assert "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN=bootstrapped-refresh" in text
     assert whoop_env.stat().st_mode & 0o777 == 0o600
+
+
+def test_whoop_pending_score_refetched_and_updated_in_place_without_duplicates(tmp_path):
+    """Poll 1 PENDING_SCORE -> Poll 2 SCORED updates the stored record in-place via content_hash."""
+    from omnikit.plugins.storage import JsonlDumpSink
+
+    seen_starts = []
+    poll = 1
+
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        seen_starts.append((poll, parsed.path, qs.get("start", [None])[0]))
+
+        if parsed.path.endswith("/v2/activity/workout"):
+            if poll == 1:
+                return 200, {
+                    "records": [
+                        {
+                            "id": "w-pending",
+                            "sport_name": "weightlifting",
+                            "score_state": "PENDING_SCORE",
+                            "start": "2026-04-01T03:13:00Z",
+                            "end": "2026-04-01T04:05:00Z",
+                            "score": None,
+                        }
+                    ],
+                    "next_token": None,
+                }
+            return 200, {
+                "records": [
+                    {
+                        "id": "w-pending",
+                        "sport_name": "weightlifting",
+                        "score_state": "SCORED",
+                        "start": "2026-04-01T03:13:00Z",
+                        "end": "2026-04-01T04:05:00Z",
+                        "score": {
+                            "strain": 14.2,
+                            "average_heart_rate": 155,
+                            "max_heart_rate": 178,
+                            "kilojoule": 1400.0,
+                            "zone_durations": {"zone_three_milli": 1200000},
+                        },
+                    }
+                ],
+                "next_token": None,
+            }
+
+        if parsed.path.endswith("/v2/cycle"):
+            return 200, {
+                "records": [
+                    {
+                        "id": 9001,
+                        "start": "2026-04-01T05:19:00Z",
+                        "end": "2026-04-02T05:19:00Z",
+                        "score": {"strain": 14.2, "average_heart_rate": 70, "max_heart_rate": 178},
+                    }
+                ],
+                "next_token": None,
+            }
+        raise AssertionError(f"unexpected {parsed.path}")
+
+    plugin = WhoopPlugin(transport=transport)
+    env = {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"}
+    sink = JsonlDumpSink(tmp_path / "records.jsonl")
+
+    res1 = plugin.pull(_cfg(streams=("workouts", "cycles")), env)
+    assert res1.ok and len(res1.records) == 2
+    assert res1.next_cursor["last_sync_at"] == "2026-04-01T05:19:00Z"
+    assert res1.next_cursor["stream_cursors"] == {
+        "workouts": "2026-04-01T03:13:00Z",
+        "cycles": "2026-04-01T05:19:00Z",
+    }
+    assert res1.next_cursor["pending_since"] == "2026-04-01T03:13:00Z"
+
+    w_res1 = sink.write(res1.records)
+    assert w_res1.inserted == 2 and w_res1.updated == 0
+    stored1 = {r.external_id: r for r in sink.read_records()}
+    assert stored1["workout:w-pending"].normalized["strain"] is None
+    assert stored1["workout:w-pending"].normalized["score_state"] == "PENDING_SCORE"
+
+    # Poll 2: workout is now SCORED
+    poll = 2
+    res2 = plugin.pull(_cfg(streams=("workouts", "cycles")), env, cursor=res1.next_cursor)
+    assert res2.ok and len(res2.records) == 2
+    assert "pending_since" not in res2.next_cursor
+
+    # Verify workouts start was <= 2026-04-01T03:13:00Z (overlap window covers it)
+    workout_start_p2 = next(s for p, path, s in seen_starts if p == 2 and path.endswith("/workout"))
+    assert workout_start_p2 == "2026-03-31T03:13:00Z"
+
+    w_res2 = sink.write(res2.records)
+    assert w_res2.inserted == 0
+    assert w_res2.updated == 1
+    assert w_res2.skipped == 1
+
+    stored2 = {r.external_id: r for r in sink.read_records()}
+    assert len(stored2) == 2
+    w_updated = stored2["workout:w-pending"]
+    assert w_updated.normalized["score_state"] == "SCORED"
+    assert w_updated.normalized["strain"] == 14.2
+    assert w_updated.normalized["avg_hr_bpm"] == 155.0
+    assert w_updated.normalized["elevated_minutes"] == 20.0
+
+
+def test_whoop_late_workout_before_cursor_fetched_within_overlap():
+    """A late workout starting before last_sync_at is still fetched when inside the 24h overlap."""
+    seen_starts = []
+
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        start_param = qs.get("start", [None])[0]
+        seen_starts.append(start_param)
+        # Only return the late workout if start <= 2026-04-02T03:13:00Z
+        if start_param <= "2026-04-02T03:13:00Z":
+            return 200, {
+                "records": [
+                    {
+                        "id": "w-late",
+                        "sport_name": "running",
+                        "score_state": "SCORED",
+                        "start": "2026-04-02T03:13:00Z",
+                        "end": "2026-04-02T03:45:00Z",
+                        "score": {"strain": 10.5, "average_heart_rate": 148, "max_heart_rate": 170},
+                    }
+                ],
+                "next_token": None,
+            }
+        return 200, {"records": [], "next_token": None}
+
+    prior_cursor = {"last_sync_at": "2026-04-02T05:19:00Z"}
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("workouts",)),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+        cursor=prior_cursor,
+    )
+    assert res.ok and res.counts["workouts"] == 1
+    assert res.records[0].external_id == "workout:w-late"
+    # Overlap of 24h shifts start back from 2026-04-02T05:19:00Z to 2026-04-01T05:19:00Z
+    assert seen_starts == ["2026-04-01T05:19:00Z"]
+    # Cursor must never move backward when only older records are returned in the overlap window
+    assert res.next_cursor["last_sync_at"] == "2026-04-02T05:19:00Z"
