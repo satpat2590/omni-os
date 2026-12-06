@@ -163,10 +163,18 @@ def test_apple_health_json_pull_and_canonical_parity_with_whoop(tmp_path):
     # Daily HR core metrics match (Whoop also carries optional cycle_id)
     assert set(ah_daily.normalized.keys()).issubset(set(w_daily.normalized.keys()))
 
-    # since filter skips older records
+    # since filter skips older records and preserves prior cursor instead of jumping to now()
     later = ah.pull(
-        _cfg(),
+        _cfg(cursor={"last_sync_at": "2026-04-03T12:00:00Z"}),
         {"OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH": str(json_path)},
         since=datetime(2026, 4, 4, 0, 0, tzinfo=timezone.utc),
     )
     assert later.ok and later.records == []
+    assert later.next_cursor["last_sync_at"] == "2026-04-03T12:00:00Z"
+
+    # Empty export with no prior cursor omits last_sync_at so delayed exports are not skipped
+    empty_path = tmp_path / "empty.json"
+    empty_path.write_text("{}", encoding="utf-8")
+    r_empty = ah.pull(_cfg(), {"OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH": str(empty_path)})
+    assert r_empty.ok and r_empty.records == []
+    assert "last_sync_at" not in r_empty.next_cursor

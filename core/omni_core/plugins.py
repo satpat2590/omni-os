@@ -671,7 +671,14 @@ class PluginManager:
                 log_path=None,
             )
 
-        pull_res = plugin.pull(config, self._env, since=since, cursor=config.cursor)
+        try:
+            pull_res = plugin.pull(config, self._env, since=since, cursor=config.cursor)
+        except Exception as exc:  # noqa: BLE001
+            pull_res = _sdk().SyncResult(
+                plugin_id=plugin_id,
+                ok=False,
+                errors=[f"plugin pull raised {type(exc).__name__}: {exc}"],
+            )
         if not pull_res.ok:
             err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
             if sync_run_id is not None:
@@ -813,13 +820,20 @@ class PluginManager:
         since: Optional[datetime] = None,
         dry_run: bool = False,
         run_dokim: bool = True,
+        record_core_run: bool = False,
     ) -> List[Dict[str, Any]]:
         rows = self._query(
             "select plugin_id from plugins.configs where enabled = true order by plugin_id",
             fetch=True,
         )
         return [
-            self.sync(row[0], since=since, dry_run=dry_run, run_dokim=run_dokim)
+            self.sync(
+                row[0],
+                since=since,
+                dry_run=dry_run,
+                run_dokim=run_dokim,
+                record_core_run=record_core_run,
+            )
             for row in rows
         ]
 
@@ -1167,12 +1181,18 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
             return 0 if all(r.ok for r in results.values()) else 1
 
         if cmd == "sync":
-            since_dt = _sdk().ensure_utc(opts.since) if opts.since else None
+            since_dt = None
+            if opts.since:
+                try:
+                    since_dt = _sdk().ensure_utc(opts.since)
+                except (ValueError, TypeError) as exc:
+                    raise PluginCoreError(f"invalid --since timestamp {opts.since!r}: {exc}") from exc
             if opts.all_plugins or not opts.plugin_id:
                 results_list = mgr.sync_all(
                     since=since_dt,
                     dry_run=opts.dry_run,
                     run_dokim=not opts.no_dokim,
+                    record_core_run=opts.ledger_run,
                 )
             else:
                 results_list = [

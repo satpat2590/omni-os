@@ -490,11 +490,11 @@ class WhoopPlugin:
                     counts["recovery"] += 1
 
         ended_at = datetime.now(timezone.utc)
-        latest_obs = max((r.observed_at for r in records), default=ended_at)
-        next_cursor = {
-            "last_sync_at": format_utc(latest_obs),
-            "streams": dict(counts),
-        }
+        next_cursor: Dict[str, Any] = {"streams": dict(counts)}
+        if records:
+            next_cursor["last_sync_at"] = format_utc(max(r.observed_at for r in records))
+        elif effective_cursor.get("last_sync_at"):
+            next_cursor["last_sync_at"] = format_utc(ensure_utc(effective_cursor["last_sync_at"]))
         return SyncResult(
             plugin_id="whoop",
             ok=True,

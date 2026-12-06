@@ -240,3 +240,19 @@ def test_whoop_pull_errors():
     # Unknown stream
     r_bad = plugin.pull(_cfg(streams=("sleep_invalid",)), {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"})
     assert not r_bad.ok and "unknown WHOOP stream" in r_bad.errors[0]
+
+
+def test_whoop_empty_poll_preserves_cursor_instead_of_jumping_to_now():
+    plugin = WhoopPlugin(transport=lambda *a: (200, {"records": [], "next_token": None}))
+    env = {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"}
+
+    # With no prior cursor, empty poll must not invent a last_sync_at at now()
+    r_none = plugin.pull(_cfg(streams=("workouts",)), env)
+    assert r_none.ok and r_none.records == []
+    assert "last_sync_at" not in r_none.next_cursor
+
+    # With a prior cursor, empty poll preserves it verbatim so in-progress workouts are never skipped
+    prior = "2026-04-01T10:00:00Z"
+    r_kept = plugin.pull(_cfg(streams=("workouts",), cursor={"last_sync_at": prior}), env)
+    assert r_kept.ok and r_kept.records == []
+    assert r_kept.next_cursor["last_sync_at"] == prior

@@ -413,6 +413,8 @@ def test_registry_optional_plugins_section(tmp_path):
 def test_cli_plugin_subcommands(omni_db_url, mock_plugin, monkeypatch):
     monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
     monkeypatch.setenv("OMNI_PLUGIN_MOCK_WHOOP_TOKEN", "cli-token")
+    # Disable any plugin left enabled by earlier tests in this module DB so `--all` only syncs mock_whoop.
+    PluginManager(omni_db_url).disable("whoop")
 
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -435,8 +437,55 @@ def test_cli_plugin_subcommands(omni_db_url, mock_plugin, monkeypatch):
     sync_out = json.loads(buf.getvalue())
     assert sync_out[0]["ok"] is True and sync_out[0]["dry_run"] is True
 
+    # Invalid --since returns exit 2 with clean error instead of uncaught ValueError traceback
+    rc_bad_since = cli.main(["plugin", "sync", "mock_whoop", "--since", "not-a-date"])
+    assert rc_bad_since == 2
+
+    # --all --ledger-run forwards record_core_run and writes a core.runs row
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cli.main(["plugin", "sync", "--all", "--ledger-run", "--json"])
+    assert rc == 0
+    all_out = json.loads(buf.getvalue())
+    matching = [item for item in all_out if item["plugin_id"] == "mock_whoop"]
+    assert matching and matching[0]["ok"] is True and matching[0]["core_run_id"] is not None
+
     buf = io.StringIO()
     with redirect_stdout(buf):
         rc = cli.main(["plugin", "disable", "mock_whoop", "--json"])
     assert rc == 0
     assert json.loads(buf.getvalue())["enabled"] is False
+
+
+def test_sync_raising_provider_finalizes_sync_runs_and_core_runs(omni_db_url):
+    class _RaisingPlugin(_MockWearablePlugin):
+        def pull(self, config, env, *, since=None, cursor=None):
+            raise RuntimeError("boom during pull")
+
+    p = _RaisingPlugin(plugin_id="mock_crash")
+    register_plugin(p, replace=True)
+    try:
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"})
+        mgr.enable("mock_crash", consumers=[])
+        res = mgr.sync("mock_crash", record_core_run=True)
+        assert res["ok"] is False
+        assert "RuntimeError: boom during pull" in res["errors"][0]
+
+        latest_sync = mgr.list_sync_runs("mock_crash", limit=1)[0]
+        assert latest_sync["status"] == "failed"
+        assert latest_sync["ended_at"] is not None
+        assert "boom during pull" in (latest_sync["error"] or "")
+
+        conn = psycopg2.connect(omni_db_url)
+        with conn.cursor() as cur:
+            cur.execute(
+                "select status, ended_at, reason from core.runs "
+                "where job = 'plugin:mock_crash' order by id desc limit 1"
+            )
+            status, ended_at, reason = cur.fetchone()
+            assert status == "failed"
+            assert ended_at is not None
+            assert "boom during pull" in (reason or "")
+        conn.close()
+    finally:
+        unregister_plugin("mock_crash")
