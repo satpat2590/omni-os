@@ -4,13 +4,20 @@ harnesses:
 domains:
   atma: {workdir: ~/omni/atma}
 jobs: {}
-# Optional Dokim automated verification sweep job (runs check queue corroboration + proactive sweep):
+# Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
+# short-circuiting as a no-op when no active tasks or pending checks need evaluation):
 #   dokim-sweep:
 #     domain: atma
 #     harness: script
 #     schedule: "every 30m"
-#     command: ["bin/atma", "dokim", "run"]
+#     command: ["bin/atma", "dokim", "run", "--json"]
 #     enabled: true
+#   dokim-agentic-sweep:
+#     domain: atma
+#     harness: script
+#     schedule: "every 1h"
+#     command: ["bin/atma", "dokim", "run", "--tier", "agentic", "--json"]
+#     enabled: false
 
 # Optional declarative plugin configuration (secrets live in ~/.config/omni/*.env via omni-svc):
 # plugins:

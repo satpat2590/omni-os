@@ -157,6 +157,15 @@ that resolves to an automated Dokim rule, it atomically enqueues a `pending` row
 When `dokim_runner.run_dokim_checks()` executes (triggered after plugin sync, by `atma dokim run`,
 by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
 
+0. **Pre-Flight Eligibility Gate & Tier Gate (`preflight_dokim_eligibility`):**
+   - Runs a single cheap SQL `EXISTS(...)` scan checking whether any due `pending` check or any
+     active, uncompleted task (one-off, recurring, or routine) with a task-level `verification` or
+     enabled `dokim_subtree_rules` exists for `owner_id`.
+   - If nothing is eligible, `run_dokim_checks()` **short-circuits immediately** (`short_circuited=True`,
+     `eligible=False`) with zero telemetry signal queries or verifier calls.
+   - A `tier` gate (`deterministic` default, `agentic`, or `all`) ensures deterministic rules and
+     future LLM-based `agentic` checks only execute on eligible tasks matching their tier.
+
 1. **Pending Check Pass:** Evaluates due `pending` checks in `[window_start, window_end]`.
    - **Match:** Calls `dokim.corroborate()`:
      - Locks the `task_completions` row `FOR UPDATE`.

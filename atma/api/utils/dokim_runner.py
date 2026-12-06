@@ -32,6 +32,99 @@ from .data import CompletionData, CompletionEvidence
 from .db import Database, db as default_db
 
 
+VALID_RUNNER_TIERS = frozenset({"deterministic", "agentic", "all"})
+
+
+def preflight_dokim_eligibility(
+    conn: Database,
+    owner_id: int,
+    *,
+    task_id: Optional[int] = None,
+    now_utc: Optional[datetime] = None,
+    proactive: bool = True,
+    force_due: bool = False,
+) -> Dict[str, Any]:
+    """Run a single cheap SQL scan to determine whether any Dokim work is eligible.
+
+    Checks without fetching telemetry signals or invoking verifiers:
+    1. Any due ``pending`` row in ``public.dokim_checks``.
+    2. (When ``proactive=True``) Any active task (recurring, routine, or uncompleted one-off)
+       for ``owner_id`` that has ``tasks.verification`` set or could inherit an enabled
+       ``public.dokim_subtree_rules`` entry.
+    """
+    now = now_utc or datetime.now(timezone.utc)
+    rows = conn.query(
+        """
+        SELECT
+            EXISTS(
+                SELECT 1
+                FROM public.dokim_checks c
+                WHERE c.owner_id = %s
+                  AND c.status = 'pending'
+                  AND (%s OR c.next_run_at <= %s)
+                  AND (%s IS NULL OR c.task_id = %s)
+            ) AS has_pending_checks,
+            (
+                %s AND EXISTS(
+                    SELECT 1
+                    FROM public.tasks t
+                    WHERE t.is_active = TRUE
+                      AND (t.assigned_to = %s OR t.assigned_to IS NULL)
+                      AND (%s IS NULL OR t.id = %s)
+                      AND (
+                          t.is_recurring = TRUE
+                          OR t.routine IS NOT NULL
+                          OR NOT EXISTS(
+                              SELECT 1
+                              FROM public.task_completions tc
+                              WHERE tc.task_id = t.id
+                          )
+                      )
+                      AND (
+                          t.verification IS NOT NULL
+                          OR EXISTS(
+                              SELECT 1
+                              FROM public.dokim_subtree_rules sr
+                              WHERE sr.owner_id = %s AND sr.enabled = TRUE
+                          )
+                      )
+                )
+            ) AS has_proactive_candidates
+        """,
+        (
+            int(owner_id),
+            bool(force_due),
+            now,
+            task_id,
+            task_id,
+            bool(proactive),
+            int(owner_id),
+            task_id,
+            task_id,
+            int(owner_id),
+        ),
+    )
+    row = rows[0] if rows else None
+    has_pending = bool(row and row.get("has_pending_checks"))
+    has_proactive = bool(row and row.get("has_proactive_candidates"))
+    return {
+        "eligible": has_pending or has_proactive,
+        "has_pending_checks": has_pending,
+        "has_proactive_candidates": has_proactive,
+    }
+
+
+def _rule_tier(resolved: dokim_rules.ResolvedRule) -> str:
+    raw = str(resolved.rule.get("tier") or "deterministic").strip().lower()
+    return raw if raw in ("deterministic", "agentic") else "deterministic"
+
+
+def _tier_allows_rule(requested_tier: str, resolved: dokim_rules.ResolvedRule) -> bool:
+    if requested_tier == "all":
+        return True
+    return _rule_tier(resolved) == requested_tier
+
+
 def _task_timezone(task: Mapping[str, Any]):
     routine = task.get("routine")
     if isinstance(routine, Mapping) and routine.get("timezone"):
@@ -398,7 +491,14 @@ def _has_completion_in_window(
     window_end: datetime,
     *,
     grace: bool,
+    is_one_off: bool = False,
 ) -> bool:
+    if is_one_off:
+        cur.execute(
+            "SELECT 1 FROM public.task_completions WHERE task_id = %s LIMIT 1",
+            (int(task_id),),
+        )
+        return cur.fetchone() is not None
     grace_end = window_end + (window_end - window_start) if grace else window_end
     cur.execute(
         """SELECT 1 FROM public.task_completions
@@ -483,8 +583,17 @@ def run_dokim_checks(
     proactive: bool = True,
     dry_run: bool = False,
     force_due: bool = False,
+    tier: str = "deterministic",
 ) -> Dict[str, Any]:
-    """Process due ``public.dokim_checks`` rows and optionally run a proactive auto-complete sweep."""
+    """Process due ``public.dokim_checks`` rows and optionally run a proactive auto-complete sweep.
+
+    Executes a single cheap SQL pre-flight eligibility scan before fetching telemetry signals or
+    invoking verifiers, short-circuiting cleanly as a no-op when no eligible work exists.
+    """
+    clean_tier = str(tier or "deterministic").strip().lower()
+    if clean_tier not in VALID_RUNNER_TIERS:
+        raise ValueError(f"Invalid Dokim runner tier {tier!r}; expected one of {sorted(VALID_RUNNER_TIERS)}")
+
     database = default_db if conn is None else conn
     now_utc = dokim_signals.ensure_utc(now) if now is not None else datetime.now(timezone.utc)
     clean_provider = provider_id.strip() if isinstance(provider_id, str) and provider_id.strip() else None
@@ -501,26 +610,52 @@ def run_dokim_checks(
         "proactive_completed": 0,
     }
 
+    preflight = preflight_dokim_eligibility(
+        database,
+        int(owner_id),
+        task_id=task_id,
+        now_utc=now_utc,
+        proactive=bool(proactive),
+        force_due=bool(force_due),
+    )
+    if not preflight["eligible"]:
+        return {
+            "ok": True,
+            "owner_id": int(owner_id),
+            "provider_id": clean_provider,
+            "task_id": int(task_id) if task_id is not None else None,
+            "proactive": bool(proactive),
+            "dry_run": bool(dry_run),
+            "tier": clean_tier,
+            "eligible": False,
+            "short_circuited": True,
+            "preflight": preflight,
+            **counts,
+            "results": results,
+        }
+
     # ------------------------------------------------------------------
     # Pass 1: Process due pending checks in public.dokim_checks
     # ------------------------------------------------------------------
-    clauses = ["owner_id = %s", "status = 'pending'"]
-    params: List[Any] = [int(owner_id)]
-    if not force_due:
-        clauses.append("next_run_at <= %s")
-        params.append(now_utc)
-    if task_id is not None:
-        clauses.append("task_id = %s")
-        params.append(int(task_id))
+    pending_ids: List[int] = []
+    if preflight["has_pending_checks"]:
+        clauses = ["owner_id = %s", "status = 'pending'"]
+        params: List[Any] = [int(owner_id)]
+        if not force_due:
+            clauses.append("next_run_at <= %s")
+            params.append(now_utc)
+        if task_id is not None:
+            clauses.append("task_id = %s")
+            params.append(int(task_id))
 
-    pending_ids = [
-        int(r["id"])
-        for r in database.query(
-            f"SELECT id FROM public.dokim_checks WHERE {' AND '.join(clauses)} "
-            "ORDER BY next_run_at ASC, id ASC",
-            tuple(params),
-        )
-    ]
+        pending_ids = [
+            int(r["id"])
+            for r in database.query(
+                f"SELECT id FROM public.dokim_checks WHERE {' AND '.join(clauses)} "
+                "ORDER BY next_run_at ASC, id ASC",
+                tuple(params),
+            )
+        ]
 
     for check_id in pending_ids:
         with database.cursor() as cur:
@@ -591,6 +726,9 @@ def run_dokim_checks(
                     "status": "skipped",
                     "detail": "no verification rule",
                 })
+                continue
+
+            if not _tier_allows_rule(clean_tier, resolved):
                 continue
 
             # If filtering to one provider, leave unrelated pending checks untouched.
@@ -767,12 +905,11 @@ def run_dokim_checks(
                 })
 
     # ------------------------------------------------------------------
-    # Pass 2: Proactive sweep for active recurring/routine tasks
+    # Pass 2: Proactive sweep for active tasks (recurring, routine, or one-off)
     # ------------------------------------------------------------------
-    if proactive:
+    if proactive and preflight["has_proactive_candidates"]:
         t_clauses = [
             "is_active = TRUE",
-            "(is_recurring = TRUE OR routine IS NOT NULL)",
             "(assigned_to = %s OR assigned_to IS NULL)",
         ]
         t_params: List[Any] = [int(owner_id)]
@@ -790,13 +927,18 @@ def run_dokim_checks(
                 resolved = dokim_rules.resolve_task_rule(cur, task, int(owner_id))
                 if resolved is None or not resolved.auto_complete:
                     continue
+                if not _tier_allows_rule(clean_tier, resolved):
+                    continue
                 if clean_provider is not None and not dokim_rules.rule_matches_provider(
                     resolved.rule, clean_provider, legacy_verifier=resolved.legacy_verifier
                 ):
                     continue
 
+                is_one_off = not bool(task.get("is_recurring")) and task.get("routine") is None
                 ws, we, use_grace = proactive_window_for_task(task, now_utc)
-                if _has_completion_in_window(cur, int(task["id"]), ws, we, grace=use_grace):
+                if _has_completion_in_window(
+                    cur, int(task["id"]), ws, we, grace=use_grace, is_one_off=is_one_off
+                ):
                     continue
 
                 matched, quality, rationale, evidence_items, matched_provider, skill_name, health_meta = _evaluate_resolved_with_health(
@@ -883,6 +1025,10 @@ def run_dokim_checks(
         "task_id": int(task_id) if task_id is not None else None,
         "proactive": bool(proactive),
         "dry_run": bool(dry_run),
+        "tier": clean_tier,
+        "eligible": True,
+        "short_circuited": False,
+        "preflight": preflight,
         **counts,
         "results": results,
     }
