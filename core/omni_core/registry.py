@@ -6,7 +6,7 @@ misspelt ``monthly_usd`` would otherwise run a job with no budget at all.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -34,6 +34,7 @@ _JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file",
 _SERVICE_KEYS = {"domain", "launchd", "port"}
 _PLAN_KEYS = {"description", "stages"}
 _STAGE_KEYS = {"name", "jobs", "needs"}
+_PLUGIN_KEYS = {"enabled", "streams", "schedule", "storage", "consumers", "options"}
 
 
 class RegistryError(ValueError):
@@ -101,6 +102,18 @@ class Plan:
 
 
 @dataclass(frozen=True)
+class PluginEntry:
+    """Declarative plugin configuration in ``registry.yaml`` (non-secret; secrets live in omni-svc)."""
+    name: str
+    enabled: bool = True
+    streams: Optional[tuple] = None
+    schedule: object = None
+    storage: Optional[dict] = None
+    consumers: tuple = ()
+    options: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Registry:
     path: Path
     sha: str
@@ -110,6 +123,7 @@ class Registry:
     services: dict
     plans: dict
     readiness: object = None             # readiness.Spec, or None
+    plugins: dict = field(default_factory=dict)
 
     def job(self, name: str) -> Job:
         if name not in self.jobs:
@@ -300,6 +314,60 @@ def _plans(raw: dict, jobs: dict) -> dict:
     return out
 
 
+def _plugins(raw: dict) -> dict:
+    if not raw:
+        return {}
+    from .plugins import PluginCoreError, _sdk, validate_storage_config
+
+    validate_non_secret_options = _sdk().validate_non_secret_options
+
+    out = {}
+    for name, entry in raw.items():
+        where = f"plugins.{name}"
+        entry = _mapping(entry, where)
+        _unknown_keys(entry, _PLUGIN_KEYS, where)
+        if "enabled" in entry and not isinstance(entry["enabled"], bool):
+            raise RegistryError(f"{where}: enabled must be true or false")
+        streams = entry.get("streams")
+        if streams is not None and not (isinstance(streams, list) and all(isinstance(s, str) and s for s in streams)):
+            raise RegistryError(f"{where}: streams must be a list of non-empty strings")
+        sched = entry.get("schedule")
+        if sched is not None:
+            from .schedule import ScheduleError, to_launchd
+            try:
+                to_launchd(sched)
+            except ScheduleError as exc:
+                raise RegistryError(f"{where}: schedule: {exc}") from exc
+            if isinstance(sched, list):
+                sched = tuple(sched)
+        storage = entry.get("storage")
+        if storage is not None:
+            try:
+                storage = validate_storage_config(storage)
+            except PluginCoreError as exc:
+                raise RegistryError(f"{where}: storage: {exc}") from exc
+        consumers = entry.get("consumers") or []
+        if not (isinstance(consumers, list) and all(isinstance(c, str) and c for c in consumers)):
+            raise RegistryError(f"{where}: consumers must be a list of non-empty strings")
+        options = entry.get("options") or {}
+        if not isinstance(options, dict):
+            raise RegistryError(f"{where}: options must be a mapping")
+        try:
+            validate_non_secret_options(options, where=f"{where}.options")
+        except ValueError as exc:
+            raise RegistryError(str(exc)) from exc
+        out[name] = PluginEntry(
+            name=name,
+            enabled=entry.get("enabled", True),
+            streams=tuple(streams) if streams is not None else None,
+            schedule=sched,
+            storage=storage,
+            consumers=tuple(consumers),
+            options=dict(options),
+        )
+    return out
+
+
 def load(path: Optional[Path] = None) -> Registry:
     path = Path(path) if path else default_path()
     try:
@@ -311,7 +379,7 @@ def load(path: Optional[Path] = None) -> Registry:
     except yaml.YAMLError as exc:
         raise RegistryError(f"registry {path} is not valid YAML: {exc}") from exc
     raw = _mapping(raw, "registry")
-    _unknown_keys(raw, {"version", "harnesses", "domains", "jobs", "services", "plans", "readiness"}, "registry")
+    _unknown_keys(raw, {"version", "harnesses", "domains", "jobs", "services", "plans", "readiness", "plugins"}, "registry")
     if raw.get("version") != 1:
         raise RegistryError(f"registry version must be 1, got {raw.get('version')!r}")
 
@@ -323,4 +391,5 @@ def load(path: Optional[Path] = None) -> Registry:
                     harnesses=harnesses, domains=domains, jobs=jobs,
                     services=_services(_mapping(raw.get("services"), "services"), domains),
                     plans=_plans(_mapping(raw.get("plans"), "plans"), jobs),
-                    readiness=_readiness(raw.get("readiness"), domains, path.parent))
+                    readiness=_readiness(raw.get("readiness"), domains, path.parent),
+                    plugins=_plugins(_mapping(raw.get("plugins"), "plugins")))

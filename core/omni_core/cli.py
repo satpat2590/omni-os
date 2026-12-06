@@ -14,6 +14,7 @@
     omni migrate              create or update the ledger tables
     omni board ...            the shared development board (cards, claims, history)
     omni dispatch ...         delegate and dispatch board cards across coding harnesses
+    omni plugin ...           manage data plugins (list, enable, disable, config, health, sync, migrate-from-atma)
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import adapters, board, diagram, dispatch, hermes_cron, jobstate, launchd, readiness, runner, schedule, status
+from . import adapters, board, diagram, dispatch, hermes_cron, jobstate, launchd, plugins, readiness, runner, schedule, status
 from .ledger import Ledger, LedgerError
 from .registry import CORE_DIR, RegistryError, load
 
@@ -206,11 +207,15 @@ def main(argv=None) -> int:
     board.add_arguments(board_p)
     dispatch_p = sub.add_parser("dispatch", help="delegate and dispatch cards across coding harnesses")
     dispatch.add_arguments(dispatch_p)
+    plugin_p = sub.add_parser("plugin", help="manage data plugins (list, enable, disable, config, health, sync)")
+    plugins.add_arguments(plugin_p)
     opts = parser.parse_args(argv)
     if opts.cmd == "board":            # the board needs neither the registry nor the ledger
         return board.run(opts)
     if opts.cmd == "dispatch":         # dispatch reads the board; it needs neither registry nor ledger
         return dispatch.run(opts)
+    if opts.cmd == "plugin":           # plugin runtime uses OMNI_DATABASE_URL (plugins schema), not registry.yaml
+        return plugins.run(opts)
 
     ledger = Ledger()
     try:
