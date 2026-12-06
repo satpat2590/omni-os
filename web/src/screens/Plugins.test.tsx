@@ -111,4 +111,39 @@ describe("Plugins screen", () => {
       expect(screen.getByTestId("health-badge-whoop")).toHaveTextContent("Healthy");
     });
   });
+
+  it("shows read-only banner and disables controls when !canManage", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/plugins")) {
+          return new Response(JSON.stringify([WHOOP_PLUGIN]), { status: 200 });
+        }
+        if (url.endsWith("/api/plugins/contracts")) {
+          return new Response(JSON.stringify([WHOOP_CONTRACT]), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }),
+    );
+
+    render(<Plugins conn={CONN} canManage={false} onFlash={vi.fn()} />);
+    await screen.findByText("WHOOP");
+
+    expect(screen.getByRole("status")).toHaveTextContent(/Read-only connection/i);
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disabled" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check health" })).toBeDisabled();
+    expect(screen.getByLabelText("WHOOP refresh period")).toBeDisabled();
+  });
+
+  it("shows error banner when loading plugins fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "Bridge unavailable" }), { status: 503 })),
+    );
+
+    render(<Plugins conn={CONN} canManage={true} onFlash={vi.fn()} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Bridge unavailable");
+  });
 });

@@ -588,3 +588,16 @@ async def test_bridge_rest_and_mcp_plugins_endpoints(clean_plugins, bridge, monk
         health_resp = await http.post("/api/plugins/whoop/health", headers=_auth(manage_tok))
         assert health_resp.status_code == 200
         _validate("PluginHealthResult", health_resp.json())
+
+
+def test_cli_plugin_contract_subcommand(clean_plugins, capsys):
+    rc = atma_cli.main(["plugin", "contract", "--json"])
+    assert rc == 0
+    all_contracts = json.loads(capsys.readouterr().out)
+    assert {"whoop", "spotify"} <= {c["plugin_id"] for c in all_contracts}
+
+    rc_one = atma_cli.main(["plugin", "contract", "whoop", "--json"])
+    assert rc_one == 0
+    whoop_c = json.loads(capsys.readouterr().out)
+    assert whoop_c["plugin_id"] == "whoop"
+    assert [s["stream"] for s in whoop_c["streams"]] == ["workouts", "cycles", "recovery"]
