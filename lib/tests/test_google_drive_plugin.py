@@ -302,6 +302,28 @@ def test_google_drive_pull_changes_start_token_pagination_and_incremental():
     assert r2.next_cursor["last_sync_at"] == "2026-04-05T13:00:00Z"
 
 
+def test_google_drive_changes_start_page_option_passes_config_validation():
+    calls = []
+
+    def fake_transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        calls.append((parsed.path, qs))
+        assert parsed.path.endswith("/changes")
+        assert qs["pageToken"] == ["opt-42"]
+        return 200, {"newStartPageToken": "opt-43", "changes": []}
+
+    cfg = _cfg(streams=("changes",), options={"changes_start_page": "opt-42"})
+    assert cfg.options["changes_start_page"] == "opt-42"
+    res = GoogleDrivePlugin(transport=fake_transport).pull(
+        cfg,
+        {"OMNI_PLUGIN_GOOGLE_DRIVE_ACCESS_TOKEN": "tok-123"},
+    )
+    assert res.ok is True
+    assert len(calls) == 1
+    assert res.next_cursor["changes_page_token"] == "opt-43"
+
+
 def test_google_drive_empty_poll_preserves_cursor_and_incremental_since():
     seen_q = []
 

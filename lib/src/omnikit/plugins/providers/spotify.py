@@ -85,6 +85,18 @@ def _dt_to_epoch_ms(dt: datetime) -> int:
     return int(ensure_utc(dt).timestamp() * 1000)
 
 
+def _validate_same_origin_next_url(next_url: str, *, api_base: str, endpoint: str) -> str:
+    base_parsed = urllib.parse.urlparse(api_base)
+    next_parsed = urllib.parse.urlparse(next_url)
+    base_origin = (base_parsed.scheme.lower(), base_parsed.netloc.lower())
+    next_origin = (next_parsed.scheme.lower(), next_parsed.netloc.lower())
+    if not next_parsed.scheme or not next_parsed.netloc or next_origin != base_origin:
+        raise RuntimeError(
+            f"Spotify pagination next URL on {endpoint} points to a different origin"
+        )
+    return next_url
+
+
 class SpotifyPlugin:
     """Spotify Web API v1 provider emitting ``listening_event`` and ``podcast_episode`` records."""
 
@@ -315,8 +327,15 @@ class SpotifyPlugin:
                 if latest_after_ms is None or cursor_after > latest_after_ms:
                     latest_after_ms = cursor_after
 
-            raw_next = data.get("next") if data else None
-            url = str(raw_next).strip() if raw_next else None
+            raw_next = str(data.get("next") or "").strip() if data else ""
+            if raw_next:
+                url = _validate_same_origin_next_url(
+                    raw_next,
+                    api_base=api_base,
+                    endpoint="/me/player/recently-played",
+                )
+            else:
+                url = None
 
         return collected, latest_after_ms
 
@@ -349,8 +368,15 @@ class SpotifyPlugin:
             collected.extend(page_items)
 
             if data is not None and "next" in data:
-                raw_next = data.get("next")
-                url = str(raw_next).strip() if raw_next else None
+                raw_next = str(data.get("next") or "").strip()
+                if raw_next:
+                    url = _validate_same_origin_next_url(
+                        raw_next,
+                        api_base=api_base,
+                        endpoint="/me/episodes",
+                    )
+                else:
+                    url = None
             else:
                 total = _int_or_none(data.get("total")) if data else None
                 if total is not None and page_items and (offset + len(page_items)) < total:

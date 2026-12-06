@@ -131,7 +131,7 @@ loaded by `omni-svc`.
   (classifies `ok`, `auth_missing`, `auth_expired`, `rate_limited`, `unreachable`, `error`;
   exposes only opaque `permissionId` in `account_hint`, never email or display name)
 - **Non-secret options**: `folder_id`, `mime_types`, `lookback_days`, `page_size`,
-  `include_trashed` / `exclude_trashed`, `include_shared_drives`, `changes_start_page_token`
+  `include_trashed` / `exclude_trashed`, `include_shared_drives`, `changes_start_page`
 - **Streams & canonical `record_type`s**:
   - `files` -> `document_activity`: `name`, `mime_type`, `modified_time`, `created_time`,
     `size_bytes`, `parents`, `trashed`, `web_view_link` (paginated via `nextPageToken`)

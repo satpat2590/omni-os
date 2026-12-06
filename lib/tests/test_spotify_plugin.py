@@ -407,3 +407,29 @@ def test_spotify_pull_errors_and_secret_option_guard():
 
     with pytest.raises(ValueError, match="secrets must not be stored"):
         _cfg(options={"refresh_token": "never-allowed"})
+
+
+def test_spotify_pagination_rejects_off_origin_next_urls_without_calling_foreign_host():
+    for stream, foreign_url in (
+        ("recently_played", "https://evil.example/steal?after=1"),
+        ("saved_episodes", "http://mock.spotify.local/v1/me/episodes?offset=1"),
+    ):
+        called_hosts = []
+
+        def transport(method, url, headers, timeout, _foreign=foreign_url):
+            parsed = urllib.parse.urlparse(url)
+            called_hosts.append((parsed.scheme, parsed.netloc))
+            assert (parsed.scheme, parsed.netloc) == ("https", "mock.spotify.local")
+            return 200, {"items": [], "next": _foreign}
+
+        res = SpotifyPlugin(transport=transport).pull(
+            _cfg(streams=(stream,)),
+            {
+                "OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN": "super-secret-bearer",
+                "OMNI_PLUGIN_SPOTIFY_API_BASE": "https://mock.spotify.local/v1",
+            },
+        )
+        assert res.ok is False
+        assert "different origin" in res.errors[0]
+        assert "super-secret-bearer" not in res.errors[0]
+        assert called_hosts == [("https", "mock.spotify.local")]

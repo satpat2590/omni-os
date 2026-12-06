@@ -555,7 +555,7 @@ class GoogleDrivePlugin:
 
         if "changes" in requested_streams:
             initial_token = next_changes_token or (
-                str(config.options.get("changes_start_page_token", "")).strip() or None
+                str(config.options.get("changes_start_page", "")).strip() or None
             )
             try:
                 raw_changes, next_changes_token = self._fetch_changes(
