@@ -68,7 +68,7 @@ def test_migration_014_applies_to_existing_db_is_idempotent_and_enforces_constra
     sql_014 = dict(migrations())["014"].read_text()
     _exec(url, "SET LOCAL search_path = '';\n" + sql_014)
 
-    _exec(url, "INSERT INTO public.users (id, name, user_type) VALUES (1, 'Owner', 'human')")
+    _exec(url, "INSERT INTO public.users (id, name, user_type) VALUES (1, 'Owner', 'human') ON CONFLICT (id) DO NOTHING")
     # Check constraints reject invalid review_status and blank required fields.
     with pytest.raises(psycopg2.errors.CheckViolation):
         _exec(
