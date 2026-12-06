@@ -97,7 +97,7 @@ def _validate_same_origin_next_url(next_url: str, *, api_base: str, endpoint: st
     return next_url
 
 
-class SpotifyPlugin:
+class _SpotifyHistoryReader:
     """Spotify Web API v1 provider emitting ``listening_event`` and ``podcast_episode`` records."""
 
     ENV_ACCESS_TOKEN = "OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN"
@@ -159,6 +159,8 @@ class SpotifyPlugin:
     ) -> None:
         self._transport: HttpTransport = transport or _default_urllib_transport
         self._timeout_s = float(timeout_s)
+        self._max_pages = MAX_PAGES
+        self._clock = lambda: datetime.now(timezone.utc)
 
     def manifest(self) -> PluginManifest:
         return self._MANIFEST
@@ -310,14 +312,16 @@ class SpotifyPlugin:
         seen_urls: set[str] = set()
         latest_after_ms: Optional[int] = None
 
-        for _page in range(MAX_PAGES):
+        for _page in range(self._max_pages):
             if not url or url in seen_urls:
                 break
             seen_urls.add(url)
             status, data, _text = self._request_json(url, token=token, timeout=self._timeout_s)
             self._raise_for_status(status, data, "/me/player/recently-played")
 
-            items = data.get("items") if data else None
+            if not data or not isinstance(data.get("items"), list):
+                raise RuntimeError("Spotify feed response has invalid items")
+            items = data.get("items")
             page_items = [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
             collected.extend(page_items)
 
@@ -337,6 +341,8 @@ class SpotifyPlugin:
             else:
                 url = None
 
+        if url:
+            raise RuntimeError("Spotify recently_played pagination did not finish; increase max_pages")
         return collected, latest_after_ms
 
     def _fetch_saved_episodes(
@@ -356,14 +362,16 @@ class SpotifyPlugin:
         collected: List[Dict[str, Any]] = []
         seen_urls: set[str] = set()
 
-        for _page in range(MAX_PAGES):
+        for _page in range(self._max_pages):
             if not url or url in seen_urls:
                 break
             seen_urls.add(url)
             status, data, _text = self._request_json(url, token=token, timeout=self._timeout_s)
             self._raise_for_status(status, data, "/me/episodes")
 
-            items = data.get("items") if data else None
+            if not data or not isinstance(data.get("items"), list):
+                raise RuntimeError("Spotify feed response has invalid items")
+            items = data.get("items")
             page_items = [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
             collected.extend(page_items)
 
@@ -388,6 +396,8 @@ class SpotifyPlugin:
                 else:
                     url = None
 
+        if url:
+            raise RuntimeError("Spotify saved_episodes pagination did not finish; increase max_pages")
         return collected
 
     def pull(
@@ -398,7 +408,7 @@ class SpotifyPlugin:
         since: Optional[datetime] = None,
         cursor: Optional[Mapping[str, Any]] = None,
     ) -> SyncResult:
-        started_at = datetime.now(timezone.utc)
+        started_at = ensure_utc(self._clock())
         token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
         if not token:
             return SyncResult(
@@ -406,7 +416,7 @@ class SpotifyPlugin:
                 ok=False,
                 errors=[f"missing {self.ENV_ACCESS_TOKEN}"],
                 started_at=started_at,
-                ended_at=datetime.now(timezone.utc),
+                ended_at=ensure_utc(self._clock()),
             )
 
         valid_streams = set(self._MANIFEST.stream_names())
@@ -420,7 +430,7 @@ class SpotifyPlugin:
                 ok=False,
                 errors=[f"unknown Spotify stream(s): {', '.join(unknown)}"],
                 started_at=started_at,
-                ended_at=datetime.now(timezone.utc),
+                ended_at=ensure_utc(self._clock()),
             )
 
         effective_cursor = dict(cursor if cursor is not None else config.cursor)
@@ -438,12 +448,12 @@ class SpotifyPlugin:
                 if effective_cursor.get("last_sync_at")
                 else None
             )
-            episodes_strict = True
+            episodes_strict = False
         elif effective_cursor.get("last_sync_at"):
             last_dt = ensure_utc(effective_cursor["last_sync_at"])
             after_ms = _dt_to_epoch_ms(last_dt)
             episodes_cutoff = last_dt
-            episodes_strict = True
+            episodes_strict = False
         else:
             lookback_days = int(config.options.get("lookback_days", DEFAULT_LOOKBACK_DAYS))
             after_ms = _dt_to_epoch_ms(started_at - timedelta(days=max(1, lookback_days)))
@@ -492,9 +502,11 @@ class SpotifyPlugin:
                 ok=False,
                 errors=errors,
                 started_at=started_at,
-                ended_at=datetime.now(timezone.utc),
+                ended_at=ensure_utc(self._clock()),
             )
 
+        if since is None:
+            episodes_cutoff = None
         records: List[PluginRecord] = []
         counts: Dict[str, int] = {s: 0 for s in requested_streams}
         play_max_ms: Optional[int] = None
@@ -522,7 +534,7 @@ class SpotifyPlugin:
                 records.append(rec)
                 counts["saved_episodes"] += 1
 
-        ended_at = datetime.now(timezone.utc)
+        ended_at = ensure_utc(self._clock())
         next_cursor: Dict[str, Any] = {"streams": dict(counts)}
         if records:
             next_cursor["last_sync_at"] = format_utc(max(r.observed_at for r in records))
@@ -626,3 +638,210 @@ class SpotifyPlugin:
             normalized=normalized,
             raw=item,
         )
+
+
+class SpotifyPlugin(_SpotifyHistoryReader):
+    """Domain-neutral Spotify ETL with independent stream clocks and persisted OAuth."""
+
+    def __init__(self, transport=None, *, timeout_s=DEFAULT_TIMEOUT_S, auth=None, clock=None, sleep=None):
+        super().__init__(transport=transport, timeout_s=timeout_s)
+        from .spotify_auth import SpotifyAuth
+        self._api_transport = transport
+        self._auth = auth or SpotifyAuth()
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._sleep = sleep or time.sleep
+
+    def manifest(self):
+        from dataclasses import replace
+        from .spotify_settings import STREAMS
+        from .spotify_auth import READ_SCOPES
+        base = _SpotifyHistoryReader._MANIFEST
+        return replace(
+            base, version="2.0.0", description="Configurable Spotify OAuth and domain-neutral data feeds.",
+            auth=replace(base.auth, scopes=READ_SCOPES, optional_env_vars=base.auth.optional_env_vars + (
+                "OMNI_PLUGIN_SPOTIFY_CREDENTIALS_FILE", "OMNI_PLUGIN_SPOTIFY_EXPIRES_AT", "OMNI_PLUGIN_SPOTIFY_SCOPES")),
+            streams=tuple(StreamSpec(name, values[1], description=values[0],
+                                     default_enabled=name in ("profile", "recently_played"))
+                          for name, values in STREAMS.items()),
+            default_schedule="every 1m", atma_compat=AtmaCompatSpec(compatible=False),
+        )
+
+    def validate_config(self, config):
+        from .spotify_settings import STREAMS, validate_options
+        validate_options(config.options)
+        if set(config.streams) - STREAMS.keys():
+            raise ValueError("unknown Spotify stream(s)")
+        if config.consumers:
+            raise ValueError("Spotify is domain-neutral; configure consumers in a future domain adapter")
+
+    def _client(self, config, env):
+        from .spotify_client import SpotifyClient
+        from .spotify_auth import resolve_scopes
+        if config.options.get("credentials_file"):
+            env = {**env, "OMNI_PLUGIN_SPOTIFY_CREDENTIALS_FILE": config.options["credentials_file"]}
+        return SpotifyClient(env, api_base=self._api_base(config, env), transport=self._api_transport,
+                             auth=self._auth, timeout=config.options.get("request_timeout_s", self._timeout_s),
+                             sleep=self._sleep, max_retries=config.options.get("max_retries", 2),
+                             max_retry_after_s=config.options.get("max_retry_after_s", 5),
+                             allowed_scopes=resolve_scopes(config.options.get("scope_preset", "all"), config.options.get("scopes")))
+
+    def api_client(self, config, env):
+        """Domain adapter entry point; authorization and data extraction remain independent."""
+        self.validate_config(config)
+        return self._client(config, env)
+
+    def health_check(self, config, env):
+        from .spotify_auth import SpotifyAuthError
+        from .spotify_client import SpotifyAPIError
+        from .spotify_settings import STREAMS
+        t0 = time.monotonic()
+        try:
+            self.validate_config(config)
+            client = self._client(config, env)
+            credentials = client.credentials()
+            for stream in config.streams or self.manifest().default_streams():
+                client.require_scopes(STREAMS[stream][2], credentials)
+            _, profile = client.request("GET", "/me")
+            if not profile.get("id"):
+                raise ValueError("Spotify profile response lacks an account ID")
+            uid = str(profile.get("id") or "")
+            product = str(profile.get("product") or "")
+            hint = f"user:{uid}" if uid else None
+            if product and hint:
+                hint += f" ({product})"
+            return HealthResult(ok=True, status="ok", latency_ms=int((time.monotonic()-t0)*1000),
+                                detail="Spotify connected; enabled feed scopes checked", account_hint=hint)
+        except SpotifyAuthError as exc:
+            state = "auth_missing" if not env.get(self.ENV_ACCESS_TOKEN) and "missing" in str(exc) else "auth_expired"
+            return HealthResult(ok=False, status=state, detail=str(exc))
+        except SpotifyAPIError as exc:
+            state = {401: "auth_expired", 429: "rate_limited"}.get(exc.status, "error")
+            return HealthResult(ok=False, status=state, detail=str(exc))
+        except (OSError, TimeoutError):
+            return HealthResult(ok=False, status="unreachable", detail="Spotify API unreachable")
+        except ValueError as exc:
+            return HealthResult(ok=False, status="error", detail=str(exc))
+        except Exception as exc:
+            return HealthResult(ok=False, status="error", detail="Spotify health check: " + type(exc).__name__)
+
+    def _snapshot(self, stream, client, config, now):
+        from .spotify_settings import STREAMS
+        endpoint, record_type, scopes, _ = STREAMS[stream]
+        limit = int(config.options.get("page_limit", config.options.get("limit", 50)))
+        params = {"limit": limit}
+        if stream.startswith("top_"):
+            params["time_range"] = config.options.get("time_range", "medium_term")
+        if config.options.get("market") and stream in ("saved_tracks", "saved_albums"):
+            params["market"] = config.options["market"]
+        url = endpoint
+        if stream not in ("profile", "playback"):
+            url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        records, visited = [], set()
+        max_pages = int(config.options.get("max_pages", MAX_PAGES))
+        for _ in range(max_pages):
+            if url in visited:
+                raise RuntimeError("Spotify pagination repeated a page")
+            visited.add(url)
+            status, data = client.request("GET", url, required_scopes=scopes)
+            if stream == "playback":
+                values = {"available": False, "is_playing": None, "item": None} if status == 204 else {**data, "available": True}
+                return [PluginRecord("spotify", stream, "playback:current", record_type, now,
+                                     normalized=values, raw=data)]
+            if stream == "profile":
+                if not data.get("id"):
+                    raise RuntimeError("Spotify profile response lacks an account ID")
+                return [PluginRecord("spotify", stream, "profile:" + str(data["id"]), record_type, now,
+                                     normalized=data, raw=data)]
+            page = data.get("artists", {}) if stream == "followed_artists" else data
+            if not isinstance(page, dict) or not isinstance(page.get("items"), list):
+                raise RuntimeError("Spotify feed response has invalid items")
+            for item in page["items"]:
+                if not isinstance(item, dict):
+                    continue
+                entity = item.get("track") if stream == "saved_tracks" else item.get("album") if stream == "saved_albums" else item
+                if not isinstance(entity, dict) or not entity.get("id"):
+                    continue
+                values = dict(entity)
+                if "added_at" in item:
+                    values["added_at"] = item["added_at"]
+                suffix = ""
+                if stream.startswith("top_"):
+                    values.update(rank=len(records) + 1, time_range=params["time_range"])
+                    suffix = ":" + params["time_range"]
+                records.append(PluginRecord("spotify", stream, stream + ":" + str(entity["id"]) + suffix,
+                                            record_type, now, normalized=values, raw=item))
+            url = page.get("next")
+            if not url:
+                return records
+        raise RuntimeError("Spotify pagination did not finish; increase max_pages")
+
+    def pull(self, config, env, *, since=None, cursor=None):
+        from dataclasses import replace
+        from .spotify_auth import PREFIX
+        from .spotify_settings import STREAMS, FIELDS
+        now = ensure_utc(self._clock())
+        prior = dict(config.cursor if cursor is None else cursor)
+        try:
+            self.validate_config(config)
+            client = self._client(config, env)
+            credentials = client.credentials()
+            requested = tuple(config.streams) or self.manifest().default_streams()
+            polled = dict(prior.get("polled_at") or {})
+            intervals = config.options.get("stream_intervals", {})
+            due = [s for s in requested if since is not None or not polled.get(s) or
+                   (now - ensure_utc(polled[s])).total_seconds() >= intervals.get(s, STREAMS[s][3])]
+            records, counts = [], {s: 0 for s in requested}
+            next_cursor = dict(prior)
+            for stream in due:
+                client.require_scopes(STREAMS[stream][2], credentials)
+                if stream in ("recently_played", "saved_episodes"):
+                    reader = _SpotifyHistoryReader(transport=client.legacy_transport, timeout_s=self._timeout_s)
+                    reader._max_pages = int(config.options.get("max_pages", MAX_PAGES))
+                    reader._clock = self._clock
+                    # Independent stream cursors avoid library timestamps skipping listening events.
+                    stream_cursor = prior.get("stream_cursors", {}).get(stream)
+                    if stream_cursor is None:
+                        legacy = "stream_cursors" not in prior and "polled_at" not in prior
+                        stream_cursor = prior if stream == "recently_played" and legacy else {}
+                    legacy_config = replace(config, streams=(stream,), cursor=dict(stream_cursor))
+                    result = reader.pull(legacy_config, {**env, PREFIX+"ACCESS_TOKEN": credentials[PREFIX+"ACCESS_TOKEN"]},
+                                         since=since, cursor=stream_cursor)
+                    if not result.ok:
+                        raise RuntimeError("; ".join(result.errors))
+                    batch = result.records
+                    next_cursor.setdefault("stream_cursors", {})
+                    next_cursor["stream_cursors"] = {**next_cursor["stream_cursors"], stream: result.next_cursor}
+                    # Preserve the legacy history cursor for existing installations.
+                    if stream == "recently_played":
+                        next_cursor.update({k: v for k, v in result.next_cursor.items() if k != "streams"})
+                    if stream == "saved_episodes" and result.next_cursor.get("last_sync_at"):
+                        old = next_cursor.get("last_sync_at")
+                        new = result.next_cursor["last_sync_at"]
+                        next_cursor["last_sync_at"] = max(old, new) if old else new
+                else:
+                    batch = self._snapshot(stream, client, config, now)
+                for record in batch:
+                    names = config.options.get("fields", {}).get(stream, FIELDS[stream])
+                    if stream == "profile" and stream not in config.options.get("fields", {}):
+                        names = [n for n in names if n != "email"]
+                    normalized = {k: v for k, v in record.normalized.items() if k in names}
+                    external_id = record.external_id
+                    if stream != "recently_played" and config.options.get("snapshot_mode") == "history":
+                        external_id += ":" + format_utc(now)
+                    records.append(replace(record, normalized=normalized, external_id=external_id,
+                                           raw=record.raw if config.options.get("store_raw", False) else {},
+                                           observed_at=record.observed_at if stream == "recently_played" else now,
+                                           content_hash=""))
+                counts[stream] = len(batch)
+                polled[stream] = format_utc(now)
+            next_cursor["polled_at"] = polled
+            next_cursor["streams"] = counts
+            return SyncResult("spotify", True, records=records, counts=counts,
+                              next_cursor=next_cursor, started_at=now, ended_at=ensure_utc(self._clock()))
+        except Exception as exc:
+            # Only local validation and typed API/auth errors are allowed into sync history.
+            from .spotify_auth import SpotifyAuthError
+            from .spotify_client import SpotifyAPIError
+            detail = str(exc) if isinstance(exc, (SpotifyAuthError, SpotifyAPIError, ValueError, RuntimeError)) else type(exc).__name__
+            return SyncResult("spotify", False, errors=[detail], next_cursor=prior,
+                              started_at=now, ended_at=ensure_utc(self._clock()))
