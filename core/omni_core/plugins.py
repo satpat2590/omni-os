@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -451,6 +451,9 @@ class PluginManager:
                 raise PluginCoreError(str(exc)) from exc
             eff_options.update(options)
 
+        if hasattr(plugin, "validate_config"):
+            plugin.validate_config(_sdk().PluginConfig(plugin_id, streams=eff_streams,
+                                   options=eff_options, consumers=eff_consumers))
         return self._upsert_config(
             plugin_id,
             enabled=True,
@@ -508,6 +511,9 @@ class PluginManager:
         else:
             eff_options = dict(current.options)
 
+        if hasattr(plugin, "validate_config"):
+            plugin.validate_config(_sdk().PluginConfig(plugin_id, streams=eff_streams,
+                                   options=eff_options, consumers=eff_consumers))
         return self._upsert_config(
             plugin_id,
             enabled=current.enabled,
@@ -721,6 +727,13 @@ class PluginManager:
         try:
             sink = build_sink(config.storage, dsn_url=self._dsn(), env=self._env)
             sink_result = sink.write(pull_res.records)
+            retention_deleted = 0
+            if plugin_id == "spotify" and config.options.get("retention_days"):
+                from omnikit.plugins.retention import prune_records
+                now = datetime.now(timezone.utc)
+                cutoffs = {stream: now - timedelta(days=days)
+                           for stream, days in config.options["retention_days"].items() if days is not None}
+                retention_deleted = prune_records(sink, plugin_id, cutoffs)
         except Exception as exc:  # noqa: BLE001
             err_msg = f"sink write failed: {exc}"
             if sync_run_id is not None:
@@ -772,7 +785,7 @@ class PluginManager:
             records_inserted=sink_result.inserted,
             records_updated=sink_result.updated,
             records_skipped=sink_result.skipped,
-            sink_summary=sink_result.to_dict(),
+            sink_summary={**sink_result.to_dict(), "retention_deleted": retention_deleted},
             consumer_results=consumer_results,
             error=consumer_err,
         )
@@ -1063,6 +1076,25 @@ def _parse_storage_args(opts: argparse.Namespace) -> Optional[Dict[str, Any]]:
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     sub = parser.add_subparsers(dest="plugin_cmd", required=True)
 
+    connect_p = sub.add_parser("connect", help="connect Spotify with OAuth PKCE")
+    connect_p.add_argument("plugin_id", choices=["spotify"])
+    connect_p.add_argument("--client-id")
+    connect_p.add_argument("--scope-preset", choices=["history", "read", "all"])
+    connect_p.add_argument("--scopes", help="explicit space- or comma-separated scopes, overriding preset")
+    connect_p.add_argument("--settings", help="non-secret Spotify PluginConfig JSON file")
+    connect_p.add_argument("--credentials-file", help="private .env token file")
+    connect_p.add_argument("--redirect-uri", default="http://127.0.0.1:8768/spotify/callback")
+    connect_p.add_argument("--timeout", type=int, default=300)
+    connect_p.add_argument("--no-browser", action="store_true")
+    connect_p.add_argument("--enable", action="store_true", help="enable this config in Omni DB after consent")
+    for name in ("connection", "disconnect"):
+        p = sub.add_parser(name, help="show or clear local Spotify authorization")
+        p.add_argument("plugin_id", choices=["spotify"])
+        p.add_argument("--credentials-file")
+    watch_p = sub.add_parser("watch", help="run Spotify polling in the foreground until interrupted")
+    watch_p.add_argument("plugin_id", choices=["spotify"])
+    watch_p.add_argument("--cycles", type=int, help="stop after this many cycles (default: until interrupted)")
+
     list_p = sub.add_parser("list", help="list registered plugins and their status")
     list_p.add_argument("--atma-only", action="store_true", help="only show Atma-compatible plugins")
     list_p.add_argument("--json", dest="as_json", action="store_true")
@@ -1117,6 +1149,14 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
     as_json = bool(getattr(opts, "as_json", False))
 
     try:
+        if cmd in ("connect", "connection", "disconnect", "watch"):
+            from . import spotify_connect
+            from omnikit.plugins.providers.spotify_auth import SpotifyAuthError
+            if cmd == "connect":
+                return spotify_connect.connect(opts, mgr)
+            if cmd == "watch":
+                return spotify_connect.watch(opts, mgr)
+            return spotify_connect.connection_status(opts, mgr)
         if cmd == "list":
             items = mgr.list_plugins(atma_only=opts.atma_only)
             if as_json:
@@ -1223,6 +1263,11 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
             return 0 if summary.get("ok") else 1
 
         raise PluginCoreError(f"unknown plugin command {cmd!r}")
-    except PluginCoreError as exc:
+    except RuntimeError as exc:
+        print(f"omni plugin: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+    except (PluginCoreError, ValueError, OSError) as exc:
         print(f"omni plugin: {exc}", file=sys.stderr)
         return 2

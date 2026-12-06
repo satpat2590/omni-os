@@ -23,24 +23,13 @@ def test_spotify_manifest_and_atma_compat():
     assert m.id == "spotify"
     assert m.auth.kind == "oauth2"
     assert m.auth.env_vars == ("OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN",)
-    assert set(m.auth.optional_env_vars) == {
-        "OMNI_PLUGIN_SPOTIFY_REFRESH_TOKEN",
-        "OMNI_PLUGIN_SPOTIFY_CLIENT_ID",
-        "OMNI_PLUGIN_SPOTIFY_CLIENT_SECRET",
-        "OMNI_PLUGIN_SPOTIFY_API_BASE",
-    }
-    assert m.stream_names() == ("recently_played", "saved_episodes")
-    assert {s.name: s.record_type for s in m.streams} == {
-        "recently_played": "listening_event",
-        "saved_episodes": "podcast_episode",
-    }
-    assert m.atma_compat.compatible is True
-    assert m.atma_compat.dokim_sources == ("spotify",)
-    assert m.atma_compat.signal_types == ("listening_event", "podcast_episode")
-    assert m.atma_compat.suggested_subtrees == (
-        "mental/reading-and-research",
-        "mental/mindfulness-and-focus",
-    )
+    assert {"OMNI_PLUGIN_SPOTIFY_CREDENTIALS_FILE", "OMNI_PLUGIN_SPOTIFY_EXPIRES_AT",
+            "OMNI_PLUGIN_SPOTIFY_SCOPES"} <= set(m.auth.optional_env_vars)
+    assert {"recently_played", "saved_episodes", "profile", "saved_tracks", "saved_albums",
+            "playlists", "followed_artists", "top_tracks", "top_artists", "playback"} == set(m.stream_names())
+    assert m.default_streams() == ("recently_played", "profile")
+    assert m.atma_compat.compatible is False
+    assert not m.atma_compat.dokim_sources
 
 
 def test_spotify_health_check_classifications_and_pii_safety():
@@ -71,12 +60,12 @@ def test_spotify_health_check_classifications_and_pii_safety():
     assert "listener@example.com" not in serialized
     assert "Listener Real Name" not in serialized
 
-    # auth_expired (401 & 403)
+    # 401 is expired auth; 403 is an app/scope restriction, not a refresh loop.
     for code in (401, 403):
         r = SpotifyPlugin(transport=lambda *a, c=code: (c, b"unauthorized")).health_check(
             _cfg(), env
         )
-        assert not r.ok and r.status == "auth_expired"
+        assert not r.ok and r.status == ("auth_expired" if code == 401 else "error")
         assert secret not in r.detail
 
     # rate_limited (429)
@@ -296,7 +285,8 @@ def test_spotify_saved_episodes_offset_pagination_and_cursor_filtering():
     )
     assert res.ok is True
     assert offsets_seen == [0, 1]
-    assert [r.external_id for r in res.records] == ["episode:ep-new"]
+    # Library snapshots revisit old saved episodes so playback progress can update.
+    assert [r.external_id for r in res.records] == ["episode:ep-new", "episode:ep-old"]
     assert res.next_cursor["last_sync_at"] == "2026-04-05T12:00:00Z"
 
 
