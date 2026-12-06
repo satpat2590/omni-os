@@ -601,3 +601,21 @@ def test_cli_plugin_contract_subcommand(clean_plugins, capsys):
     whoop_c = json.loads(capsys.readouterr().out)
     assert whoop_c["plugin_id"] == "whoop"
     assert [s["stream"] for s in whoop_c["streams"]] == ["workouts", "cycles", "recovery"]
+
+
+def test_build_sdk_config_respects_atma_compat_consumers(clean_plugins):
+    from omnikit.plugins import get_plugin
+
+    whoop_cfg = plugins._build_sdk_config(get_plugin("whoop"), None)
+    assert whoop_cfg.consumers == ("atma",)
+
+    spotify_cfg = plugins._build_sdk_config(get_plugin("spotify"), None)
+    assert spotify_cfg.consumers == ()
+    get_plugin("spotify").validate_config(spotify_cfg)
+
+    spotify_row_cfg = plugins._build_sdk_config(
+        get_plugin("spotify"),
+        {"enabled": True, "streams": ["profile"], "poll_schedule": "every 1m", "options": {}, "cursor": {}},
+    )
+    assert spotify_row_cfg.consumers == ()
+    get_plugin("spotify").validate_config(spotify_row_cfg)

@@ -152,6 +152,7 @@ def _upsert_row(
 def _build_sdk_config(plugin, row: Optional[Dict[str, Any]]):
     sdk = _sdk()
     manifest = plugin.manifest()
+    consumers = ("atma",) if manifest.atma_compat.compatible else ()
     if row is None:
         return sdk.PluginConfig(
             plugin_id=manifest.id,
@@ -159,7 +160,7 @@ def _build_sdk_config(plugin, row: Optional[Dict[str, Any]]):
             streams=manifest.default_streams(),
             poll_schedule=manifest.default_schedule,
             storage={"kind": "atma_db"},
-            consumers=("atma",),
+            consumers=consumers,
             options={},
             cursor={},
         )
@@ -169,7 +170,7 @@ def _build_sdk_config(plugin, row: Optional[Dict[str, Any]]):
         streams=tuple(row.get("streams") or manifest.default_streams()),
         poll_schedule=row.get("poll_schedule") or manifest.default_schedule,
         storage={"kind": "atma_db"},
-        consumers=("atma",),
+        consumers=consumers,
         options=dict(row.get("options") or {}),
         cursor=dict(row.get("cursor") or {}),
     )
