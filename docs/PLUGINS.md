@@ -67,7 +67,7 @@ OMNI_PLUGIN_WHOOP_ACCESS_TOKEN=...
 # OMNI_PLUGIN_WHOOP_CLIENT_SECRET=...
 # OMNI_PLUGIN_WHOOP_API_BASE=https://api.prod.whoop.com/developer
 # OMNI_PLUGIN_WHOOP_TOKEN_URL=https://api.prod.whoop.com/oauth/oauth2/token
-# OMNI_PLUGIN_WHOOP_TOKEN_FILE=~/.config/omni-uat/whoop.env   # where refreshed tokens are written back
+# OMNI_PLUGIN_WHOOP_TOKEN_FILE=~/.config/omni/whoop.env       # where refreshed tokens are written back
 
 # Apple Health local export (export.xml or export.json)
 OMNI_PLUGIN_APPLE_HEALTH_EXPORT_PATH=~/exports/apple-health/export.xml
@@ -100,15 +100,20 @@ loaded by `omni-svc`.
 ### WHOOP (`whoop`)
 - **API**: WHOOP Developer API **v2** (`/v2/...`). v1 is retired: `/v1/activity/workout` and
   `/v1/recovery` return 404.
-- **Auth**: `oauth2` (`OMNI_PLUGIN_WHOOP_ACCESS_TOKEN`). On a 401/403 the plugin performs a single
-  OAuth2 `refresh_token` exchange against `OMNI_PLUGIN_WHOOP_TOKEN_URL`
-  (default `https://api.prod.whoop.com/oauth/oauth2/token`) using
-  `OMNI_PLUGIN_WHOOP_REFRESH_TOKEN` + `OMNI_PLUGIN_WHOOP_CLIENT_ID` +
+- **Auth**: `oauth2` (`OMNI_PLUGIN_WHOOP_ACCESS_TOKEN`). On a 401/403 the plugin performs a
+  single-flight OAuth2 `refresh_token` exchange (`threading.Lock` + `fcntl.flock` lockfile)
+  against `OMNI_PLUGIN_WHOOP_TOKEN_URL` (default `https://api.prod.whoop.com/oauth/oauth2/token`)
+  using `OMNI_PLUGIN_WHOOP_REFRESH_TOKEN` + `OMNI_PLUGIN_WHOOP_CLIENT_ID` +
   `OMNI_PLUGIN_WHOOP_CLIENT_SECRET`, then retries once. WHOOP rotates *both* tokens on refresh, so
   the new pair is written back (atomic, mode `0600`) into the credential env file that supplied it —
   `$OMNI_ENV_DIR/*.env` via `omni-svc`, or the explicit `OMNI_PLUGIN_WHOOP_TOKEN_FILE`. Refresh is
   skipped (and `auth_expired` reported) when no refresh token or no writable token file is present,
-  so a refresh is never stranded in memory.
+  so a refresh is never stranded in memory. See [WHOOP-INTEGRATION.md](WHOOP-INTEGRATION.md) for
+  full setup steps.
+- **Cursor & overlap window**: maintains per-stream cursors (`stream_cursors`) with a 24-hour
+  default overlap window (`overlap_hours`, `DEFAULT_OVERLAP_HOURS = 24`) plus `pending_since`
+  tracking for `PENDING_SCORE` workouts, so late-scored and edited records are re-fetched and
+  updated in-place via `(external_id, content_hash)` without duplicates.
 - **Health check**: `GET {api_base}/v2/user/profile/basic` (classifies `ok`, `auth_missing`,
   `auth_expired`, `rate_limited`, `unreachable`, `error`)
 - **Endpoints**: `workouts` -> `GET /v2/activity/workout`, `cycles` -> `GET /v2/cycle`,
