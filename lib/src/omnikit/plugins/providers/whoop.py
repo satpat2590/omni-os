@@ -1,4 +1,4 @@
-"""WHOOP Developer API v1 plugin provider.
+"""WHOOP Developer API v2 plugin provider.
 
 Reads credentials strictly from environment variables (injected via ``omni-svc``):
     OMNI_PLUGIN_WHOOP_ACCESS_TOKEN    (required)
@@ -33,15 +33,25 @@ from ..contract import (
     format_utc,
 )
 
+API_VERSION = "v2"
 DEFAULT_API_BASE = "https://api.prod.whoop.com/developer"
 DEFAULT_TIMEOUT_S = 10.0
 HEALTH_TIMEOUT_S = 5.0
 DEFAULT_LOOKBACK_DAYS = 7
 DEFAULT_PAGE_LIMIT = 25
 MAX_PAGES = 100
-USER_AGENT = "omnikit-plugin-whoop/1.0"
+USER_AGENT = "omnikit-plugin-whoop/1.1"
 
-# Subset of WHOOP v1 sport_id -> canonical snake_case name. Unknown IDs fall back to sport_<id>.
+# WHOOP Developer API v2 collection endpoints. v1 was retired; its workout/recovery paths 404.
+API_ENDPOINTS: Dict[str, str] = {
+    "profile": "/v2/user/profile/basic",
+    "workouts": "/v2/activity/workout",
+    "cycles": "/v2/cycle",
+    "recovery": "/v2/recovery",
+}
+
+# Subset of WHOOP v2 sport_id -> canonical snake_case name. Unknown IDs fall back to sport_<id>.
+# v2 always returns ``sport_name`` on a workout, so this is only a fallback for partial payloads.
 SPORT_MAP: Dict[int, str] = {
     -1: "activity",
     0: "running",
@@ -53,7 +63,7 @@ SPORT_MAP: Dict[int, str] = {
     24: "ice_hockey",
     33: "swimming",
     34: "tennis",
-    42: "boxing",
+    42: "dance",
     43: "pilates",
     44: "yoga",
     45: "weightlifting",
@@ -62,20 +72,28 @@ SPORT_MAP: Dict[int, str] = {
     49: "duathlon",
     51: "gymnastics",
     52: "hiking_rucking",
-    55: "martial_arts",
-    56: "mountain_biking",
-    57: "powerlifting",
-    59: "rock_climbing",
-    60: "paddleboarding",
-    61: "triathlon",
+    55: "kayaking",
+    56: "martial_arts",
+    57: "mountain_biking",
+    59: "powerlifting",
+    60: "rock_climbing",
+    61: "paddleboarding",
+    62: "triathlon",
     63: "walking",
     70: "meditation",
-    71: "hiit",
-    73: "spin",
+    71: "other",
+    73: "diving",
     82: "ultimate",
-    84: "climber",
+    83: "climber",
+    84: "jumping_rope",
+    88: "ice_bath",
     96: "hiit",
+    97: "spin",
+    121: "massage_therapy",
+    123: "strength_trainer",
     126: "assault_bike",
+    128: "stretching",
+    233: "sauna",
 }
 
 TransportResponse = Union[
@@ -118,7 +136,11 @@ def _num(value: Any) -> Optional[float]:
 
 
 def _normalize_zones(zone_duration: Any) -> Tuple[Dict[str, int], Optional[float]]:
-    """Extract zone durations in milliseconds and compute elevated minutes (zones 2..5)."""
+    """Extract zone durations in milliseconds and compute elevated minutes (zones 2..5).
+
+    Accepts the v2 workout field ``score.zone_durations`` (or the legacy v1
+    ``score.zone_duration``); both use the same ``zone_*_milli`` keys.
+    """
     if not isinstance(zone_duration, Mapping) or not zone_duration:
         return {}, None
     mapping = (
@@ -146,7 +168,7 @@ def _normalize_zones(zone_duration: Any) -> Tuple[Dict[str, int], Optional[float
 
 
 class WhoopPlugin:
-    """WHOOP API v1 provider emitting canonical ``workout``, ``daily_hr``, and ``recovery`` records."""
+    """WHOOP API v2 provider emitting canonical ``workout``, ``daily_hr``, and ``recovery`` records."""
 
     ENV_ACCESS_TOKEN = "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN"
     ENV_REFRESH_TOKEN = "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN"
@@ -156,10 +178,10 @@ class WhoopPlugin:
 
     _MANIFEST = PluginManifest(
         id="whoop",
-        version="1.0.0",
+        version="1.1.0",
         display_name="WHOOP",
         description=(
-            "WHOOP Developer API v1 connector pulling logged workouts, physiological daily "
+            "WHOOP Developer API v2 connector pulling logged workouts, physiological daily "
             "cycles (heart rate + resting HR delta), and recovery telemetry."
         ),
         auth=AuthSpec(
@@ -263,7 +285,7 @@ class WhoopPlugin:
                 detail=f"missing {self.ENV_ACCESS_TOKEN}",
             )
 
-        url = f"{self._api_base(config, env)}/v1/user/profile/basic"
+        url = f"{self._api_base(config, env)}{API_ENDPOINTS['profile']}"
         t0 = time.monotonic()
         try:
             status, data, _text = self._request_json(
@@ -418,17 +440,12 @@ class WhoopPlugin:
         raw_recoveries: List[Dict[str, Any]] = []
         errors: List[str] = []
 
-        endpoints = {
-            "workouts": "/v1/activity/workout",
-            "cycles": "/v1/cycle",
-            "recovery": "/v1/recovery",
-        }
         fetched_raw: Dict[str, List[Dict[str, Any]]] = {}
 
         for stream_name in requested_streams:
             try:
                 fetched_raw[stream_name] = self._fetch_paginated(
-                    endpoints[stream_name],
+                    API_ENDPOINTS[stream_name],
                     api_base=api_base,
                     token=token,
                     start=start_dt,
@@ -526,7 +543,10 @@ class WhoopPlugin:
         elif not sport_name:
             sport_name = "unknown"
 
-        zones, elevated_minutes = _normalize_zones(score.get("zone_duration"))
+        zone_source = score.get("zone_durations")
+        if zone_source is None:
+            zone_source = score.get("zone_duration")  # legacy v1 payloads
+        zones, elevated_minutes = _normalize_zones(zone_source)
         normalized: Dict[str, Any] = {
             "duration_min": duration_min,
             "strain": _num(score.get("strain")),

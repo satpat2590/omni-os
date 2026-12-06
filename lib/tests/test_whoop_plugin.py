@@ -38,7 +38,7 @@ def test_whoop_health_check_classifications_and_secret_safety():
     # ok
     def ok_transport(method, url, headers, timeout):
         assert method == "GET"
-        assert url.endswith("/v1/user/profile/basic")
+        assert url.endswith("/v2/user/profile/basic")
         assert headers["Authorization"] == f"Bearer {secret}"
         return 200, {"user_id": 4242, "email": "hidden@example.com"}
 
@@ -80,13 +80,16 @@ def test_whoop_pull_pagination_and_canonical_records():
         calls.append((parsed.path, qs))
         token = qs.get("nextToken", [None])[0]
 
-        if parsed.path.endswith("/v1/activity/workout"):
+        if parsed.path.endswith("/v2/activity/workout"):
             if token is None:
                 return 200, {
                     "records": [
                         {
-                            "id": 101,
+                            "id": "ecfc6a15-4661-442f-a9a4-f160dd7afae8",
+                            "user_id": 9012,
                             "sport_id": 45,
+                            "sport_name": "weightlifting",
+                            "score_state": "SCORED",
                             "start": "2026-04-01T14:00:00.000Z",
                             "end": "2026-04-01T14:50:00.000Z",
                             "score": {
@@ -94,7 +97,7 @@ def test_whoop_pull_pagination_and_canonical_records():
                                 "average_heart_rate": 138,
                                 "max_heart_rate": 172,
                                 "kilojoule": 1620.5,
-                                "zone_duration": {
+                                "zone_durations": {
                                     "zone_zero_milli": 120000,
                                     "zone_one_milli": 300000,
                                     "zone_two_milli": 900000,
@@ -111,8 +114,10 @@ def test_whoop_pull_pagination_and_canonical_records():
             return 200, {
                 "records": [
                     {
-                        "id": 102,
-                        "sport_id": 0,
+                        "id": "7bfc6a15-5521-612f-b9a4-e274dd7afae9",
+                        "user_id": 9012,
+                        "sport_name": "running",
+                        "score_state": "SCORED",
                         "start": "2026-04-02T11:00:00-04:00",
                         "end": "2026-04-02T11:30:00-04:00",
                         "score": {
@@ -126,11 +131,13 @@ def test_whoop_pull_pagination_and_canonical_records():
                 "next_token": None,
             }
 
-        if parsed.path.endswith("/v1/cycle"):
+        if parsed.path.endswith("/v2/cycle"):
             return 200, {
                 "records": [
                     {
                         "id": 5001,
+                        "user_id": 9012,
+                        "score_state": "SCORED",
                         "start": "2026-04-01T05:00:00Z",
                         "end": "2026-04-02T05:00:00Z",
                         "score": {
@@ -144,11 +151,14 @@ def test_whoop_pull_pagination_and_canonical_records():
                 "next_token": None,
             }
 
-        if parsed.path.endswith("/v1/recovery"):
+        if parsed.path.endswith("/v2/recovery"):
             return 200, {
                 "records": [
                     {
                         "cycle_id": 5001,
+                        "sleep_id": "123e4567-e89b-12d3-a456-426614174000",
+                        "user_id": 9012,
+                        "score_state": "SCORED",
                         "created_at": "2026-04-01T10:00:00Z",
                         "score": {
                             "recovery_score": 82,
@@ -178,7 +188,7 @@ def test_whoop_pull_pagination_and_canonical_records():
     assert res.counts == {"workouts": 2, "cycles": 1, "recovery": 1}
     assert len(res.records) == 4
     # Workouts paginated across 2 pages
-    workout_calls = [c for c in calls if c[0].endswith("/v1/activity/workout")]
+    workout_calls = [c for c in calls if c[0].endswith("/v2/activity/workout")]
     assert len(workout_calls) == 2
 
     by_type = {}
@@ -186,7 +196,7 @@ def test_whoop_pull_pagination_and_canonical_records():
         by_type.setdefault(rec.record_type, []).append(rec)
 
     w1 = by_type["workout"][0]
-    assert w1.external_id == "workout:101"
+    assert w1.external_id == "workout:ecfc6a15-4661-442f-a9a4-f160dd7afae8"
     assert w1.observed_at == datetime(2026, 4, 1, 14, 0, tzinfo=timezone.utc)
     assert w1.normalized["duration_min"] == 50.0
     assert w1.normalized["sport_id"] == 45
@@ -200,6 +210,7 @@ def test_whoop_pull_pagination_and_canonical_records():
     assert w1.normalized["zone_duration_ms"]["zone_3"] == 1200000
 
     w2 = by_type["workout"][1]
+    assert w2.external_id == "workout:7bfc6a15-5521-612f-b9a4-e274dd7afae9"
     assert w2.normalized["sport"] == "running"
     assert w2.normalized["elevated_minutes"] is None
     assert w2.observed_at == datetime(2026, 4, 2, 15, 0, tzinfo=timezone.utc)
@@ -256,3 +267,72 @@ def test_whoop_empty_poll_preserves_cursor_instead_of_jumping_to_now():
     r_kept = plugin.pull(_cfg(streams=("workouts",), cursor={"last_sync_at": prior}), env)
     assert r_kept.ok and r_kept.records == []
     assert r_kept.next_cursor["last_sync_at"] == prior
+
+
+def test_whoop_uses_v2_endpoints_only():
+    """WHOOP retired v1: every request must use a /v2/ path."""
+    seen = []
+
+    def transport(method, url, headers, timeout):
+        seen.append(urllib.parse.urlparse(url).path)
+        return 200, {"records": [], "next_token": None}
+
+    plugin = WhoopPlugin(transport=transport)
+    env = {
+        "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok",
+        "OMNI_PLUGIN_WHOOP_API_BASE": "https://mock.whoop.local",
+    }
+    assert plugin.pull(_cfg(streams=("workouts", "cycles", "recovery")), env).ok
+    assert plugin.health_check(_cfg(), env).ok
+    assert seen == [
+        "/v2/activity/workout",
+        "/v2/cycle",
+        "/v2/recovery",
+        "/v2/user/profile/basic",
+    ]
+    assert not any(path.startswith("/v1/") for path in seen)
+
+
+def test_whoop_workout_accepts_legacy_v1_zone_duration():
+    """v2 renamed score.zone_duration to score.zone_durations; keep reading old payloads."""
+
+    def transport(method, url, headers, timeout):
+        return 200, {
+            "records": [
+                {
+                    "id": 7,
+                    "sport_id": 45,
+                    "start": "2026-04-01T14:00:00Z",
+                    "end": "2026-04-01T14:30:00Z",
+                    "score": {
+                        "zone_duration": {
+                            "zone_two_milli": 600000,
+                            "zone_three_milli": 600000,
+                        }
+                    },
+                }
+            ],
+            "next_token": None,
+        }
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("workouts",)), {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"}
+    )
+    assert res.ok and len(res.records) == 1
+    rec = res.records[0]
+    assert rec.normalized["elevated_minutes"] == 20.0
+    assert rec.normalized["zone_duration_ms"] == {"zone_2": 600000, "zone_3": 600000}
+
+
+def test_whoop_sport_map_matches_v2_ids():
+    from omnikit.plugins.providers.whoop import SPORT_MAP
+
+    assert SPORT_MAP[42] == "dance"
+    assert SPORT_MAP[45] == "weightlifting"
+    assert SPORT_MAP[55] == "kayaking"
+    assert SPORT_MAP[57] == "mountain_biking"
+    assert SPORT_MAP[62] == "triathlon"
+    assert SPORT_MAP[63] == "walking"
+    assert SPORT_MAP[70] == "meditation"
+    assert SPORT_MAP[97] == "spin"
+    assert SPORT_MAP[123] == "strength_trainer"
