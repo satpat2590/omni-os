@@ -16,7 +16,7 @@ import importlib
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -541,6 +541,57 @@ def check_plugin_health(
     return {"plugin_id": manifest.id, **result.to_dict()}
 
 
+def report_plugin_health(
+    plugin_id: str,
+    *,
+    status: str,
+    detail: Optional[str] = None,
+    checked_at: Optional[Any] = None,
+    owner_id: int = 1,
+    managed_by: str = "omni",
+    database: Optional[Database] = None,
+) -> Dict[str, Any]:
+    """Persist a propagated plugin health snapshot (e.g. from Omni Core) into ``public.plugin_configs``."""
+    sdk = _sdk()
+    conn = _db(database)
+    plugin = _resolve_plugin(plugin_id)
+    manifest = plugin.manifest()
+    clean_status = (status or "").strip()
+    if not clean_status:
+        raise ValueError("status must be a non-empty string")
+    eff_managed_by = _validate_managed_by(managed_by)
+    ts = sdk.ensure_utc(checked_at) if checked_at else datetime.now(timezone.utc)
+
+    existing = _load_row(conn, owner_id, manifest.id)
+    if existing is None:
+        _upsert_row(
+            conn,
+            owner_id=owner_id,
+            plugin_id=manifest.id,
+            enabled=False,
+            managed_by=eff_managed_by,
+            dokim_registered=bool(manifest.atma_compat.compatible),
+            atma_compat=manifest.atma_compat.to_dict(),
+            streams=list(manifest.default_streams()),
+            poll_schedule=manifest.default_schedule,
+            options={},
+            cursor={},
+        )
+    conn.query(
+        "UPDATE public.plugin_configs SET "
+        "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, updated_at = NOW() "
+        "WHERE owner_id = %s AND plugin_id = %s",
+        (clean_status, detail, ts, int(owner_id), manifest.id),
+    )
+    return {
+        "ok": clean_status == "ok",
+        "plugin_id": manifest.id,
+        "status": clean_status,
+        "detail": detail,
+        "checked_at": sdk.format_utc(ts),
+    }
+
+
 def sync_plugin(
     plugin_id: str,
     owner_id: int = 1,
@@ -608,13 +659,18 @@ def sync_plugin(
 
     if not pull_res.ok:
         err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
+        health_res = plugin.health_check(cfg, _env_map(env))
+        health_status = health_res.status if not health_res.ok else "degraded"
+        health_detail = health_res.detail if not health_res.ok else err_msg
         if sync_run_id is not None:
             _finish_sync_run(conn, sync_run_id, status="failed", error=err_msg)
             conn.query(
                 "UPDATE public.plugin_configs SET "
-                "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, updated_at = NOW() "
+                "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, "
+                "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, "
+                "  updated_at = NOW() "
                 "WHERE owner_id = %s AND plugin_id = %s",
-                (err_msg, int(owner_id), manifest.id),
+                (err_msg, health_status, health_detail, health_res.checked_at, int(owner_id), manifest.id),
             )
         return {
             "ok": False,
@@ -623,6 +679,7 @@ def sync_plugin(
             "records_pulled": 0,
             "records_upserted": 0,
             "errors": list(pull_res.errors),
+            "health_status": health_status,
         }
 
     try:
@@ -828,7 +885,9 @@ def ingest_plugin_records(
     )
     conn.query(
         "UPDATE public.plugin_configs SET "
-        "  last_sync_status = 'ok', last_sync_at = NOW(), last_sync_error = NULL, updated_at = NOW() "
+        "  last_sync_status = 'ok', last_sync_at = NOW(), last_sync_error = NULL, "
+        "  last_health_status = 'ok', last_health_detail = 'sync succeeded', last_health_at = NOW(), "
+        "  updated_at = NOW() "
         "WHERE owner_id = %s AND plugin_id = %s",
         (int(owner_id), manifest.id),
     )
@@ -878,9 +937,12 @@ def export_plugins_json(
         f"FROM public.plugin_configs {cfg_where} ORDER BY plugin_id",
         cfg_params,
     )
+    from . import dokim_signals
+
     configs: List[Dict[str, Any]] = []
     for row in cfg_rows:
         health_status = row["last_health_status"]
+        health_state = dokim_signals.classify_health_state(health_status)
         configs.append({
             "plugin_id": row["plugin_id"],
             "enabled": bool(row["enabled"]),
@@ -893,6 +955,7 @@ def export_plugins_json(
             "cursor": dict(row.get("cursor") or {}),
             "last_health_ok": (health_status == "ok") if health_status is not None else None,
             "last_health_status": health_status,
+            "health_state": health_state,
             "last_health_detail": row.get("last_health_detail"),
             "last_health_at": sdk.format_utc(sdk.ensure_utc(row["last_health_at"])) if row.get("last_health_at") else None,
             "last_sync_status": row.get("last_sync_status"),

@@ -25,6 +25,8 @@ import zoneinfo
 
 from fastapi import HTTPException
 
+from psycopg2.extras import Json
+
 from . import dokim, dokim_precedence, dokim_rules, dokim_signals, evidence as evidence_store
 from .data import CompletionData, CompletionEvidence
 from .db import Database, db as default_db
@@ -133,6 +135,236 @@ def _backoff_minutes(attempts_before: int) -> int:
     return min(60, 5 * (2 ** min(max(0, int(attempts_before)), 4)))
 
 
+def _collect_degraded_providers(
+    provider_health: Mapping[str, Mapping[str, Any]],
+    target_providers: Optional[Sequence[str]],
+    precedence_map: Optional[Mapping[str, dokim_precedence.ResolvedPrecedence]] = None,
+) -> Tuple[str, List[Dict[str, Any]]]:
+    """Inspect health of target/primary providers and return ``(health_state, degraded_list)``."""
+    check_ids: List[str] = []
+    if target_providers is not None:
+        for pid in target_providers:
+            if pid and pid != "*" and pid not in check_ids:
+                check_ids.append(pid)
+    if precedence_map:
+        for prec in precedence_map.values():
+            if prec.providers and prec.providers[0] not in check_ids:
+                check_ids.append(prec.providers[0])
+
+    degraded: List[Dict[str, Any]] = []
+    for pid in check_ids:
+        info = provider_health.get(pid)
+        if info and not info.get("healthy", True):
+            degraded.append({
+                "provider_id": pid,
+                "health_state": info["health_state"],
+                "last_health_status": info.get("last_health_status"),
+                "last_health_detail": info.get("last_health_detail"),
+            })
+
+    if not degraded:
+        return "healthy", []
+    if any(d["health_state"] == "non_functional" for d in degraded):
+        return "non_functional", degraded
+    return "degraded", degraded
+
+
+def _evaluate_declarative_rule(
+    cur,
+    *,
+    owner_id: int,
+    task: Mapping[str, Any],
+    rule: Mapping[str, Any],
+    window_start: datetime,
+    window_end: datetime,
+    claimed: set[Tuple[str, str]],
+    precedence_map: Optional[Mapping[str, dokim_precedence.ResolvedPrecedence]],
+) -> dokim_rules.EvaluationResult:
+    providers_filter = dokim_rules.rule_providers(rule)
+    signals = dokim_signals.fetch_signals(
+        owner_id=owner_id,
+        window_start=window_start,
+        window_end=window_end,
+        provider_ids=sorted(providers_filter) if providers_filter is not None else None,
+        cursor=cur,
+    )
+    if claimed:
+        signals = [
+            s for s in signals
+            if not (s.external_id and (s.provider_id, s.external_id) in claimed)
+        ]
+    return dokim_rules.evaluate_rule(
+        rule,
+        signals,
+        precedence=precedence_map or None,
+    )
+
+
+def _evaluate_resolved_with_health(
+    cur,
+    *,
+    owner_id: int,
+    task: Mapping[str, Any],
+    resolved: dokim_rules.ResolvedRule,
+    window_start: datetime,
+    window_end: datetime,
+    exclude_completion_id: Optional[int] = None,
+) -> Tuple[bool, int, str, List[Dict[str, Any]], Optional[str], str, Dict[str, Any]]:
+    """Evaluate a resolved rule with provider health awareness and automatic fallback.
+
+    Returns ``(matched, quality, rationale, evidence_items, matched_provider_id, skill_name, health_meta)``.
+    """
+    provider_health = dokim_signals.fetch_provider_health(owner_id, cursor=cur)
+
+    if resolved.legacy_verifier:
+        done, quality, summary, ev = dokim_signals.evaluate_legacy_verifier(
+            resolved.legacy_verifier,
+            task,
+            window_start,
+            window_end,
+        )
+        legacy_prov = "whoop" if resolved.legacy_verifier.startswith("whoop_") else resolved.legacy_verifier
+        health_state, degraded = _collect_degraded_providers(provider_health, [legacy_prov])
+        if done:
+            items = [ev] if ev else []
+            matched_provider = (ev.get("source") if isinstance(ev, Mapping) else None) or resolved.legacy_verifier
+            return (
+                True,
+                (quality if quality is not None else 3),
+                summary,
+                items,
+                matched_provider,
+                resolved.legacy_verifier,
+                {"health_state": health_state, "degraded_providers": degraded, "used_fallback": False},
+            )
+        if degraded:
+            summary = f"{health_state}: missing source data from {degraded[0]['provider_id']} ({degraded[0]['last_health_status']}); {summary}"
+        return (
+            False,
+            3,
+            summary,
+            [],
+            None,
+            resolved.legacy_verifier,
+            {"health_state": health_state, "degraded_providers": degraded, "used_fallback": False},
+        )
+
+    claimed = _claimed_external_keys(
+        cur,
+        owner_id=owner_id,
+        task_id=int(task["id"]),
+        exclude_completion_id=exclude_completion_id,
+    )
+    sig_types = [str(c["signal"]) for c in (resolved.rule.get("clauses") or []) if c.get("signal")]
+    precedence_map = dokim_precedence.resolve_precedence_map_for_task(
+        cur,
+        task,
+        owner_id,
+        sig_types or ["*"],
+    )
+    providers_filter = dokim_rules.rule_providers(resolved.rule)
+    health_state, degraded = _collect_degraded_providers(
+        provider_health,
+        sorted(providers_filter) if providers_filter is not None else None,
+        precedence_map,
+    )
+
+    res = _evaluate_declarative_rule(
+        cur,
+        owner_id=owner_id,
+        task=task,
+        rule=resolved.rule,
+        window_start=window_start,
+        window_end=window_end,
+        claimed=claimed,
+        precedence_map=precedence_map,
+    )
+    if res.matched:
+        evidence_items = [s.to_evidence_dict() for s in res.matched_signals]
+        used_fallback = bool(degraded and res.provider_id and all(d["provider_id"] != res.provider_id for d in degraded))
+        rationale = res.rationale
+        if used_fallback:
+            degraded_desc = ", ".join(f"{d['provider_id']} ({d['last_health_status']})" for d in degraded)
+            rationale = f"{rationale} [fallback: {degraded_desc} -> used {res.provider_id}]"
+        return (
+            True,
+            res.quality,
+            rationale,
+            evidence_items,
+            res.provider_id,
+            resolved.rule_name,
+            {
+                "health_state": health_state,
+                "degraded_providers": degraded,
+                "used_fallback": used_fallback,
+                "fallback_provider": res.provider_id if used_fallback else None,
+            },
+        )
+
+    # Primary rule did not match; if a primary provider is unhealthy, try configured fallback rule/provider.
+    if degraded:
+        fallback_candidates: List[Dict[str, Any]] = []
+        if isinstance(resolved.rule.get("fallback"), Mapping):
+            fallback_candidates.append(dict(resolved.rule["fallback"]))
+        if resolved.rule.get("fallback_provider") is not None:
+            fp = resolved.rule["fallback_provider"]
+            fp_list = [fp] if isinstance(fp, str) else list(fp)
+            fallback_candidates.append(dokim_rules.rule_with_fallback_providers(resolved.rule, fp_list))
+        for prec in precedence_map.values():
+            if prec.mode == "fallback" and len(prec.providers) > 1:
+                healthy_backups = [
+                    p for p in prec.providers[1:]
+                    if provider_health.get(p, {}).get("healthy", True)
+                ]
+                if healthy_backups:
+                    fallback_candidates.append(dokim_rules.rule_with_fallback_providers(resolved.rule, healthy_backups))
+                    break
+
+        for fb_rule in fallback_candidates:
+            fb_res = _evaluate_declarative_rule(
+                cur,
+                owner_id=owner_id,
+                task=task,
+                rule=fb_rule,
+                window_start=window_start,
+                window_end=window_end,
+                claimed=claimed,
+                precedence_map=precedence_map,
+            )
+            if fb_res.matched:
+                evidence_items = [s.to_evidence_dict() for s in fb_res.matched_signals]
+                degraded_desc = ", ".join(f"{d['provider_id']} ({d['last_health_status']})" for d in degraded)
+                rationale = f"{fb_res.rationale} [fallback: {degraded_desc} -> used {fb_res.provider_id}]"
+                return (
+                    True,
+                    fb_res.quality,
+                    rationale,
+                    evidence_items,
+                    fb_res.provider_id,
+                    resolved.rule_name,
+                    {
+                        "health_state": health_state,
+                        "degraded_providers": degraded,
+                        "used_fallback": True,
+                        "fallback_provider": fb_res.provider_id,
+                    },
+                )
+
+    rationale = res.rationale
+    if degraded:
+        degraded_desc = ", ".join(f"{d['provider_id']} ({d['last_health_status']})" for d in degraded)
+        rationale = f"{health_state}: missing source data from {degraded_desc}; {rationale}"
+    return (
+        False,
+        res.quality,
+        rationale,
+        [],
+        None,
+        resolved.rule_name,
+        {"health_state": health_state, "degraded_providers": degraded, "used_fallback": False},
+    )
+
+
 def _evaluate_resolved(
     cur,
     *,
@@ -147,56 +379,16 @@ def _evaluate_resolved(
 
     Returns ``(matched, quality, rationale, evidence_items, matched_provider_id, skill_name)``.
     """
-    if resolved.legacy_verifier:
-        done, quality, summary, ev = dokim_signals.evaluate_legacy_verifier(
-            resolved.legacy_verifier,
-            task,
-            window_start,
-            window_end,
-        )
-        if not done:
-            return False, 3, summary, [], None, resolved.legacy_verifier
-        items = [ev] if ev else []
-        matched_provider = (ev.get("source") if isinstance(ev, Mapping) else None) or resolved.legacy_verifier
-        return True, (quality if quality is not None else 3), summary, items, matched_provider, resolved.legacy_verifier
-
-    providers_filter = dokim_rules.rule_providers(resolved.rule)
-    signals = dokim_signals.fetch_signals(
+    matched, quality, rationale, items, prov, skill, _ = _evaluate_resolved_with_health(
+        cur,
         owner_id=owner_id,
+        task=task,
+        resolved=resolved,
         window_start=window_start,
         window_end=window_end,
-        provider_ids=sorted(providers_filter) if providers_filter is not None else None,
-        cursor=cur,
-    )
-
-    claimed = _claimed_external_keys(
-        cur,
-        owner_id=owner_id,
-        task_id=int(task["id"]),
         exclude_completion_id=exclude_completion_id,
     )
-    if claimed:
-        signals = [
-            s for s in signals
-            if not (s.external_id and (s.provider_id, s.external_id) in claimed)
-        ]
-
-    sig_types = [str(c["signal"]) for c in (resolved.rule.get("clauses") or []) if c.get("signal")]
-    precedence_map = dokim_precedence.resolve_precedence_map_for_task(
-        cur,
-        task,
-        owner_id,
-        sig_types or ["*"],
-    )
-    res = dokim_rules.evaluate_rule(
-        resolved.rule,
-        signals,
-        precedence=precedence_map or None,
-    )
-    if not res.matched:
-        return False, res.quality, res.rationale, [], None, resolved.rule_name
-    evidence_items = [s.to_evidence_dict() for s in res.matched_signals]
-    return True, res.quality, res.rationale, evidence_items, res.provider_id, resolved.rule_name
+    return matched, quality, rationale, items, prov, skill
 
 
 def _has_completion_in_window(
@@ -305,6 +497,7 @@ def run_dokim_checks(
         "expired": 0,
         "skipped": 0,
         "failed": 0,
+        "degraded": 0,
         "proactive_completed": 0,
     }
 
@@ -415,7 +608,7 @@ def run_dokim_checks(
             we = dokim_signals.ensure_utc(check["window_end"])
 
             try:
-                matched, quality, rationale, evidence_items, matched_provider, skill_name = _evaluate_resolved(
+                matched, quality, rationale, evidence_items, matched_provider, skill_name, health_meta = _evaluate_resolved_with_health(
                     cur,
                     owner_id=int(owner_id),
                     task=task,
@@ -445,6 +638,14 @@ def run_dokim_checks(
                 })
                 continue
 
+            if health_meta.get("health_state") != "healthy":
+                counts["degraded"] += 1
+
+            updated_snap = dict(check.get("rule_snapshot") or {})
+            updated_snap["health_state"] = health_meta.get("health_state", "healthy")
+            updated_snap["degraded_providers"] = list(health_meta.get("degraded_providers") or [])
+            updated_snap["used_fallback"] = bool(health_meta.get("used_fallback"))
+
             if matched and comp is not None:
                 if dry_run:
                     counts["verified"] += 1
@@ -457,6 +658,8 @@ def run_dokim_checks(
                         "status": "would_verify",
                         "quality": quality,
                         "detail": rationale,
+                        "health_state": health_meta.get("health_state", "healthy"),
+                        "used_fallback": bool(health_meta.get("used_fallback")),
                     })
                     continue
 
@@ -475,6 +678,9 @@ def run_dokim_checks(
                             "window_start": ws.isoformat(),
                             "window_end": we.isoformat(),
                             "quality": quality,
+                            "health_state": health_meta.get("health_state", "healthy"),
+                            "degraded_providers": list(health_meta.get("degraded_providers") or []),
+                            "used_fallback": bool(health_meta.get("used_fallback")),
                         },
                     )
                 except dokim.EvidenceAlreadyClaimed as exc:
@@ -504,10 +710,11 @@ def run_dokim_checks(
                            provider_id = %s,
                            attempts = attempts + 1,
                            assessment_id = %s,
+                           rule_snapshot = %s,
                            last_error = NULL,
                            updated_at = NOW()
                        WHERE id = %s""",
-                    (matched_provider or check.get("provider_id"), corr["assessment_id"], check_id),
+                    (matched_provider or check.get("provider_id"), corr["assessment_id"], Json(updated_snap), check_id),
                 )
                 counts["verified"] += 1
                 results.append({
@@ -523,6 +730,9 @@ def run_dokim_checks(
                     "points": corr["points"],
                     "quality": quality,
                     "detail": rationale,
+                    "health_state": health_meta.get("health_state", "healthy"),
+                    "degraded_providers": list(health_meta.get("degraded_providers") or []),
+                    "used_fallback": bool(health_meta.get("used_fallback")),
                 })
             else:
                 next_attempts = int(check["attempts"]) + 1
@@ -536,10 +746,11 @@ def run_dokim_checks(
                            SET status = %s,
                                attempts = %s,
                                next_run_at = %s,
+                               rule_snapshot = %s,
                                last_error = %s,
                                updated_at = NOW()
                            WHERE id = %s""",
-                        (new_status, next_attempts, next_run, rationale, check_id),
+                        (new_status, next_attempts, next_run, Json(updated_snap), rationale, check_id),
                     )
                 counts[new_status] += 1
                 results.append({
@@ -550,6 +761,9 @@ def run_dokim_checks(
                     "status": new_status,
                     "attempts": next_attempts,
                     "detail": rationale,
+                    "health_state": health_meta.get("health_state", "healthy"),
+                    "degraded_providers": list(health_meta.get("degraded_providers") or []),
+                    "used_fallback": False,
                 })
 
     # ------------------------------------------------------------------
@@ -585,7 +799,7 @@ def run_dokim_checks(
                 if _has_completion_in_window(cur, int(task["id"]), ws, we, grace=use_grace):
                     continue
 
-                matched, quality, rationale, evidence_items, matched_provider, skill_name = _evaluate_resolved(
+                matched, quality, rationale, evidence_items, matched_provider, skill_name, health_meta = _evaluate_resolved_with_health(
                     cur,
                     owner_id=int(owner_id),
                     task=task,
@@ -594,6 +808,8 @@ def run_dokim_checks(
                     window_end=we,
                     exclude_completion_id=None,
                 )
+                if health_meta.get("health_state") != "healthy":
+                    counts["degraded"] += 1
                 if not matched:
                     continue
 

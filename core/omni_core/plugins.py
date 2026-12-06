@@ -576,7 +576,47 @@ class PluginManager:
             "where plugin_id = %s",
             (result.ok, result.status, result.detail, result.checked_at, plugin_id),
         )
+        if "atma" in config.consumers and manifest.atma_compat.compatible:
+            self._propagate_atma_health(plugin_id, result.status, result.detail, result.checked_at)
         return result
+
+    def health_all(self, *, enabled_only: bool = True) -> Dict[str, HealthResult]:
+        """Run health checks across configured plugins and propagate status to Atma."""
+        if enabled_only:
+            rows = self._query("select plugin_id from plugins.configs where enabled = true order by plugin_id", fetch=True)
+            targets = [row[0] for row in rows]
+        else:
+            targets = [item["id"] for item in self.list_plugins()]
+        return {pid: self.health(pid) for pid in targets}
+
+    def _propagate_atma_health(
+        self,
+        plugin_id: str,
+        status: str,
+        detail: Optional[str],
+        checked_at: Optional[datetime] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Best-effort propagation of plugin health status to Atma via ``atma plugin health-report``."""
+        cmd = [
+            str(self._atma_bin),
+            "plugin",
+            "health-report",
+            "--provider",
+            plugin_id,
+            "--status",
+            status,
+            "--managed-by",
+            "omni",
+        ]
+        if detail:
+            cmd.extend(["--detail", detail[:500]])
+        if checked_at is not None:
+            cmd.extend(["--checked-at", _sdk().format_utc(checked_at)])
+        try:
+            res = self._command_runner(cmd, None, self._repo_root, 30)
+            return {"returncode": res.returncode, "stdout": res.stdout[:200], "stderr": res.stderr[:200]}
+        except Exception as exc:  # noqa: BLE001
+            return {"returncode": -1, "stderr": str(exc)}
 
     def _start_sync_run(self, plugin_id: str) -> int:
         rows = self._query(
@@ -711,6 +751,19 @@ class PluginManager:
             )
         if not pull_res.ok:
             err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
+            health_res = plugin.health_check(config, self._env)
+            h_ok = False
+            h_status = health_res.status if not health_res.ok else "degraded"
+            h_detail = health_res.detail if not health_res.ok else err_msg
+            self._query(
+                "update plugins.configs set "
+                "  last_health_ok = %s, last_health_status = %s, last_health_detail = %s, "
+                "  last_health_at = %s, updated_at = now() "
+                "where plugin_id = %s",
+                (h_ok, h_status, h_detail, health_res.checked_at, plugin_id),
+            )
+            if "atma" in config.consumers and manifest.atma_compat.compatible:
+                self._propagate_atma_health(plugin_id, h_status, h_detail, health_res.checked_at)
             if sync_run_id is not None:
                 self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
                 self._query(
@@ -829,10 +882,13 @@ class PluginManager:
             error=consumer_err,
         )
         if consumers_ok:
+            now_ts = datetime.now(timezone.utc)
             self._query(
                 "update plugins.configs set cursor = %s::jsonb, last_sync_status = 'ok', "
-                "last_sync_at = now(), updated_at = now() where plugin_id = %s",
-                (json.dumps(pull_res.next_cursor, sort_keys=True), plugin_id),
+                "last_sync_at = now(), last_health_ok = true, last_health_status = 'ok', "
+                "last_health_detail = 'sync succeeded', last_health_at = %s, updated_at = now() "
+                "where plugin_id = %s",
+                (json.dumps(pull_res.next_cursor, sort_keys=True), now_ts, plugin_id),
             )
         else:
             self._query(

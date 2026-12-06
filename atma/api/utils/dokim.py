@@ -499,8 +499,29 @@ def list_checks(
             tuple(params),
         )
         rows = [dict(r) for r in cur.fetchall()]
+        provider_health = dokim_signals.fetch_provider_health(owner_id, cursor=cur)
         for row in rows:
             row["precedence"] = _check_precedence_for_row(cur, row)
+            snap = row.get("rule_snapshot") or {}
+            if isinstance(snap, Mapping) and "health_state" in snap:
+                row["health_state"] = snap["health_state"]
+                row["degraded_providers"] = list(snap.get("degraded_providers") or [])
+                row["used_fallback"] = bool(snap.get("used_fallback"))
+            else:
+                prov_id = row.get("provider_id")
+                pinfo = provider_health.get(prov_id) if prov_id else None
+                if pinfo and not pinfo.get("healthy", True):
+                    row["health_state"] = pinfo["health_state"]
+                    row["degraded_providers"] = [{
+                        "provider_id": prov_id,
+                        "health_state": pinfo["health_state"],
+                        "last_health_status": pinfo.get("last_health_status"),
+                        "last_health_detail": pinfo.get("last_health_detail"),
+                    }]
+                else:
+                    row["health_state"] = "healthy"
+                    row["degraded_providers"] = []
+                row["used_fallback"] = False
         return rows
 
 
