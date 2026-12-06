@@ -7,6 +7,11 @@
 |---|---|
 | `000_base.sql` | Creates Atma from nothing: 13 tables, 3 views, and the `tasks.updated_at` trigger. It was generated from the live schema with Supabase's RLS policies and a non-Atma table removed. |
 | `001_owner_type.sql` | Makes the human owner's `tasks.owner_type` the value `owner`, in databases from before Omni OS. |
+| `002_classification.sql` | Adds `tasks.classification` jsonb, a snapshot of the initial decision. Current membership stays in `task_tags`. |
+| `003_unclassified.sql` | Keeps legacy domain values valid and adds `unclassified` as an inbox category outside the four roots. |
+| `004_base_categories.sql` | Restricts base `tasks.category` to the four Atma roots plus `unclassified`. An instance adds extra categories in a high-numbered migration. |
+| `005_routines.sql` | Adds `tasks.routine`, `task_completions.check_in`, and `task_schedule_revisions` so a schedule edit keeps its history. |
+| `006_agent_connections.sql` | Adds `atma_change_clock` and the triggers that bump it when Atma projections change, so a client can sync. |
 | `007_classification_feedback.sql` | Records each manual tag or category choice next to the classifier's prediction, the gold labels for evaluation and distillation. |
 | `008_dharma_kinds.sql` | Adds the `errand` category and the derived `tasks.kind` (`task`, `routine` or `errand`). |
 | `009_completion_attribution.sql` | Records each completion's `credit_state` (`unverified`, `self_verified`, `verified`), its `source` channel, and the `connection_id` that made it. |

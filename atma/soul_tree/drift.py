@@ -13,7 +13,6 @@ from .schema import (
     SoulNode,
     SoulTree,
     _IndentedSafeDumper,
-    load_tree,
     resolve_active_pack,
     validate_tree,
 )

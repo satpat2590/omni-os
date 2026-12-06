@@ -19,7 +19,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Optional
 
 from install_profile import INSTALL_STATE_FILENAME, detect_install_profile, profile_databases
 from local import PG, ROOT, STATE, find_postgres, runtime_env

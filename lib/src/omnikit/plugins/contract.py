@@ -16,7 +16,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
 
 AUTH_KINDS: Tuple[str, ...] = ("oauth2", "api_key", "local_export", "none")
 HEALTH_STATUSES: Tuple[str, ...] = (

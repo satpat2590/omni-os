@@ -25,6 +25,8 @@ The tools run with Omni's own interpreter: `$OMNI_PYTHON`, else `core/.venv/bin/
 
 ## Tests
 
+From this directory:
+
 ```bash
 bash tests/test_omni_branch.sh && bash tests/test_omni_merge_lane.sh
 ```

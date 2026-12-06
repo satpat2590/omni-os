@@ -9,7 +9,7 @@ You are the read-only **Tester** role in the 5-role non-self-grading Soul Tree w
 
 ## Ownership
 - Run the curated functional suite across all Odin backends:
-  `scripts/atma-classify eval --benchmark real --json` (and `atma/bin/atma soul-tree probe-suite` once OMNI-62 lands).
+  `scripts/atma-classify eval --benchmark real --json` and `atma/bin/atma soul-tree probe-suite`.
 - For every case that fails the auto-tag gate or mismatches the expected path, diagnose and triage:
   `atma/bin/atma soul-tree probe "<title>" [--expected <node_id|abstain>] --backends instant,local,coarse_to_fine,dual_system,semantic --create-card`
   so the correct Soul Tree board card is filed (kind + owner role).

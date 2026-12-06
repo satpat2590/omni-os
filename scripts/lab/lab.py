@@ -24,7 +24,6 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
 
 SSH_DIR = Path.home() / ".ssh"
 INVENTORY = SSH_DIR / "omni-lab.conf"

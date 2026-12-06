@@ -22,9 +22,9 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Sequence
 
-from .base import SoulTreeView, TreeNode
+from .base import TreeNode
 
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _BARE_NUMERAL_RE = re.compile(r"^\d+$")
@@ -374,8 +374,3 @@ def reciprocal_rank_fusion(
     for rank, nid in enumerate(sparse_ids, 1):
         fused[nid] = fused.get(nid, 0.0) + sparse_weight / (k_val + rank)
     return sorted(fused.items(), key=lambda kv: (-kv[1], kv[0]))
-
-
-def build_sparse_index_from_tree(tree: SoulTreeView) -> BM25SparseIndex:
-    """Convenience constructor building a ``BM25SparseIndex`` from a ``SoulTreeView``."""
-    return BM25SparseIndex.build(tree.nodes)

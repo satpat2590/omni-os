@@ -224,29 +224,3 @@ def ensure_tag_exists(path, category):
     
     # Return the leaf tag ID
     return parent_id
-
-
-def get_tag_by_id(tag_id):
-    tag = db.table('tags').select("*").eq(
-        'id', tag_id
-    ).execute()
-
-    if tag.data:
-        return tag.data[0]
-
-    return None
-
-def get_tag_path(tag_id):
-    """Build full path for a tag by traversing up the hierarchy"""
-    path_parts = []
-    current_tag_id = tag_id
-    
-    while current_tag_id:
-        tag = get_tag_by_id(current_tag_id)
-        if not tag:
-            break
-            
-        path_parts.insert(0, tag['name'])  # Insert at beginning
-        current_tag_id = tag.get('parent_tag_id')
-    
-    return "/".join(path_parts)
