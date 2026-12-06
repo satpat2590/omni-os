@@ -250,25 +250,25 @@ def cross_validate(points: Sequence[tuple[float, bool]], *, folds: int = 5, repe
 DEFAULT_TARGET_PRECISION = 0.93
 
 # Default Platt calibration parameters fitted strictly on benchmark_real.json (split="dev_cal")
-# plus dev-only OOD errand negatives — ZERO holdout split leakage.
+# with the neural coarse-to-fine raw selection policy — ZERO holdout split leakage.
 DEFAULT_CALIBRATIONS: dict[str, Calibration] = {
     "coarse_to_fine:onnx": Calibration(
-        a=3.5098,
-        b=0.8764,
+        a=1.6062595318,
+        b=1.8255477951,
         scorer="coarse_to_fine:onnx",
         model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
-        cases=128,
-        source="benchmark_real.json:dev_cal+dev_ood",
-        min_confidence=0.82,
+        cases=129,
+        source="benchmark_real.json:dev_cal; raw gate=0.42, margin=0.04",
+        min_confidence=0.70,
     ),
     "coarse_to_fine": Calibration(
-        a=3.5098,
-        b=0.8764,
+        a=1.6062595318,
+        b=1.8255477951,
         scorer="coarse_to_fine",
         model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
-        cases=128,
-        source="benchmark_real.json:dev_cal+dev_ood",
-        min_confidence=0.82,
+        cases=129,
+        source="benchmark_real.json:dev_cal; raw gate=0.42, margin=0.04",
+        min_confidence=0.70,
     ),
 }
 

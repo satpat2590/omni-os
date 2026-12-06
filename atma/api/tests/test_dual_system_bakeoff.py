@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import os
 import subprocess
 import sys
@@ -542,3 +543,97 @@ def test_get_classifier_and_router_resolve_new_backend_aliases(
                 assert clf.nlp_dir == tmp_path
     finally:
         router.reset()
+
+
+def test_neural_coarse_system1_uses_its_raw_score_scale(monkeypatch):
+    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+
+    tree = _build_tree()
+    s1 = CoarseToFineGraphClassifier()
+    monkeypatch.setattr(s1, "_is_neural_bi_encoder", lambda: True)
+    scores = _StubSystem1({"mental/cs/python": 0.46, "mental/cs/databases": 0.25})
+
+    def score_nodes(**kwargs):
+        return replace(scores.score_nodes(**kwargs), method="coarse_to_fine:onnx")
+
+    monkeypatch.setattr(s1, "score_nodes", score_nodes)
+    dual = DualSystemClassifier(system1=s1)
+    result = dual.classify("Implement a small program", tree=tree)
+    assert result.node_id == "mental/cs/python"
+    assert result.confidence >= 0.65
+    assert result.secondary == ()
+
+    # Explicit OOD/observer signals still win before selection or calibration.
+    scores._abstain_score = 0.95
+    scores._abstain_reason = "observer_only"
+    assert dual.classify("Watch someone else program", tree=tree).method == "needs_context"
+    scores._abstain_score = 0.0
+    scores._abstain_reason = None
+
+    # Explicit caller policy still wins over the neural backend defaults.
+    strict = DualSystemClassifier(system1=s1, policy=DualSystemPolicy(auto_tag_threshold=0.99))
+    assert strict.classify("Implement a small program", tree=tree).method == "needs_context"
+
+
+def test_neural_coarse_dual_real_benchmark_coverage():
+    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+    from utils.classifiers.eval import evaluate, load_benchmark
+
+    nlp = Path(os.environ.get("ATMA_TEST_NLP_DIR", ""))
+    if not (nlp / "encoder.onnx").is_file() or not (nlp / "verifier.onnx").is_file():
+        pytest.skip("Local ONNX NLP assets not installed")
+    cases = load_benchmark("real")
+    dual = DualSystemClassifier(system1=CoarseToFineGraphClassifier(nlp_dir=nlp))
+    report = evaluate(dual, cases=cases)
+    assert report["answered_cases"] >= 230
+    assert report["answered_cases"] / len(cases) >= 0.90
+    assert report["wrong_answer_rate"] <= 0.07
+
+
+def test_neural_coarse_system2_cannot_promote_unreviewed_candidates(monkeypatch):
+    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+
+    tree = _build_tree()
+    s1 = CoarseToFineGraphClassifier()
+    monkeypatch.setattr(s1, "_is_neural_bi_encoder", lambda: True)
+    scores = _StubSystem1({node.id: 0.41 for node in tree.nodes})
+    monkeypatch.setattr(s1, "score_nodes", lambda **kw: replace(
+        scores.score_nodes(**kw), method="coarse_to_fine:onnx"))
+    seen = []
+
+    def reject(title, description, candidates, examples, tree):
+        seen.extend(node.id for node in candidates)
+        return System2Decision(node_scores={node.id: 0.0 for node in candidates})
+
+    dual = DualSystemClassifier(system1=s1, system2=reject)
+    result = dual.classify("Uncertain request", tree=tree)
+    assert len(seen) == dual.policy.escalate_top_k
+    assert result.method == "needs_context"
+    assert result.secondary == ()
+
+    # A clear S2 answer stays in its probability scale (no second calibration).
+    dual = DualSystemClassifier(system1=s1, system2=lambda *args: System2Decision(
+        node_scores={"mental/cs/python": 0.95}))
+    result = dual.classify("Uncertain request", tree=tree)
+    calibration = dual._resolve_calibration("coarse_to_fine:onnx")
+    expected = 0.25 * calibration.apply(0.41) + 0.75 * 0.95
+    assert result.node_id == "mental/cs/python"
+    assert result.method == "dual:system2"
+    assert result.confidence == pytest.approx(expected, abs=1e-4)
+    assert result.secondary == ()
+
+
+def test_neural_coarse_memory_override_respects_root_hint(monkeypatch):
+    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+
+    tree = _build_tree()
+    s1 = CoarseToFineGraphClassifier()
+    monkeypatch.setattr(s1, "_is_neural_bi_encoder", lambda: True)
+    scores = _StubSystem1({"mental/cs/python": 0.1})
+    monkeypatch.setattr(s1, "score_nodes", lambda **kw: replace(
+        scores.score_nodes(**kw), method="coarse_to_fine:onnx"))
+    memory = DynamicKNNMemory(encoder=HashingTextEncoder(dim=256))
+    memory.add_correction("Quarterly compiler review", node_ids=("mental/cs/python",))
+    dual = DualSystemClassifier(system1=s1, memory=memory)
+    assert dual.classify("Quarterly compiler review", tree=tree).node_id == "mental/cs/python"
+    assert dual.classify("Quarterly compiler review", hint="financial", tree=tree).category != "mental"
