@@ -87,6 +87,11 @@ the same-cycle or same-day `recovery` record from the same provider and derives:
 hr_delta_bpm = max_hr_bpm - resting_hr_bpm
 ```
 
+When a `workout` record carries `zone_duration_ms`, the signal adapter (and `dokim.daily_workouts`,
+Migration `018`) also derives `zone3_plus_minutes = (zone_3 + zone_4 + zone_5) / 60000.0` so
+rules such as "Go to the gym" (`go_to_the_gym_verification_rule()` / `GO_TO_THE_GYM_RULE`) can
+verify sustained Zone 3+ heart-rate duration alongside `duration_min` and `daily_hr`.
+
 ### 3. Declarative Zero-Agentic Rule Engine (`atma/api/utils/dokim_rules.py`)
 
 Rules are pure, deterministic JSON specifications evaluated with zero LLM calls.
@@ -184,6 +189,11 @@ by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
 - **`task_completions.credit_state` (Migration `009`)**: Tracks `unverified`, `self_verified`, and
   `verified` independently of `task_completions.points`, enabling downstream Soul Tree rollups to
   segment verified vs. unverified credit cleanly without altering historical point awards.
+- **`dokim.daily_workouts` & `dokim.whoop_daily_workouts` (Migration `018`)**: Schema-qualified
+  normalized SQL views over `public.plugin_records` (`record_type = 'workout'`) aggregating
+  `[owner_id, plugin_id, as_of_date, did_workout, workout_duration, calories_burned, zone3_plus_minutes, strain, sport]`
+  by UTC date, with nullable `workout_duration`, `calories_burned` (`kilojoules / 4.184`), and
+  `zone3_plus_minutes` (HR zones 3+4+5 ms / 60000.0).
 
 ## Interfaces
 

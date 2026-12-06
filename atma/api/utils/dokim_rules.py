@@ -22,7 +22,7 @@ import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .dokim_signals import SignalRecord, _as_float
+from .dokim_signals import SignalRecord, _as_float, compute_zone3_plus_minutes
 
 VALID_OPERATORS = frozenset({">=", "<=", ">", "<", "==", "!=", "in", "exists"})
 VALID_MATCH_MODES = frozenset({"any", "all"})
@@ -68,6 +68,8 @@ def gym_verification_rule(
     min_workout_minutes: float = 20,
     min_hr_delta_bpm: float = 35,
     min_strain: float = 8,
+    min_zone3_plus_minutes: Optional[float] = None,
+    require_zone3_plus: bool = False,
     window_hours: int = 24,
     grace_hours: int = 12,
     auto_complete: bool = True,
@@ -75,7 +77,10 @@ def gym_verification_rule(
     """Built-in declarative gym verification preset.
 
     Matches when EITHER:
-    - a ``workout`` signal has ``duration_min >= 20``, OR
+    - a ``workout`` signal has ``duration_min >= 20`` (plus ``zone3_plus_minutes >= X`` when
+      ``require_zone3_plus=True``), OR
+    - a ``workout`` signal has ``zone3_plus_minutes >= X`` (when ``min_zone3_plus_minutes`` is
+      provided and ``require_zone3_plus=False``), OR
     - a ``daily_hr`` signal has ``hr_delta_bpm >= 35`` AND ``strain >= 8``.
     """
     provider_spec: Any
@@ -86,44 +91,115 @@ def gym_verification_rule(
     else:
         provider_spec = list(providers)
 
+    workout_predicates: List[Dict[str, Any]] = [
+        {"field": "duration_min", "op": ">=", "value": min_workout_minutes},
+    ]
+    workout_label = "logged workout"
+    if min_zone3_plus_minutes is not None and require_zone3_plus:
+        workout_predicates.append(
+            {"field": "zone3_plus_minutes", "op": ">=", "value": min_zone3_plus_minutes}
+        )
+        workout_label = "sustained Zone 3+ workout"
+
+    clauses: List[Dict[str, Any]] = [
+        {
+            "label": workout_label,
+            "provider": provider_spec,
+            "signal": "workout",
+            "predicates": workout_predicates,
+            "quality_from": {
+                "field": "strain",
+                "bands": [[10, 5], [6, 4]],
+                "default": 3,
+            },
+        },
+    ]
+
+    if min_zone3_plus_minutes is not None and not require_zone3_plus:
+        clauses.append(
+            {
+                "label": "sustained Zone 3+ heart-rate",
+                "provider": provider_spec,
+                "signal": "workout",
+                "predicates": [
+                    {"field": "zone3_plus_minutes", "op": ">=", "value": min_zone3_plus_minutes},
+                ],
+                "quality_from": {
+                    "field": "zone3_plus_minutes",
+                    "bands": [[30, 5], [20, 4]],
+                    "default": 3,
+                },
+            }
+        )
+
+    clauses.append(
+        {
+            "label": "daily heart-rate elevation",
+            "provider": provider_spec,
+            "signal": "daily_hr",
+            "predicates": [
+                {"field": "hr_delta_bpm", "op": ">=", "value": min_hr_delta_bpm},
+                {"field": "strain", "op": ">=", "value": min_strain},
+            ],
+            "quality_from": {
+                "field": "strain",
+                "bands": [[12, 5], [10, 4]],
+                "default": 3,
+            },
+        }
+    )
+
     return {
         "match": "any",
         "window_hours": window_hours,
         "grace_hours": grace_hours,
         "auto_complete": auto_complete,
-        "clauses": [
-            {
-                "label": "logged workout",
-                "provider": provider_spec,
-                "signal": "workout",
-                "predicates": [
-                    {"field": "duration_min", "op": ">=", "value": min_workout_minutes},
-                ],
-                "quality_from": {
-                    "field": "strain",
-                    "bands": [[10, 5], [6, 4]],
-                    "default": 3,
-                },
-            },
-            {
-                "label": "daily heart-rate elevation",
-                "provider": provider_spec,
-                "signal": "daily_hr",
-                "predicates": [
-                    {"field": "hr_delta_bpm", "op": ">=", "value": min_hr_delta_bpm},
-                    {"field": "strain", "op": ">=", "value": min_strain},
-                ],
-                "quality_from": {
-                    "field": "strain",
-                    "bands": [[12, 5], [10, 4]],
-                    "default": 3,
-                },
-            },
-        ],
+        "clauses": clauses,
     }
 
 
 GYM_VERIFICATION_RULE: Dict[str, Any] = gym_verification_rule()
+
+
+def go_to_the_gym_verification_rule(
+    *,
+    providers: Optional[Sequence[str]] = ("whoop",),
+    min_zone3_plus_minutes: float = 15,
+    min_workout_minutes: float = 20,
+    min_hr_delta_bpm: float = 35,
+    min_strain: float = 8,
+    require_zone3_plus: bool = False,
+    window_hours: int = 24,
+    grace_hours: int = 12,
+    auto_complete: bool = True,
+) -> Dict[str, Any]:
+    """Specialized verification rule for 'Go to the gym' with Zone 3+ sustained HR duration."""
+    return gym_verification_rule(
+        providers=providers,
+        min_workout_minutes=min_workout_minutes,
+        min_hr_delta_bpm=min_hr_delta_bpm,
+        min_strain=min_strain,
+        min_zone3_plus_minutes=min_zone3_plus_minutes,
+        require_zone3_plus=require_zone3_plus,
+        window_hours=window_hours,
+        grace_hours=grace_hours,
+        auto_complete=auto_complete,
+    )
+
+
+GO_TO_THE_GYM_RULE: Dict[str, Any] = go_to_the_gym_verification_rule()
+
+
+def preset_rule_for_task(
+    title: str,
+    *,
+    providers: Optional[Sequence[str]] = ("whoop",),
+) -> Optional[Dict[str, Any]]:
+    """Return a built-in verification rule preset for well-known task titles, or None."""
+    normalized = " ".join(str(title or "").strip().lower().split())
+    if normalized in ("go to the gym", "going to the gym"):
+        return go_to_the_gym_verification_rule(providers=providers)
+    return None
 
 
 def _validate_quality_from(spec: Any, *, where: str) -> Any:
@@ -572,7 +648,15 @@ def _lookup_field(metrics: Mapping[str, Any], dotted_field: str) -> Tuple[bool, 
         if isinstance(current, Mapping) and part in current:
             current = current[part]
         else:
+            if dotted_field == "zone3_plus_minutes":
+                z3p = compute_zone3_plus_minutes(metrics)
+                if z3p is not None:
+                    return True, z3p
             return False, None
+    if dotted_field == "zone3_plus_minutes" and current is None:
+        z3p = compute_zone3_plus_minutes(metrics)
+        if z3p is not None:
+            return True, z3p
     return True, current
 
 
