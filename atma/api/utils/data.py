@@ -230,6 +230,14 @@ class SubtreeRuleCreate(BaseModel):
         return dokim_rules.validate_verification_rule(v)
 
 
+class ProviderPrecedenceCreate(BaseModel):
+    subtree_slug: str = "*"
+    record_type: str = "*"
+    providers: List[str] = Field(min_length=1)
+    mode: str = "fallback"
+    enabled: bool = True
+
+
 class DokimRunRequest(BaseModel):
     provider_id: Optional[str] = None
     task_id: Optional[int] = None

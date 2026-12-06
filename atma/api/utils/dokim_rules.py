@@ -41,6 +41,8 @@ ALLOWED_TASK_VERIFICATION_KEYS = frozenset({
     "clauses",
     "credit_mode",
     "description",
+    "provider_precedence",
+    "precedence",
 })
 
 DEFAULT_WINDOW_HOURS = 24
@@ -750,11 +752,22 @@ class EvaluationResult:
     provider_id: Optional[str] = None
 
 
-def evaluate_rule(rule: Mapping[str, Any], signals: Sequence[SignalRecord]) -> EvaluationResult:
+def evaluate_rule(
+    rule: Mapping[str, Any],
+    signals: Sequence[SignalRecord],
+    *,
+    precedence: Any = None,
+) -> EvaluationResult:
     """Deterministically evaluate a validated automated rule over candidate ``SignalRecord``s."""
+    from .dokim_signals import apply_provider_precedence
+
     normalized = validate_verification_rule(rule)
     match_mode = normalized["match"]
     clauses = normalized["clauses"]
+
+    effective_signals: Sequence[SignalRecord] = signals
+    if precedence is not None:
+        effective_signals, _ = apply_provider_precedence(signals, precedence)
 
     clause_hits: List[Tuple[int, int, SignalRecord, str]] = []  # (clause_idx, quality, signal, detail)
     misses: List[str] = []
@@ -762,10 +775,17 @@ def evaluate_rule(rule: Mapping[str, Any], signals: Sequence[SignalRecord]) -> E
     for idx, clause in enumerate(clauses):
         sig_type = clause["signal"]
         preds = clause.get("predicates") or []
-        best_for_clause: Optional[Tuple[int, float, SignalRecord, str]] = None
+        best_for_clause: Optional[Tuple[int, int, float, SignalRecord, str]] = None
+
+        prec_for_type = None
+        if precedence is not None:
+            if isinstance(precedence, Mapping):
+                prec_for_type = precedence.get(sig_type) or precedence.get("*")
+            else:
+                prec_for_type = precedence
 
         candidates = [
-            s for s in signals
+            s for s in effective_signals
             if s.signal_type == sig_type and _clause_accepts_provider(clause, s.provider_id)
         ]
         for sig in candidates:
@@ -787,16 +807,18 @@ def evaluate_rule(rule: Mapping[str, Any], signals: Sequence[SignalRecord]) -> E
             q = _compute_quality(clause, sig.metrics)
             label = f"{sig.provider_id} {sig.signal_type}"
             detail = f"{label} matched ({', '.join(pred_details)})" if pred_details else f"{label} matched"
-            sort_key = (q, primary_score, sig.observed_at.timestamp())
+            prov_rank = prec_for_type.rank_of(sig.provider_id) if prec_for_type is not None else 0
+            sort_key = (-prov_rank, q, primary_score, sig.observed_at.timestamp())
             if best_for_clause is None or sort_key > (
                 best_for_clause[0],
                 best_for_clause[1],
-                best_for_clause[2].observed_at.timestamp(),
+                best_for_clause[2],
+                best_for_clause[3].observed_at.timestamp(),
             ):
-                best_for_clause = (q, primary_score, sig, detail)
+                best_for_clause = (-prov_rank, q, primary_score, sig, detail)
 
         if best_for_clause is not None:
-            clause_hits.append((idx, best_for_clause[0], best_for_clause[2], best_for_clause[3]))
+            clause_hits.append((idx, best_for_clause[1], best_for_clause[3], best_for_clause[4]))
         else:
             prov_label = clause.get("provider") or "*"
             misses.append(f"no qualifying {prov_label}/{sig_type} signal")

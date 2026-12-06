@@ -1501,7 +1501,10 @@ def _cmd_dokim_providers(args: argparse.Namespace) -> int:
     for p in rows:
         sigs = ",".join(p.get("signal_types") or []) or "-"
         subs = ",".join(p.get("suggested_subtrees") or []) or "-"
-        print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}")
+        prec = p.get("precedence") or {}
+        rank = prec.get("best_rank")
+        rank_str = f"  rank:{rank}" if rank is not None else ""
+        print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}{rank_str}")
     return 0
 
 
@@ -1598,9 +1601,15 @@ def _cmd_dokim_checks(args: argparse.Namespace) -> int:
     for c in rows:
         prov = c.get("provider_id") or "*"
         title = c.get("task_title") or f"task #{c['task_id']}"
+        prec = c.get("precedence") or {}
+        prec_str = ""
+        if prec:
+            first = next(iter(prec.values()), None)
+            if isinstance(first, dict) and first.get("providers"):
+                prec_str = f"  prec:{'>'.join(first['providers'])}"
         print(
             f"#{c['id']:<4} [{c['status']:<8}] comp:{str(c.get('completion_id') or '-'):<5} "
-            f"prov:{prov:<12} attempts:{c['attempts']}/{c['max_attempts']}  {title}"
+            f"prov:{prov:<12} attempts:{c['attempts']}/{c['max_attempts']}{prec_str}  {title}"
         )
     return 0
 
