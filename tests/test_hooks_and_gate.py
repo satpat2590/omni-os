@@ -838,10 +838,12 @@ def test_review_gate_git_integration_soul_tree_drift_tiers(tmp_path: Path):
 def _install_mock_atma(repo: Path, log_file: Path, *, fail_cmd: str = "") -> Path:
     atma_bin = repo / "atma" / "bin" / "atma"
     atma_bin.parent.mkdir(parents=True, exist_ok=True)
+    # The mock is committed and scanned by hygiene; keep host paths out of its source.
+    log_path = os.path.relpath(log_file, atma_bin.parent)
     atma_bin.write_text(
         f"""#!/usr/bin/env bash
 set -euo pipefail
-echo "$*" >> "{log_file}"
+echo "$*" >> "$(dirname "$0")/{log_path}"
 if [ -n "{fail_cmd}" ] && [[ "$*" == *"{fail_cmd}"* ]]; then
   echo "mock atma failure: $*" >&2
   exit 1
@@ -908,6 +910,10 @@ def test_pre_push_runs_soul_tree_expand_check_and_supports_opt_out(tmp_path: Pat
     _git(repo, "add", "atma")
     _git(repo, "commit", "-q", "-m", "seed soul tree and benchmark" + VALID_TRAILERS, env={"OMNI_ALLOW_DIRECT_COMMIT": "1"})
     _git(repo, "push", "-q", "origin", "main")
+    # Seeding must still exercise the real pre-commit validation and strict audit.
+    assert log_file.read_text(encoding="utf-8").splitlines() == [
+        "soul-tree validate", "soul-tree audit --strict",
+    ]
 
     # 1. Branch touching unrelated file does NOT run expand-check.
     log_file.write_text("", encoding="utf-8")
