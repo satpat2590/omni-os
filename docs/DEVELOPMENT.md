@@ -111,7 +111,9 @@ OMNI_AGENT=human core/bin/omni-board grant board_<account>    # add an account; 
 Every event records the agent's declared `OMNI_AGENT` and the database role that wrote it. The
 server sets the role, so two agents sharing one account are told apart by `OMNI_AGENT`, and two
 accounts by their roles.
-CI is `.github/workflows/ci.yml`: tests, hygiene, traceability, review-tier.
+CI is `.github/workflows/ci.yml` (tests, web, hygiene, traceability, review-tier) and
+`.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). Both run
+on every pull request and every push to `main`.
 
 A headless Pi or OpenCode job on an instance is a registry entry with a spend cap:
 

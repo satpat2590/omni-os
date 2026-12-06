@@ -969,8 +969,11 @@ def test_soul_tree_ci_workflow_and_repos_example(tmp_path: Path):
     triggers = wf.get("on") or wf.get(True)
     assert "pull_request" in triggers
     assert "push" in triggers
-    assert "atma/soul_tree/**" in triggers["pull_request"]["paths"]
-    assert "atma/api/utils/classifiers/benchmark*.json" in triggers["pull_request"]["paths"]
+    # Every pull request and every push to main, not only Soul Tree paths.
+    pull_request = triggers["pull_request"]
+    assert pull_request in (None, {}) or "paths" not in pull_request
+    assert triggers["push"]["branches"] == ["main"]
+    assert "paths" not in triggers["push"]
 
     job = wf["jobs"]["soul-tree-gate"]
     assert "services" not in job  # Postgres-free fast CI

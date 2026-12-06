@@ -49,7 +49,20 @@ Run with a clean environment so nothing from the shell leaks in, for example
 ## What CI runs
 
 `.github/workflows/ci.yml` runs every suite above on Ubuntu with Postgres 16, on every pull request
-and every push to `main`. The macOS installer and the SwiftUI apps aren't covered by CI: changes to
+and every push to `main`. Third-party actions are pinned to commit SHAs. `uv` caches wheels from
+the requirements and lockfiles; npm caches `web/package-lock.json`. `scripts/check_test_layout.py`
+fails the hygiene job when a new test file is not in one of those suites.
+
+`.github/workflows/soul-tree-ci.yml` runs on the same events. It does not need Postgres:
+`atma soul-tree validate`, `audit --strict`, `drift --against latest`, `expand-check --against latest`,
+and a pytest slice of the Soul Tree CLI tests. That slice also runs inside the Atma API suite.
+
+Tests that need the local NLP encoder still skip unless `ATMA_TEST_NLP_DIR` points at the
+checksummed model files. That is a model download, not a service container. The classify test that
+calls a hosted model skips unless `TYPESAFE_API_KEY` is set. `atma/mcp/test_mcp_client.py` is a
+manual smoke script and is exempt from the layout check.
+
+The macOS installer and the SwiftUI apps aren't covered by CI: changes to
 `install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual
 check in a throwaway install on the forgery (never the production checkout or the owner's
 personal test instance), recorded on the card.

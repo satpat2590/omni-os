@@ -1,33 +1,12 @@
-# Fast, Postgres-free domain CI gate for Atma Soul Tree changes.
-# Complements (never replaces) the full repo-wide .github/workflows/ci.yml gate.
+# Postgres-free Soul Tree gate. Runs on every pull request and every push to main,
+# beside (never instead of) .github/workflows/ci.yml. The pytest slice below also
+# runs inside the Atma API suite; validate, audit, drift, and expand-check do not.
 name: soul-tree-ci
 
 on:
   pull_request:
-    paths:
-      - "atma/soul_tree/**"
-      - "atma/api/utils/classifiers/benchmark*.json"
-      - "atma/api/utils/taxonomy.py"
-      - "atma/api/tests/test_soul_tree_*.py"
-      - ".agents/skills/atma-soul-tree/**"
-      - ".agents/skills/soul-tree-*/**"
-      - ".agents/agents/soul-tree/**"
-      - ".agents/plugins/omni-soul-tree/**"
-      - ".github/workflows/soul-tree-ci.yml"
-      - "scripts/domain_ops.py"
   push:
     branches: [main]
-    paths:
-      - "atma/soul_tree/**"
-      - "atma/api/utils/classifiers/benchmark*.json"
-      - "atma/api/utils/taxonomy.py"
-      - "atma/api/tests/test_soul_tree_*.py"
-      - ".agents/skills/atma-soul-tree/**"
-      - ".agents/skills/soul-tree-*/**"
-      - ".agents/agents/soul-tree/**"
-      - ".agents/plugins/omni-soul-tree/**"
-      - ".github/workflows/soul-tree-ci.yml"
-      - "scripts/domain_ops.py"
 
 permissions:
   contents: read
@@ -43,11 +22,17 @@ jobs:
     env:
       PYTHON_DOTENV_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            **/requirements*.txt
+            **/pyproject.toml
+            **/uv.lock
 
       - name: Setup Soul Tree Python environment
         run: |
