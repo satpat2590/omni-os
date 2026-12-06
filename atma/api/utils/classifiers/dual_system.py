@@ -22,7 +22,7 @@ optional selective System-2 tie-breaking into one clean ``SoulTreeClassifier``:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
 from .backends import Choice, LevelScorer
@@ -39,7 +39,6 @@ from .calibration import default_calibration_for
 from .flat_discriminative import (
     NodeScoringResult,
     ONNXFlatMultiLabelClassifier,
-    build_node_document,
     enforce_hierarchy_coherence,
     select_multilabel_nodes,
 )

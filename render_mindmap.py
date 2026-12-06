@@ -5,13 +5,11 @@ Run after mindmap.py: python3 render_mindmap.py
 """
 
 import json
-import math
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 
 OUT_DIR = Path(__file__).parent / "static"
 GRAPH = OUT_DIR / "graph.json"

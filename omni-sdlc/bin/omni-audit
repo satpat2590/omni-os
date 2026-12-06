@@ -3,9 +3,8 @@
 
 Reads repos.yaml and checks each repo's live git state against expectations.
 Never writes, commits, pushes, or deletes anything — it only inspects. Use
---json for machine-readable output. Use --fix to actually repair (de-init stray
-.git dirs, rename master->main, add missing remotes) — that is the ONLY
-destructive path and it requires omni-sdlc/scripts/fix.sh to exist.
+--json for machine-readable output. --fix is accepted and does nothing: there
+is no repair script.
 
   omni-audit                 # human-readable report
   omni-audit --json          # machine-readable JSON
@@ -195,8 +194,7 @@ def main():
           f"({len(repos)} repos)")
 
     if want_fix:
-        print("\n--fix requested. Run omni-sdlc/fix.sh (see README) — omni-audit "
-              "itself never modifies state.")
+        print("\n--fix does nothing. omni-audit only reports; it does not modify repos.")
 
     return 1 if warn else 0
 

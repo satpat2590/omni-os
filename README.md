@@ -69,7 +69,7 @@ scripts/atma-classify classify --title "Draft a short essay on measurement error
 
 - Atma API: `atma/api`. Soul Tree: `atma/soul_tree`. CLI: `atma/cli.py` (`atma/bin/atma`). Classifier: `atma/api/utils/classifiers`.
 - SwiftUI apps: `mac/`, through `scripts/desktop.py`. Routine Mac use needs no HTTP listener.
-- Core: script runner, run ledger, board graph (`board_graph.py`), dispatch (`dispatch.py`).
+- Core: script runner, run ledger, board graph (`core/omni_core/board_graph.py`), dispatch (`core/omni_core/dispatch.py`).
 - Hooks and review gate: `scripts/install_hooks.py`, `scripts/review_gate.py`, `omni-sdlc/`.
 - An instance owner can add registries, harnesses, and other domains. Those stay off base `main`.
 - Roles and the card loop: [`AGENTS.md`](AGENTS.md). Checkout and test sketch: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).

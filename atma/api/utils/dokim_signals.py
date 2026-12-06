@@ -14,10 +14,9 @@ WHOOP and Apple Health. When a ``daily_hr`` record lacks ``hr_delta_bpm``, this 
 """
 from __future__ import annotations
 
-from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from . import verifiers
 from .db import Database, db as default_db
