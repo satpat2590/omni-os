@@ -1391,6 +1391,26 @@ def _cmd_plugin_health(args: argparse.Namespace) -> int:
     return 0 if all(r.get("ok") for r in results.values()) else 1
 
 
+def _cmd_plugin_health_report(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import plugins
+
+    result = plugins.report_plugin_health(
+        args.provider,
+        status=args.status,
+        detail=args.detail,
+        checked_at=args.checked_at,
+        owner_id=_owner_id(),
+        managed_by=args.managed_by,
+    )
+    if args.json:
+        _emit_json(result)
+    else:
+        print(f"{result['plugin_id']}: status={result['status']}")
+    return 0
+
+
 def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     from utils import plugins
@@ -1527,7 +1547,9 @@ def _cmd_dokim_providers(args: argparse.Namespace) -> int:
         prec = p.get("precedence") or {}
         rank = prec.get("best_rank")
         rank_str = f"  rank:{rank}" if rank is not None else ""
-        print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}{rank_str}")
+        h_state = p.get("health_state") or "healthy"
+        h_str = f"  [{h_state}:{p.get('last_health_status')}]" if h_state != "healthy" else ""
+        print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}{rank_str}{h_str}")
     return 0
 
 
@@ -1630,9 +1652,12 @@ def _cmd_dokim_checks(args: argparse.Namespace) -> int:
             first = next(iter(prec.values()), None)
             if isinstance(first, dict) and first.get("providers"):
                 prec_str = f"  prec:{'>'.join(first['providers'])}"
+        h_state = c.get("health_state") or "healthy"
+        h_str = f"  [{h_state.upper()}]" if h_state != "healthy" else ""
+        fb_str = "  [fallback]" if c.get("used_fallback") else ""
         print(
             f"#{c['id']:<4} [{c['status']:<8}] comp:{str(c.get('completion_id') or '-'):<5} "
-            f"prov:{prov:<12} attempts:{c['attempts']}/{c['max_attempts']}{prec_str}  {title}"
+            f"prov:{prov:<12} attempts:{c['attempts']}/{c['max_attempts']}{prec_str}{h_str}{fb_str}  {title}"
         )
     return 0
 
@@ -2108,6 +2133,15 @@ def build_parser() -> argparse.ArgumentParser:
     pl_health.add_argument("--all", dest="all_plugins", action="store_true", help="Check all registered plugins.")
     pl_health.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_health.set_defaults(func=_cmd_plugin_health)
+
+    pl_hrep = plug_sub.add_parser("health-report", help="Persist a propagated plugin health status (used by Omni Core).")
+    pl_hrep.add_argument("--provider", required=True, help="Provider plugin ID.")
+    pl_hrep.add_argument("--status", required=True, help="Health status (ok, auth_expired, unreachable, ...).")
+    pl_hrep.add_argument("--detail", default=None, help="Human-readable health detail.")
+    pl_hrep.add_argument("--checked-at", default=None, help="ISO-8601 UTC check timestamp.")
+    pl_hrep.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="Polling owner (default: omni).")
+    pl_hrep.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_hrep.set_defaults(func=_cmd_plugin_health_report)
 
     pl_sync = plug_sub.add_parser("sync", help="Sync one plugin or all enabled standalone plugins.")
     pl_sync.add_argument("plugin_id", nargs="?", default=None, help="Plugin ID.")
