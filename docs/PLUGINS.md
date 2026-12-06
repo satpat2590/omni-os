@@ -15,7 +15,7 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
     ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery)
     ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
     ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
-    └── spotify.py                  Spotify Web API v1 (recently_played -> listening_event, saved_episodes -> podcast_episode)
+    └── spotify.py                  Spotify Web API v1 (v2.0.0: 10 streams, OAuth PKCE, per-stream clocks & retention)
 
 core/                               Omni OS full-suite plugin runtime
 ├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
@@ -162,22 +162,38 @@ loaded by `omni-svc`.
   `signal_types=["document_activity"]`,
   `suggested_subtrees=["mental/reading-and-research", "mental/writing-and-communication"]`
 
-### Spotify (`spotify`)
-- **Auth**: `oauth2` (`OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN`, optional
+### Spotify (`spotify`, v2.0.0)
+- **Auth**: `oauth2` with OAuth PKCE (`OMNI_PLUGIN_SPOTIFY_ACCESS_TOKEN`, optional
   `OMNI_PLUGIN_SPOTIFY_REFRESH_TOKEN`, `OMNI_PLUGIN_SPOTIFY_CLIENT_ID`,
-  `OMNI_PLUGIN_SPOTIFY_CLIENT_SECRET`, `OMNI_PLUGIN_SPOTIFY_API_BASE`)
+  `OMNI_PLUGIN_SPOTIFY_CLIENT_SECRET`, `OMNI_PLUGIN_SPOTIFY_API_BASE`,
+  `OMNI_PLUGIN_SPOTIFY_CREDENTIALS_FILE`, `OMNI_PLUGIN_SPOTIFY_EXPIRES_AT`,
+  `OMNI_PLUGIN_SPOTIFY_SCOPES`)
 - **Health check**: `GET {api_base}/me` (classifies `ok`, `auth_missing`, `auth_expired`,
   `rate_limited`, `unreachable`, `error`; exposes only opaque `id` / `product` in `account_hint`,
   never email or display name)
-- **Non-secret options**: `lookback_days`, `page_limit`, `market`
-- **Streams & canonical `record_type`s**:
+- **Schedule & Atma compatibility**: `default_schedule="every 1m"`; `atma_compat=False`
+  (domain-neutral ETL — `consumers` must remain empty until a future domain adapter is added)
+- **Non-secret options** (`lib/src/omnikit/plugins/providers/spotify_settings.py`):
+  `scope_preset` (`history`, `read`, `all`), `scopes`, `stream_intervals`, `store_raw`, `fields`,
+  `lookback_days`, `page_limit` / `limit`, `max_pages`, `market`, `time_range`, `api_base_url`,
+  `retention_days` (per-stream UTC pruning via `lib/src/omnikit/plugins/retention.py` on
+  `PostgresSink`, `JsonlDumpSink`, and `CompositeSink`), `credentials_file`, `snapshot_mode`
+  (`latest` | `history`), `request_timeout_s`, `max_retries`, `max_retry_after_s`
+- **Streams & canonical `record_type`s** (10 streams; default enabled: `profile`, `recently_played`):
   - `recently_played` -> `listening_event`: `track_id`, `track_name`, `artists`, `album`,
     `duration_ms`, `context_type`, `played_at` (incremental via `after` epoch ms cursor)
   - `saved_episodes` -> `podcast_episode`: `episode_id`, `name`, `show_name`, `duration_ms`,
-    `fully_played`, `resume_position_ms`, `added_at` (paginated via `next` / `offset`)
-- **Atma / Dokim compatibility**: `dokim_sources=["spotify"]`,
-  `signal_types=["listening_event", "podcast_episode"]`,
-  `suggested_subtrees=["mental/reading-and-research", "mental/mindfulness-and-focus"]`
+    `fully_played`, `resume_position_ms`, `added_at`
+  - `profile` -> `spotify_profile`: `id`, `display_name`, `uri`, `external_urls`, `country`,
+    `product`, `email` (omitted unless explicitly requested in `fields`)
+  - `saved_tracks` -> `spotify_saved_track`, `saved_albums` -> `spotify_saved_album`
+  - `playlists` -> `spotify_playlist`, `followed_artists` -> `spotify_followed_artist`
+  - `top_tracks` -> `spotify_top_track`, `top_artists` -> `spotify_top_artist`
+  - `playback` -> `spotify_playback`
+- **CLI** (`core/omni_core/plugins.py`):
+  - `omni plugin connect spotify [--client-id ...] [--scope-preset history|read|all] [--enable]`
+  - `omni plugin connection spotify` / `omni plugin disconnect spotify`
+  - `omni plugin watch spotify [--cycles N]` (foreground polling loop)
 
 ---
 
