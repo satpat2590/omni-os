@@ -1,8 +1,9 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from datetime import datetime
 from uuid import UUID
 import zoneinfo
+from . import dokim_rules
 from .routines import Routine
 
 
@@ -22,6 +23,7 @@ class TaskCreate(BaseModel):
     recurrence_pattern: Optional[str] = None
     assigned_to: Optional[str] = None    # user name
     created_by: Optional[str] = None     # user name of creator
+    verification: Optional[Dict[str, Any]] = None
 
     @field_validator('due_date')
     @classmethod
@@ -30,6 +32,11 @@ class TaskCreate(BaseModel):
             eastern = zoneinfo.ZoneInfo("America/New_York")
             return v.replace(tzinfo=eastern)
         return v
+
+    @field_validator('verification')
+    @classmethod
+    def validate_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)
 
 class TagMove(BaseModel):
     parent_tag_id: Optional[int]
@@ -56,6 +63,7 @@ class TaskResponse(BaseModel):
     assigned_to_name: Optional[str] = None
     created_by: Optional[int] = None
     created_by_name: Optional[str] = None
+    verification: Optional[Dict[str, Any]] = None
 
 class TaskRemainderResponse(TaskResponse):
     time_remaining: Optional[int] = None
@@ -73,6 +81,7 @@ class TaskUpdate(BaseModel):
     recurrence_pattern: Optional[str] = None
     is_active: Optional[bool] = None
     assigned_to: Optional[str] = None    # user name to reassign to
+    verification: Optional[Dict[str, Any]] = None
 
     @field_validator('due_date')
     @classmethod
@@ -81,6 +90,11 @@ class TaskUpdate(BaseModel):
             eastern = zoneinfo.ZoneInfo("America/New_York")
             return v.replace(tzinfo=eastern)
         return v
+
+    @field_validator('verification')
+    @classmethod
+    def validate_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)
     
 
 ######## Data definition for the /completed tasks endpoints retrieving all finished tasks
@@ -185,3 +199,38 @@ class MaintenanceSnapshotResponse(BaseModel):
     untagged_active_tasks: List[TaskRemainderResponse]
     stale_active_tasks: List[TaskRemainderResponse]
     recent_completions: List[CompletionResponse]
+
+
+class SubtreeRuleCreate(BaseModel):
+    subtree_slug: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=120)
+    rule: Dict[str, Any]
+    enabled: bool = True
+    priority: int = 100
+
+    @field_validator("subtree_slug")
+    @classmethod
+    def normalize_slug(cls, v):
+        return dokim_rules.normalize_subtree_slug(v)
+
+    @field_validator("rule")
+    @classmethod
+    def validate_rule(cls, v):
+        return dokim_rules.validate_verification_rule(v)
+
+
+class DokimRunRequest(BaseModel):
+    provider_id: Optional[str] = None
+    task_id: Optional[int] = None
+    proactive: bool = True
+    dry_run: bool = False
+    force_due: bool = False
+
+
+class TaskVerificationUpdate(BaseModel):
+    verification: Optional[Dict[str, Any]] = None
+
+    @field_validator("verification")
+    @classmethod
+    def validate_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)

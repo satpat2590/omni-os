@@ -1,0 +1,236 @@
+# Dokim Architecture: Automated Zero-Agentic Verification
+
+**Dokim** is Atma's verification and credit-governance pillar. It determines how far a recorded
+task or routine completion can be trusted—and upgrades unverified or self-reported check-ins to
+`verified` when deterministic device or service telemetry corroborates them—without spending LLM
+tokens or double-awarding Soul Tree points.
+
+## End-to-End Architecture
+
+```text
+External Provider (WHOOP, Apple Health, Google Drive, Spotify, ...)
+        │
+        ▼
+Shared Plugin SDK (lib/src/omnikit/plugins/)
+  • PluginManifest (AuthSpec env var names only, streams, AtmaCompatSpec)
+  • Canonical UTC PluginRecord (normalized + raw + sha256 content_hash)
+        │
+        ├── Standalone Atma (`atma plugin sync`)
+        │     └─► writes public.plugin_records -> calls dokim_runner.run_dokim_checks()
+        │
+        └── Omni OS Full Suite (`omni plugin sync`)
+              └─► writes plugins.records (omni DB)
+              └─► pipes JSONL -> `atma plugin ingest --provider <id> --managed-by omni`
+              └─► invokes     -> `atma dokim run --provider <id>`
+                                        │
+                                        ▼
+                       ┌────────────────────────────────────┐
+                       │  Dokim Verification Engine (Atma)  │
+                       │  • Provider discovery:             │
+                       │    public.plugin_configs           │
+                       │    (enabled AND dokim_registered)  │
+                       │    + built-in verifiers            │
+                       │  • Signal adapter:                 │
+                       │    dokim_signals.py                │
+                       │    (plugin_records + evidence +    │
+                       │     recovery -> daily_hr join)     │
+                       │  • Declarative rule engine:        │
+                       │    dokim_rules.py                  │
+                       │    (task.verification > subtree    │
+                       │     ancestry in dokim_subtree_rules)│
+                       │  • Check queue & runner:           │
+                       │    public.dokim_checks +           │
+                       │    dokim_runner.py                 │
+                       └────────────────┬───────────────────┘
+                                        │
+               ┌────────────────────────┴────────────────────────┐
+               ▼                                                 ▼
+  Corroborate existing check-in                     Proactive auto-complete
+  (unverified / self_verified -> verified)          (when no check-in exists yet)
+    • Lock completion row FOR UPDATE                  • Single writer:
+    • Dedupe proof in public.evidence                   complete_task_record(..., source="verifier")
+    • Guard single-claim per (evidence, task)         • Link completion_evidence
+    • Link completion_evidence                        • Append dynamic dokim_assessments
+    • Append dynamic dokim_assessments                • Never duplicates existing window
+    • UPDATE credit_state='verified'
+      (points unchanged; fires invalidate_atma)
+```
+
+## Core Components
+
+### 1. Single Canonical Provider Registry (Zero Duplication)
+
+Dokim does **not** maintain a duplicate provider table. Available providers are discovered directly
+from:
+
+- **`public.plugin_configs`** (`WHERE owner_id = %s AND enabled = TRUE AND dokim_registered = TRUE`),
+  populated automatically when a compatible plugin is enabled (`atma plugin enable`) or ingested
+  from Omni Core (`atma plugin ingest`).
+- **Built-in non-plugin verifiers** registered in `atma/api/utils/verifiers.py` (`whoop_workout`,
+  `whoop_deficit`, `vault_poem`, `vault_roamings`, `daily_note_reading`, `git_ship`), merged in
+  code by `utils/dokim_signals.py:list_dokim_providers`.
+
+### 2. Unified Signal Adapter (`atma/api/utils/dokim_signals.py`)
+
+`fetch_signals(owner_id, window_start, window_end, ...)` normalizes observations from:
+
+1. `public.plugin_records` for enabled, `dokim_registered` plugins.
+2. Already-pushed `public.evidence` rows (`kind = 'telemetry'`), deduplicated against
+   `plugin_records` by `(provider_id, external_id)`.
+3. Legacy `utils/verifiers.py` fallback shim for tasks using `{"verifier": "<name>"}`.
+
+For wearable providers (`whoop`, `apple_health`), canonical signals are `workout`, `daily_hr`, and
+`recovery`. When a `daily_hr` record does not already carry `hr_delta_bpm`, the signal adapter joins
+the same-cycle or same-day `recovery` record from the same provider and derives:
+
+```text
+hr_delta_bpm = max_hr_bpm - resting_hr_bpm
+```
+
+### 3. Declarative Zero-Agentic Rule Engine (`atma/api/utils/dokim_rules.py`)
+
+Rules are pure, deterministic JSON specifications evaluated with zero LLM calls.
+
+#### Task-Level (`tasks.verification`)
+
+`tasks.verification` supports three compatible sections that can be combined on a single task:
+
+```json
+{
+  "accept": ["owner", "verifier", "agent"],
+  "agent": {"sources": ["whoop", "apple_health"], "min_duration": 20},
+  "confirm_above_quality": 4,
+  "automated": {
+    "match": "any",
+    "window_hours": 24,
+    "grace_hours": 12,
+    "auto_complete": true,
+    "clauses": [
+      {
+        "label": "logged workout",
+        "provider": "whoop",
+        "signal": "workout",
+        "predicates": [{"field": "duration_min", "op": ">=", "value": 20}],
+        "quality_from": {"field": "strain", "bands": [[10, 5], [6, 4]], "default": 3}
+      },
+      {
+        "label": "daily heart-rate elevation",
+        "provider": "whoop",
+        "signal": "daily_hr",
+        "predicates": [
+          {"field": "hr_delta_bpm", "op": ">=", "value": 35},
+          {"field": "strain", "op": ">=", "value": 8}
+        ],
+        "quality_from": {"field": "strain", "bands": [[12, 5], [10, 4]], "default": 3}
+      }
+    ]
+  }
+}
+```
+
+- Supported predicate operators: `>=`, `<=`, `>`, `<`, `==`, `!=`, `in`, `exists`.
+- Dotted field paths (e.g., `zone_duration_ms.zone_three_milli`) are supported.
+- Legacy `{"verifier": "whoop_workout"}` specs remain fully supported.
+
+#### Subtree-Level (`public.dokim_subtree_rules`, Migration `016`)
+
+Rules can be attached once to any Soul Tree subtree slug (e.g., `physical/movement`, `physical`)
+so every task in that branch inherits automated verification automatically.
+
+**Resolution Precedence:**
+1. Task-level `tasks.verification` (declarative rule or legacy verifier).
+2. Most-specific enabled `public.dokim_subtree_rules` along the task's Soul Tree tag ancestry
+   (e.g., `physical/movement/strength` -> `physical/movement` -> `physical`), breaking ties by
+   lowest `priority`, then lowest `id`.
+
+### 4. Corroboration, Check Queue & Invariants
+
+When `main.complete_task_record()` records an `unverified` or `self_verified` completion for a task
+that resolves to an automated Dokim rule, it atomically enqueues a `pending` row in
+`public.dokim_checks` (deduplicated per `(owner_id, completion_id)` via a partial unique index).
+
+When `dokim_runner.run_dokim_checks()` executes (triggered after plugin sync, by `atma dokim run`,
+by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
+
+1. **Pending Check Pass:** Evaluates due `pending` checks in `[window_start, window_end]`.
+   - **Match:** Calls `dokim.corroborate()`:
+     - Locks the `task_completions` row `FOR UPDATE`.
+     - Records immutable proof in `public.evidence` (deduplicated by `(owner_id, source, external_id)`).
+     - **Double-claim guard:** Refuses to reuse an `evidence_id` that already backs a different
+       completion of the same `task_id`.
+     - Links `public.completion_evidence`.
+     - Appends an idempotent `dynamic` row to `public.dokim_assessments`.
+     - Updates `task_completions.credit_state = 'verified'` **without modifying or double-awarding
+       `task_completions.points`** ("book credit once"). The existing `invalidate_atma` trigger
+       automatically advances `atma_change_clock` for live clients.
+     - Marks `dokim_checks.status = 'verified'`.
+   - **Miss:** Increments `attempts` and reschedules `next_run_at` with bounded exponential backoff
+     (5m -> 10m -> 20m -> 40m -> 60m). Once past `window_end + grace_hours` or
+     `attempts >= max_attempts`, marks the check `expired`.
+2. **Proactive Pass (`proactive=True`):** For active recurring tasks and routines whose resolved
+   rule sets `auto_complete=True` (or uses a legacy `verifier`) and that have **no** completion in
+   the current window, creates a verified completion through `complete_task_record(..., source="verifier")`
+   plus a `dynamic` assessment. Existing completions are never duplicated.
+
+### 5. Verification Ledger & Soul Tree Model
+
+- **`public.evidence` (Migrations `010`, `012`)**: Immutable proof rows, deduplicated by
+  `(owner_id, source, external_id)`.
+- **`public.dokim_assessments` (Migration `011`)**: Strictly append-only verdict ledger across
+  three tiers (`static`, `dynamic`, `agentic`). The latest row by `(created_at DESC, id DESC)`
+  supersedes earlier verdicts—allowing a later dynamic corroboration to upgrade an earlier
+  `needs_owner` or `self_verified` decision, or a future revocation to supersede a bad verdict
+  without mutating historical rows.
+- **`task_completions.credit_state` (Migration `009`)**: Tracks `unverified`, `self_verified`, and
+  `verified` independently of `task_completions.points`, enabling downstream Soul Tree rollups to
+  segment verified vs. unverified credit cleanly without altering historical point awards.
+
+## Interfaces
+
+### CLI (`atma dokim ...`)
+
+```bash
+# Discover registered plugin providers and built-in verifiers
+atma dokim providers [--json]
+
+# Configure a subtree rule (custom JSON or built-in gym preset)
+atma dokim rules set physical/movement gym-whoop --preset gym
+atma dokim rules list [--subtree physical/movement] [--json]
+atma dokim rules delete <id>
+
+# Inspect the check queue and overall status
+atma dokim checks [--status pending] [--task-id <id>] [--json]
+atma dokim status [--json]
+
+# Run corroboration + proactive sweep (also invoked by Omni Core post-ingest)
+atma dokim run [--provider whoop] [--task-id <id>] [--no-proactive] [--dry-run] [--json]
+
+# Attach verification rules directly on a task
+atma dharma add "Go to the gym" --schedule "3x a week" --verification '{"verifier":"whoop_workout"}'
+atma dharma edit <id> --verification '{"automated": ...}'
+
+# Standalone plugin sync triggers Dokim automatically unless --no-dokim is passed
+atma plugin sync whoop
+atma plugin sync whoop --no-dokim
+```
+
+### REST API & MCP Bridge
+
+| MCP Tool | REST Twin | Permission | Description |
+|---|---|---|---|
+| `atma_list_dokim_providers` | `GET /api/dokim/providers` | `read` | Enabled & registered plugins + built-in verifiers |
+| `atma_list_assessments` | `GET /api/completions/{id}/assessments` | `read` | Append-only assessments for a completion |
+| `atma_set_task_verification` | `PUT /api/tasks/{id}/verification` | `manage` | Set or clear validated `tasks.verification` (idempotent) |
+| `atma_run_dokim_check` | `POST /api/dokim/run` | `manage` | Run check queue corroboration + proactive sweep (idempotent) |
+
+The FastAPI backend (`atma/api/main.py`) additionally exposes `/api/dokim/rules` (`GET`, `POST`,
+`DELETE /{id}`) and `/api/dokim/checks` (`GET`).
+
+### Scheduling
+
+- **Standalone Atma:** `atma plugin sync <provider>` runs Dokim automatically upon successful sync,
+  and `atma dokim run` (or `atma/api/scripts/auto_verify.py`) can be scheduled periodically for
+  retried checks and proactive sweeps.
+- **Omni OS Full Suite:** `omni plugin sync` projects records via `atma plugin ingest` and invokes
+  `atma dokim run --provider <id>`. A commented `dokim-sweep` example job is provided in
+  `core/registry.example.yaml` for periodic queue sweeps in `core/registry.yaml`.

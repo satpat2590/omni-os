@@ -548,6 +548,7 @@ def sync_plugin(
     since: Optional[Any] = None,
     force: bool = False,
     dry_run: bool = False,
+    run_dokim: bool = False,
     env: Optional[Mapping[str, str]] = None,
     database: Optional[Database] = None,
 ) -> Dict[str, Any]:
@@ -676,7 +677,7 @@ def sync_plugin(
         "WHERE owner_id = %s AND plugin_id = %s",
         (json.dumps(next_cursor, sort_keys=True), int(owner_id), manifest.id),
     )
-    return {
+    out = {
         "ok": True,
         "plugin_id": manifest.id,
         "sync_run_id": sync_run_id,
@@ -688,6 +689,16 @@ def sync_plugin(
         "counts": dict(pull_res.counts),
         "next_cursor": next_cursor,
     }
+    if run_dokim and manifest.atma_compat.compatible:
+        from utils import dokim_runner
+
+        out["dokim"] = dokim_runner.run_dokim_checks(
+            conn,
+            owner_id=owner_id,
+            provider_id=manifest.id,
+            force_due=True,
+        )
+    return out
 
 
 def sync_all_plugins(
@@ -696,6 +707,7 @@ def sync_all_plugins(
     since: Optional[Any] = None,
     force: bool = False,
     dry_run: bool = False,
+    run_dokim: bool = False,
     env: Optional[Mapping[str, str]] = None,
     database: Optional[Database] = None,
 ) -> List[Dict[str, Any]]:
@@ -713,6 +725,7 @@ def sync_all_plugins(
             since=since,
             force=force,
             dry_run=dry_run,
+            run_dokim=run_dokim,
             env=env,
             database=conn,
         )
@@ -726,6 +739,7 @@ def ingest_plugin_records(
     owner_id: int = 1,
     *,
     managed_by: str = "omni",
+    run_dokim: bool = False,
     database: Optional[Database] = None,
 ) -> Dict[str, Any]:
     """Ingest canonical JSONL ``PluginRecord`` lines (e.g. piped from ``omni plugin sync``).
@@ -790,7 +804,7 @@ def ingest_plugin_records(
         "WHERE owner_id = %s AND plugin_id = %s",
         (int(owner_id), manifest.id),
     )
-    return {
+    out = {
         "ok": True,
         "plugin_id": manifest.id,
         "managed_by": eff_managed_by,
@@ -801,6 +815,16 @@ def ingest_plugin_records(
         "records_updated": updated,
         "records_skipped": skipped,
     }
+    if run_dokim and manifest.atma_compat.compatible:
+        from utils import dokim_runner
+
+        out["dokim"] = dokim_runner.run_dokim_checks(
+            conn,
+            owner_id=owner_id,
+            provider_id=manifest.id,
+            force_due=True,
+        )
+    return out
 
 
 def export_plugins_json(

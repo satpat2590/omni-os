@@ -354,6 +354,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dokim/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available Dokim verification providers (registered plugins and built-in verifiers)
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/completions/{completion_id}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Append-only Dokim verification assessments for one completion, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listAssessments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear a task's Dokim verification specification
+         * @description Needs the `manage` permission.
+         */
+        put: operations["setTaskVerification"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Dokim corroboration checks and optional proactive auto-verification sweep
+         * @description Needs the `manage` permission.
+         */
+        post: operations["runDokimCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -430,6 +514,42 @@ export interface components {
             };
         };
         /**
+         * DokimRunBody
+         * @description The optional body of ``POST /api/dokim/run``.
+         */
+        DokimRunBody: {
+            /**
+             * Provider Id
+             * @default null
+             */
+            provider_id?: string | null;
+            /**
+             * Task Id
+             * @default null
+             */
+            task_id?: number | null;
+            /**
+             * Proactive
+             * @default true
+             */
+            proactive?: boolean;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run?: boolean;
+            /**
+             * Force Due
+             * @default false
+             */
+            force_due?: boolean;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
          * ExternalActionCreate
          * @description The body of ``POST /api/external-actions``.
          */
@@ -495,6 +615,13 @@ export interface components {
              */
             tag_id?: number | null;
             /**
+             * Verification
+             * @default null
+             */
+            verification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Request Id
              * @default null
              */
@@ -528,7 +655,7 @@ export interface components {
         };
         /**
          * TaskFields
-         * @description Omit fields to keep them. Clear a routine or manual tag with explicit null.
+         * @description Omit fields to keep them. Clear a routine, manual tag, or verification rule with explicit null.
          */
         TaskFields: {
             /**
@@ -553,6 +680,31 @@ export interface components {
              * @default null
              */
             kind?: ("task" | "routine" | "errand") | null;
+            /**
+             * Verification
+             * @default null
+             */
+            verification?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * TaskVerificationBody
+         * @description The body of ``PUT /api/tasks/{task_id}/verification``. Pass null to clear.
+         */
+        TaskVerificationBody: {
+            /**
+             * Verification
+             * @default null
+             */
+            verification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
         Error: {
             /** @description What went wrong, for a person to read. */
@@ -583,6 +735,9 @@ export interface components {
             created_at?: string;
             assigned_to?: number | null;
             assigned_to_name?: string | null;
+            verification?: {
+                [key: string]: unknown;
+            } | null;
         } & {
             [key: string]: unknown;
         };
@@ -756,6 +911,69 @@ export interface components {
             content_hash: string;
             /** Format: date-time */
             ingested_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimProvider: {
+            provider_id: string;
+            /** @enum {string} */
+            kind: "plugin" | "builtin_verifier";
+            display_name: string;
+            enabled: boolean;
+            dokim_registered: boolean;
+            managed_by: string;
+            streams: string[];
+            signal_types: string[];
+            dokim_sources: string[];
+            suggested_subtrees: string[];
+            last_health_status?: string | null;
+            last_sync_status?: string | null;
+            last_sync_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimAssessment: {
+            id: number;
+            task_id: number | null;
+            completion_id: number | null;
+            /** @enum {string} */
+            tier: "static" | "dynamic" | "agentic";
+            policy: {
+                [key: string]: unknown;
+            };
+            actor: string;
+            skill?: string | null;
+            skill_version?: string | null;
+            inputs?: {
+                [key: string]: unknown;
+            } | null;
+            verdict: string;
+            confidence?: number | null;
+            rationale?: string | null;
+            transcript?: Record<string, never>[] | null;
+            idempotency_key: string;
+            /** Format: date-time */
+            created_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimRunResult: {
+            ok: boolean;
+            owner_id: number;
+            provider_id?: string | null;
+            task_id?: number | null;
+            proactive: boolean;
+            dry_run: boolean;
+            checked: number;
+            verified: number;
+            pending: number;
+            expired: number;
+            skipped: number;
+            failed: number;
+            proactive_completed: number;
+            results: {
+                [key: string]: unknown;
+            }[];
         } & {
             [key: string]: unknown;
         };
@@ -1363,6 +1581,116 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listDokimProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimProvider"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listAssessments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimAssessment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setTaskVerification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskVerificationBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    runDokimCheck: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DokimRunBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
         };
     };

@@ -16,6 +16,7 @@
 | `013_connection_invites.sql` | Adds `atma_connection_invites`: one-time pairing codes (stored as digests) that a client redeems for its own connection. |
 | `014_external_actions.sql` | Adds `atma_external_actions`: audit log of off-Atma actions taken by external agents so the owner can review capability gaps. |
 | `015_plugins.sql` | Adds `plugin_configs`, `plugin_records`, and `plugin_sync_runs` for standalone Atma plugins and Omni OS CLI-projected telemetry. |
+| `016_dokim_rules_and_checks.sql` | Adds `dokim_subtree_rules` (declarative verification rules attached to Soul Tree subtrees) and `dokim_checks` (corroboration queue with retry/expiry and deduplicated pending checks). |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

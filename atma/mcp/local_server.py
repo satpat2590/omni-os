@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic.json_schema import models_json_schema
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -38,7 +38,7 @@ from starlette.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
 from main import complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, dokim, external_actions, governance, plugins
+from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -65,13 +65,19 @@ API_VERSION = "1.0.0"
 
 
 class TaskFields(BaseModel):
-    """Omit fields to keep them. Clear a routine or manual tag with explicit null."""
+    """Omit fields to keep them. Clear a routine, manual tag, or verification rule with explicit null."""
     model_config = ConfigDict(extra="forbid")
     title: Title | None = None
     description: str | None = None
     routine: Routine | None = None
     tag_id: int | None = None
     kind: Literal["task", "routine", "errand"] | None = None
+    verification: dict[str, Any] | None = None
+
+    @field_validator("verification")
+    @classmethod
+    def check_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)
 
 
 class NewTask(BaseModel):
@@ -82,7 +88,13 @@ class NewTask(BaseModel):
     kind: Kind | None = None
     routine: Routine | None = None
     tag_id: int | None = None
+    verification: dict[str, Any] | None = None
     request_id: RequestId | None = None
+
+    @field_validator("verification")
+    @classmethod
+    def check_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)
 
 
 class CheckIn(BaseModel):
@@ -138,6 +150,29 @@ class PluginRecordsQuery(BaseModel):
     record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     since: str | None = None
     limit: Limit = 50
+
+
+class TaskVerificationBody(BaseModel):
+    """The body of ``PUT /api/tasks/{task_id}/verification``. Pass null to clear."""
+    model_config = ConfigDict(extra="forbid")
+    verification: dict[str, Any] | None = None
+    request_id: RequestId | None = None
+
+    @field_validator("verification")
+    @classmethod
+    def check_verification(cls, v):
+        return dokim_rules.validate_task_verification(v)
+
+
+class DokimRunBody(BaseModel):
+    """The optional body of ``POST /api/dokim/run``."""
+    model_config = ConfigDict(extra="forbid")
+    provider_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    task_id: Annotated[int, Field(ge=1)] | None = None
+    proactive: bool = True
+    dry_run: bool = False
+    force_due: bool = False
+    request_id: RequestId | None = None
 
 
 class NotFound(LookupError):
@@ -299,6 +334,56 @@ def list_plugin_records_api(credential, plugin_id, record_type=None, since=None,
         since=since,
         limit=limit,
     )
+
+
+def list_dokim_providers_api(credential):
+    connections.read_identity(credential)
+    return dokim.list_providers(owner_id=connections.owner_id())
+
+
+def list_assessments_api(credential, completion_id):
+    connections.read_identity(credential)
+    try:
+        return dokim.list_assessments(completion_id, owner_id=connections.owner_id())
+    except LookupError as exc:
+        raise NotFound(str(exc))
+
+
+def set_task_verification_api(credential, request_id, task_id, verification):
+    validated = dokim_rules.validate_task_verification(verification)
+    return edit_task(credential, request_id, task_id, {"verification": validated}, "set_verification")
+
+
+def run_dokim_check_api(
+    credential,
+    request_id,
+    *,
+    provider_id=None,
+    task_id=None,
+    proactive=True,
+    dry_run=False,
+    force_due=False,
+):
+    args = {
+        "provider_id": provider_id,
+        "task_id": task_id,
+        "proactive": bool(proactive),
+        "dry_run": bool(dry_run),
+        "force_due": bool(force_due),
+    }
+
+    def apply(_cur, _identity):
+        return dokim_runner.run_dokim_checks(
+            None,
+            owner_id=connections.owner_id(),
+            provider_id=provider_id,
+            task_id=task_id,
+            proactive=bool(proactive),
+            dry_run=bool(dry_run),
+            force_due=bool(force_due) or bool(provider_id),
+        )
+
+    return connections.command(credential, "manage", request_id, "run_dokim_check", args, apply)
 
 
 async def wait_for_progress(credential, after=None, seconds=20):
@@ -499,6 +584,49 @@ def build_server(public_url=None):
             record_type=record_type,
             since=since,
             limit=limit,
+        )
+
+    @server.tool()
+    def atma_list_dokim_providers() -> list[dict[str, Any]]:
+        """List available Dokim verification providers (enabled & registered plugins plus built-in verifiers).
+        Requires the read permission."""
+        return list_dokim_providers_api(token())
+
+    @server.tool()
+    def atma_list_assessments(completion_id: Annotated[int, Field(ge=1)]) -> list[dict[str, Any]]:
+        """List append-only Dokim verification assessments for a completion, newest first.
+        Requires the read permission."""
+        return list_assessments_api(token(), completion_id)
+
+    @server.tool()
+    def atma_set_task_verification(
+        request_id: RequestId,
+        task_id: Annotated[int, Field(ge=1)],
+        verification: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Set or clear a task's Dokim verification policy/rules (pass null to clear).
+        Requires the manage permission and a stable request_id for idempotent retries."""
+        return set_task_verification_api(token(), request_id, task_id, verification)
+
+    @server.tool()
+    def atma_run_dokim_check(
+        request_id: RequestId,
+        provider_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+        task_id: Annotated[int, Field(ge=1)] | None = None,
+        proactive: bool = True,
+        dry_run: bool = False,
+        force_due: bool = False,
+    ) -> dict[str, Any]:
+        """Run Dokim corroboration checks and optional proactive auto-verification sweep.
+        Requires the manage permission and a stable request_id for idempotent retries."""
+        return run_dokim_check_api(
+            token(),
+            request_id,
+            provider_id=provider_id,
+            task_id=task_id,
+            proactive=proactive,
+            dry_run=dry_run,
+            force_due=force_due,
         )
 
     return server
@@ -713,6 +841,52 @@ async def rest_list_plugin_records(request: Request):
     )
 
 
+async def rest_list_dokim_providers(request: Request):
+    return await _respond(list_dokim_providers_api, _credential(request))
+
+
+async def rest_list_assessments(request: Request):
+    return await _respond(list_assessments_api, _credential(request), request.path_params["completion_id"])
+
+
+async def rest_set_task_verification(request: Request):
+    credential = _credential(request)
+    try:
+        body = TaskVerificationBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid verification rule", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(
+        set_task_verification_api,
+        credential,
+        _request_id(request, body.request_id),
+        request.path_params["task_id"],
+        body.verification,
+    )
+
+
+async def rest_run_dokim_check(request: Request):
+    credential = _credential(request)
+    try:
+        body = DokimRunBody.model_validate(await _body(request, optional=True))
+    except ValidationError as exc:
+        return _invalid("Invalid Dokim run request", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(
+        lambda: run_dokim_check_api(
+            credential,
+            _request_id(request, body.request_id),
+            provider_id=body.provider_id,
+            task_id=body.task_id,
+            proactive=body.proactive,
+            dry_run=body.dry_run,
+            force_due=body.force_due,
+        )
+    )
+
+
 # Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
 
 def ca_file(env=None):
@@ -850,7 +1024,8 @@ RESPONSE_SCHEMAS = {
         "due_date": _nullable({"type": "string", "format": "date-time"}), "priority": _nullable({"type": "integer"}),
         "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
-        "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"})},
+        "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"}),
+        "verification": _nullable({"type": "object", "additionalProperties": True})},
         "additionalProperties": True},
     "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
                         "required": ["start", "end", "target", "done", "can_check_in"], "properties": {
@@ -960,6 +1135,60 @@ RESPONSE_SCHEMAS = {
         "content_hash": {"type": "string"},
         "ingested_at": {"type": "string", "format": "date-time"}},
         "additionalProperties": True},
+    "DokimProvider": {"type": "object", "required": [
+        "provider_id", "kind", "display_name", "enabled", "dokim_registered", "managed_by",
+        "streams", "signal_types", "dokim_sources", "suggested_subtrees"], "properties": {
+        "provider_id": {"type": "string"},
+        "kind": {"type": "string", "enum": ["plugin", "builtin_verifier"]},
+        "display_name": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "dokim_registered": {"type": "boolean"},
+        "managed_by": {"type": "string"},
+        "streams": {"type": "array", "items": {"type": "string"}},
+        "signal_types": {"type": "array", "items": {"type": "string"}},
+        "dokim_sources": {"type": "array", "items": {"type": "string"}},
+        "suggested_subtrees": {"type": "array", "items": {"type": "string"}},
+        "last_health_status": _nullable({"type": "string"}),
+        "last_sync_status": _nullable({"type": "string"}),
+        "last_sync_at": _nullable({"type": "string", "format": "date-time"})},
+        "additionalProperties": True},
+    "DokimAssessment": {"type": "object", "required": [
+        "id", "task_id", "completion_id", "tier", "policy", "actor", "verdict", "idempotency_key",
+        "created_at"], "properties": {
+        "id": {"type": "integer"},
+        "task_id": _nullable({"type": "integer"}),
+        "completion_id": _nullable({"type": "integer"}),
+        "tier": {"type": "string", "enum": ["static", "dynamic", "agentic"]},
+        "policy": {"type": "object", "additionalProperties": True},
+        "actor": {"type": "string"},
+        "skill": _nullable({"type": "string"}),
+        "skill_version": _nullable({"type": "string"}),
+        "inputs": _nullable({"type": "object", "additionalProperties": True}),
+        "verdict": {"type": "string"},
+        "confidence": _nullable({"type": "number"}),
+        "rationale": _nullable({"type": "string"}),
+        "transcript": _nullable({"type": "array", "items": {"type": "object"}}),
+        "idempotency_key": {"type": "string"},
+        "created_at": {"type": "string", "format": "date-time"}},
+        "additionalProperties": True},
+    "DokimRunResult": {"type": "object", "required": [
+        "ok", "owner_id", "proactive", "dry_run", "checked", "verified", "pending",
+        "expired", "skipped", "failed", "proactive_completed", "results"], "properties": {
+        "ok": {"type": "boolean"},
+        "owner_id": {"type": "integer"},
+        "provider_id": _nullable({"type": "string"}),
+        "task_id": _nullable({"type": "integer"}),
+        "proactive": {"type": "boolean"},
+        "dry_run": {"type": "boolean"},
+        "checked": {"type": "integer"},
+        "verified": {"type": "integer"},
+        "pending": {"type": "integer"},
+        "expired": {"type": "integer"},
+        "skipped": {"type": "integer"},
+        "failed": {"type": "integer"},
+        "proactive_completed": {"type": "integer"},
+        "results": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
+        "additionalProperties": True},
 }
 
 
@@ -1005,7 +1234,7 @@ def _query(model):
 
 
 def openapi_document(base_url=""):
-    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate]
+    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -1089,6 +1318,25 @@ def openapi_document(base_url=""):
                 "listPluginRecords", "Normalized telemetry records for one plugin, newest first", "read",
                 _json({"type": "array", "items": _ref("PluginRecord")}),
                 params=_query(PluginRecordsQuery), errors=("400", "422"))},
+        "/api/dokim/providers": {
+            "get": _operation(
+                "listDokimProviders", "Available Dokim verification providers (registered plugins and built-in verifiers)",
+                "read", _json({"type": "array", "items": _ref("DokimProvider")}), errors=())},
+        "/api/completions/{completion_id}/assessments": {
+            "parameters": [{"name": "completion_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
+            "get": _operation(
+                "listAssessments", "Append-only Dokim verification assessments for one completion, newest first", "read",
+                _json({"type": "array", "items": _ref("DokimAssessment")}), errors=("404",))},
+        "/api/tasks/{task_id}/verification": {
+            "parameters": [task_id],
+            "put": _operation(
+                "setTaskVerification", "Set or clear a task's Dokim verification specification", "manage", task,
+                body=body("TaskVerificationBody"), retry=True, errors=("400", "404", "422"))},
+        "/api/dokim/run": {
+            "post": _operation(
+                "runDokimCheck", "Run Dokim corroboration checks and optional proactive auto-verification sweep",
+                "manage", _json(_ref("DokimRunResult")), body=body("DokimRunBody", False), retry=True,
+                errors=("400", "422"))},
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -1149,7 +1397,7 @@ def cors_origins(raw):
 def add_cors(app, env=None):
     env = os.environ if env is None else env
     app.add_middleware(CORSMiddleware, allow_origins=cors_origins(env.get("ATMA_CORS_ORIGINS")),
-                       allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH"],
+                       allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH", "PUT"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
                        expose_headers=["Retry-After"], max_age=600)
 
@@ -1176,6 +1424,10 @@ def rest_routes():
         Route("/api/external-actions", rest_log_external_action, methods=["POST"]),
         Route("/api/plugins", rest_list_plugins, methods=["GET"]),
         Route("/api/plugins/{plugin_id}/records", rest_list_plugin_records, methods=["GET"]),
+        Route("/api/dokim/providers", rest_list_dokim_providers, methods=["GET"]),
+        Route("/api/completions/{completion_id:int}/assessments", rest_list_assessments, methods=["GET"]),
+        Route("/api/tasks/{task_id:int}/verification", rest_set_task_verification, methods=["PUT"]),
+        Route("/api/dokim/run", rest_run_dokim_check, methods=["POST"]),
     ]
 
 

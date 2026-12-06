@@ -878,6 +878,173 @@
         "description": "Needs the `read` permission.",
         "x-atma-permission": "read"
       }
+    },
+    "/api/dokim/providers": {
+      "get": {
+        "operationId": "listDokimProviders",
+        "summary": "Available Dokim verification providers (registered plugins and built-in verifiers)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimProvider"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/completions/{completion_id}/assessments": {
+      "parameters": [
+        {
+          "name": "completion_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listAssessments",
+        "summary": "Append-only Dokim verification assessments for one completion, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimAssessment"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/tasks/{task_id}/verification": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TaskId"
+        }
+      ],
+      "put": {
+        "operationId": "setTaskVerification",
+        "summary": "Set or clear a task's Dokim verification specification",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskVerificationBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dokim/run": {
+      "post": {
+        "operationId": "runDokimCheck",
+        "summary": "Run Dokim corroboration checks and optional proactive auto-verification sweep",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DokimRunResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DokimRunBody"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1040,6 +1207,70 @@
           "source"
         ],
         "title": "CompletionEvidence",
+        "type": "object"
+      },
+      "DokimRunBody": {
+        "additionalProperties": false,
+        "description": "The optional body of ``POST /api/dokim/run``.",
+        "properties": {
+          "provider_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          },
+          "proactive": {
+            "default": true,
+            "title": "Proactive",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "force_due": {
+            "default": false,
+            "title": "Force Due",
+            "type": "boolean"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "title": "DokimRunBody",
         "type": "object"
       },
       "ExternalActionCreate": {
@@ -1206,6 +1437,19 @@
             "default": null,
             "title": "Tag Id"
           },
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification"
+          },
           "request_id": {
             "anyOf": [
               {
@@ -1280,7 +1524,7 @@
       },
       "TaskFields": {
         "additionalProperties": false,
-        "description": "Omit fields to keep them. Clear a routine or manual tag with explicit null.",
+        "description": "Omit fields to keep them. Clear a routine, manual tag, or verification rule with explicit null.",
         "properties": {
           "title": {
             "anyOf": [
@@ -1347,9 +1591,57 @@
             ],
             "default": null,
             "title": "Kind"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification"
           }
         },
         "title": "TaskFields",
+        "type": "object"
+      },
+      "TaskVerificationBody": {
+        "additionalProperties": false,
+        "description": "The body of ``PUT /api/tasks/{task_id}/verification``. Pass null to clear.",
+        "properties": {
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "title": "TaskVerificationBody",
         "type": "object"
       },
       "Error": {
@@ -1501,6 +1793,17 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
               },
               {
                 "type": "null"
@@ -2233,6 +2536,310 @@
           "ingested_at": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimProvider": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "kind",
+          "display_name",
+          "enabled",
+          "dokim_registered",
+          "managed_by",
+          "streams",
+          "signal_types",
+          "dokim_sources",
+          "suggested_subtrees"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plugin",
+              "builtin_verifier"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "dokim_registered": {
+            "type": "boolean"
+          },
+          "managed_by": {
+            "type": "string"
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signal_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dokim_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggested_subtrees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "last_health_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_sync_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimAssessment": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "completion_id",
+          "tier",
+          "policy",
+          "actor",
+          "verdict",
+          "idempotency_key",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "static",
+              "dynamic",
+              "agentic"
+            ]
+          },
+          "policy": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "actor": {
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skill_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimRunResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "owner_id",
+          "proactive",
+          "dry_run",
+          "checked",
+          "verified",
+          "pending",
+          "expired",
+          "skipped",
+          "failed",
+          "proactive_completed",
+          "results"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "owner_id": {
+            "type": "integer"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proactive": {
+            "type": "boolean"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "expired": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "proactive_completed": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           }
         },
         "additionalProperties": true

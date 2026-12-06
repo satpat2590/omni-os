@@ -7,7 +7,7 @@ from psycopg2 import sql
 from psycopg2.extras import Json
 from .db import db
 
-from . import cadence, router, taxonomy
+from . import cadence, dokim_rules, router, taxonomy
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
 ERRAND = "errand"  # the category an errand is stored under (see migration 008)
@@ -241,16 +241,19 @@ def create(task, assigned, creator, *, cursor=None):
         rule = inferred.routine if inferred else None
     if kind == "routine" and not (rule or task.is_recurring):
         raise ValueError("A routine needs a schedule: say how often (\"3x a week\", \"every day\") or pass one")
+    verification = dokim_rules.validate_task_verification(getattr(task, "verification", None))
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
         category, decision = selection(cur, task.title, task.description, task.category, task.tag_id, kind)
         if inferred:
             decision["schedule_inferred"] = dict(inferred.routine.model_dump(), phrase=inferred.phrase)
         cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,routine,
-                       recurrence_pattern,assigned_to,created_by,classification) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                       recurrence_pattern,assigned_to,created_by,classification,verification)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                        RETURNING *""", (task.title,task.description,category,task.priority,task.due_date,
                        bool(rule) or task.is_recurring, Json(rule.model_dump()) if rule else None,
-                       rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision)))
+                       rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision),
+                       Json(verification) if verification is not None else None))
         row = dict(cur.fetchone())
         for tag in decision_tags(decision):
             cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
@@ -338,6 +341,9 @@ def edit(task_id, changes, owner=None, *, cursor=None):
                                        corrected_category=values["category"])
             cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
+        if "verification" in values:
+            validated_ver = dokim_rules.validate_task_verification(values["verification"])
+            values["verification"] = Json(validated_ver) if validated_ver is not None else None
         if not values:
             return task
         assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(key)) for key in values)

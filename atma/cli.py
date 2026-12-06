@@ -762,6 +762,10 @@ def _cmd_task_add(args: argparse.Namespace) -> int:
             kind = "routine"
 
     owner = _owner_id()
+    verification = None
+    raw_ver = getattr(args, "verification", None)
+    if raw_ver is not None:
+        verification = _parse_verification_json(raw_ver, allow_null=False)
     task_in = TaskCreate(
         title=title,
         description=description,
@@ -769,6 +773,7 @@ def _cmd_task_add(args: argparse.Namespace) -> int:
         priority=priority,
         kind=kind,
         routine=routine,
+        verification=verification,
     )
     row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner))
     if args.json:
@@ -897,6 +902,8 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
             print(f"  Description: {task['description']}")
         if task["tags"]:
             print(f"  Tags:        {', '.join(t['name'] for t in task['tags'])}")
+        if task.get("verification"):
+            print(f"  Verification:{json.dumps(task['verification'], sort_keys=True)}")
         print(f"  Completions: {len(completions)}")
     return 0
 
@@ -907,7 +914,11 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
     from utils.db import db
 
     task_id = args.id
-    if task_id is not None and (getattr(args, "kind", None) or getattr(args, "schedule", None)):
+    if task_id is not None and (
+        getattr(args, "kind", None)
+        or getattr(args, "schedule", None)
+        or getattr(args, "verification", None) is not None
+    ):
         return _edit_task_kind(args)
     interactive = bool(getattr(args, "interactive", False)) or task_id is None
     if interactive:
@@ -1006,6 +1017,8 @@ def _edit_task_kind(args: argparse.Namespace) -> int:
         changes["kind"] = args.kind
     if args.kind == "task" and not args.schedule:
         changes["routine"] = None  # a one-off: drop any schedule
+    if getattr(args, "verification", None) is not None:
+        changes["verification"] = _parse_verification_json(args.verification, allow_null=True)
     task = governance.edit(args.id, changes)
     if not task:
         raise LookupError(f"Task #{args.id} not found.")
@@ -1117,6 +1130,7 @@ def _add_task_add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schedule", default=None,
                    help='How often, for a routine: "3x a week", "every day", "every other day", "on mondays and thursdays".')
     p.add_argument("--priority", type=int, default=None, help="Task priority from 1 to 5 (default: 3).")
+    p.add_argument("--verification", default=None, help="Optional Dokim verification JSON policy/rule.")
     p.add_argument("-i", "--interactive", action="store_true", help="Launch interactive task menu.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_add)
@@ -1336,12 +1350,14 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     from utils import plugins
 
     owner = _owner_id()
+    run_dokim = not bool(getattr(args, "no_dokim", False))
     if args.all_plugins or not args.plugin_id:
         results = plugins.sync_all_plugins(
             owner_id=owner,
             since=args.since,
             force=bool(args.force),
             dry_run=bool(args.dry_run),
+            run_dokim=run_dokim,
         )
     else:
         results = [
@@ -1351,6 +1367,7 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
                 since=args.since,
                 force=bool(args.force),
                 dry_run=bool(args.dry_run),
+                run_dokim=run_dokim,
             )
         ]
     if args.json:
@@ -1361,9 +1378,13 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
                 print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
             else:
                 status = "ok" if r.get("ok") else "failed"
+                dokim_note = ""
+                if isinstance(r.get("dokim"), dict):
+                    dk = r["dokim"]
+                    dokim_note = f" dokim(verified={dk.get('verified', 0)}, proactive={dk.get('proactive_completed', 0)})"
                 print(
                     f"{r['plugin_id']:<16} {status:<8} pulled={r.get('records_pulled', 0)} "
-                    f"upserted={r.get('records_upserted', 0)}"
+                    f"upserted={r.get('records_upserted', 0)}{dokim_note}"
                 )
     return 0 if all(r.get("ok") for r in results) else 1
 
@@ -1378,6 +1399,7 @@ def _cmd_plugin_ingest(args: argparse.Namespace) -> int:
         jsonl_text,
         owner_id=_owner_id(),
         managed_by=args.managed_by,
+        run_dokim=bool(getattr(args, "run_dokim", False)),
     )
     if args.json:
         _emit_json(result)
@@ -1420,6 +1442,191 @@ def _cmd_plugin_handoff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_verification_json(raw: str, *, allow_null: bool = True) -> Optional[dict[str, Any]]:
+    text = (raw or "").strip()
+    if allow_null and text.lower() in ("null", "none", ""):
+        return None
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"--verification must be valid JSON ({exc}).") from exc
+    if parsed is None:
+        if allow_null:
+            return None
+        raise ValueError("--verification must be a JSON object.")
+    if not isinstance(parsed, dict):
+        raise ValueError("--verification must be a JSON object.")
+    return parsed
+
+
+# ---------------------------------------------------------------------------
+# Dokim subcommands (`atma dokim ...`)
+# ---------------------------------------------------------------------------
+
+def _cmd_dokim_providers(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim
+
+    rows = dokim.list_providers(owner_id=_owner_id(), include_builtins=not bool(args.no_builtins))
+    if args.json:
+        _emit_json(rows)
+        return 0
+    if not rows:
+        print("No Dokim providers registered.")
+        return 0
+    for p in rows:
+        sigs = ",".join(p.get("signal_types") or []) or "-"
+        subs = ",".join(p.get("suggested_subtrees") or []) or "-"
+        print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}")
+    return 0
+
+
+def _cmd_dokim_rules_list(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim
+
+    rows = dokim.list_subtree_rules(
+        owner_id=_owner_id(),
+        subtree_slug=args.subtree,
+        enabled_only=bool(args.enabled_only),
+    )
+    if args.json:
+        _emit_json(rows)
+        return 0
+    if not rows:
+        print("No Dokim subtree rules configured.")
+        return 0
+    for r in rows:
+        state = "enabled" if r["enabled"] else "disabled"
+        clauses = len((r.get("rule") or {}).get("clauses") or [])
+        print(f"#{r['id']:<4} {r['subtree_slug']:<26} {r['name']:<20} {state:<9} prio:{r['priority']:<4} clauses:{clauses}")
+    return 0
+
+
+def _cmd_dokim_rules_set(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim, dokim_rules
+
+    if args.preset:
+        if args.preset == "gym":
+            rule_obj = dokim_rules.gym_verification_rule()
+        else:
+            raise ValueError(f"Unknown preset {args.preset!r}")
+    elif args.rule:
+        try:
+            rule_obj = json.loads(args.rule)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"--rule must be valid JSON ({exc}).") from exc
+    else:
+        raise ValueError("Provide --rule '<json>' or --preset gym.")
+
+    row = dokim.upsert_subtree_rule(
+        owner_id=_owner_id(),
+        subtree_slug=args.subtree_slug,
+        name=args.name,
+        rule=rule_obj,
+        enabled=not bool(args.disabled),
+        priority=args.priority,
+    )
+    if args.json:
+        _emit_json(row)
+    else:
+        print(f"Saved Dokim rule #{row['id']} [{row['subtree_slug']}] {row['name']} (priority={row['priority']})")
+    return 0
+
+
+def _cmd_dokim_rules_delete(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim
+
+    deleted = dokim.delete_subtree_rule(owner_id=_owner_id(), rule_id=args.id)
+    if not deleted:
+        raise LookupError(f"Dokim subtree rule #{args.id} not found.")
+    payload = {"deleted": True, "id": args.id}
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(f"Deleted Dokim subtree rule #{args.id}")
+    return 0
+
+
+def _cmd_dokim_checks(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim
+
+    rows = dokim.list_checks(
+        owner_id=_owner_id(),
+        status=args.status,
+        task_id=args.task_id,
+        provider_id=args.provider,
+        limit=args.limit,
+    )
+    if args.json:
+        _emit_json(rows)
+        return 0
+    if not rows:
+        print("No Dokim checks found.")
+        return 0
+    for c in rows:
+        prov = c.get("provider_id") or "*"
+        title = c.get("task_title") or f"task #{c['task_id']}"
+        print(
+            f"#{c['id']:<4} [{c['status']:<8}] comp:{str(c.get('completion_id') or '-'):<5} "
+            f"prov:{prov:<12} attempts:{c['attempts']}/{c['max_attempts']}  {title}"
+        )
+    return 0
+
+
+def _cmd_dokim_run(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim_runner
+
+    summary = dokim_runner.run_dokim_checks(
+        None,
+        owner_id=_owner_id(),
+        provider_id=args.provider,
+        task_id=args.task_id,
+        proactive=not bool(args.no_proactive),
+        dry_run=bool(args.dry_run),
+        force_due=bool(args.force_due) or bool(args.provider),
+    )
+    if args.json:
+        _emit_json(summary)
+        return 0
+    mode = "[dry-run] " if args.dry_run else ""
+    print(
+        f"{mode}dokim run: checked={summary['checked']} verified={summary['verified']} "
+        f"pending={summary['pending']} expired={summary['expired']} "
+        f"proactive_completed={summary['proactive_completed']}"
+    )
+    return 0
+
+
+def _cmd_dokim_status(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import dokim
+
+    summary = dokim.status_summary(owner_id=_owner_id())
+    if args.json:
+        _emit_json(summary)
+        return 0
+    print(
+        f"Dokim status (owner #{summary['owner_id']}): "
+        f"providers={summary['providers_count']} "
+        f"(plugins: {', '.join(summary['plugin_providers']) or 'none'}), "
+        f"rules={summary['enabled_subtree_rules']}/{summary['subtree_rules_count']}, "
+        f"pending_checks={summary['pending_checks']}"
+    )
+    return 0
+
+
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
@@ -1443,6 +1650,7 @@ def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--kind", choices=("task", "routine", "errand"), default=None,
                    help="Re-file as growth (task/routine) or as an errand. Odin learns from errand corrections.")
     p.add_argument("--schedule", default=None, help='New routine schedule, e.g. "3x a week" (makes it a routine).')
+    p.add_argument("--verification", default=None, help='Dokim verification JSON policy/rule (or "null" to clear).')
     p.add_argument("-i", "--interactive", action="store_true", help="Edit interactively.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_edit)
@@ -1833,12 +2041,14 @@ def build_parser() -> argparse.ArgumentParser:
     pl_sync.add_argument("--since", default=None, help="ISO-8601 UTC start timestamp.")
     pl_sync.add_argument("--force", action="store_true", help="Sync even if managed_by='omni'.")
     pl_sync.add_argument("--dry-run", action="store_true", help="Pull records without writing to Postgres.")
+    pl_sync.add_argument("--no-dokim", action="store_true", help="Skip running Dokim verification checks after sync.")
     pl_sync.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_sync.set_defaults(func=_cmd_plugin_sync)
 
     pl_ingest = plug_sub.add_parser("ingest", help="Ingest canonical PluginRecord JSONL from stdin (used by Omni Core).")
     pl_ingest.add_argument("--provider", required=True, help="Provider plugin ID.")
     pl_ingest.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="Polling owner (default: omni).")
+    pl_ingest.add_argument("--run-dokim", action="store_true", help="Run Dokim verification checks immediately after ingest.")
     pl_ingest.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_ingest.set_defaults(func=_cmd_plugin_ingest)
 
@@ -1852,6 +2062,63 @@ def build_parser() -> argparse.ArgumentParser:
     pl_handoff.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="New polling owner (default: omni).")
     pl_handoff.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_handoff.set_defaults(func=_cmd_plugin_handoff)
+
+    # --- dokim ---
+    dok_p = sub.add_parser(
+        "dokim",
+        help="Inspect Dokim verification providers, subtree rules, corroboration checks, and run verification sweeps.",
+    )
+    dok_sub = dok_p.add_subparsers(dest="dokim_cmd", required=True)
+
+    dk_prov = dok_sub.add_parser("providers", help="List available Dokim verification providers.")
+    dk_prov.add_argument("--no-builtins", action="store_true", help="Exclude built-in non-plugin verifiers.")
+    dk_prov.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_prov.set_defaults(func=_cmd_dokim_providers)
+
+    dk_rules = dok_sub.add_parser("rules", help="Manage declarative Dokim subtree verification rules.")
+    dk_rules_sub = dk_rules.add_subparsers(dest="dokim_rules_cmd", required=True)
+
+    dk_rl = dk_rules_sub.add_parser("list", help="List Dokim subtree verification rules.")
+    dk_rl.add_argument("--subtree", default=None, help="Filter by Soul Tree subtree slug (e.g. physical/movement).")
+    dk_rl.add_argument("--enabled-only", action="store_true", help="Only show enabled rules.")
+    dk_rl.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_rl.set_defaults(func=_cmd_dokim_rules_list)
+
+    dk_rs = dk_rules_sub.add_parser("set", help="Create or update a Dokim subtree verification rule.")
+    dk_rs.add_argument("subtree_slug", help="Soul Tree subtree slug (e.g. physical/movement).")
+    dk_rs.add_argument("name", help="Rule name unique within the subtree.")
+    dk_rs.add_argument("--rule", default=None, help="Declarative rule JSON.")
+    dk_rs.add_argument("--preset", choices=["gym"], default=None, help="Use a built-in rule preset (e.g. gym).")
+    dk_rs.add_argument("--priority", type=int, default=100, help="Tie-break priority (lower runs first, default: 100).")
+    dk_rs.add_argument("--disabled", action="store_true", help="Create/update the rule as disabled.")
+    dk_rs.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_rs.set_defaults(func=_cmd_dokim_rules_set)
+
+    dk_rd = dk_rules_sub.add_parser("delete", help="Delete a Dokim subtree verification rule by ID.")
+    dk_rd.add_argument("id", type=int, help="Subtree rule ID.")
+    dk_rd.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_rd.set_defaults(func=_cmd_dokim_rules_delete)
+
+    dk_chk = dok_sub.add_parser("checks", help="List Dokim corroboration checks.")
+    dk_chk.add_argument("--status", choices=["pending", "verified", "failed", "expired", "skipped"], default=None)
+    dk_chk.add_argument("--task-id", type=int, default=None, help="Filter by task ID.")
+    dk_chk.add_argument("--provider", default=None, help="Filter by provider ID.")
+    dk_chk.add_argument("--limit", type=int, default=50, help="Maximum rows (1-500, default: 50).")
+    dk_chk.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_chk.set_defaults(func=_cmd_dokim_checks)
+
+    dk_run = dok_sub.add_parser("run", help="Run Dokim corroboration checks and optional proactive sweep.")
+    dk_run.add_argument("--provider", default=None, help="Restrict sweep to checks/rules matching this provider ID.")
+    dk_run.add_argument("--task-id", type=int, default=None, help="Restrict sweep to one task ID.")
+    dk_run.add_argument("--no-proactive", action="store_true", help="Skip proactive auto-complete sweep.")
+    dk_run.add_argument("--dry-run", action="store_true", help="Evaluate without writing assessments or completions.")
+    dk_run.add_argument("--force-due", action="store_true", help="Evaluate pending checks even before next_run_at backoff.")
+    dk_run.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_run.set_defaults(func=_cmd_dokim_run)
+
+    dk_st = dok_sub.add_parser("status", help="Show Dokim providers, rules, and check queue status.")
+    dk_st.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_st.set_defaults(func=_cmd_dokim_status)
 
     return parser
 
