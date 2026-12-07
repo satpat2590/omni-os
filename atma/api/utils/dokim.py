@@ -122,7 +122,9 @@ def admit(policy: Optional[Dict], source: str) -> None:
 
 
 def _duration(evidence: Optional[Dict]) -> Optional[float]:
-    meta = (evidence or {}).get("meta") or {}
+    meta = (evidence or {}).get("meta")
+    if not isinstance(meta, Mapping):
+        return None
     for key in ("duration_min", "duration_minutes"):
         if isinstance(meta.get(key), (int, float)):
             return float(meta[key])

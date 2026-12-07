@@ -146,6 +146,25 @@ def test_static_verdict_uses_the_linked_evidence_on_conflicting_reports(clean_db
     assert row["check_in"]["evidence"]["summary"] == linked["meta"]["summary"]
 
 
+@pytest.mark.parametrize("metadata", ["legacy", {"summary": 5}])
+def test_static_verdict_handles_legacy_evidence_metadata(clean_db, monkeypatch, metadata):
+    complete_task = _bridge(monkeypatch)
+    _, token = connections.issue("check-in relay", ["check_in"])
+    task_id = _task(clean_db, verification=POLICY)
+    proof, = clean_db.query(
+        """INSERT INTO evidence (owner_id, kind, source, external_id, meta)
+           VALUES (1, 'telemetry', %s, %s, %s) RETURNING id::text AS id""",
+        (WORKOUT["source"], WORKOUT["external_id"], Json(metadata)),
+    )
+
+    result = complete_task(token, "legacy", task_id, evidence=CompletionEvidence(**WORKOUT))
+
+    assert result["evidence_id"] == proof["id"]
+    assert result["credit_state"] == "unverified"
+    row, = _rows(clean_db, task_id)
+    assert "summary" not in row["check_in"]["evidence"]
+
+
 def test_the_snapshot_keeps_the_name_a_connection_had(clean_db, monkeypatch):
     complete_task = _bridge(monkeypatch)
     ident, secret = connections.issue("old name", ["check_in"])

@@ -446,7 +446,10 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         proof = evidence_store.record(cur, holder, task_id, offered) if offered else None
         if proof:
             evidence_summary = {key: proof[key] for key in ("kind", "source", "external_id")}
-            evidence_summary["summary"] = proof["meta"].get("summary")
+            metadata = proof["meta"]
+            summary = metadata.get("summary") if isinstance(metadata, dict) else None
+            if isinstance(summary, str):
+                evidence_summary["summary"] = summary
             snapshot["evidence"] = {key: value for key, value in evidence_summary.items() if value is not None}
         next_due = None
         if rule:
