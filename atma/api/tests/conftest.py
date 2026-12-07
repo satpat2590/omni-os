@@ -8,6 +8,10 @@ Each test that writes takes `clean_db`, which empties every table first and seed
 
 Without ATMA_TEST_SERVER_URL those tests skip. The server must be local (a socket or localhost):
 the fixture refuses anything else, so a test run can never reach a production database.
+
+The suite never uses local ONNX assets on its own. Without ATMA_CLASSIFIER_NLP_DIR, the router
+auto-discovers `.omni-local/nlp` in the checkout, so an installed checkout would test Odin while CI
+tests the offline classifier. The NLP tests opt in through ATMA_TEST_NLP_DIR instead.
 """
 import io
 import os
@@ -21,6 +25,10 @@ sys.path.insert(0, API_DIR)
 sys.path.insert(0, os.path.join(API_DIR, "scripts"))
 
 SERVER = os.environ.get("ATMA_TEST_SERVER_URL")
+
+# Same classifier everywhere: "" disables auto-discovery (utils/router.py nlp_dir), and it also
+# overrides a value exported by the shell or an installed service environment.
+os.environ["ATMA_CLASSIFIER_NLP_DIR"] = ""
 
 
 def _local_only(url: str) -> dict:
