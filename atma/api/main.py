@@ -944,26 +944,19 @@ async def disable_task(
 
 @app.delete("/api/tasks/{task_id}")
 async def hard_delete_task(task_id: int, _: AgentPrincipal = Depends(require_write_agent)):
-    """
-        Hard delete a task from the table entirely
-
-        :request: NONE
-        :response: Message verifying that task was permanently removed from table
-    """
+    """Permanently delete a task and its removable dependents in one transaction."""
     try:
-     # Check if task exists
-        existing_task = db.table('tasks').select("*").eq('id', task_id).execute()
-        if not existing_task.data:
-            raise HTTPException(status_code=404, detail="Task not found")
+        with db.cursor() as cur:
+            # An in-flight assessment may hold a completion lock and need to check its task FK.
+            cur.execute("SELECT id FROM tasks WHERE id=%s FOR NO KEY UPDATE", (task_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Task not found")
 
-     # Delete dependent records first (optional)
-        db.table('notifications').delete().eq('task_id', task_id).execute()
-        db.table('task_completions').delete().eq('task_id', task_id).execute()
-        db.table('task_tags').delete().eq('task_id', task_id).execute()
-
-     # Finally, delete the task
-        db.table('tasks').delete().eq('id', task_id).execute()
-
+            # Clean up legacy children in the same transaction as the task delete.
+            cur.execute("DELETE FROM notifications WHERE task_id=%s", (task_id,))
+            cur.execute("DELETE FROM task_completions WHERE task_id=%s", (task_id,))
+            cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
+            cur.execute("DELETE FROM tasks WHERE id=%s", (task_id,))
         return {"message": "Task and all related records permanently deleted"}
     except HTTPException:
         raise
