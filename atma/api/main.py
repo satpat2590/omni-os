@@ -443,9 +443,14 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
                         tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source=source,
                         kind=governance.task_kind(task), actor=who)
-        if offered:
-            snapshot["evidence"] = {k: offered.get(k) for k in ("kind", "source", "external_id", "summary")
-                                    if offered.get(k) is not None}
+        proof = evidence_store.record(cur, holder, task_id, offered) if offered else None
+        if proof:
+            evidence_summary = {key: proof[key] for key in ("kind", "source", "external_id")}
+            metadata = proof["meta"]
+            summary = metadata.get("summary") if isinstance(metadata, dict) else None
+            if isinstance(summary, str):
+                evidence_summary["summary"] = summary
+            snapshot["evidence"] = {key: value for key, value in evidence_summary.items() if value is not None}
         next_due = None
         if rule:
             snapshot.update(routine=rule, period_start=state["start"], period_end=state["end"],
@@ -457,13 +462,11 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id, credit_state""",
                     (task_id,now,quality,notes,late,points,Json(snapshot),source,connection_id))
         completion = cur.fetchone()
-        proof = None
-        if offered:
-            proof = evidence_store.record(cur, holder, task_id, offered)
+        if proof:
             evidence_store.link(cur, completion["id"], proof["id"])
         credit = completion["credit_state"]
         if policy is not None and source != VERIFIER:  # a verifier records its own, richer assessment
-            decision = dokim.judge(policy, source=source, quality=quality, evidence=offered)
+            decision = dokim.judge(policy, source=source, quality=quality, evidence=proof)
             dokim.assess(cur, completion_id=completion["id"], task_id=task_id, tier="static", policy=policy,
                          actor=_actor_label(who, source), inputs={"evidence": [str(proof["id"])] if proof else []},
                          **decision)
