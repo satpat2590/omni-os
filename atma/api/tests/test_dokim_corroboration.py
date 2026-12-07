@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -272,3 +273,132 @@ def test_proactive_sweep_auto_completes_once_and_never_duplicates(clean_db):
     r2 = dokim_runner.run_dokim_checks(clean_db, owner_id=1, now=day + timedelta(minutes=30), proactive=True)
     assert r2["proactive_completed"] == 0
     assert len(clean_db.query("SELECT id FROM public.task_completions WHERE task_id = %s", (task["id"],))) == 1
+
+
+def test_weekly_routine_backfills_current_period_before_task_creation(clean_db):
+    """A weekly routine credits one qualifying day in the current period, including days
+    before the task existed. A missing sibling provider does not drop the healthy one.
+
+    Mirrors the Dec 2026 gym week: target 6, America/New_York, task created Sunday afternoon,
+    weightlifting sessions Monday through Saturday, Apple Health unset.
+    """
+    et = ZoneInfo("America/New_York")
+    _enable_whoop(clean_db)
+    rule = dokim_rules.gym_verification_rule(
+        providers=("whoop", "apple_health"),
+        window_hours=24,
+        grace_hours=12,
+        auto_complete=True,
+    )
+    task = governance.create(
+        TaskCreate(
+            title="Gym workout",
+            routine=Routine(kind="weekly", count=6, timezone="America/New_York"),
+            verification={"credit_mode": "verified_only", "automated": rule},
+        ),
+        1,
+        1,
+    )
+    created = datetime(2026, 12, 6, 12, 28, tzinfo=et)
+    clean_db.query("UPDATE public.tasks SET created_at = %s WHERE id = %s", (created, task["id"]))
+
+    # Sunday of the previous week must stay outside this Monday-Sunday period.
+    _insert_whoop_workout(clean_db, "workout:prior-sunday", datetime(2026, 11, 29, 15, 0, tzinfo=et), duration_min=90)
+    durations = {
+        datetime(2026, 11, 30, 15, 0, tzinfo=et): 74,
+        datetime(2026, 12, 1, 15, 0, tzinfo=et): 80,
+        datetime(2026, 12, 2, 15, 0, tzinfo=et): 96,
+        datetime(2026, 12, 3, 15, 0, tzinfo=et): 110,
+        datetime(2026, 12, 4, 15, 0, tzinfo=et): 128,
+        datetime(2026, 12, 5, 15, 0, tzinfo=et): 142,
+    }
+    for observed, minutes in durations.items():
+        _insert_whoop_workout(
+            clean_db,
+            f"workout:{observed.date().isoformat()}",
+            observed,
+            duration_min=minutes,
+            sport="weightlifting",
+        )
+    # Sunday of this week has only a short session, which must not become a seventh credit.
+    _insert_whoop_workout(
+        clean_db, "workout:sunday-short", datetime(2026, 12, 6, 9, 0, tzinfo=et), duration_min=15, sport="walking"
+    )
+
+    now = datetime(2026, 12, 6, 18, 0, tzinfo=et)
+    dry = dokim_runner.run_dokim_checks(
+        clean_db, owner_id=1, task_id=task["id"], now=now, proactive=True, dry_run=True, force_due=True
+    )
+    assert dry["preflight"]["has_proactive_candidates"] is True
+    assert dry["checked"] == 0
+    assert dry["proactive_completed"] == 6
+    assert [row["status"] for row in dry["results"]] == ["would_complete"] * 6
+    assert clean_db.query("SELECT id FROM public.task_completions WHERE task_id = %s", (task["id"],)) == []
+
+    live = dokim_runner.run_dokim_checks(
+        clean_db, owner_id=1, task_id=task["id"], now=now, proactive=True, dry_run=False, force_due=True
+    )
+    assert live["proactive_completed"] == 6
+    rows = clean_db.query(
+        "SELECT completed_at, credit_state, source, points FROM public.task_completions WHERE task_id = %s ORDER BY completed_at",
+        (task["id"],),
+    )
+    assert len(rows) == 6
+    credited_days = [
+        datetime.fromisoformat(row["completed_at"]).astimezone(et).date().isoformat() for row in rows
+    ]
+    assert credited_days == [
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+        "2026-12-05",
+    ]
+    assert {(row["credit_state"], row["source"], row["points"]) for row in rows} == {("verified", "verifier", 10)}
+
+    again = dokim_runner.run_dokim_checks(
+        clean_db, owner_id=1, task_id=task["id"], now=now, proactive=True, force_due=True
+    )
+    assert again["proactive_completed"] == 0
+    assert len(clean_db.query("SELECT id FROM public.task_completions WHERE task_id = %s", (task["id"],))) == 6
+
+
+def test_weekly_routine_backfill_stops_at_period_quota(clean_db):
+    et = ZoneInfo("America/New_York")
+    _enable_whoop(clean_db)
+    task = governance.create(
+        TaskCreate(
+            title="Gym workout",
+            routine=Routine(kind="weekly", count=2, timezone="America/New_York"),
+            verification={"automated": dokim_rules.gym_verification_rule(providers=("whoop",), auto_complete=True)},
+        ),
+        1,
+        1,
+    )
+    created = datetime(2026, 12, 6, 12, 28, tzinfo=et)
+    clean_db.query("UPDATE public.tasks SET created_at = %s WHERE id = %s", (created, task["id"]))
+    for observed in (
+        datetime(2026, 11, 30, 15, 0, tzinfo=et),
+        datetime(2026, 12, 1, 15, 0, tzinfo=et),
+        datetime(2026, 12, 2, 15, 0, tzinfo=et),
+    ):
+        _insert_whoop_workout(
+            clean_db,
+            f"workout:quota-{observed.date().isoformat()}",
+            observed,
+            duration_min=40,
+        )
+    now = datetime(2026, 12, 6, 18, 0, tzinfo=et)
+    summary = dokim_runner.run_dokim_checks(
+        clean_db, owner_id=1, task_id=task["id"], now=now, proactive=True, force_due=True
+    )
+    assert summary["proactive_completed"] == 2
+    days = [
+        datetime.fromisoformat(row["completed_at"]).astimezone(et).date().isoformat()
+        for row in clean_db.query(
+            "SELECT completed_at FROM public.task_completions WHERE task_id = %s ORDER BY completed_at",
+            (task["id"],),
+        )
+    ]
+    assert days == ["2026-11-30", "2026-12-01"]

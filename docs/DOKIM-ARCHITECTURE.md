@@ -182,9 +182,16 @@ by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
      (5m -> 10m -> 20m -> 40m -> 60m). Once past `window_end + grace_hours` or
      `attempts >= max_attempts`, marks the check `expired`.
 2. **Proactive Pass (`proactive=True`):** For active recurring tasks and routines whose resolved
-   rule sets `auto_complete=True` (or uses a legacy `verifier`) and that have **no** completion in
-   the current window, creates a verified completion through `complete_task_record(..., source="verifier")`
-   plus a `dynamic` assessment. Existing completions are never duplicated.
+   rule sets `auto_complete=True` (or uses a legacy `verifier`). A routine is checked one local
+   day at a time across its current period (the Monday–Sunday week, or the creation-anchored
+   interval block), from the period start through the run's `now`, including qualifying records
+   observed before the task was created. The writer applies the period quota, so a 6x/week routine
+   gets at most one completion a day and stops at six. A non-routine recurring task still uses one
+   window for the whole period. A verified completion is created through
+   `complete_task_record(..., source="verifier")` plus a `dynamic` assessment. Existing completions
+   are never duplicated. `checked` counts due `dokim_checks` rows only; preflight's
+   `has_proactive_candidates` flag is a coarser "some active task has a rule" gate and does not
+   mean a pending check was evaluated.
 
 ### 5. Verification Ledger & Soul Tree Model
 
