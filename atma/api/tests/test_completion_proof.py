@@ -114,6 +114,38 @@ def test_the_same_workout_completes_a_task_once(clean_db, monkeypatch):
     assert clean_db.query("SELECT count(*) AS n FROM completion_evidence")[0]["n"] == 2
 
 
+def test_static_verdict_uses_the_linked_evidence_on_conflicting_reports(clean_db, monkeypatch):
+    complete_task = _bridge(monkeypatch)
+    _, token = connections.issue("check-in relay", ["check_in"])
+    first_task = _task(clean_db, verification=POLICY)
+    other_task = _task(clean_db, verification=POLICY, recurring=True, pattern="daily")
+    original = CompletionEvidence(**{**WORKOUT, "summary": "15 minutes", "meta": {"duration_min": 15}})
+    corrected = CompletionEvidence(**{**WORKOUT, "summary": "25 minutes", "meta": {"duration_min": 25}})
+
+    first = complete_task(token, "first", first_task, evidence=original)
+    second = complete_task(token, "second", other_task, evidence=corrected)
+    retry = complete_task(token, "second", other_task, evidence=corrected)
+    repeated_event = complete_task(token, "third", other_task, evidence=corrected)
+
+    assert first["credit_state"] == second["credit_state"] == "unverified"
+    assert retry == second
+    assert repeated_event["completion_id"] == second["completion_id"]
+    assert repeated_event["points_earned"] == 0
+    assert first["evidence_id"] == second["evidence_id"]
+    linked, = clean_db.query(
+        """SELECT e.id::text AS id, e.meta FROM evidence e JOIN completion_evidence ce ON ce.evidence_id=e.id
+           WHERE ce.completion_id=%s""",
+        (second["completion_id"],),
+    )
+    assert linked == {"id": first["evidence_id"], "meta": {"duration_min": 15, "summary": "15 minutes"}}
+    assessment = dokim.latest_assessment(second["completion_id"])
+    assert assessment["verdict"] == "needs_owner"
+    assert assessment["inputs"]["evidence"] == [linked["id"]]
+    assert "15.0" in assessment["rationale"]
+    row, = _rows(clean_db, other_task)
+    assert row["check_in"]["evidence"]["summary"] == linked["meta"]["summary"]
+
+
 def test_the_snapshot_keeps_the_name_a_connection_had(clean_db, monkeypatch):
     complete_task = _bridge(monkeypatch)
     ident, secret = connections.issue("old name", ["check_in"])
