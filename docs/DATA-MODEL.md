@@ -106,7 +106,9 @@ Every task has a Dharma `kind`, derived by the database (migration 008) so it ca
 
 A structured routine stores its kind, count and IANA time zone. A database trigger journals schedule creation, replacement and removal. New completion snapshots capture the title, category, tag IDs and paths, the source channel, the actor (`{kind: owner}`, `{kind: connection, connection_id, name}` with the name the connection had when it acted, or `{kind: verifier, verifier}`) and a summary of any evidence offered. Routine events also store the local date, inclusive period start, exclusive period end and target. Points remain in the completion row. Older events retain their original data and may have no snapshot.
 
-Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain history; the existing explicit hard-delete API removes dependent records.
+Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain its history.
+
+The hard-delete API removes the task, notifications, tag links, completions and their proof links in one transaction. Database cascades also remove dependent assessments, Dokim checks, schedule revisions and classification feedback. Evidence and external action records are retained with their task reference cleared. A restrictive legacy dependency, such as a self-assessment, delegation, skill requirement or lesson verification, causes the entire delete to roll back.
 
 ## Completion proof (Dokim)
 
