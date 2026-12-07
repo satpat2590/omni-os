@@ -170,6 +170,70 @@ def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db):
     assert maint["counts"]["verified_completions"] == 2
 
 
+@pytest.mark.parametrize(
+    ("credit", "total", "physical_total", "physical_focus", "balance", "mental_total"),
+    [
+        ("all", 40, 20, 16, 4, 20),
+        ("trusted", 32, 12, 12, 0, 20),
+        ("verified", 12, 12, 12, 0, 0),
+    ],
+)
+def test_skill_tree_rolls_up_distinct_tags_with_the_same_path(
+    clean_db, credit, total, physical_total, physical_focus, balance, mental_total,
+):
+    leaves = {}
+    for category in ("physical", "mental"):
+        parent = clean_db.query(
+            "INSERT INTO tags (name, category) VALUES ('Practice', %s) RETURNING id", (category,)
+        )[0]["id"]
+        leaves[category] = clean_db.query(
+            "INSERT INTO tags (name, category, parent_tag_id) VALUES ('Focus', %s, %s) RETURNING id",
+            (category, parent),
+        )[0]["id"]
+    balance_id = clean_db.query(
+        "INSERT INTO tags (name, category) VALUES ('Balance', 'physical') RETURNING id"
+    )[0]["id"]
+
+    for category, points, state, tag_ids in (
+        ("physical", 12, "verified", [leaves["physical"]]),
+        ("mental", 20, "self_verified", [leaves["mental"]]),
+        ("physical", 8, "unverified", [leaves["physical"], balance_id]),
+    ):
+        task_id = clean_db.query(
+            "INSERT INTO tasks (title, category) VALUES ('Practice session', %s) RETURNING id",
+            (category,),
+        )[0]["id"]
+        for tag_id in tag_ids:
+            clean_db.query("INSERT INTO task_tags (task_id, tag_id) VALUES (%s, %s)", (task_id, tag_id))
+        clean_db.query(
+            "INSERT INTO task_completions (task_id, points, credit_state) VALUES (%s, %s, %s)",
+            (task_id, points, state),
+        )
+
+    response = TestClient(fastapi_app).get("/api/skill-tree", params={"credit": credit})
+    assert response.status_code == 200
+    root = response.json()
+    physical = _find_child(root, "Physical")
+    mental = _find_child(root, "Mental")
+    physical_parent = _find_child(physical, "Practice")
+    mental_parent = _find_child(mental, "Practice")
+    physical_leaf = _find_child(physical_parent, "Focus")
+    mental_leaf = _find_child(mental_parent, "Focus")
+    balance_node = _find_child(physical, "Balance")
+
+    assert physical_leaf["path"] == mental_leaf["path"] == "Practice/Focus"
+    assert physical_leaf["points"] == physical_parent["points"] == physical_focus
+    assert balance_node["points"] == balance
+    assert physical["points"] == physical_total == physical_parent["points"] + balance_node["points"]
+    assert mental_leaf["points"] == mental_parent["points"] == mental["points"] == mental_total
+    assert root["points"] == total == physical["points"] + mental["points"]
+    assert (physical_leaf["verified_points"], physical_leaf["unverified_points"]) == (12, 4)
+    assert (physical_leaf["completed_tasks"], physical_leaf["verified_completions"]) == (2, 1)
+    assert (mental_leaf["verified_points"], mental_leaf["self_verified_points"]) == (0, 20)
+    assert (mental_leaf["completed_tasks"], mental_leaf["verified_completions"]) == (1, 0)
+    assert root["completed_tasks"] == 3
+
+
 @pytest.mark.asyncio
 async def test_mcp_and_rest_skill_tree_parity(clean_db, bridge):
     _seed_credit_tree(clean_db)

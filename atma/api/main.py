@@ -1140,25 +1140,24 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         split_eff = eff_points / len(tag_ids)
         split_raw = raw_points / len(tag_ids)
         for tag_id in tag_ids:
-            tag_path = get_local_tag_path(tag_id)
-            task_counts[tag_path] += 1
-            tag_points[tag_path] += split_eff
+            task_counts[tag_id] += 1
+            tag_points[tag_id] += split_eff
             if state == "verified":
-                verified_task_counts[tag_path] += 1
-                tag_verified_points[tag_path] += split_raw
+                verified_task_counts[tag_id] += 1
+                tag_verified_points[tag_id] += split_raw
             elif state == "self_verified":
-                tag_self_verified_points[tag_path] += split_raw
+                tag_self_verified_points[tag_id] += split_raw
             else:
-                tag_unverified_points[tag_path] += split_raw
+                tag_unverified_points[tag_id] += split_raw
 
     def build_tag_node(tag: Dict) -> Dict:
-        tag_path = get_local_tag_path(tag["id"])
-        pts = tag_points.get(tag_path, 0.0)
-        v_pts = tag_verified_points.get(tag_path, 0.0)
-        sv_pts = tag_self_verified_points.get(tag_path, 0.0)
-        uv_pts = tag_unverified_points.get(tag_path, 0.0)
-        completed = task_counts.get(tag_path, 0)
-        v_completed = verified_task_counts.get(tag_path, 0)
+        tag_id = tag["id"]
+        pts = tag_points.get(tag_id, 0.0)
+        v_pts = tag_verified_points.get(tag_id, 0.0)
+        sv_pts = tag_self_verified_points.get(tag_id, 0.0)
+        uv_pts = tag_unverified_points.get(tag_id, 0.0)
+        completed = task_counts[tag_id]
+        v_completed = verified_task_counts[tag_id]
         children = []
 
         for child in sorted(children_by_parent.get(tag["id"], []), key=lambda item: item["name"]):
@@ -1179,7 +1178,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
             "unverified_points": _round_pts(uv_pts),
             "completed_tasks": completed,
             "verified_completions": v_completed,
-            "path": tag_path,
+            "path": get_local_tag_path(tag_id),
             "children": children,
         }
 
