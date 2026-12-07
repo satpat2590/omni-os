@@ -24,6 +24,14 @@ without capping tree size and without the multiplicative error of greedy top-1 h
      or tight top-1/top-2 margin), over <=4 candidates x <=2 concise hypotheses (<=8 pairs),
      scoring contradiction-aware evidence (``p_entail - 0.5 * p_contra``) while preserving
      neutral bi-encoder scores and enforcing C-HMCNN hierarchy coherence.
+5. **Selection — dense/sparse agreement (``classify`` only; ``score_nodes`` is unchanged):**
+   - Low-band answer: a top-1 between ``low_band_floor`` and ``primary_threshold`` is answered
+     (instead of abstaining) only when a content BM25+ hit of at least
+     ``sparse_teleport_threshold`` lies on its branch. Such answers carry the method
+     ``LOW_BAND_METHOD`` so no Platt calibration fitted on ``coarse_to_fine`` can lift them
+     over the auto-tag gate.
+   - Cross-branch tie-break: when a candidate on another branch is within ``tie_margin`` of the
+     dense top-1, the one the sparse retriever clearly backs (by ``tie_sparse_lead``) wins.
 """
 
 from __future__ import annotations
@@ -33,7 +41,7 @@ import json
 import os
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -53,18 +61,28 @@ from .flat_discriminative import (
     ONNXCrossEncoder,
     ONNXTextEncoder,
     _entailment_prob_from_logits,
+    _is_ancestor,
     _nli_probs_from_logits,
     build_concise_node_hypotheses,
     build_node_document,
     build_node_facets,
     enforce_hierarchy_coherence,
     result_from_node_scores,
+    select_multilabel_nodes,
 )
 from .hybrid_sparse import BM25SparseIndex, SparseHit, reciprocal_rank_fusion
 from .memory import HashingTextEncoder, TextEncoder, format_input_text
 from .runtime import compute_tree_hash
 
 INDEX_SCHEMA_VERSION = 2
+
+# Method of a low-band answer (below ``primary_threshold``, kept because the sparse retriever
+# agrees). Deliberately not ``coarse_to_fine:*`` so ``Calibration.applies_to`` never remaps it:
+# a Platt map fitted on the normal selection gate would lift these weak answers to auto-tag.
+LOW_BAND_METHOD = "coarse_to_fine+sparse_agree"
+# Abstention reasons that only mean "top-1 was below the selection gate" (and so may be
+# reconsidered with sparse agreement); every other abstention stands.
+_LOW_CONFIDENCE_REASONS = frozenset({"low_confidence", "ood_below_bi_floor"})
 
 
 def _l2_normalize_rows(matrix: np.ndarray) -> np.ndarray:
@@ -1105,6 +1123,9 @@ class CoarseToFineGraphClassifier:
         secondary_min_ratio: float = 0.84,
         abstain_threshold: float = 0.72,
         observer_entailment_threshold: float = 0.80,
+        low_band_floor: float | None = 0.30,
+        tie_margin: float = 0.04,
+        tie_sparse_lead: float = 0.20,
         max_tags: int = 2,
         allow_same_root_multi: bool = True,
         bi_encoder: TextEncoder | Callable[[Sequence[str]], np.ndarray] | None = None,
@@ -1141,6 +1162,9 @@ class CoarseToFineGraphClassifier:
         self.secondary_min_ratio = float(secondary_min_ratio)
         self.abstain_threshold = float(abstain_threshold)
         self.observer_entailment_threshold = float(observer_entailment_threshold)
+        self.low_band_floor = None if low_band_floor is None else float(low_band_floor)
+        self.tie_margin = max(0.0, float(tie_margin))
+        self.tie_sparse_lead = max(0.0, float(tie_sparse_lead))
         self.max_tags = max(1, int(max_tags))
         self.allow_same_root_multi = bool(allow_same_root_multi)
         self._bi_encoder = bi_encoder
@@ -1713,6 +1737,9 @@ class CoarseToFineGraphClassifier:
             "teleport_hits": teleport_hits,
             "shortlist": [item[1].id for item in shortlist],
             "sparse_hits": [h.node_id for h in sparse_hits[:5] if h.has_content_hit],
+            "sparse_content_scores": {
+                h.node_id: round(float(h.score), 4) for h in sparse_hits if h.has_content_hit
+            },
             "csls_applied": bool(self.csls_weight > 0.0 and index.num_nodes >= 12),
             "nli_triggered": nli_triggered,
             "nli_pairs_evaluated": nli_pairs_evaluated,
@@ -1734,6 +1761,156 @@ class CoarseToFineGraphClassifier:
             diagnostics=diagnostics,
         )
 
+    # --- Selection refinement: dense/sparse agreement --------------------------------------
+
+    @staticmethod
+    def _sparse_support(node_id: str, sparse_scores: Mapping[str, float], tree: SoulTreeView) -> float:
+        """Best content BM25+ score on ``node_id``'s branch (itself, an ancestor or a descendant)."""
+        node = tree.get_node(node_id)
+        if node is None:
+            return 0.0
+        best = 0.0
+        for hit_id, score in sparse_scores.items():
+            if score <= best:
+                continue
+            hit = tree.get_node(hit_id)
+            if hit is None:
+                continue
+            if hit_id == node_id or _is_ancestor(hit_id, node, tree) or _is_ancestor(node_id, hit, tree):
+                best = float(score)
+        return best
+
+    def _refine_with_sparse_agreement(
+        self,
+        result: ClassificationResult,
+        scoring: NodeScoringResult,
+        tree: SoulTreeView,
+    ) -> ClassificationResult:
+        """Use the sparse retriever as a second opinion where the dense ranking is weakest.
+
+        1. Low band: the dense top-1 fell below ``primary_threshold`` but not below
+           ``low_band_floor``. Answer it only when a content BM25+ hit of at least
+           ``sparse_teleport_threshold`` sits on its branch (two independent retrievers agree);
+           otherwise keep the abstention. Errands and vague tasks rarely have such a hit.
+        2. Near tie: a candidate on another branch scores within ``tie_margin`` of the dense
+           top-1. Prefer it only when its sparse support reaches ``sparse_teleport_threshold``
+           and beats the top-1's by more than ``tie_sparse_lead``.
+        """
+        diag = scoring.diagnostics or {}
+        sparse_scores: Mapping[str, float] = diag.get("sparse_content_scores") or {}
+        if not self.enable_sparse or not sparse_scores:
+            return result
+        trusted = self.sparse_teleport_threshold
+
+        if not result.path:
+            return self._low_band_answer(result, scoring, tree, sparse_scores, trusted)
+        return self._sparse_tiebreak(result, scoring, tree, sparse_scores, trusted)
+
+    def _low_band_answer(
+        self,
+        result: ClassificationResult,
+        scoring: NodeScoringResult,
+        tree: SoulTreeView,
+        sparse_scores: Mapping[str, float],
+        trusted: float,
+    ) -> ClassificationResult:
+        floor = self.low_band_floor
+        if (
+            floor is None
+            or floor >= self.primary_threshold
+            or scoring.abstain_score >= self.abstain_threshold
+            or result.abstain_reason not in _LOW_CONFIDENCE_REASONS
+        ):
+            return result
+        low = result_from_node_scores(
+            scoring,
+            tree,
+            primary_threshold=floor,
+            secondary_threshold=floor,
+            max_tags=1,
+            abstain_threshold=self.abstain_threshold,
+            allow_same_root_multi=self.allow_same_root_multi,
+        )
+        if not low.path or low.node_id is None:
+            return result
+        support = self._sparse_support(low.node_id, sparse_scores, tree)
+        if support < trusted:
+            return result
+        step = DrillStep(
+            level=len(low.trace),
+            scope="sparse_agreement",
+            candidates_count=len(sparse_scores),
+            chosen=low.node_id,
+            score=round(float(low.confidence), 4),
+            scores={low.node_id: round(support, 4)},
+            reason=f"low_band_answer:dense={low.confidence:.4f},sparse={support:.4f}",
+        )
+        return replace(low, method=LOW_BAND_METHOD, trace=[*low.trace, step])
+
+    def _sparse_tiebreak(
+        self,
+        result: ClassificationResult,
+        scoring: NodeScoringResult,
+        tree: SoulTreeView,
+        sparse_scores: Mapping[str, float],
+        trusted: float,
+    ) -> ClassificationResult:
+        primary = tree.get_node(result.node_id) if result.node_id else None
+        if primary is None or self.tie_margin <= 0.0:
+            return result
+        top = float(result.confidence)
+        frontier = select_multilabel_nodes(
+            scoring.coherent_scores,
+            tree,
+            primary_threshold=0.0,
+            secondary_threshold=0.0,
+            max_tags=4,
+            allow_same_root_multi=True,
+        )
+        rivals = [
+            (node, float(score))
+            for node, score in frontier
+            if node.id != primary.id
+            and not _is_ancestor(node.id, primary, tree)
+            and not _is_ancestor(primary.id, node, tree)
+            and float(score) >= self.primary_threshold
+            and top - float(score) <= self.tie_margin
+        ]
+        if not rivals:
+            return result
+        rival, rival_score = max(rivals, key=lambda item: (item[1], item[0].id))
+        rival_support = self._sparse_support(rival.id, sparse_scores, tree)
+        primary_support = self._sparse_support(primary.id, sparse_scores, tree)
+        if rival_support < trusted or rival_support <= primary_support + self.tie_sparse_lead:
+            return result
+
+        demoted = replace(result, trace=[], secondary=())
+        keep_demoted = (
+            self.max_tags > 1
+            and top >= self.secondary_threshold
+            and (self.allow_same_root_multi or primary.category != rival.category)
+        )
+        others = [s for s in result.secondary if s.node_id != rival.id]
+        secondary = tuple(([demoted] if keep_demoted else []) + others)[: max(0, self.max_tags - 1)]
+        step = DrillStep(
+            level=len(result.trace),
+            scope="sparse_agreement",
+            candidates_count=len(rivals) + 1,
+            chosen=rival.id,
+            score=round(rival_score, 4),
+            scores={primary.id: round(primary_support, 4), rival.id: round(rival_support, 4)},
+            reason=f"sparse_tiebreak:{primary.id}->{rival.id}",
+        )
+        return replace(
+            result,
+            category=rival.category,
+            path=list(rival.path),
+            node_id=rival.id,
+            confidence=round(rival_score, 4),
+            trace=[*result.trace, step],
+            secondary=secondary,
+        )
+
     def classify(
         self,
         title: str,
@@ -1753,6 +1930,7 @@ class CoarseToFineGraphClassifier:
             abstain_threshold=self.abstain_threshold,
             allow_same_root_multi=self.allow_same_root_multi,
         )
+        base_result = self._refine_with_sparse_agreement(base_result, scoring, tree)
         diag = scoring.diagnostics or {}
         kept = diag.get("coarse_pillars_kept") or []
         pillar_scores = diag.get("coarse_pillar_scores") or {}
