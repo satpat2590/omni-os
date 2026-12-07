@@ -944,7 +944,8 @@ async def hard_delete_task(task_id: int, _: AgentPrincipal = Depends(require_wri
     """Permanently delete a task and its removable dependents in one transaction."""
     try:
         with db.cursor() as cur:
-            cur.execute("SELECT id FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+            # An in-flight assessment may hold a completion lock and need to check its task FK.
+            cur.execute("SELECT id FROM tasks WHERE id=%s FOR NO KEY UPDATE", (task_id,))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Task not found")
 

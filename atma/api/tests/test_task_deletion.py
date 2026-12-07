@@ -1,10 +1,13 @@
 """Retention and rollback through the Atma task deletion API."""
+from concurrent.futures import ThreadPoolExecutor
+from time import monotonic, sleep
+
 import pytest
 from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
 from main import app, complete_task_record
-from utils import auth
+from utils import auth, dokim
 from utils.data import CompletionData, CompletionEvidence
 
 
@@ -76,6 +79,38 @@ def test_successful_delete_removes_dependents_and_keeps_evidence(clean_db, owner
         "tags": [],
     }
     assert owner_client.delete(f"/api/tasks/{completed_task}").status_code == 404
+
+
+def test_delete_allows_an_in_flight_assessment_to_finish(clean_db, owner_client, completed_task):
+    completion_id = clean_db.query("SELECT id FROM task_completions")[0]["id"]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with clean_db.cursor() as cur:
+            cur.execute("SELECT id FROM task_completions WHERE id=%s FOR UPDATE", (completion_id,))
+            cur.execute("SELECT pg_backend_pid() AS pid")
+            pid = cur.fetchone()["pid"]
+            deletion = executor.submit(owner_client.delete, f"/api/tasks/{completed_task}")
+            deadline = monotonic() + 5
+            while monotonic() < deadline:
+                blocked, = clean_db.query(
+                    """SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                      WHERE %s = ANY(pg_blocking_pids(pid))) AS waiting""",
+                    (pid,),
+                )
+                if blocked["waiting"]:
+                    break
+                sleep(0.01)
+            else:
+                pytest.fail("Task deletion never waited for the in-flight completion")
+
+            cur.execute("SET LOCAL lock_timeout = '1s'")
+            dokim.assess(
+                cur, completion_id=completion_id, task_id=completed_task, tier="dynamic", policy={},
+                actor="verifier", verdict="accepted", credit_state="verified", rationale="Verified",
+            )
+
+        assert deletion.result(timeout=5).status_code == 200
+    assert clean_db.query("SELECT id FROM tasks") == []
+    assert clean_db.query("SELECT id FROM dokim_assessments") == []
 
 
 def test_archive_keeps_completion_history(clean_db, owner_client, completed_task):
