@@ -8,15 +8,22 @@ import hmac
 import json
 import os
 import secrets
-import shlex
-import stat
-import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
+
+from ..oauth2 import (
+    OAUTH2_PROVIDERS,
+    OAuth2ConfigError,
+    persist_env_tokens,
+    read_env_tokens,
+    resolve_token_file,
+    token_file_lock,
+)
 
 PREFIX = "OMNI_PLUGIN_SPOTIFY_"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
@@ -98,13 +105,31 @@ def decode_response(response):
     return int(status), {str(k).lower(): str(v) for k, v in headers.items()}, body
 
 
+def _parse_expiry(raw: object) -> float:
+    """Parse EXPIRES_AT as epoch seconds or an ISO-8601 UTC timestamp."""
+    if raw is None or raw == "":
+        return 0.0
+    text = str(raw).strip()
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
+
+
 def credential_path(env):
-    configured = env.get(PREFIX + "CREDENTIALS_FILE")
+    configured = env.get(PREFIX + "CREDENTIALS_FILE") or env.get(PREFIX + "TOKEN_FILE")
     if configured:
         return Path(configured).expanduser()
     # Minimal injected test/consumer mappings do not implicitly read a real user's home.
-    if env.get("HOME"):
-        return Path(env["HOME"]) / ".config" / "omni" / "spotify.env"
+    if env.get("OMNI_ENV_DIR") or env.get("HOME"):
+        return resolve_token_file(OAUTH2_PROVIDERS["spotify"], env, create_default=True)
     return None
 
 
@@ -116,26 +141,8 @@ class TokenStore:
 
     @contextlib.contextmanager
     def locked(self):
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(str(self.path) + ".lock", os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        try:
-            if os.name == "nt":
-                import msvcrt
-                if not os.fstat(fd).st_size:
-                    os.write(fd, b"0")
-                os.lseek(fd, 0, 0)
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(fd, fcntl.LOCK_EX)
+        with token_file_lock(self.path):
             yield
-        finally:
-            if os.name == "nt":
-                os.lseek(fd, 0, 0)
-                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            else:
-                fcntl.flock(fd, fcntl.LOCK_UN)
-            os.close(fd)
 
     def read(self):
         if not self.path.exists():
@@ -145,43 +152,25 @@ class TokenStore:
         mode = self.path.stat().st_mode
         if os.name != "nt" and mode & 0o077:
             raise SpotifyAuthError("Spotify credential file must have permissions 0600")
-        out = {}
-        for line in self.path.read_text().splitlines():
-            key, sep, value = line.partition("=")
-            if sep and key.startswith(PREFIX):
-                try:
-                    values = shlex.split(value, comments=True)
-                except ValueError:
-                    raise SpotifyAuthError("Spotify credential file is malformed") from None
-                out[key] = values[0] if values else ""
-        return out
+        try:
+            return read_env_tokens(self.path, PREFIX)
+        except OAuth2ConfigError as exc:
+            raise SpotifyAuthError(str(exc)) from None
 
     def write(self, values):
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if self.path.is_symlink():
-            raise SpotifyAuthError("Spotify credential file must not be a symlink")
-        fd, tmp = tempfile.mkstemp(prefix=".spotify-", suffix=".env", dir=self.path.parent)
+        for key, value in values.items():
+            if not key.startswith(PREFIX) or not key.replace("_", "").isalnum():
+                raise ValueError("invalid Spotify credential key")
+            if "\n" in str(value) or "\r" in str(value):
+                raise ValueError("Spotify credential values must be single-line")
         try:
-            if hasattr(os, "fchmod"):
-                os.fchmod(fd, 0o600)
-            # Preserve unrelated credentials if the configured env file is shared.
-            previous = self.path.read_text().splitlines() if self.path.exists() else []
-            unrelated = [line for line in previous if not line.startswith(PREFIX)]
-            with os.fdopen(fd, "w") as f:
-                for line in unrelated:
-                    f.write(line + "\n")
-                for key, value in sorted(values.items()):
-                    if not key.startswith(PREFIX) or not key.replace("_", "").isalnum():
-                        raise ValueError("invalid Spotify credential key")
-                    if "\n" in str(value) or "\r" in str(value):
-                        raise ValueError("Spotify credential values must be single-line")
-                    f.write(key + "=" + shlex.quote(str(value)) + "\n")
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+            existing = read_env_tokens(self.path, PREFIX) if self.path.exists() else {}
+            updates = {k: None for k in existing if k not in values}
+            for key, value in values.items():
+                updates[key] = str(value)
+            persist_env_tokens(self.path, updates)
+        except OAuth2ConfigError as exc:
+            raise SpotifyAuthError(str(exc)) from None
 
 
 @dataclass(frozen=True)
@@ -276,7 +265,7 @@ class SpotifyAuth:
             if store:
                 values.update(store.read())
             access = values.get(PREFIX + "ACCESS_TOKEN", "").strip()
-            expiry = float(values.get(PREFIX + "EXPIRES_AT") or 0)
+            expiry = _parse_expiry(values.get(PREFIX + "EXPIRES_AT"))
             # Another process may already have refreshed the token rejected by this caller.
             refresh_needed = force_refresh and (rejected_token is None or access == rejected_token)
             refresh_needed |= not access or bool(expiry and expiry <= self.clock() + 60)

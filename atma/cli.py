@@ -1508,6 +1508,26 @@ def _cmd_plugin_handoff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_plugin_contract(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import plugins
+
+    if args.plugin_id:
+        data: Any = plugins.get_plugin_data_contract(args.plugin_id)
+        items = [data]
+    else:
+        items = plugins.list_plugin_data_contracts()
+        data = items
+    if args.json:
+        _emit_json(data)
+    else:
+        for c in items:
+            streams = ",".join(s["stream"] for s in c["streams"])
+            sched = c["default_pull"]["poll_schedule"]
+            print(f"{c['plugin_id']:<16} v{c['version']:<8} streams={streams} schedule={sched!r}")
+    return 0
+
+
 def _parse_verification_json(raw: str, *, allow_null: bool = True) -> Optional[dict[str, Any]]:
     text = (raw or "").strip()
     if allow_null and text.lower() in ("null", "none", ""):
@@ -2170,6 +2190,11 @@ def build_parser() -> argparse.ArgumentParser:
     pl_handoff.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="New polling owner (default: omni).")
     pl_handoff.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_handoff.set_defaults(func=_cmd_plugin_handoff)
+
+    pl_contract = plug_sub.add_parser("contract", help="Inspect plugin data contracts and registered extension hooks.")
+    pl_contract.add_argument("plugin_id", nargs="?", default=None, help="Optional plugin ID.")
+    pl_contract.add_argument("--json", action="store_true", help="Emit JSON output.")
+    pl_contract.set_defaults(func=_cmd_plugin_contract)
 
     # --- dokim ---
     dok_p = sub.add_parser(
