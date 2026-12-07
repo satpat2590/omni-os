@@ -289,7 +289,14 @@ async def test_mcp_and_rest_dokim_tools_permissions_and_idempotency(clean_db, br
 
 def test_gym_whoop_e2e_cli_and_plugin_sync_post_hook(clean_db, mock_whoop, monkeypatch):
     monkeypatch.setenv("OMNI_PLUGIN_WHOOP_TEST_TOKEN", "test-tok")
+    # The routine's home zone decides which local day corroborates a check-in. Pin it, and keep
+    # the workout on the check-in's day, so the test passes at any hour (it used to fail between
+    # 00:00 and 01:00 in the machine's zone, when "an hour ago" was yesterday).
+    monkeypatch.setenv("ATMA_TIMEZONE", "UTC")
     now = datetime.now(timezone.utc)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    workout_start = max(now - timedelta(hours=1), day_start)
+    workout_end = max(now - timedelta(minutes=15), workout_start)
 
     # 1. Enable mock WHOOP provider -> automatically registered with Dokim
     plugins.enable_plugin(mock_whoop._id, owner_id=1)
@@ -340,8 +347,8 @@ def test_gym_whoop_e2e_cli_and_plugin_sync_post_hook(clean_db, mock_whoop, monke
             stream="workouts",
             external_id="whoop:e2e-workout-1",
             record_type="workout",
-            observed_at=now - timedelta(hours=1),
-            ended_at=now - timedelta(minutes=15),
+            observed_at=workout_start,
+            ended_at=workout_end,
             normalized={"duration_min": 45.0, "strain": 11.8, "sport": "weightlifting", "sport_id": 45},
             raw={"id": "e2e-workout-1"},
         )
