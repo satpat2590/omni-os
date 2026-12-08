@@ -1,4 +1,4 @@
-"""Evidence for completion proof (migrations 010, 012 and 020): record immutable versions, link them
+"""Evidence for completion proof (migrations 010, 012 and 021): record immutable versions, link them
 to completions.
 
 An evidence row is an immutable *version* of one observed thing. One thing is one
