@@ -11,7 +11,7 @@ from typing import Dict, List, Literal, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from utils.auth import AgentPrincipal, require_read_agent, require_write_agent, user_for_agent
+from utils.auth import AgentPrincipal, principal_scope, require_read_agent, require_write_agent, user_for_agent
 from utils.data import (
     CompletionActionResponse,
     CompletionData,
@@ -231,9 +231,14 @@ def classify_active_tasks(tasks: List[Dict], due_soon_hours: int, now: Optional[
     return overdue, due_soon, no_due_date
 
 
-def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None) -> List[Dict]:
+def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None,
+                          include_unassigned: bool = True) -> List[Dict]:
     """Completions, newest first, each with its task's title and category under "tasks", and the
-    verdict and rationale of Dokim's latest assessment (None when it was never assessed)."""
+    verdict and rationale of Dokim's latest assessment (None when it was never assessed).
+
+    ``owner_id`` scopes the result to that user's tasks. Unassigned legacy rows (no ``assigned_to``)
+    predate task assignment and belong to the owner, so they are included for owner principals;
+    pass ``include_unassigned=False`` to exclude them for a named agent's own history."""
     statement = (
         "select c.*, case when t.id is null then null"
         " else json_build_object('title', t.title, 'category', t.category) end as tasks,"
@@ -244,7 +249,10 @@ def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner
     )
     params: list = []
     if owner_id is not None:
-        statement += " where t.id is not null and (t.assigned_to=%s or t.assigned_to is null)"
+        if include_unassigned:
+            statement += " where t.id is not null and (t.assigned_to=%s or t.assigned_to is null)"
+        else:
+            statement += " where t.id is not null and t.assigned_to=%s"
         params.append(owner_id)
     statement += " order by c.completed_at desc,c.id desc"
     if limit is not None:
@@ -278,6 +286,43 @@ def transform_completion_rows(rows: List[Dict]) -> List[Dict]:
             }
         )
     return completions
+
+
+def _principal_tasks(agent: AgentPrincipal, *, active_only: bool = True) -> List[Dict]:
+    """Tasks in the authenticated principal's ownership scope.
+
+    Owner principals also see unassigned legacy rows; named agents see only their own assignments.
+    """
+    user_id, is_owner = principal_scope(agent)
+    if is_owner:
+        return fetch_tasks(active_only=active_only, owner_id=user_id)
+    return fetch_tasks(active_only=active_only, assigned_to=agent.name)
+
+
+def _completion_owned_by(completion_id: int, agent: AgentPrincipal) -> Dict:
+    """Load a completion and enforce that it belongs to the principal's ownership scope.
+
+    Raises 404 for a missing completion or one owned by someone else, so a caller learns nothing
+    about another owner's rows.
+    """
+    user_id, is_owner = principal_scope(agent)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Completion not found")
+    if is_owner:
+        rows = db.query(
+            "SELECT c.id, c.task_id FROM task_completions c JOIN tasks t ON t.id = c.task_id"
+            " WHERE c.id = %s AND (t.assigned_to = %s OR t.assigned_to IS NULL)",
+            (completion_id, user_id),
+        )
+    else:
+        rows = db.query(
+            "SELECT c.id, c.task_id FROM task_completions c JOIN tasks t ON t.id = c.task_id"
+            " WHERE c.id = %s AND t.assigned_to = %s",
+            (completion_id, user_id),
+        )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Completion not found")
+    return rows[0]
 
 
 def calculate_points(task_data: Dict, quality_score: int, was_late: bool) -> int:
@@ -723,15 +768,21 @@ async def get_authenticated_agent(agent: AgentPrincipal = Depends(require_read_a
 
 
 @app.get("/api/tasks", response_model=List[TaskResponse])
-async def get_active_tasks(assigned_to: Optional[str] = None):
+async def get_active_tasks(
+    assigned_to: Optional[str] = None,
+    agent: AgentPrincipal = Depends(require_read_agent),
+):
     """
-        Retrieve all active tasks
+        Retrieve active tasks in the authenticated principal's ownership scope
 
         :request: Optional `assigned_to` query param (user name)
                   to only return tasks assigned to that user
         :response: A list of TaskResponse objects
     """
-    tasks = fetch_tasks(active_only=True, assigned_to=assigned_to)
+    if principal_scope(agent)[1] and assigned_to:
+        tasks = fetch_tasks(active_only=True, assigned_to=assigned_to)
+    else:
+        tasks = _principal_tasks(agent, active_only=True)
     tasks.sort(key=due_sort_key)
     return tasks
 
@@ -1345,8 +1396,12 @@ async def agent_get_completed_tasks(
     offset: int = 0,
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
-    """Agent-safe completed task history endpoint."""
-    return await get_completed_tasks(limit=limit, offset=offset)
+    """Agent-safe completed task history endpoint, scoped to the agent's ownership."""
+    user_id, is_owner = principal_scope(agent)
+    if user_id is None:
+        return []
+    rows = fetch_completion_rows(limit=limit, offset=offset, owner_id=user_id, include_unassigned=is_owner)
+    return transform_completion_rows(rows)
 
 
 @app.patch("/api/agent/completed/{completion_id}")
@@ -1356,6 +1411,7 @@ async def agent_update_completion_notes(
     agent: AgentPrincipal = Depends(require_write_agent),
 ):
     """Agent-safe completion note update endpoint."""
+    _completion_owned_by(completion_id, agent)
     return await update_completion_notes(completion_id, update)
 
 
@@ -1565,9 +1621,13 @@ async def api_set_task_verification(
 
 
 @app.get("/api/completions/{completion_id}/assessments")
-async def api_list_completion_assessments(completion_id: int):
-    """List append-only Dokim assessments for a completion, newest first."""
+async def api_list_completion_assessments(
+    completion_id: int,
+    agent: AgentPrincipal = Depends(require_read_agent),
+):
+    """List append-only Dokim assessments for a completion in the agent's scope, newest first."""
+    _completion_owned_by(completion_id, agent)
     try:
-        return dokim.list_assessments(completion_id, owner_id=_default_owner_id())
+        return dokim.list_assessments(completion_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

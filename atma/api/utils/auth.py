@@ -3,7 +3,7 @@ import os
 import secrets
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, Iterable, Set
+from typing import Dict, Iterable, Optional, Set
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -104,6 +104,20 @@ def owner_name() -> str:
 def user_for_agent(principal: str) -> str:
     """The users.name an agent's task queries are scoped to."""
     return owner_name() if principal in OWNER_PRINCIPALS else principal
+
+
+def principal_scope(principal: AgentPrincipal) -> tuple[Optional[int], bool]:
+    """Resolve a principal to ``(user_id, is_owner)``.
+
+    Owner principals (``OWNER_PRINCIPALS``) act for ``ATMA_OWNER_ID`` and may also reach the
+    unassigned legacy rows that predate task assignment. Named agents act as their own ``users``
+    row and may reach only rows assigned to them; ``user_id`` is ``None`` when no such row exists.
+    """
+    if principal.name in OWNER_PRINCIPALS:
+        return int(os.getenv("ATMA_OWNER_ID", "1")), True
+    from utils.db import db
+    rows = db.table("users").select("id").eq("name", principal.name).execute().data
+    return (rows[0]["id"] if rows else None), False
 
 
 def authenticate_agent(
