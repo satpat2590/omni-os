@@ -377,9 +377,9 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
     source is the channel (self_report, mcp, rest, verifier) and connection_id the atma_connections
     row that made it; actor names who acted, as the snapshot keeps it. at back-dates the completion
     (a verifier checking an earlier day); it defaults to now. Evidence offered with the check-in is
-    stored and linked (one row per source and external ID, so the same workout can't complete the
-    task twice), and the task's trust policy (utils/dokim) decides credit_state; without a policy the
-    completion stays unverified."""
+    stored as an immutable version and linked (one observed thing per source and external ID, so the
+    same workout can't complete the task twice), and the task's trust policy (utils/dokim) decides
+    credit_state; without a policy the completion stays unverified."""
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
@@ -398,7 +398,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         holder = owner if owner is not None else (task["assigned_to"] or connections.owner_id())
         if offered:
             known = evidence_store.find(cur, holder, offered)
-            backed = known and evidence_store.completion_backed_by(cur, known["id"], task_id)
+            backed = known and evidence_store.completion_backed_by_external(
+                cur, holder, known["source"], known["external_id"], task_id)
             if backed:
                 return dict(message="Already recorded: this evidence already completed the task", task_id=task_id,
                             completed_at=backed["completed_at"], points_earned=0, is_recurring=recurring,
@@ -443,7 +444,7 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
                         tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source=source,
                         kind=governance.task_kind(task), actor=who)
-        proof = evidence_store.record(cur, holder, task_id, offered) if offered else None
+        proof = evidence_store.record(cur, holder, task_id, offered, reporter=_actor_label(who, source)) if offered else None
         if proof:
             evidence_summary = {key: proof[key] for key in ("kind", "source", "external_id")}
             metadata = proof["meta"]
@@ -467,8 +468,11 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         credit = completion["credit_state"]
         if policy is not None and source != VERIFIER:  # a verifier records its own, richer assessment
             decision = dokim.judge(policy, source=source, quality=quality, evidence=proof)
+            inputs = {"evidence": [str(proof["id"])] if proof else []}
+            if proof:
+                inputs["evidence_versions"] = [evidence_store.version_ref(proof)]
             dokim.assess(cur, completion_id=completion["id"], task_id=task_id, tier="static", policy=policy,
-                         actor=_actor_label(who, source), inputs={"evidence": [str(proof["id"])] if proof else []},
+                         actor=_actor_label(who, source), inputs=inputs,
                          **decision)
             credit = decision["credit_state"]
         if source != VERIFIER and credit != "verified":

@@ -6,6 +6,7 @@ import pytest
 from psycopg2.extras import Json
 
 from main import complete_task_record
+from utils import evidence
 
 
 def _completed_task(db, title="Morning run"):
@@ -103,3 +104,32 @@ def test_evidence_migration_applies_to_an_existing_database(make_database, tmp_p
         con.commit()
     finally:
         con.close()
+
+
+def test_identical_replay_reuses_the_version_and_dedup_holds(clean_db):
+    tid, _ = _completed_task(clean_db)
+    item = {"kind": "telemetry", "source": "whoop", "external_id": "w-replay",
+            "meta": {"duration_min": 30}}
+    with clean_db.cursor() as cur:
+        first = evidence.record(cur, 1, tid, item, reporter="verifier:whoop")
+        again = evidence.record(cur, 1, tid, item, reporter="verifier:whoop")
+    assert first["id"] == again["id"]
+    assert first["version"] == again["version"] == 1
+    assert clean_db.query("SELECT count(*) AS n FROM evidence WHERE external_id='w-replay'")[0]["n"] == 1
+
+
+def test_a_correction_appends_a_version_that_supersedes_and_keeps_provenance(clean_db):
+    tid, _ = _completed_task(clean_db)
+    base = {"kind": "telemetry", "source": "whoop", "external_id": "w-correct",
+            "meta": {"duration_min": 15}}
+    corrected = {"kind": "telemetry", "source": "whoop", "external_id": "w-correct",
+                 "meta": {"duration_min": 25}}
+    with clean_db.cursor() as cur:
+        v1 = evidence.record(cur, 1, tid, base, reporter="verifier:whoop")
+        v2 = evidence.record(cur, 1, tid, corrected, reporter="verifier:whoop")
+    assert v1["id"] != v2["id"]
+    assert (v1["version"], v2["version"]) == (1, 2)
+    assert v2["supersedes"] == v1["id"]
+    assert v1["reporter"] == v2["reporter"] == "verifier:whoop"
+    with clean_db.cursor() as cur:
+        assert evidence.find(cur, 1, corrected)["id"] == v2["id"]
