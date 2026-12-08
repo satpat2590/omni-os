@@ -20,6 +20,7 @@ import time
 import uuid
 from collections import deque
 from contextvars import ContextVar
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -98,11 +99,16 @@ class NewTask(BaseModel):
 
 
 class CheckIn(BaseModel):
-    """The body of ``POST /api/tasks/{id}/complete``. Every field is optional."""
+    """The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
+
+    ``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in
+    while offline and replay it later so the completion lands on its original routine day. Omit it
+    (older clients) and the bridge records now."""
     notes: str | None = ""
     quality: Annotated[int, Field(ge=1, le=5)] | None = None
     evidence: CompletionEvidence | None = None
     request_id: RequestId | None = None
+    occurred_at: datetime | None = None
 
 
 class Retry(BaseModel):
@@ -210,21 +216,29 @@ def create_task(credential, request_id, draft: TaskCreate):
 
 
 def complete_task(credential, request_id, task_id, notes="", source="mcp", quality=None,
-                  evidence: CompletionEvidence | None = None):
+                  evidence: CompletionEvidence | None = None, occurred_at: datetime | None = None):
     """Check in as this connection: the completion records the channel, the connection (its id and
-    the name it had when it acted) and any evidence offered."""
+    the name it had when it acted) and any evidence offered.
+
+    ``occurred_at`` back-dates the completion to when the activity happened; a client that queued a
+    check-in offline replays it with its original occurrence time, so the day (and the routine's
+    quota) is decided in the routine's home time zone, not at replay time. It is part of the
+    idempotency fingerprint, so the same request ID with a different time is a different command."""
     data = CompletionData(notes=notes, quality=quality, evidence=evidence)
     args = {"task_id":task_id, "notes":notes}
     if quality is not None:
         args["quality"] = quality
     if evidence is not None:
         args["evidence"] = evidence.model_dump(mode="json", exclude_none=True)
+    if occurred_at is not None:
+        args["occurred_at"] = occurred_at.isoformat()
     return connections.command(credential, "check_in", request_id, "complete", args,
                                lambda cur, identity: complete_task_record(
                                    task_id, data, cursor=cur, owner=connections.owner_id(),
                                    source=source, connection_id=identity["id"],
                                    actor={"kind":"connection", "connection_id":str(identity["id"]),
-                                          "name":identity["name"]}))
+                                          "name":identity["name"]},
+                                   at=occurred_at))
 
 
 def preview_task(title, description=None):
@@ -579,13 +593,16 @@ def build_server(public_url=None):
     @server.tool()
     def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "",
                            quality: Annotated[int, Field(ge=1, le=5)] | None = None,
-                           evidence: CompletionEvidence | None = None) -> dict[str, Any]:
+                           evidence: CompletionEvidence | None = None,
+                           occurred_at: datetime | None = None) -> dict[str, Any]:
         """Log a confirmed check-in. A retry with the same ID returns the original receipt.
         When the activity came from a device or service (a Whoop or Apple Watch workout), pass
         evidence with its source and external_id (the workout's ID) and a short summary, plus
         meta such as duration_min: the same workout is never counted twice, and a task whose
-        policy trusts that source records the completion as verified."""
-        return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence)
+        policy trusts that source records the completion as verified. A client replaying a
+        check-in it queued offline passes occurred_at so it lands on its original routine day."""
+        return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence,
+                             occurred_at=occurred_at)
 
     @server.tool()
     def atma_confirm_completion(request_id: RequestId, completion_id: int) -> dict[str, Any]:
@@ -850,7 +867,7 @@ async def rest_complete_task(request: Request):
         return JSONResponse({"error": str(exc)}, status_code=400)
     return await _respond(complete_task, credential, _request_id(request, check_in.request_id),
                           request.path_params["task_id"], check_in.notes or "", "rest", check_in.quality,
-                          check_in.evidence)
+                          check_in.evidence, check_in.occurred_at)
 
 
 async def rest_confirm_completion(request: Request):
