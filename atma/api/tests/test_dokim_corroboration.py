@@ -1,9 +1,12 @@
 """Tests for Dokim check queueing, corroboration, double-claim guard, expiry, idempotency, and proactive sweep."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from time import monotonic, sleep
 from zoneinfo import ZoneInfo
 
+import psycopg2
 import pytest
 
 from main import complete_task_record
@@ -227,6 +230,78 @@ def test_same_evidence_cannot_corroborate_two_completions_of_same_task(clean_db)
     run_res = dokim_runner.run_dokim_checks(clean_db, owner_id=1, now=day + timedelta(hours=1), proactive=False, force_due=True)
     assert run_res["verified"] == 0 and run_res["pending"] == 1
     assert clean_db.query("SELECT credit_state FROM public.task_completions WHERE id = %s", (c2,))[0]["credit_state"] == "unverified"
+
+
+# ---------------------------------------------------------------- lock ordering vs hard delete (OMNI-172)
+
+def test_concurrent_completion_delete_and_corroboration_finish_consistently(clean_db, atma_db):
+    """A hard completion delete and Dokim corroboration must finish without deadlocking.
+
+    ``run_dokim_checks`` locks the completion before the check row, matching the
+    ``task_completions -> dokim_checks`` ON DELETE CASCADE order. If it locked the check
+    first, the delete (holding the completion while its cascade removes the check) and the
+    runner (holding the check while corroborate locks the completion) would deadlock.
+    """
+    _enable_whoop(clean_db)
+    dokim.upsert_subtree_rule(
+        1, subtree_slug="physical/movement", name="gym-whoop", rule=dokim_rules.GYM_VERIFICATION_RULE
+    )
+    task = _gym_routine(clean_db)
+    day = datetime(2026, 7, 29, 17, 0, tzinfo=timezone.utc)
+
+    res = complete_task_record(task["id"], CompletionData(notes="hit the gym"), source="mcp", at=day)
+    cid = res["completion_id"]
+    assert res["credit_state"] == "unverified"
+    check_id = dokim.list_checks(owner_id=1, status="pending")[0]["id"]
+
+    _insert_whoop_workout(clean_db, "workout:lock-order", day - timedelta(hours=2), duration_min=45.0, strain=12.1)
+
+    delete_con = psycopg2.connect(atma_db)
+    try:
+        with delete_con.cursor() as dcur:
+            # Transaction B: hold the completion row, the hard delete's first effect.
+            dcur.execute("SELECT pg_backend_pid() AS pid")
+            delete_pid = dcur.fetchone()[0]
+            dcur.execute("SELECT id FROM public.task_completions WHERE id = %s FOR UPDATE", (cid,))
+
+            def _run():
+                return dokim_runner.run_dokim_checks(
+                    clean_db,
+                    owner_id=1,
+                    provider_id="whoop",
+                    now=day + timedelta(minutes=10),
+                    proactive=False,
+                    force_due=True,
+                )
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                fut = executor.submit(_run)
+                deadline = monotonic() + 5
+                while monotonic() < deadline:
+                    blocked, = clean_db.query(
+                        """SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                          WHERE %s = ANY(pg_blocking_pids(pid))) AS waiting""",
+                        (delete_pid,),
+                    )
+                    if blocked["waiting"]:
+                        break
+                    sleep(0.01)
+                else:
+                    pytest.fail("corroboration never waited for the in-flight completion deletion")
+
+                # Now the hard delete proceeds; its cascade removes the pending check.
+                dcur.execute("DELETE FROM public.task_completions WHERE id = %s", (cid,))
+                delete_con.commit()
+
+                out = fut.result(timeout=10)
+
+        # Both finished, consistently: completion and its check are gone; the task remains.
+        assert out["ok"] is True
+        assert clean_db.query("SELECT id FROM public.task_completions WHERE id = %s", (cid,)) == []
+        assert clean_db.query("SELECT id FROM public.dokim_checks WHERE id = %s", (check_id,)) == []
+        assert clean_db.query("SELECT id FROM public.tasks WHERE id = %s", (task["id"],)) == [{"id": task["id"]}]
+    finally:
+        delete_con.close()
 
 
 # ---------------------------------------------------------------- expiry
