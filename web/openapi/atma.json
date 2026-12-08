@@ -1327,7 +1327,7 @@
   "components": {
     "schemas": {
       "CheckIn": {
-        "description": "The body of ``POST /api/tasks/{id}/complete``. Every field is optional.",
+        "description": "The body of ``POST /api/tasks/{id}/complete``. Every field is optional.\n\n``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in\nwhile offline and replay it later so the completion lands on its original routine day. Omit it\n(older clients) and the bridge records now.",
         "properties": {
           "notes": {
             "anyOf": [
@@ -1379,6 +1379,19 @@
             ],
             "default": null,
             "title": "Request Id"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Occurred At"
           }
         },
         "title": "CheckIn",

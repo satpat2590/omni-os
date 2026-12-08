@@ -114,6 +114,58 @@ test("an offline check-in is queued and replayed with the same request id", asyn
   await expect(page.getByRole("listitem").filter({ hasText: title })).toHaveCount(1);
 });
 
+test("a check-in queued offline lands on its original routine day", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await pairHere(page);
+  const title = unique(browserName, "Practice");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Kind").selectOption("routine");
+  await page.getByLabel("Times per week").fill("7");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Added “${title}”` })).toBeVisible();
+
+  // Control the clock: queue the check-in on Saturday, then replay on Monday across the boundary.
+  await page.clock.install({ time: new Date("2026-12-05T15:00:00Z") });
+  await context.setOffline(true);
+  await page.getByRole("button", { name: `Complete ${title}` }).click();
+  await page.getByLabel("Notes").fill("Saturday practice");
+  await page.getByRole("button", { name: "Check in" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "You're offline" }).first()).toBeVisible();
+
+  await page.clock.setFixedTime(new Date("2026-12-07T15:00:00Z"));
+  const recorded = page.waitForResponse((r) => r.url().includes("/complete") && r.status() === 200);
+  await context.setOffline(false);
+  await recorded;
+  await expect(page.getByRole("status").filter({ hasText: "Sent 1 saved check-in." })).toBeVisible();
+
+  // The completion is dated Saturday, not the Monday it was replayed.
+  const credential = await storedCredential(page);
+  const completions = await page.evaluate(async (cred: string) => {
+    const res = await fetch("/api/completions?limit=50", {
+      headers: { Authorization: `Bearer ${cred}` },
+    });
+    return (await res.json()) as { task_title: string; completed_at: string; notes: string }[];
+  }, credential);
+  const done = completions.find((c) => c.task_title === title);
+  expect(done?.completed_at.startsWith("2026-12-05")).toBe(true);
+  expect(done?.notes).toBe("Saturday practice");
+
+  await page.getByRole("button", { name: "History" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: title });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("Saturday practice")).toBeVisible();
+
+  // The routine's current week is untouched, so the check-in did not land on the replay day.
+  await page.getByRole("button", { name: "Today" }).click();
+  await expect(
+    page.getByTestId(/task-/).filter({ hasText: title }).getByText("0 of 7 this period"),
+  ).toBeVisible();
+});
+
 test("reads work offline from the saved copy", async ({ page, context, browserName }) => {
   await pairHere(page);
   const title = unique(browserName, "Read a chapter");

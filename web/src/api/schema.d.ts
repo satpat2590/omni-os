@@ -595,6 +595,10 @@ export interface components {
         /**
          * CheckIn
          * @description The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
+         *
+         *     ``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in
+         *     while offline and replay it later so the completion lands on its original routine day. Omit it
+         *     (older clients) and the bridge records now.
          */
         CheckIn: {
             /**
@@ -614,6 +618,11 @@ export interface components {
              * @default null
              */
             request_id?: string | null;
+            /**
+             * Occurred At
+             * @default null
+             */
+            occurred_at?: string | null;
         };
         /**
          * CompletionEvidence

@@ -411,6 +411,9 @@ def calculate_next_due_date(
 
 SELF_REPORT = "self_report"  # the owner's own check-in, and every completion before migration 009
 VERIFIER = "verifier"        # a device or data verifier (scripts/auto_verify.py) found the evidence
+# An occurrence time this far in the future still counts as "now": a client clock a few minutes
+# ahead must not turn a legitimate offline check-in into a rejected one.
+_FUTURE_SKEW = timedelta(minutes=5)
 
 
 def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None,
@@ -421,10 +424,14 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
 
     source is the channel (self_report, mcp, rest, verifier) and connection_id the atma_connections
     row that made it; actor names who acted, as the snapshot keeps it. at back-dates the completion
-    (a verifier checking an earlier day); it defaults to now. Evidence offered with the check-in is
-    stored as an immutable version and linked (one observed thing per source and external ID, so the
-    same workout can't complete the task twice), and the task's trust policy (utils/dokim) decides
-    credit_state; without a policy the completion stays unverified."""
+    (an offline client replaying its queue, or a verifier checking an earlier day); it defaults to
+    now. The occurrence time is normalized to aware UTC; a client's occurrence must not be in the
+    future (a little slack absorbs clock skew), while the verifier writes at its own observed evidence
+    time. A routine task's window and quota are then computed in its home time zone at that occurrence
+    time. Evidence offered with the check-in is stored as an immutable version and
+    linked (one observed thing per source and external ID, so the same workout can't complete the task
+    twice), and the task's trust policy (utils/dokim) decides credit_state; without a policy the
+    completion stays unverified."""
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
@@ -435,7 +442,16 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             dokim.admit(policy, source)
         except dokim.Refused as refused:
             raise HTTPException(status_code=403, detail=str(refused))
-        now = at or datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        if at is not None:
+            if at.tzinfo is None:
+                at = at.replace(tzinfo=timezone.utc)  # older clients may send a naive timestamp
+            at = at.astimezone(timezone.utc)
+            if source != VERIFIER and at > now + _FUTURE_SKEW:
+                # Clients may backdate, but never write a completion that hasn't happened yet.
+                # The verifier writes at its observed evidence time, which its own window logic bounds.
+                raise HTTPException(status_code=400, detail="A check-in cannot occur in the future")
+            now = at
         rule = task["routine"]
         recurring = bool(task["is_recurring"])
         due = task["due_date"]

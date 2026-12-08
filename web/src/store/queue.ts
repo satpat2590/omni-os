@@ -11,6 +11,9 @@ export interface QueuedCheckIn {
   notes: string;
   quality?: number;
   queuedAt: string;
+  /** When the activity happened. Set when queued; a record queued before this field existed
+   *  falls back to `queuedAt`, so an older offline check-in still lands on its original day. */
+  occurredAt?: string;
   attempts: number;
   lastError?: string;
 }
@@ -18,8 +21,11 @@ export interface QueuedCheckIn {
 export type CheckInResult = { status: "sent"; receipt: CompletionReceipt } | { status: "queued" };
 
 function send(conn: Connection, item: QueuedCheckIn) {
-  const body =
-    item.quality === undefined ? { notes: item.notes } : { notes: item.notes, quality: item.quality };
+  const body = {
+    notes: item.notes,
+    ...(item.quality === undefined ? {} : { quality: item.quality }),
+    occurred_at: item.occurredAt ?? item.queuedAt,
+  };
   return api.completeTask(conn, item.taskId, body, item.requestId);
 }
 
@@ -29,13 +35,15 @@ export async function checkIn(
   notes: string,
   quality?: number,
 ): Promise<CheckInResult> {
+  const now = new Date().toISOString();
   const item: QueuedCheckIn = {
     requestId: newRequestId(),
     taskId: task.id,
     taskTitle: task.title,
     notes,
     quality,
-    queuedAt: new Date().toISOString(),
+    queuedAt: now,
+    occurredAt: now,
     attempts: 0,
   };
   await queueStore.put(item);

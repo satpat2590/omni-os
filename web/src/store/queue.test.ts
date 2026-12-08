@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "../api/client";
-import { clearAll, kv } from "./db";
+import { clearAll, kv, queueStore } from "./db";
 import { checkIn, pending, replay } from "./queue";
 
 const conn: Connection = {
@@ -83,6 +83,50 @@ describe("check-in queue", () => {
     );
     await expect(checkIn(conn, task, "")).rejects.toThrow("Not permitted");
     expect(await pending()).toEqual([]);
+  });
+
+  it("sends the occurrence time so a replayed check-in keeps its original day", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("offline");
+      }),
+    );
+    expect(await checkIn(conn, task, "felt good")).toEqual({ status: "queued" });
+    const [queued] = await pending();
+    expect(queued?.occurredAt).toBe(queued?.queuedAt);
+
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init: RequestInit) => {
+        sent.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        return new Response(JSON.stringify({ message: "ok", task_id: 7, points_earned: 0 }));
+      }),
+    );
+    expect(await replay(conn)).toEqual({ sent: 1, refused: [], remaining: 0 });
+    expect(sent[0]).toMatchObject({ notes: "felt good", occurred_at: queued?.queuedAt });
+  });
+
+  it("falls back to queuedAt for a check-in queued before the occurrence field existed", async () => {
+    await queueStore.put({
+      requestId: "app:legacy",
+      taskId: 7,
+      taskTitle: "Run 5k",
+      notes: "old",
+      queuedAt: "2026-12-05T15:00:00.000Z",
+      attempts: 0,
+    });
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init: RequestInit) => {
+        sent.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        return new Response(JSON.stringify({ message: "ok", task_id: 7, points_earned: 0 }));
+      }),
+    );
+    expect(await replay(conn)).toEqual({ sent: 1, refused: [], remaining: 0 });
+    expect(sent[0]).toMatchObject({ occurred_at: "2026-12-05T15:00:00.000Z" });
   });
 
   it("keeps the credential in IndexedDB, not web storage", async () => {
