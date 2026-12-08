@@ -158,7 +158,7 @@ def build_sink(
 
     sdk = _sdk()
     if kind == "omni_db":
-        return sdk.PostgresSink(dsn_url, schema="plugins", table="records")
+        return sdk.PostgresSink(dsn_url, schema="plugins", table="records", versioned=True)
     if kind == "jsonl":
         return sdk.JsonlDumpSink(cfg["path"], dedupe=cfg.get("dedupe", True))
     if kind == "postgres":
@@ -818,7 +818,7 @@ class PluginManager:
 
         try:
             sink = build_sink(config.storage, dsn_url=self._dsn(), env=self._env)
-            sink_result = sink.write(records_to_write)
+            sink_result = sink.write(records_to_write, sync_version=sync_run_id)
             retention_deleted = 0
             if plugin_id == "spotify" and config.options.get("retention_days"):
                 from omnikit.plugins.retention import prune_records
@@ -858,7 +858,20 @@ class PluginManager:
         consumers_ok = True
         consumer_err: Optional[str] = None
 
-        if "atma" in config.consumers and manifest.atma_compat.compatible:
+        # A slower, older poll may reach this point after a newer poll already committed.
+        # Detect that and neither re-dispatch its stale records downstream nor move the
+        # cursor backward. The newer sync owns the current cursor and consumer handoff.
+        superseded = False
+        if sync_run_id is not None:
+            ver_rows = self._query(
+                "select cursor_version from plugins.configs where plugin_id = %s",
+                (plugin_id,),
+                fetch=True,
+            )
+            current_cursor_version = int(ver_rows[0][0]) if ver_rows else 0
+            superseded = sync_run_id <= current_cursor_version
+
+        if not superseded and "atma" in config.consumers and manifest.atma_compat.compatible:
             atma_ok, atma_detail = self._dispatch_atma_consumer(
                 plugin_id,
                 records_to_write,
@@ -877,18 +890,22 @@ class PluginManager:
             records_inserted=sink_result.inserted,
             records_updated=sink_result.updated,
             records_skipped=sink_result.skipped,
-            sink_summary={**sink_result.to_dict(), "retention_deleted": retention_deleted},
+            sink_summary={**sink_result.to_dict(), "retention_deleted": retention_deleted, "superseded": superseded},
             consumer_results=consumer_results,
             error=consumer_err,
         )
-        if consumers_ok:
+        if superseded:
+            # A newer sync already advanced the cursor and status; leave them untouched.
+            pass
+        elif consumers_ok:
             now_ts = datetime.now(timezone.utc)
             self._query(
-                "update plugins.configs set cursor = %s::jsonb, last_sync_status = 'ok', "
+                "update plugins.configs set cursor = %s::jsonb, cursor_version = %s, "
+                "last_sync_status = 'ok', "
                 "last_sync_at = now(), last_health_ok = true, last_health_status = 'ok', "
                 "last_health_detail = 'sync succeeded', last_health_at = %s, updated_at = now() "
-                "where plugin_id = %s",
-                (json.dumps(pull_res.next_cursor, sort_keys=True), now_ts, plugin_id),
+                "where plugin_id = %s and %s > cursor_version",
+                (json.dumps(pull_res.next_cursor, sort_keys=True), sync_run_id, now_ts, plugin_id, sync_run_id),
             )
         else:
             self._query(
