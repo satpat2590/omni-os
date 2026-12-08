@@ -197,9 +197,9 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     checks = client.get("/api/dokim/checks", params={"task_id": task["id"]})
     assert checks.status_code == 200 and len(checks.json()) == 1 and checks.json()[0]["status"] == "pending"
 
-    assess = client.get(f"/api/completions/{cid}/assessments")
+    assess = client.get(f"/api/completions/{cid}/assessments", headers=headers)
     assert assess.status_code == 200 and assess.json() == []
-    assert client.get("/api/completions/999999/assessments").status_code == 404
+    assert client.get("/api/completions/999999/assessments", headers=headers).status_code == 404
 
     # Run endpoint
     ran = client.post("/api/dokim/run", headers=headers, json={"task_id": task["id"], "proactive": False})
