@@ -261,9 +261,9 @@ def corroborate(
     """Corroborate an existing completion with dynamic telemetry proof.
 
     - Locks the ``task_completions`` row ``FOR UPDATE``.
-    - Records deduped proof(s) in ``public.evidence`` via ``utils.evidence.record``.
-    - Guards against double-claiming the same ``evidence_id`` across different completions of the
-      same ``task_id`` (raises ``EvidenceAlreadyClaimed``).
+    - Records deduped proof version(s) in ``public.evidence`` via ``utils.evidence.record``.
+    - Guards against double-claiming the same ``(source, external_id)`` across different completions
+      of the same ``task_id`` (raises ``EvidenceAlreadyClaimed``), whatever version is recorded.
     - Links ``public.completion_evidence``.
     - Appends an idempotent ``dynamic`` row to ``public.dokim_assessments``.
     - Updates ``task_completions.credit_state = 'verified'`` WITHOUT changing ``points`` (the
@@ -288,17 +288,22 @@ def corroborate(
 
     proof_rows: List[Dict[str, Any]] = []
     for item in items:
-        known = evidence_store.find(cur, int(owner_id), item)
-        if known is not None:
-            backed = evidence_store.completion_backed_by(cur, known["id"], task_id)
-            if backed is not None and int(backed["id"]) != int(completion_id):
-                raise EvidenceAlreadyClaimed(
-                    f"Evidence {item.get('source')}:{item.get('external_id')} already backs "
-                    f"completion #{backed['id']} for task #{task_id}"
-                )
-        proof = evidence_store.record(cur, int(owner_id), task_id, item)
-        # Re-check after insert/find in case of race or newly fetched row.
-        backed = evidence_store.completion_backed_by(cur, proof["id"], task_id)
+        source, external_id = item.get("source"), item.get("external_id")
+        # The same observed thing may not corroborate two different completions of the same task,
+        # whatever version of its evidence is recorded.
+        backed = evidence_store.completion_backed_by_external(
+            cur, int(owner_id), source, external_id, task_id
+        )
+        if backed is not None and int(backed["id"]) != int(completion_id):
+            raise EvidenceAlreadyClaimed(
+                f"Evidence {source}:{external_id} already backs completion #{backed['id']} "
+                f"for task #{task_id}"
+            )
+        proof = evidence_store.record(cur, int(owner_id), task_id, item, reporter=provider_id)
+        # Re-check after insert in case of a race or a version we just appended.
+        backed = evidence_store.completion_backed_by_external(
+            cur, int(owner_id), source, external_id, task_id
+        )
         if backed is not None and int(backed["id"]) != int(completion_id):
             raise EvidenceAlreadyClaimed(
                 f"Evidence {proof['id']} already backs completion #{backed['id']} for task #{task_id}"
@@ -313,6 +318,7 @@ def corroborate(
     merged_inputs = dict(inputs or {})
     if evidence_ids:
         merged_inputs["evidence"] = evidence_ids
+        merged_inputs["evidence_versions"] = [evidence_store.version_ref(p) for p in proof_rows]
     merged_inputs.setdefault("provider_id", provider_id)
 
     row = assess(

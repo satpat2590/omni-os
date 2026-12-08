@@ -25,6 +25,7 @@
 | `017_connection_lifecycle.sql` | Adds `last_used_at` and `expires_at` (with a partial active-expiry index) to `atma_connections` for credential lifecycle tracking and time-bounded tokens. |
 | `018_dokim_workout_view.sql` | Creates the `dokim` schema and normalized daily workout views (`dokim.daily_workouts`, `dokim.whoop_daily_workouts`) over `public.plugin_records` (`record_type = 'workout'`). |
 | `019_dokim_provider_precedence.sql` | Adds `dokim_provider_precedence` (per-subtree / per-record-type provider ranking) and `plugin_records.entity_group_key` for cross-provider entity resolution. |
+| `021_evidence_versioning.sql` | Versions `evidence` (`version`, `supersedes`, `reporter`) so a provider correction or conflicting report appends a new immutable version instead of being dropped against the first one; Dokim verdicts bind to the exact version they judged. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

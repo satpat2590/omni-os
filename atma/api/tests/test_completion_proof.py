@@ -114,7 +114,7 @@ def test_the_same_workout_completes_a_task_once(clean_db, monkeypatch):
     assert clean_db.query("SELECT count(*) AS n FROM completion_evidence")[0]["n"] == 2
 
 
-def test_static_verdict_uses_the_linked_evidence_on_conflicting_reports(clean_db, monkeypatch):
+def test_a_correction_appends_a_new_version_and_binds_each_verdict(clean_db, monkeypatch):
     complete_task = _bridge(monkeypatch)
     _, token = connections.issue("check-in relay", ["check_in"])
     first_task = _task(clean_db, verification=POLICY)
@@ -127,23 +127,83 @@ def test_static_verdict_uses_the_linked_evidence_on_conflicting_reports(clean_db
     retry = complete_task(token, "second", other_task, evidence=corrected)
     repeated_event = complete_task(token, "third", other_task, evidence=corrected)
 
-    assert first["credit_state"] == second["credit_state"] == "unverified"
-    assert retry == second
+    # The first report stays unverified on its own version; the correction meets the 20-min rule and
+    # is graded on a NEW version, not silently against the stale 15-minute one.
+    assert first["credit_state"] == "unverified"
+    assert second["credit_state"] == "verified"
+    assert first["evidence_id"] != second["evidence_id"]
+    assert retry == second                                      # identical replay: same request ID, same result
     assert repeated_event["completion_id"] == second["completion_id"]
     assert repeated_event["points_earned"] == 0
-    assert first["evidence_id"] == second["evidence_id"]
-    linked, = clean_db.query(
-        """SELECT e.id::text AS id, e.meta FROM evidence e JOIN completion_evidence ce ON ce.evidence_id=e.id
-           WHERE ce.completion_id=%s""",
-        (second["completion_id"],),
+
+    versions = clean_db.query(
+        """SELECT id::text AS id, version, supersedes::text AS supersedes, reporter
+             FROM evidence WHERE source=%s AND external_id=%s ORDER BY version""",
+        (WORKOUT["source"], WORKOUT["external_id"]),
     )
-    assert linked == {"id": first["evidence_id"], "meta": {"duration_min": 15, "summary": "15 minutes"}}
-    assessment = dokim.latest_assessment(second["completion_id"])
-    assert assessment["verdict"] == "needs_owner"
-    assert assessment["inputs"]["evidence"] == [linked["id"]]
-    assert "15.0" in assessment["rationale"]
+    assert [v["version"] for v in versions] == [1, 2]
+    assert versions[1]["supersedes"] == versions[0]["id"]
+    assert versions[0]["reporter"] == versions[1]["reporter"]   # same reporter → a correction
+
+    # Each completion links the exact version it judged.
+    first_link = clean_db.query(
+        """SELECT e.id::text AS id, e.meta FROM evidence e JOIN completion_evidence ce ON ce.evidence_id=e.id
+           WHERE ce.completion_id=%s""", (first["completion_id"],))[0]
+    second_link = clean_db.query(
+        """SELECT e.id::text AS id, e.meta FROM evidence e JOIN completion_evidence ce ON ce.evidence_id=e.id
+           WHERE ce.completion_id=%s""", (second["completion_id"],))[0]
+    assert first_link == {"id": first["evidence_id"], "meta": {"duration_min": 15, "summary": "15 minutes"}}
+    assert second_link == {"id": second["evidence_id"], "meta": {"duration_min": 25, "summary": "25 minutes"}}
+
+    # Each assessment names the version it used, so its verdict can be reproduced from stored inputs.
+    first_assessment = dokim.latest_assessment(first["completion_id"])
+    assert first_assessment["verdict"] == "needs_owner"
+    assert "15.0" in first_assessment["rationale"]
+    assert first_assessment["inputs"]["evidence"] == [first["evidence_id"]]
+    assert first_assessment["inputs"]["evidence_versions"][0] == {
+        "id": first["evidence_id"], "version": 1, "content_hash": None,
+        "source": WORKOUT["source"], "external_id": WORKOUT["external_id"],
+        "reporter": versions[0]["reporter"],
+    }
+    second_assessment = dokim.latest_assessment(second["completion_id"])
+    assert second_assessment["verdict"] == "accepted"
+    assert second_assessment["inputs"]["evidence"] == [second["evidence_id"]]
+    assert second_assessment["inputs"]["evidence_versions"][0]["id"] == second["evidence_id"]
+    assert second_assessment["inputs"]["evidence_versions"][0]["version"] == 2
+
     row, = _rows(clean_db, other_task)
-    assert row["check_in"]["evidence"]["summary"] == linked["meta"]["summary"]
+    assert row["check_in"]["evidence"]["summary"] == second_link["meta"]["summary"]
+
+
+def test_conflicting_reports_from_different_reporters_keep_both_versions(clean_db, monkeypatch):
+    complete_task = _bridge(monkeypatch)
+    _, first_token = connections.issue("relay one", ["check_in"])
+    _, second_token = connections.issue("relay two", ["check_in"])
+    first_task = _task(clean_db, verification=POLICY)
+    other_task = _task(clean_db, verification=POLICY, recurring=True, pattern="daily")
+    first_evidence = CompletionEvidence(**{**WORKOUT, "summary": "15 minutes", "meta": {"duration_min": 15}})
+    second_evidence = CompletionEvidence(**{**WORKOUT, "summary": "25 minutes", "meta": {"duration_min": 25}})
+
+    first = complete_task(first_token, "a", first_task, evidence=first_evidence)
+    second = complete_task(second_token, "b", other_task, evidence=second_evidence)
+
+    versions = clean_db.query(
+        """SELECT id::text AS id, version, supersedes::text AS supersedes, reporter
+             FROM evidence WHERE source=%s AND external_id=%s ORDER BY version""",
+        (WORKOUT["source"], WORKOUT["external_id"]),
+    )
+    assert [v["version"] for v in versions] == [1, 2]
+    assert versions[1]["supersedes"] == versions[0]["id"]
+    assert versions[0]["reporter"] != versions[1]["reporter"]   # different reporters → a conflict
+
+    # Each conflicting report is graded on, and linked to, its own version.
+    assert first["credit_state"] == "unverified"
+    assert second["credit_state"] == "verified"
+    assert first["evidence_id"] != second["evidence_id"]
+    second_link = clean_db.query(
+        """SELECT e.id::text AS id, e.meta FROM evidence e JOIN completion_evidence ce ON ce.evidence_id=e.id
+           WHERE ce.completion_id=%s""", (second["completion_id"],))[0]
+    assert second_link == {"id": second["evidence_id"], "meta": {"duration_min": 25, "summary": "25 minutes"}}
 
 
 @pytest.mark.parametrize("metadata", ["legacy", {"summary": 5}])
@@ -151,7 +211,7 @@ def test_static_verdict_handles_legacy_evidence_metadata(clean_db, monkeypatch, 
     complete_task = _bridge(monkeypatch)
     _, token = connections.issue("check-in relay", ["check_in"])
     task_id = _task(clean_db, verification=POLICY)
-    proof, = clean_db.query(
+    legacy, = clean_db.query(
         """INSERT INTO evidence (owner_id, kind, source, external_id, meta)
            VALUES (1, 'telemetry', %s, %s, %s) RETURNING id::text AS id""",
         (WORKOUT["source"], WORKOUT["external_id"], Json(metadata)),
@@ -159,10 +219,19 @@ def test_static_verdict_handles_legacy_evidence_metadata(clean_db, monkeypatch, 
 
     result = complete_task(token, "legacy", task_id, evidence=CompletionEvidence(**WORKOUT))
 
-    assert result["evidence_id"] == proof["id"]
-    assert result["credit_state"] == "unverified"
+    # The malformed legacy row is kept as version 1 and the proper report supersedes it as version 2;
+    # the verdict is made on that new version, not the legacy metadata.
+    assert result["evidence_id"] != legacy["id"]
+    assert result["credit_state"] == "verified"
+    versions = clean_db.query(
+        """SELECT id::text AS id, version, supersedes::text AS supersedes
+             FROM evidence WHERE source=%s AND external_id=%s ORDER BY version""",
+        (WORKOUT["source"], WORKOUT["external_id"]),
+    )
+    assert [v["version"] for v in versions] == [1, 2]
+    assert versions[1]["supersedes"] == versions[0]["id"]
     row, = _rows(clean_db, task_id)
-    assert "summary" not in row["check_in"]["evidence"]
+    assert row["check_in"]["evidence"]["summary"] == WORKOUT["summary"]
 
 
 def test_the_snapshot_keeps_the_name_a_connection_had(clean_db, monkeypatch):
