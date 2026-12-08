@@ -11,6 +11,7 @@ import io
 import json
 import os
 import textwrap
+import threading
 import uuid
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
@@ -489,3 +490,200 @@ def test_sync_raising_provider_finalizes_sync_runs_and_core_runs(omni_db_url):
         conn.close()
     finally:
         unregister_plugin("mock_crash")
+
+
+class _OverlappingWearablePlugin:
+    """Offline provider whose first (slow) poll blocks on a barrier and returns stale data."""
+
+    def __init__(self, plugin_id: str = "mock_overlap") -> None:
+        self._id = plugin_id
+        self._lock = threading.Lock()
+        self._pull_index = 0
+        self.old_pull_blocked = threading.Event()
+        self.release_old = threading.Event()
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Mock Overlap",
+            description="Test provider",
+            auth=AuthSpec(kind="none"),
+            streams=(StreamSpec("workouts", "workout"),),
+            default_schedule="every 30m",
+            atma_compat=AtmaCompatSpec(compatible=False),
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        return HealthResult(ok=True, status="ok")
+
+    def _records(self, strain: float):
+        return [
+            PluginRecord(
+                plugin_id=self._id,
+                stream="workouts",
+                external_id="workout:overlap-1",
+                record_type="workout",
+                observed_at=datetime(2026, 4, 10, 14, 0, tzinfo=timezone.utc),
+                ended_at=datetime(2026, 4, 10, 14, 45, tzinfo=timezone.utc),
+                normalized={"strain": strain, "sport": "weightlifting"},
+                raw={"id": "overlap-1"},
+            )
+        ]
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        with self._lock:
+            self._pull_index += 1
+            idx = self._pull_index
+        if idx == 1:
+            # Slow, older poll: capture stale data, then wait until the newer poll commits.
+            recs = self._records(14.0)
+            self.old_pull_blocked.set()
+            if not self.release_old.wait(timeout=20):
+                raise RuntimeError("old poll was never released")
+            return SyncResult(
+                plugin_id=self._id,
+                ok=True,
+                records=recs,
+                next_cursor={"last_sync_at": "2026-04-10T14:00:00Z"},
+                counts={"workouts": 1},
+            )
+        # Fast, newer poll: a legitimate provider correction (strain 14.0 -> 16.5).
+        return SyncResult(
+            plugin_id=self._id,
+            ok=True,
+            records=self._records(16.5),
+            next_cursor={"last_sync_at": "2026-04-11T00:00:00Z"},
+            counts={"workouts": 1},
+        )
+
+
+def test_overlapping_syncs_do_not_regress_records_or_cursor(omni_db_url):
+    p = _OverlappingWearablePlugin()
+    register_plugin(p, replace=True)
+    try:
+        mgr = PluginManager(omni_db_url)
+        mgr.enable("mock_overlap", consumers=[])
+
+        results: dict = {}
+
+        def old_poll():
+            results["old"] = mgr.sync("mock_overlap")
+
+        t = threading.Thread(target=old_poll, daemon=True)
+        t.start()
+        assert p.old_pull_blocked.wait(timeout=10), "old poll never reached its pull barrier"
+
+        # Newer poll commits fully while the older poll is still blocked.
+        new_res = mgr.sync("mock_overlap")
+        assert new_res["ok"] is True
+
+        p.release_old.set()
+        t.join(timeout=20)
+        assert not t.is_alive(), "old poll did not finish after release"
+        old_res = results["old"]
+        assert old_res["ok"] is True
+
+        conn = psycopg2.connect(omni_db_url)
+        try:
+            with conn.cursor() as cur:
+                # The newer provider correction (16.5) survives; the stale 14.0 is rejected.
+                cur.execute(
+                    "select normalized->>'strain', sync_version from plugins.records "
+                    "where plugin_id = 'mock_overlap'"
+                )
+                strain, record_version = cur.fetchone()
+                assert strain == "16.5"
+                cur.execute(
+                    "select cursor->>'last_sync_at', cursor_version from plugins.configs "
+                    "where plugin_id = 'mock_overlap'"
+                )
+                cursor_ts, cursor_version = cur.fetchone()
+                assert cursor_ts == "2026-04-11T00:00:00Z"
+                assert record_version == cursor_version
+        finally:
+            conn.close()
+
+        # The stale poll's run has an accurate outcome: nothing written, one record skipped.
+        assert old_res["sink"]["inserted"] == 0
+        assert old_res["sink"]["updated"] == 0
+        assert old_res["sink"]["skipped"] == 1
+        old_run = next(
+            r for r in mgr.list_sync_runs("mock_overlap", limit=5) if r["id"] == old_res["sync_run_id"]
+        )
+        assert old_run["status"] == "ok"
+        assert old_run["records_updated"] == 0
+        assert old_run["records_skipped"] == 1
+    finally:
+        unregister_plugin("mock_overlap")
+
+
+def test_newer_provider_correction_is_applied(omni_db_url):
+    p = _MockWearablePlugin(plugin_id="mock_correct")
+    register_plugin(p, replace=True)
+    try:
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"})
+        mgr.enable("mock_correct", storage={"kind": "omni_db"}, consumers=[])
+
+        first = mgr.sync("mock_correct")
+        assert first["ok"] is True and first["sink"]["inserted"] == 2
+
+        p.strain = 16.5
+        second = mgr.sync("mock_correct")
+        assert second["ok"] is True and second["sink"]["updated"] == 2
+
+        conn = psycopg2.connect(omni_db_url)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select normalized->>'strain' from plugins.records "
+                    "where plugin_id = 'mock_correct' and stream = 'workouts'"
+                )
+                assert cur.fetchone()[0] == "16.5"
+        finally:
+            conn.close()
+    finally:
+        unregister_plugin("mock_correct")
+
+
+def test_failed_handoff_is_retryable_and_preserves_cursor(omni_db_url):
+    p = _MockWearablePlugin(plugin_id="mock_retry")
+    register_plugin(p, replace=True)
+    try:
+        state = {"failures_left": 1}
+
+        def flaky_runner(argv, input_text, cwd, timeout_s):
+            if state["failures_left"] > 0:
+                state["failures_left"] -= 1
+                return CommandResult(returncode=1, stdout="", stderr="ingest down")
+            return CommandResult(returncode=0, stdout='{"ok": true}\n', stderr="")
+
+        mgr = PluginManager(
+            omni_db_url,
+            env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"},
+            command_runner=flaky_runner,
+            atma_bin=Path("/fake/atma/bin/atma"),
+        )
+        mgr.enable("mock_retry", storage={"kind": "omni_db"}, consumers=["atma"])
+        cursor_before = mgr.get_config("mock_retry").cursor
+
+        res1 = mgr.sync("mock_retry", run_dokim=False)
+        assert res1["ok"] is False
+        assert res1["consumers"]["atma"]["ingest"]["returncode"] == 1
+        # Cursor must not advance after a failed handoff, so a retry re-fetches and re-handsoff.
+        assert mgr.get_config("mock_retry").cursor == cursor_before
+        assert mgr.list_sync_runs("mock_retry", limit=1)[0]["status"] == "failed"
+
+        res2 = mgr.sync("mock_retry", run_dokim=False)
+        assert res2["ok"] is True
+        assert mgr.get_config("mock_retry").cursor == {"last_sync_at": "2026-04-10T14:00:00Z"}
+        assert mgr.list_sync_runs("mock_retry", limit=1)[0]["status"] == "ok"
+    finally:
+        unregister_plugin("mock_retry")

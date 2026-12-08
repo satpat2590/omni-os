@@ -49,9 +49,16 @@ class SinkResult:
 
 @runtime_checkable
 class RecordSink(Protocol):
-    """Destination that persists canonical ``PluginRecord`` sequences."""
+    """Destination that persists canonical ``PluginRecord`` sequences.
 
-    def write(self, records: Sequence[PluginRecord]) -> SinkResult: ...
+    ``write()`` accepts an optional monotonic ``sync_version`` (the id of the sync run
+    that produced the records). Sinks that support versioning use it to refuse a stale,
+    slower poll from overwriting a record or cursor already advanced by a newer sync.
+    """
+
+    def write(
+        self, records: Sequence[PluginRecord], *, sync_version: Optional[int] = None
+    ) -> SinkResult: ...
 
 
 class JsonlDumpSink:
@@ -74,7 +81,10 @@ class JsonlDumpSink:
             return []
         return records_from_jsonl(self.path.read_text(encoding="utf-8"))
 
-    def write(self, records: Sequence[PluginRecord]) -> SinkResult:
+    def write(self, records: Sequence[PluginRecord], *, sync_version: Optional[int] = None) -> SinkResult:
+        # JSONL is not versioned: it has no monotonic version column. ``sync_version`` is
+        # accepted for protocol parity with ``PostgresSink`` and ignored here.
+        del sync_version
         items = list(records)
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -160,6 +170,10 @@ class PostgresSink:
     Accepts either an open DB-API connection (not closed by the sink) or a DSN string
     (opened lazily via ``psycopg2`` and closed after ``write()``). When ``owner_id`` is
     provided, upserts with ``owner_id`` and ``ON CONFLICT (owner_id, plugin_id, external_id)``.
+
+    When ``versioned=True`` the target table is assumed to carry a ``sync_version bigint``
+    column, and ``write(sync_version=...)`` refuses to overwrite a row that a newer sync
+    already advanced (``sync_version`` is the id of the sync run that produced the records).
     """
 
     def __init__(
@@ -170,6 +184,7 @@ class PostgresSink:
         table: str = "records",
         owner_id: Optional[str] = None,
         connect_timeout: int = 5,
+        versioned: bool = False,
     ) -> None:
         if not isinstance(schema, str) or not _IDENT_RE.match(schema):
             raise ValueError(f"invalid Postgres schema name: {schema!r}")
@@ -180,6 +195,7 @@ class PostgresSink:
         self.table = table
         self.owner_id = owner_id
         self.connect_timeout = int(connect_timeout)
+        self.versioned = bool(versioned)
 
     def _acquire(self):
         if isinstance(self._conn_or_dsn, str):
@@ -188,83 +204,75 @@ class PostgresSink:
             return psycopg2.connect(self._conn_or_dsn, connect_timeout=self.connect_timeout), True
         return self._conn_or_dsn, False
 
-    def write(self, records: Sequence[PluginRecord]) -> SinkResult:
+    def write(self, records: Sequence[PluginRecord], *, sync_version: Optional[int] = None) -> SinkResult:
         items = list(records)
         target = f"{self.schema}.{self.table}"
         if not items:
             return SinkResult(sink_kind="postgres", target=target)
+
+        versioned = self.versioned and sync_version is not None
+        tbl = f"{self.schema}.{self.table}"
+        id_columns = "owner_id, plugin_id, stream, external_id, record_type" if self.owner_id is not None else \
+            "plugin_id, stream, external_id, record_type"
+        id_placeholders = "%s, %s, %s, %s, %s" if self.owner_id is not None else "%s, %s, %s, %s"
+        conflict_target = "ON CONFLICT (owner_id, plugin_id, external_id)" if self.owner_id is not None else \
+            "ON CONFLICT (plugin_id, external_id)"
+
+        if versioned:
+            columns = (
+                f"{id_columns}, observed_at, ended_at, normalized, raw, content_hash, sync_version, synced_at"
+            )
+            placeholders = f"{id_placeholders}, %s, %s, %s::jsonb, %s::jsonb, %s, %s, now()"
+            version_guard = (
+                f"AND EXCLUDED.sync_version > {tbl}.sync_version"
+            )
+            set_version = "sync_version = EXCLUDED.sync_version, "
+        else:
+            columns = f"{id_columns}, observed_at, ended_at, normalized, raw, content_hash, synced_at"
+            placeholders = f"{id_placeholders}, %s, %s, %s::jsonb, %s::jsonb, %s, now()"
+            version_guard = ""
+            set_version = ""
+
+        sql = (
+            f"INSERT INTO {tbl} ({columns}) VALUES ({placeholders}) "
+            f"{conflict_target} DO UPDATE SET "
+            "stream = EXCLUDED.stream, "
+            "record_type = EXCLUDED.record_type, "
+            "observed_at = EXCLUDED.observed_at, "
+            "ended_at = EXCLUDED.ended_at, "
+            "normalized = EXCLUDED.normalized, "
+            "raw = EXCLUDED.raw, "
+            "content_hash = EXCLUDED.content_hash, "
+            f"{set_version}"
+            "synced_at = now() "
+            f"WHERE {tbl}.content_hash IS DISTINCT FROM EXCLUDED.content_hash "
+            f"{version_guard} "
+            "RETURNING (xmax = 0) AS inserted"
+        )
 
         conn, should_close = self._acquire()
         inserted = 0
         updated = 0
         skipped = 0
         try:
-            if self.owner_id is not None:
-                sql = (
-                    f"INSERT INTO {self.schema}.{self.table} ("
-                    "owner_id, plugin_id, stream, external_id, record_type, "
-                    "observed_at, ended_at, normalized, raw, content_hash, synced_at"
-                    ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, now()) "
-                    "ON CONFLICT (owner_id, plugin_id, external_id) DO UPDATE SET "
-                    "stream = EXCLUDED.stream, "
-                    "record_type = EXCLUDED.record_type, "
-                    "observed_at = EXCLUDED.observed_at, "
-                    "ended_at = EXCLUDED.ended_at, "
-                    "normalized = EXCLUDED.normalized, "
-                    "raw = EXCLUDED.raw, "
-                    "content_hash = EXCLUDED.content_hash, "
-                    "synced_at = now() "
-                    f"WHERE {self.schema}.{self.table}.content_hash IS DISTINCT FROM EXCLUDED.content_hash "
-                    "RETURNING (xmax = 0) AS inserted"
-                )
-            else:
-                sql = (
-                    f"INSERT INTO {self.schema}.{self.table} ("
-                    "plugin_id, stream, external_id, record_type, "
-                    "observed_at, ended_at, normalized, raw, content_hash, synced_at"
-                    ") VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, now()) "
-                    "ON CONFLICT (plugin_id, external_id) DO UPDATE SET "
-                    "stream = EXCLUDED.stream, "
-                    "record_type = EXCLUDED.record_type, "
-                    "observed_at = EXCLUDED.observed_at, "
-                    "ended_at = EXCLUDED.ended_at, "
-                    "normalized = EXCLUDED.normalized, "
-                    "raw = EXCLUDED.raw, "
-                    "content_hash = EXCLUDED.content_hash, "
-                    "synced_at = now() "
-                    f"WHERE {self.schema}.{self.table}.content_hash IS DISTINCT FROM EXCLUDED.content_hash "
-                    "RETURNING (xmax = 0) AS inserted"
-                )
-
             with conn.cursor() as cur:
                 for rec in items:
                     norm_json = json.dumps(rec.normalized, sort_keys=True, default=str)
                     raw_json = json.dumps(rec.raw, sort_keys=True, default=str)
-                    if self.owner_id is not None:
-                        params = (
-                            self.owner_id,
-                            rec.plugin_id,
-                            rec.stream,
-                            rec.external_id,
-                            rec.record_type,
-                            rec.observed_at,
-                            rec.ended_at,
-                            norm_json,
-                            raw_json,
-                            rec.content_hash,
-                        )
-                    else:
-                        params = (
-                            rec.plugin_id,
-                            rec.stream,
-                            rec.external_id,
-                            rec.record_type,
-                            rec.observed_at,
-                            rec.ended_at,
-                            norm_json,
-                            raw_json,
-                            rec.content_hash,
-                        )
+                    base = (
+                        (self.owner_id,) if self.owner_id is not None else ()
+                    ) + (
+                        rec.plugin_id,
+                        rec.stream,
+                        rec.external_id,
+                        rec.record_type,
+                        rec.observed_at,
+                        rec.ended_at,
+                        norm_json,
+                        raw_json,
+                        rec.content_hash,
+                    )
+                    params = base + ((sync_version,) if versioned else ())
                     cur.execute(sql, params)
                     row = cur.fetchone()
                     if row is None:
@@ -308,9 +316,11 @@ class CompositeSink:
     def sinks(self) -> Tuple[RecordSink, ...]:
         return self._sinks
 
-    def write(self, records: Sequence[PluginRecord]) -> SinkResult:
+    def write(self, records: Sequence[PluginRecord], *, sync_version: Optional[int] = None) -> SinkResult:
         items = list(records)
-        child_results: List[SinkResult] = [sink.write(items) for sink in self._sinks]
+        child_results: List[SinkResult] = [
+            sink.write(items, sync_version=sync_version) for sink in self._sinks
+        ]
         return SinkResult(
             sink_kind="composite",
             written=sum(r.written for r in child_results),

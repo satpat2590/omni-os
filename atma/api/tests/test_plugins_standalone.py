@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import sqlite3
+import threading
 from contextlib import redirect_stdout
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -619,3 +620,134 @@ def test_build_sdk_config_respects_atma_compat_consumers(clean_plugins):
     )
     assert spotify_row_cfg.consumers == ()
     get_plugin("spotify").validate_config(spotify_row_cfg)
+
+
+class _OverlappingAtmaWearable:
+    """Offline wearable whose first (slow) poll blocks on a barrier and returns stale data."""
+
+    def __init__(self, plugin_id: str = "mock_overlap") -> None:
+        self._id = plugin_id
+        self._lock = threading.Lock()
+        self._pull_index = 0
+        self.old_pull_blocked = threading.Event()
+        self.release_old = threading.Event()
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Mock Overlap",
+            description="Offline test wearable",
+            auth=AuthSpec(kind="none"),
+            streams=(StreamSpec("workouts", "workout"),),
+            default_schedule="every 30m",
+            atma_compat=AtmaCompatSpec(compatible=False),
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        return HealthResult(ok=True, status="ok")
+
+    def _records(self, strain: float):
+        return [
+            PluginRecord(
+                plugin_id=self._id,
+                stream="workouts",
+                external_id="workout:overlap-1",
+                record_type="workout",
+                observed_at=datetime(2026, 7, 29, 14, 0, tzinfo=timezone.utc),
+                ended_at=datetime(2026, 7, 29, 14, 45, tzinfo=timezone.utc),
+                normalized={"strain": strain, "sport": "weightlifting"},
+                raw={"id": "overlap-1"},
+            )
+        ]
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        with self._lock:
+            self._pull_index += 1
+            idx = self._pull_index
+        if idx == 1:
+            # Slow, older poll: capture stale data, then wait until the newer poll commits.
+            recs = self._records(12.4)
+            self.old_pull_blocked.set()
+            if not self.release_old.wait(timeout=20):
+                raise RuntimeError("old poll was never released")
+            return SyncResult(
+                plugin_id=self._id,
+                ok=True,
+                records=recs,
+                next_cursor={"last_sync_at": "2026-07-29T14:00:00Z"},
+                counts={"workouts": 1},
+            )
+        # Fast, newer poll: a legitimate provider correction (strain 12.4 -> 15.0).
+        return SyncResult(
+            plugin_id=self._id,
+            ok=True,
+            records=self._records(15.0),
+            next_cursor={"last_sync_at": "2026-07-30T14:00:00Z"},
+            counts={"workouts": 1},
+        )
+
+
+def test_overlapping_syncs_do_not_regress_records_or_cursor(clean_plugins):
+    p = _OverlappingAtmaWearable()
+    register_plugin(p, replace=True)
+    try:
+        plugins.enable_plugin("mock_overlap", owner_id=1)
+
+        results: dict = {}
+
+        def old_poll():
+            results["old"] = plugins.sync_plugin("mock_overlap", owner_id=1, database=clean_plugins)
+
+        t = threading.Thread(target=old_poll, daemon=True)
+        t.start()
+        assert p.old_pull_blocked.wait(timeout=10), "old poll never reached its pull barrier"
+
+        new_res = plugins.sync_plugin("mock_overlap", owner_id=1, database=clean_plugins)
+        assert new_res["ok"] is True and new_res["records_inserted"] == 1
+
+        p.release_old.set()
+        t.join(timeout=20)
+        assert not t.is_alive(), "old poll did not finish after release"
+        old_res = results["old"]
+        assert old_res["ok"] is True
+
+        # The newer provider correction (15.0) survives; the stale 12.4 is rejected.
+        recs = plugins.list_plugin_records("mock_overlap", owner_id=1)
+        assert len(recs) == 1 and recs[0]["normalized"]["strain"] == 15.0
+        cfg = plugins.get_plugin_config("mock_overlap", owner_id=1)
+        assert cfg["cursor"]["last_sync_at"] == "2026-07-30T14:00:00Z"
+
+        # The stale poll's run has an accurate outcome: nothing upserted, one record skipped.
+        assert old_res["records_upserted"] == 0
+        assert old_res["records_skipped"] == 1
+        old_run = next(
+            r for r in plugins.list_sync_runs("mock_overlap", owner_id=1, limit=5)
+            if r["id"] == old_res["sync_run_id"]
+        )
+        assert old_run["status"] == "ok"
+        assert old_run["records_upserted"] == 0
+    finally:
+        unregister_plugin("mock_overlap")
+
+
+def test_newer_provider_correction_is_applied(clean_plugins, mock_wearable):
+    env = {"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "tok"}
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+
+    r1 = plugins.sync_plugin("mock_whoop", owner_id=1, env=env)
+    assert r1["ok"] is True and r1["records_inserted"] == 2
+
+    mock_wearable.strain = 15.0
+    r2 = plugins.sync_plugin("mock_whoop", owner_id=1, env=env)
+    assert r2["ok"] is True and r2["records_updated"] == 2
+
+    recs = plugins.list_plugin_records("mock_whoop", owner_id=1)
+    assert {r["normalized"]["strain"] for r in recs} == {15.0}

@@ -180,10 +180,13 @@ def _upsert_records(
     database: Database,
     owner_id: int,
     records: Sequence[Any],
+    sync_version: Optional[int] = None,
 ) -> Tuple[int, int, int]:
     """Upsert canonical PluginRecords into ``public.plugin_records``.
 
-    Returns ``(inserted, updated, skipped)``.
+    Returns ``(inserted, updated, skipped)``. When ``sync_version`` is provided (the id of
+    the sync run that produced ``records``) a slower, older poll cannot overwrite a row a
+    newer sync already advanced.
     """
     inserted = 0
     updated = 0
@@ -191,11 +194,26 @@ def _upsert_records(
     if not records:
         return inserted, updated, skipped
 
+    versioned = sync_version is not None
+    if versioned:
+        columns = (
+            "owner_id, plugin_id, stream, external_id, record_type, observed_at, ended_at, "
+            "normalized, raw, content_hash, sync_version, ingested_at"
+        )
+        placeholders = "%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, NOW()"
+        version_guard = " AND EXCLUDED.sync_version > public.plugin_records.sync_version"
+        set_version = "sync_version = EXCLUDED.sync_version, "
+    else:
+        columns = (
+            "owner_id, plugin_id, stream, external_id, record_type, observed_at, ended_at, "
+            "normalized, raw, content_hash, ingested_at"
+        )
+        placeholders = "%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, NOW()"
+        version_guard = ""
+        set_version = ""
+
     sql = (
-        "INSERT INTO public.plugin_records ("
-        "  owner_id, plugin_id, stream, external_id, record_type, "
-        "  observed_at, ended_at, normalized, raw, content_hash, ingested_at"
-        ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, NOW()) "
+        f"INSERT INTO public.plugin_records ({columns}) VALUES ({placeholders}) "
         "ON CONFLICT (owner_id, plugin_id, external_id) DO UPDATE SET "
         "  stream = EXCLUDED.stream, "
         "  record_type = EXCLUDED.record_type, "
@@ -204,27 +222,29 @@ def _upsert_records(
         "  normalized = EXCLUDED.normalized, "
         "  raw = EXCLUDED.raw, "
         "  content_hash = EXCLUDED.content_hash, "
+        f"  {set_version}"
         "  ingested_at = NOW() "
         "WHERE public.plugin_records.content_hash IS DISTINCT FROM EXCLUDED.content_hash "
+        f"{version_guard} "
         "RETURNING (xmax = 0) AS inserted"
     )
     with database.cursor() as cur:
         for rec in records:
-            cur.execute(
-                sql,
-                (
-                    int(owner_id),
-                    rec.plugin_id,
-                    rec.stream,
-                    rec.external_id,
-                    rec.record_type,
-                    rec.observed_at,
-                    rec.ended_at,
-                    json.dumps(rec.normalized, sort_keys=True, default=str),
-                    json.dumps(rec.raw, sort_keys=True, default=str),
-                    rec.content_hash,
-                ),
+            params = (
+                int(owner_id),
+                rec.plugin_id,
+                rec.stream,
+                rec.external_id,
+                rec.record_type,
+                rec.observed_at,
+                rec.ended_at,
+                json.dumps(rec.normalized, sort_keys=True, default=str),
+                json.dumps(rec.raw, sort_keys=True, default=str),
+                rec.content_hash,
             )
+            if versioned:
+                params += (sync_version,)
+            cur.execute(sql, params)
             row = cur.fetchone()
             if row is None:
                 skipped += 1
@@ -767,7 +787,7 @@ def sync_plugin(
         }
 
     try:
-        inserted, updated, skipped = _upsert_records(conn, owner_id, records_to_write)
+        inserted, updated, skipped = _upsert_records(conn, owner_id, records_to_write, sync_version=sync_run_id)
     except Exception as exc:  # noqa: BLE001
         err_msg = f"record upsert failed: {exc}"
         _finish_sync_run(
@@ -795,10 +815,10 @@ def sync_plugin(
     )
     conn.query(
         "UPDATE public.plugin_configs SET "
-        "  cursor = %s::jsonb, last_sync_status = 'ok', last_sync_at = NOW(), "
+        "  cursor = %s::jsonb, cursor_version = %s, last_sync_status = 'ok', last_sync_at = NOW(), "
         "  last_sync_error = NULL, updated_at = NOW() "
-        "WHERE owner_id = %s AND plugin_id = %s",
-        (json.dumps(next_cursor, sort_keys=True), int(owner_id), manifest.id),
+        "WHERE owner_id = %s AND plugin_id = %s AND %s > cursor_version",
+        (json.dumps(next_cursor, sort_keys=True), int(sync_run_id), int(owner_id), manifest.id, int(sync_run_id)),
     )
     out = {
         "ok": True,
