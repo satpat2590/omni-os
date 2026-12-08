@@ -123,6 +123,33 @@ def mock_whoop(monkeypatch):
     unregister_plugin(p._id)
 
 
+FROZEN_NOW = datetime(2026, 6, 15, 12, 0, 0, tzinfo=timezone.utc)  # noon UTC (Monday)
+
+
+@pytest.fixture
+def frozen_clock(monkeypatch):
+    """Pin the app and test clock to a fixed noon UTC.
+
+    ``dokim_runner.check_window_for_completion`` derives a UTC ``[00:00, 24:00)`` day window from
+    the check-in's ``completed_at``. Emitting WHOOP evidence at ``now - 2h/3h`` crossed into the
+    previous UTC day whenever the suite ran 00:00-03:00 UTC, leaving the signals outside the window
+    and corroboration silently unverified. Freezing the app clock (``main.datetime`` sets
+    ``completed_at``; ``dokim_runner.datetime`` is the runner's ``now_utc``) and the test's own
+    ``now`` makes the offsets deterministic and same-day.
+    """
+    import main
+    from utils import dokim_runner
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return FROZEN_NOW
+
+    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(dokim_runner, "datetime", Clock)
+    return FROZEN_NOW
+
+
 def _create_verified_only_gym_routine(db, provider_id: str):
     rows = db.query("SELECT id FROM public.tags WHERE category='physical' AND name='Movement'")
     move_id = rows[0]["id"] if rows else db.query(
@@ -147,7 +174,7 @@ def _physical_node(tree_payload: dict) -> dict:
 
 @pytest.mark.asyncio
 async def test_gym_bot_checkin_corroborated_by_whoop_workout_increments_verified_soul_tree_points(
-    clean_db, bridge, mock_whoop
+    clean_db, bridge, mock_whoop, frozen_clock
 ):
     plugins.enable_plugin(mock_whoop._id, owner_id=1)
     task = _create_verified_only_gym_routine(clean_db, mock_whoop._id)
@@ -175,7 +202,7 @@ async def test_gym_bot_checkin_corroborated_by_whoop_workout_increments_verified
         assert phys_before["verified_completions"] == 0
 
         # 2. Mocked WHOOP syncs a 45-min workout via `atma plugin sync` -> post-sync Dokim runs
-        now = datetime.now(timezone.utc)
+        now = FROZEN_NOW
         mock_whoop.records = [
             PluginRecord(
                 plugin_id=mock_whoop._id,
@@ -207,7 +234,7 @@ async def test_gym_bot_checkin_corroborated_by_whoop_workout_increments_verified
 
 @pytest.mark.asyncio
 async def test_gym_bot_checkin_corroborated_by_whoop_daily_hr_spike_without_logged_workout(
-    clean_db, bridge, mock_whoop
+    clean_db, bridge, mock_whoop, frozen_clock
 ):
     plugins.enable_plugin(mock_whoop._id, owner_id=1)
     task = _create_verified_only_gym_routine(clean_db, mock_whoop._id)
@@ -228,7 +255,7 @@ async def test_gym_bot_checkin_corroborated_by_whoop_daily_hr_spike_without_logg
         assert phys_before["verified_points"] == 0 and phys_before["unverified_points"] == 10
 
         # 2. WHOOP syncs daily_hr (max_hr=170, strain=10.4, no hr_delta_bpm) + recovery (resting_hr=54 -> delta=116 >= 35)
-        now = datetime.now(timezone.utc)
+        now = FROZEN_NOW
         mock_whoop.records = [
             PluginRecord(
                 plugin_id=mock_whoop._id,
