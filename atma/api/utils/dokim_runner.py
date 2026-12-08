@@ -715,6 +715,31 @@ def run_dokim_checks(
 
     for check_id in pending_ids:
         with database.cursor() as cur:
+            # Read the check without locking so its locks are taken in the same
+            # order as a hard delete's FK cascade: task_completions before
+            # dokim_checks. Locking the check row first inverts with a concurrent
+            # completion delete, which holds the completion while its cascade
+            # deletes the check (OMNI-172).
+            cur.execute("SELECT * FROM public.dokim_checks WHERE id = %s", (check_id,))
+            check = cur.fetchone()
+            if not check or check["status"] != "pending":
+                continue
+
+            comp = None
+            if check["completion_id"] is not None:
+                # Lock the completion before the check, matching the cascade order.
+                cur.execute(
+                    "SELECT id, task_id, credit_state, points, completed_at "
+                    "FROM public.task_completions WHERE id = %s FOR UPDATE",
+                    (check["completion_id"],),
+                )
+                comp = cur.fetchone()
+                if not comp:
+                    # The completion is gone; its cascade removed this check too.
+                    continue
+
+            # Now claim the check row and re-read it under the lock. A concurrent
+            # delete may have removed it while we were locking the completion.
             cur.execute("SELECT * FROM public.dokim_checks WHERE id = %s FOR UPDATE", (check_id,))
             check = cur.fetchone()
             if not check or check["status"] != "pending":
@@ -732,38 +757,22 @@ def run_dokim_checks(
                 results.append({"kind": "check", "check_id": check_id, "status": "skipped", "detail": "task deleted"})
                 continue
 
-            comp = None
-            if check["completion_id"] is not None:
-                cur.execute(
-                    "SELECT id, task_id, credit_state, points, completed_at FROM public.task_completions WHERE id = %s",
-                    (check["completion_id"],),
-                )
-                comp = cur.fetchone()
-                if not comp:
-                    if not dry_run:
-                        cur.execute(
-                            "UPDATE public.dokim_checks SET status='skipped', last_error='completion deleted', updated_at=NOW() WHERE id=%s",
-                            (check_id,),
-                        )
-                    counts["skipped"] += 1
-                    results.append({"kind": "check", "check_id": check_id, "status": "skipped", "detail": "completion deleted"})
-                    continue
-                if comp["credit_state"] == "verified":
-                    if not dry_run:
-                        cur.execute(
-                            "UPDATE public.dokim_checks SET status='skipped', last_error='completion already verified', updated_at=NOW() WHERE id=%s",
-                            (check_id,),
-                        )
-                    counts["skipped"] += 1
-                    results.append({
-                        "kind": "check",
-                        "check_id": check_id,
-                        "task_id": int(task["id"]),
-                        "completion_id": int(comp["id"]),
-                        "status": "skipped",
-                        "detail": "completion already verified",
-                    })
-                    continue
+            if comp is not None and comp["credit_state"] == "verified":
+                if not dry_run:
+                    cur.execute(
+                        "UPDATE public.dokim_checks SET status='skipped', last_error='completion already verified', updated_at=NOW() WHERE id=%s",
+                        (check_id,),
+                    )
+                counts["skipped"] += 1
+                results.append({
+                    "kind": "check",
+                    "check_id": check_id,
+                    "task_id": int(task["id"]),
+                    "completion_id": int(comp["id"]),
+                    "status": "skipped",
+                    "detail": "completion already verified",
+                })
+                continue
 
             resolved = dokim_rules.ResolvedRule.from_snapshot(check.get("rule_snapshot") or {})
             if resolved is None:
