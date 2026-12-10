@@ -1346,19 +1346,22 @@ nodes:
     name: Japanese
     category: mental
     parent: mental/languages
-    description: General Japanese study spanning multiple scripts, JLPT prep, reading, and mixed textbook lessons.
+    description: General Japanese study spanning several skills at once, mixed textbook or course-app lessons, and broad JLPT
+      preparation.
     outcome: I intend to study or practice the Japanese language.
     includes:
-      - Mixed Japanese lessons (e.g., Genki chapters, combining hiragana and katakana, general vocabulary)
-      - Speaking practice, pitch accent, and broad JLPT mock exams
+      - Mixed Japanese lessons (e.g., Genki chapters, course-app units, or reviewing hiragana and katakana together)
+      - Broad JLPT preparation and full-length mock exams spanning several sections
     excludes:
-      - Single-focus drills in Hiragana, Katakana, Kanji, Grammar, or Listening (use dedicated children)
+      - Single-skill work in Hiragana, Katakana, Kanji, Vocabulary, Grammar, Reading, Listening, Speaking, or Writing (use
+        the dedicated child)
       - Other human languages (use mental/languages/*)
+      - Planning travel to Japan or eating Japanese food without language study (abstain or use the matching node)
     examples:
       - Practice Japanese
       - Review hiragana and katakana
       - Complete chapter four in the Genki Japanese textbook
-      - Practice Japanese self-introduction with a tutor
+      - Finish a Japanese course unit on a language-learning app
       - Take a full-length JLPT N4 mock exam
     governance: null
   - id: mental/languages/japanese/grammar
@@ -1373,6 +1376,7 @@ nodes:
     excludes:
       - Kana script recognition (use hiragana or katakana) or character stroke/radical recall (use kanji)
       - Audio comprehension drills (use mental/languages/japanese/listening)
+      - Vocabulary word decks (use mental/languages/japanese/vocabulary) or free composition (use mental/languages/japanese/writing)
     examples:
       - Study Japanese grammar
       - Contrast wa and ga Japanese particle nuances
@@ -1392,6 +1396,7 @@ nodes:
     excludes:
       - Katakana loanword script (use katakana) or Chinese-origin characters (use kanji)
       - Comparing both hiragana and katakana together (use mental/languages/japanese)
+      - Reading Japanese passages or composing sentences (use mental/languages/japanese/reading or writing)
     examples:
       - Practice hiragana
       - Learn the hiragana alphabet
@@ -1403,17 +1408,18 @@ nodes:
     name: Kanji
     category: mental
     parent: mental/languages/japanese
-    description: Japanese kanji characters, radicals, stroke order, onyomi/kunyomi readings, and jukugo compounds.
+    description: Japanese kanji characters, radicals, stroke order, and onyomi/kunyomi readings of individual characters.
     outcome: I intend to study or practice Japanese kanji and radicals.
     includes:
-      - Learning JLPT kanji, WaniKani/Heisig decks, stroke order, and compound readings
+      - Learning JLPT kanji, WaniKani/Heisig decks, stroke order, and on/kun character readings
       - Memorizing the 214 kanji radicals and breaking complex characters into semantic components
     excludes:
       - Phonetic syllabaries (use hiragana or katakana)
       - Sentence grammar particles (use mental/languages/japanese/grammar)
+      - Word meanings from vocabulary decks or word lists (use mental/languages/japanese/vocabulary)
     examples:
       - Practice kanji
-      - Memorize fifteen new JLPT N5 kanji compounds
+      - Learn onyomi and kunyomi readings for ten N5 kanji
       - Drill semantic kanji radicals for water, fire, and tree
       - Write kanji stroke order on squared practice sheets
       - Clear daily WaniKani kanji and radical flashcards
@@ -1449,12 +1455,104 @@ nodes:
     excludes:
       - Reading/writing scripts (use hiragana, katakana, or kanji) or particle syntax (use grammar)
       - Passively watching entertainment without language study intent (abstain)
+      - Conversation, pronunciation, or pitch accent production (use mental/languages/japanese/speaking)
     examples:
       - Practice Japanese listening comprehension
       - Shadow a five-minute native Japanese dialogue
       - Listen to a Japanese podcast without transcript
       - Complete JLPT N4 audio comprehension questions
       - Watch Japanese news clip without English subtitles
+    governance: null
+  - id: mental/languages/japanese/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Reading Japanese text for comprehension: graded readers, manga, news articles, light novels, and native
+      written material.'
+    outcome: I intend to read Japanese text and understand it.
+    includes:
+      - Graded readers, manga, light novels, and children's books read in Japanese
+      - Easy news articles, web articles, and reading-comprehension passages including JLPT reading sections
+      - Intensive reading with a dictionary or furigana lookups
+    excludes:
+      - Recognition drills on isolated kana or kanji (use mental/languages/japanese/hiragana, katakana, or kanji)
+      - Reading books in English or other languages (use mental/reading-and-research/*)
+      - Studying a single grammar pattern (use mental/languages/japanese/grammar)
+    examples:
+      - Read in Japanese for twenty minutes
+      - Read a level two Japanese graded reader
+      - Read a chapter of a manga in Japanese
+      - Read an easy Japanese news article with a dictionary
+      - Complete a JLPT N4 reading comprehension passage
+      - Read a Japanese light novel chapter without furigana
+    governance: null
+  - id: mental/languages/japanese/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Spoken Japanese production: conversation lessons, tutor sessions, language exchanges, pronunciation, and
+      pitch accent.'
+    outcome: I intend to speak Japanese aloud or improve my Japanese pronunciation.
+    includes:
+      - Conversation lessons with a tutor or a language-exchange partner in Japanese
+      - Pronunciation, pitch accent, and mora timing drills
+      - 'Speaking aloud: self-introductions, roleplays, and recorded monologues'
+    excludes:
+      - Listening to native audio for comprehension (use mental/languages/japanese/listening)
+      - Written composition (use mental/languages/japanese/writing)
+      - Multi-language exchange meetups (use mental/languages)
+    examples:
+      - Practice speaking Japanese
+      - Have a Japanese conversation session with an online tutor
+      - Drill Japanese pitch accent on two-mora nouns
+      - Record a one-minute spoken Japanese self-introduction
+      - Roleplay ordering food at a restaurant in Japanese
+      - Japanese language exchange call with a native speaker
+    governance: null
+  - id: mental/languages/japanese/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Japanese word knowledge: core frequency decks, spaced-repetition vocabulary reviews, word lists, counters,
+      and set phrases.'
+    outcome: I intend to learn or review Japanese vocabulary words.
+    includes:
+      - Spaced-repetition vocabulary decks (core 2k/6k, Anki, JLPT word lists) and new-word reviews
+      - Sentence mining new words from native material into flashcards
+      - Counters, set phrases, and topical word sets such as food, travel, or numbers
+    excludes:
+      - Single kanji characters, radicals, readings, or stroke order (use mental/languages/japanese/kanji)
+      - Grammar patterns, particles, or conjugation rules (use mental/languages/japanese/grammar)
+      - Kana syllabary recognition (use mental/languages/japanese/hiragana or katakana)
+    examples:
+      - Study Japanese vocabulary
+      - Review fifty cards in a core Japanese word deck
+      - Learn twenty JLPT N4 vocabulary words
+      - Memorize Japanese counters for flat objects and small animals
+      - Add ten mined words from a Japanese article to flashcards
+      - Drill Japanese food and restaurant vocabulary
+    governance: null
+  - id: mental/languages/japanese/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Composing Japanese text: journal entries, original sentences, messages, short essays, and corrected writing
+      practice.'
+    outcome: I intend to write in Japanese to express my own ideas.
+    includes:
+      - Journaling, short essays, and messages composed in Japanese
+      - Translation-into-Japanese exercises and composing original sentences
+      - Submitting Japanese writing to native speakers for correction
+    excludes:
+      - Handwriting kana or kanji stroke order (use mental/languages/japanese/hiragana, katakana, or kanji)
+      - Writing in English or other languages (use mental/writing/*)
+      - Fill-in-the-blank grammar drills (use mental/languages/japanese/grammar)
+    examples:
+      - Practice writing in Japanese
+      - Write a five-sentence Japanese journal entry
+      - Compose a Japanese email to a language partner
+      - Translate a short English paragraph into Japanese
+      - Post a Japanese paragraph for native speaker corrections
     governance: null
   - id: mental/languages/spanish
     name: Spanish

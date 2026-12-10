@@ -3534,6 +3534,228 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "m-jp-vocab-due",
+      "title": "japanese vocab reviews",
+      "description": "clear the due cards in my core 2k deck",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-vocab-n3",
+      "title": "learn n3 words",
+      "description": "japanese word list, 30 new",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-counters",
+      "title": "japanese counters",
+      "description": "hon, mai, hiki",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-sentence-mining",
+      "title": "sentence mining",
+      "description": "pull new japanese words from a youtube video into anki",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-manga",
+      "title": "read yotsuba",
+      "description": "two chapters in japanese",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-nhk-easy",
+      "title": "nhk easy article",
+      "description": "read one and look up the unknown words",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-tadoku",
+      "title": "tadoku graded reader level 1",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-dokkai",
+      "title": "jlpt n3 dokkai practice",
+      "description": "reading comprehension section",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-italki",
+      "title": "italki lesson",
+      "description": "japanese conversation, 45 min",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-pitch",
+      "title": "pitch accent drills",
+      "description": "japanese minimal pairs",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-exchange-call",
+      "title": "voice call with my exchange partner",
+      "description": "speak only japanese",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-jikoshoukai",
+      "title": "practice my jikoshoukai out loud",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-diary",
+      "title": "nikki",
+      "description": "write 5 sentences in japanese about my day",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-corrections",
+      "title": "nihongo journal",
+      "description": "one paragraph, get it corrected by natives",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-translate-blog",
+      "title": "translate my blog intro into japanese",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-texting",
+      "title": "texting practice in japanese",
+      "description": "write replies to my tutor",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "x-japan-ryokan",
+      "title": "book a ryokan for the kyoto trip",
+      "description": "",
+      "expect_abstain": true,
+      "split": "holdout"
+    },
+    {
+      "id": "x-anime-binge",
+      "title": "binge an anime series",
+      "description": "just relaxing tonight",
+      "expect_abstain": true,
+      "split": "dev_cal"
     }
   ]
 }
