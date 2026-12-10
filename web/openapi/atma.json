@@ -3,7 +3,7 @@
   "info": {
     "title": "Atma bridge",
     "version": "1.0.0",
-    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry."
+    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry. Discovery (/.well-known/atma) keeps version 1 and this document's version stays 1.0.0. It also reports commit (the checkout git SHA) and web_build (the SHA stamped into the served app). web_stale is true when that app does not match web/."
   },
   "servers": [],
   "security": [
@@ -2637,6 +2637,71 @@
           "rest_base",
           "auth"
         ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Discovery document version. This stays 1."
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Git SHA of the checkout serving this bridge. Null when it is not a git checkout."
+          },
+          "web_build": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Git SHA stamped into the served app (index.html meta name omni-build). Null when the app is not built or has no stamp."
+          },
+          "web_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when the served app was not built from this checkout's web/ tree (sources or the lockfile). False when nothing is served or the bundle matches. Null when a bundle is served and this checkout has no git HEAD."
+          },
+          "mcp_url": {
+            "type": "string"
+          },
+          "rest_base": {
+            "type": "string"
+          },
+          "openapi_url": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tls": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
         "additionalProperties": true
       },
       "ExternalAction": {

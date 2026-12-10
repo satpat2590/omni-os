@@ -11,6 +11,7 @@ else ``web/dist`` once built); served from elsewhere, its origin must pass the C
 """
 import asyncio
 import hashlib
+import importlib.util
 import inspect
 import os
 import ssl
@@ -41,6 +42,21 @@ from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
+
+
+def _load_web_build():
+    """The stdlib rebuild helper, loaded by path so ``scripts/`` is not on ``sys.path``."""
+    path = ROOT / "scripts" / "web_build.py"
+    spec = importlib.util.spec_from_file_location("omni_web_build", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+web_build = _load_web_build()
 from main import build_skill_tree_payload, complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
 from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins
 from fastapi import HTTPException
@@ -1185,17 +1201,32 @@ def _base_url(request: Request):
     return f"{request.url.scheme}://{host}"
 
 
-async def well_known(request: Request):
-    base = _base_url(request)
+def discovery_body(base, env=None):
+    """The public discovery document. ``version`` stays 1; build identity is added beside it.
+
+    ``commit`` is this checkout's HEAD. ``web_build`` is the SHA stamped into the app this
+    process serves (read from disk, so a rebuild shows up without restarting the bridge).
+    ``web_stale`` is true when that bundle does not match this checkout's ``web/`` tree.
+    """
+    if env is None:
+        env = os.environ
+    directory = app_dir(env)
+    status = web_build.bundle_status(ROOT, directory)
     ca = ca_file()
-    body = {"service": "atma", "version": DISCOVERY_VERSION, "mcp_url": base + "/mcp", "rest_base": base + "/api",
+    return {"service": "atma", "version": DISCOVERY_VERSION,
+            "commit": status.commit, "web_build": status.web_build, "web_stale": status.web_stale,
+            "mcp_url": base + "/mcp", "rest_base": base + "/api",
             "openapi_url": base + "/api/openapi.json",
             "auth": {"scheme": "bearer", "header": "Authorization",
                      "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}}},
             "permissions": sorted(connections.PERMISSIONS),
             "tls": ({"private_ca": base + "/.well-known/atma/ca.pem", "fingerprint": fingerprint(ca.read_text())}
                     if ca else {"private_ca": None})}
-    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+async def well_known(request: Request):
+    env = getattr(getattr(request.app, "state", None), "atma_env", None)
+    return JSONResponse(discovery_body(_base_url(request), env), headers={"Cache-Control": "no-store"})
 
 
 async def well_known_ca(request: Request):
@@ -1351,6 +1382,24 @@ RESPONSE_SCHEMAS = {
         "credential": {"type": "string", "description": "Shown once. Send it as Authorization: Bearer."},
         "mcp_url": {"type": "string"}, "rest_base": {"type": "string"}}, "additionalProperties": True},
     "Discovery": {"type": "object", "required": ["service", "version", "mcp_url", "rest_base", "auth"],
+                  "properties": {
+                      "service": {"type": "string"},
+                      "version": {"type": "integer", "description": "Discovery document version. This stays 1."},
+                      "commit": {**_nullable({"type": "string"}),
+                                 "description": "Git SHA of the checkout serving this bridge. Null when it is not a git checkout."},
+                      "web_build": {**_nullable({"type": "string"}),
+                                    "description": "Git SHA stamped into the served app (index.html meta name omni-build). "
+                                                   "Null when the app is not built or has no stamp."},
+                      "web_stale": {**_nullable({"type": "boolean"}),
+                                    "description": "True when the served app was not built from this checkout's web/ tree "
+                                                   "(sources or the lockfile). False when nothing is served or the bundle matches. "
+                                                   "Null when a bundle is served and this checkout has no git HEAD."},
+                      "mcp_url": {"type": "string"},
+                      "rest_base": {"type": "string"},
+                      "openapi_url": {"type": "string"},
+                      "auth": {"type": "object", "additionalProperties": True},
+                      "permissions": {"type": "array", "items": {"type": "string"}},
+                      "tls": {"type": "object", "additionalProperties": True}},
                   "additionalProperties": True},
     "ExternalAction": {"type": "object", "required": [
         "id", "owner_id", "connection_name", "occurred_at", "service", "action", "summary",
@@ -1704,7 +1753,10 @@ def openapi_document(base_url=""):
         "openapi": "3.1.0",
         "info": {"title": "Atma bridge", "version": API_VERSION,
                  "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), "
-                                "then send it as a bearer token. Send Idempotency-Key on writes you may retry."},
+                                "then send it as a bearer token. Send Idempotency-Key on writes you may retry. "
+                                "Discovery (/.well-known/atma) keeps version 1 and this document's version stays "
+                                "1.0.0. It also reports commit (the checkout git SHA) and web_build (the SHA "
+                                "stamped into the served app). web_stale is true when that app does not match web/."},
         "servers": [{"url": base_url}] if base_url else [],
         "security": [{"bearer": []}],
         "paths": paths,
@@ -1893,6 +1945,7 @@ def http_app(server, env=None):
     authentication, so a browser's preflight (which carries no credential) gets its answer."""
     env = os.environ if env is None else env
     app = server.streamable_http_app()
+    app.state.atma_env = env
     app.router.routes.extend(rest_routes())
     built = app_dir(env)
     if built:
@@ -1926,6 +1979,16 @@ def listen_settings(env=None):
     return dict(host=host, port=int(env.get("ATMA_PORT", "8765")), ssl_certfile=cert, ssl_keyfile=key)
 
 
+def _warn_if_web_stale():
+    """Say so, once, when the bundle on disk does not match this checkout's web sources."""
+    try:
+        warning = web_build.stale_warning(web_build.bundle_status(ROOT, app_dir()))
+    except Exception:
+        return
+    if warning:
+        print(f"atma: {warning}", file=sys.stderr)
+
+
 def serve(transport):
     server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
     if transport == "stdio":
@@ -1933,6 +1996,7 @@ def serve(transport):
         server.run(transport="stdio")
     elif transport == "streamable-http":
         import uvicorn
+        _warn_if_web_stale()
         uvicorn.run(http_app(server), **listen_settings())
     else:
         raise ValueError("Choose stdio or streamable-http")

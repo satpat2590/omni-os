@@ -79,8 +79,9 @@ read or write there. Roles are in `AGENTS.md`.
    runs the harness, and writes `core.runs`.
 5. **Development.** Cards on the board → agent branches in worktrees on the production forgery
    → GitHub PRs → CI and review → merge to `main` → owner-approved deploy of public `main` into
-   the production checkout (`omni-release`). The owner's personal test instance is never part of
-   this flow. Roles are in `AGENTS.md`.
+   the production checkout (`omni-release`), including `./install.sh update` so `web/dist` matches
+   the pulled `web/` tree. The owner's personal test instance is never part of this flow. Roles
+   are in `AGENTS.md`.
 
 ## Where does my change go?
 

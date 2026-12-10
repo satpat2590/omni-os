@@ -12,6 +12,7 @@
     omni launchd diff [JOB..] what the generated plists would change (all scheduled jobs by default)
     omni launchd apply JOB..  write those plists and reload them (needs sudo; waits for idle jobs)
     omni migrate              create or update the ledger tables
+    omni deploy [--force]     rebuild web/dist when web sources or the lockfile changed
     omni board ...            the shared development board (cards, claims, history)
     omni dispatch ...         delegate and dispatch board cards across coding harnesses
     omni plugin ...           manage data plugins (list, enable, disable, config, health, sync, migrate-from-atma)
@@ -178,6 +179,36 @@ def _launchd(registry, action: str, names, wait_s: int, interrupt: bool = False)
     return 1 if failed else 0
 
 
+def _deploy(opts) -> int:
+    """Rebuild ``web/dist`` in this checkout. Same work as ``./install.sh update``.
+
+    A failed build returns non-zero and leaves the previous bundle in place.
+    """
+    scripts = CORE_DIR.parent / "scripts"
+    if not (scripts / "web_build.py").is_file():
+        print("omni: this install has no scripts/web_build.py, so it cannot rebuild web/dist.", file=sys.stderr)
+        return 1
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    import web_build
+
+    argv = []
+    if opts.root is not None:
+        argv.extend(["--root", str(opts.root)])
+    if opts.force:
+        argv.append("--force")
+    try:
+        web_build.main(argv)
+    except SystemExit as exc:
+        if exc.code in (None, 0):
+            return 0
+        if isinstance(exc.code, int):
+            return exc.code
+        print(f"omni: {exc.code}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="omni", description="Omni core: run registered jobs.")
     parser.add_argument("--registry", help="registry file (default: core/registry.yaml, else core/registry.example.yaml)")
@@ -190,6 +221,12 @@ def main(argv=None) -> int:
     diagram_p = sub.add_parser("diagram")
     diagram_p.add_argument("--write", action="store_true", help="save docs/SYSTEM.md")
     sub.add_parser("migrate")
+    deploy_p = sub.add_parser(
+        "deploy",
+        help="rebuild web/dist when web sources or the lockfile changed (same as ./install.sh update)",
+    )
+    deploy_p.add_argument("--force", action="store_true", help="rebuild even when web sources are unchanged")
+    deploy_p.add_argument("--root", type=Path, help="checkout to rebuild (default: the checkout that contains this command)")
     run_p = sub.add_parser("run")
     run_p.add_argument("job")
     run_p.add_argument("--dry-run", action="store_true", help="print what would run; start nothing")
@@ -210,6 +247,8 @@ def main(argv=None) -> int:
     plugin_p = sub.add_parser("plugin", help="manage data plugins (list, enable, disable, config, health, sync)")
     plugins.add_arguments(plugin_p)
     opts = parser.parse_args(argv)
+    if opts.cmd == "deploy":           # rebuilds web/dist; needs neither the registry nor the ledger
+        return _deploy(opts)
     if opts.cmd == "board":            # the board needs neither the registry nor the ledger
         return board.run(opts)
     if opts.cmd == "dispatch":         # dispatch reads the board; it needs neither registry nor ledger

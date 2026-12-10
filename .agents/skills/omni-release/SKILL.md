@@ -70,10 +70,32 @@ git diff --name-only --diff-filter=D HEAD...public/main  # what base deletes
    paths from the pre-merge commit (`git checkout <pre> -- <paths>`) and commit "instance: keep ...".
 2. **New settings.** Base defaults are neutral. Set real values in the instance env file
    before restarting anything.
-3. **Migrations.** Back up first (`pg_dump -Fc`, and verify the dump restores), then run the
+3. **Web app.** The bridge serves `web/dist` from disk. Pulling a commit does not rebuild it.
+   From the production checkout:
+
+   ```bash
+   ./install.sh update
+   ```
+
+   `omni deploy` is the same rebuild. It runs `npm ci` and the web build when `web/` sources or
+   `web/package-lock.json` changed since the SHA stamped in `web/dist/index.html`, and when that
+   stamp is missing. `--force` rebuilds anyway. A failed build exits non-zero and leaves the
+   previous `web/dist` in place. Do not restart the bridge after a failed update.
+
+   `./install.sh build` (a release bundle) rebuilds `web/dist` from the committed sources and
+   stamps the same SHA. `--skip-web` is the only way a bundle ships without it. First-time
+   `./install.sh` does not build the app; run `./install.sh update` after install when you want
+   `/app/`.
+4. **Migrations.** Back up first (`pg_dump -Fc`, and verify the dump restores), then run the
    Atma and core migrations.
-4. **Restart only the services whose code changed** (`sudo launchctl kickstart -k
-   system/<label>`), then check their routes and `omni check`.
-5. **Run the instance's own tests** (`core/tests/test_instance_registry.py` and the suites).
+5. **Restart only the services whose code changed** (`sudo launchctl kickstart -k
+   system/<label>`), then check their routes and `omni check`. A new `web/dist` is read from
+   disk, so the app itself does not need a restart after a successful update. The bridge prints
+   a warning at startup when the bundle on disk is stale.
+6. **Confirm the build id.** `GET /.well-known/atma` keeps `version` at `1` and adds `commit`
+   (this checkout's git SHA), `web_build` (the SHA in the served `index.html`), and `web_stale`
+   (`true` when `web/` does not match that stamp). The page source of `/app/` has
+   `<meta name="omni-build" content="...">`. The OpenAPI document's `info.version` stays `1.0.0`.
+7. **Run the instance's own tests** (`core/tests/test_instance_registry.py` and the suites).
 
 Record what you did on the card.

@@ -6,13 +6,15 @@ The same build is meant to be wrapped by a desktop and mobile shell (OMNI-117).
 
 ## Use it
 
-1. Build it once on the machine that runs the bridge (Node from `.node-version`):
+1. Build it on the machine that runs the bridge (Node from `.node-version`). After `git pull`, the update and deploy commands do this when `web/` sources or `package-lock.json` changed:
 
    ```sh
-   cd web && npm ci && npm run build
+   ./install.sh update          # or: omni deploy
    ```
 
-   The bridge then serves it at `https://HOST:PORT/app/` (restart the bridge after the first build). Runtime needs no Node.
+   A failed build exits non-zero and leaves the previous `web/dist` in place. Do not treat that update as done. The first install (`./install.sh` with no arguments) does not build the app; run the command above once, or `cd web && npm ci && npm run build`.
+
+   The bridge serves the result at `https://HOST:PORT/app/`. It reads `web/dist` from disk, so a later rebuild does not need a restart. The built `index.html` carries `<meta name="omni-build" content="<git sha>">`, and `web/dist/build.json` repeats that SHA. `GET /.well-known/atma` reports it as `web_build`, the checkout HEAD as `commit`, and `web_stale: true` when `web/` no longer matches the stamp. `version` stays `1`.
 2. On the bridge machine, issue a pairing code with every permission the app uses:
 
    ```sh

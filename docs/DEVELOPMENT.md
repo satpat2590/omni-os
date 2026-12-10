@@ -74,8 +74,17 @@ Test, commit with `Card:` and `Agent:` trailers, push, and open the PR. Merge st
 [`.agents/skills/omni-release/SKILL.md`](../.agents/skills/omni-release/SKILL.md).
 
 Deploying merged `main` into the production checkout (`instance/<name>` at `$OMNI_ROOT`) is
-part B of the same skill. It needs the owner's OK. The owner's personal test instance is updated
-by the owner, never by an agent.
+part B of the same skill. It needs the owner's OK. After the pull, rebuild the app the bridge
+serves before restarting it:
+
+```bash
+./install.sh update    # or: omni deploy
+```
+
+That rebuilds `web/dist` when `web/` sources or the lockfile changed, and exits non-zero if the
+build fails. `GET /.well-known/atma` reports `commit`, `web_build`, and `web_stale` beside
+`version` (still `1`). The owner's personal test instance is updated by the owner, never by an
+agent.
 
 ## Agent suite
 

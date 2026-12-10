@@ -3,6 +3,7 @@
     ./install.sh [--profile atma|omni] [--static-only]
     ./install.sh install [--profile atma|omni] [--static-only]
     ./install.sh upgrade [--static-only]
+    ./install.sh update [--force]
     ./install.sh check | test | build | uninstall
 
 Profiles:
@@ -448,10 +449,10 @@ def execute_steps(steps: Sequence[InstallStep]) -> None:
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("build", "uninstall"):
-        # Neither needs uv or a running PostgreSQL: build packages the commit, uninstall must work
-        # on a half-broken install.
-        module = __import__({"build": "release", "uninstall": "uninstall"}[argv[0]])
+    if argv and argv[0] in ("build", "uninstall", "update"):
+        # None of these needs uv or a running PostgreSQL. build packages the commit, uninstall
+        # must work on a half-broken install, and update only rebuilds web/dist.
+        module = __import__({"build": "release", "uninstall": "uninstall", "update": "web_build"}[argv[0]])
         return module.main(argv[1:])
 
     parser = argparse.ArgumentParser(
