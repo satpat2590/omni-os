@@ -472,6 +472,16 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Task Id",
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "description": "Needs the `read` permission.",
@@ -1106,6 +1116,17 @@
             "required": false,
             "schema": {
               "title": "Record Type",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Stream",
               "maxLength": 64,
               "minLength": 1,
               "type": "string"

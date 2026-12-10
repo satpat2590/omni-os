@@ -31,11 +31,12 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic.json_schema import models_json_schema
+from starlette.datastructures import QueryParams
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
-from starlette.routing import Mount, Route
+from starlette.routing import Match, Mount, Route
 from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,16 +119,36 @@ class Retry(BaseModel):
     request_id: RequestId | None = None
 
 
-class CompletionsQuery(BaseModel):
-    """``GET /api/completions``: newest first."""
+class QueryModel(BaseModel):
+    """Query models refuse fields they do not declare.
+
+    A parameter the route does not know is a 422, not a silent no-op. Routes with no
+    filters use ``EmptyQuery``.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+
+class EmptyQuery(QueryModel):
+    """A route that accepts no query string."""
+
+
+class CompletionsQuery(QueryModel):
+    """``GET /api/completions``: newest first. ``task_id`` keeps one task's history."""
     limit: Limit = 20
     offset: Offset = 0
+    task_id: Annotated[int, Field(ge=1)] | None = None
 
 
-class ProgressQuery(BaseModel):
+class ProgressQuery(QueryModel):
     """``GET /api/progress``: omit after for a snapshot, then pass its revision back to wait."""
     after: Revision | None = None
     seconds: WaitSeconds = 20
+
+
+class PreviewQuery(QueryModel):
+    """``GET /api/preview``: how a title would be filed. ``title`` may be empty; the handler says so."""
+    title: str = ""
+    description: str | None = None
 
 
 class ExternalActionCreate(BaseModel):
@@ -144,7 +165,7 @@ class ExternalActionCreate(BaseModel):
     request_id: RequestId | None = None
 
 
-class ExternalActionsQuery(BaseModel):
+class ExternalActionsQuery(QueryModel):
     """``GET /api/external-actions``: newest first."""
     service: Annotated[str, Field(min_length=1, max_length=100)] | None = None
     review_status: ReviewStatus | None = None
@@ -153,11 +174,25 @@ class ExternalActionsQuery(BaseModel):
     limit: Limit = 50
 
 
-class PluginRecordsQuery(BaseModel):
-    """``GET /api/plugins/{plugin_id}/records``: normalized telemetry records, newest first."""
+class PluginRecordsQuery(QueryModel):
+    """``GET /api/plugins/{plugin_id}/records``: normalized telemetry records, newest first.
+
+    ``stream`` is the provider stream (``cycles``, ``workouts``), not ``record_type``.
+    """
     record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    stream: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     since: str | None = None
     limit: Limit = 50
+
+    @field_validator("stream")
+    @classmethod
+    def nonempty_stream(cls, value):
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("stream must be a non-empty string")
+        return cleaned
 
 
 class PluginConfigUpdateBody(BaseModel):
@@ -192,7 +227,7 @@ class DokimRunBody(BaseModel):
     request_id: RequestId | None = None
 
 
-class SkillTreeQuery(BaseModel):
+class SkillTreeQuery(QueryModel):
     """``GET /api/skill-tree``: optional credit filter for effective points."""
     credit: Literal["all", "trusted", "verified"] = "all"
 
@@ -270,9 +305,11 @@ def get_task(credential, task_id):
     return tasks[0]
 
 
-def list_completions(credential, limit=20, offset=0):
+def list_completions(credential, limit=20, offset=0, task_id=None):
     connections.read_identity(credential)
-    return transform_completion_rows(fetch_completion_rows(limit, offset, owner_id=connections.owner_id()))
+    return transform_completion_rows(
+        fetch_completion_rows(limit, offset, owner_id=connections.owner_id(), task_id=task_id)
+    )
 
 
 def edit_task(credential, request_id, task_id, changes, operation):
@@ -421,12 +458,13 @@ def read_plugin_health_api(credential, plugin_id):
     return plugins.read_plugin_health(plugin_id, owner_id=connections.owner_id())
 
 
-def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50):
+def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50, stream=None):
     connections.read_identity(credential)
     return plugins.list_plugin_records(
         plugin_id,
         owner_id=connections.owner_id(),
         record_type=record_type,
+        stream=stream,
         since=since,
         limit=limit,
     )
@@ -567,9 +605,16 @@ def build_server(public_url=None):
         return get_task(token(), task_id)
 
     @server.tool()
-    def atma_list_completed_tasks(limit: Limit = 20, offset: Offset = 0) -> list[dict[str, Any]]:
-        """Read check-in history and the original award and tag snapshots."""
-        return list_completions(token(), limit, offset)
+    def atma_list_completed_tasks(
+        limit: Limit = 20,
+        offset: Offset = 0,
+        task_id: Annotated[int, Field(ge=1)] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read check-in history and the original award and tag snapshots.
+
+        Pass task_id to keep one task's history. Omit it for every task, newest first.
+        """
+        return list_completions(token(), limit, offset, task_id)
 
     @server.tool()
     def atma_preview_task(title: Title, description: str | None = None) -> dict[str, Any]:
@@ -678,16 +723,22 @@ def build_server(public_url=None):
     def atma_list_plugin_records(
         plugin_id: Annotated[str, Field(min_length=1, max_length=64)],
         record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+        stream: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
         since: str | None = None,
         limit: Limit = 50,
     ) -> list[dict[str, Any]]:
-        """List normalized telemetry records ingested for a plugin, newest first. Requires the read permission."""
+        """List normalized telemetry records ingested for a plugin, newest first.
+
+        ``stream`` is the provider stream name (``cycles``, ``workouts``), not ``record_type``.
+        Requires the read permission.
+        """
         return list_plugin_records_api(
             token(),
             plugin_id=plugin_id,
             record_type=record_type,
             since=since,
             limit=limit,
+            stream=stream,
         )
 
     @server.tool()
@@ -783,6 +834,19 @@ def json_server_error(_request, _exc):
     return JSONResponse({"error": "Internal Server Error"}, status_code=500)
 
 
+def _query_error(exc: ValidationError):
+    """422 for a bad query. An undeclared parameter is named in ``error``; ``detail`` stays the field list."""
+    unknown = [
+        str(err["loc"][0])
+        for err in exc.errors()
+        if err.get("type") == "extra_forbidden" and err.get("loc")
+    ]
+    if unknown:
+        noun = "parameter" if len(unknown) == 1 else "parameters"
+        return _invalid(f"Unrecognized query {noun}: {', '.join(unknown)}", exc)
+    return _invalid("Invalid query", exc)
+
+
 async def _respond(call, *args, status=200):
     try:
         if inspect.iscoroutinefunction(call):
@@ -834,15 +898,17 @@ async def rest_list_completions(request: Request):
     try:
         query = CompletionsQuery.model_validate(dict(request.query_params))
     except ValidationError as exc:
-        return _invalid("Invalid query", exc)
-    return await _respond(list_completions, _credential(request), query.limit, query.offset)
+        return _query_error(exc)
+    return await _respond(
+        list_completions, _credential(request), query.limit, query.offset, query.task_id,
+    )
 
 
 async def rest_progress(request: Request):
     try:
         query = ProgressQuery.model_validate(dict(request.query_params))
     except ValidationError as exc:
-        return _invalid("Invalid query", exc)
+        return _query_error(exc)
     return await _respond(wait_for_progress, _credential(request), query.after, query.seconds)
 
 
@@ -944,7 +1010,7 @@ async def rest_list_external_actions(request: Request):
     try:
         query = ExternalActionsQuery.model_validate(dict(request.query_params))
     except ValidationError as exc:
-        return _invalid("Invalid query", exc)
+        return _query_error(exc)
     return await _respond(
         list_external_actions,
         _credential(request),
@@ -1012,7 +1078,7 @@ async def rest_list_plugin_records(request: Request):
     try:
         query = PluginRecordsQuery.model_validate(dict(request.query_params))
     except ValidationError as exc:
-        return _invalid("Invalid query", exc)
+        return _query_error(exc)
     return await _respond(
         list_plugin_records_api,
         _credential(request),
@@ -1020,6 +1086,7 @@ async def rest_list_plugin_records(request: Request):
         query.record_type,
         query.since,
         query.limit,
+        query.stream,
     )
 
 
@@ -1073,7 +1140,7 @@ async def rest_get_skill_tree(request: Request):
     try:
         query = SkillTreeQuery.model_validate(dict(request.query_params))
     except ValidationError as exc:
-        return _invalid("Invalid query", exc)
+        return _query_error(exc)
     return await _respond(get_skill_tree_api, _credential(request), query.credit)
 
 
@@ -1678,40 +1745,84 @@ def add_cors(app, env=None):
                        expose_headers=["Retry-After"], max_age=600)
 
 
+def _rest(path, endpoint, methods, query=EmptyQuery):
+    """A REST route that 422s any query parameter ``query`` does not declare."""
+    route = Route(path, endpoint, methods=methods)
+    route.query_model = query
+    return route
+
+
 def rest_routes():
     return [
-        Route("/.well-known/atma", well_known, methods=["GET"]),
-        Route("/.well-known/atma/ca.pem", well_known_ca, methods=["GET"]),
-        Route("/api/pair", rest_pair, methods=["POST"]),
-        Route("/api/openapi.json", rest_openapi, methods=["GET"]),
-        Route("/api/whoami", rest_whoami, methods=["GET"]),
-        Route("/api/tasks", rest_list_tasks, methods=["GET"]),
-        Route("/api/tasks", rest_create_task, methods=["POST"]),
-        Route("/api/tasks/{task_id:int}", rest_get_task, methods=["GET"]),
-        Route("/api/tasks/{task_id:int}", rest_update_task, methods=["PATCH"]),
-        Route("/api/tasks/{task_id:int}/archive", rest_archive_task, methods=["POST"]),
-        Route("/api/tasks/{task_id:int}/complete", rest_complete_task, methods=["POST"]),
-        Route("/api/tags", rest_list_tags, methods=["GET"]),
-        Route("/api/completions", rest_list_completions, methods=["GET"]),
-        Route("/api/progress", rest_progress, methods=["GET"]),
-        Route("/api/preview", rest_preview, methods=["GET"]),
-        Route("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, methods=["POST"]),
-        Route("/api/external-actions", rest_list_external_actions, methods=["GET"]),
-        Route("/api/external-actions", rest_log_external_action, methods=["POST"]),
-        Route("/api/plugins", rest_list_plugins, methods=["GET"]),
-        Route("/api/plugins/contracts", rest_list_plugin_contracts, methods=["GET"]),
-        Route("/api/plugins/{plugin_id}/contract", rest_get_plugin_contract, methods=["GET"]),
-        Route("/api/plugins/{plugin_id}/config", rest_configure_plugin, methods=["PUT"]),
-        Route("/api/plugins/{plugin_id}/enable", rest_enable_plugin, methods=["POST"]),
-        Route("/api/plugins/{plugin_id}/disable", rest_disable_plugin, methods=["POST"]),
-        Route("/api/plugins/{plugin_id}/health", rest_plugin_health, methods=["GET", "POST"]),
-        Route("/api/plugins/{plugin_id}/records", rest_list_plugin_records, methods=["GET"]),
-        Route("/api/dokim/providers", rest_list_dokim_providers, methods=["GET"]),
-        Route("/api/completions/{completion_id:int}/assessments", rest_list_assessments, methods=["GET"]),
-        Route("/api/tasks/{task_id:int}/verification", rest_set_task_verification, methods=["PUT"]),
-        Route("/api/dokim/run", rest_run_dokim_check, methods=["POST"]),
-        Route("/api/skill-tree", rest_get_skill_tree, methods=["GET"]),
+        _rest("/.well-known/atma", well_known, ["GET"]),
+        _rest("/.well-known/atma/ca.pem", well_known_ca, ["GET"]),
+        _rest("/api/pair", rest_pair, ["POST"]),
+        _rest("/api/openapi.json", rest_openapi, ["GET"]),
+        _rest("/api/whoami", rest_whoami, ["GET"]),
+        _rest("/api/tasks", rest_list_tasks, ["GET"]),
+        _rest("/api/tasks", rest_create_task, ["POST"]),
+        _rest("/api/tasks/{task_id:int}", rest_get_task, ["GET"]),
+        _rest("/api/tasks/{task_id:int}", rest_update_task, ["PATCH"]),
+        _rest("/api/tasks/{task_id:int}/archive", rest_archive_task, ["POST"]),
+        _rest("/api/tasks/{task_id:int}/complete", rest_complete_task, ["POST"]),
+        _rest("/api/tags", rest_list_tags, ["GET"]),
+        _rest("/api/completions", rest_list_completions, ["GET"], CompletionsQuery),
+        _rest("/api/progress", rest_progress, ["GET"], ProgressQuery),
+        _rest("/api/preview", rest_preview, ["GET"], PreviewQuery),
+        _rest("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, ["POST"]),
+        _rest("/api/external-actions", rest_list_external_actions, ["GET"], ExternalActionsQuery),
+        _rest("/api/external-actions", rest_log_external_action, ["POST"]),
+        _rest("/api/plugins", rest_list_plugins, ["GET"]),
+        _rest("/api/plugins/contracts", rest_list_plugin_contracts, ["GET"]),
+        _rest("/api/plugins/{plugin_id}/contract", rest_get_plugin_contract, ["GET"]),
+        _rest("/api/plugins/{plugin_id}/config", rest_configure_plugin, ["PUT"]),
+        _rest("/api/plugins/{plugin_id}/enable", rest_enable_plugin, ["POST"]),
+        _rest("/api/plugins/{plugin_id}/disable", rest_disable_plugin, ["POST"]),
+        _rest("/api/plugins/{plugin_id}/health", rest_plugin_health, ["GET", "POST"]),
+        _rest("/api/plugins/{plugin_id}/records", rest_list_plugin_records, ["GET"], PluginRecordsQuery),
+        _rest("/api/dokim/providers", rest_list_dokim_providers, ["GET"]),
+        _rest("/api/completions/{completion_id:int}/assessments", rest_list_assessments, ["GET"]),
+        _rest("/api/tasks/{task_id:int}/verification", rest_set_task_verification, ["PUT"]),
+        _rest("/api/dokim/run", rest_run_dokim_check, ["POST"]),
+        _rest("/api/skill-tree", rest_get_skill_tree, ["GET"], SkillTreeQuery),
     ]
+
+
+def _query_model_for(router, scope):
+    """The query model of the REST route this request matches, or None when it is not one."""
+    for route in router.routes:
+        if not isinstance(route, Route):
+            continue
+        try:
+            matched, _child = route.matches(scope)
+        except Exception:
+            continue
+        if matched == Match.FULL:
+            return getattr(route, "query_model", None)
+    return None
+
+
+class RejectUnknownQuery:
+    """422 a query parameter the matched REST route does not declare.
+
+    Sits inside authentication, so a missing credential is still 401. MCP and the
+    static app have no ``query_model`` and are left alone. An unmatched path stays a 404.
+    """
+
+    def __init__(self, app, router):
+        self.app = app
+        self.router = router
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("query_string"):
+            model = _query_model_for(self.router, scope)
+            if model is not None:
+                try:
+                    model.model_validate(dict(QueryParams(scope["query_string"])))
+                except ValidationError as exc:
+                    response = _query_error(exc)
+                    return await response(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 # The app's build, served from the bridge so running it needs no Node.
@@ -1769,6 +1880,7 @@ def http_app(server, env=None):
     if built:
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
+    app.add_middleware(RejectUnknownQuery, router=app.router)
     app.add_middleware(Authenticate)
     add_cors(app, env)
     # Built on the first request, so these are in place before any response is sent.
