@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from psycopg2.extras import Json
 
-from . import dokim_rules, dokim_signals, evidence as evidence_store
+from . import dokim_rules, dokim_signals, evidence as evidence_store, rule_versions
 from .db import Database, db
 
 # The channel a completion came through (task_completions.source), as a policy names it.
@@ -211,8 +211,20 @@ def assess(
     confidence=None,
     idempotency_key=None,
 ) -> Optional[Dict]:
-    """Append an assessment and make the completion's credit_state agree with it."""
+    """Append an assessment and make the completion's credit_state agree with it.
+
+    The stored inputs cite the rule version this verdict was evaluated against. A replay with the
+    same idempotency key leaves that citation untouched.
+    """
     key = idempotency_key or f"{tier}:{skill or 'policy'}:completion:{completion_id}"
+    payload = None if inputs is None else dict(inputs)
+    if not (isinstance(payload, Mapping) and isinstance(payload.get("rule_version"), Mapping)):
+        ref = rule_versions.cite(cur, task_id, policy if isinstance(policy, Mapping) else {})
+        if ref:
+            payload = dict(payload or {})
+            payload["rule_version"] = ref
+    stored_policy = dict(policy) if isinstance(policy, Mapping) else {}
+    stored_policy.pop("rule_version", None)
     cur.execute(
         """INSERT INTO public.dokim_assessments(task_id, completion_id, tier, policy, actor, skill, skill_version,
                                                 inputs, verdict, confidence, rationale, idempotency_key)
@@ -222,11 +234,11 @@ def assess(
             task_id,
             completion_id,
             tier,
-            Json(policy),
+            Json(stored_policy),
             actor,
             skill,
             skill_version,
-            Json(inputs) if inputs is not None else None,
+            Json(payload) if payload is not None else None,
             verdict,
             confidence,
             rationale,
@@ -381,6 +393,10 @@ def enqueue_check(
     we = dokim_signals.ensure_utc(window_end)
     run_at = dokim_signals.ensure_utc(next_run_at) if next_run_at is not None else datetime.now(timezone.utc)
     snap = dict(rule_snapshot or {})
+    if snap and not isinstance(snap.get("rule_version"), Mapping):
+        ref = rule_versions.cite(cur, int(task_id), snap)
+        if ref:
+            snap["rule_version"] = ref
 
     cur.execute(
         """INSERT INTO public.dokim_checks (
@@ -549,7 +565,7 @@ def list_subtree_rules(
     if enabled_only:
         clauses.append("enabled = TRUE")
     return conn.query(
-        """SELECT id, owner_id, subtree_slug, name, enabled, priority, rule, created_at, updated_at
+        """SELECT id, owner_id, subtree_slug, name, enabled, priority, rule, version, created_at, updated_at
            FROM public.dokim_subtree_rules
            WHERE """ + " AND ".join(clauses) + """
            ORDER BY subtree_slug ASC, priority ASC, id ASC""",
@@ -567,6 +583,7 @@ def upsert_subtree_rule(
     priority: int = 100,
     database: Optional[Database] = None,
     cursor=None,
+    reporter: Optional[str] = None,
 ) -> Dict[str, Any]:
     slug = dokim_rules.normalize_subtree_slug(subtree_slug)
     clean_name = (name or "").strip()
@@ -582,14 +599,23 @@ def upsert_subtree_rule(
             priority = EXCLUDED.priority,
             rule = EXCLUDED.rule,
             updated_at = NOW()
-        RETURNING id, owner_id, subtree_slug, name, enabled, priority, rule, created_at, updated_at
+        RETURNING id, owner_id, subtree_slug, name, enabled, priority, rule, version, created_at, updated_at
     """
     params = (int(owner_id), slug, clean_name, bool(enabled), int(priority), Json(validated_rule))
+
+    def _write(cur) -> Dict[str, Any]:
+        cur.execute(sql_text, params)
+        row = dict(cur.fetchone())
+        recorded = rule_versions.record_subtree(cur, row, reporter=reporter)
+        if recorded is not None:
+            row["version"] = int(recorded["version"])
+        return row
+
     if cursor is not None:
-        cursor.execute(sql_text, params)
-        return dict(cursor.fetchone())
+        return _write(cursor)
     conn = db if database is None else database
-    return conn.query(sql_text, params)[0]
+    with conn.cursor() as cur:
+        return _write(cur)
 
 
 def delete_subtree_rule(

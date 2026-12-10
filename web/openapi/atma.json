@@ -2208,6 +2208,25 @@
                 "type": "null"
               }
             ]
+          },
+          "verification_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Latest Dokim verification spec version. Null when the task has no current spec."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verification_history": {
+            "type": "array",
+            "description": "Immutable verification spec versions, oldest first. Present on a single-task read.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           }
         },
         "additionalProperties": true

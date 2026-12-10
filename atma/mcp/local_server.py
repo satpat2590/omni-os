@@ -249,7 +249,9 @@ def token():
 def create_task(credential, request_id, draft: TaskCreate):
     owner = connections.owner_id()
     return connections.command(credential, "manage", request_id, "create", draft.model_dump(mode="json"),
-                               lambda cur, _: governance.create(draft, owner, owner, cursor=cur))
+                               lambda cur, identity: governance.create(
+                                   draft, owner, owner, cursor=cur,
+                                   reporter=f"connection:{identity['id']}"))
 
 
 def complete_task(credential, request_id, task_id, notes="", source="mcp", quality=None,
@@ -302,7 +304,11 @@ def get_task(credential, task_id):
     tasks = fetch_tasks(owner_id=connections.owner_id(), task_id=task_id)
     if not tasks:
         raise NotFound("Unknown task")
-    return tasks[0]
+    task = tasks[0]
+    # One task: include the spec history. Lists stay at the current version number.
+    from utils import rule_versions
+    task["verification_history"] = rule_versions.history_for_task(task["id"])
+    return task
 
 
 def list_completions(credential, limit=20, offset=0, task_id=None):
@@ -313,8 +319,11 @@ def list_completions(credential, limit=20, offset=0, task_id=None):
 
 
 def edit_task(credential, request_id, task_id, changes, operation):
-    def apply(cur, _identity):
-        result = governance.edit(task_id, changes, owner=connections.owner_id(), cursor=cur)
+    def apply(cur, identity):
+        result = governance.edit(
+            task_id, changes, owner=connections.owner_id(), cursor=cur,
+            reporter=f"connection:{identity['id']}",
+        )
         if not result:
             raise NotFound("Unknown or archived task")
         return result
@@ -1282,7 +1291,16 @@ RESPONSE_SCHEMAS = {
         "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
         "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"}),
-        "verification": _nullable({"type": "object", "additionalProperties": True})},
+        "verification": _nullable({"type": "object", "additionalProperties": True}),
+        "verification_version": _nullable({
+            "type": "integer",
+            "description": "Latest Dokim verification spec version. Null when the task has no current spec.",
+        }),
+        "verification_history": {
+            "type": "array",
+            "description": "Immutable verification spec versions, oldest first. Present on a single-task read.",
+            "items": {"type": "object", "additionalProperties": True},
+        }},
         "additionalProperties": True},
     "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
                         "required": ["start", "end", "target", "done", "can_check_in"], "properties": {

@@ -7,7 +7,7 @@ from psycopg2 import sql
 from psycopg2.extras import Json
 from .db import db
 
-from . import cadence, dokim_rules, router, taxonomy
+from . import cadence, dokim_rules, router, rule_versions, taxonomy
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
 ERRAND = "errand"  # the category an errand is stored under (see migration 008)
@@ -229,7 +229,7 @@ def accept_suggestion(task_id, owner=None, index=0, *, cursor=None):
         return edit(task_id, {"tag_id": tag}, owner, cursor=cur)
 
 
-def create(task, assigned, creator, *, cursor=None):
+def create(task, assigned, creator, *, cursor=None, reporter=None):
     rule = task.routine
     kind = getattr(task, "kind", None)
     kind = None if kind in (None, "auto") else kind
@@ -255,6 +255,11 @@ def create(task, assigned, creator, *, cursor=None):
                        rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision),
                        Json(verification) if verification is not None else None))
         row = dict(cur.fetchone())
+        recorded = rule_versions.record_task(
+            cur, row["id"], verification, owner_id=int(assigned or 1), reporter=reporter,
+        )
+        if recorded is not None and recorded.get("spec") is not None:
+            row["verification_version"] = int(recorded["version"])
         for tag in decision_tags(decision):
             cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
         if decision["method"] == "manual":
@@ -263,7 +268,7 @@ def create(task, assigned, creator, *, cursor=None):
         return row
 
 
-def edit(task_id, changes, owner=None, *, cursor=None):
+def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
     values = changes.copy()
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
@@ -343,6 +348,9 @@ def edit(task_id, changes, owner=None, *, cursor=None):
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
         if "verification" in values:
             validated_ver = dokim_rules.validate_task_verification(values["verification"])
+            rule_versions.record_task(
+                cur, task_id, validated_ver, owner_id=int(task["assigned_to"] or 1), reporter=reporter,
+            )
             values["verification"] = Json(validated_ver) if validated_ver is not None else None
         if not values:
             return task

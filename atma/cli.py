@@ -798,7 +798,7 @@ def _cmd_task_add(args: argparse.Namespace) -> int:
         routine=routine,
         verification=verification,
     )
-    row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner))
+    row = _normalize_row(governance.create(task_in, assigned=owner, creator=owner, reporter="cli"))
     if args.json:
         _emit_json(row)
     else:
@@ -910,6 +910,8 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         or []
     )
     task["completions"] = completions
+    from utils import rule_versions
+    task["verification_history"] = rule_versions.history_for_task(task["id"])
 
     if args.json:
         _emit_json(task)
@@ -927,6 +929,8 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
             print(f"  Tags:        {', '.join(t['name'] for t in task['tags'])}")
         if task.get("verification"):
             print(f"  Verification:{json.dumps(task['verification'], sort_keys=True)}")
+        if task.get("verification_version"):
+            print(f"  Verification version: {task['verification_version']}")
         print(f"  Completions: {len(completions)}")
     return 0
 
@@ -1042,7 +1046,7 @@ def _edit_task_kind(args: argparse.Namespace) -> int:
         changes["routine"] = None  # a one-off: drop any schedule
     if getattr(args, "verification", None) is not None:
         changes["verification"] = _parse_verification_json(args.verification, allow_null=True)
-    task = governance.edit(args.id, changes)
+    task = governance.edit(args.id, changes, reporter="cli")
     if not task:
         raise LookupError(f"Task #{args.id} not found.")
     task = _normalize_row(dict(task))
@@ -1592,7 +1596,7 @@ def _cmd_dokim_rules_list(args: argparse.Namespace) -> int:
     for r in rows:
         state = "enabled" if r["enabled"] else "disabled"
         clauses = len((r.get("rule") or {}).get("clauses") or [])
-        print(f"#{r['id']:<4} {r['subtree_slug']:<26} {r['name']:<20} {state:<9} prio:{r['priority']:<4} clauses:{clauses}")
+        print(f"#{r['id']:<4} {r['subtree_slug']:<26} {r['name']:<20} {state:<9} prio:{r['priority']:<4} clauses:{clauses} v{r.get('version') or 1}")
     return 0
 
 
@@ -1621,6 +1625,7 @@ def _cmd_dokim_rules_set(args: argparse.Namespace) -> int:
         rule=rule_obj,
         enabled=not bool(args.disabled),
         priority=args.priority,
+        reporter="cli",
     )
     if args.json:
         _emit_json(row)

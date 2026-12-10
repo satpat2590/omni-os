@@ -64,6 +64,7 @@ class TaskResponse(BaseModel):
     created_by: Optional[int] = None
     created_by_name: Optional[str] = None
     verification: Optional[Dict[str, Any]] = None
+    verification_version: Optional[int] = None
 
 class TaskRemainderResponse(TaskResponse):
     time_remaining: Optional[int] = None

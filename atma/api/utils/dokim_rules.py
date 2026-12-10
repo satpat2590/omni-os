@@ -578,6 +578,7 @@ class ResolvedRule:
     legacy_verifier: Optional[str] = None
     subtree_slug: Optional[str] = None
     subtree_rule_id: Optional[int] = None
+    rule_version: Optional[Dict[str, Any]] = None
 
     @property
     def window_hours(self) -> float:
@@ -594,7 +595,7 @@ class ResolvedRule:
         return bool(self.rule.get("auto_complete", False))
 
     def snapshot(self) -> Dict[str, Any]:
-        return {
+        snap = {
             "source": self.source,
             "rule_name": self.rule_name,
             "legacy_verifier": self.legacy_verifier,
@@ -602,6 +603,9 @@ class ResolvedRule:
             "subtree_rule_id": self.subtree_rule_id,
             "rule": self.rule,
         }
+        if self.rule_version:
+            snap["rule_version"] = self.rule_version
+        return snap
 
     @classmethod
     def from_snapshot(cls, snap: Mapping[str, Any]) -> Optional["ResolvedRule"]:
@@ -614,6 +618,7 @@ class ResolvedRule:
             legacy_verifier=snap.get("legacy_verifier"),
             subtree_slug=snap.get("subtree_slug"),
             subtree_rule_id=snap.get("subtree_rule_id"),
+            rule_version=dict(snap["rule_version"]) if isinstance(snap.get("rule_version"), Mapping) else None,
         )
 
 
