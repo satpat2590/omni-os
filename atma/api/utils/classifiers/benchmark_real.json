@@ -3537,8 +3537,8 @@
     },
     {
       "id": "m-jp-vocab-due",
-      "title": "japanese vocab reviews",
-      "description": "clear the due cards in my core 2k deck",
+      "title": "clear due vocab cards",
+      "description": "japanese core 2k deck",
       "expected_category": "mental",
       "expected_path": [
         "Languages",
@@ -3756,6 +3756,82 @@
       "description": "just relaxing tonight",
       "expect_abstain": true,
       "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-penmanship",
+      "title": "nihongo penmanship",
+      "description": "handwrite kana and kanji on practice sheets",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-copy-by-hand",
+      "title": "handwriting practice",
+      "description": "copy japanese sentences by hand, kana and kanji mixed",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-jukugo",
+      "title": "jukugo deck",
+      "description": "learn 20 kanji compound words and their meanings",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-kanji-readings",
+      "title": "kanji readings drill",
+      "description": "on and kun readings for the n4 set",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-jp-shadowing",
+      "title": "shadowing practice",
+      "description": "repeat after a native japanese dialogue audio",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Listening"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-jp-pronunciation",
+      "title": "pronunciation lesson",
+      "description": "japanese long vowels and small tsu, out loud",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }
