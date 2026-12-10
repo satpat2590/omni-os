@@ -301,3 +301,176 @@ def test_cli_tree_points_desktop_tree_and_mindmap_stats(clean_db):
     assert stats[ids["t_std"]]["unverified_points"] == 10
     assert stats[ids["t_std"]]["verified_completions"] == 1
     assert stats[ids["t_gated"]]["self_verified_points"] == 15
+
+
+def test_completion_earns_points_uses_book_credit_sign():
+    """Counters key off the sign of stored points, not the credit-filter total."""
+    from main import _completion_earns_points
+
+    assert _completion_earns_points(1)
+    assert _completion_earns_points(10)
+    assert _completion_earns_points(0.5)
+    assert _completion_earns_points("8")
+    assert not _completion_earns_points(0)
+    assert not _completion_earns_points(0.0)
+    assert not _completion_earns_points(None)
+    assert not _completion_earns_points("")
+    assert not _completion_earns_points(-1)
+    assert not _completion_earns_points("-3")
+    assert not _completion_earns_points("nope")
+
+
+def test_zero_point_completions_are_excluded_from_counters(clean_db):
+    """Errands, test tasks, and penalties do not move completed_tasks or verified_completions.
+
+    A completion counts when its stored points are strictly positive. That is the
+    book credit from check-in, so a verified_only award still counts while its
+    effective points are 0, and a credit filter does not change the counters.
+    Point totals still include penalties and still omit nothing they included before.
+    """
+    db = clean_db
+    move_id = db.query(
+        "INSERT INTO public.tags (name, category) VALUES ('Movement', 'physical') RETURNING id"
+    )[0]["id"]
+    strength_id = db.query(
+        "INSERT INTO public.tags (name, category, parent_tag_id) VALUES ('Strength', 'physical', %s) RETURNING id",
+        (move_id,),
+    )[0]["id"]
+    form_id = db.query(
+        "INSERT INTO public.tags (name, category) VALUES ('Form', 'physical') RETURNING id"
+    )[0]["id"]
+    study_id = db.query(
+        "INSERT INTO public.tags (name, category) VALUES ('Study', 'mental') RETURNING id"
+    )[0]["id"]
+
+    def task(title, category, verification=None):
+        if verification is None:
+            return db.query(
+                "INSERT INTO public.tasks (title, category, is_active, assigned_to)"
+                " VALUES (%s, %s, true, 1) RETURNING id",
+                (title, category),
+            )[0]["id"]
+        return db.query(
+            "INSERT INTO public.tasks (title, category, is_active, assigned_to, verification)"
+            " VALUES (%s, %s, true, 1, %s) RETURNING id",
+            (title, category, Json(verification)),
+        )[0]["id"]
+
+    def complete(task_id, points, state, *tag_ids):
+        db.query(
+            "INSERT INTO public.task_completions (task_id, points, credit_state, source)"
+            " VALUES (%s, %s, %s, 'mcp')",
+            (task_id, points, state),
+        )
+        for tag_id in tag_ids:
+            db.query(
+                "INSERT INTO public.task_tags (task_id, tag_id) VALUES (%s, %s)",
+                (task_id, tag_id),
+            )
+
+    complete(task("Lift", "physical"), 10, "verified", strength_id)
+    complete(task("Drill", "physical"), 4, "unverified", strength_id)
+    # Verified test task with no award, linked to two tags. Must increment neither.
+    complete(task("Empty test set", "physical"), 0, "verified", strength_id, form_id)
+    # Late penalty: changes points, does not count as points earned.
+    complete(task("Missed session", "physical"), -8, "verified", strength_id)
+    complete(task("Read paper", "mental"), 20, "self_verified", study_id)
+    # Booked 15, but verified_only keeps effective points at 0 until verified.
+    complete(
+        task("Gated study", "mental", {"credit_mode": "verified_only"}),
+        15,
+        "self_verified",
+        study_id,
+    )
+    complete(task("Return the library books", "errand"), 0, "verified")
+    complete(task("Pick up the dry cleaning", "errand"), 0, "unverified")
+
+    client = TestClient(fastapi_app)
+
+    def counters(node):
+        return node["completed_tasks"], node["verified_completions"]
+
+    for credit in ("all", "trusted", "verified"):
+        root = client.get("/api/skill-tree", params={"credit": credit}).json()
+        assert root["credit"] == credit
+        # 8 completion rows; only the four with points > 0 count. One of those is verified.
+        assert counters(root) == (4, 1)
+        physical = _find_child(root, "Physical")
+        mental = _find_child(root, "Mental")
+        errand = _find_child(root, "Errand")
+        movement = _find_child(physical, "Movement")
+        strength = _find_child(movement, "Strength")
+        form = _find_child(physical, "Form")
+        study = _find_child(mental, "Study")
+        assert counters(physical) == (2, 1)
+        assert counters(movement) == (2, 1)
+        assert counters(strength) == (2, 1)
+        assert counters(form) == (0, 0)
+        assert counters(mental) == (2, 0)
+        assert counters(study) == (2, 0)
+        assert counters(errand) == (0, 0)
+        # Raw credit buckets ignore the filter. The penalty stays in verified points,
+        # and verified_only's 15 stays in the self-verified bucket.
+        assert root["verified_points"] == 2          # 10 + -8
+        assert root["self_verified_points"] == 35    # 20 + 15
+        assert root["unverified_points"] == 4
+        assert form["points"] == 0
+        assert study["self_verified_points"] == 35
+
+    root_all = client.get("/api/skill-tree").json()
+    assert root_all["points"] == 26                  # 6 physical + 20 mental
+    strength_all = _find_child(_find_child(_find_child(root_all, "Physical"), "Movement"), "Strength")
+    study_all = _find_child(_find_child(root_all, "Mental"), "Study")
+    assert strength_all["points"] == 6               # 10 + 4 + -8
+    assert study_all["points"] == 20                 # gated 15 is not effective yet
+    root_trusted = client.get("/api/skill-tree", params={"credit": "trusted"}).json()
+    assert root_trusted["points"] == 22              # drops the unverified 4; gated stays 0
+    root_verified = client.get("/api/skill-tree", params={"credit": "verified"}).json()
+    assert root_verified["points"] == 2              # 10 + -8
+
+    from main import build_skill_tree_payload
+
+    owned = build_skill_tree_payload(owner_id=1)
+    assert (owned["completed_tasks"], owned["verified_completions"]) == (4, 1)
+    assert owned["points"] == 26
+
+    domains = client.get("/api/summary/domains").json()
+    assert (domains["totals"]["completed_tasks"], domains["totals"]["verified_completions"]) == (4, 1)
+    assert domains["totals"]["total_points"] == 26
+    assert domains["totals"]["verified_points"] == 2
+    assert domains["totals"]["self_verified_points"] == 35
+    assert domains["totals"]["unverified_points"] == 4
+
+    def domain(category):
+        return next(item for item in domains["domains"] if item["category"] == category)
+
+    assert (domain("physical")["completed_tasks"], domain("physical")["verified_completions"]) == (2, 1)
+    assert domain("physical")["total_points"] == 6
+    assert domain("physical")["verified_points"] == 2
+    assert (domain("mental")["completed_tasks"], domain("mental")["verified_completions"]) == (2, 0)
+    assert domain("mental")["total_points"] == 20
+    assert domain("mental")["self_verified_points"] == 35
+    assert (domain("errand")["completed_tasks"], domain("errand")["verified_completions"]) == (0, 0)
+    assert domain("errand")["total_points"] == 0
+    recent = domains["recent_completions"]
+    assert len(recent) == 8
+    assert any(row["points"] == 0 and row["task_title"] == "Return the library books" for row in recent)
+    assert sum(row["points"] for row in recent) == 41  # book credits, including zeros and the penalty
+
+    domains_verified = client.get("/api/summary/domains", params={"credit": "verified"}).json()
+    assert (domains_verified["totals"]["completed_tasks"], domains_verified["totals"]["verified_completions"]) == (4, 1)
+    assert domains_verified["totals"]["total_points"] == 2
+    assert domains_verified["totals"]["verified_points"] == 2
+
+    maintenance = client.get("/api/summary/maintenance").json()
+    assert (maintenance["counts"]["completed_tasks"], maintenance["counts"]["verified_completions"]) == (4, 1)
+    assert maintenance["points_by_category"]["physical"] == 6
+    assert maintenance["points_by_category"]["mental"] == 20
+    assert maintenance["verified_points_by_category"]["physical"] == 2
+    assert maintenance["self_verified_points_by_category"]["mental"] == 35
+    assert len(maintenance["recent_completions"]) == 8
+
+    maintenance_verified = client.get("/api/summary/maintenance", params={"credit": "verified"}).json()
+    assert (maintenance_verified["counts"]["completed_tasks"], maintenance_verified["counts"]["verified_completions"]) == (4, 1)
+    assert maintenance_verified["points_by_category"]["physical"] == 2
+    assert maintenance_verified["points_by_category"]["mental"] == 0
