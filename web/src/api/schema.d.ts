@@ -449,7 +449,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Stored health snapshot for a plugin. Does not run a check or a sync
+         * @description Needs the `read` permission.
+         */
+        get: operations["readPluginHealth"];
         put?: never;
         /**
          * Trigger a live health check for a plugin
@@ -1100,11 +1104,11 @@ export interface components {
         };
         PluginHealthResult: {
             plugin_id: string;
+            /** @description ok, auth_missing, auth_expired, rate_limited, unreachable, error, or unchecked when no check has been recorded */
             status: string;
             ok: boolean;
             detail?: string | null;
-            /** Format: date-time */
-            checked_at: string;
+            checked_at: string | null;
             latency_ms?: number | null;
             account_hint?: string | null;
         } & {
@@ -1922,6 +1926,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    readPluginHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginHealthResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     checkPluginHealth: {

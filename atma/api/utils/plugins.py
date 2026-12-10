@@ -561,6 +561,56 @@ def auth_plugin(
     return run_interactive_oauth2_flow(plugin_id, _env_map(env), **kwargs)
 
 
+def _stored_health(plugin_id: str, row: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Map a ``plugin_configs`` row onto the health snapshot shape. No I/O."""
+    status = row.get("last_health_status") if row else None
+    detail = row.get("last_health_detail") if row else None
+    checked = row.get("last_health_at") if row else None
+    if not status:
+        return {
+            "plugin_id": plugin_id,
+            "ok": False,
+            "status": "unchecked",
+            "detail": "No health check has been recorded",
+            "checked_at": None,
+        }
+    sdk = _sdk()
+    return {
+        "plugin_id": plugin_id,
+        "ok": status == "ok",
+        "status": status,
+        "detail": detail,
+        "checked_at": sdk.format_utc(sdk.ensure_utc(checked)) if checked else None,
+    }
+
+
+def read_plugin_health(
+    plugin_id: str,
+    owner_id: int = 1,
+    *,
+    database: Optional[Database] = None,
+) -> Dict[str, Any]:
+    """Return the stored health snapshot for one plugin.
+
+    Reads ``public.plugin_configs`` only. Does not call ``health_check`` or ``pull``,
+    and does not insert or update a row. A plugin that has never been checked comes
+    back with ``status`` ``unchecked`` and ``checked_at`` null. A live check that
+    persists a snapshot is ``check_plugin_health``.
+    """
+    conn = _db(database)
+    pid = (plugin_id or "").strip()
+    if not pid:
+        raise ValueError("plugin_id must be a non-empty string")
+    try:
+        manifest_id = _resolve_plugin(pid).manifest().id
+    except LookupError:
+        saved = _load_row(conn, owner_id, pid)
+        if saved is None:
+            raise
+        return _stored_health(saved["plugin_id"], saved)
+    return _stored_health(manifest_id, _load_row(conn, owner_id, manifest_id))
+
+
 def check_plugin_health(
     plugin_id: str,
     owner_id: int = 1,
