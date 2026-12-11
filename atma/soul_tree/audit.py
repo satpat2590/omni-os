@@ -90,7 +90,7 @@ _STOPWORDS = frozenset(
 
 @dataclass(frozen=True)
 class AuditFinding:
-    severity: str  # "error" | "warning"
+    severity: str  # "error" | "warning" | "info" (info is report-only and never fails --strict)
     code: str
     message: str
     node_id: Optional[str] = None
@@ -426,9 +426,14 @@ def audit_tree(
 
     Enforces local structural & semantic hygiene with NO artificial global node count cap so the
     Soul Tree can expand across the full universe of skills and subjects.
+
+    Root balance is report-only: a root outside ``[min_root_share_pct, max_root_share_pct]`` is
+    surfaced as an ``info`` note, never as a warning, so it cannot fail ``--strict``. Subjects
+    naturally concentrate in some roots as the tree grows; local hygiene is what is enforced.
     """
     errors: list[AuditFinding] = []
     warnings: list[AuditFinding] = []
+    notes: list[AuditFinding] = []
 
     # 0. Schema invariants
     for schema_err in validate_tree(tree):
@@ -687,9 +692,9 @@ def audit_tree(
         }
         if total_nodes > 0 and len(tree.roots) >= 2:
             if share_pct < min_root_share_pct:
-                warnings.append(
+                notes.append(
                     AuditFinding(
-                        "warning",
+                        "info",
                         "root_underrepresented",
                         f"Root {root!r} has only {r_count}/{total_nodes} nodes ({share_pct:.1f}% < {min_root_share_pct:.1f}%).",
                         node_id=root,
@@ -697,9 +702,9 @@ def audit_tree(
                     )
                 )
             elif share_pct > max_root_share_pct:
-                warnings.append(
+                notes.append(
                     AuditFinding(
-                        "warning",
+                        "info",
                         "root_overrepresented",
                         f"Root {root!r} has {r_count}/{total_nodes} nodes ({share_pct:.1f}% > {max_root_share_pct:.1f}%).",
                         node_id=root,
@@ -739,9 +744,11 @@ def audit_tree(
         "strict_passed": len(errors) == 0 and len(warnings) == 0,
         "error_count": len(errors),
         "warning_count": len(warnings),
+        "note_count": len(notes),
         "summary": summary,
         "errors": [f.to_dict() for f in errors],
         "warnings": [f.to_dict() for f in warnings],
+        "notes": [f.to_dict() for f in notes],
         "diagnostics": diagnostics,
     }
 
@@ -775,11 +782,16 @@ def render_audit_report(report: Mapping[str, Any], *, strict: bool = False) -> s
             f"{info['leaves']:>2} leaves, max depth L{info['max_depth']}"
         )
 
-    lines.append(f"  Findings: {report['error_count']} error(s), {report['warning_count']} warning(s)")
+    lines.append(
+        f"  Findings: {report['error_count']} error(s), {report['warning_count']} warning(s), "
+        f"{report.get('note_count', 0)} note(s)"
+    )
     for err in report["errors"]:
         lines.append(f"    [ERROR:{err['code']}] {err['message']}")
     for warn in report["warnings"]:
         lines.append(f"    [WARN:{warn['code']}] {warn['message']}")
+    for note in report.get("notes", []):
+        lines.append(f"    [NOTE:{note['code']}] {note['message']}")
 
     top_sib = report.get("diagnostics", {}).get("top_sibling_overlaps", [])[:5]
     if top_sib:

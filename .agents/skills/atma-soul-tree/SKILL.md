@@ -69,7 +69,7 @@ nodes:
 - **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` that explicitly name colliding siblings or cross-branch neighbors.
 - **Lexical separation:** Sibling and cross-branch TF-IDF cosine and token Jaccard stay below collision thresholds (`< 0.45`).
 - **Dense semantic collision & cross-branch duplicate audit (`--semantic`):** Embeds **positive node docs only** (`name + description + outcome + includes + examples`, keeping `excludes` separate!) via `ONNXTextEncoder`, flagging sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) so you can sharpen boundaries, merge duplicates, or cross-link distinct concepts via `tag_dependencies`. Falls back gracefully to lexical-only when no ONNX encoder directory is configured.
-- **Root balance:** No root should be starved (`< 8%`) or overwhelmingly dominant (`> 60%`).
+- **Root balance (report-only):** The audit reports each root's share of nodes and adds an informational `NOTE` when a root falls under 8% or over 60%. Notes never fail `--strict`; subjects naturally concentrate in some roots (most of human knowledge is `mental`), so grow the tree where the subjects are rather than padding other roots.
 
 ## Hard-Isolated Soul Tree Agent Workflow (3-Layer Fence)
 
