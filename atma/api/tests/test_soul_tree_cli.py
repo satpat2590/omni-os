@@ -550,6 +550,24 @@ def test_audit_root_balance_is_report_only():
     assert "[NOTE:root_underrepresented]" in text
 
 
+def test_cli_audit_strict_exits_zero_when_only_root_balance_notes(tmp_path):
+    """CI and the stop gate rely on the exit code: root-share notes must not fail --strict."""
+    tree = load_tree(DEFAULT_TREE_PATH)
+    lopsided = tree.copy()
+    lopsided.nodes = [n for n in lopsided.nodes if n.category != "physical"]
+    path = tmp_path / "lopsided.yaml"
+    save_tree(lopsided, path)
+
+    res = _run_atma_bin(["soul-tree", "audit", "--strict", "--file", str(path), "--json"])
+    assert res.returncode == 0, res.stdout + res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["strict_passed"] is True
+    assert payload["warning_count"] == 0
+    codes = {(n["code"], n["node_id"]) for n in payload["notes"]}
+    assert ("root_underrepresented", "physical") in codes
+    assert ("root_overrepresented", "mental") in codes
+
+
 def test_audit_tree_detects_depth_chains_duplicates_rubrics_and_overlaps():
     bad_tree = SoulTree(
         version=2,
