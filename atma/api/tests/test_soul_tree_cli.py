@@ -525,6 +525,31 @@ def test_audit_tree_passes_strict_on_canonical_v2():
     assert "Root balance:" in text
 
 
+def test_audit_root_balance_is_report_only():
+    """A root outside the share band is an info note and never fails --strict."""
+    tree = load_tree(DEFAULT_TREE_PATH)
+    shares = {root: info["share_pct"] for root, info in audit_tree(tree)["summary"]["root_balance"].items()}
+    top, bottom = max(shares, key=shares.get), min(shares, key=shares.get)
+
+    report = audit_tree(
+        tree,
+        max_root_share_pct=shares[top] - 1.0,
+        min_root_share_pct=shares[bottom] + 1.0,
+    )
+    assert report["strict_passed"] is True
+    assert report["warning_count"] == 0
+    notes = {(n["code"], n["node_id"]) for n in report["notes"]}
+    assert ("root_overrepresented", top) in notes
+    assert ("root_underrepresented", bottom) in notes
+    assert report["note_count"] == len(report["notes"])
+    assert all(n["severity"] == "info" for n in report["notes"])
+
+    text = render_audit_report(report, strict=True)
+    assert "PASS (strict)" in text
+    assert "[NOTE:root_overrepresented]" in text
+    assert "[NOTE:root_underrepresented]" in text
+
+
 def test_audit_tree_detects_depth_chains_duplicates_rubrics_and_overlaps():
     bad_tree = SoulTree(
         version=2,
