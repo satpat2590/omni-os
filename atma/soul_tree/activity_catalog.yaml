@@ -25,7 +25,7 @@
 #     under an older revision.
 #   - `atma/bin/atma soul-tree validate` must pass: every node id must exist in the tree.
 version: 1
-revision: 4
+revision: 5
 name: omni-activity-catalog
 entries:
   # --- physical ---------------------------------------------------------------------------------
@@ -270,6 +270,26 @@ entries:
   - phrase: Practice kanji
     aliases: [kanji practice, study kanji]
     nodes: [mental/languages/japanese/kanji]
+    kind: routine
+  - phrase: Study Japanese vocabulary
+    aliases: [japanese vocabulary, japanese vocab, review japanese vocab, japanese vocab reviews]
+    nodes: [mental/languages/japanese/vocabulary]
+    kind: routine
+  - phrase: Read in Japanese
+    aliases: [read japanese, japanese reading, japanese reading practice]
+    nodes: [mental/languages/japanese/reading]
+    kind: routine
+  - phrase: Practice Japanese listening
+    aliases: [japanese listening, japanese listening practice]
+    nodes: [mental/languages/japanese/listening]
+    kind: routine
+  - phrase: Practice speaking Japanese
+    aliases: [speak japanese, japanese speaking practice, japanese conversation practice]
+    nodes: [mental/languages/japanese/speaking]
+    kind: routine
+  - phrase: Write a journal entry in Japanese
+    aliases: [japanese journal, japanese diary, journal in japanese]
+    nodes: [mental/languages/japanese/writing]
     kind: routine
   - phrase: Practice piano
     aliases: [learn piano, piano practice, play piano]
