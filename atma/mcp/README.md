@@ -108,7 +108,7 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
 | `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
 | `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
-| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100), with `credit_state` and Dokim's latest `verdict` and `rationale` |
+| `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100). Optional `task_id` keeps one task. Each row has `credit_state` and Dokim's latest `verdict` and `rationale` |
 | `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
 | `GET /api/preview?title=…` | `atma_preview_task` | read | How a title would be filed, without saving it |
 | `POST /api/tasks` | `atma_create_task` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
@@ -117,7 +117,7 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 | `POST /api/completions/{id}/confirm` | `atma_confirm_completion` | confirm | The owner confirms a `needs_owner` check-in; its credit becomes `self_verified`. 404 if unknown, 409 if it isn't waiting |
 
-`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, with `detail`).
+`kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, or a query parameter the route does not declare). A 422 names the parameter in `error` and lists field errors in `detail`. `GET /api/plugins/{id}/records` accepts `stream` (the provider stream, such as `cycles` or `workouts`) along with `record_type`, `since`, and `limit`.
 
 `GET /api/openapi.json` is the OpenAPI 3.1 description of all of the above, plus pairing and discovery. It needs no credential, so a web or desktop client can generate its types from a running bridge; discovery links it as `openapi_url`.
 

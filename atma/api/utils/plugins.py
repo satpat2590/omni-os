@@ -1127,11 +1127,16 @@ def list_plugin_records(
     owner_id: int = 1,
     *,
     record_type: Optional[str] = None,
+    stream: Optional[str] = None,
     since: Optional[Any] = None,
     limit: int = 50,
     database: Optional[Database] = None,
 ) -> List[Dict[str, Any]]:
-    """List normalized plugin records for ``owner_id`` and ``plugin_id``, newest first."""
+    """List normalized plugin records for ``owner_id`` and ``plugin_id``, newest first.
+
+    ``stream`` matches the provider stream name (for example ``cycles`` or ``workouts``),
+    which is not the same column as ``record_type``.
+    """
     sdk = _sdk()
     conn = _db(database)
     pid = (plugin_id or "").strip()
@@ -1145,6 +1150,12 @@ def list_plugin_records(
     if record_type is not None and record_type.strip():
         clauses.append("record_type = %s")
         params.append(record_type.strip())
+    if stream is not None:
+        cleaned = str(stream).strip()
+        if not cleaned:
+            raise ValueError("stream must be a non-empty string")
+        clauses.append("stream = %s")
+        params.append(cleaned)
     if since is not None:
         clauses.append("observed_at >= %s")
         params.append(sdk.ensure_utc(since))

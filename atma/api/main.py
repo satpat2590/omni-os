@@ -8,8 +8,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from dotenv import load_dotenv
 from utils.auth import AgentPrincipal, principal_scope, require_read_agent, require_write_agent, user_for_agent
 from utils.data import (
@@ -101,6 +103,52 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _declared_query_names(dependant) -> set:
+    """Query parameter names a route and its dependencies actually read."""
+    names = set()
+    for field in getattr(dependant, "query_params", ()):
+        names.add(getattr(field, "alias", None) or field.name)
+    for child in getattr(dependant, "dependencies", ()):
+        names.update(_declared_query_names(child))
+    return names
+
+
+class StrictQueryRoute(APIRoute):
+    """Refuse query parameters the handler does not declare.
+
+    FastAPI otherwise ignores them, so a caller can believe a filter ran.
+    The body matches FastAPI's own validation error: ``{"detail": [...]}``.
+    """
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def strict_query(request: Request):
+            allowed = _declared_query_names(self.dependant)
+            unknown = [key for key in request.query_params.keys() if key not in allowed]
+            if unknown:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "detail": [
+                            {
+                                "type": "extra_forbidden",
+                                "loc": ["query", name],
+                                "msg": f"Unrecognized query parameter: {name}",
+                                "input": request.query_params.get(name),
+                            }
+                            for name in unknown
+                        ]
+                    },
+                )
+            return await original(request)
+
+        return strict_query
+
+
+app.router.route_class = StrictQueryRoute
 
 
 def parse_datetime(value: Optional[str]) -> Optional[datetime]:
@@ -232,13 +280,14 @@ def classify_active_tasks(tasks: List[Dict], due_soon_hours: int, now: Optional[
 
 
 def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner_id=None,
-                          include_unassigned: bool = True) -> List[Dict]:
+                          include_unassigned: bool = True, task_id: Optional[int] = None) -> List[Dict]:
     """Completions, newest first, each with its task's title and category under "tasks", and the
     verdict and rationale of Dokim's latest assessment (None when it was never assessed).
 
     ``owner_id`` scopes the result to that user's tasks. Unassigned legacy rows (no ``assigned_to``)
     predate task assignment and belong to the owner, so they are included for owner principals;
-    pass ``include_unassigned=False`` to exclude them for a named agent's own history."""
+    pass ``include_unassigned=False`` to exclude them for a named agent's own history.
+    ``task_id`` keeps only that task's rows."""
     statement = (
         "select c.*, case when t.id is null then null"
         " else json_build_object('title', t.title, 'category', t.category) end as tasks,"
@@ -248,12 +297,18 @@ def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner
         " order by d.created_at desc, d.id desc limit 1) a on true"
     )
     params: list = []
+    filters = []
     if owner_id is not None:
         if include_unassigned:
-            statement += " where t.id is not null and (t.assigned_to=%s or t.assigned_to is null)"
+            filters.append("t.id is not null and (t.assigned_to=%s or t.assigned_to is null)")
         else:
-            statement += " where t.id is not null and t.assigned_to=%s"
+            filters.append("t.id is not null and t.assigned_to=%s")
         params.append(owner_id)
+    if task_id is not None:
+        filters.append("c.task_id=%s")
+        params.append(task_id)
+    if filters:
+        statement += " where " + " and ".join(filters)
     statement += " order by c.completed_at desc,c.id desc"
     if limit is not None:
         statement += " limit %s offset %s"
@@ -369,17 +424,18 @@ def calculate_points(task_data: Dict, quality_score: int, was_late: bool) -> int
     return base_points
 
 
-def _scoped_completion_history(agent: AgentPrincipal, *, limit: int, offset: int) -> List[Dict]:
+def _scoped_completion_history(agent: AgentPrincipal, *, limit: int, offset: int,
+                               task_id: Optional[int] = None) -> List[Dict]:
     """Completion history in the principal's ownership scope.
 
     Owner principals include unassigned legacy rows. A named agent with no ``users`` row sees
-    nothing, the same as the agent history route.
+    nothing, the same as the agent history route. ``task_id`` keeps only that task's rows.
     """
     user_id, is_owner = principal_scope(agent)
     if user_id is None:
         return []
     rows = fetch_completion_rows(
-        limit=limit, offset=offset, owner_id=user_id, include_unassigned=is_owner,
+        limit=limit, offset=offset, owner_id=user_id, include_unassigned=is_owner, task_id=task_id,
     )
     return transform_completion_rows(rows)
 
@@ -1106,10 +1162,14 @@ async def hard_delete_task(task_id: int, agent: AgentPrincipal = Depends(require
 async def get_completed_tasks(
     limit: int = 50,
     offset: int = 0,
+    task_id: Optional[int] = Query(None, ge=1),
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
-    """Completed tasks in the authenticated principal's ownership scope."""
-    return _scoped_completion_history(agent, limit=limit, offset=offset)
+    """Completed tasks in the authenticated principal's ownership scope.
+
+    ``task_id`` keeps one task's history inside that same scope.
+    """
+    return _scoped_completion_history(agent, limit=limit, offset=offset, task_id=task_id)
 
 @app.patch("/api/completed/{completion_id}")
 async def update_completion_notes(
@@ -1480,10 +1540,14 @@ async def agent_complete_task(
 async def agent_get_completed_tasks(
     limit: int = 50,
     offset: int = 0,
+    task_id: Optional[int] = Query(None, ge=1),
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
-    """Agent-safe completed task history endpoint, scoped to the agent's ownership."""
-    return _scoped_completion_history(agent, limit=limit, offset=offset)
+    """Agent-safe completed task history endpoint, scoped to the agent's ownership.
+
+    ``task_id`` keeps one task's history inside that same scope.
+    """
+    return _scoped_completion_history(agent, limit=limit, offset=offset, task_id=task_id)
 
 
 @app.patch("/api/agent/completed/{completion_id}")

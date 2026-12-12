@@ -1615,6 +1615,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                task_id?: number;
             };
             header?: never;
             path?: never;
@@ -1981,6 +1982,7 @@ export interface operations {
         parameters: {
             query?: {
                 record_type?: string;
+                stream?: string;
                 since?: string;
                 limit?: number;
             };
