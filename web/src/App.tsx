@@ -7,6 +7,7 @@ import {
   can,
   Offline,
   type SkillTree,
+  signOutPasskey,
   type Task,
 } from "./api/client";
 import { Complete } from "./screens/Complete";
@@ -43,7 +44,18 @@ export function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
-    loadConnection().then((saved) => setConn(saved ?? null));
+    void loadConnection().then(async (saved) => {
+      if (saved?.auth === "passkey") {
+        // Check the browser session before rendering saved data on a fresh launch.
+        try {
+          const identity = await api.whoami(saved);
+          if (identity.id !== saved.connectionId) setRevoked(true);
+        } catch {
+          setRevoked(true);
+        }
+      }
+      setConn(saved ?? null);
+    });
   }, []);
 
   const refresh = useCallback(async (c: Connection) => {
@@ -76,7 +88,14 @@ export function App() {
 
   const sync = useCallback(
     async (c: Connection) => {
-      const result = await replay(c);
+      const result = await replay(c).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          setRevoked(true);
+          return null;
+        }
+        throw error;
+      });
+      if (!result) return;
       const notes: string[] = [];
       if (result.sent) notes.push(`Sent ${result.sent} saved check-in${result.sent === 1 ? "" : "s"}.`);
       for (const r of result.refused) notes.push(`“${r.item.taskTitle}” wasn't recorded: ${r.error}`);
@@ -87,7 +106,7 @@ export function App() {
   );
 
   useEffect(() => {
-    if (!conn) return;
+    if (!conn || (conn.auth === "passkey" && revoked)) return;
     sync(conn);
     const up = () => {
       setOnline(true);
@@ -106,14 +125,33 @@ export function App() {
       window.removeEventListener("offline", down);
       window.clearInterval(timer);
     };
-  }, [conn, sync]);
+  }, [conn, revoked, sync]);
+
+  async function forgetConnection() {
+    await forgetDevice();
+    setTasks(null);
+    setCompletions(null);
+    setSkillTree(null);
+    setQueued([]);
+    setFlash(null);
+    setRevoked(false);
+    setConn(null);
+  }
 
   if (conn === undefined) return null;
-  if (conn === null) {
+  const locked = conn?.auth === "passkey" && revoked;
+  if (conn === null || locked) {
     return (
       <Pair
         suggested={suggestedBridge(window.location)}
+        passkeyRequired={locked}
+        onForget={locked ? () => void forgetConnection() : undefined}
         onPaired={async (paired) => {
+          if (conn && conn.connectionId !== paired.connectionId) {
+            throw new Error(
+              "Sign in with the previous passkey to keep saved check-ins, or forget this browser's saved data first.",
+            );
+          }
           await saveConnection(paired);
           setRevoked(false);
           setView({ name: "today" });
@@ -124,12 +162,18 @@ export function App() {
   }
 
   async function unpair() {
-    await forgetDevice();
-    setTasks(null);
-    setCompletions(null);
-    setSkillTree(null);
-    setQueued([]);
-    setConn(null);
+    if (conn?.auth === "passkey") await endPasskeySession(true);
+    else await forgetConnection();
+  }
+
+  async function endPasskeySession(forget = false) {
+    try {
+      await signOutPasskey();
+      if (forget) await forgetConnection();
+      else setRevoked(true);
+    } catch (error) {
+      setFlash((error as Error).message);
+    }
   }
 
   function checkedIn(result: CheckInResult) {
@@ -246,13 +290,23 @@ export function App() {
         {view.name === "plugins" && (
           <Plugins conn={conn} canManage={can(conn, "manage")} onFlash={setFlash} />
         )}
-        {view.name === "settings" && <Settings conn={conn} onUnpair={unpair} />}
+        {view.name === "settings" && (
+          <Settings conn={conn} onUnpair={unpair} onSignOut={() => void endPasskeySession()} />
+        )}
       </main>
     </div>
   );
 }
 
-function Settings({ conn, onUnpair }: { conn: Connection; onUnpair: () => void }) {
+function Settings({
+  conn,
+  onUnpair,
+  onSignOut,
+}: {
+  conn: Connection;
+  onUnpair: () => void;
+  onSignOut: () => void;
+}) {
   const [sure, setSure] = useState(false);
   return (
     <section aria-labelledby="settings-title">
@@ -265,14 +319,26 @@ function Settings({ conn, onUnpair }: { conn: Connection; onUnpair: () => void }
         <dt>Allowed to</dt>
         <dd>{conn.permissions.join(", ")}</dd>
       </dl>
-      <p className="muted">
-        Unpairing removes this device's credential, its saved copy and any check-ins not yet sent. The owner
-        can also revoke the connection from the bridge.
-      </p>
+      {conn.auth === "passkey" ? (
+        <>
+          <p className="muted">
+            Sign out to lock the app and keep saved check-ins for your next sign-in. Forgetting this browser
+            also clears its saved data. The owner can revoke the key from the bridge.
+          </p>
+          <button type="button" className="quiet" onClick={onSignOut}>
+            Sign out
+          </button>
+        </>
+      ) : (
+        <p className="muted">
+          Unpairing removes this device's credential, its saved copy and any check-ins not yet sent. The owner
+          can also revoke the connection from the bridge.
+        </p>
+      )}
       {sure ? (
         <div className="row">
           <button type="button" className="danger" onClick={onUnpair}>
-            Yes, unpair
+            {conn.auth === "passkey" ? "Yes, forget this browser" : "Yes, unpair"}
           </button>
           <button type="button" className="quiet" onClick={() => setSure(false)}>
             Keep it
@@ -280,7 +346,7 @@ function Settings({ conn, onUnpair }: { conn: Connection; onUnpair: () => void }
         </div>
       ) : (
         <button type="button" className="quiet" onClick={() => setSure(true)}>
-          Unpair this device
+          {conn.auth === "passkey" ? "Forget this browser" : "Unpair this device"}
         </button>
       )}
     </section>

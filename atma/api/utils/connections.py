@@ -88,7 +88,12 @@ def normalize_code(code):
     return "".join(ch for ch in (code or "").upper() if ch.isalnum())
 
 
-def invite(name, permissions, *, minutes=INVITE_MINUTES, cursor=None):
+def _invite_digest(code, passkey_only):
+    # Keep older bridge versions from redeeming a passkey invite as a bearer during a rollback.
+    return digest(f"passkey:{code}" if passkey_only else code)
+
+
+def invite(name, permissions, *, minutes=INVITE_MINUTES, passkey_only=False, cursor=None):
     """A one-time pairing code for a new client. Returns (invite_id, code, expires_at).
 
     The client redeems the code (``redeem``, ``POST /api/pair``) for its own credential, so the owner
@@ -101,13 +106,14 @@ def invite(name, permissions, *, minutes=INVITE_MINUTES, cursor=None):
     invite_id = str(uuid.uuid4())
     expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute("""INSERT INTO atma_connection_invites(id,name,permissions,code_digest,expires_at)
-                       VALUES (%s,%s,%s,%s,%s)""",
-                    (invite_id, name.strip(), sorted({"read", *permissions}), digest(normalize_code(raw)), expires))
+        cur.execute("""INSERT INTO atma_connection_invites(id,name,permissions,code_digest,expires_at,passkey_only)
+                       VALUES (%s,%s,%s,%s,%s,%s)""",
+                    (invite_id, name.strip(), sorted({"read", *permissions}), _invite_digest(raw, passkey_only),
+                     expires, passkey_only))
     return invite_id, code, expires
 
 
-def redeem(code, *, cursor=None):
+def redeem(code, *, passkey_only=False, cursor=None):
     """Exchange a live pairing code for a new connection, once. Returns its id, name, permissions and
     credential. Every failure raises the same PermissionError, so a guesser learns nothing."""
     normalized = normalize_code(code)
@@ -115,8 +121,9 @@ def redeem(code, *, cursor=None):
         raise PermissionError(INVALID_CODE)
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("""SELECT id,name,permissions FROM atma_connection_invites
-                       WHERE code_digest=%s AND redeemed_at IS NULL AND expires_at > now() FOR UPDATE""",
-                    (digest(normalized),))
+                       WHERE code_digest=%s AND passkey_only=%s
+                         AND redeemed_at IS NULL AND expires_at > now() FOR UPDATE""",
+                    (_invite_digest(normalized, passkey_only), passkey_only))
         pending = cur.fetchone()
         if not pending:
             raise PermissionError(INVALID_CODE)
@@ -131,12 +138,20 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+class BrowserSession(str):
+    """A cookie credential checked separately from REST and MCP bearer tokens."""
+
+
 def authorize(cur, token, permission, *, lock=False):
     if not token or len(token) > 512:
         raise PermissionError("Connection credential required")
-    cur.execute("""SELECT id,name,permissions FROM atma_connections
-                   WHERE token_digest=%s AND revoked_at IS NULL
-                     AND (expires_at IS NULL OR expires_at > now())"""
+    credential = "token_digest=%s"
+    if isinstance(token, BrowserSession):
+        credential = """id = (SELECT connection_id FROM atma_browser_sessions
+                              WHERE token_digest=%s AND expires_at > now())"""
+    cur.execute(f"""SELECT id,name,permissions FROM atma_connections
+                    WHERE {credential} AND revoked_at IS NULL
+                      AND (expires_at IS NULL OR expires_at > now())"""
                 + (" FOR UPDATE" if lock else ""), (digest(token),))
     connection = cur.fetchone()
     if not connection or permission not in connection["permissions"]:
@@ -180,6 +195,10 @@ def rotate_connection(connection_id_or_name, *, expires_at=_UNSET, cursor=None):
             if len(active) > 1:
                 raise ValueError("Multiple active connections share that name; specify the connection ID")
             row = active[0]
+
+        cur.execute("SELECT 1 FROM public.atma_passkeys WHERE connection_id=%s", (row["id"],))
+        if cur.fetchone():
+            raise ValueError("Revoke the passkey connection and enroll a new key to replace it")
 
         next_expires = row["expires_at"] if expires_at is _UNSET else _normalize_expires_at(expires_at)
         token = secrets.token_urlsafe(32)
