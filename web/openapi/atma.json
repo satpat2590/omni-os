@@ -1009,6 +1009,30 @@
           }
         }
       ],
+      "get": {
+        "operationId": "readPluginHealth",
+        "summary": "Stored health snapshot for a plugin. Does not run a check or a sync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginHealthResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
       "post": {
         "operationId": "checkPluginHealth",
         "summary": "Trigger a live health check for a plugin",
@@ -2881,7 +2905,8 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "description": "ok, auth_missing, auth_expired, rate_limited, unreachable, error, or unchecked when no check has been recorded"
           },
           "ok": {
             "type": "boolean"
@@ -2897,8 +2922,16 @@
             ]
           },
           "checked_at": {
-            "type": "string",
-            "format": "date-time"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this snapshot was taken. Null when status is unchecked."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "latency_ms": {
             "anyOf": [

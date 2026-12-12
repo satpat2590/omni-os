@@ -21,6 +21,7 @@ import uuid
 from collections import deque
 from contextvars import ContextVar
 from datetime import datetime
+from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -30,6 +31,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic.json_schema import models_json_schema
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
@@ -413,6 +415,12 @@ def check_plugin_health_api(credential, plugin_id):
     return plugins.check_plugin_health(plugin_id, owner_id=connections.owner_id())
 
 
+def read_plugin_health_api(credential, plugin_id):
+    """Stored health for a read-scoped connection. Does not check, sync, or write."""
+    connections.read_identity(credential)
+    return plugins.read_plugin_health(plugin_id, owner_id=connections.owner_id())
+
+
 def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50):
     connections.read_identity(credential)
     return plugins.list_plugin_records(
@@ -755,6 +763,26 @@ def _invalid(what, exc: ValidationError):
     return JSONResponse({"error": what, "detail": jsonable_encoder(exc.errors(include_url=False))}, status_code=422)
 
 
+def _error_message(detail, status_code):
+    """One string for ``{"error": ...}``, the shape application errors already use."""
+    if isinstance(detail, str) and detail:
+        return detail
+    if detail is None or detail == "":
+        return HTTPStatus(status_code).phrase
+    return str(detail)
+
+
+def json_http_error(_request, exc: StarletteHTTPException):
+    """Starlette's own 404 and 405 (and any other HTTPException) are JSON, not text/plain."""
+    return JSONResponse({"error": _error_message(exc.detail, exc.status_code)},
+                        status_code=exc.status_code, headers=exc.headers)
+
+
+def json_server_error(_request, _exc):
+    """An unhandled error stays a JSON body and does not include the exception text."""
+    return JSONResponse({"error": "Internal Server Error"}, status_code=500)
+
+
 async def _respond(call, *args, status=200):
     try:
         if inspect.iscoroutinefunction(call):
@@ -967,6 +995,17 @@ async def rest_disable_plugin(request: Request):
 
 async def rest_check_plugin_health(request: Request):
     return await _respond(check_plugin_health_api, _credential(request), request.path_params["plugin_id"])
+
+
+async def rest_read_plugin_health(request: Request):
+    return await _respond(read_plugin_health_api, _credential(request), request.path_params["plugin_id"])
+
+
+async def rest_plugin_health(request: Request):
+    """GET reads the stored snapshot. POST runs the live check. HEAD follows GET."""
+    if request.method == "POST":
+        return await rest_check_plugin_health(request)
+    return await rest_read_plugin_health(request)
 
 
 async def rest_list_plugin_records(request: Request):
@@ -1283,10 +1322,13 @@ RESPONSE_SCHEMAS = {
     "PluginHealthResult": {"type": "object", "required": [
         "plugin_id", "status", "ok", "checked_at"], "properties": {
         "plugin_id": {"type": "string"},
-        "status": {"type": "string"},
+        "status": {"type": "string", "description":
+                   "ok, auth_missing, auth_expired, rate_limited, unreachable, error, "
+                   "or unchecked when no check has been recorded"},
         "ok": {"type": "boolean"},
         "detail": _nullable({"type": "string"}),
-        "checked_at": {"type": "string", "format": "date-time"},
+        "checked_at": _nullable({"type": "string", "format": "date-time",
+                                 "description": "When this snapshot was taken. Null when status is unchecked."}),
         "latency_ms": _nullable({"type": "integer"}),
         "account_hint": _nullable({"type": "string"})},
         "additionalProperties": True},
@@ -1535,6 +1577,10 @@ def openapi_document(base_url=""):
                 _json(_ref("PluginConfig")), errors=("404",))},
         "/api/plugins/{plugin_id}/health": {
             "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "get": _operation(
+                "readPluginHealth",
+                "Stored health snapshot for a plugin. Does not run a check or a sync",
+                "read", _json(_ref("PluginHealthResult")), errors=("400",)),
             "post": _operation(
                 "checkPluginHealth", "Trigger a live health check for a plugin", "manage",
                 _json(_ref("PluginHealthResult")), errors=("404",))},
@@ -1658,7 +1704,7 @@ def rest_routes():
         Route("/api/plugins/{plugin_id}/config", rest_configure_plugin, methods=["PUT"]),
         Route("/api/plugins/{plugin_id}/enable", rest_enable_plugin, methods=["POST"]),
         Route("/api/plugins/{plugin_id}/disable", rest_disable_plugin, methods=["POST"]),
-        Route("/api/plugins/{plugin_id}/health", rest_check_plugin_health, methods=["POST"]),
+        Route("/api/plugins/{plugin_id}/health", rest_plugin_health, methods=["GET", "POST"]),
         Route("/api/plugins/{plugin_id}/records", rest_list_plugin_records, methods=["GET"]),
         Route("/api/dokim/providers", rest_list_dokim_providers, methods=["GET"]),
         Route("/api/completions/{completion_id:int}/assessments", rest_list_assessments, methods=["GET"]),
@@ -1725,6 +1771,10 @@ def http_app(server, env=None):
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(Authenticate)
     add_cors(app, env)
+    # Built on the first request, so these are in place before any response is sent.
+    # Application errors are already {"error": "..."}. Starlette's defaults are text/plain.
+    app.add_exception_handler(StarletteHTTPException, json_http_error)
+    app.add_exception_handler(Exception, json_server_error)
     return app
 
 
