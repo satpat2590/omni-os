@@ -86,6 +86,29 @@ def _effective_points(points: float, credit_state: str, credit_filter: str, task
     return points
 
 
+def _completion_earns_points(points) -> bool:
+    """Whether one completion counts toward ``completed_tasks`` and ``verified_completions``.
+
+    Only a completion that earns points counts (OMNI-183). The amount is the book
+    credit stored on that completion (``task_completions.points``, the same number
+    check-in recorded), not the credit-filter effective total. Credit filters and
+    ``verified_only`` gating change displayed point totals only, so a booked award
+    still counts while it is waiting to be verified and showing 0 effective points.
+
+    Zero and missing points do not count: errands and other no-award check-ins stay
+    in the completion list without moving these counters. A negative value is a
+    penalty (a late one-off); it still changes point totals and does not count as
+    points earned. Magnitude does not matter past the sign: one point counts as
+    one completion. A completion linked to several tags still counts once on each
+    of those tags; the point split is not a fractional completion, and a zero-point
+    completion increments none of them.
+    """
+    try:
+        return float(points or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def cors_origins() -> List[str]:
     """Allowed CORS origins: loopback defaults plus comma-separated ATMA_CORS_ORIGINS."""
     origins = list(DEFAULT_CORS_ORIGINS)
@@ -738,21 +761,28 @@ def build_domain_summary_payload(
     self_verified_by_category = Counter()
     unverified_by_category = Counter()
     last_completed_at: Dict[str, Optional[datetime]] = {}
+    # Counters follow book credit (points > 0). Point totals below are unchanged.
+    earning_completions = 0
 
     for row in completion_rows:
+        raw_pts = int(row.get("points", 0) or 0)
+        earns = _completion_earns_points(raw_pts)
+        if earns:
+            earning_completions += 1
         task_info = row.get("tasks") or {}
         category = task_info.get("category")
         if not category:
             continue
-        raw_pts = int(row.get("points", 0) or 0)
         state = _normalize_credit_state(row.get("credit_state"))
         task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
         eff_pts = int(_effective_points(raw_pts, state, credit, task_mode))
 
-        completed_counts[category] += 1
+        if earns:
+            completed_counts[category] += 1
         points_by_category[category] += eff_pts
         if state == "verified":
-            verified_counts[category] += 1
+            if earns:
+                verified_counts[category] += 1
             verified_by_category[category] += raw_pts
         elif state == "self_verified":
             self_verified_by_category[category] += raw_pts
@@ -789,7 +819,7 @@ def build_domain_summary_payload(
         overdue_tasks=len(overdue_tasks),
         due_soon_tasks=len(due_soon_tasks),
         recurring_tasks=sum(1 for task in active_tasks if task.get("is_recurring")),
-        completed_tasks=len(completion_rows),
+        completed_tasks=earning_completions,
         verified_completions=sum(verified_counts.values()),
         total_points=sum(points_by_category.values()),
         verified_points=sum(verified_by_category.values()),
@@ -836,17 +866,23 @@ def build_maintenance_snapshot_payload(
     self_verified_points_by_category = Counter()
     unverified_points_by_category = Counter()
     verified_completions = 0
+    # Counters follow book credit (points > 0). Point totals below are unchanged.
+    earning_completions = 0
     for row in completion_rows:
+        raw_pts = int(row.get("points", 0) or 0)
+        earns = _completion_earns_points(raw_pts)
+        if earns:
+            earning_completions += 1
         task_info = row.get("tasks") or {}
         category = task_info.get("category")
         if not category:
             continue
-        raw_pts = int(row.get("points", 0) or 0)
         state = _normalize_credit_state(row.get("credit_state"))
         task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
         points_by_category[category] += int(_effective_points(raw_pts, state, credit, task_mode))
         if state == "verified":
-            verified_completions += 1
+            if earns:
+                verified_completions += 1
             verified_points_by_category[category] += raw_pts
         elif state == "self_verified":
             self_verified_points_by_category[category] += raw_pts
@@ -865,7 +901,7 @@ def build_maintenance_snapshot_payload(
             "untagged_active_tasks": len(untagged_active_tasks),
             "stale_active_tasks": len(stale_active_tasks),
             "recurring_tasks": sum(1 for task in active_tasks if task.get("is_recurring")),
-            "completed_tasks": len(completion_rows),
+            "completed_tasks": earning_completions,
             "verified_completions": verified_completions,
         },
         active_by_category=dict(Counter(task["category"] for task in active_tasks if task.get("category"))),
@@ -1225,6 +1261,13 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     ``verified_points``, ``self_verified_points``, ``unverified_points``, and
     ``verified_completions`` per node, category, and root.
 
+    ``completed_tasks`` and ``verified_completions`` count a completion only when
+    that completion's stored points are strictly positive (see
+    ``_completion_earns_points``). Zero-point check-ins, including errands and
+    test tasks, stay out of both counters at the root, on category nodes, and on
+    tag nodes. A negative penalty still changes the point totals and does not
+    count. ``credit`` does not change these counters.
+
     ``credit`` controls effective ``points``:
     - ``all``: all credit states (except tasks with ``verification.credit_mode == 'verified_only'``,
       which contribute 0 effective points until ``credit_state == 'verified'``)
@@ -1302,6 +1345,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     category_completions = Counter()
     category_verified_completions = Counter()
 
+    total_completions = 0
     total_verified_completions = 0
 
     for completion in completion_rows:
@@ -1310,17 +1354,23 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         state = _normalize_credit_state(completion.get("credit_state"))
         task_mode = task_credit_mode_by_id.get(task_id, "standard")
         eff_points = _effective_points(raw_points, state, credit, task_mode)
+        # Counters follow book credit. Point totals below are unchanged.
+        earns = _completion_earns_points(raw_points)
 
-        if state == "verified":
-            total_verified_completions += 1
+        if earns:
+            total_completions += 1
+            if state == "verified":
+                total_verified_completions += 1
 
         category = task_category_by_id.get(task_id)
         if category:
             category_points[category] += eff_points
-            category_completions[category] += 1
+            if earns:
+                category_completions[category] += 1
             if state == "verified":
                 category_verified_points[category] += raw_points
-                category_verified_completions[category] += 1
+                if earns:
+                    category_verified_completions[category] += 1
             elif state == "self_verified":
                 category_self_verified_points[category] += raw_points
             else:
@@ -1333,10 +1383,12 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         split_eff = eff_points / len(tag_ids)
         split_raw = raw_points / len(tag_ids)
         for tag_id in tag_ids:
-            task_counts[tag_id] += 1
+            if earns:
+                task_counts[tag_id] += 1
             tag_points[tag_id] += split_eff
             if state == "verified":
-                verified_task_counts[tag_id] += 1
+                if earns:
+                    verified_task_counts[tag_id] += 1
                 tag_verified_points[tag_id] += split_raw
             elif state == "self_verified":
                 tag_self_verified_points[tag_id] += split_raw
@@ -1382,7 +1434,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         "verified_points": _round_pts(sum(category_verified_points.values())),
         "self_verified_points": _round_pts(sum(category_self_verified_points.values())),
         "unverified_points": _round_pts(sum(category_unverified_points.values())),
-        "completed_tasks": len(completion_rows),
+        "completed_tasks": total_completions,
         "verified_completions": total_verified_completions,
         "children": [],
     }

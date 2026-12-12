@@ -162,6 +162,8 @@ class DomainSummaryTotals(BaseModel):
     overdue_tasks: int
     due_soon_tasks: int
     recurring_tasks: int
+    # Point-earning completions only (stored task_completions.points > 0).
+    # Zero, missing, and negative points do not count.
     completed_tasks: int
     verified_completions: int = 0
     total_points: int
@@ -176,6 +178,7 @@ class DomainSummaryItem(BaseModel):
     overdue_tasks: int
     due_soon_tasks: int
     recurring_tasks: int
+    # Point-earning completions only (stored task_completions.points > 0).
     completed_tasks: int
     verified_completions: int = 0
     total_points: int
@@ -197,6 +200,7 @@ class MaintenanceSnapshotResponse(BaseModel):
     generated_at: datetime
     due_soon_window_hours: int
     stale_after_days: int
+    # completed_tasks and verified_completions count stored points > 0 only.
     counts: Dict[str, int]
     active_by_category: Dict[str, int]
     overdue_by_category: Dict[str, int]
