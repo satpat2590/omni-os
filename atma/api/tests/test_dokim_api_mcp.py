@@ -181,7 +181,7 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     assert r_post.status_code == 200, r_post.text
     rule_id = r_post.json()["id"]
 
-    r_list = client.get("/api/dokim/rules", params={"subtree_slug": "physical/movement"})
+    r_list = client.get("/api/dokim/rules", params={"subtree_slug": "physical/movement"}, headers=headers)
     assert r_list.status_code == 200 and len(r_list.json()) == 1
 
     # Providers endpoint

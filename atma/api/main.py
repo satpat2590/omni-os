@@ -369,6 +369,43 @@ def calculate_points(task_data: Dict, quality_score: int, was_late: bool) -> int
     return base_points
 
 
+def _scoped_completion_history(agent: AgentPrincipal, *, limit: int, offset: int) -> List[Dict]:
+    """Completion history in the principal's ownership scope.
+
+    Owner principals include unassigned legacy rows. A named agent with no ``users`` row sees
+    nothing, the same as the agent history route.
+    """
+    user_id, is_owner = principal_scope(agent)
+    if user_id is None:
+        return []
+    rows = fetch_completion_rows(
+        limit=limit, offset=offset, owner_id=user_id, include_unassigned=is_owner,
+    )
+    return transform_completion_rows(rows)
+
+
+def _creation_attribution(task: TaskCreate, agent: AgentPrincipal) -> tuple[Optional[int], Optional[int]]:
+    """``(assigned_to, created_by)`` for a new task.
+
+    The owner principal keeps the legacy default: assigned to ``ATMA_OWNER_ID`` unless the body
+    names someone, and ``created_by`` only when the body names someone. A named agent is attributed
+    to its own ``users`` row. Naming another owner is a 404 and creates nothing, the same answer as
+    touching another owner's row.
+    """
+    user_id, is_owner = principal_scope(agent)
+    if is_owner:
+        assigned = _resolve_user_id(task.assigned_to) if task.assigned_to else user_id
+        creator = _resolve_user_id(task.created_by)
+        return assigned, creator
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.assigned_to and _resolve_user_id(task.assigned_to) != user_id:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.created_by and _resolve_user_id(task.created_by) != user_id:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return user_id, user_id
+
+
 def add_months(current_due: datetime, months: int) -> datetime:
     month_index = current_due.month - 1 + months
     year = current_due.year + month_index // 12
@@ -865,20 +902,23 @@ async def get_due_soon_tasks(
     return [with_time_remaining(task, now) for task in due_soon_tasks]
 
 @app.post("/api/tasks", response_model=TaskResponse)
-async def create_task(task: TaskCreate, _: AgentPrincipal = Depends(require_write_agent)):
+async def create_task(task: TaskCreate, agent: AgentPrincipal = Depends(require_write_agent)):
     """
         Create a new task using the TaskCreate data definition in /utils/data.py
+
+        A named agent is attributed to its own principal. The owner principal keeps the legacy
+        default: assigned to the owner unless the body names someone, and created_by only when
+        the body names someone.
 
         :request: A TaskCreate object
         :response: A TaskResponse object
     """
+    assigned, creator = _creation_attribution(task, agent)
     try:
         # Governed capture is the default. ATMA_LEGACY_AUTOTAG=1 restores the old background LLM
         # tagger for a category-only task; it can invent tags, so it is opt-in.
         legacy = os.getenv("ATMA_LEGACY_AUTOTAG") == "1" and os.getenv("ATMA_GOVERNANCE") != "1"
         if not legacy or not task.category or task.routine or task.tag_id is not None:
-            assigned = _resolve_user_id(task.assigned_to) if task.assigned_to else int(os.getenv("ATMA_OWNER_ID", "1"))
-            creator = _resolve_user_id(task.created_by)
             result = await asyncio.to_thread(governance.create, task, assigned, creator)
             result["assigned_to_name"] = _resolve_user_name(result.get("assigned_to"))
             result["created_by_name"] = _resolve_user_name(result.get("created_by"))
@@ -893,15 +933,10 @@ async def create_task(task: TaskCreate, _: AgentPrincipal = Depends(require_writ
             "recurrence_pattern": task.recurrence_pattern
         }
 
-        # Resolve user names to IDs for assignment
-        if task.assigned_to:
-            user_id = _resolve_user_id(task.assigned_to)
-            if user_id:
-                insert_data["assigned_to"] = user_id
-        if task.created_by:
-            user_id = _resolve_user_id(task.created_by)
-            if user_id:
-                insert_data["created_by"] = user_id
+        if assigned is not None:
+            insert_data["assigned_to"] = assigned
+        if creator is not None:
+            insert_data["created_by"] = creator
 
         response = db.table('tasks').insert(insert_data).execute()
 
@@ -1071,18 +1106,19 @@ async def hard_delete_task(task_id: int, agent: AgentPrincipal = Depends(require
 async def get_completed_tasks(
     limit: int = 50,
     offset: int = 0,
+    agent: AgentPrincipal = Depends(require_read_agent),
 ):
-    """Get completed tasks with task details"""
-    rows = fetch_completion_rows(limit=limit, offset=offset)
-    return transform_completion_rows(rows)
+    """Completed tasks in the authenticated principal's ownership scope."""
+    return _scoped_completion_history(agent, limit=limit, offset=offset)
 
 @app.patch("/api/completed/{completion_id}")
 async def update_completion_notes(
     completion_id: int,
     update: CompletionUpdate,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
-    """Update notes for a completed task"""
+    """Update notes for a completion in the caller's ownership scope."""
+    _completion_owned_by(completion_id, agent)
     response = db.table('task_completions').update({
         "notes": update.notes
     }).eq('id', completion_id).execute()
@@ -1396,7 +1432,7 @@ async def agent_create_task(
         task.created_by = user_for_agent(agent.name)
     if not task.assigned_to:
         task.assigned_to = user_for_agent(agent.name)
-    return await create_task(task)
+    return await create_task(task, agent)
 
 
 def _agent_owns_task(task_id: int, agent: AgentPrincipal) -> Dict:
@@ -1447,11 +1483,7 @@ async def agent_get_completed_tasks(
     agent: AgentPrincipal = Depends(require_read_agent),
 ):
     """Agent-safe completed task history endpoint, scoped to the agent's ownership."""
-    user_id, is_owner = principal_scope(agent)
-    if user_id is None:
-        return []
-    rows = fetch_completion_rows(limit=limit, offset=offset, owner_id=user_id, include_unassigned=is_owner)
-    return transform_completion_rows(rows)
+    return _scoped_completion_history(agent, limit=limit, offset=offset)
 
 
 @app.patch("/api/agent/completed/{completion_id}")
@@ -1462,7 +1494,7 @@ async def agent_update_completion_notes(
 ):
     """Agent-safe completion note update endpoint."""
     _completion_owned_by(completion_id, agent)
-    return await update_completion_notes(completion_id, update)
+    return await update_completion_notes(completion_id, update, agent)
 
 
 @app.get("/api/agent/summary/domains", response_model=DomainSummaryResponse)
@@ -1515,12 +1547,31 @@ async def api_list_dokim_providers(include_builtins: bool = True):
     return dokim.list_providers(owner_id=_default_owner_id(), include_builtins=include_builtins)
 
 
+def _dokim_rules_owner(agent: AgentPrincipal) -> int:
+    """The ``users`` id whose Dokim subtree rules this principal may read or write.
+
+    A principal with no ``users`` row has none. Callers answer 404 on a write, the same as a
+    rule owned by someone else, so the caller learns nothing about other owners.
+    """
+    user_id, _is_owner = principal_scope(agent)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Dokim subtree rule not found")
+    return user_id
+
+
 @app.get("/api/dokim/rules")
-async def api_list_dokim_rules(subtree_slug: Optional[str] = None, enabled_only: bool = False):
-    """List declarative Dokim subtree verification rules."""
+async def api_list_dokim_rules(
+    subtree_slug: Optional[str] = None,
+    enabled_only: bool = False,
+    agent: AgentPrincipal = Depends(require_read_agent),
+):
+    """List declarative Dokim subtree verification rules in the caller's ownership scope."""
+    user_id, _is_owner = principal_scope(agent)
+    if user_id is None:
+        return []
     try:
         return dokim.list_subtree_rules(
-            owner_id=_default_owner_id(),
+            owner_id=user_id,
             subtree_slug=subtree_slug,
             enabled_only=enabled_only,
         )
@@ -1531,12 +1582,13 @@ async def api_list_dokim_rules(subtree_slug: Optional[str] = None, enabled_only:
 @app.post("/api/dokim/rules")
 async def api_upsert_dokim_rule(
     payload: SubtreeRuleCreate,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
-    """Create or update a declarative Dokim subtree verification rule."""
+    """Create or update a Dokim subtree rule owned by the caller's principal."""
+    owner_id = _dokim_rules_owner(agent)
     try:
         return dokim.upsert_subtree_rule(
-            owner_id=_default_owner_id(),
+            owner_id=owner_id,
             subtree_slug=payload.subtree_slug,
             name=payload.name,
             rule=payload.rule,
@@ -1550,10 +1602,14 @@ async def api_upsert_dokim_rule(
 @app.delete("/api/dokim/rules/{rule_id}")
 async def api_delete_dokim_rule(
     rule_id: int,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
-    """Delete a Dokim subtree verification rule."""
-    deleted = dokim.delete_subtree_rule(owner_id=_default_owner_id(), rule_id=rule_id)
+    """Delete a Dokim subtree rule owned by the caller's principal.
+
+    Another owner's rule is a 404, and the row is left unchanged.
+    """
+    owner_id = _dokim_rules_owner(agent)
+    deleted = dokim.delete_subtree_rule(owner_id=owner_id, rule_id=rule_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Dokim subtree rule not found")
     return {"deleted": True, "id": rule_id}

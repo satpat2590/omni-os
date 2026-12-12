@@ -373,3 +373,263 @@ def test_owner_assessment_read_matches_scoped_bridge(registry, two_owners):
     ).json()
     bridge = dokim.list_assessments(two_owners["owner_completion"], owner_id=connections.owner_id())
     assert [a["id"] for a in legacy] == [a["id"] for a in bridge]
+
+
+# ---------------------------------------------------------------- legacy completion list and notes (OMNI-185)
+
+RULE = {
+    "match": "any",
+    "clauses": [{"signal": "workout", "predicates": [{"field": "minutes", "op": ">=", "value": 20}]}],
+}
+
+
+def _notes(db, completion_id):
+    return db.query("select notes from task_completions where id=%s", (completion_id,))
+
+
+def _task_rows(db):
+    return db.query(
+        "select id, title, assigned_to, created_by from tasks order by id"
+    )
+
+
+def _rule_rows(db):
+    return db.query(
+        "select id, owner_id, subtree_slug, name, enabled, priority, rule "
+        "from dokim_subtree_rules order by id"
+    )
+
+
+def test_legacy_health_probes_stay_open(registry):
+    """Health probes stay unauthenticated. Pairing and discovery live on the bridge."""
+    client = TestClient(app)
+    assert client.get("/").status_code == 200
+    assert client.head("/").status_code == 200
+
+
+def test_legacy_completion_reads_are_scoped(registry, two_owners):
+    """GET /api/completed requires a token and returns only the caller's completions."""
+    client = TestClient(app)
+    assert client.get("/api/completed").status_code == 401
+
+    owner = client.get("/api/completed", headers=_headers(OWNER_TOKEN))
+    assert owner.status_code == 200
+    owner_ids = {c["id"] for c in owner.json()}
+    assert owner_ids == {two_owners["owner_completion"], two_owners["legacy_completion"]}
+
+    read_only = client.get("/api/completed", headers=_headers(READONLY_TOKEN))
+    assert read_only.status_code == 200
+    assert {c["id"] for c in read_only.json()} == owner_ids
+
+    alice = client.get("/api/completed", headers=_headers(ALICE_TOKEN))
+    assert alice.status_code == 200
+    assert [c["id"] for c in alice.json()] == [two_owners["alice_completion"]]
+
+    # The legacy list matches the already-scoped agent list for each principal.
+    for token in (OWNER_TOKEN, READONLY_TOKEN, ALICE_TOKEN):
+        legacy = {c["id"] for c in client.get("/api/completed", headers=_headers(token)).json()}
+        agent = {c["id"] for c in client.get("/api/agent/completed", headers=_headers(token)).json()}
+        assert legacy == agent
+
+
+def test_legacy_completion_notes_are_owned(registry, two_owners, clean_db):
+    """PATCH /api/completed/{id} follows the same ownership scope as the agent notes route."""
+    client = TestClient(app)
+    owner_path = f"/api/completed/{two_owners['owner_completion']}"
+    alice_path = f"/api/completed/{two_owners['alice_completion']}"
+    legacy_path = f"/api/completed/{two_owners['legacy_completion']}"
+    before = (
+        _notes(clean_db, two_owners["owner_completion"]),
+        _notes(clean_db, two_owners["alice_completion"]),
+        _notes(clean_db, two_owners["legacy_completion"]),
+    )
+
+    assert client.patch(owner_path, json={"notes": "x"}).status_code == 401
+    assert client.patch(owner_path, json={"notes": "x"}, headers=_headers(READONLY_TOKEN)).status_code == 403
+    assert client.patch(alice_path, json={"notes": "x"}, headers=_headers(READONLY_TOKEN)).status_code == 403
+
+    # Another owner's row, a legacy row for a named agent, and a missing row are the same 404.
+    stolen = client.patch(owner_path, json={"notes": "hacked"}, headers=_headers(ALICE_TOKEN))
+    legacy = client.patch(legacy_path, json={"notes": "hacked"}, headers=_headers(ALICE_TOKEN))
+    foreign = client.patch(alice_path, json={"notes": "hacked"}, headers=_headers(OWNER_TOKEN))
+    missing = client.patch("/api/completed/999999", json={"notes": "x"}, headers=_headers(OWNER_TOKEN))
+    assert stolen.status_code == legacy.status_code == foreign.status_code == missing.status_code == 404
+    assert stolen.json()["detail"] == missing.json()["detail"] == "Completion not found"
+
+    assert (
+        _notes(clean_db, two_owners["owner_completion"]),
+        _notes(clean_db, two_owners["alice_completion"]),
+        _notes(clean_db, two_owners["legacy_completion"]),
+    ) == before
+
+    assert client.patch(owner_path, json={"notes": "updated"}, headers=_headers(OWNER_TOKEN)).status_code == 200
+    assert client.patch(legacy_path, json={"notes": "updated legacy"}, headers=_headers(OWNER_TOKEN)).status_code == 200
+    assert client.patch(alice_path, json={"notes": "alice updated"}, headers=_headers(ALICE_TOKEN)).status_code == 200
+    assert _notes(clean_db, two_owners["owner_completion"]) == [{"notes": "updated"}]
+    assert _notes(clean_db, two_owners["legacy_completion"]) == [{"notes": "updated legacy"}]
+    assert _notes(clean_db, two_owners["alice_completion"]) == [{"notes": "alice updated"}]
+
+
+def test_dokim_rules_are_scoped_per_owner(registry, clean_db):
+    """Dokim subtree rules follow the caller: no token is 401, read-only writes are 403,
+    each principal sees and changes only its own rules, and another owner's rule is a 404.
+    """
+    clean_db.query("insert into users (id, name, user_type) values (2, 'alice', 'agent')")
+    client = TestClient(app)
+    body = {"subtree_slug": "physical", "name": "gym-default", "rule": RULE, "priority": 50}
+
+    assert client.get("/api/dokim/rules").status_code == 401
+    assert client.post("/api/dokim/rules", json=body).status_code == 401
+    assert client.delete("/api/dokim/rules/1").status_code == 401
+    assert _rule_rows(clean_db) == []
+
+    created = client.post("/api/dokim/rules", json=body, headers=_headers(OWNER_TOKEN))
+    assert created.status_code == 200, created.text
+    owner_rule = created.json()["id"]
+    assert created.json()["owner_id"] == 1
+    owner_snapshot = _rule_rows(clean_db)
+
+    assert client.post("/api/dokim/rules", json=body, headers=_headers(READONLY_TOKEN)).status_code == 403
+    assert client.delete(f"/api/dokim/rules/{owner_rule}", headers=_headers(READONLY_TOKEN)).status_code == 403
+    assert _rule_rows(clean_db) == owner_snapshot
+
+    read_only = client.get("/api/dokim/rules", headers=_headers(READONLY_TOKEN))
+    assert read_only.status_code == 200
+    assert [r["id"] for r in read_only.json()] == [owner_rule]
+
+    # Alice does not see the owner's rule, and deleting it is a 404 that leaves the row.
+    assert client.get("/api/dokim/rules", headers=_headers(ALICE_TOKEN)).json() == []
+    denied = client.delete(f"/api/dokim/rules/{owner_rule}", headers=_headers(ALICE_TOKEN))
+    assert denied.status_code == 404
+    assert denied.json()["detail"] == "Dokim subtree rule not found"
+    assert _rule_rows(clean_db) == owner_snapshot
+
+    # A same-named write from Alice creates her own rule. It does not upsert the owner's.
+    alice_body = dict(body, priority=10)
+    alice_created = client.post("/api/dokim/rules", json=alice_body, headers=_headers(ALICE_TOKEN))
+    assert alice_created.status_code == 200, alice_created.text
+    alice_rule = alice_created.json()["id"]
+    assert alice_created.json()["owner_id"] == 2
+    assert alice_rule != owner_rule
+    assert _rule_rows(clean_db)[0]["priority"] == 50  # the owner's row is unchanged
+
+    owner_list = client.get("/api/dokim/rules", headers=_headers(OWNER_TOKEN)).json()
+    alice_list = client.get("/api/dokim/rules", headers=_headers(ALICE_TOKEN)).json()
+    assert [r["id"] for r in owner_list] == [owner_rule]
+    assert [r["id"] for r in alice_list] == [alice_rule]
+
+    # The owner cannot delete Alice's rule.
+    alice_snapshot = _rule_rows(clean_db)
+    foreign = client.delete(f"/api/dokim/rules/{alice_rule}", headers=_headers(OWNER_TOKEN))
+    missing = client.delete("/api/dokim/rules/999999", headers=_headers(OWNER_TOKEN))
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json()["detail"] == missing.json()["detail"] == "Dokim subtree rule not found"
+    assert _rule_rows(clean_db) == alice_snapshot
+
+    assert client.delete(f"/api/dokim/rules/{alice_rule}", headers=_headers(ALICE_TOKEN)).status_code == 200
+    assert client.delete(f"/api/dokim/rules/{owner_rule}", headers=_headers(OWNER_TOKEN)).status_code == 200
+    assert _rule_rows(clean_db) == []
+
+
+def test_task_create_is_attributed_to_the_caller(registry, two_owners, clean_db):
+    """POST /api/tasks from a named agent is that agent's task, not the owner's.
+
+    The owner principal still creates an owner task with created_by left unset unless the body
+    names someone. Naming another owner from a named agent is a 404 and inserts nothing.
+    """
+    client = TestClient(app)
+    before = _task_rows(clean_db)
+
+    assert client.post("/api/tasks", json={"title": "Nope", "category": "mental"}).status_code == 401
+    assert client.post(
+        "/api/tasks", json={"title": "Nope", "category": "mental"}, headers=_headers(READONLY_TOKEN)
+    ).status_code == 403
+    stolen = client.post(
+        "/api/tasks",
+        json={"title": "Stolen", "category": "mental", "assigned_to": "Me"},
+        headers=_headers(ALICE_TOKEN),
+    )
+    forged = client.post(
+        "/api/tasks",
+        json={"title": "Forged", "category": "mental", "created_by": "Me"},
+        headers=_headers(ALICE_TOKEN),
+    )
+    assert stolen.status_code == forged.status_code == 404
+    assert stolen.json()["detail"] == "Task not found"
+    assert _task_rows(clean_db) == before
+
+    owner = client.post(
+        "/api/tasks", json={"title": "Owner capture", "category": "mental"}, headers=_headers(OWNER_TOKEN)
+    )
+    assert owner.status_code == 200, owner.text
+    assert owner.json()["assigned_to"] == 1
+    assert owner.json()["created_by"] is None
+
+    alice = client.post(
+        "/api/tasks", json={"title": "Alice capture", "category": "mental"}, headers=_headers(ALICE_TOKEN)
+    )
+    assert alice.status_code == 200, alice.text
+    assert alice.json()["assigned_to"] == 2
+    assert alice.json()["created_by"] == 2
+
+    named = client.post(
+        "/api/tasks",
+        json={"title": "Alice named", "category": "mental", "assigned_to": "alice", "created_by": "alice"},
+        headers=_headers(ALICE_TOKEN),
+    )
+    assert named.status_code == 200, named.text
+    assert named.json()["assigned_to"] == 2 and named.json()["created_by"] == 2
+
+    # The owner can still name an assignee. The agent alias attributes the caller on both sides.
+    delegated = client.post(
+        "/api/tasks",
+        json={"title": "For Alice", "category": "mental", "assigned_to": "alice", "created_by": "Me"},
+        headers=_headers(OWNER_TOKEN),
+    )
+    assert delegated.status_code == 200, delegated.text
+    assert delegated.json()["assigned_to"] == 2 and delegated.json()["created_by"] == 1
+
+    alias = client.post(
+        "/api/agent/tasks", json={"title": "Alice alias", "category": "mental"}, headers=_headers(ALICE_TOKEN)
+    )
+    assert alias.status_code == 200, alias.text
+    assert alias.json()["assigned_to"] == 2 and alias.json()["created_by"] == 2
+
+    owner_alias = client.post(
+        "/api/agent/tasks", json={"title": "Owner alias", "category": "mental"}, headers=_headers(OWNER_TOKEN)
+    )
+    assert owner_alias.status_code == 200, owner_alias.text
+    assert owner_alias.json()["assigned_to"] == 1 and owner_alias.json()["created_by"] == 1
+
+    owner_ids = {t["id"] for t in client.get("/api/tasks", headers=_headers(OWNER_TOKEN)).json()}
+    alice_ids = {t["id"] for t in client.get("/api/tasks", headers=_headers(ALICE_TOKEN)).json()}
+    assert owner.json()["id"] in owner_ids and owner.json()["id"] not in alice_ids
+    assert alice.json()["id"] in alice_ids and alice.json()["id"] not in owner_ids
+    assert delegated.json()["id"] in alice_ids
+
+
+def test_unregistered_named_agent_cannot_create_for_the_owner(registry, clean_db, monkeypatch):
+    """A write token whose principal has no users row does not fall back to the owner."""
+    monkeypatch.setenv(
+        "ATMA_AGENT_TOKENS_JSON",
+        json.dumps({
+            "alice": {"name": "alice", "token": ALICE_TOKEN, "scopes": ["read", "write"]},
+            "bob": {"name": "bob", "token": "bob-token", "scopes": ["read", "write"]},
+        }),
+    )
+    auth.load_agent_registry.cache_clear()
+    before = _task_rows(clean_db)
+    client = TestClient(app)
+    created = client.post(
+        "/api/tasks", json={"title": "Orphan", "category": "mental"}, headers=_headers("bob-token")
+    )
+    assert created.status_code == 404
+    assert _task_rows(clean_db) == before
+    assert client.get("/api/completed", headers=_headers("bob-token")).json() == []
+    assert client.get("/api/dokim/rules", headers=_headers("bob-token")).json() == []
+    assert client.post(
+        "/api/dokim/rules",
+        json={"subtree_slug": "physical", "name": "orphan", "rule": RULE},
+        headers=_headers("bob-token"),
+    ).status_code == 404
+    assert _rule_rows(clean_db) == []
