@@ -325,6 +325,32 @@ def _completion_owned_by(completion_id: int, agent: AgentPrincipal) -> Dict:
     return rows[0]
 
 
+def _task_owned_by(task_id: int, agent: AgentPrincipal) -> Dict:
+    """Load a task and enforce that it belongs to the principal's ownership scope.
+
+    Same rule as ``_completion_owned_by``: 404 for a missing task or one owned by someone else,
+    so a caller learns nothing about another owner's rows. Owner principals may also reach
+    unassigned legacy rows. A named agent reaches only rows assigned to its own ``users`` row,
+    and a principal with no ``users`` row reaches nothing.
+    """
+    user_id, is_owner = principal_scope(agent)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if is_owner:
+        rows = db.query(
+            "SELECT id FROM tasks WHERE id = %s AND (assigned_to = %s OR assigned_to IS NULL)",
+            (task_id, user_id),
+        )
+    else:
+        rows = db.query(
+            "SELECT id FROM tasks WHERE id = %s AND assigned_to = %s",
+            (task_id, user_id),
+        )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return rows[0]
+
+
 def calculate_points(task_data: Dict, quality_score: int, was_late: bool) -> int:
     base_points = (task_data.get("priority") or 0) * 10
 
@@ -921,7 +947,7 @@ def move_tag(tag_id: int, change: TagMove, agent: AgentPrincipal = Depends(requi
 async def update_task(
     task_id: int,
     task: TaskUpdate,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
     """
         Update fields of a task based on the TaskUpdate data definition in /utils/data.py
@@ -929,6 +955,7 @@ async def update_task(
         :request: A TaskUpdate object
         :response: A TaskResponse object with the new fields of the updated task
     """
+    _task_owned_by(task_id, agent)
     try:
      # Populate the JSON request body so that you can update the fields in the row for the task_id.
      # Pydantic v2: model_fields_set records which fields the client explicitly sent,
@@ -978,9 +1005,10 @@ async def update_task(
 async def complete_task(
     task_id: int,
     completion_data: Optional[CompletionData] = None,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
     """Complete a task, log the completion, and advance recurrence if needed."""
+    _task_owned_by(task_id, agent)
     try:
         return complete_task_record(task_id, completion_data)
     except HTTPException:
@@ -993,7 +1021,7 @@ async def complete_task(
 async def disable_task(
     task_id: int,
     completion_data: Optional[CompletionData] = None,
-    _: AgentPrincipal = Depends(require_write_agent),
+    agent: AgentPrincipal = Depends(require_write_agent),
 ):
     """
     Complete task - log completion and handle recurring tasks
@@ -1004,6 +1032,7 @@ async def disable_task(
         "notes": "string"
     }
     """
+    _task_owned_by(task_id, agent)
     try:
         return complete_task_record(task_id, completion_data)
     except HTTPException:
@@ -1014,8 +1043,9 @@ async def disable_task(
 
 
 @app.delete("/api/tasks/{task_id}")
-async def hard_delete_task(task_id: int, _: AgentPrincipal = Depends(require_write_agent)):
+async def hard_delete_task(task_id: int, agent: AgentPrincipal = Depends(require_write_agent)):
     """Permanently delete a task and its removable dependents in one transaction."""
+    _task_owned_by(task_id, agent)
     try:
         with db.cursor() as cur:
             # An in-flight assessment may hold a completion lock and need to check its task FK.
@@ -1396,7 +1426,7 @@ async def agent_update_task(
 ):
     """Agent-safe task update endpoint."""
     _agent_owns_task(task_id, agent)
-    return await update_task(task_id, task)
+    return await update_task(task_id, task, agent)
 
 
 @app.post("/api/agent/tasks/{task_id}/complete", response_model=CompletionActionResponse)
@@ -1407,7 +1437,7 @@ async def agent_complete_task(
 ):
     """Agent-safe task completion endpoint."""
     _agent_owns_task(task_id, agent)
-    return await complete_task(task_id, completion_data)
+    return await complete_task(task_id, completion_data, agent)
 
 
 @app.get("/api/agent/completed", response_model=List[CompletionResponse])
