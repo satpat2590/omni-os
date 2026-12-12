@@ -21,3 +21,4 @@ numpy==2.2.6
 onnxruntime==1.23.2
 tokenizers==0.22.1
 mcp==1.30.0
+webauthn==2.7.0

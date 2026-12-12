@@ -1,5 +1,5 @@
-// The app's only door to the bridge. Every call goes through `request`, which adds the credential as
-// a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
+// The app's only door to the bridge. Passkey sessions use a same-origin cookie managed by the
+// browser. Other connections send their credential as a bearer header.
 // The app ships with its bridge (served at /app/ from the same checkout), so every route it
 // calls exists; types come from that bridge's OpenAPI document.
 import type { components } from "./schema";
@@ -32,6 +32,7 @@ export interface Connection {
   connectionId: string;
   name: string;
   permissions: Permission[];
+  auth?: "passkey";
 }
 
 /** The bridge answered with an error. */
@@ -86,6 +87,8 @@ interface Options {
   body?: unknown;
   idempotencyKey?: string;
   timeoutMs?: number;
+  sameOriginSession?: boolean;
+  expectedConnection?: string;
 }
 
 async function request<T>(
@@ -97,6 +100,7 @@ async function request<T>(
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (credential) headers.Authorization = `Bearer ${credential}`;
+  if (options.expectedConnection) headers["X-Atma-Connection"] = options.expectedConnection;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let response: Response;
@@ -106,7 +110,7 @@ async function request<T>(
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: "no-store",
-      credentials: "omit",
+      credentials: options.sameOriginSession ? "same-origin" : "omit",
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
     });
@@ -145,12 +149,71 @@ export async function pair(bridgeInput: string, code: string): Promise<Connectio
   };
 }
 
+interface PasskeyOptions<T> {
+  challenge_id: string;
+  public_key: T;
+}
+
+const passkeysPath = "/api/passkeys";
+
+export async function passkeysEnabled(): Promise<boolean> {
+  const status = await request<{ enabled: boolean }>(window.location.origin, null, "GET", passkeysPath);
+  return status.enabled;
+}
+
+export async function openPasskeySession(code?: string): Promise<Connection> {
+  const key = window.PublicKeyCredential;
+  if (!key?.parseCreationOptionsFromJSON || !key.parseRequestOptionsFromJSON || !key.prototype.toJSON) {
+    throw new Error("This browser doesn't support Atma passkeys. Open Atma in a current browser.");
+  }
+  const bridge = window.location.origin;
+  const base = `${passkeysPath}/${code === undefined ? "sign-in" : "register"}`;
+  const options = await request<
+    PasskeyOptions<PublicKeyCredentialCreationOptionsJSON | PublicKeyCredentialRequestOptionsJSON>
+  >(bridge, null, "POST", `${base}/options`);
+  const credential =
+    code === undefined
+      ? await navigator.credentials.get({
+          publicKey: key.parseRequestOptionsFromJSON(
+            options.public_key as PublicKeyCredentialRequestOptionsJSON,
+          ),
+        })
+      : await navigator.credentials.create({
+          publicKey: key.parseCreationOptionsFromJSON(
+            options.public_key as PublicKeyCredentialCreationOptionsJSON,
+          ),
+        });
+  if (!(credential instanceof PublicKeyCredential)) throw new Error("Passkey verification was cancelled.");
+  const identity = await request<Identity>(bridge, null, "POST", `${base}/finish`, {
+    body: { challenge_id: options.challenge_id, credential: credential.toJSON(), code },
+    sameOriginSession: true,
+  });
+  return {
+    bridge,
+    credential: "",
+    auth: "passkey",
+    connectionId: identity.id,
+    name: identity.name,
+    permissions: identity.permissions,
+  };
+}
+
+export async function signOutPasskey(): Promise<void> {
+  await request(window.location.origin, null, "POST", `${passkeysPath}/sign-out`, {
+    sameOriginSession: true,
+  });
+}
+
 export function can(conn: Connection, permission: Permission): boolean {
   return conn.permissions.includes(permission);
 }
 
 const call = <T>(conn: Connection, method: string, path: string, options?: Options) =>
-  request<T>(conn.bridge, conn.credential, method, path, options);
+  request<T>(conn.bridge, conn.credential, method, path, {
+    ...options,
+    sameOriginSession: conn.auth === "passkey",
+    expectedConnection: conn.auth === "passkey" ? conn.connectionId : undefined,
+  });
 
 export const api = {
   whoami: (conn: Connection) => call<Identity>(conn, "GET", "/api/whoami"),
