@@ -109,14 +109,31 @@ def test_the_app_is_built_from_the_committed_sources(repo, tmp_path):
     os.environ["NPM_LOG"] = str(tmp_path / "npm.log")
     try:
         (tarball, _), _ = release.build(tmp_path / "out", root=repo, allow_dirty=True, npm=str(npm))
+        first_log = (tmp_path / "npm.log").read_text().splitlines()
+        again, _ = release.build(tmp_path / "out2", root=repo, allow_dirty=True, npm=str(npm))
     finally:
         del os.environ["NPM_LOG"]
-    assert (tmp_path / "npm.log").read_text().splitlines() == ["ci --no-audit --no-fund", "run build"]
+    assert first_log == ["ci --no-audit --no-fund", "run build"]
     _, data = members(tarball)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
     index = next(v for k, v in data.items() if k.endswith("/web/dist/index.html"))
-    assert index == b"{}\n"
+    assert b'"edited"' not in index and index.startswith(b"{}\n")
+    assert f'name="omni-build" content="{commit}"'.encode() in index
+    build_meta = json.loads(next(v for k, v in data.items() if k.endswith("/web/dist/build.json")))
+    assert build_meta == {"commit": commit}
     manifest = json.loads(next(v for k, v in data.items() if k.endswith("/MANIFEST.json")))
     assert manifest["web"] is True and "web/dist/assets/app.js" in manifest["files"]
+    assert manifest["files"]["web/dist/build.json"]
+    assert again[0].read_bytes() == tarball.read_bytes()
+
+
+def test_a_failed_web_build_writes_no_bundle(repo, tmp_path):
+    npm = tmp_path / "npm"
+    npm.write_text("#!/bin/sh\nexit 1\n")
+    npm.chmod(0o755)
+    with pytest.raises(SystemExit, match="web build failed"):
+        release.build(tmp_path / "out", root=repo, npm=str(npm))
+    assert not (tmp_path / "out").exists()
 
 
 def test_no_npm_says_what_to_do(repo, tmp_path, monkeypatch):

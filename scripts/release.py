@@ -13,6 +13,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ import zipfile
 from pathlib import Path
 
 from install_profile import PROFILES
+from web_build import WebBuildFailed, stamp_dist
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "omni-os"
@@ -65,8 +67,13 @@ def committed(root=ROOT):
     return files
 
 
-def build_web(files, npm):
-    """Build web/ from the committed sources, so the bundle's app matches its commit."""
+def build_web(files, npm, commit):
+    """Build web/ from the committed sources, so the bundle's app matches its commit.
+
+    The built index.html is stamped with ``commit``. A failed npm exits before any bundle is
+    written, so a release cannot ship a missing or unstamped app.
+    """
+    env = {**os.environ, "OMNI_WEB_BUILD": commit}
     with tempfile.TemporaryDirectory(prefix="omni-web-") as tmp:
         for path, (mode, data) in files.items():
             if path.startswith("web/"):
@@ -74,9 +81,15 @@ def build_web(files, npm):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
         web = Path(tmp, "web")
-        subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=web, check=True)
-        subprocess.run([npm, "run", "build"], cwd=web, check=True)
+        for args in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
+            result = subprocess.run([npm, *args], cwd=web, env=env)
+            if result.returncode != 0:
+                raise WebBuildFailed(
+                    "web build failed. Refusing to publish a release bundle without an app "
+                    "stamped for this commit."
+                )
         dist = web / "dist"
+        stamp_dist(dist, commit)
         return {"web/dist/" + p.relative_to(dist).as_posix(): (0o644, p.read_bytes())
                 for p in sorted(dist.rglob("*")) if p.is_file()}
 
@@ -137,7 +150,10 @@ def build(out, *, root=ROOT, skip_web=False, allow_dirty=False, npm=None):
         if not npm:
             raise SystemExit("Building the app needs Node 22+ and npm. Install them, or pass --skip-web to "
                              "bundle without the app.")
-        files.update(build_web(files, npm))
+        try:
+            files.update(build_web(files, npm, commit))
+        except WebBuildFailed as exc:
+            raise SystemExit(str(exc)) from exc
     committed_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime))
     files["MANIFEST.json"] = (0o644, (json.dumps(manifest(files, release=release, commit=commit,
                                                           committed_at=committed_at, web=web),

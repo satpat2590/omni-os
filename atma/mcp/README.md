@@ -34,7 +34,7 @@ python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:
 How the pieces fit:
 
 - A code is single-use and expires. Only its SHA-256 is stored (migration 013), and the invite stays on record with the connection it created.
-- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
+- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. It also returns `commit` (the checkout git SHA), `web_build` (the SHA stamped into the served app), and `web_stale` (true when that app does not match `web/`). `version` stays `1`. The OpenAPI document's version stays `1.0.0`. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
 - A wrong, expired or used code gets the same answer. After 10 failures from one address, or 60 in total, within a minute, pairing answers 429 for a minute.
 - A client that loses the pairing response needs a new code. Revoke the connection with `revoke` as usual.
 
@@ -130,7 +130,7 @@ Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -
 
 ### The Atma app
 
-The bridge serves the [Atma app](../../web/README.md) (an installable web app) at `/app/` once it is built (`cd web && npm ci && npm run build`), or from `ATMA_APP_DIR`. Those files are public; the app holds no data until it pairs, and every `/api` call it makes carries its own credential. To use the app from another origin (a hosted copy or a desktop shell), list that origin in `ATMA_CORS_ORIGINS` (see Browser clients above); loopback origins such as the Vite dev server need nothing.
+The bridge serves the [Atma app](../../web/README.md) (an installable web app) at `/app/` from `web/dist` (or `ATMA_APP_DIR`) on disk. `./install.sh update` and `omni deploy` rebuild that directory when web sources or the lockfile changed; `cd web && npm ci && npm run build` does the same by hand. Those files are public; the app holds no data until it pairs, and every `/api` call it makes carries its own credential. To use the app from another origin (a hosted copy or a desktop shell), list that origin in `ATMA_CORS_ORIGINS` (see Browser clients above); loopback origins such as the Vite dev server need nothing.
 
 ## Export bundles, rotation, and connection lifecycle
 

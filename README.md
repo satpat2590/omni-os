@@ -15,7 +15,15 @@ Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or
 
 ### Build a release, or uninstall
 
-`./install.sh build` packages the committed tree into `dist/omni-os-<version>.tar.gz` and `.zip`, with the Atma app in `web/` prebuilt (Node 22+ is needed for that step only; `--skip-web` leaves it out) and a `SHA256SUMS` file beside them. Each bundle lists every file's checksum in its `MANIFEST.json`, and two builds of one commit are identical. Unpack a bundle where it will stay and run `./install.sh` inside it.
+`./install.sh build` packages the committed tree into `dist/omni-os-<version>.tar.gz` and `.zip`, with the Atma app in `web/` prebuilt and stamped with that commit's git SHA (Node 22+ is needed for that step only; `--skip-web` leaves it out) and a `SHA256SUMS` file beside them. Each bundle lists every file's checksum in its `MANIFEST.json`, and two builds of one commit are identical. Unpack a bundle where it will stay and run `./install.sh` inside it.
+
+After `git pull` on an existing checkout, rebuild the app the bridge serves:
+
+```bash
+./install.sh update
+```
+
+`omni deploy` does the same rebuild. It runs when `web/` sources or `web/package-lock.json` changed since the SHA in `web/dist/index.html`, and it exits non-zero if the build fails instead of leaving a stale bundle as the result of a finished update. First-time `./install.sh` does not build the app.
 
 `./install.sh uninstall` removes what this checkout installed: the daily schedule, the apps built from it, the `atma` command when it points here, and the runtimes and models in `.omni-local`. It stops the database but keeps it and your settings, so installing again picks them up. `--purge` also deletes them, after backing up each database (`pg_dump`) and the settings to a new folder in your home folder (`--backup-dir` to choose). `--dry-run` lists the steps without doing them. The checkout itself is never deleted.
 

@@ -146,6 +146,29 @@ async def test_the_bridge_serves_the_built_app(clean_db, bridge, tmp_path):
         assert (await http.get("/api/tasks")).status_code == 401   # the API still needs a credential
 
 
+@pytest.mark.asyncio
+async def test_discovery_reports_the_served_build_id(clean_db, bridge, tmp_path):
+    sha = "0123456789abcdef0123" * 2
+    (tmp_path / "index.html").write_text(
+        f'<!doctype html><head><meta name="omni-build" content="{sha}" /></head><body></body>\n'
+    )
+    server, client = _client(bridge, env={"ATMA_APP_DIR": str(tmp_path)})
+    async with server.session_manager.run(), client as http:
+        body = (await http.get("/.well-known/atma")).json()
+        assert body["version"] == 1 and body["service"] == "atma"
+        assert body["web_build"] == sha
+        assert body["mcp_url"].endswith("/mcp") and body["rest_base"].endswith("/api")
+        assert "pairing" in body["auth"]
+        # The stamp is not a commit in this checkout, so the served bundle is stale.
+        if body["commit"] is None:
+            assert body["web_stale"] is None
+        else:
+            assert len(body["commit"]) == 40 and body["web_stale"] is True
+        document = (await http.get("/api/openapi.json")).json()
+        assert document["info"]["version"] == "1.0.0"
+        _conforms(bridge, "Discovery", body)
+
+
 def test_app_dir(bridge, tmp_path):
     assert bridge.app_dir({"ATMA_APP_DIR": ""}) in (None, bridge.ROOT / "web" / "dist")
     with pytest.raises(ValueError):

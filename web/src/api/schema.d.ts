@@ -1034,6 +1034,26 @@ export interface components {
             [key: string]: unknown;
         };
         Discovery: {
+            service: string;
+            /** @description Discovery document version. This stays 1. */
+            version: number;
+            /** @description Git SHA of the checkout serving this bridge. Null when it is not a git checkout. */
+            commit?: string | null;
+            /** @description Git SHA stamped into the served app (index.html meta name omni-build). Null when the app is not built or has no stamp. */
+            web_build?: string | null;
+            /** @description True when the served app was not built from this checkout's web/ tree (sources or the lockfile). False when nothing is served or the bundle matches. Null when a bundle is served and this checkout has no git HEAD. */
+            web_stale?: boolean | null;
+            mcp_url: string;
+            rest_base: string;
+            openapi_url?: string;
+            auth: {
+                [key: string]: unknown;
+            };
+            permissions?: string[];
+            tls?: {
+                [key: string]: unknown;
+            };
+        } & {
             [key: string]: unknown;
         };
         ExternalAction: {

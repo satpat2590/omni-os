@@ -91,6 +91,11 @@ These come from real incidents in this repository.
   `launchctl` run only on the production forgery, and only for a deploy, migration, or restart
   the owner approved. Never stop processes by pattern (`pkill -f`, `killall`); kill only PIDs
   you started.
+- **A deploy rebuilds the web app.** The bridge serves `web/dist` from disk, and `git pull` does
+  not refresh it. After pulling, run `./install.sh update` (or `omni deploy`) before restarting
+  the bridge. It rebuilds `web/dist` when `web/` sources or the lockfile changed, stamps the git
+  SHA into the bundle, and exits non-zero if the build fails. Do not restart onto a failed
+  build. First-time `./install.sh` does not build the app.
 - **Never touch the owner's personal test instance.** Nothing agent-run may run, be scheduled,
   or read or write its files, database, or secrets.
 - **Never `git stash`, never force-push a shared branch, never rewrite published history.**
