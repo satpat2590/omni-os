@@ -26,6 +26,7 @@
 | `018_dokim_workout_view.sql` | Creates the `dokim` schema and normalized daily workout views (`dokim.daily_workouts`, `dokim.whoop_daily_workouts`) over `public.plugin_records` (`record_type = 'workout'`). |
 | `019_dokim_provider_precedence.sql` | Adds `dokim_provider_precedence` (per-subtree / per-record-type provider ranking) and `plugin_records.entity_group_key` for cross-provider entity resolution. |
 | `021_evidence_versioning.sql` | Versions `evidence` (`version`, `supersedes`, `reporter`) so a provider correction or conflicting report appends a new immutable version instead of being dropped against the first one; Dokim verdicts bind to the exact version they judged. |
+| `022_verification_versioning.sql` | Versions a task's Dokim verification spec and subtree-rule clauses (`dokim_rule_versions`: `version`, `supersedes`, `reporter`). An identical replay reuses the current version; an edit appends the next one. Existing specs are backfilled as version 1. New assessments and checks cite the version they evaluated. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

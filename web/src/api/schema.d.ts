@@ -929,6 +929,11 @@ export interface components {
             verification?: {
                 [key: string]: unknown;
             } | null;
+            verification_version?: number | null;
+            /** @description Immutable verification spec versions, oldest first. Present on a single-task read. */
+            verification_history?: {
+                [key: string]: unknown;
+            }[];
         } & {
             [key: string]: unknown;
         };

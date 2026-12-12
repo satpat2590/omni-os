@@ -136,6 +136,7 @@ Rules are pure, deterministic JSON specifications evaluated with zero LLM calls.
 - Supported predicate operators: `>=`, `<=`, `>`, `<`, `==`, `!=`, `in`, `exists`.
 - Dotted field paths (e.g., `zone_duration_ms.zone_three_milli`) are supported.
 - Legacy `{"verifier": "whoop_workout"}` specs remain fully supported.
+- Edits are versioned (migration `022`). `tasks.verification_version` is the live spec. Each distinct spec is an immutable `dokim_rule_versions` row (`version`, `supersedes`, `reporter`). An identical replay reuses that row. Assessments cite it as `inputs.rule_version`, and checks cite it on `rule_snapshot.rule_version`, so a later edit does not retarget a verdict already recorded. Subtree rules use the same table (`scope = subtree`) and expose the live number as `dokim_subtree_rules.version`.
 
 #### Subtree-Level (`public.dokim_subtree_rules`, Migration `016`)
 
