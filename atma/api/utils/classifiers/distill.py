@@ -28,6 +28,8 @@ import json
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from utils.router import HISTORY_ONLY_KINDS
+
 from .backends import DecisionModelScorer
 from .base import SoulTreeView
 from .eval import expected_set, load_benchmark
@@ -189,6 +191,8 @@ def cases_from_feedback(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
         latest[row["task_id"]] = row
     cases = []
     for row in latest.values():
+        if row.get("kind") in HISTORY_ONLY_KINDS:
+            continue  # the latest change was Atma's or a cleared node: no owner label for this task
         paths = [p for p in row.get("corrected_paths") or [] if p.get("path")]
         case: dict[str, Any] = {"id": f"feedback-{row['task_id']}", "title": row["title"],
                                 "description": row.get("description") or ""}

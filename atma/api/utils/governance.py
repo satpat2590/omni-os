@@ -12,6 +12,11 @@ from . import cadence, dokim_rules, router, rule_versions, taxonomy
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
 ERRAND = "errand"  # the category an errand is stored under (see migration 008)
 KINDS = ("task", "routine", "errand")
+RECLASSIFY_ACTIONS = ("set", "clear", "resuggest", "accept")
+UNCLASSIFIED = "unclassified"
+# How each classification_feedback kind reads in a task's history.
+HISTORY_METHOD = {"resuggest": "auto", "confirmation": "accepted", "correction": "manual", "manual": "manual",
+                  "category": "manual", "cleared": "manual"}
 
 
 def task_kind(row):
@@ -213,20 +218,12 @@ def preview(title, description=None, hint=None, *, cursor=None, resolve_tags=Tru
     return dict(method=method, auto=auto, gate=gate, suggestions=items, **extra)
 
 
-def accept_suggestion(task_id, owner=None, index=0, *, cursor=None):
-    """Link one of a pending task's suggested paths, recorded as the owner's confirmation."""
-    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute(LOCK)
-        cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
-        task = cur.fetchone()
-        if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
-            return None
-        options = suggested_paths(task["classification"])
-        if decision_tags(task["classification"]) or not 0 <= index < len(options):
-            raise ValueError("This task has no suggestion to accept.")
-        item = options[index]
-        tag = router.resolve_tree_tag(cur, item["category"], list(item["path"]))
-        return edit(task_id, {"tag_id": tag}, owner, cursor=cur)
+def accept_suggestion(task_id, owner=None, index=0, *, cursor=None, actor=None):
+    """Link one of a pending task's suggested paths, recorded as the owner's confirmation.
+
+    Works on an archived task too: accepting a suggestion only changes its classification.
+    """
+    return reclassify(task_id, "accept", index=index, owner=owner, cursor=cursor, actor=actor)
 
 
 def create(task, assigned, creator, *, cursor=None, reporter=None):
@@ -264,8 +261,119 @@ def create(task, assigned, creator, *, cursor=None, reporter=None):
             cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
         if decision["method"] == "manual":
             router.record_feedback(cur, row["id"], None, kind="manual", corrected_tag_ids=decision_tags(decision),
-                                   corrected_category=ERRAND if category == ERRAND else None)
+                                   corrected_category=ERRAND if category == ERRAND else None, actor=reporter)
         return row
+
+
+def linked_tags(cur, task_id):
+    """The tag ids a task links now."""
+    cur.execute("SELECT tag_id FROM task_tags WHERE task_id=%s ORDER BY tag_id", (task_id,))
+    return [row["tag_id"] for row in cur.fetchall()]
+
+
+def growth_kind(task):
+    """The kind to classify a growth task as again, so a re-suggestion never files it as an errand."""
+    return "routine" if task.get("routine") or task.get("is_recurring") else "task"
+
+
+def automatic(task):
+    """Whether Atma chose this task's node (and may choose again): not the owner, not an errand."""
+    decision = task.get("classification")
+    return bool(decision) and decision.get("method") not in ("manual", "errand") and task_kind(task) != "errand"
+
+
+def owner_feedback_kind(cur, previous, decision):
+    """confirmation, correction or manual: how the owner's chosen tags compare with what Atma predicted."""
+    automatic_before = bool(previous) and previous.get("method") not in (None, "manual")
+    predicted = decision_tags(previous) if automatic_before else []
+    # A pending task links no tags, but its suggestion is still a prediction: choosing
+    # one of the suggested paths confirms it rather than correcting it.
+    suggested = [] if predicted or not automatic_before else [
+        tag for tag in (router.find_tree_tag(cur, item["category"], item["path"])
+                        for item in suggested_paths(previous)) if tag]
+    chosen = set(decision_tags(decision))
+    if (predicted and set(predicted) == chosen) or (suggested and chosen and chosen <= set(suggested)):
+        return "confirmation"
+    return "correction" if automatic_before else "manual"
+
+
+def _refile(cur, task, tag_id, *, title, description, hint=None, kind=None, actor=None):
+    """Replace a task's Soul Tree link and record the change in its history.
+
+    ``tag_id`` is the owner's choice; None asks Atma to classify the task again (``kind`` keeps a
+    growth task growth). Returns the ``category`` and ``classification`` to write to the task.
+    """
+    previous = task["classification"]
+    before = linked_tags(cur, task["id"])
+    category, decision = selection(cur, title, description, hint, tag_id, kind)
+    if tag_id is None and kind and not (previous or {}).get("kind_source"):
+        decision.pop("kind_source", None)  # Atma kept the kind; the owner did not choose it
+    for key in ("kind_source", "schedule_inferred"):
+        if previous and key in previous:
+            decision.setdefault(key, previous[key])
+    cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task["id"],))
+    for tag in decision_tags(decision):
+        cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task["id"], tag))
+    tags = decision_tags(decision)
+    feedback = owner_feedback_kind(cur, previous, decision) if decision["method"] == "manual" else "resuggest"
+    router.record_feedback(cur, task["id"], previous, kind=feedback, corrected_tag_ids=tags,
+                           corrected_category=None if tags else category, actor=actor, previous_tag_ids=before)
+    return dict(category=category, classification=Json(decision))
+
+
+def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None, actor=None):
+    """Set, clear or re-suggest a task's Soul Tree node. Archived tasks too, without unarchiving them.
+
+    ``set`` links ``tag_id``; ``clear`` unlinks every tag and files the task as unclassified;
+    ``resuggest`` asks Atma to classify the current title and description again; ``accept`` links
+    the pending suggestion at ``index``. Each records a classification_feedback row with ``actor``
+    and the tags linked before. The task's points follow it: credit reads its current tags.
+    Returns None when the task is missing or ``owner`` doesn't own it.
+    """
+    if action not in RECLASSIFY_ACTIONS:
+        raise ValueError(f"Action must be one of {', '.join(RECLASSIFY_ACTIONS)}")
+    if (action == "set") != (tag_id is not None):
+        raise ValueError("Pass tag_id with set, and only with set")
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute(LOCK)
+        cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+        task = cur.fetchone()
+        if not task or (owner and task["assigned_to"] not in (None, owner)):
+            return None
+        if action in ("clear", "resuggest") and task_kind(task) == "errand":
+            raise ValueError("An errand has no Soul Tree node. Refile it as a task to classify it.")
+        text = dict(title=task["title"], description=task["description"], actor=actor)
+        if action == "accept":
+            options = suggested_paths(task["classification"])
+            if decision_tags(task["classification"]) or not 0 <= index < len(options):
+                raise ValueError("This task has no suggestion to accept.")
+            item = options[index]
+            values = _refile(cur, task, router.resolve_tree_tag(cur, item["category"], list(item["path"])), **text)
+        elif action == "set":
+            values = _refile(cur, task, tag_id, **text)
+        elif action == "resuggest":
+            values = _refile(cur, task, None, kind=growth_kind(task), **text)
+        else:
+            previous = task["classification"]
+            before = linked_tags(cur, task_id)
+            decision = dict(method="manual", tag_id=None, path=[], policy_version=2,
+                            catalog_revision=taxonomy.revision(), assigned_category=UNCLASSIFIED, hint=None,
+                            input_title=task["title"], input_description=task["description"], kind="task",
+                            cleared=True)
+            cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
+            router.record_feedback(cur, task_id, previous, kind="cleared", corrected_category=UNCLASSIFIED,
+                                   actor=actor, previous_tag_ids=before)
+            values = dict(category=UNCLASSIFIED, classification=Json(decision))
+        cur.execute("UPDATE tasks SET category=%s, classification=%s WHERE id=%s RETURNING *",
+                    (values["category"], values["classification"], task_id))
+        return cur.fetchone()
+
+
+def history(cur, task_id):
+    """A task's classification changes, oldest first: who, when, method, the node before and after."""
+    cur.execute("""SELECT id,kind,actor,source,created_at,corrected_category,corrected_paths,previous_paths
+                   FROM classification_feedback WHERE task_id=%s ORDER BY created_at,id""", (task_id,))
+    return [dict(row, method=HISTORY_METHOD.get(row["kind"], "manual")) for row in cur.fetchall()]
 
 
 def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
@@ -298,11 +406,13 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
                 _, decision = selection(cur, values.get("title", task["title"]),
                                         values.get("description", task["description"]), None, None, "errand")
                 values.update(category=ERRAND, classification=Json(decision))
+                before = linked_tags(cur, task_id)
                 cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
-                automatic = bool(previous) and previous.get("method") not in (None, "manual")
+                predicted = bool(previous) and previous.get("method") not in (None, "manual")
                 was_errand = bool(previous) and previous.get("kind") == "errand"
                 router.record_feedback(cur, task_id, previous, corrected_category=ERRAND,
-                                       kind="confirmation" if was_errand else ("correction" if automatic else "manual"))
+                                       kind="confirmation" if was_errand else ("correction" if predicted else "manual"),
+                                       actor=reporter, previous_tag_ids=before)
                 router.teach_errand(values.get("title", task["title"]), values.get("description", task["description"]))
                 refiled = True
         elif kind in ("task", "routine") and task["category"] == ERRAND and "tag_id" not in values \
@@ -319,33 +429,21 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
         if refiled:
             pass
         elif "tag_id" in values:
-            previous = task["classification"]
-            category, decision = selection(cur, values.get("title", task["title"]),
-                                           values.get("description", task["description"]),
-                                           values.get("category"), values.pop("tag_id"))
-            values.update(category=category, classification=Json(decision))
-            cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
-            for tag in decision_tags(decision):
-                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task_id,tag))
-            if decision["method"] == "manual":
-                automatic = bool(previous) and previous.get("method") not in (None, "manual")
-                predicted = decision_tags(previous) if automatic else []
-                # A pending task links no tags, but its suggestion is still a prediction: choosing
-                # one of the suggested paths confirms it rather than correcting it.
-                suggested = [] if predicted or not automatic else [
-                    tag for tag in (router.find_tree_tag(cur, item["category"], item["path"])
-                                    for item in suggested_paths(previous)) if tag]
-                chosen = set(decision_tags(decision))
-                kind = ("confirmation" if (predicted and set(predicted) == chosen)
-                        or (suggested and chosen and chosen <= set(suggested))
-                        else "correction" if automatic else "manual")
-                router.record_feedback(cur, task_id, previous, kind=kind, corrected_tag_ids=decision_tags(decision))
+            values.update(_refile(cur, task, values.pop("tag_id"), title=values.get("title", task["title"]),
+                                  description=values.get("description", task["description"]),
+                                  hint=values.get("category"), actor=reporter))
         elif "category" in values:
             if values["category"] != task["category"] and task["classification"]:
                 router.record_feedback(cur, task_id, task["classification"], kind="category",
-                                       corrected_category=values["category"])
+                                       corrected_category=values["category"], actor=reporter,
+                                       previous_tag_ids=linked_tags(cur, task_id))
             cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
+        elif automatic(task) and any(key in values and values[key] != task[key] for key in ("title", "description")):
+            # New words, new suggestion: a node Atma chose follows the edit. An owner's choice stays.
+            values.update(_refile(cur, task, None, title=values.get("title", task["title"]),
+                                  description=values.get("description", task["description"]),
+                                  kind=growth_kind(task), actor=reporter))
         if "verification" in values:
             validated_ver = dokim_rules.validate_task_verification(values["verification"])
             rule_versions.record_task(

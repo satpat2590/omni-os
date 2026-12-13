@@ -288,6 +288,61 @@
         }
       }
     },
+    "/api/tasks/{task_id}/classification": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TaskId"
+        }
+      ],
+      "post": {
+        "operationId": "reclassifyTask",
+        "summary": "Set, clear or re-suggest a task's Soul Tree node, archived tasks too",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReclassifyBody"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/archive": {
       "parameters": [
         {
@@ -1870,6 +1925,61 @@
         "title": "PluginConfigUpdateBody",
         "type": "object"
       },
+      "ReclassifyBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set",
+              "clear",
+              "resuggest",
+              "accept"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tag Id"
+          },
+          "index": {
+            "default": 0,
+            "maximum": 20,
+            "minimum": 0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ReclassifyBody",
+        "type": "object"
+      },
       "Retry": {
         "description": "The optional body of ``POST /api/tasks/{id}/archive``.",
         "properties": {
@@ -2227,6 +2337,127 @@
               "type": "object",
               "additionalProperties": true
             }
+          },
+          "classification_history": {
+            "type": "array",
+            "description": "Soul Tree node changes, oldest first. Present on a single-task read.",
+            "items": {
+              "$ref": "#/components/schemas/ClassificationChange"
+            }
+          },
+          "soul_tree_paths": {
+            "type": "array",
+            "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "TreePath": {
+        "type": "object",
+        "required": [
+          "tag_id",
+          "category",
+          "path"
+        ],
+        "properties": {
+          "tag_id": {
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Below the root, root first"
+          }
+        }
+      },
+      "ClassificationChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "correction",
+              "confirmation",
+              "manual",
+              "category",
+              "resuggest",
+              "cleared"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "accepted",
+              "manual"
+            ],
+            "description": "auto: Atma classified it again; accepted: the owner took Atma's suggestion"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Who changed it: cli, connection:<id>, ..."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "corrected_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "corrected_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            },
+            "description": "The node after the change"
+          },
+          "previous_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            },
+            "description": "The node before the change"
           }
         },
         "additionalProperties": true

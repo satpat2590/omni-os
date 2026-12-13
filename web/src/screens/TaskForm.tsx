@@ -21,26 +21,30 @@ interface Props {
   onCancel: () => void;
 }
 
-interface Picked {
+export interface Picked {
   tagId: number;
   label: string;
 }
 
-function tagLabel(tag: Tag) {
+export function tagLabel(tag: Pick<Tag, "category" | "path">) {
   return [tag.category.charAt(0).toUpperCase() + tag.category.slice(1), ...tag.path].join(" → ");
 }
 
 /** Optional: file the task under a Soul Tree path. Without a pick, Atma classifies it itself. */
-function SoulTreePicker({
+export function SoulTreePicker({
   conn,
   title,
   value,
   onChange,
+  legend = "Soul Tree path (optional)",
+  emptyHint = "Leave empty and Atma files it for you.",
 }: {
   conn: Connection;
   title: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
+  legend?: string;
+  emptyHint?: string;
 }) {
   const [tags, setTags] = useState<Tag[] | null>(null);
   const [query, setQuery] = useState("");
@@ -77,7 +81,7 @@ function SoulTreePicker({
 
   return (
     <fieldset className="picker">
-      <legend>Soul Tree path (optional)</legend>
+      <legend>{legend}</legend>
       {value ? (
         <div className="row">
           <span className="tag">{value.label}</span>
@@ -86,7 +90,7 @@ function SoulTreePicker({
           </button>
         </div>
       ) : (
-        <p className="muted">Leave empty and Atma files it for you.</p>
+        <p className="muted">{emptyHint}</p>
       )}
       <div className="row">
         <button type="button" className="quiet" onClick={suggest} disabled={!title.trim()}>

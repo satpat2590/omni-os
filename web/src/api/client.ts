@@ -8,6 +8,8 @@ type Schemas = components["schemas"];
 export type Task = Schemas["Task"];
 export type NewTask = Schemas["NewTask"];
 export type TaskFields = Schemas["TaskFields"];
+export type Reclassify = Omit<Schemas["ReclassifyBody"], "request_id">;
+export type TreePath = Schemas["TreePath"];
 export type CheckIn = Schemas["CheckIn"];
 export type CompletionReceipt = Schemas["CheckInResult"];
 export type Completion = Schemas["Completion"];
@@ -159,6 +161,10 @@ export const api = {
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),
   updateTask: (conn: Connection, id: number, fields: TaskFields, key: string) =>
     call<Task>(conn, "PATCH", `/api/tasks/${id}`, { body: fields, idempotencyKey: key }),
+  getTask: (conn: Connection, id: number) => call<Task>(conn, "GET", `/api/tasks/${id}`),
+  /** Set, clear or re-suggest a task's Soul Tree node. Archived (completed) tasks too. */
+  reclassifyTask: (conn: Connection, id: number, change: Reclassify, key: string) =>
+    call<Task>(conn, "POST", `/api/tasks/${id}/classification`, { body: change, idempotencyKey: key }),
   completeTask: (conn: Connection, id: number, checkIn: CheckIn, key: string) =>
     call<CompletionReceipt>(conn, "POST", `/api/tasks/${id}/complete`, {
       body: checkIn,

@@ -142,6 +142,28 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/api/tasks/{task_id}/classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set, clear or re-suggest a task's Soul Tree node, archived tasks too
+         * @description Needs the `manage` permission.
+         */
+        post: operations["reclassifyTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/archive": {
         parameters: {
             query?: never;
@@ -819,6 +841,35 @@ export interface components {
             enabled?: boolean | null;
         };
         /**
+         * ReclassifyBody
+         * @description The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.
+         *
+         *     set links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the
+         *     current title and description again; accept links the pending suggestion at index.
+         */
+        ReclassifyBody: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "set" | "clear" | "resuggest" | "accept";
+            /**
+             * Tag Id
+             * @default null
+             */
+            tag_id?: number | null;
+            /**
+             * Index
+             * @default 0
+             */
+            index?: number;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
          * Retry
          * @description The optional body of ``POST /api/tasks/{id}/archive``.
          */
@@ -934,6 +985,37 @@ export interface components {
             verification_history?: {
                 [key: string]: unknown;
             }[];
+            /** @description Soul Tree node changes, oldest first. Present on a single-task read. */
+            classification_history?: components["schemas"]["ClassificationChange"][];
+            /** @description The Soul Tree nodes the task links now. Present on a single-task read. */
+            soul_tree_paths?: components["schemas"]["TreePath"][];
+        } & {
+            [key: string]: unknown;
+        };
+        TreePath: {
+            tag_id: number;
+            category: string | null;
+            /** @description Below the root, root first */
+            path: string[];
+        };
+        ClassificationChange: {
+            id: number;
+            /** @enum {string} */
+            kind: "correction" | "confirmation" | "manual" | "category" | "resuggest" | "cleared";
+            /**
+             * @description auto: Atma classified it again; accepted: the owner took Atma's suggestion
+             * @enum {string}
+             */
+            method: "auto" | "accepted" | "manual";
+            actor?: string | null;
+            source?: string;
+            /** Format: date-time */
+            created_at: string;
+            corrected_category?: string | null;
+            /** @description The node after the change */
+            corrected_paths?: components["schemas"]["TreePath"][];
+            /** @description The node before the change */
+            previous_paths?: components["schemas"]["TreePath"][];
         } & {
             [key: string]: unknown;
         };
@@ -1527,6 +1609,40 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TaskFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    reclassifyTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReclassifyBody"];
             };
         };
         responses: {

@@ -61,6 +61,7 @@ from main import build_skill_tree_payload, complete_task_record, fetch_tasks, fe
 from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
+from utils.router import tag_paths_for
 from utils.routines import Routine
 
 http_token = ContextVar("atma_http_token", default=None)
@@ -232,6 +233,21 @@ class TaskVerificationBody(BaseModel):
         return dokim_rules.validate_task_verification(v)
 
 
+ReclassifyAction = Literal["set", "clear", "resuggest", "accept"]
+
+
+class ReclassifyBody(BaseModel):
+    """The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.
+
+    set links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the
+    current title and description again; accept links the pending suggestion at index."""
+    model_config = ConfigDict(extra="forbid")
+    action: ReclassifyAction
+    tag_id: Annotated[int, Field(ge=1)] | None = None
+    index: Annotated[int, Field(ge=0, le=20)] = 0
+    request_id: RequestId | None = None
+
+
 class DokimRunBody(BaseModel):
     """The optional body of ``POST /api/dokim/run``."""
     model_config = ConfigDict(extra="forbid")
@@ -323,7 +339,11 @@ def get_task(credential, task_id):
     task = tasks[0]
     # One task: include the spec history. Lists stay at the current version number.
     from utils import rule_versions
+    from utils.db import db
     task["verification_history"] = rule_versions.history_for_task(task["id"])
+    with db.cursor() as cur:
+        task["classification_history"] = governance.history(cur, task["id"])
+        task["soul_tree_paths"] = tag_paths_for(cur, governance.linked_tags(cur, task["id"]))
     return task
 
 
@@ -359,6 +379,18 @@ def update_task(credential, request_id, task_id, changes: TaskFields):
 
 def archive_task(credential, request_id, task_id):
     return edit_task(credential, request_id, task_id, {"is_active": False}, "archive")
+
+
+def reclassify_task(credential, request_id, task_id, action, tag_id=None, index=0):
+    """Set, clear or re-suggest a task's Soul Tree node, archived or not. Needs manage, not confirm."""
+    def apply(cur, identity):
+        result = governance.reclassify(task_id, action, tag_id=tag_id, index=index, owner=connections.owner_id(),
+                                       cursor=cur, actor=f"connection:{identity['id']}")
+        if not result:
+            raise NotFound("Unknown task")
+        return result
+    args = {"task_id": task_id, "action": action, "tag_id": tag_id, "index": index}
+    return connections.command(credential, "manage", request_id, "reclassify", args, apply)
 
 
 def confirm_completion(credential, request_id, completion_id):
@@ -664,6 +696,16 @@ def build_server(public_url=None):
         return update_task(token(), request_id, task_id, changes)
 
     @server.tool()
+    def atma_reclassify_task(request_id: RequestId, task_id: int, action: ReclassifyAction,
+                             tag_id: Annotated[int, Field(ge=1)] | None = None,
+                             index: Annotated[int, Field(ge=0, le=20)] = 0) -> dict[str, Any]:
+        """Change a task's Soul Tree node, including a completed or archived task, without unarchiving it.
+        action set links tag_id (see atma_list_tags); clear removes the node (unclassified);
+        resuggest classifies the current title and description again; accept links pending suggestion
+        index. Its points move with it. Every change is kept in the task's classification_history."""
+        return reclassify_task(token(), request_id, task_id, action, tag_id, index)
+
+    @server.tool()
     def atma_archive_task(request_id: RequestId, task_id: int) -> dict[str, Any]:
         """Remove a task from the active list and preserve its completion history."""
         return archive_task(token(), request_id, task_id)
@@ -962,6 +1004,18 @@ async def rest_update_task(request: Request):
         return JSONResponse({"error": str(exc)}, status_code=400)
     return await _respond(update_task, credential, _request_id(request, given), request.path_params["task_id"],
                           changes)
+
+
+async def rest_reclassify_task(request: Request):
+    credential = _credential(request)
+    try:
+        body = ReclassifyBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid reclassification", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(reclassify_task, credential, _request_id(request, body.request_id),
+                          request.path_params["task_id"], body.action, body.tag_id, body.index)
 
 
 async def rest_archive_task(request: Request):
@@ -1331,7 +1385,32 @@ RESPONSE_SCHEMAS = {
             "type": "array",
             "description": "Immutable verification spec versions, oldest first. Present on a single-task read.",
             "items": {"type": "object", "additionalProperties": True},
+        },
+        "classification_history": {
+            "type": "array",
+            "description": "Soul Tree node changes, oldest first. Present on a single-task read.",
+            "items": _ref("ClassificationChange"),
+        },
+        "soul_tree_paths": {
+            "type": "array",
+            "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
+            "items": _ref("TreePath"),
         }},
+        "additionalProperties": True},
+    "TreePath": {"type": "object", "required": ["tag_id", "category", "path"], "properties": {
+        "tag_id": {"type": "integer"}, "category": _nullable({"type": "string"}),
+        "path": {"type": "array", "items": {"type": "string"}, "description": "Below the root, root first"}}},
+    "ClassificationChange": {"type": "object", "required": ["id", "kind", "method", "created_at"], "properties": {
+        "id": {"type": "integer"},
+        "kind": {"type": "string", "enum": ["correction", "confirmation", "manual", "category", "resuggest", "cleared"]},
+        "method": {"type": "string", "enum": ["auto", "accepted", "manual"],
+                   "description": "auto: Atma classified it again; accepted: the owner took Atma's suggestion"},
+        "actor": _nullable({"type": "string", "description": "Who changed it: cli, connection:<id>, ..."}),
+        "source": {"type": "string"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "corrected_category": _nullable({"type": "string"}),
+        "corrected_paths": {"type": "array", "items": _ref("TreePath"), "description": "The node after the change"},
+        "previous_paths": {"type": "array", "items": _ref("TreePath"), "description": "The node before the change"}},
         "additionalProperties": True},
     "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
                         "required": ["start", "end", "target", "done", "can_check_in"], "properties": {
@@ -1607,7 +1686,8 @@ def _query(model):
 
 
 def openapi_document(base_url=""):
-    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody, PluginConfigUpdateBody]
+    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
+                PluginConfigUpdateBody, ReclassifyBody]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -1646,6 +1726,9 @@ def openapi_document(base_url=""):
                 "updateTask", "Change the fields you send. Explicit null clears a routine or manual tag; "
                 "kind refiles the task", "manage", task, body=body("TaskFields"), retry=True,
                 errors=("400", "404", "422"))},
+        "/api/tasks/{task_id}/classification": {"parameters": [task_id], "post": _operation(
+            "reclassifyTask", "Set, clear or re-suggest a task's Soul Tree node, archived tasks too", "manage", task,
+            body=body("ReclassifyBody"), retry=True, errors=("400", "404", "422"))},
         "/api/tasks/{task_id}/archive": {"parameters": [task_id], "post": _operation(
             "archiveTask", "Take a task off the active list, keeping its history", "manage", task,
             body=body("Retry", False), retry=True, errors=("400", "404", "422"))},
@@ -1834,6 +1917,7 @@ def rest_routes():
         _rest("/api/tasks/{task_id:int}", rest_get_task, ["GET"]),
         _rest("/api/tasks/{task_id:int}", rest_update_task, ["PATCH"]),
         _rest("/api/tasks/{task_id:int}/archive", rest_archive_task, ["POST"]),
+        _rest("/api/tasks/{task_id:int}/classification", rest_reclassify_task, ["POST"]),
         _rest("/api/tasks/{task_id:int}/complete", rest_complete_task, ["POST"]),
         _rest("/api/tags", rest_list_tags, ["GET"]),
         _rest("/api/completions", rest_list_completions, ["GET"], CompletionsQuery),
