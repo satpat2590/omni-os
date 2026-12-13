@@ -1115,3 +1115,43 @@ def test_tester_role_contract():
     mirror = (MIRROR_DIR / "tester.md").read_text(encoding="utf-8")
     assert "NEVER" in mirror
     assert "hardcode" in mirror.lower()
+
+
+def test_governance_only_edits_stay_tier_0_and_do_not_bump_rubric_churn():
+    """Adding or editing SoulNode.governance must stay Tier 0 without triggering Odin rubric churn."""
+    base_tree = _sample_tree()
+    base_snap = build_snapshot(base_tree, tag="gov-base")
+
+    gov_tree = base_tree.copy()
+    gov_tree.get("mental/math/algebra").governance = {
+        "progress_mode": "dual",
+        "modalities": ["problem_solving"],
+        "dokim": {
+            "evidence_modes": ["quiz_session", "self_report"],
+            "participation_signals": ["study_session"],
+            "mastery_requires_assessment": True,
+        },
+        "dharma": {
+            "recommended_kind": "routine",
+            "supports_micro_goal_session": True,
+        },
+    }
+    gov_snap = build_snapshot(gov_tree, tag="gov-updated")
+    diff = diff_snapshots(base_snap, gov_snap)
+    assert diff["rubric_edited"] == []
+    assert diff["governance_edited"] == ["mental/math/algebra"]
+    assert diff["structural_churn_count"] == 0
+    assert diff["content_churn_count"] == 0
+    assert diff["content_churn_pct"] == 0.0
+
+    policy = load_drift_policy(DEFAULT_DRIFT_POLICY_PATH)
+    eval_res = evaluate_drift(diff, policy=policy)
+    assert eval_res["tier"] == 0
+
+    # Legacy snapshots lacking governance_hash must not falsely flag unannotated nodes
+    legacy_snap = json.loads(json.dumps(base_snap))
+    for n in legacy_snap["nodes"].values():
+        n.pop("governance_hash", None)
+    legacy_diff = diff_snapshots(legacy_snap, gov_snap)
+    assert legacy_diff["rubric_edited"] == []
+    assert legacy_diff["governance_edited"] == ["mental/math/algebra"]

@@ -122,7 +122,7 @@ def _cmd_tree_show(args: argparse.Namespace) -> int:
             payload["nodes"] = [n for n in payload["nodes"] if n["category"] == args.category]
         _emit_json(payload)
     else:
-        print(render_text(tree, category=args.category))
+        print(render_text(tree, category=args.category, show_governance=bool(getattr(args, "governance", False))))
     return 0
 
 
@@ -1831,6 +1831,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = tree_sub.add_parser("show", help="Display the Soul Tree hierarchy.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML (default: omni_soul_tree.yaml).")
     p.add_argument("--category", default=None, help="Filter to a single root category.")
+    p.add_argument(
+        "--governance",
+        action="store_true",
+        help="Include Dokim/Dharma governance metadata (progress_mode, modalities, prerequisites).",
+    )
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_show)
 
