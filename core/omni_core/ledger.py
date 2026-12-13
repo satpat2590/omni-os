@@ -27,6 +27,30 @@ def dsn(env: Optional[dict] = None) -> str:
     raise LedgerError("no ledger DSN: set OMNI_DATABASE_URL (core/bin/omni-svc loads it from ~/.config/omni)")
 
 
+def safe_connect_reason(exc: BaseException, dsn_url: str, env_var: str = "OMNI_DATABASE_URL") -> str:
+    """Format a psycopg2 connect error without ever echoing a DSN password.
+
+    libpq quotes the offending fragment of a malformed URL or key/value DSN, which can be the
+    password: return a fixed message naming ``env_var`` instead. For other connect errors,
+    mask any password parsed from ``dsn_url``.
+    """
+    import psycopg2
+    from psycopg2.extensions import parse_dsn
+
+    first = (str(exc).strip().splitlines() or ["unknown error"])[0]
+    lowered = first.lower()
+    if isinstance(exc, psycopg2.ProgrammingError) or any(
+        s in lowered
+        for s in ("dsn", "connection info", "connection option", "percent-encoded", "uri", 'missing "="')
+    ):
+        return f"the database URL ({env_var}) is malformed"
+    try:
+        password = parse_dsn(dsn_url).get("password")
+    except (psycopg2.Error, TypeError):
+        return "connection failed"
+    return first.replace(password, "***") if password else first
+
+
 class Ledger:
     def __init__(self, dsn_url: Optional[str] = None):
         self._dsn = dsn_url
@@ -34,11 +58,13 @@ class Ledger:
     def _connect(self):
         import psycopg2
 
+        dsn_url = self._dsn or dsn()
         try:
-            conn = psycopg2.connect(self._dsn or dsn(), connect_timeout=CONNECT_TIMEOUT_S)
+            conn = psycopg2.connect(dsn_url, connect_timeout=CONNECT_TIMEOUT_S)
         except psycopg2.Error as exc:
-            # str(exc) can echo the DSN's host and user but not the password; keep it to one line.
-            raise LedgerError(f"cannot connect to the ledger: {str(exc).strip().splitlines()[0]}") from exc
+            raise LedgerError(
+                f"cannot connect to the ledger: {safe_connect_reason(exc, dsn_url)}"
+            ) from None
         conn.autocommit = True
         return conn
 

@@ -789,3 +789,36 @@ def test_a_superseded_sync_does_not_hand_off_to_domains(omni_db_url, tmp_path):
         assert mgr.get_config("mock_superseded").cursor == cursor_before
     finally:
         unregister_plugin("mock_superseded")
+
+
+@pytest.mark.parametrize(
+    "bad_dsn",
+    [
+        # Assembled at runtime so the source holds no literal credentialed URL (scripts/hygiene.py).
+        "postgresql://omni:" + "FAKE%zzsecretword" + "@localhost/omni",
+        "host=localhost password=FAKE secretword dbname=omni",
+        "postgresql://omni:" + "FAKE/secretword" + "@localhost/omni",
+    ],
+)
+def test_plugin_manager_malformed_dsn_never_echoes_password(bad_dsn):
+    mgr = PluginManager(bad_dsn)
+    with pytest.raises(PluginCoreError) as err:
+        mgr.list_plugins()
+    msg = str(err.value)
+    assert "secretword" not in msg
+    assert "FAKE" not in msg
+    assert "OMNI_DATABASE_URL" in msg
+    assert "malformed" in msg
+    assert err.value.__cause__ is None
+
+
+def test_plugin_manager_unreachable_host_never_echoes_password():
+    secret = "p1ug1n_s3cr3t_42"
+    unreachable_dsn = "postgresql://omni:" + secret + "@127.0.0.1:1/omni"
+    mgr = PluginManager(env={"OMNI_DATABASE_URL": unreachable_dsn})
+    with pytest.raises(PluginCoreError) as err:
+        mgr.list_plugins()
+    msg = str(err.value)
+    assert secret not in msg
+    assert "malformed" not in msg
+    assert err.value.__cause__ is None
