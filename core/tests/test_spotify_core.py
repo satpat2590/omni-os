@@ -50,7 +50,9 @@ def test_loopback_pkce_connect_custom_store_and_no_secret_console(tmp_path, caps
     for thread in threads:
         thread.join(timeout=5)
     assert callbacks and "Spotify connected" in callbacks[0]
-    assert calls[0][1]["consumers"] == ()
+    # Reconnecting keeps the consumers already configured (None = unchanged), so a domain
+    # that consumes Spotify is not silently detached by a token refresh.
+    assert calls[0][1]["consumers"] is None
     assert calls[0][1]["options"]["credentials_file"] == str(tmp_path/"custom.env")
     assert TokenStore(tmp_path/"custom.env").read()[PREFIX+"REFRESH_TOKEN"] == "private-test-refresh"
     output = capsys.readouterr().out
@@ -108,7 +110,7 @@ def test_spotify_core_sink_retention_and_no_atma_handoff(omni_db_url):
         # Config validation happens before persisting invalid ETL values.
         with pytest.raises(ValueError, match="integer"):
             manager.configure("spotify", options={"retention_days": {"recently_played": "7"}})
-        with pytest.raises(ValueError, match="domain-neutral"):
+        with pytest.raises(ValueError, match="not Atma-compatible"):
             manager.configure("spotify", consumers=("atma",))
     finally:
         register_plugin(SpotifyPlugin(), replace=True)

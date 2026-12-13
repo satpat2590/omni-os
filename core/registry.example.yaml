@@ -3,6 +3,10 @@ harnesses:
   script: {kind: script}
 domains:
   atma: {workdir: ~/omni/atma}
+  # A domain that consumes plugin records declares `consume`: an argv (relative to its workdir)
+  # that reads canonical JSONL on stdin. Core appends `--provider <plugin_id>` and runs it after
+  # each sync of a plugin that lists the domain in `consumers`. Example (see docs/PLUGINS.md):
+  #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest]}
 jobs: {}
 # Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
 # short-circuiting as a no-op when no active tasks or pending checks need evaluation):

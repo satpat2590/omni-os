@@ -4,6 +4,10 @@ Stores plugin configs, canonical records, and sync run history in Omni's own Pos
 database (``OMNI_DATABASE_URL``, schema ``plugins``). Never accesses ``ATMA_DATABASE_URL``
 directly: when ``"atma"`` is listed as a consumer for an Atma-compatible plugin, canonical
 JSONL records are piped to ``atma/bin/atma plugin ingest`` and ``atma/bin/atma dokim run``.
+
+Any other consumer names a registry domain that declares ``consume`` (see ``registry.Domain``).
+Core pipes the same JSONL to that command in the domain's workdir. It never imports domain code
+or reads a domain's database: the domain owns what it does with the records.
 """
 from __future__ import annotations
 
@@ -252,8 +256,12 @@ class PluginManager:
         command_runner: Optional[CommandRunner] = None,
         atma_bin: Optional[Path] = None,
         repo_root: Optional[Path] = None,
+        domains: Optional[Mapping[str, Any]] = None,
     ) -> None:
         self._env: Mapping[str, str] = os.environ if env is None else env
+        # Registry domains (name -> registry.Domain); loaded lazily from registry.yaml when needed.
+        self._domains: Optional[Dict[str, Any]] = dict(domains) if domains is not None else None
+        self._domains_error: Optional[str] = None
         self._dsn_override = dsn_url
         self._command_runner: CommandRunner = command_runner or _default_command_runner
         self._repo_root = Path(repo_root) if repo_root else REPO_ROOT
@@ -466,7 +474,7 @@ class PluginManager:
         eff_streams = _validate_streams(plugin, streams) if streams is not None else current.streams
         eff_schedule = _validate_schedule(poll_schedule) if poll_schedule is not None else current.poll_schedule
         eff_storage = validate_storage_config(storage) if storage is not None else validate_storage_config(current.storage)
-        eff_consumers = tuple(consumers) if consumers is not None else current.consumers
+        eff_consumers = self._check_consumers(consumers) if consumers is not None else current.consumers
         eff_options = dict(current.options)
         if options is not None:
             try:
@@ -524,7 +532,7 @@ class PluginManager:
         eff_streams = _validate_streams(plugin, streams) if streams is not None else current.streams
         eff_schedule = _validate_schedule(poll_schedule) if poll_schedule is not None else current.poll_schedule
         eff_storage = validate_storage_config(storage) if storage is not None else validate_storage_config(current.storage)
-        eff_consumers = tuple(consumers) if consumers is not None else current.consumers
+        eff_consumers = self._check_consumers(consumers) if consumers is not None else current.consumers
 
         if options is not None:
             try:
@@ -657,6 +665,64 @@ class PluginManager:
                 run_id,
             ),
         )
+
+    def _registry_domains(self) -> Dict[str, Any]:
+        if self._domains is None:
+            from . import registry as registry_mod
+            try:
+                self._domains = dict(registry_mod.load().domains)
+            except registry_mod.RegistryError as exc:
+                self._domains, self._domains_error = {}, str(exc)
+        return self._domains
+
+    def domain_consumers(self) -> Dict[str, Any]:
+        """Registry domains that accept plugin records (declare ``consume``)."""
+        return {name: d for name, d in self._registry_domains().items() if getattr(d, "consume", None)}
+
+    def _check_consumers(self, consumers: Sequence[str]) -> Tuple[str, ...]:
+        known = self.domain_consumers()
+        out = []
+        for name in consumers:
+            if not isinstance(name, str) or not name.strip():
+                raise PluginCoreError("consumer names must be non-empty strings")
+            name = name.strip()
+            if name != "atma" and name not in known:
+                hint = f" ({self._domains_error})" if self._domains_error else ""
+                raise PluginCoreError(
+                    f"unknown consumer {name!r}: not 'atma' and no registry domain with `consume`{hint}; "
+                    f"known: {', '.join(['atma', *sorted(known)])}"
+                )
+            if name not in out:
+                out.append(name)
+        return tuple(out)
+
+    def _dispatch_domain_consumer(
+        self,
+        domain_name: str,
+        plugin_id: str,
+        records: Sequence[PluginRecord],
+    ) -> Tuple[bool, Dict[str, Any]]:
+        domain = self.domain_consumers().get(domain_name)
+        if domain is None:
+            hint = f": {self._domains_error}" if self._domains_error else ""
+            return False, {"error": f"no registry domain {domain_name!r} with `consume`{hint}"}
+        if not records:
+            return True, {"skipped": "no records"}
+        workdir = Path(domain.workdir)
+        argv = list(domain.consume)
+        if "/" in argv[0] or argv[0].startswith("~"):
+            head = Path(argv[0]).expanduser()
+            argv[0] = str(head if head.is_absolute() else workdir / head)
+        argv += ["--provider", plugin_id]
+        res = self._command_runner(argv, _sdk().records_to_jsonl(records), workdir, 120)
+        return res.returncode == 0, {
+            "ingest": {
+                "cmd": argv,
+                "returncode": res.returncode,
+                "stdout": res.stdout[:500],
+                "stderr": res.stderr[:500],
+            }
+        }
 
     def _dispatch_atma_consumer(
         self,
@@ -881,6 +947,20 @@ class PluginManager:
             if not atma_ok:
                 consumers_ok = False
                 consumer_err = "atma consumer handoff failed"
+
+        if not superseded:
+            failed_domains = []
+            for name in config.consumers:
+                if name == "atma":
+                    continue
+                ok, detail = self._dispatch_domain_consumer(name, plugin_id, records_to_write)
+                consumer_results[name] = detail
+                if not ok:
+                    failed_domains.append(name)
+            if failed_domains:
+                consumers_ok = False
+                msg = f"{', '.join(failed_domains)} consumer handoff failed"
+                consumer_err = f"{consumer_err}; {msg}" if consumer_err else msg
 
         final_status = "ok" if consumers_ok else "failed"
         self._finish_sync_run(
@@ -1236,7 +1316,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         p.add_argument("--storage-schema", help="schema for postgres sink")
         p.add_argument("--storage-dsn-env", help="env var name holding DSN for postgres sink")
         p.add_argument("--storage-json", help="full storage config JSON (supports composite sinks)")
-        p.add_argument("--consumers", help="comma-separated consumers (e.g. 'atma'; empty string clears)")
+        p.add_argument("--consumers", help="comma-separated consumers: 'atma' or registry domains with "
+                                           "`consume` (e.g. 'raga'); empty string clears")
         p.add_argument("--option", action="append", help="non-secret option KEY=VALUE (repeatable)")
         p.add_argument("--json", dest="as_json", action="store_true")
 

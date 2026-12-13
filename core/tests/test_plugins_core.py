@@ -687,3 +687,69 @@ def test_failed_handoff_is_retryable_and_preserves_cursor(omni_db_url):
         assert mgr.list_sync_runs("mock_retry", limit=1)[0]["status"] == "ok"
     finally:
         unregister_plugin("mock_retry")
+
+
+def test_registry_domain_consumer_receives_jsonl_and_gates_the_cursor(omni_db_url, tmp_path):
+    """A domain that declares `consume` gets each batch the way Atma does, with no core coupling."""
+    p = _MockWearablePlugin(plugin_id="mock_domain")
+    register_plugin(p, replace=True)
+    try:
+        state = {"fail": True}
+        invoked = []
+
+        def runner(argv, input_text, cwd, timeout_s):
+            invoked.append((list(argv), input_text, cwd))
+            if state["fail"]:
+                return CommandResult(returncode=3, stdout="", stderr="domain db down")
+            return CommandResult(returncode=0, stdout='{"ok": true}\n', stderr="")
+
+        domains = {"music": registry_mod.Domain(name="music", workdir=tmp_path,
+                                                consume=("bin/music", "ingest"))}
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"},
+                            command_runner=runner, atma_bin=Path("/fake/atma/bin/atma"), domains=domains)
+
+        with pytest.raises(PluginCoreError, match="unknown consumer 'nope'"):
+            mgr.enable("mock_domain", storage={"kind": "omni_db"}, consumers=["nope"])
+        enabled = mgr.enable("mock_domain", storage={"kind": "omni_db"}, consumers=["music", "music"])
+        assert enabled["consumers"] == ["music"]
+        cursor_before = mgr.get_config("mock_domain").cursor
+
+        res1 = mgr.sync("mock_domain")
+        assert res1["ok"] is False and "music consumer handoff failed" in res1["error"]
+        assert mgr.get_config("mock_domain").cursor == cursor_before
+        argv, piped, cwd = invoked[0]
+        assert argv == [str(tmp_path / "bin/music"), "ingest", "--provider", "mock_domain"]
+        assert cwd == tmp_path
+        assert {r.external_id for r in records_from_jsonl(piped)} == {"workout:900", "cycle:900"}
+        # Atma is not listed, so core never runs Atma's ingest or Dokim for this plugin.
+        assert all("/fake/atma" not in a[0][0] for a in invoked)
+
+        state["fail"] = False
+        res2 = mgr.sync("mock_domain")
+        assert res2["ok"] is True
+        assert res2["consumers"]["music"]["ingest"]["returncode"] == 0
+        assert mgr.get_config("mock_domain").cursor == {"last_sync_at": "2026-04-10T14:00:00Z"}
+        assert mgr.list_sync_runs("mock_domain", limit=1)[0]["consumer_results"]["music"]["ingest"]["returncode"] == 0
+    finally:
+        unregister_plugin("mock_domain")
+
+
+def test_a_consumer_that_left_the_registry_fails_the_sync_loudly(omni_db_url, tmp_path):
+    p = _MockWearablePlugin(plugin_id="mock_gone")
+    register_plugin(p, replace=True)
+    try:
+        domains = {"music": registry_mod.Domain(name="music", workdir=tmp_path, consume=("ingest-music",))}
+        calls = []
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"}, domains=domains,
+                            command_runner=lambda *a: calls.append(a) or CommandResult(0, "", ""))
+        mgr.enable("mock_gone", storage={"kind": "omni_db"}, consumers=["music"])
+        assert mgr.sync("mock_gone")["ok"] is True
+        assert calls[0][0][0] == "ingest-music"   # a bare command name stays on PATH
+
+        later = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"}, domains={},
+                              command_runner=lambda *a: CommandResult(0, "", ""))
+        res = later.sync("mock_gone")
+        assert res["ok"] is False
+        assert "no registry domain 'music'" in res["consumers"]["music"]["error"]
+    finally:
+        unregister_plugin("mock_gone")

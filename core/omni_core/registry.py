@@ -28,7 +28,7 @@ HARNESS_KINDS = ("script", "hermes", "opencode", "pi", "dsh")
 DEFAULT_TIMEOUT_S = 600
 
 _HARNESS_KEYS = {"kind", "bin"}
-_DOMAIN_KEYS = {"workdir"}
+_DOMAIN_KEYS = {"workdir", "consume"}
 _JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "profile",
              "agent", "tools", "timeout_s", "monthly_usd", "rules", "schedule", "launchd", "log", "workdir", "hermes_cron"}
 _SERVICE_KEYS = {"domain", "launchd", "port"}
@@ -52,6 +52,10 @@ class Harness:
 class Domain:
     name: str
     workdir: Path
+    # argv that ingests plugin records: canonical JSONL on stdin, `--provider <id>` appended.
+    # Relative paths resolve against ``workdir``. Listing the domain in a plugin's ``consumers``
+    # makes core hand it every synced batch, the way it hands Atma its records.
+    consume: Optional[tuple] = None
 
 
 @dataclass(frozen=True)
@@ -170,7 +174,14 @@ def _domains(raw: dict) -> dict:
         _unknown_keys(entry, _DOMAIN_KEYS, f"domains.{name}")
         if not entry.get("workdir"):
             raise RegistryError(f"domains.{name}: `workdir` is required")
-        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser())
+        consume = entry.get("consume")
+        if consume is not None and not (isinstance(consume, list) and consume
+                                        and all(isinstance(a, str) and a for a in consume)):
+            raise RegistryError(f"domains.{name}: `consume` must be a non-empty list of strings")
+        if consume is not None and name == "atma":
+            raise RegistryError("domains.atma: Atma's handoff is built in; give it no `consume`")
+        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser(),
+                           consume=tuple(consume) if consume else None)
     return out
 
 
