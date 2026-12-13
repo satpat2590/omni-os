@@ -1365,7 +1365,39 @@ nodes:
       - Finish a Japanese course unit on a language-learning app
       - Take a full-length JLPT N4 mock exam
       - Copy Japanese sentences by hand on genkouyoushi paper
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: milestone
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: required_for_milestone
+        - node: mental/languages/japanese/katakana
+          kind: required_for_milestone
+        - node: mental/languages/japanese/vocabulary
+          kind: required_for_milestone
+        - node: mental/languages/japanese/grammar
+          kind: required_for_milestone
+        - node: mental/languages/japanese/kanji
+          kind: required_for_milestone
+        - node: mental/languages/japanese/listening
+          kind: required_for_milestone
+        - node: mental/languages/japanese/reading
+          kind: required_for_milestone
+      curriculum_refs:
+        - ja.milestone.n5-practice
   - id: mental/languages/japanese/grammar
     name: Grammar
     category: mental
@@ -1385,7 +1417,27 @@ nodes:
       - Drill te-form and potential verb conjugations
       - Complete twenty Bunpro Japanese syntax reviews
       - Practice polite keigo honorific sentence patterns
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - usage
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.grammar.basic-1
   - id: mental/languages/japanese/hiragana
     name: Hiragana
     category: mental
@@ -1405,7 +1457,26 @@ nodes:
       - Practice ひらがな
       - Write the a-k-s-t-n hiragana rows from memory
       - Drill hiragana dakuten and combo syllables
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - ja.hiragana.vowels
+        - ja.hiragana.basic
+        - ja.hiragana.combinations
   - id: mental/languages/japanese/kanji
     name: Kanji
     category: mental
@@ -1425,7 +1496,28 @@ nodes:
       - Drill semantic kanji radicals for water, fire, and tree
       - Write kanji stroke order on squared practice sheets
       - Clear daily WaniKani kanji and radical flashcards
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - meaning_recall
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.kanji.first-100
   - id: mental/languages/japanese/katakana
     name: Katakana
     category: mental
@@ -1444,7 +1536,27 @@ nodes:
       - Read Japanese cafe menu loanwords in katakana
       - Distinguish shi versus tsu and so versus n katakana
       - Timed katakana flashcard recognition quiz
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: recommended
+      curriculum_refs:
+        - ja.katakana.basic
   - id: mental/languages/japanese/listening
     name: Listening
     category: mental
@@ -1464,7 +1576,24 @@ nodes:
       - Listen to a Japanese podcast without transcript
       - Complete JLPT N4 audio comprehension questions
       - Watch Japanese news clip without English subtitles
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - audio_immersion
+          - self_report
+        participation_signals:
+          - study_session
+          - listening_event
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - ja.listening.beginner-1
   - id: mental/languages/japanese/reading
     name: Reading
     category: mental
@@ -1487,7 +1616,28 @@ nodes:
       - Read an easy Japanese news article with a dictionary
       - Complete a JLPT N4 reading comprehension passage
       - Read a Japanese light novel chapter without furigana
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/grammar
+          kind: recommended
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.reading.beginner-1
   - id: mental/languages/japanese/speaking
     name: Speaking
     category: mental
@@ -1510,7 +1660,24 @@ nodes:
       - Record a one-minute spoken Japanese self-introduction
       - Roleplay asking for directions in Japanese
       - Japanese language exchange call with a native speaker
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - spoken_production
+        - pronunciation
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
+      curriculum_refs:
+        - ja.speaking.introductions
   - id: mental/languages/japanese/vocabulary
     name: Vocabulary
     category: mental
@@ -1535,7 +1702,27 @@ nodes:
       - Memorize Japanese counters for flat objects and small animals
       - Add ten mined words from a Japanese article to flashcards
       - Drill Japanese weather and season vocabulary
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - recall
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: recommended
+      curriculum_refs:
+        - ja.vocabulary.beginner-1
   - id: mental/languages/japanese/writing
     name: Writing
     category: mental
@@ -1557,7 +1744,26 @@ nodes:
       - Compose a Japanese email to a language partner
       - Rewrite a short English paragraph of my own in Japanese
       - Post a Japanese paragraph for native speaker corrections
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - written_composition
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/japanese/grammar
+          kind: recommended
+      curriculum_refs:
+        - ja.writing.sentences
   - id: mental/languages/spanish
     name: Spanish
     category: mental

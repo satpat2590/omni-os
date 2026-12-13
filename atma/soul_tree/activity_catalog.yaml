@@ -255,12 +255,16 @@ entries:
     aliases: [japanese practice, study japanese, learn japanese]
     nodes: [mental/languages/japanese]
     kind: routine
+  - phrase: Study for JLPT N5
+    aliases: [jlpt n5 practice, take a jlpt n5 practice test, study for jlpt n5 practice test, jlpt n5 mock exam]
+    nodes: [mental/languages/japanese]
+    kind: task
   - phrase: Study Japanese grammar
     aliases: [japanese grammar]
     nodes: [mental/languages/japanese/grammar]
     kind: routine
   - phrase: Practice hiragana
-    aliases: [practice hiragana alphabet, learn the hiragana alphabet, practice ひらがな, hiragana practice]
+    aliases: [practice hiragana alphabet, learn the hiragana alphabet, practice ひらがな, hiragana practice, practice hiragana vowels, take a hiragana quiz, hiragana recall check]
     nodes: [mental/languages/japanese/hiragana]
     kind: routine
   - phrase: Practice katakana
@@ -280,7 +284,7 @@ entries:
     nodes: [mental/languages/japanese/reading]
     kind: routine
   - phrase: Practice Japanese listening
-    aliases: [japanese listening, japanese listening practice]
+    aliases: [japanese listening, japanese listening practice, japanese audio immersion]
     nodes: [mental/languages/japanese/listening]
     kind: routine
   - phrase: Practice speaking Japanese

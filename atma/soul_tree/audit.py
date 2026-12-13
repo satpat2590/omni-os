@@ -16,7 +16,7 @@ import re
 import sys
 from typing import Any, Mapping, Optional, Union
 
-from .schema import SoulNode, SoulTree, validate_tree
+from .schema import GRADED_EVIDENCE_MODES, SoulNode, SoulTree, validate_tree
 
 DEFAULT_MAX_DEPTH = 3
 DEFAULT_MIN_EXAMPLES = 5
@@ -712,6 +712,35 @@ def audit_tree(
                     )
                 )
 
+    governance_by_mode: Counter[str] = Counter()
+    governance_annotated = 0
+    governance_prereq_edges = 0
+    for node in tree.nodes:
+        gov = node.governance
+        if not isinstance(gov, dict):
+            continue
+        governance_annotated += 1
+        pmode = str(gov.get("progress_mode") or "")
+        if pmode:
+            governance_by_mode[pmode] += 1
+        prereqs = gov.get("prerequisites")
+        if isinstance(prereqs, list):
+            governance_prereq_edges += len(prereqs)
+        if pmode in ("mastery", "dual"):
+            dokim = gov.get("dokim")
+            ev_modes = dokim.get("evidence_modes") if isinstance(dokim, dict) else None
+            if isinstance(ev_modes, list) and ev_modes:
+                if not any(m in GRADED_EVIDENCE_MODES for m in ev_modes):
+                    errors.append(
+                        AuditFinding(
+                            "error",
+                            "governance_ungraded_mastery",
+                            f"Node {node.id!r} has progress_mode={pmode!r} but dokim.evidence_modes "
+                            f"{ev_modes!r} lacks a graded assessment mode ({', '.join(sorted(GRADED_EVIDENCE_MODES))}).",
+                            node_id=node.id,
+                        )
+                    )
+
     summary = {
         "tree": tree.name,
         "version": tree.version,
@@ -728,6 +757,11 @@ def audit_tree(
             "root_descriptions_pct": round(100.0 * roots_with_desc / len(tree.roots), 2) if tree.roots else 0.0,
             "includes_pct": round(100.0 * nodes_with_includes / total_nodes, 2) if total_nodes else 0.0,
             "excludes_pct": round(100.0 * nodes_with_excludes / total_nodes, 2) if total_nodes else 0.0,
+        },
+        "governance": {
+            "annotated_nodes": governance_annotated,
+            "by_progress_mode": dict(sorted(governance_by_mode.items())),
+            "prerequisite_edges": governance_prereq_edges,
         },
         "root_balance": root_balance,
     }

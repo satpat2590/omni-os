@@ -466,7 +466,16 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
         m["id"] == "mental/music/piano" and "description" in m["changes"] and "includes" in m["changes"]
         for m in diff["modified"]
     )
-    assert diff["summary"] == {"added": 1, "removed": 1, "moved": 1, "modified": 1}
+    # Moving grammar also rewrites governance.prerequisites on japanese, reading, and writing.
+    gov_rewritten = {
+        m["id"] for m in diff["modified"] if set(m["changes"]) == {"governance"}
+    }
+    assert gov_rewritten == {
+        "mental/languages/japanese",
+        "mental/languages/japanese/reading",
+        "mental/languages/japanese/writing",
+    }
+    assert diff["summary"] == {"added": 1, "removed": 1, "moved": 1, "modified": 4}
 
 
 def test_save_tree_deterministic_yaml_roundtrip(tmp_path):
@@ -1417,3 +1426,77 @@ def test_cli_probe_suite_formats_bucket_and_min_closeness(monkeypatch, tmp_path,
         )
         assert rc_bad == 2
         assert "--min-closeness must be between 0.0 and 1.0" in capsys.readouterr().err
+
+
+def test_governance_schema_validation_audit_and_cli_show(capsys):
+    """Typed SoulNode.governance validates contracts, cycles, ungraded mastery, and CLI --governance."""
+    tree = load_tree(DEFAULT_TREE_PATH)
+    assert validate_tree(tree) == []
+
+    # All 10 Japanese nodes have typed governance populated and valid
+    jp_nodes = [n for n in tree.nodes if n.id == "mental/languages/japanese" or n.id.startswith("mental/languages/japanese/")]
+    assert len(jp_nodes) == 10
+    for n in jp_nodes:
+        assert isinstance(n.governance, dict)
+        assert n.governance["progress_mode"] == "dual"
+        assert n.governance["modalities"]
+        assert n.governance["dokim"]["mastery_requires_assessment"] is True
+
+    # Invalid governance cases are rejected by validate_tree
+    bad_unknown = tree.copy()
+    bad_unknown.get("mental/languages/japanese/hiragana").governance["bogus_key"] = 1
+    assert any("unknown key(s): bogus_key" in e for e in validate_tree(bad_unknown))
+
+    bad_mode = tree.copy()
+    bad_mode.get("mental/languages/japanese/hiragana").governance["progress_mode"] = "invalid"
+    assert any("progress_mode" in e for e in validate_tree(bad_mode))
+
+    bad_modalities = tree.copy()
+    bad_modalities.get("mental/languages/japanese/hiragana").governance["modalities"] = []
+    assert any("modalities must be a non-empty list" in e for e in validate_tree(bad_modalities))
+
+    bad_mra = tree.copy()
+    bad_mra.get("mental/languages/japanese/hiragana").governance["dokim"]["mastery_requires_assessment"] = False
+    assert any("mastery_requires_assessment must be true" in e for e in validate_tree(bad_mra))
+
+    bad_missing_prereq = tree.copy()
+    bad_missing_prereq.get("mental/languages/japanese/katakana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/nonexistent", "kind": "recommended"}
+    ]
+    assert any("unknown node" in e for e in validate_tree(bad_missing_prereq))
+
+    bad_self_prereq = tree.copy()
+    bad_self_prereq.get("mental/languages/japanese/katakana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/katakana", "kind": "recommended"}
+    ]
+    assert any("cannot reference itself" in e for e in validate_tree(bad_self_prereq))
+
+    # Prerequisite cycle detection (hiragana -> katakana -> hiragana)
+    bad_cycle = tree.copy()
+    bad_cycle.get("mental/languages/japanese/hiragana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/katakana", "kind": "recommended"}
+    ]
+    assert any("Prerequisite cycle detected" in e for e in validate_tree(bad_cycle))
+
+    # Strict audit rejects mastery/dual node whose evidence_modes lack any graded assessment mode
+    bad_ungraded = tree.copy()
+    bad_ungraded.get("mental/languages/japanese/listening").governance["dokim"]["evidence_modes"] = [
+        "audio_immersion",
+        "self_report",
+    ]
+    rep = audit_tree(bad_ungraded)
+    assert rep["passed"] is False
+    assert any(e["code"] == "governance_ungraded_mastery" for e in rep["errors"])
+
+    # Clean tree audit includes informational governance summary
+    clean_rep = audit_tree(tree)
+    assert clean_rep["strict_passed"] is True
+    assert clean_rep["summary"]["governance"]["annotated_nodes"] >= 10
+    assert clean_rep["summary"]["governance"]["prerequisite_edges"] >= 10
+
+    # CLI `soul-tree show --governance` renders mode, modalities, and prereqs
+    rc = cli_main(["soul-tree", "show", "--category", "mental", "--governance"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "mental/languages/japanese/hiragana]  (mode=dual; modalities=visual_reading,handwriting)" in out
+    assert "prereqs=hiragana(recommended)" in out
