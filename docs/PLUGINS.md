@@ -15,7 +15,7 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
     ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery)
     ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
     ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
-    └── spotify.py                  Spotify Web API v1 (v2.0.0: 10 streams, OAuth PKCE, per-stream clocks & retention)
+    └── spotify.py                  Spotify Web API v1 (v2.0.0: 15 streams, OAuth PKCE, per-stream clocks & retention)
 
 core/                               Omni OS full-suite plugin runtime
 ├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
@@ -179,7 +179,7 @@ loaded by `omni-svc`.
   `retention_days` (per-stream UTC pruning via `lib/src/omnikit/plugins/retention.py` on
   `PostgresSink`, `JsonlDumpSink`, and `CompositeSink`), `credentials_file`, `snapshot_mode`
   (`latest` | `history`), `request_timeout_s`, `max_retries`, `max_retry_after_s`
-- **Streams & canonical `record_type`s** (10 streams; default enabled: `profile`, `recently_played`):
+- **Streams & canonical `record_type`s** (15 streams; default enabled: `profile`, `recently_played`):
   - `recently_played` -> `listening_event`: `track_id`, `track_name`, `artists`, `album`,
     `duration_ms`, `context_type`, `played_at` (incremental via `after` epoch ms cursor)
   - `saved_episodes` -> `podcast_episode`: `episode_id`, `name`, `show_name`, `duration_ms`,
@@ -190,6 +190,17 @@ loaded by `omni-svc`.
   - `playlists` -> `spotify_playlist`, `followed_artists` -> `spotify_followed_artist`
   - `top_tracks` -> `spotify_top_track`, `top_artists` -> `spotify_top_artist`
   - `playback` -> `spotify_playback`
+  - `saved_shows` -> `spotify_saved_show`, `saved_audiobooks` -> `spotify_saved_audiobook`
+  - `playlist_items` -> `spotify_playlist_item`: `playlist_id`, `playlist_snapshot_id`, `position`,
+    `added_at`, `added_by`, `is_local`, `item_type`, `item_id`, `item`. Fans out over the owner's
+    playlists and re-reads one only when its `snapshot_id` changed (cursor `playlist_snapshots`).
+    Rows are keyed `playlist_items:<playlist>:<position>`, so when a playlist shrinks the old tail
+    rows stay in `plugins.records`: read a playlist's current items by its latest
+    `playlist_snapshot_id`. A playlist the API refuses (403/404) is skipped, listed in the cursor's
+    `playlist_skipped`, and retried next poll; other errors fail the poll as usual. Don't set
+    `retention_days.playlist_items`: unchanged playlists are not re-read, so pruning would delete
+    their current rows.
+  - `queue` -> `spotify_queue` (`currently_playing`, `queue`), `devices` -> `spotify_devices`
 - **CLI** (`core/omni_core/plugins.py`):
   - `omni plugin connect spotify [--client-id ...] [--scope-preset history|read|all] [--enable]`
   - `omni plugin connection spotify` / `omni plugin disconnect spotify`
