@@ -282,6 +282,31 @@ Empty batches are not handed off. Core never imports domain code or reads a doma
 
 ---
 
+## Rate limits, cooldown and stale data
+
+A provider that answers HTTP 429 with a `Retry-After` (Spotify also sends `QUOTA_EXCEEDED`, with waits
+of many hours) must be left alone, not retried every schedule tick. A failed `pull()` can set
+`SyncResult.retry_after_s`; core then:
+
+- stores `plugins.configs.blocked_until` and `blocked_reason` (capped at two days, so a bad header
+  cannot park a plugin for good) and records the health status `rate_limited` from the pull itself,
+  without a health probe that would spend more of the quota;
+- skips every later `sync` and `health` until `blocked_until` passes, with no request and no run
+  recorded. `omni plugin sync` prints `paused   until <time> (<reason>)` and exits 0, so a scheduled job
+  shows a wait, not a failure. `omni plugin list` shows `PAUSED until <time>`;
+- clears the cooldown on the next successful sync. `--ignore-cooldown` on `sync` or `health` goes
+  ahead anyway, for an operator who knows the limit has lifted.
+
+The Spotify provider reports the `Retry-After` of a 429 on every stream, including the history reader.
+Other providers opt in by setting `retry_after_s` on a failed `SyncResult`.
+
+**Stale data.** An enabled plugin is stale when no sync has succeeded for three schedule intervals
+(never less than ten minutes). A plugin that never synced is measured from when its config was
+created. Set `options.stale_after_s` to override the threshold. `omni plugin list` marks
+`STALE (last ok sync <time>)`, the JSON has `stale`, `last_ok_at`, `stale_after_s` and `paused`, and
+`omni plugin list --check` exits 1 when an enabled plugin is paused or stale, which is what a monitor
+or scheduled job should call.
+
 ## Upgrading from Standalone Atma to Omni OS
 
 When upgrading an existing standalone Atma installation to full Omni OS:

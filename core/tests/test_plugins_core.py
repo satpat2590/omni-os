@@ -74,6 +74,9 @@ class _MockWearablePlugin:
         self._id = plugin_id
         self.strain = 14.0
         self.fail_pull = False
+        self.retry_after_s: Optional[int] = None
+        self.pull_calls = 0
+        self.health_calls = 0
 
     def manifest(self) -> PluginManifest:
         return PluginManifest(
@@ -96,6 +99,7 @@ class _MockWearablePlugin:
         )
 
     def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        self.health_calls += 1
         if not env.get("OMNI_PLUGIN_MOCK_WHOOP_TOKEN"):
             return HealthResult(ok=False, status="auth_missing", detail="missing token")
         return HealthResult(ok=True, status="ok", latency_ms=12, detail="ok", account_hint="user:7")
@@ -108,8 +112,9 @@ class _MockWearablePlugin:
         since: Optional[datetime] = None,
         cursor: Optional[Mapping[str, Any]] = None,
     ) -> SyncResult:
+        self.pull_calls += 1
         if self.fail_pull:
-            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"], retry_after_s=self.retry_after_s)
         recs = [
             PluginRecord(
                 plugin_id=self._id,
@@ -822,3 +827,127 @@ def test_plugin_manager_unreachable_host_never_echoes_password():
     assert secret not in msg
     assert "malformed" not in msg
     assert err.value.__cause__ is None
+
+
+def _cooldown_manager(omni_db_url):
+    mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok-abc"})
+    mgr.enable("mock_whoop", storage={"kind": "omni_db"}, consumers=[], poll_schedule="every 30m")
+    return mgr
+
+
+def test_rate_limited_pull_pauses_polling_without_spending_requests(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 3600
+
+    first = mgr.sync("mock_whoop")
+    assert first["ok"] is False
+    assert mock_plugin.health_calls == 0, "a rate-limited failure must not spend a health probe"
+    hold = mgr.cooldown("mock_whoop")
+    assert hold and "upstream 503" in hold["reason"]
+    assert mgr.get_config("mock_whoop").enabled is True
+
+    runs, pulls = len(mgr.list_sync_runs("mock_whoop", limit=100)), mock_plugin.pull_calls
+    for _ in range(3):
+        again = mgr.sync("mock_whoop")
+        assert again["ok"] is True and again["paused"] is True and again["blocked_until"] == hold["blocked_until"]
+    assert mock_plugin.pull_calls == pulls
+    assert len(mgr.list_sync_runs("mock_whoop", limit=100)) == runs, "paused polls record no runs"
+
+    health = mgr.health("mock_whoop")
+    assert health.status == "rate_limited" and "paused until" in health.detail
+    assert mock_plugin.health_calls == 0
+    listed = {i["plugin_id"]: i for i in mgr.list_plugins()}["mock_whoop"]
+    assert listed["paused"] is True and listed["blocked_until"] == hold["blocked_until"]
+    assert listed["last_health_status"] == "rate_limited"
+
+    # The wait passing, or an operator forcing it, resumes polling; a good sync clears the cooldown.
+    mock_plugin.fail_pull = False
+    forced = mgr.sync("mock_whoop", ignore_cooldown=True)
+    assert forced["ok"] is True and "paused" not in forced
+    assert mgr.cooldown("mock_whoop") is None
+    mgr.disable("mock_whoop")
+
+
+def test_an_expired_cooldown_lets_the_next_poll_through(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 3600
+    mgr.sync("mock_whoop")
+    mgr._query("update plugins.configs set blocked_until = now() - interval '1 second' where plugin_id = 'mock_whoop'")
+    assert mgr.cooldown("mock_whoop") is None
+    mock_plugin.fail_pull = False
+    assert mgr.sync("mock_whoop")["ok"] is True
+    row = mgr._query("select blocked_until, blocked_reason from plugins.configs where plugin_id = 'mock_whoop'", fetch=True)[0]
+    assert row == (None, None)
+    mgr.disable("mock_whoop")
+
+
+def test_failures_without_retry_after_never_set_a_cooldown_and_still_probe_health(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, None
+    assert mgr.sync("mock_whoop")["ok"] is False
+    assert mgr.cooldown("mock_whoop") is None and mock_plugin.health_calls == 1
+    mgr.disable("mock_whoop")
+
+
+def test_a_runaway_retry_after_is_capped(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 10**9
+    mgr.sync("mock_whoop")
+    secs = mgr._query(
+        "select extract(epoch from blocked_until - now()) from plugins.configs where plugin_id = 'mock_whoop'",
+        fetch=True)[0][0]
+    assert 0 < float(secs) <= plugins_mod.MAX_COOLDOWN_S
+    mgr._query("update plugins.configs set blocked_until = null where plugin_id = 'mock_whoop'")
+    mgr.disable("mock_whoop")
+
+
+def test_an_enabled_plugin_with_no_recent_good_sync_is_flagged_stale(omni_db_url, mock_plugin, monkeypatch):
+    mgr = _cooldown_manager(omni_db_url)
+    assert mgr.sync("mock_whoop")["ok"] is True
+    fresh = mgr.staleness()["mock_whoop"]
+    assert fresh["stale"] is False and fresh["last_ok_at"] and fresh["stale_after_s"] == 3 * 30 * 60
+
+    # Five hours since the last good sync against a 30 minute schedule.
+    mgr._query("update plugins.sync_runs set ended_at = now() - interval '5 hours' where plugin_id = 'mock_whoop'")
+    assert mgr.staleness()["mock_whoop"]["stale"] is True
+    listed = {i["plugin_id"]: i for i in mgr.list_plugins()}["mock_whoop"]
+    assert listed["stale"] is True and listed["paused"] is False
+
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert cli.main(["plugin", "list", "--check"]) == 1
+    assert "STALE" in buf.getvalue()
+
+    # A per-plugin threshold overrides the default, and a disabled plugin is never stale.
+    mgr.configure("mock_whoop", options={"stale_after_s": 24 * 3600})
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+    mgr.configure("mock_whoop", options={"stale_after_s": 60})
+    assert mgr.staleness()["mock_whoop"]["stale"] is True
+    mgr.disable("mock_whoop")
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+
+    mgr.enable("mock_whoop", storage={"kind": "omni_db"}, consumers=[])
+    assert mgr.sync("mock_whoop")["ok"] is True
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+    mgr.disable("mock_whoop")
+
+
+def test_cli_reports_a_paused_plugin_and_list_check_fails(omni_db_url, mock_plugin, monkeypatch):
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    monkeypatch.setenv("OMNI_PLUGIN_MOCK_WHOOP_TOKEN", "cli-token")
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 600
+    assert cli.main(["plugin", "sync", "mock_whoop"]) == 1
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cli.main(["plugin", "sync", "mock_whoop"])
+    assert rc == 0 and "paused" in buf.getvalue() and "upstream 503" in buf.getvalue()
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert cli.main(["plugin", "list", "--check"]) == 1
+    assert "PAUSED until" in buf.getvalue()
+    mgr._query("update plugins.configs set blocked_until = null, blocked_reason = null where plugin_id = 'mock_whoop'")
+    mgr.disable("mock_whoop")

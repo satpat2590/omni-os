@@ -473,9 +473,14 @@ class SyncResult:
     errors: List[str] = field(default_factory=list)
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: Optional[datetime] = None
+    # A failed pull sets this when the provider told us to stay away (HTTP 429 Retry-After):
+    # core then skips polls until it has passed instead of retrying every schedule tick.
+    retry_after_s: Optional[int] = None
 
     def __post_init__(self) -> None:
         self.started_at = ensure_utc(self.started_at)
+        if self.retry_after_s is not None:
+            self.retry_after_s = max(0, int(self.retry_after_s))
         if self.ended_at is not None:
             self.ended_at = ensure_utc(self.ended_at)
 
@@ -489,6 +494,7 @@ class SyncResult:
             "errors": list(self.errors),
             "started_at": format_utc(self.started_at),
             "ended_at": format_utc(self.ended_at) if self.ended_at is not None else None,
+            "retry_after_s": self.retry_after_s,
         }
 
 

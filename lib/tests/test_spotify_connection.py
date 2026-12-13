@@ -373,3 +373,20 @@ def test_a_rate_limited_playlist_still_fails_the_poll():
     result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
         cfg(("playlist_items",)), {PREFIX+"ACCESS_TOKEN": "test-access"})
     assert not result.ok and "429" in result.errors[0]
+
+
+def test_a_quota_429_tells_core_how_long_to_wait():
+    def api(method, url, headers, timeout):
+        return 429, {"Retry-After": "42475"}, {"reason": "QUOTA_EXCEEDED"}
+    for streams in (("profile",), ("recently_played",)):  # direct client path and the history reader
+        result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+            cfg(streams), {PREFIX+"ACCESS_TOKEN": "test-access"})
+        assert not result.ok and result.retry_after_s == 42475, streams
+
+
+def test_other_failures_do_not_ask_core_to_wait():
+    def api(method, url, headers, timeout):
+        return 500, {}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+        cfg(("profile",)), {PREFIX+"ACCESS_TOKEN": "test-access"})
+    assert not result.ok and result.retry_after_s is None
