@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 from . import ledger as ledger_mod
 from . import schedule as schedule_mod
-from .ledger import CONNECT_TIMEOUT_S, Ledger, LedgerError
+from .ledger import CONNECT_TIMEOUT_S, Ledger, LedgerError, safe_connect_reason
 
 CORE_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = CORE_DIR.parent
@@ -288,10 +288,13 @@ class PluginManager:
     def _connect(self):
         import psycopg2
 
+        dsn_url = self._dsn()
         try:
-            conn = psycopg2.connect(self._dsn(), connect_timeout=CONNECT_TIMEOUT_S)
+            conn = psycopg2.connect(dsn_url, connect_timeout=CONNECT_TIMEOUT_S)
         except psycopg2.Error as exc:
-            raise PluginCoreError(f"cannot connect to omni DB: {str(exc).strip().splitlines()[0]}") from exc
+            raise PluginCoreError(
+                f"cannot connect to omni DB: {safe_connect_reason(exc, dsn_url)}"
+            ) from None
         conn.autocommit = True
         return conn
 
