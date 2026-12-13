@@ -102,11 +102,12 @@ def test_a_domain_may_declare_a_plugin_consumer_command(tmp_path):
         harnesses: {script: {kind: script}}
         domains:
           atma: {workdir: /tmp/atma}
-          music: {workdir: /tmp/music, consume: [bin/music, ingest]}
+          music: {workdir: /tmp/music, consume: [bin/music, ingest], consume_env: [MUSIC_DATABASE_URL]}
         jobs: {}
     """))
     reg = load(path)
     assert reg.domains["music"].consume == ("bin/music", "ingest")
+    assert reg.domains["music"].consume_env == ("MUSIC_DATABASE_URL",)
     assert reg.domains["atma"].consume is None
 
 
@@ -114,6 +115,8 @@ def test_a_domain_may_declare_a_plugin_consumer_command(tmp_path):
     ("music: {workdir: /tmp, consume: []}", "non-empty list"),
     ("music: {workdir: /tmp, consume: bin/music}", "non-empty list"),
     ("atma: {workdir: /tmp, consume: [bin/atma]}", "built in"),
+    ("music: {workdir: /tmp, consume: [x], consume_env: [lower]}", "environment variable names"),
+    ("music: {workdir: /tmp, consume_env: [MUSIC_DB]}", "needs `consume`"),
 ])
 def test_bad_consumer_commands_are_rejected(tmp_path, domain, message):
     path = tmp_path / "registry.yaml"
