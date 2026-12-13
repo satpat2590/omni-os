@@ -196,7 +196,10 @@ loaded by `omni-svc`.
     playlists and re-reads one only when its `snapshot_id` changed (cursor `playlist_snapshots`).
     Rows are keyed `playlist_items:<playlist>:<position>`, so when a playlist shrinks the old tail
     rows stay in `plugins.records`: read a playlist's current items by its latest
-    `playlist_snapshot_id`.
+    `playlist_snapshot_id`. A playlist the API refuses (403/404) is skipped, listed in the cursor's
+    `playlist_skipped`, and retried next poll; other errors fail the poll as usual. Don't set
+    `retention_days.playlist_items`: unchanged playlists are not re-read, so pruning would delete
+    their current rows.
   - `queue` -> `spotify_queue` (`currently_playing`, `queue`), `devices` -> `spotify_devices`
 - **CLI** (`core/omni_core/plugins.py`):
   - `omni plugin connect spotify [--client-id ...] [--scope-preset history|read|all] [--enable]`

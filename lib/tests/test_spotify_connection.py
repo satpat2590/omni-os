@@ -339,3 +339,37 @@ def test_failed_playlist_read_keeps_the_previous_snapshots():
     result = SpotifyPlugin(transport=api, clock=lambda: NOW).pull(
         cfg(("playlist_items",)), {PREFIX+"ACCESS_TOKEN": "test-access"}, cursor=prior)
     assert not result.ok and result.next_cursor == prior
+
+
+def test_a_refused_playlist_is_skipped_without_failing_other_streams():
+    def api(method, url, headers, timeout):
+        if "/me/player/recently-played" in url:
+            return 200, {"items": [play()], "next": None}
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": "mine", "snapshot_id": "m1"}, {"id": "theirs", "snapshot_id": "t2"},
+                                   {"id": "gone", "snapshot_id": "g1"}], "next": None}
+        if "/playlists/mine/items" in url:
+            return 200, {"items": [{"item": {"id": "t1", "type": "track"}}], "next": None}
+        if "/playlists/theirs/items" in url:
+            return 403, {}
+        if "/playlists/gone/items" in url:
+            return 404, {}
+        raise AssertionError(url)
+    prior = {"playlist_snapshots": {"theirs": "t1"}}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW).pull(
+        cfg(("recently_played", "playlist_items")), {PREFIX+"ACCESS_TOKEN": "test-access"}, cursor=prior)
+    assert result.ok, result.errors
+    assert result.counts == {"recently_played": 1, "playlist_items": 1}
+    # Refused playlists keep their last good snapshot (or none) so they are retried next poll.
+    assert result.next_cursor["playlist_snapshots"] == {"mine": "m1", "theirs": "t1"}
+    assert result.next_cursor["playlist_skipped"] == {"theirs": 403, "gone": 404}
+
+
+def test_a_rate_limited_playlist_still_fails_the_poll():
+    def api(method, url, headers, timeout):
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": "p", "snapshot_id": "s"}], "next": None}
+        return 429, {"retry-after": "120"}, {}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+        cfg(("playlist_items",)), {PREFIX+"ACCESS_TOKEN": "test-access"})
+    assert not result.ok and "429" in result.errors[0]

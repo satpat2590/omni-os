@@ -789,15 +789,19 @@ class SpotifyPlugin(_SpotifyHistoryReader):
     def _playlist_items(self, client, config, now, prior):
         """Items of every playlist the owner can read, re-read only when a playlist's snapshot changed.
 
-        Returns ``(records, snapshots)``: ``snapshots`` maps every current playlist id to the
-        snapshot_id just read, and becomes the cursor only if the whole pull succeeds.
+        Returns ``(records, snapshots, skipped)``: ``snapshots`` maps every current playlist id to
+        the snapshot_id just read, and becomes the cursor only if the whole pull succeeds. A playlist
+        the API refuses (403/404, e.g. one the owner follows but may not read) is left out of
+        ``snapshots`` (or keeps its previous one) so it is retried next poll, and is listed in
+        ``skipped`` instead of failing every other stream.
         """
+        from .spotify_client import SpotifyAPIError
         from .spotify_settings import STREAMS
         scopes = STREAMS["playlist_items"][2]
         seen = dict(prior.get("playlist_snapshots") or {})
         limit = int(config.options.get("page_limit", config.options.get("limit", 50)))
         max_pages = int(config.options.get("max_pages", MAX_PAGES))
-        records, snapshots = [], {}
+        records, snapshots, skipped = [], {}, {}
         for playlist in self._snapshot("playlists", client, config, now):
             pid = str(playlist.normalized.get("id") or "")
             snapshot = playlist.normalized.get("snapshot_id")
@@ -808,36 +812,47 @@ class SpotifyPlugin(_SpotifyHistoryReader):
                 continue
             url = (f"/playlists/{urllib.parse.quote(pid, safe='')}/items?"
                    + urllib.parse.urlencode({"limit": limit, "additional_types": "track,episode"}))
-            position, visited = 0, set()
-            for _ in range(max_pages):
-                if url in visited:
-                    raise RuntimeError("Spotify pagination repeated a page")
-                visited.add(url)
-                _, data = client.request("GET", url, required_scopes=scopes)
-                if not isinstance(data.get("items"), list):
-                    raise RuntimeError("Spotify playlist items response has invalid items")
-                for entry in data["items"]:
-                    if not isinstance(entry, dict):
-                        position += 1
-                        continue
-                    # The Feb 2026 /items endpoint names the entity `item`; older payloads use `track`.
-                    obj = entry.get("item") if isinstance(entry.get("item"), dict) else entry.get("track")
-                    obj = obj if isinstance(obj, dict) else {}
-                    added_by = entry.get("added_by") if isinstance(entry.get("added_by"), dict) else {}
-                    values = {"playlist_id": pid, "playlist_snapshot_id": snapshot, "position": position,
-                              "added_at": entry.get("added_at"), "added_by": added_by.get("id"),
-                              "is_local": bool(entry.get("is_local") or obj.get("is_local")),
-                              "item_type": obj.get("type"), "item_id": obj.get("id"), "item": obj}
-                    records.append(PluginRecord("spotify", "playlist_items",
-                                                f"playlist_items:{pid}:{position}", "spotify_playlist_item",
-                                                now, normalized=values, raw=entry))
+            try:
+                records.extend(self._read_playlist(client, url, pid, snapshot, scopes, max_pages, now))
+            except SpotifyAPIError as exc:
+                if exc.status not in (403, 404):
+                    raise
+                skipped[pid] = exc.status
+                if pid in seen:
+                    snapshots[pid] = seen[pid]
+                else:
+                    snapshots.pop(pid, None)
+        return records, snapshots, skipped
+
+    def _read_playlist(self, client, url, pid, snapshot, scopes, max_pages, now):
+        records, position, visited = [], 0, set()
+        for _ in range(max_pages):
+            if url in visited:
+                raise RuntimeError("Spotify pagination repeated a page")
+            visited.add(url)
+            _, data = client.request("GET", url, required_scopes=scopes)
+            if not isinstance(data.get("items"), list):
+                raise RuntimeError("Spotify playlist items response has invalid items")
+            for entry in data["items"]:
+                if not isinstance(entry, dict):
                     position += 1
-                url = data.get("next")
-                if not url:
-                    break
-            else:
-                raise RuntimeError("Spotify pagination did not finish; increase max_pages")
-        return records, snapshots
+                    continue
+                # The Feb 2026 /items endpoint names the entity `item`; older payloads use `track`.
+                obj = entry.get("item") if isinstance(entry.get("item"), dict) else entry.get("track")
+                obj = obj if isinstance(obj, dict) else {}
+                added_by = entry.get("added_by") if isinstance(entry.get("added_by"), dict) else {}
+                values = {"playlist_id": pid, "playlist_snapshot_id": snapshot, "position": position,
+                          "added_at": entry.get("added_at"), "added_by": added_by.get("id"),
+                          "is_local": bool(entry.get("is_local") or obj.get("is_local")),
+                          "item_type": obj.get("type"), "item_id": obj.get("id"), "item": obj}
+                records.append(PluginRecord("spotify", "playlist_items",
+                                            f"playlist_items:{pid}:{position}", "spotify_playlist_item",
+                                            now, normalized=values, raw=entry))
+                position += 1
+            url = data.get("next")
+            if not url:
+                return records
+        raise RuntimeError("Spotify pagination did not finish; increase max_pages")
 
     def pull(self, config, env, *, since=None, cursor=None):
         from dataclasses import replace
@@ -883,8 +898,9 @@ class SpotifyPlugin(_SpotifyHistoryReader):
                         new = result.next_cursor["last_sync_at"]
                         next_cursor["last_sync_at"] = max(old, new) if old else new
                 elif stream == "playlist_items":
-                    batch, snapshots = self._playlist_items(client, config, now, prior)
+                    batch, snapshots, skipped = self._playlist_items(client, config, now, prior)
                     next_cursor["playlist_snapshots"] = snapshots
+                    next_cursor["playlist_skipped"] = skipped
                 else:
                     batch = self._snapshot(stream, client, config, now)
                 for record in batch:
