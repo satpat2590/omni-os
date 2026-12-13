@@ -259,7 +259,13 @@ def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
                 "python3 scripts/check_trailers.py origin/main..HEAD",
             ],
         }
-    if repo_root is None:
+    if (
+        repo_root is None
+        or not canonical
+        or "/" in canonical
+        or "\\" in canonical
+        or canonical in (".", "..")
+    ):
         return fallback
     manifest_path = Path(repo_root).expanduser() / ".agents" / "agents" / canonical / "manifest.yaml"
     if not manifest_path.is_file():
@@ -277,6 +283,18 @@ def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
 
 def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
     return _load_profile_manifest("soul-tree", repo_root)
+
+
+def _resolve_unfenced_folder_rules(domain: Optional[str], repo_root: Optional[Path]) -> Optional[str]:
+    """Discover folder_rules for an unfenced domain from its manifest, falling back to _UNFENCED_FOLDER_RULES."""
+    canon_dom = _canonical_domain(domain)
+    if not canon_dom or canon_dom in FENCED_PROFILES:
+        return None
+    manifest = _load_profile_manifest(canon_dom, repo_root)
+    manifest_rules = manifest.get("folder_rules")
+    if isinstance(manifest_rules, str) and manifest_rules.strip():
+        return manifest_rules.strip()
+    return _UNFENCED_FOLDER_RULES.get(canon_dom)
 
 
 def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None) -> str:
@@ -720,7 +738,7 @@ def build_prompt(
         lines.extend(["", build_scoped_profile_section(resolved_profile, repo_root)])
     else:
         canon_dom = _canonical_domain(domain)
-        rules_path = _UNFENCED_FOLDER_RULES.get(canon_dom) if canon_dom else None
+        rules_path = _resolve_unfenced_folder_rules(canon_dom, repo_root)
         if rules_path:
             lines.extend([
                 "",

@@ -158,6 +158,80 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
+def _package_line(entry: dict[str, Any]) -> str:
+    flags = [flag for flag, on in (("active", entry["active"]), ("reference", entry["builtin"])) if on]
+    drift = entry.get("drift") or {}
+    tier = f", tier {drift['tier']} from {drift['from']}" if drift.get("tier") is not None else ""
+    return (f"{entry['ref']:<32} {entry['node_count']:>4} nodes  {entry['owner']}"
+            f"{'  [' + ', '.join(flags) + ']' if flags else ''}{tier}")
+
+
+def _cmd_tree_package(args: argparse.Namespace) -> int:
+    """`atma soul-tree package check|install|list|show|use|remove`: the instance's Soul Tree registry."""
+    from atma.soul_tree import registry
+
+    action = args.package_cmd
+    try:
+        if action == "check":
+            result: Any = registry.check_pack(args.path, strict=not args.lenient)
+            if args.json:
+                _emit_json(result)
+            else:
+                print(f"{'OK' if result['ok'] else 'FAILED'}: {result.get('ref') or args.path}")
+                for line in result["errors"]:
+                    print(f"  error: {line}", file=sys.stderr)
+                for line in result["warnings"]:
+                    print(f"  warning: {line}")
+            return 0 if result["ok"] else 1
+        if action == "install":
+            result = registry.install(args.path, registry=args.registry, strict=not args.lenient)
+            if args.json:
+                _emit_json(result)
+            else:
+                verb = "Installed" if result["installed"] else "Already installed"
+                print(f"{verb}: {_package_line(result['package'])}")
+            return 0
+        if action == "list":
+            entries = [e.to_dict() for e in registry.list_packages(args.registry)]
+            if args.json:
+                _emit_json(entries)
+            else:
+                for entry in entries:
+                    print(_package_line(entry))
+            return 0
+        if action == "show":
+            entry = registry.find_package(args.tree_id, args.version, registry=args.registry).to_dict()
+            if args.json:
+                _emit_json(entry)
+            else:
+                for key in ("ref", "name", "owner", "license", "schema_version", "node_count", "roots",
+                            "content_hash", "package_digest", "installed_at", "path", "active", "builtin"):
+                    print(f"{key + ':':<16}{entry[key]}")
+            return 0
+        if action == "use":
+            entry = registry.use(args.tree_id, args.version, registry=args.registry).to_dict()
+            if args.json:
+                _emit_json(entry)
+            else:
+                print(f"Active: {entry['ref']}")
+            return 0
+        entry = registry.remove(args.tree_id, args.version, registry=args.registry).to_dict()
+        if args.json:
+            _emit_json(entry)
+        else:
+            print(f"Removed: {entry['ref']}")
+        return 0
+    except registry.RegistryError as exc:
+        if args.json:
+            _emit_json({"error": str(exc), "details": exc.details,
+                        "blocked": isinstance(exc, registry.SwitchBlocked)})
+        else:
+            print(f"error: {exc}", file=sys.stderr)
+            for line in exc.details:
+                print(f"  - {line}", file=sys.stderr)
+        return 1
+
+
 def _cmd_tree_audit(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
@@ -1940,6 +2014,38 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_audit)
+
+    pk = tree_sub.add_parser(
+        "package",
+        aliases=["packages"],
+        help="Check, install, list, show, use and remove Soul Tree packages (see atma/soul_tree/PACKAGES.md).",
+    )
+    pk_sub = pk.add_subparsers(dest="package_cmd", required=True)
+    registry_help = "Registry folder (default: $ATMA_SOUL_TREE_REGISTRY or <checkout>/.omni-local/soul-trees)."
+    for name, helptext in (("check", "Run the install checks on a package folder without installing it."),
+                           ("install", "Check a package folder and copy it into the registry.")):
+        p = pk_sub.add_parser(name, help=helptext)
+        p.add_argument("path", help="Package folder holding soul-tree-pack.json (pack_version 2).")
+        p.add_argument("--lenient", action="store_true", help="Let audit warnings through (errors still fail).")
+        if name == "install":
+            p.add_argument("--registry", default=None, help=registry_help)
+        p.add_argument("--json", action="store_true", help="Emit JSON output.")
+        p.set_defaults(func=_cmd_tree_package)
+    p = pk_sub.add_parser("list", help="List the reference tree and installed packages.")
+    p.add_argument("--registry", default=None, help=registry_help)
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_package)
+    for name, helptext in (("show", "Show one package (default: its most recently installed version)."),
+                           ("use", "Make a package this instance's tree. Only the reference tree, until "
+                                   "task mapping (OMNI-214) and per-tree Odin (OMNI-216) land."),
+                           ("remove", "Delete an installed release (not the reference or the active tree).")):
+        p = pk_sub.add_parser(name, help=helptext)
+        p.add_argument("tree_id", help="The package's tree_id.")
+        p.add_argument("version", nargs=None if name == "remove" else "?", default=None,
+                       help="The release version." + ("" if name == "remove" else " Optional."))
+        p.add_argument("--registry", default=None, help=registry_help)
+        p.add_argument("--json", action="store_true", help="Emit JSON output.")
+        p.set_defaults(func=_cmd_tree_package)
 
     p = tree_sub.add_parser("snapshot", help="Record a dual-hash snapshot of the Soul Tree.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")

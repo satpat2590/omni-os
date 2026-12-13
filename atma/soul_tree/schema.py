@@ -18,6 +18,13 @@ import yaml
 
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
 PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
+# Pack format 2 adds identity: tree_id, version, owner, schema_version (and optional license and
+# governance). Format 1 packs still load; only format 2 packs can be installed in the registry.
+PACK_FORMAT_VERSION = 2
+SUPPORTED_PACK_VERSIONS = (1, 2)
+TREE_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+MAX_TREE_ID_LEN = 64
+SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$")
 DEFAULT_PACK_TREE_FILE = "tree.yaml"
 DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
 DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
@@ -255,12 +262,31 @@ class SoulTreePack:
     drift_policy_path: Optional[Path] = None
     manifest: dict[str, Any] = field(default_factory=dict)
     catalog_path: Optional[Path] = None
+    # Identity (pack format 2). tree_id names the tree across versions; (tree_id, version) names one
+    # immutable release; schema_version is the tree YAML's schema.
+    tree_id: Optional[str] = None
+    version: Optional[str] = None
+    owner: Optional[str] = None
+    schema_version: Optional[int] = None
+    license: Optional[str] = None
+    governance: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def ref(self) -> Optional[str]:
+        """``tree_id@version``, or None for a format 1 pack."""
+        return f"{self.tree_id}@{self.version}" if self.tree_id and self.version else None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "pack_dir": str(self.pack_dir),
             "name": self.name,
             "pack_version": self.pack_version,
+            "tree_id": self.tree_id,
+            "version": self.version,
+            "owner": self.owner,
+            "schema_version": self.schema_version,
+            "license": self.license,
+            "governance": dict(self.governance),
             "description": self.description,
             "manifest_path": str(self.manifest_path),
             "tree_path": str(self.tree_path),
@@ -280,6 +306,48 @@ def _resolve_pack_member(pack_root: Path, rel_path: str, *, field_name: str) -> 
             f"Soul Tree Pack {field_name!r} ({rel_path!r}) must stay within pack directory {resolved_root}."
         )
     return candidate
+
+
+def _pack_identity(raw: Mapping[str, Any], manifest_path: Path) -> dict[str, Any]:
+    """The identity fields of a format 2 manifest, checked; raises ValueError naming the field."""
+    def text(key: str, *, required: bool) -> Optional[str]:
+        value = raw.get(key)
+        if value is None and not required:
+            return None
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{manifest_path}: {key} must be a non-empty string.")
+        return value.strip()
+
+    tree_id = text("tree_id", required=True)
+    if len(tree_id) > MAX_TREE_ID_LEN or not TREE_ID_RE.match(tree_id):
+        raise ValueError(
+            f"{manifest_path}: tree_id {tree_id!r} must be a lowercase slug (a-z, 0-9, hyphens), "
+            f"at most {MAX_TREE_ID_LEN} characters."
+        )
+    version = text("version", required=True)
+    if not SEMVER_RE.match(version):
+        raise ValueError(f"{manifest_path}: version {version!r} must be semantic, e.g. 1.0.0.")
+    schema_version = raw.get("schema_version")
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS or isinstance(schema_version, bool):
+        supported = ", ".join(str(v) for v in SUPPORTED_SCHEMA_VERSIONS)
+        raise ValueError(f"{manifest_path}: schema_version must be one of ({supported}).")
+    governance = raw.get("governance") or {}
+    if not isinstance(governance, Mapping):
+        raise ValueError(f"{manifest_path}: governance must be a JSON object.")
+    forked = governance.get("forked_from")
+    if forked is not None and not (
+        isinstance(forked, Mapping)
+        and isinstance(forked.get("tree_id"), str)
+        and TREE_ID_RE.match(forked["tree_id"])
+        and (forked.get("version") is None or SEMVER_RE.match(str(forked.get("version"))))
+    ):
+        raise ValueError(f"{manifest_path}: governance.forked_from must be {{tree_id, version}}.")
+    for key in ("review", "contact"):
+        if governance.get(key) is not None and not isinstance(governance[key], str):
+            raise ValueError(f"{manifest_path}: governance.{key} must be a string.")
+    return dict(tree_id=tree_id, version=version, owner=text("owner", required=True),
+                schema_version=schema_version, license=text("license", required=False),
+                governance=dict(governance))
 
 
 def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
@@ -302,6 +370,10 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     pack_version_raw = raw_manifest.get("pack_version", 1)
     if not isinstance(pack_version_raw, int) or isinstance(pack_version_raw, bool) or pack_version_raw < 1:
         raise ValueError(f"{manifest_path}: pack_version must be a positive integer.")
+    if pack_version_raw not in SUPPORTED_PACK_VERSIONS:
+        supported = ", ".join(str(v) for v in SUPPORTED_PACK_VERSIONS)
+        raise ValueError(f"{manifest_path}: pack_version {pack_version_raw} is not supported ({supported}).")
+    identity = _pack_identity(raw_manifest, manifest_path) if pack_version_raw >= 2 else {}
 
     name = str(raw_manifest.get("name") or root.name).strip()
     if not name:
@@ -353,6 +425,7 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
         drift_policy_path=drift_policy_path,
         manifest=dict(raw_manifest),
         catalog_path=catalog_path,
+        **identity,
     )
 
 
