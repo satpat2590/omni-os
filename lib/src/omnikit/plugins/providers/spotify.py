@@ -13,6 +13,7 @@ Uses stdlib ``urllib.request`` with an injectable ``transport`` callable so test
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -95,6 +96,18 @@ def _validate_same_origin_next_url(next_url: str, *, api_base: str, endpoint: st
             f"Spotify pagination next URL on {endpoint} points to a different origin"
         )
     return next_url
+
+
+def _rate_limit_wait(exc, detail):
+    """Seconds Spotify told us to wait after an HTTP 429, else None.
+
+    The history reader flattens its errors to text, so fall back to the "retry after Ns" it prints.
+    """
+    from .spotify_client import SpotifyAPIError
+    if isinstance(exc, SpotifyAPIError):
+        return exc.retry_after if exc.status == 429 else None
+    found = re.search(r"HTTP 429.*?retry after (\d+)s", detail or "")
+    return int(found.group(1)) if found else None
 
 
 class _SpotifyHistoryReader:
@@ -927,4 +940,5 @@ class SpotifyPlugin(_SpotifyHistoryReader):
             from .spotify_client import SpotifyAPIError
             detail = str(exc) if isinstance(exc, (SpotifyAuthError, SpotifyAPIError, ValueError, RuntimeError)) else type(exc).__name__
             return SyncResult("spotify", False, errors=[detail], next_cursor=prior,
-                              started_at=now, ended_at=ensure_utc(self._clock()))
+                              started_at=now, ended_at=ensure_utc(self._clock()),
+                              retry_after_s=_rate_limit_wait(exc, detail))

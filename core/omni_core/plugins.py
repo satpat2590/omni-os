@@ -223,6 +223,8 @@ def _row_to_config_dict(row: Sequence[Any]) -> Dict[str, Any]:
         last_health_at,
         last_sync_status,
         last_sync_at,
+        blocked_until,
+        blocked_reason,
     ) = row
     return {
         "plugin_id": plugin_id,
@@ -240,15 +242,24 @@ def _row_to_config_dict(row: Sequence[Any]) -> Dict[str, Any]:
         "last_health_at": _sdk().format_utc(last_health_at) if last_health_at else None,
         "last_sync_status": last_sync_status,
         "last_sync_at": _sdk().format_utc(last_sync_at) if last_sync_at else None,
+        "blocked_until": _sdk().format_utc(blocked_until) if blocked_until else None,
+        "blocked_reason": blocked_reason,
     }
 
 
 _CONFIG_SELECT = (
     "select plugin_id, enabled, streams, poll_schedule, storage_config, consumers, "
     "options, cursor, atma_compat, last_health_ok, last_health_status, "
-    "last_health_detail, last_health_at, last_sync_status, last_sync_at "
+    "last_health_detail, last_health_at, last_sync_status, last_sync_at, "
+    "blocked_until, blocked_reason "
     "from plugins.configs"
 )
+
+# A provider's Retry-After is honored, but a bad header cannot park a plugin for good.
+MAX_COOLDOWN_S = 2 * 24 * 3600
+# An enabled plugin is stale after this many missed schedule intervals, and never sooner than the floor.
+STALE_FACTOR = 3
+STALE_MIN_S = 600
 
 
 class PluginManager:
@@ -384,7 +395,8 @@ class PluginManager:
             "  updated_at = now() "
             "returning plugin_id, enabled, streams, poll_schedule, storage_config, consumers, "
             "  options, cursor, atma_compat, last_health_ok, last_health_status, "
-            "  last_health_detail, last_health_at, last_sync_status, last_sync_at",
+            "  last_health_detail, last_health_at, last_sync_status, last_sync_at, "
+            "  blocked_until, blocked_reason",
             (
                 plugin_id,
                 bool(enabled),
@@ -404,6 +416,7 @@ class PluginManager:
         """List all registered plugins merged with their persisted DB configuration."""
         rows = self._query(f"{_CONFIG_SELECT} order by plugin_id", fetch=True)
         by_id = {r[0]: _row_to_config_dict(r) for r in rows}
+        freshness = self.staleness()
         out: List[Dict[str, Any]] = []
 
         for plugin in _sdk().list_plugins(atma_compatible_only=atma_only):
@@ -435,11 +448,62 @@ class PluginManager:
                 "last_health_at": saved["last_health_at"] if saved else None,
                 "last_sync_status": saved["last_sync_status"] if saved else None,
                 "last_sync_at": saved["last_sync_at"] if saved else None,
+                "blocked_until": saved["blocked_until"] if saved else None,
+                "blocked_reason": saved["blocked_reason"] if saved else None,
+                **freshness.get(manifest.id, {"paused": False, "stale": False, "last_ok_at": None}),
             })
 
         if not atma_only:
             for pid, saved in sorted(by_id.items()):
-                out.append({**saved, "registered": False})
+                out.append({**saved, "registered": False,
+                            **freshness.get(pid, {"paused": False, "stale": False, "last_ok_at": None})})
+        return out
+
+    def cooldown(self, plugin_id: str) -> Optional[Dict[str, Any]]:
+        """The active cooldown for ``plugin_id``, or None when polling is allowed."""
+        rows = self._query(
+            "select blocked_until, blocked_reason from plugins.configs "
+            "where plugin_id = %s and blocked_until > now()",
+            (plugin_id,),
+            fetch=True,
+        )
+        if not rows:
+            return None
+        return {
+            "blocked_until": _sdk().format_utc(rows[0][0]),
+            "reason": rows[0][1] or "provider asked us to wait",
+        }
+
+    def staleness(self) -> Dict[str, Dict[str, Any]]:
+        """Per configured plugin: is it paused, when did a sync last succeed, and is it overdue.
+
+        A plugin is stale when it is enabled and nothing has synced ok for ``STALE_FACTOR`` schedule
+        intervals (at least ``STALE_MIN_S``); ``options.stale_after_s`` overrides that. A plugin that
+        never synced is measured from when its config was created.
+        """
+        rows = self._query(
+            "select c.plugin_id, c.enabled, c.poll_schedule, c.options, c.created_at, "
+            "  (select max(r.ended_at) from plugins.sync_runs r "
+            "   where r.plugin_id = c.plugin_id and r.status = 'ok'), "
+            "  coalesce(c.blocked_until > now(), false), now() "
+            "from plugins.configs c",
+            fetch=True,
+        )
+        out: Dict[str, Dict[str, Any]] = {}
+        for pid, enabled, schedule, options, created_at, last_ok, paused, now in rows:
+            try:
+                interval = schedule_mod.interval_s(schedule)
+            except schedule_mod.ScheduleError:
+                interval = 24 * 3600
+            override = (options or {}).get("stale_after_s")
+            after = int(override) if isinstance(override, int) and override > 0 else max(STALE_MIN_S, STALE_FACTOR * interval)
+            age = int((now - (last_ok or created_at)).total_seconds())
+            out[pid] = {
+                "paused": bool(paused),
+                "last_ok_at": _sdk().format_utc(last_ok) if last_ok else None,
+                "stale_after_s": after,
+                "stale": bool(enabled and age > after),
+            }
         return out
 
     def get_data_contract(self, plugin_id: str) -> Dict[str, Any]:
@@ -567,8 +631,17 @@ class PluginManager:
             atma_compat=manifest.atma_compat.to_dict(),
         )
 
-    def health(self, plugin_id: str) -> HealthResult:
+    def health(self, plugin_id: str, *, ignore_cooldown: bool = False) -> HealthResult:
         plugin = self._resolve_plugin(plugin_id)
+        if not ignore_cooldown:
+            hold = self.cooldown(plugin_id)
+            if hold:
+                # A probe would spend the quota the provider told us to leave alone.
+                return _sdk().HealthResult(
+                    ok=False,
+                    status="rate_limited",
+                    detail=f"paused until {hold['blocked_until']}: {hold['reason']}",
+                )
         manifest = plugin.manifest()
         config = self.get_config(plugin_id)
         result = plugin.health_check(config, self._env)
@@ -786,11 +859,30 @@ class PluginManager:
         dry_run: bool = False,
         run_dokim: bool = True,
         record_core_run: bool = False,
+        ignore_cooldown: bool = False,
     ) -> Dict[str, Any]:
-        """Pull records from ``plugin_id``, write to configured sink(s), and notify consumers."""
+        """Pull records from ``plugin_id``, write to configured sink(s), and notify consumers.
+
+        While the provider's cooldown is active this makes no request and records no run; the result
+        carries ``paused`` so the caller can tell a deliberate wait from a failure.
+        """
         plugin = self._resolve_plugin(plugin_id)
         manifest = plugin.manifest()
         config = self.get_config(plugin_id)
+
+        if not ignore_cooldown:
+            hold = self.cooldown(plugin_id)
+            if hold:
+                return {
+                    "ok": True,
+                    "paused": True,
+                    "plugin_id": plugin_id,
+                    "sync_run_id": None,
+                    "records_fetched": 0,
+                    "errors": [],
+                    "blocked_until": hold["blocked_until"],
+                    "reason": hold["reason"],
+                }
 
         if self._load_db_config(plugin_id) is None and not dry_run:
             self._upsert_config(
@@ -829,19 +921,33 @@ class PluginManager:
             )
         if not pull_res.ok:
             err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
-            health_res = plugin.health_check(config, self._env)
-            h_ok = False
-            h_status = health_res.status if not health_res.ok else "degraded"
-            h_detail = health_res.detail if not health_res.ok else err_msg
+            wait_s = min(int(pull_res.retry_after_s or 0), MAX_COOLDOWN_S)
+            if wait_s > 0:
+                # The provider asked us to wait. Another request, even a health probe, spends the
+                # quota it is protecting, so report the failure from the pull itself.
+                h_ok, h_status, h_detail = False, "rate_limited", err_msg
+                h_checked_at = datetime.now(timezone.utc)
+            else:
+                health_res = plugin.health_check(config, self._env)
+                h_ok = False
+                h_status = health_res.status if not health_res.ok else "degraded"
+                h_detail = health_res.detail if not health_res.ok else err_msg
+                h_checked_at = health_res.checked_at
             self._query(
                 "update plugins.configs set "
                 "  last_health_ok = %s, last_health_status = %s, last_health_detail = %s, "
                 "  last_health_at = %s, updated_at = now() "
                 "where plugin_id = %s",
-                (h_ok, h_status, h_detail, health_res.checked_at, plugin_id),
+                (h_ok, h_status, h_detail, h_checked_at, plugin_id),
             )
+            if wait_s > 0 and sync_run_id is not None:
+                self._query(
+                    "update plugins.configs set blocked_until = now() + %s * interval '1 second', "
+                    "  blocked_reason = %s where plugin_id = %s",
+                    (wait_s, err_msg[:500], plugin_id),
+                )
             if "atma" in config.consumers and manifest.atma_compat.compatible:
-                self._propagate_atma_health(plugin_id, h_status, h_detail, health_res.checked_at)
+                self._propagate_atma_health(plugin_id, h_status, h_detail, h_checked_at)
             if sync_run_id is not None:
                 self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
                 self._query(
@@ -993,7 +1099,7 @@ class PluginManager:
             now_ts = datetime.now(timezone.utc)
             self._query(
                 "update plugins.configs set cursor = %s::jsonb, cursor_version = %s, "
-                "last_sync_status = 'ok', "
+                "last_sync_status = 'ok', blocked_until = null, blocked_reason = null, "
                 "last_sync_at = now(), last_health_ok = true, last_health_status = 'ok', "
                 "last_health_detail = 'sync succeeded', last_health_at = %s, updated_at = now() "
                 "where plugin_id = %s and %s > cursor_version",
@@ -1038,6 +1144,7 @@ class PluginManager:
         dry_run: bool = False,
         run_dokim: bool = True,
         record_core_run: bool = False,
+        ignore_cooldown: bool = False,
     ) -> List[Dict[str, Any]]:
         rows = self._query(
             "select plugin_id from plugins.configs where enabled = true order by plugin_id",
@@ -1050,6 +1157,7 @@ class PluginManager:
                 dry_run=dry_run,
                 run_dokim=run_dokim,
                 record_core_run=record_core_run,
+                ignore_cooldown=ignore_cooldown,
             )
             for row in rows
         ]
@@ -1313,6 +1421,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
     list_p = sub.add_parser("list", help="list registered plugins and their status")
     list_p.add_argument("--atma-only", action="store_true", help="only show Atma-compatible plugins")
+    list_p.add_argument("--check", action="store_true",
+                        help="exit 1 when an enabled plugin is paused by a rate limit or has stale data")
     list_p.add_argument("--json", dest="as_json", action="store_true")
 
     for name, help_text in (
@@ -1340,6 +1450,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     health_p = sub.add_parser("health", help="run health check for one plugin or all enabled plugins")
     health_p.add_argument("plugin_id", nargs="?")
     health_p.add_argument("--all", dest="all_plugins", action="store_true")
+    health_p.add_argument("--ignore-cooldown", action="store_true",
+                          help="probe the provider even while it asked us to wait")
     health_p.add_argument("--json", dest="as_json", action="store_true")
 
     sync_p = sub.add_parser("sync", help="pull records from one plugin or all enabled plugins")
@@ -1347,6 +1459,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     sync_p.add_argument("--all", dest="all_plugins", action="store_true")
     sync_p.add_argument("--since", help="ISO-8601 UTC start timestamp")
     sync_p.add_argument("--dry-run", action="store_true")
+    sync_p.add_argument("--ignore-cooldown", action="store_true",
+                        help="sync even while the provider asked us to wait (a success clears the cooldown)")
     sync_p.add_argument("--no-dokim", action="store_true", help="skip triggering `atma dokim run`")
     sync_p.add_argument("--ledger-run", action="store_true", help="also record a row in core.runs")
     sync_p.add_argument("--json", dest="as_json", action="store_true")
@@ -1417,10 +1531,17 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                     state = "enabled" if item.get("enabled") else "disabled"
                     auth_ok = "auth:ok" if item.get("auth", {}).get("configured") else "auth:missing"
                     health = item.get("last_health_status") or "-"
+                    notes = ""
+                    if item.get("paused"):
+                        notes += f"  PAUSED until {item.get('blocked_until')}"
+                    if item.get("stale"):
+                        notes += f"  STALE (last ok sync {item.get('last_ok_at') or 'never'})"
                     print(
                         f"{item['plugin_id']:<16} {state:<9} {auth_ok:<13} "
-                        f"health:{health:<13} schedule:{item.get('poll_schedule', '-')}"
+                        f"health:{health:<13} schedule:{item.get('poll_schedule', '-')}{notes}"
                     )
+            if getattr(opts, "check", False):
+                return 1 if any(i.get("enabled") and (i.get("paused") or i.get("stale")) for i in items) else 0
             return 0
 
         if cmd in ("enable", "config"):
@@ -1462,7 +1583,8 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                 targets = [item["plugin_id"] for item in mgr.list_plugins() if item.get("registered")]
             else:
                 targets = [opts.plugin_id]
-            results = {pid: mgr.health(pid) for pid in targets}
+            ignore = bool(getattr(opts, "ignore_cooldown", False))
+            results = {pid: mgr.health(pid, ignore_cooldown=ignore) for pid in targets}
             if as_json:
                 print(json.dumps({pid: r.to_dict() for pid, r in results.items()}, indent=2))
             else:
@@ -1484,6 +1606,7 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                     dry_run=opts.dry_run,
                     run_dokim=not opts.no_dokim,
                     record_core_run=opts.ledger_run,
+                    ignore_cooldown=bool(getattr(opts, "ignore_cooldown", False)),
                 )
             else:
                 results_list = [
@@ -1493,12 +1616,16 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                         dry_run=opts.dry_run,
                         run_dokim=not opts.no_dokim,
                         record_core_run=opts.ledger_run,
+                        ignore_cooldown=bool(getattr(opts, "ignore_cooldown", False)),
                     )
                 ]
             if as_json:
                 print(json.dumps(results_list, indent=2))
             else:
                 for r in results_list:
+                    if r.get("paused"):
+                        print(f"{r['plugin_id']:<16} paused   until {r['blocked_until']} ({r['reason']})")
+                        continue
                     status = "ok" if r.get("ok") else "failed"
                     fetched = r.get("records_fetched", 0)
                     print(f"{r['plugin_id']:<16} {status:<8} fetched={fetched}")
