@@ -85,6 +85,17 @@ DISCOVERY_VERSION = 1
 API_VERSION = "1.0.0"
 
 
+def _release(root=ROOT):
+    """The Omni release this checkout is (VERSION at the repo root), or None without one."""
+    try:
+        return (root / "VERSION").read_text().strip() or None
+    except OSError:
+        return None
+
+
+RELEASE = _release()
+
+
 class TaskFields(BaseModel):
     """Omit fields to keep them. Clear a routine, manual tag, or verification rule with explicit null."""
     model_config = ConfigDict(extra="forbid")
@@ -640,6 +651,8 @@ def build_server(public_url=None):
     server = FastMCP("Atma", instructions="Use stable request IDs for writes. Confirm the intended activity before logging it.",
                      stateless_http=True, json_response=True, transport_security=TransportSecuritySettings(
                          enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins))
+    # MCP serverInfo.version: the Omni release, not the mcp package's own version.
+    server._mcp_server.version = RELEASE
 
     @server.tool()
     def atma_whoami() -> dict[str, Any]:
@@ -1267,7 +1280,7 @@ def discovery_body(base, env=None):
     directory = app_dir(env)
     status = web_build.bundle_status(ROOT, directory)
     ca = ca_file()
-    return {"service": "atma", "version": DISCOVERY_VERSION,
+    return {"service": "atma", "version": DISCOVERY_VERSION, "release": RELEASE,
             "commit": status.commit, "web_build": status.web_build, "web_stale": status.web_stale,
             "mcp_url": base + "/mcp", "rest_base": base + "/api",
             "openapi_url": base + "/api/openapi.json",
@@ -1464,6 +1477,8 @@ RESPONSE_SCHEMAS = {
                   "properties": {
                       "service": {"type": "string"},
                       "version": {"type": "integer", "description": "Discovery document version. This stays 1."},
+                      "release": {**_nullable({"type": "string"}),
+                                  "description": "Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one."},
                       "commit": {**_nullable({"type": "string"}),
                                  "description": "Git SHA of the checkout serving this bridge. Null when it is not a git checkout."},
                       "web_build": {**_nullable({"type": "string"}),
@@ -1838,7 +1853,7 @@ def openapi_document(base_url=""):
                  "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), "
                                 "then send it as a bearer token. Send Idempotency-Key on writes you may retry. "
                                 "Discovery (/.well-known/atma) keeps version 1 and this document's version stays "
-                                "1.0.0. It also reports commit (the checkout git SHA) and web_build (the SHA "
+                                "1.0.0. It also reports release (the Omni release number), commit (the checkout git SHA) and web_build (the SHA "
                                 "stamped into the served app). web_stale is true when that app does not match web/."},
         "servers": [{"url": base_url}] if base_url else [],
         "security": [{"bearer": []}],

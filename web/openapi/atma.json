@@ -3,7 +3,7 @@
   "info": {
     "title": "Atma bridge",
     "version": "1.0.0",
-    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry. Discovery (/.well-known/atma) keeps version 1 and this document's version stays 1.0.0. It also reports commit (the checkout git SHA) and web_build (the SHA stamped into the served app). web_stale is true when that app does not match web/."
+    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry. Discovery (/.well-known/atma) keeps version 1 and this document's version stays 1.0.0. It also reports release (the Omni release number), commit (the checkout git SHA) and web_build (the SHA stamped into the served app). web_stale is true when that app does not match web/."
   },
   "servers": [],
   "security": [
@@ -2875,6 +2875,17 @@
           "version": {
             "type": "integer",
             "description": "Discovery document version. This stays 1."
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one."
           },
           "commit": {
             "anyOf": [

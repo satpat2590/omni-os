@@ -157,6 +157,9 @@ async def test_discovery_reports_the_served_build_id(clean_db, bridge, tmp_path)
         body = (await http.get("/.well-known/atma")).json()
         assert body["version"] == 1 and body["service"] == "atma"
         assert body["web_build"] == sha
+        release = (bridge.ROOT / "VERSION").read_text().strip()
+        assert body["release"] == release and release.count(".") == 2
+        assert server._mcp_server.version == release   # MCP serverInfo, not the mcp package version
         assert body["mcp_url"].endswith("/mcp") and body["rest_base"].endswith("/api")
         assert "pairing" in body["auth"]
         # The stamp is not a commit in this checkout, so the served bundle is stale.

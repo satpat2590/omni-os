@@ -43,6 +43,10 @@ def git(*args, root=ROOT, text=True):
 
 
 def version(root=ROOT):
+    """The release number: VERSION at the repo root (bumped on every UAT rebuild), else core's."""
+    pinned = root / "VERSION"
+    if pinned.is_file() and pinned.read_text().strip():
+        return pinned.read_text().strip()
     match = re.search(r'^version\s*=\s*"([^"]+)"', (root / "core/pyproject.toml").read_text(), re.M)
     if not match:
         raise SystemExit("core/pyproject.toml has no version")
@@ -73,7 +77,7 @@ def build_web(files, npm, commit):
     The built index.html is stamped with ``commit``. A failed npm exits before any bundle is
     written, so a release cannot ship a missing or unstamped app.
     """
-    env = {**os.environ, "OMNI_WEB_BUILD": commit}
+    env = {**os.environ, "OMNI_WEB_BUILD": commit, "OMNI_VERSION": version()}
     with tempfile.TemporaryDirectory(prefix="omni-web-") as tmp:
         for path, (mode, data) in files.items():
             if path.startswith("web/"):
