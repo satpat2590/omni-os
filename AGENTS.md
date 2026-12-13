@@ -136,6 +136,7 @@ For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul
 |---|---|---|---|---|
 | Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | Unfenced (`fence_mode: none`) |
 | Tier 2 | `atma` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `atma/AGENTS.md` | `.agents/agents/atma/manifest.yaml` | Unfenced (`fence_mode: none`) |
+| Tier 2 | `raga` (music and listening; `docs/RAGA.md`) | `raga/AGENTS.md` | `.agents/agents/raga/manifest.yaml` | Unfenced (`fence_mode: none`) |
 | Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `deny_only` (blocks `odin` + governance/secrets) |
 | Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` | `.agents/agents/odin/manifest.yaml` | `deny_only` (blocks `soul-tree` + governance/secrets) |
 

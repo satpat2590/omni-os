@@ -1,0 +1,38 @@
+version: 1
+name: raga
+scope: raga
+description: >-
+  Tier 2 Raga domain scope: listening telemetry and library state from music and audio
+  providers (Spotify first), consumed from core's plugin runtime into Raga's own schema.
+folder_rules: raga/AGENTS.md
+fence_mode: none
+
+allowed_globs:
+  - "raga/**"
+  - "docs/RAGA*.md"
+  - ".agents/agents/raga/**"
+
+denied_globs:
+  - "atma/soul_tree/omni_soul_tree.yaml"
+  - "atma/soul_tree/activity_catalog.yaml"
+  - "core/**"
+  - "lib/**"
+  - "atma/**"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "raga/AGENTS.md"
+  - ".env"
+  - "**/*.env"
+
+forbidden_commands:
+  - "launchctl"
+  - "git commit on main or instance/*"
+  - "reading or copying ~/.config/omni/*.env"
+  - "touching live owner home or instance checkout"
+  - "calling the Spotify Web API from raga/ (the plugin in lib/ owns every provider request)"
+
+verification_cmds:
+  - "PYTHONPATH=. core/.venv/bin/python -m pytest -q raga/tests"
+  - "python3 scripts/domain_ops.py globs --domain raga --json"
+  - "python3 scripts/hygiene.py"
+  - "python3 scripts/check_trailers.py origin/main..HEAD"

@@ -5,7 +5,8 @@ domains:
   atma: {workdir: ~/omni/atma}
   # A domain that consumes plugin records declares `consume`: an argv (relative to its workdir)
   # that reads canonical JSONL on stdin. Core appends `--provider <plugin_id>` and runs it after
-  # each sync of a plugin that lists the domain in `consumers`. Example (see docs/PLUGINS.md):
+  # each sync of a plugin that lists the domain in `consumers` (docs/PLUGINS.md).
+  # Raga, the music and listening domain, is off until an instance enables it (docs/RAGA.md):
   #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest]}
 jobs: {}
 # Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
@@ -16,6 +17,13 @@ jobs: {}
 #     schedule: "every 30m"
 #     command: ["bin/atma", "dokim", "run", "--json"]
 #     enabled: true
+#   spotify-sync:              # Raga: poll Spotify every minute; each stream keeps its own interval
+#     domain: raga
+#     harness: script
+#     schedule: "every 1m"
+#     timeout_s: 120
+#     command: ["../core/.venv/bin/python", "-m", "omni_core.cli", "plugin", "sync", "spotify", "--no-dokim"]
+#     enabled: false
 #   dokim-agentic-sweep:
 #     domain: atma
 #     harness: script
