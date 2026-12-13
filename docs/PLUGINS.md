@@ -172,7 +172,7 @@ loaded by `omni-svc`.
   `rate_limited`, `unreachable`, `error`; exposes only opaque `id` / `product` in `account_hint`,
   never email or display name)
 - **Schedule & Atma compatibility**: `default_schedule="every 1m"`; `atma_compat=False`
-  (domain-neutral ETL — `consumers` must remain empty until a future domain adapter is added)
+  (domain-neutral ETL: `consumers` may list registry domains with `consume`, never `atma`)
 - **Non-secret options** (`lib/src/omnikit/plugins/providers/spotify_settings.py`):
   `scope_preset` (`history`, `read`, `all`), `scopes`, `stream_intervals`, `store_raw`, `fields`,
   `lookback_days`, `page_limit` / `limit`, `max_pages`, `market`, `time_range`, `api_base_url`,
@@ -244,6 +244,30 @@ plugins:
     consumers: [atma]
     options: {lookback_days: 7}
 ```
+
+### Domain consumers
+
+`consumers` names who receives each synced batch. `atma` is built in (ingest + Dokim). Any other
+name must be a registry domain that declares `consume`:
+
+```yaml
+# core/registry.yaml
+domains:
+  raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [OMNI_DATABASE_URL]}
+```
+
+```bash
+omni-svc omni plugin config spotify --consumers raga
+```
+
+After the sink write, core runs `<workdir>/bin/raga ingest --provider spotify` in the domain's
+workdir with the batch as canonical JSONL (`PluginRecord.to_dict()`, `raw` included) on stdin, and
+records the outcome in `plugins.sync_runs.consumer_results.raga`. The consumer's environment holds
+only `PATH`, `HOME`, `USER`, `LOGNAME`, locale, `TZ`, `TMPDIR` and the names in `consume_env`:
+core runs with every machine secret loaded, and none of them reach a domain unless it names them. A non-zero exit fails the sync and
+leaves the cursor where it was, so the next poll re-sends the records: consumers must be idempotent.
+Empty batches are not handed off. Core never imports domain code or reads a domain's database.
+`omni plugin enable|config --consumers` rejects a name that is neither `atma` nor such a domain.
 
 ---
 

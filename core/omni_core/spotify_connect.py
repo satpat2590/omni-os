@@ -89,8 +89,9 @@ def connect(opts, manager, *, auth=None, browser_open=webbrowser.open):
         raise ValueError(result.get("error", "Spotify connection timed out; run connect again"))
     if opts.enable:
         config.options["credentials_file"] = str(store.path)
+        # consumers=None keeps whatever domains already consume Spotify across a reconnect.
         manager.enable("spotify", streams=config.streams, poll_schedule=config.poll_schedule,
-                       storage=config.storage, consumers=(), options=config.options)
+                       storage=config.storage, consumers=None, options=config.options)
     print(json.dumps({**result["connection"], "enabled": bool(opts.enable)}, indent=2))
     return 0
 
