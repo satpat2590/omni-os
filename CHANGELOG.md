@@ -30,7 +30,7 @@ First versioned UAT build. Covers everything merged since `36492517`.
 
 ### Platform and security
 - Ledger and plugins never echo a malformed `OMNI_DATABASE_URL` (#109)
-- Release number: `VERSION` file; `/.well-known/atma` reports `release`, MCP `serverInfo.version` and `web/dist/build.json` carry it (#PR)
+- Release number: `VERSION` file; `/.well-known/atma` reports `release`, MCP `serverInfo.version` and `web/dist/build.json` carry it (#113)
 
 ### Agents and board tooling
 - omni-board: multi-tier coordination status, blocker-owner visibility (#96)
