@@ -50,8 +50,10 @@ while IFS= read -r -d '' path; do
     STAGED_ALL+=("$path")
 done < <(git diff --cached --name-only --diff-filter=ACMRD -z)
 
-# 3. Generalized domain scope fence when OMNI_SCOPE=<domain> is set or on
-#    agent/*/omni-*-soul-tree* branches (unless OMNI_ALLOW_OUT_OF_SCOPE=1 or merging).
+# 3. Mutual scope fence ONLY for fenced scopes (`soul-tree` <-> `odin`) when
+#    OMNI_SCOPE is set or on agent/*/omni-*-soul-tree* branches (unless
+#    OMNI_ALLOW_OUT_OF_SCOPE=1 or merging). Unknown/stale/non-fenced OMNI_SCOPE
+#    fails closed with clear remediation.
 ACTIVE_SCOPE=""
 if [ ! -f "$MERGE_HEAD_PATH" ] && [ "${OMNI_ALLOW_OUT_OF_SCOPE:-0}" != "1" ]; then
     if [ -n "${OMNI_SCOPE:-}" ]; then
@@ -66,8 +68,20 @@ if [ ! -f "$MERGE_HEAD_PATH" ] && [ "${OMNI_ALLOW_OUT_OF_SCOPE:-0}" != "1" ]; th
 fi
 
 SOUL_TREE_SCOPE=0
-if [ "$ACTIVE_SCOPE" = "soul-tree" ]; then
-    SOUL_TREE_SCOPE=1
+if [ -n "$ACTIVE_SCOPE" ]; then
+    case "$ACTIVE_SCOPE" in
+        soul-tree)
+            SOUL_TREE_SCOPE=1
+            ;;
+        odin)
+            ;;
+        *)
+            echo "pre-commit: unknown or non-fenced OMNI_SCOPE='$ACTIVE_SCOPE'." >&2
+            echo "  Valid fenced scopes: soul-tree, odin." >&2
+            echo "  Clear it with 'unset OMNI_SCOPE' (or set OMNI_ALLOW_OUT_OF_SCOPE=1 for cross-cutting commits)." >&2
+            exit 1
+            ;;
+    esac
 fi
 
 if [ -n "$ACTIVE_SCOPE" ] && [ "${#STAGED_ALL[@]}" -gt 0 ]; then

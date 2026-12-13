@@ -130,18 +130,16 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 
 For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul_tree/AGENTS.md` (and `.agents/agents/soul-tree/manifest.yaml`) before editing.
 
-## Three-Tier Agentic Hierarchy & Non-Interference
+## Three-Tier Agentic Hierarchy & Scope Fence
 
-Omni OS separates agent governance into three non-overlapping tiers so agents stay focused and never step on each other's scope. Read the tier-local `AGENTS.md` and manifest for your card's `domain` before editing:
+| Tier | Domain | Local Rules | Manifest | Fence |
+|---|---|---|---|---|
+| Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | Unfenced (`fence_mode: none`) |
+| Tier 2 | `atma` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `atma/AGENTS.md` | `.agents/agents/atma/manifest.yaml` | Unfenced (`fence_mode: none`) |
+| Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `deny_only` (blocks `odin` + governance/secrets) |
+| Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` | `.agents/agents/odin/manifest.yaml` | `deny_only` (blocks `soul-tree` + governance/secrets) |
 
-| Tier | Scope / Domain | Local Rules | Manifest | Owns | Never Edits |
-|---|---|---|---|---|---|
-| Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | `core/`, `lib/`, `scripts/`, `omni-sdlc/`, `.github/`, `tests/`, `docs/`, `.agents/`, root `AGENTS.md`/`CLAUDE.md`, `install.sh` | `atma/soul_tree/omni_soul_tree.yaml`, `.env`, `**/*.env` |
-| Tier 2 | `atma` (and future domains, e.g. `raga`) | `atma/AGENTS.md` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `.agents/agents/atma/manifest.yaml` | `atma/` (excluding Soul Tree YAML curation), `web/`, `mac/`, Atma/Dokim docs | `atma/soul_tree/omni_soul_tree.yaml`, `atma/soul_tree/activity_catalog.yaml`, `core/`, governance files |
-| Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `atma/soul_tree/**`, `benchmark*.json`, `test_soul_tree_*.py`, Soul Tree skills/plugin | `core/`, `scripts/`, `docs/`, classifier `.py`, `atma/soul_tree/AGENTS.md` |
-| Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` (classifier handoff) | `.agents/agents/odin/manifest.yaml` | `atma/api/utils/classifiers/**`, `classify/**`, `scripts/atma-*`, classifier/Odin tests & docs | `atma/soul_tree/omni_soul_tree.yaml`, `core/`, root `AGENTS.md`/`CLAUDE.md` |
-
-Cross-domain defects are filed as separate cards on the board (`core/bin/omni-board add ... --domain <slug>`) instead of editing outside your scope. Under `OMNI_SCOPE=<domain>`, `scripts/hooks/pre-commit` enforces the matching manifest's `allowed_globs` and `denied_globs`.
+**Scope fence behavior:** Only `soul-tree` and `odin` are fenced (mutually against each other); `atma` and `platform` are unfenced and never auto-set `OMNI_SCOPE`. An unknown, stale, or non-fenced `OMNI_SCOPE` fails closed in `scripts/hooks/pre-commit` — clear it with `unset OMNI_SCOPE` (or `OMNI_ALLOW_OUT_OF_SCOPE=1` for cross-cutting commits). File separate `--domain <slug>` cards instead of editing outside your tier.
 
 ## This machine
 

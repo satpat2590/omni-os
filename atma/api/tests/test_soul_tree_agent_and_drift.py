@@ -1057,21 +1057,22 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     env.pop("OMNI_ALLOW_OUT_OF_SCOPE", None)
     env.pop("OMNI_SCOPE", None)
 
-    # 1. Stage out-of-scope file on agent/*/omni-*-soul-tree* branch -> rejected
-    (repo / "README.md").write_text("changed\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+    # 1. Stage Odin classifier file on agent/*/omni-*-soul-tree* branch -> rejected by mutual deny_only fence
+    (repo / "atma" / "api" / "utils" / "classifiers").mkdir(parents=True, exist_ok=True)
+    (repo / "atma" / "api" / "utils" / "classifiers" / "coarse_to_fine.py").write_text("# odin\n", encoding="utf-8")
+    subprocess.run(["git", "add", "atma/api/utils/classifiers/coarse_to_fine.py"], cwd=repo, check=True)
     proc_bad = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
     assert proc_bad.returncode == 1
     assert "Soul Tree scope fence rejected" in proc_bad.stderr
-    assert "README.md" in proc_bad.stderr
+    assert "coarse_to_fine.py" in proc_bad.stderr
 
     # 2. Override OMNI_ALLOW_OUT_OF_SCOPE=1 -> passes
     env_override = dict(env, OMNI_ALLOW_OUT_OF_SCOPE="1")
     proc_override = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env_override, capture_output=True, text=True)
     assert proc_override.returncode == 0
 
-    # 3. Unstage README.md, stage an in-scope valid Soul Tree edit -> runs validate + audit --strict and passes
-    subprocess.run(["git", "reset", "HEAD", "README.md"], cwd=repo, check=True, capture_output=True)
+    # 3. Unstage Odin file, stage an in-scope valid Soul Tree edit -> runs validate + audit --strict and passes
+    subprocess.run(["git", "reset", "HEAD", "atma/api/utils/classifiers/coarse_to_fine.py"], cwd=repo, check=True, capture_output=True)
     save_tree(_sample_tree(), repo / "atma" / "soul_tree" / "omni_soul_tree.yaml")
     subprocess.run(["git", "add", "atma/soul_tree/omni_soul_tree.yaml"], cwd=repo, check=True)
     proc_ok = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)

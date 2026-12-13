@@ -5,6 +5,7 @@ description: >-
   Tier 2 Atma domain scope covering Dharma (tasks, routines, completions),
   Dokim (verification and credit governance), web/mac apps, and Soul Tree integration.
 folder_rules: atma/AGENTS.md
+fence_mode: none
 
 allowed_globs:
   - "atma/**"

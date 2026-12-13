@@ -5,6 +5,7 @@ description: >-
   Tier 3 Odin classifier scope covering Atma task-to-Soul-Tree classifiers,
   training/distillation/bakeoff scripts, NLP assets, and classifier benchmarks/docs.
 folder_rules: atma/soul_tree/AGENTS.md
+fence_mode: deny_only
 
 allowed_globs:
   - "atma/api/utils/classifiers/**"
@@ -21,8 +22,12 @@ allowed_globs:
   - "docs/benchmarks/**"
 
 denied_globs:
-  - "atma/soul_tree/omni_soul_tree.yaml"
-  - "core/**"
+  - "atma/soul_tree/**"
+  - "atma/api/tests/test_soul_tree_*.py"
+  - ".agents/skills/atma-soul-tree/**"
+  - ".agents/skills/soul-tree-*/**"
+  - ".agents/agents/soul-tree/**"
+  - ".agents/plugins/omni-soul-tree/**"
   - "AGENTS.md"
   - "CLAUDE.md"
   - ".env"

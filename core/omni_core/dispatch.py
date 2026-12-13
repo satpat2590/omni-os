@@ -11,6 +11,7 @@ import argparse
 import fnmatch
 import getpass
 import json
+import logging
 import os
 import re
 import shlex
@@ -27,9 +28,16 @@ import psycopg2.extras
 from . import board
 from .board import BoardError
 
+logger = logging.getLogger(__name__)
+
 TARGET_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh", "human")
 DISPATCH_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh")
 DISPATCH_PROFILES = ("default", "soul-tree")
+FENCED_PROFILES = frozenset({"soul-tree", "odin"})
+_UNFENCED_FOLDER_RULES = {
+    "atma": "atma/AGENTS.md",
+    "platform": "core/AGENTS.md",
+}
 DOMAIN_ALIASES: dict[str, str] = {
     "omni": "platform",
 }
@@ -171,7 +179,7 @@ def _canonical_domain(domain: Optional[str]) -> Optional[str]:
 
 def discover_profiles(repo_root: Optional[Path] = None) -> tuple[str, ...]:
     """Discover available dispatch profiles dynamically from ``.agents/agents/*/manifest.yaml``."""
-    found = {"default", "soul-tree"}
+    found = {"default", "soul-tree", "odin"}
     root = Path(repo_root).expanduser() if repo_root is not None else _default_repo_root_hint()
     agents_dir = root / ".agents" / "agents"
     if agents_dir.is_dir():
@@ -199,14 +207,12 @@ def resolve_profile(
     *,
     repo_root: Optional[Path] = None,
 ) -> str:
-    """Resolve dispatch profile: explicit override wins; else auto-select matching manifest scope for card domain."""
+    """Resolve dispatch profile: explicit override wins; else auto-select only fenced scopes (soul-tree, odin)."""
     if profile is not None:
         return _normalize_profile(profile, repo_root=repo_root)
     domain = _canonical_domain(card.get("domain")) if card else None
-    if domain:
-        available = discover_profiles(repo_root)
-        if domain in available:
-            return domain
+    if domain in FENCED_PROFILES:
+        return domain
     return "default"
 
 
@@ -283,8 +289,10 @@ def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None)
     folder_rules = manifest.get("folder_rules")
     manifest_rel = f".agents/agents/{canonical}/manifest.yaml"
 
+    is_fenced = canonical in FENCED_PROFILES
+    scope_tag = f" (`OMNI_SCOPE={canonical}`)" if is_fenced else " (unfenced guidance)"
     lines = [
-        f"## Scoped Agent Profile: `{canonical}` (`OMNI_SCOPE={canonical}`)",
+        f"## Scoped Agent Profile: `{canonical}`{scope_tag}",
     ]
     if folder_rules:
         lines.append(f"- Folder-local governance rules: `{folder_rules}` (read before making changes).")
@@ -300,8 +308,11 @@ def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None)
             "- **Benchmark Anti-Leakage:** every new or moved/renamed node requires `>= 2` cases in `benchmark_real.json` split across `dev_cal` and `holdout` with zero copied example titles.",
         ])
 
-    if allowed:
-        lines.append("- **Allowed file globs (hard-enforced by pre-commit hooks):**" if canonical != "soul-tree" else "- **Allowed file globs (hard-enforced by pre-commit & plugin hooks):**")
+    if allowed and is_fenced:
+        lines.append("- **Allowed file globs (reference; `fence_mode: deny_only` enforces mutual `soul-tree` <-> `odin` fence):**")
+        lines.extend(f"  - `{glob}`" for glob in allowed)
+    elif allowed:
+        lines.append("- **Primary area globs (unfenced):**")
         lines.extend(f"  - `{glob}`" for glob in allowed)
     if denied:
         lines.append("- **Explicitly denied globs:** " + ", ".join(f"`{g}`" for g in denied))
@@ -540,13 +551,15 @@ def delegate(
 
 
 def fetch_sibling_context(cur, cid: int, domain: Optional[str] = None) -> dict:
-    """Query active sibling cards and upstream/downstream dependencies for prompt context."""
+    """Query active sibling cards and upstream/downstream dependencies inside a savepoint."""
     context: dict[str, list[dict]] = {
         "siblings": [],
         "depends_on": [],
         "blocks": [],
     }
+    savepoint = "omni_sibling_ctx"
     try:
+        cur.execute(f"SAVEPOINT {savepoint}")
         if domain:
             cur.execute(
                 """
@@ -588,8 +601,14 @@ def fetch_sibling_context(cur, cid: int, domain: Optional[str] = None) -> dict:
                 (cid,),
             )
             context["blocks"] = [dict(r) for r in cur.fetchall()]
-    except Exception:
-        pass
+        cur.execute(f"RELEASE SAVEPOINT {savepoint}")
+    except Exception as exc:
+        logger.warning("fetch_sibling_context failed for OMNI-%s: %s", cid, exc)
+        try:
+            cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+            cur.execute(f"RELEASE SAVEPOINT {savepoint}")
+        except Exception as rb_exc:
+            logger.warning("fetch_sibling_context savepoint rollback failed for OMNI-%s: %s", cid, rb_exc)
     return context
 
 
@@ -699,6 +718,15 @@ def build_prompt(
         lines.extend(["", context_block])
     if resolved_profile != "default":
         lines.extend(["", build_scoped_profile_section(resolved_profile, repo_root)])
+    else:
+        canon_dom = _canonical_domain(domain)
+        rules_path = _UNFENCED_FOLDER_RULES.get(canon_dom) if canon_dom else None
+        if rules_path:
+            lines.extend([
+                "",
+                f"## Domain Guidance (`{canon_dom}`, unfenced)",
+                f"- Read `{rules_path}` for domain invariants and boundaries (no `OMNI_SCOPE` fence applied).",
+            ])
     return "\n".join(lines) + "\n"
 
 
@@ -728,11 +756,11 @@ def build_launch(
     resolved_agent = agent_id or spec.default_agent
     binary = resolve_harness_bin(harness, repo_root=repo_root, env=env, home=home)
     launch_env = {"OMNI_AGENT": resolved_agent}
-    if resolved_profile != "default":
+    if resolved_profile in FENCED_PROFILES:
         launch_env["OMNI_SCOPE"] = resolved_profile
 
     if harness == "antigravity":
-        scope_note = f" and OMNI_SCOPE={resolved_profile}" if resolved_profile != "default" else ""
+        scope_note = f" and OMNI_SCOPE={resolved_profile}" if resolved_profile in FENCED_PROFILES else ""
         handoff = {
             "harness": "antigravity",
             "agent_id": resolved_agent,

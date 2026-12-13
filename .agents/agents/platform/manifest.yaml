@@ -5,6 +5,7 @@ description: >-
   Tier 1 Omni OS platform scope covering core control plane, shared SDK,
   development board, dispatch, scripts, CI, docs, and governance contracts.
 folder_rules: core/AGENTS.md
+fence_mode: none
 
 allowed_globs:
   - "core/**"

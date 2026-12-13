@@ -216,6 +216,7 @@ def load_manifest_scope(repo_root: Path | None, domain: str) -> dict[str, Any] |
         "manifest_path": str(manifest),
         "allowed_globs": allowed,
         "denied_globs": denied,
+        "fence_mode": str(data.get("fence_mode") or "allow_and_deny").strip().lower(),
         "folder_rules": data.get("folder_rules"),
         "drift_policy": data.get("drift_policy"),
         "plugin_root": data.get("plugin_root"),
@@ -253,6 +254,7 @@ def get_domain_scope(domain: str, *, repo_root: Path | None = None) -> dict[str,
             "manifest_path": None,
             "allowed_globs": list(DEFAULT_SOUL_TREE_ALLOWED_GLOBS),
             "denied_globs": list(DEFAULT_SOUL_TREE_DENIED_GLOBS),
+            "fence_mode": "allow_and_deny",
             "folder_rules": "atma/soul_tree/AGENTS.md",
             "drift_policy": "atma/soul_tree/drift_policy.yaml",
             "plugin_root": ".agents/plugins/omni-soul-tree",
@@ -266,6 +268,7 @@ def get_domain_scope(domain: str, *, repo_root: Path | None = None) -> dict[str,
                 "manifest_path": None,
                 "allowed_globs": list(globs),
                 "denied_globs": [],
+                "fence_mode": "allow_and_deny",
                 "folder_rules": None,
                 "drift_policy": None,
                 "plugin_root": None,
@@ -343,20 +346,29 @@ def check_scope_fence(
     domain: str = "soul-tree",
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Verify every path is inside ``domain``'s ``allowed_globs`` and outside ``denied_globs``."""
+    """Verify ``paths`` respect ``domain``'s manifest fence mode (``allow_and_deny``, ``deny_only``, or ``none``)."""
     scope = get_domain_scope(domain, repo_root=repo_root)
     allowed = scope["allowed_globs"]
     denied = scope["denied_globs"]
+    fence_mode = str(scope.get("fence_mode") or "allow_and_deny").strip().lower()
     normalized = sorted({normalize_path(p) for p in paths if str(p).strip()})
 
     violations: list[str] = []
-    for path in normalized:
-        if any(glob_match(path, d) for d in denied) or not any(glob_match(path, a) for a in allowed):
-            violations.append(path)
+    if fence_mode == "none":
+        violations = []
+    elif fence_mode == "deny_only":
+        for path in normalized:
+            if any(glob_match(path, d) for d in denied):
+                violations.append(path)
+    else:
+        for path in normalized:
+            if any(glob_match(path, d) for d in denied) or not any(glob_match(path, a) for a in allowed):
+                violations.append(path)
 
     return {
         "domain": scope["domain"],
         "manifest_path": scope.get("manifest_path"),
+        "fence_mode": fence_mode,
         "allowed": len(violations) == 0,
         "violations": violations,
         "checked_files": normalized,
