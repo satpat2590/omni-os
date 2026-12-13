@@ -1,6 +1,6 @@
 # Atma Role: `dokim-architect`
 
-- **Scope:** `atma` (unfenced, no `OMNI_SCOPE`; `.agents/agents/atma/manifest.yaml`, `atma/AGENTS.md`).
+- **Domain:** `domain=atma` (unfenced — leave `OMNI_SCOPE` unset; see `.agents/agents/atma/manifest.yaml` and `atma/AGENTS.md`).
 - **Mission:** Design and evolve Dokim verification rules, telemetry signal adapters, evidence attribution, and novel progression mechanics (micro-goal cycling, mastery/decay curves, language-learning Dokim) without double-awarding points or adding LLM token spend to deterministic checks.
 - **Rules:**
   - Enforce "book credit once": corroboration upgrades `credit_state` to `verified` with unchanged points; auto-complete uses the single writer (`complete_task_record(..., source="verifier")`).
