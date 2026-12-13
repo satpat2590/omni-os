@@ -20,7 +20,19 @@ Follow this DB-free, read-only triage loop whenever a user submits a sample task
    ```
    (`atma/bin/atma soul-tree triage` is an alias for `probe`.)
    - Read-only and DB-free: inspects live instant capture (`taxonomy.lookup` + `router.route` with `min_confidence()` gate), registered Odin backends (`local`, `coarse_to_fine`, `dual_system`, `onnx_flat`), and optional ONNX semantic similarity against positive node docs without mutating Postgres or caches.
-   - Reports matched node rubrics (`description`, `outcome`, `includes`, `excludes`, `examples`), overlapping tokens, and top competing lexical/semantic neighbors.
+   - Reports matched node rubrics (`description`, `outcome`, `includes`, `excludes`, `examples`), overlapping tokens, top competing lexical/semantic neighbors, and granularity/closeness rating (`rating`, `closeness_score`, `granularity_bucket`).
+
+   For batch runs, ad-hoc sample task lists (`{"title", "expected"}` or unlabeled `{"title"}`), or curated benchmarks (session-cached tree, NLP dir, catalog, and classifiers):
+   ```bash
+   atma/bin/atma soul-tree probe-suite <benchmark_or_tasks.json> \
+     [--backends instant,local,coarse_to_fine,dual_system,semantic] \
+     [--bucket <broad_l1|mid_l2|granular_l3|ood_abstain|unlabeled|case_bucket>] \
+     [--min-closeness <0.0..1.0>] \
+     [--format text|markdown|json] [--json] \
+     [--create-card] [--ready]
+   ```
+   - Emits `mean_closeness`, `by_rating`, `by_failure_mode`, `by_granularity_bucket`, and per-case `rating`/`closeness_score`/`backend_agreement`.
+   - `--min-closeness` exits non-zero when aggregate `mean_closeness` falls below the threshold.
 
 2. **Check the root-cause verdict and route to the right owner:**
    - **`correct`:** Matched path agrees with `--expected` (or user confirms). Present a concise diagnostic table (per-backend scores, auto-tag gate status, predicted path, rubric alignment).
