@@ -1401,3 +1401,19 @@ def test_cli_probe_suite_formats_bucket_and_min_closeness(monkeypatch, tmp_path,
     )
     assert rc_fail == 1
     assert "mean_closeness=0.5000" in capsys.readouterr().out
+
+    # 5. --min-closeness rejects out-of-range values with exit code 2
+    for bad_val in ("-0.1", "1.5"):
+        rc_bad = cli_main(
+            [
+                "soul-tree",
+                "probe-suite",
+                str(bench_path),
+                "--backends",
+                "instant",
+                "--min-closeness",
+                bad_val,
+            ]
+        )
+        assert rc_bad == 2
+        assert "--min-closeness must be between 0.0 and 1.0" in capsys.readouterr().err

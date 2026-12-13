@@ -291,6 +291,18 @@ def _parse_expected_target(tree: SoulTree, expected: Optional[str]) -> Optional[
                 "path": _node_path_names(tree, node),
             }
 
+    # Accept bare root category format like "mental"
+    if len(parts) == 1 and parts[0].lower() in tree.roots:
+        return {
+            "raw": raw,
+            "expect_abstain": False,
+            "node_id": None,
+            "root_only": True,
+            "exists": True,
+            "category": parts[0].lower(),
+            "path": [],
+        }
+
     return {
         "raw": raw,
         "expect_abstain": False,
@@ -440,6 +452,8 @@ def _granularity_bucket_for_expected(expected_info: Optional[Mapping[str, Any]])
         return "unlabeled"
     if expected_info.get("expect_abstain"):
         return "ood_abstain"
+    if expected_info.get("root_only"):
+        return "broad_l1"
     path = expected_info.get("path") or []
     depth = len(path)
     if depth <= 0:
@@ -483,6 +497,13 @@ def rate_probe_case(
             rating = "false_positive_ood"
     elif not expected_info.get("exists"):
         rating = "missing_node"
+    elif expected_info.get("root_only"):
+        if pred_abstained or not pred_node_id:
+            rating = "false_abstain"
+        elif primary_result.get("category") == expected_info.get("category"):
+            rating = "exact"
+        else:
+            rating = "cross_root_miss"
     else:
         expected_node_id = expected_info.get("node_id")
         if pred_node_id == expected_node_id:
@@ -1174,6 +1195,37 @@ def _diagnose_probe(
             f"Expected Soul Tree target {expected_info['raw']!r} does not exist in {tree.name} "
             f"({len(tree.nodes)} nodes); instant routed to {pred_node_id or 'abstain'} ({pred_conf:.4f})."
         )
+    elif expected_info.get("root_only"):
+        pred_cat = primary.get("category")
+        exp_cat = expected_info.get("category")
+        if pred_abstained:
+            verdict = "wrong"
+            failure_mode = "classifier_issue"
+            reasons.append(
+                f"Expected root category {exp_cat!r}, but {primary_backend} abstained."
+            )
+        elif pred_cat == exp_cat:
+            if pred_auto is False and pred_gate is not None:
+                verdict = "wrong"
+                failure_mode = "calibration_or_threshold"
+                reasons.append(
+                    f"Top-1 prediction matched expected root category {exp_cat!r} ({pred_node_id!r}), "
+                    f"but confidence {pred_conf:.4f} fell below auto-tag gate {pred_gate:.2f}."
+                )
+            else:
+                verdict = "correct"
+                failure_mode = "correct"
+                reasons.append(
+                    f"Live {primary_backend} classifier matched expected root category {exp_cat!r} "
+                    f"via {pred_node_id!r} (confidence={pred_conf:.4f}, auto={pred_auto})."
+                )
+        else:
+            verdict = "wrong"
+            failure_mode = "classifier_issue"
+            reasons.append(
+                f"Expected root category {exp_cat!r}, but {primary_backend} routed to "
+                f"{pred_cat!r} ({pred_node_id or 'abstain'}, confidence={pred_conf:.4f})."
+            )
     elif pred_node_id == expected_node_id:
         if pred_auto is False and pred_gate is not None:
             verdict = "wrong"
@@ -1693,6 +1745,13 @@ def probe_suite(
             description = str(case.get("description") or "")
             hint = case.get("hint")
             expected = _extract_case_expected(case)
+            case_bucket = (
+                "unlabeled"
+                if expected is None
+                else _granularity_bucket_for_expected(_parse_expected_target(ctx.tree, expected))
+            )
+            if bucket is not None and bucket in GRANULARITY_BUCKETS and case_bucket != bucket:
+                continue
             report = probe_task(
                 title,
                 description=description,
@@ -1737,8 +1796,6 @@ def probe_suite(
                 "card_deduplicated": bool(action.get("deduplicated")),
                 "primary_backend": primary_key,
             }
-            if bucket is not None and bucket in GRANULARITY_BUCKETS and record["granularity_bucket"] != bucket:
-                continue
             results.append(record)
     finally:
         if save_router and ctx._router_cache_saved is not None and ctx._router_cal_cache_saved is not None:

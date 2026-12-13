@@ -411,6 +411,12 @@ def _cmd_tree_points(args: argparse.Namespace) -> int:
 
 
 def _cmd_tree_probe_suite(args: argparse.Namespace) -> int:
+    if args.min_closeness is not None and not (0.0 <= float(args.min_closeness) <= 1.0):
+        print(
+            f"error: --min-closeness must be between 0.0 and 1.0 (got {args.min_closeness})",
+            file=sys.stderr,
+        )
+        return 2
     rollup = probe_suite(
         args.benchmark,
         backends=args.backends,
