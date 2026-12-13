@@ -5,8 +5,9 @@ domains:
   atma: {workdir: ~/omni/atma}
   # A domain that consumes plugin records declares `consume`: an argv (relative to its workdir)
   # that reads canonical JSONL on stdin. Core appends `--provider <plugin_id>` and runs it after
-  # each sync of a plugin that lists the domain in `consumers`. Example (see docs/PLUGINS.md):
-  #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest]}
+  # each sync of a plugin that lists the domain in `consumers`. It sees only PATH, HOME, locale
+  # and the variables named in `consume_env`. Example (see docs/PLUGINS.md):
+  #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [OMNI_DATABASE_URL]}
 jobs: {}
 # Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
 # short-circuiting as a no-op when no active tasks or pending checks need evaluation):

@@ -72,7 +72,11 @@ class CommandResult:
     stderr: str = ""
 
 
-CommandRunner = Callable[[Sequence[str], Optional[str], Optional[Path], int], CommandResult]
+CommandRunner = Callable[..., CommandResult]   # (argv, input_text, cwd, timeout_s, env=None)
+
+# What a domain consumer always sees of core's environment. Core runs under omni-svc with every
+# machine secret loaded; a domain gets only these plus the names it declares in `consume_env`.
+CONSUMER_BASE_ENV = ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR")
 
 
 def _default_command_runner(
@@ -80,6 +84,7 @@ def _default_command_runner(
     input_text: Optional[str] = None,
     cwd: Optional[Path] = None,
     timeout_s: int = 120,
+    env: Optional[Mapping[str, str]] = None,
 ) -> CommandResult:
     try:
         proc = subprocess.run(
@@ -90,6 +95,7 @@ def _default_command_runner(
             cwd=str(cwd) if cwd else None,
             timeout=timeout_s,
             check=False,
+            env=dict(env) if env is not None else None,
         )
         return CommandResult(returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
     except OSError as exc:
@@ -708,13 +714,16 @@ class PluginManager:
             return False, {"error": f"no registry domain {domain_name!r} with `consume`{hint}"}
         if not records:
             return True, {"skipped": "no records"}
-        workdir = Path(domain.workdir)
+        # Resolve once: the child already runs in workdir, so a relative path must not be joined twice.
+        workdir = Path(domain.workdir).expanduser().resolve()
         argv = list(domain.consume)
         if "/" in argv[0] or argv[0].startswith("~"):
             head = Path(argv[0]).expanduser()
             argv[0] = str(head if head.is_absolute() else workdir / head)
         argv += ["--provider", plugin_id]
-        res = self._command_runner(argv, _sdk().records_to_jsonl(records), workdir, 120)
+        names = CONSUMER_BASE_ENV + tuple(getattr(domain, "consume_env", ()) or ())
+        child_env = {k: os.environ[k] for k in names if k in os.environ}
+        res = self._command_runner(argv, _sdk().records_to_jsonl(records), workdir, 120, env=child_env)
         return res.returncode == 0, {
             "ingest": {
                 "cmd": argv,

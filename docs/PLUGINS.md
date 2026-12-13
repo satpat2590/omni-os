@@ -251,16 +251,20 @@ plugins:
 name must be a registry domain that declares `consume`:
 
 ```yaml
+# core/registry.yaml
 domains:
-  raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest]}
-plugins:
-  spotify:
-    consumers: [raga]
+  raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [OMNI_DATABASE_URL]}
+```
+
+```bash
+omni-svc omni plugin config spotify --consumers raga
 ```
 
 After the sink write, core runs `<workdir>/bin/raga ingest --provider spotify` in the domain's
 workdir with the batch as canonical JSONL (`PluginRecord.to_dict()`, `raw` included) on stdin, and
-records the outcome in `plugins.sync_runs.consumer_results.raga`. A non-zero exit fails the sync and
+records the outcome in `plugins.sync_runs.consumer_results.raga`. The consumer's environment holds
+only `PATH`, `HOME`, `USER`, `LOGNAME`, locale, `TZ`, `TMPDIR` and the names in `consume_env`:
+core runs with every machine secret loaded, and none of them reach a domain unless it names them. A non-zero exit fails the sync and
 leaves the cursor where it was, so the next poll re-sends the records: consumers must be idempotent.
 Empty batches are not handed off. Core never imports domain code or reads a domain's database.
 `omni plugin enable|config --consumers` rejects a name that is neither `atma` nor such a domain.
