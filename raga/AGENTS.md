@@ -2,8 +2,8 @@
 
 Extends root `AGENTS.md`. Guidance manifest: `.agents/agents/raga/manifest.yaml` (unfenced,
 `fence_mode: none`). Role: `.agents/agents/raga/builder.md`. Reference: `docs/RAGA.md`,
-`docs/PLUGINS.md` (Spotify streams, domain consumers). This file is immutable under
-`OMNI_SCOPE=raga`: change it through a `--domain platform` card.
+`docs/PLUGINS.md` (Spotify streams, domain consumers). This file is denied to the
+builder role (unfenced: no `OMNI_SCOPE`): change it through a `--domain platform` card.
 
 ## Scope & References
 
