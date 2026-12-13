@@ -725,7 +725,7 @@ class SpotifyPlugin(_SpotifyHistoryReader):
             return HealthResult(ok=False, status="error", detail="Spotify health check: " + type(exc).__name__)
 
     def _snapshot(self, stream, client, config, now):
-        from .spotify_settings import STREAMS
+        from .spotify_settings import LIBRARY_WRAPPERS, SINGLE_OBJECT_STREAMS, STREAMS
         endpoint, record_type, scopes, _ = STREAMS[stream]
         limit = int(config.options.get("page_limit", config.options.get("limit", 50)))
         params = {"limit": limit}
@@ -734,7 +734,7 @@ class SpotifyPlugin(_SpotifyHistoryReader):
         if config.options.get("market") and stream in ("saved_tracks", "saved_albums"):
             params["market"] = config.options["market"]
         url = endpoint
-        if stream not in ("profile", "playback"):
+        if stream not in SINGLE_OBJECT_STREAMS:
             url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
         records, visited = [], set()
         max_pages = int(config.options.get("max_pages", MAX_PAGES))
@@ -747,6 +747,14 @@ class SpotifyPlugin(_SpotifyHistoryReader):
                 values = {"available": False, "is_playing": None, "item": None} if status == 204 else {**data, "available": True}
                 return [PluginRecord("spotify", stream, "playback:current", record_type, now,
                                      normalized=values, raw=data)]
+            if stream == "queue":
+                values = {"currently_playing": data.get("currently_playing"), "queue": data.get("queue") or []}
+                return [PluginRecord("spotify", stream, "queue:current", record_type, now,
+                                     normalized=values, raw=data)]
+            if stream == "devices":
+                devices = data.get("devices") if isinstance(data.get("devices"), list) else []
+                return [PluginRecord("spotify", stream, "devices:current", record_type, now,
+                                     normalized={"devices": devices}, raw=data)]
             if stream == "profile":
                 if not data.get("id"):
                     raise RuntimeError("Spotify profile response lacks an account ID")
@@ -758,7 +766,9 @@ class SpotifyPlugin(_SpotifyHistoryReader):
             for item in page["items"]:
                 if not isinstance(item, dict):
                     continue
-                entity = item.get("track") if stream == "saved_tracks" else item.get("album") if stream == "saved_albums" else item
+                wrapper = LIBRARY_WRAPPERS.get(stream)
+                # Saved audiobooks may come unwrapped; an item without an id is skipped below.
+                entity = item.get(wrapper) if wrapper and isinstance(item.get(wrapper), dict) else item
                 if not isinstance(entity, dict) or not entity.get("id"):
                     continue
                 values = dict(entity)
@@ -774,6 +784,59 @@ class SpotifyPlugin(_SpotifyHistoryReader):
             if not url:
                 return records
         raise RuntimeError("Spotify pagination did not finish; increase max_pages")
+
+    def _playlist_items(self, client, config, now, prior):
+        """Items of every playlist the owner can read, re-read only when a playlist's snapshot changed.
+
+        Returns ``(records, snapshots)``: ``snapshots`` maps every current playlist id to the
+        snapshot_id just read, and becomes the cursor only if the whole pull succeeds.
+        """
+        from .spotify_settings import STREAMS
+        scopes = STREAMS["playlist_items"][2]
+        seen = dict(prior.get("playlist_snapshots") or {})
+        limit = int(config.options.get("page_limit", config.options.get("limit", 50)))
+        max_pages = int(config.options.get("max_pages", MAX_PAGES))
+        records, snapshots = [], {}
+        for playlist in self._snapshot("playlists", client, config, now):
+            pid = str(playlist.normalized.get("id") or "")
+            snapshot = playlist.normalized.get("snapshot_id")
+            if not pid:
+                continue
+            snapshots[pid] = snapshot
+            if snapshot and seen.get(pid) == snapshot:
+                continue
+            url = (f"/playlists/{urllib.parse.quote(pid, safe='')}/items?"
+                   + urllib.parse.urlencode({"limit": limit, "additional_types": "track,episode"}))
+            position, visited = 0, set()
+            for _ in range(max_pages):
+                if url in visited:
+                    raise RuntimeError("Spotify pagination repeated a page")
+                visited.add(url)
+                _, data = client.request("GET", url, required_scopes=scopes)
+                if not isinstance(data.get("items"), list):
+                    raise RuntimeError("Spotify playlist items response has invalid items")
+                for entry in data["items"]:
+                    if not isinstance(entry, dict):
+                        position += 1
+                        continue
+                    # The Feb 2026 /items endpoint names the entity `item`; older payloads use `track`.
+                    obj = entry.get("item") if isinstance(entry.get("item"), dict) else entry.get("track")
+                    obj = obj if isinstance(obj, dict) else {}
+                    added_by = entry.get("added_by") if isinstance(entry.get("added_by"), dict) else {}
+                    values = {"playlist_id": pid, "playlist_snapshot_id": snapshot, "position": position,
+                              "added_at": entry.get("added_at"), "added_by": added_by.get("id"),
+                              "is_local": bool(entry.get("is_local") or obj.get("is_local")),
+                              "item_type": obj.get("type"), "item_id": obj.get("id"), "item": obj}
+                    records.append(PluginRecord("spotify", "playlist_items",
+                                                f"playlist_items:{pid}:{position}", "spotify_playlist_item",
+                                                now, normalized=values, raw=entry))
+                    position += 1
+                url = data.get("next")
+                if not url:
+                    break
+            else:
+                raise RuntimeError("Spotify pagination did not finish; increase max_pages")
+        return records, snapshots
 
     def pull(self, config, env, *, since=None, cursor=None):
         from dataclasses import replace
@@ -818,6 +881,9 @@ class SpotifyPlugin(_SpotifyHistoryReader):
                         old = next_cursor.get("last_sync_at")
                         new = result.next_cursor["last_sync_at"]
                         next_cursor["last_sync_at"] = max(old, new) if old else new
+                elif stream == "playlist_items":
+                    batch, snapshots = self._playlist_items(client, config, now, prior)
+                    next_cursor["playlist_snapshots"] = snapshots
                 else:
                     batch = self._snapshot(stream, client, config, now)
                 for record in batch:
