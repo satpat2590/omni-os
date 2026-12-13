@@ -180,10 +180,21 @@ def render_text(cards: Sequence[dict], edges: Iterable) -> str:
         if counts[cid] > 0:
             tags.append(f"[unblocks {counts[cid]}]")
         if blockers:
-            tags.append("[blocked by " + ", ".join(f"OMNI-{b}" for b in blockers) + "]")
+            blocker_strs: list[str] = []
+            for b in blockers:
+                bc = cards_by_id.get(b) or {}
+                details: list[str] = []
+                if bc.get("domain"):
+                    details.append(str(bc["domain"]))
+                if bc.get("assignee"):
+                    details.append(f"@{bc['assignee']}")
+                detail_str = f" ({' '.join(details)})" if details else ""
+                blocker_strs.append(f"OMNI-{b}{detail_str}")
+            tags.append("[blocked by " + ", ".join(blocker_strs) + "]")
         suffix = ("  " + "  ".join(tags)) if tags else ""
+        dom = f"{c['domain']:<10}  " if c.get("domain") else ""
         key = f"OMNI-{cid}"
-        lines.append(f"{key:<9} {c.get('status', ''):<12} p{c.get('priority', 3)}  {c.get('title', '')}{suffix}")
+        lines.append(f"{key:<9} {c.get('status', ''):<12} p{c.get('priority', 3)}  {dom}{c.get('title', '')}{suffix}")
         if deps_of.get(cid):
             lines.append("  depends_on: " + ", ".join(f"OMNI-{d}" for d in sorted(deps_of[cid])))
         if blocks_of.get(cid):

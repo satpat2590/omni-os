@@ -17,6 +17,8 @@ you need to read the result.
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
 
 core/bin/omni-board doctor                       # your role and identity, schema state, what you can't do
+core/bin/omni-board status                       # multi-tier snapshot: active, waiters, next runnable (alias: coord)
+core/bin/omni-board status --scope base --json   # machine-readable coordination snapshot for one scope
 core/bin/omni-board list                         # open cards, actionable first (in_progress -> backlog)
 core/bin/omni-board list --domain soul-tree --label missing-node  # filter by domain and/or label(s)
 core/bin/omni-board next                         # runnable ready cards ranked by unblock fan-out
@@ -95,6 +97,21 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
 - **Priority & status shorthand.** `--priority` accepts `1..5` or `p1..p5` (1 = most urgent,
   default 3). On `add`, `--description` is an alias for `--body`, and `--status ready|backlog` may
   be used alongside `--ready`.
+
+## Multi-tier coordination (concurrent agents)
+
+Up to three agents may work concurrently across tiers on the same board:
+
+- **Tier 1 (`platform`, alias `omni`)**: `core/`, `lib/`, `scripts/`, board/dispatch/CI tooling.
+- **Tier 2 (`atma`)**: Atma API, Dharma, Dokim, desktop/web app integration.
+- **Tier 3 (`soul-tree`, `odin`)**: taxonomy curation (`soul-tree`) and local classifiers (`odin`).
+
+Before claiming a card, run `core/bin/omni-board status` (alias `coord`) to see:
+1. **`active_by_tier`**: `in_progress` and `review` cards per domain with `@assignee`, branch, PR, and `unblocks` count.
+2. **`waiters`**: open cards blocked on unfinished dependencies, flagging `[CROSS-TIER]` handoffs with each blocker's `(domain, status, @assignee)`.
+3. **`next_by_tier`**: the top 3 runnable `ready` cards per domain.
+
+When `claim` is refused because of unfinished dependencies, the error names each blocker's domain, status, and owner (e.g. `OMNI-190 (soul-tree, in_progress, @codex)` or `unassigned`). Coordinate by commenting on the blocker card instead of using `--force`; when the blocker PR merges and moves to `done`, downstream tiers see it in `next` and `status` automatically.
 
 ## Writing a good card
 
