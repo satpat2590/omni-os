@@ -6,6 +6,7 @@ misspelt ``monthly_usd`` would otherwise run a job with no budget at all.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -28,13 +29,16 @@ HARNESS_KINDS = ("script", "hermes", "opencode", "pi", "dsh")
 DEFAULT_TIMEOUT_S = 600
 
 _HARNESS_KEYS = {"kind", "bin"}
-_DOMAIN_KEYS = {"workdir"}
+_DOMAIN_KEYS = {"workdir", "consume", "consume_env"}
 _JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "profile",
              "agent", "tools", "timeout_s", "monthly_usd", "rules", "schedule", "launchd", "log", "workdir", "hermes_cron"}
 _SERVICE_KEYS = {"domain", "launchd", "port"}
 _PLAN_KEYS = {"description", "stages"}
 _STAGE_KEYS = {"name", "jobs", "needs"}
 _PLUGIN_KEYS = {"enabled", "streams", "schedule", "storage", "consumers", "options"}
+
+
+_ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 
 
 class RegistryError(ValueError):
@@ -52,6 +56,13 @@ class Harness:
 class Domain:
     name: str
     workdir: Path
+    # argv that ingests plugin records: canonical JSONL on stdin, `--provider <id>` appended.
+    # Relative paths resolve against ``workdir``. Listing the domain in a plugin's ``consumers``
+    # makes core hand it every synced batch, the way it hands Atma its records.
+    consume: Optional[tuple] = None
+    # Names of environment variables the consumer may see (e.g. its database URL). Everything
+    # else, the machine's secrets included, is withheld; see plugins.CONSUMER_BASE_ENV.
+    consume_env: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -170,7 +181,20 @@ def _domains(raw: dict) -> dict:
         _unknown_keys(entry, _DOMAIN_KEYS, f"domains.{name}")
         if not entry.get("workdir"):
             raise RegistryError(f"domains.{name}: `workdir` is required")
-        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser())
+        consume = entry.get("consume")
+        if consume is not None and not (isinstance(consume, list) and consume
+                                        and all(isinstance(a, str) and a for a in consume)):
+            raise RegistryError(f"domains.{name}: `consume` must be a non-empty list of strings")
+        if consume is not None and name == "atma":
+            raise RegistryError("domains.atma: Atma's handoff is built in; give it no `consume`")
+        consume_env = entry.get("consume_env") or []
+        if not (isinstance(consume_env, list)
+                and all(isinstance(v, str) and _ENV_NAME_RE.match(v) for v in consume_env)):
+            raise RegistryError(f"domains.{name}: `consume_env` must be a list of environment variable names")
+        if consume_env and consume is None:
+            raise RegistryError(f"domains.{name}: `consume_env` needs `consume`")
+        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser(),
+                           consume=tuple(consume) if consume else None, consume_env=tuple(consume_env))
     return out
 
 

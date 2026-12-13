@@ -15,7 +15,18 @@ STREAMS = {
     "top_tracks": ("/me/top/tracks", "spotify_top_track", ("user-top-read",), 86400),
     "top_artists": ("/me/top/artists", "spotify_top_artist", ("user-top-read",), 86400),
     "playback": ("/me/player", "spotify_playback", ("user-read-playback-state",), 60),
+    "saved_shows": ("/me/shows", "spotify_saved_show", ("user-library-read",), 3600),
+    "saved_audiobooks": ("/me/audiobooks", "spotify_saved_audiobook", ("user-library-read",), 3600),
+    # Fans out over the owner's playlists; a playlist is re-read only when its snapshot_id changed.
+    "playlist_items": ("/playlists/{id}/items", "spotify_playlist_item", ("playlist-read-private",), 3600),
+    "queue": ("/me/player/queue", "spotify_queue", ("user-read-currently-playing", "user-read-playback-state"), 60),
+    "devices": ("/me/player/devices", "spotify_devices", ("user-read-playback-state",), 300),
 }
+# Streams answered by one object rather than a paged list.
+SINGLE_OBJECT_STREAMS = ("profile", "playback", "queue", "devices")
+# Library pages wrap each entity in an object holding added_at.
+LIBRARY_WRAPPERS = {"saved_tracks": "track", "saved_albums": "album", "saved_shows": "show",
+                    "saved_audiobooks": "audiobook"}
 COMMON_FIELDS = ("id", "name", "uri", "external_urls", "artists", "album", "type", "duration_ms")
 FIELDS = {
     "recently_played": ("track_id", "track_name", "artists", "album", "duration_ms", "context_type", "played_at"),
@@ -28,6 +39,14 @@ FIELDS = {
     "followed_artists": COMMON_FIELDS + ("genres",),
     "top_tracks": COMMON_FIELDS + ("rank", "time_range"),
     "top_artists": COMMON_FIELDS + ("genres", "rank", "time_range"),
+    "saved_shows": ("id", "name", "uri", "external_urls", "type", "publisher", "description", "languages",
+                    "media_type", "total_episodes", "explicit", "added_at"),
+    "saved_audiobooks": ("id", "name", "uri", "external_urls", "type", "authors", "narrators", "publisher",
+                         "description", "languages", "total_chapters", "edition", "explicit", "added_at"),
+    "playlist_items": ("playlist_id", "playlist_snapshot_id", "position", "added_at", "added_by", "is_local",
+                       "item_type", "item_id", "item"),
+    "queue": ("currently_playing", "queue"),
+    "devices": ("devices",),
 }
 
 

@@ -9,13 +9,13 @@ Use this 1-page template when onboarding a new Tier 2 domain into Omni OS (for e
   ```bash
   OMNI_AGENT=<agent> core/bin/omni-board add "<title>" --scope base --domain <domain> --ready
   ```
-- `omni-dispatch` automatically selects `OMNI_SCOPE=<domain>` and injects the matching manifest profile when a card carries `domain=<domain>`.
+- `omni-dispatch` injects the matching manifest profile when a card carries `domain=<domain>`. It sets `OMNI_SCOPE` only for fenced domains (`soul-tree`, `odin`); an unfenced domain never sets it, and the pre-commit hook rejects a stale or non-fenced `OMNI_SCOPE`.
 
 ## 2. Folder-Local `AGENTS.md` (`<domain>/AGENTS.md`)
 
 Include these four sections:
 
-1. **Scope & References:** Link `.agents/agents/<domain>/manifest.yaml`, relevant `docs/<DOMAIN>-*.md`, and state that `<domain>/AGENTS.md` is immutable under `OMNI_SCOPE=<domain>`.
+1. **Scope & References:** Link `.agents/agents/<domain>/manifest.yaml`, relevant `docs/<DOMAIN>-*.md`, and state that `<domain>/AGENTS.md` is changed only through a `--domain platform` card.
 2. **Thesis Invariants:** Non-negotiable rules that preserve self-hostability, privacy, and clean separation from Dharma/Core.
 3. **Innovation Mandate:** What the domain owns and how it is expected to evolve to grow its part of the Soul Tree.
 4. **Non-Interference Boundaries & Verification:** What paths the domain never edits, how cross-domain issues are routed to sibling cards, and exact test commands.
