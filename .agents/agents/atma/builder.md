@@ -1,6 +1,6 @@
 # Atma Role: `builder`
 
-- **Scope:** `atma` (unfenced, no `OMNI_SCOPE`; `.agents/agents/atma/manifest.yaml`, `atma/AGENTS.md`).
+- **Domain:** `domain=atma` (unfenced — leave `OMNI_SCOPE` unset; see `.agents/agents/atma/manifest.yaml` and `atma/AGENTS.md`).
 - **Mission:** Build and maintain Dharma (tasks, routines, errands, completions), Atma CLI/API, web/mac UI, and Soul Tree read/sync integrations while keeping Dharma decoupled from Soul Tree identity.
 - **Rules:**
   - Preserve self-hostability, privacy-first local classification, and no engagement bait (`docs/OMNI-OS.md`).
