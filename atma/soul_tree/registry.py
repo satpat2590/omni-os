@@ -2,9 +2,10 @@
 
 A package is a format 2 Soul Tree Pack (``soul-tree-pack.json``, see ``PACKAGES.md``): a tree with
 an identity, ``tree_id@version``. omni-os ships the reference package (this folder) built in.
-Installing copies only the files a manifest names into the registry, after the same gates CI runs
-on the reference tree (validate, catalog, strict audit). An installed release is immutable: the
-same ``tree_id@version`` with different content is refused.
+Installing copies only the files a manifest names into the registry, then checks that copy:
+identity, validate, catalog and strict audit (CI also runs expand-check on the reference tree,
+which needs its benchmark). An installed release is immutable: the same ``tree_id@version`` with
+different content is refused.
 
 ``use`` records which tree an instance runs. Until Dharma maps tasks by tree (OMNI-214) and Odin
 trains per tree (OMNI-216), it accepts only the reference tree: a switch would mis-tag new tasks
@@ -30,6 +31,7 @@ from typing import Any, Iterator, Mapping, Optional, Union
 from .audit import audit_tree
 from .catalog import validate_catalog
 from .drift import (
+    DEFAULT_DRIFT_POLICY_PATH,
     build_snapshot,
     compute_content_hash,
     compute_structure_hash,
@@ -37,7 +39,19 @@ from .drift import (
     evaluate_drift,
     load_drift_policy,
 )
-from .schema import PACK_FORMAT_VERSION, PACK_MANIFEST_FILENAME, SoulTreePack, load_tree, resolve_soul_tree_pack, validate_tree
+from .schema import (
+    DEFAULT_PACK_CATALOG_FILE,
+    DEFAULT_PACK_DRIFT_POLICY_FILE,
+    DEFAULT_PACK_SNAPSHOTS_DIR,
+    DEFAULT_PACK_TREE_FILE,
+    PACK_FORMAT_VERSION,
+    PACK_MANIFEST_FILENAME,
+    SEMVER_RE,
+    SoulTreePack,
+    load_tree,
+    resolve_soul_tree_pack,
+    validate_tree,
+)
 
 REGISTRY_ENV = "ATMA_SOUL_TREE_REGISTRY"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -126,22 +140,46 @@ def reference_pack() -> SoulTreePack:
 
 # ---------------------------------------------------------------- package contents
 
+def _declared(pack: SoulTreePack) -> list[str]:
+    """Relative paths of the single files the manifest names (or the defaults it falls back to)."""
+    raw = pack.manifest
+    rels = [PACK_MANIFEST_FILENAME, str(raw.get("tree_file") or DEFAULT_PACK_TREE_FILE)]
+    if pack.catalog_path is not None:
+        rels.append(str(raw.get("catalog_file") or DEFAULT_PACK_CATALOG_FILE))
+    if pack.drift_policy_path is not None:
+        rels.append(str(raw.get("drift_policy") or DEFAULT_PACK_DRIFT_POLICY_FILE))
+    return rels
+
+
+def _member(root: Path, rel: str) -> tuple[str, Path]:
+    """(normalized relative path, file) for one member; refuses escapes and symlinks.
+
+    A member is copied under the name the manifest gives it, so a symlink (whose target has another
+    name, or lives elsewhere) would install a package that no longer matches its own manifest.
+    """
+    clean = os.path.normpath(rel.strip())
+    if os.path.isabs(clean) or clean == ".." or clean.startswith(".." + os.sep):
+        raise RegistryError(f"{rel} is outside the package folder {root}.")
+    path = root / clean
+    for part in [path, *path.parents]:
+        if part == root:
+            break
+        if part.is_symlink():
+            raise RegistryError(f"{rel} is or sits under a symlink; a package holds plain files.")
+    if not path.is_file():
+        raise RegistryError(f"{rel} is not a file in {root}.")
+    return Path(clean).as_posix(), path
+
+
 def package_members(pack: SoulTreePack) -> list[tuple[str, Path]]:
     """(relative path, file) for every file the manifest names: what install copies and hashes."""
-    files = [pack.manifest_path, pack.tree_path]
-    files += [p for p in (pack.catalog_path, pack.drift_policy_path) if p is not None]
-    root = pack.pack_dir.resolve()
+    root = pack.pack_dir
+    members = dict(_member(root, rel) for rel in _declared(pack))
     if pack.snapshots_dir is not None and pack.snapshots_dir.is_dir():
-        for snap in sorted(pack.snapshots_dir.glob("*.json")):
-            resolved = snap.resolve()
-            if snap.is_file() and (root in resolved.parents):
-                files.append(snap)
-    members: dict[str, Path] = {}
-    for path in files:
-        resolved = Path(path).resolve()
-        if root not in resolved.parents:
-            raise RegistryError(f"{path} is outside the package folder {root}.")
-        members[resolved.relative_to(root).as_posix()] = resolved
+        snaps = os.path.normpath(str(pack.manifest.get("snapshots_dir") or DEFAULT_PACK_SNAPSHOTS_DIR))
+        for snap in sorted((root / snaps).glob("*.json")):
+            rel, path = _member(root, f"{snaps}/{snap.name}")
+            members[rel] = path
     return sorted(members.items())
 
 
@@ -154,7 +192,7 @@ def package_digest(pack: SoulTreePack) -> str:
 
 
 def check_pack(pack_or_dir: Union[SoulTreePack, str, Path], *, strict: bool = True) -> dict[str, Any]:
-    """The install gates, without installing: identity, tree, catalog, audit, drift policy.
+    """The install gates, without installing: identity, plain files, tree, catalog, audit, drift policy.
 
     Returns ``{"ok", "ref", "errors", "warnings", ...}``. ``strict`` (the default) fails on audit
     warnings as well as errors, the same bar CI holds the reference tree to.
@@ -171,6 +209,10 @@ def check_pack(pack_or_dir: Union[SoulTreePack, str, Path], *, strict: bool = Tr
             f"{pack.manifest_path}: pack_version {pack.pack_version} has no identity; installable packages "
             f"use pack_version {PACK_FORMAT_VERSION} with tree_id, version, owner and schema_version."
         )
+    try:
+        package_members(pack)
+    except RegistryError as exc:
+        errors.append(f"files: {exc}")
     try:
         tree = load_tree(pack.pack_dir)
     except (OSError, ValueError) as exc:
@@ -207,36 +249,68 @@ def _empty_state() -> dict[str, Any]:
     return {"format": STATE_FORMAT, "active": None, "packages": []}
 
 
+_ENTRY_TEXT = ("tree_id", "version", "path", "package_digest")
+
+
 def _load_state(root: Path) -> dict[str, Any]:
     path = root / STATE_FILENAME
     if not path.is_file():
         return _empty_state()
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RegistryError(f"{path} is not valid JSON: {exc}") from exc
     if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or not isinstance(state.get("packages"), list):
         raise RegistryError(f"{path} is not a format {STATE_FORMAT} Soul Tree registry.")
+    for raw in state["packages"]:
+        if not isinstance(raw, dict) or not all(isinstance(raw.get(key), str) for key in _ENTRY_TEXT):
+            raise RegistryError(f"{path} lists a package without {', '.join(_ENTRY_TEXT)}.")
+    active = state.get("active")
+    if active is not None and not (isinstance(active, dict) and isinstance(active.get("tree_id"), str)
+                                   and isinstance(active.get("version"), str)):
+        raise RegistryError(f"{path}: active must be null or {{tree_id, version}}.")
     return state
 
 
 def _save_state(root: Path, state: Mapping[str, Any]) -> None:
     fd, tmp = tempfile.mkstemp(dir=root, prefix=".registry-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-    os.replace(tmp, root / STATE_FILENAME)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, root / STATE_FILENAME)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 @contextmanager
 def _locked(root: Path) -> Iterator[dict[str, Any]]:
-    """The registry state, under an exclusive lock; saved when the block finishes without error."""
+    """The registry state, under an exclusive lock; saved when the block finishes without error.
+
+    Creates the registry folder: only callers that write (install, a recorded switch) take it.
+    """
     root.mkdir(parents=True, exist_ok=True)
     with open(root / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = _load_state(root)
         yield state
         _save_state(root, state)
+
+
+def _semver_key(version: str) -> tuple:
+    """Order versions by number; a pre-release sorts before its release."""
+    match = SEMVER_RE.match(version or "")
+    if not match:
+        return (-1, -1, -1, 0, version or "")
+    pre = version.partition("-")[2]
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)), 0 if pre else 1, pre)
+
+
+def _release_dir(tree_id: str, version: str) -> Path:
+    return Path(PACKAGES_DIRNAME) / tree_id / version
 
 
 def _builtin_entry() -> PackageEntry:
@@ -252,6 +326,9 @@ def _builtin_entry() -> PackageEntry:
 
 
 def _entry(root: Path, raw: Mapping[str, Any]) -> PackageEntry:
+    if raw["path"] != _release_dir(raw["tree_id"], raw["version"]).as_posix():
+        raise RegistryError(f"{raw['tree_id']}@{raw['version']} has path {raw['path']!r}; expected "
+                            f"{_release_dir(raw['tree_id'], raw['version']).as_posix()}.")
     values = {key: raw.get(key) for key in PackageEntry.__dataclass_fields__ if key not in ("path", "builtin", "active")}
     values["governance"] = dict(values.get("governance") or {})
     values["roots"] = list(values.get("roots") or [])
@@ -267,10 +344,11 @@ def _is_active(state: Mapping[str, Any], entry: PackageEntry) -> bool:
 
 
 def list_packages(registry: Optional[Union[str, Path]] = None) -> list[PackageEntry]:
-    """The reference package first, then installed packages by tree id and install order."""
+    """The reference package first, then installed packages by tree id and version number."""
     root = registry_dir(registry)
     state = _load_state(root)
-    entries = [_builtin_entry(), *(_entry(root, raw) for raw in state["packages"])]
+    installed = sorted(state["packages"], key=lambda raw: (raw["tree_id"], _semver_key(raw["version"])))
+    entries = [_builtin_entry(), *(_entry(root, raw) for raw in installed)]
     for entry in entries:
         entry.active = _is_active(state, entry)
     return entries
@@ -278,7 +356,7 @@ def list_packages(registry: Optional[Union[str, Path]] = None) -> list[PackageEn
 
 def find_package(tree_id: str, version: Optional[str] = None, *,
                  registry: Optional[Union[str, Path]] = None) -> PackageEntry:
-    """One package by ``tree_id`` and ``version`` (default: the latest installed version)."""
+    """One package by ``tree_id`` and ``version`` (default: its highest installed version)."""
     matches = [e for e in list_packages(registry) if e.tree_id == tree_id and (version is None or e.version == version)]
     if not matches:
         wanted = f"{tree_id}@{version}" if version else tree_id
@@ -288,7 +366,11 @@ def find_package(tree_id: str, version: Optional[str] = None, *,
 
 def active_package(registry: Optional[Union[str, Path]] = None) -> PackageEntry:
     """The package this instance runs: the reference tree unless ``use`` recorded another."""
-    return next(e for e in list_packages(registry) if e.active)
+    entries = list_packages(registry)
+    for entry in entries:
+        if entry.active:
+            return entry
+    raise RegistryError(f"The registry's active tree isn't installed; run `package use {entries[0].tree_id}`.")
 
 
 def runtime_accepts(entry: PackageEntry) -> bool:
@@ -300,51 +382,64 @@ def runtime_accepts(entry: PackageEntry) -> bool:
 
 def install(source: Union[str, Path], *, registry: Optional[Union[str, Path]] = None,
             strict: bool = True, now: Optional[datetime] = None) -> dict[str, Any]:
-    """Check a package folder and copy its files into the registry. Returns the entry and what happened.
+    """Copy a package folder into the registry and check the copy. Returns the entry and what happened.
 
-    Refuses a package that fails a gate, one claiming the reference tree's id, and different content
-    under an installed ``tree_id@version``. Installing the same release again changes nothing.
+    The gates run on the staged copy, so what is installed is exactly what passed them. Refuses a
+    package that fails a gate, one claiming the reference tree's id, and different content under an
+    installed ``tree_id@version``. Installing the same release again changes nothing.
     """
     pack = resolve_soul_tree_pack(source)
-    report = check_pack(pack, strict=strict)
-    if not report["ok"]:
-        raise RegistryError(f"{pack.ref or pack.pack_dir} failed the install checks.", report["errors"])
-    reference = reference_pack()
-    if pack.tree_id == reference.tree_id:
+    if pack.pack_version < PACK_FORMAT_VERSION:
+        raise RegistryError(f"{pack.pack_dir} has no identity: installable packages use pack_version "
+                            f"{PACK_FORMAT_VERSION} with tree_id, version, owner and schema_version.")
+    if pack.tree_id == reference_pack().tree_id:
         raise RegistryError(f"{pack.tree_id} is the reference tree that ships with omni-os; "
                             "give a fork its own tree_id (governance.forked_from records where it came from).")
-    digest = package_digest(pack)
+    members = package_members(pack)
     root = registry_dir(registry)
+    rel = _release_dir(pack.tree_id, pack.version)
+    target = root / rel
     with _locked(root) as state:
-        for raw in state["packages"]:
-            if (raw["tree_id"], raw["version"]) == (pack.tree_id, pack.version):
-                if raw["package_digest"] != digest:
-                    raise RegistryError(f"{pack.ref} is already installed with different content. "
-                                        "A release never changes: bump the version.")
-                entry = _entry(root, raw)
-                entry.active = _is_active(state, entry)
-                return {"installed": False, "package": entry.to_dict(), "warnings": report["warnings"]}
-        previous = [raw for raw in state["packages"] if raw["tree_id"] == pack.tree_id]
-        drift = _drift_from(root, previous[-1], pack) if previous else None
-        rel = Path(PACKAGES_DIRNAME) / pack.tree_id / pack.version
-        target = root / rel
-        if target.exists():
-            raise RegistryError(f"{target} exists but the registry doesn't list it; remove it by hand first.")
         target.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(dir=target.parent, prefix=f".{pack.version}-"))
         try:
-            for member, path in package_members(pack):
+            for member, path in members:
                 dest = staging / member
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, dest)
+            staged = resolve_soul_tree_pack(staging)
+            report = check_pack(staged, strict=strict)
+            if not report["ok"]:
+                raise RegistryError(f"{pack.ref} failed the install checks.", report["errors"])
+            if (staged.tree_id, staged.version) != (pack.tree_id, pack.version):
+                raise RegistryError(f"{pack.pack_dir} changed while it was being installed; try again.")
+            digest = package_digest(staged)
+            for raw in state["packages"]:
+                if (raw["tree_id"], raw["version"]) == (pack.tree_id, pack.version):
+                    if raw["package_digest"] != digest:
+                        raise RegistryError(f"{pack.ref} is already installed with different content. "
+                                            "A release never changes: bump the version.")
+                    entry = _entry(root, raw)
+                    entry.active = _is_active(state, entry)
+                    return {"installed": False, "package": entry.to_dict(), "warnings": report["warnings"]}
+            if target.exists() or target.is_symlink():
+                raise RegistryError(f"{target} exists but the registry doesn't list it; remove it by hand first.")
+            others = [raw for raw in state["packages"] if raw["tree_id"] == pack.tree_id]
+            drift = None
+            if others:
+                below = [raw for raw in others if _semver_key(raw["version"]) < _semver_key(pack.version)]
+                previous = max(below or others, key=lambda raw: _semver_key(raw["version"]))
+                drift = _drift_from(root, previous, staged)
             os.replace(staging, target)
-        except BaseException:
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+            if not any(target.parent.iterdir()):
+                target.parent.rmdir()  # a refused first version leaves no empty tree folder
         raw = {
-            "tree_id": pack.tree_id, "version": pack.version, "name": pack.name, "owner": pack.owner,
-            "license": pack.license, "description": pack.description, "schema_version": pack.schema_version,
-            "governance": dict(pack.governance), "content_hash": report["content_hash"],
+            "tree_id": pack.tree_id, "version": pack.version, "name": staged.name, "owner": staged.owner,
+            "license": staged.license, "description": staged.description, "schema_version": staged.schema_version,
+            "governance": dict(staged.governance), "content_hash": report["content_hash"],
             "structure_hash": report["structure_hash"], "package_digest": digest,
             "node_count": report["node_count"], "roots": report["roots"], "path": rel.as_posix(),
             "installed_at": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat(),
@@ -357,15 +452,17 @@ def install(source: Union[str, Path], *, registry: Optional[Union[str, Path]] = 
 
 
 def _drift_from(root: Path, previous: Mapping[str, Any], pack: SoulTreePack) -> dict[str, Any]:
-    """The retraining tier from the newest installed version of this tree to the new one."""
+    """The retraining tier between an installed version of this tree and the new one.
+
+    Graded with omni-os's own drift policy: a package's policy is its curators' advice, not the
+    yardstick for what a switch would cost.
+    """
+    label = f"{previous['tree_id']}@{previous['version']}"
     old_tree = load_tree(root / str(previous["path"]))
     new_tree = load_tree(pack.pack_dir)
-    diff = diff_snapshots(build_snapshot(old_tree, tag=f"{previous['tree_id']}@{previous['version']}"),
-                          build_snapshot(new_tree, tag=pack.ref))
-    policy = load_drift_policy(pack.drift_policy_path) if pack.drift_policy_path else None
-    verdict = evaluate_drift(diff, policy=policy, baseline_ref=f"{previous['tree_id']}@{previous['version']}")
-    return {"from": f"{previous['tree_id']}@{previous['version']}", "tier": verdict.get("tier"),
-            "action": verdict.get("action")}
+    diff = diff_snapshots(build_snapshot(old_tree, tag=label), build_snapshot(new_tree, tag=pack.ref))
+    verdict = evaluate_drift(diff, policy=load_drift_policy(DEFAULT_DRIFT_POLICY_PATH), baseline_ref=label)
+    return {"from": label, "tier": verdict.get("tier"), "action": verdict.get("action")}
 
 
 def use(tree_id: str, version: Optional[str] = None, *,
@@ -379,6 +476,9 @@ def use(tree_id: str, version: Optional[str] = None, *,
             "switching now would mis-tag new tasks and strand the points of old ones.",
         )
     root = registry_dir(registry)
+    if entry.builtin and not (root / STATE_FILENAME).is_file():
+        entry.active = True  # nothing recorded means the reference tree: no registry to create
+        return entry
     with _locked(root) as state:
         state["active"] = None if entry.builtin else {"tree_id": entry.tree_id, "version": entry.version}
     entry.active = True
@@ -387,22 +487,24 @@ def use(tree_id: str, version: Optional[str] = None, *,
 
 def remove(tree_id: str, version: str, *, registry: Optional[Union[str, Path]] = None) -> PackageEntry:
     """Delete an installed release. The reference tree and the active tree stay."""
+    if tree_id == reference_pack().tree_id:
+        raise RegistryError(f"{tree_id} is the reference tree; it ships with omni-os and can't be removed.")
     root = registry_dir(registry)
+    if not (root / STATE_FILENAME).is_file():
+        raise RegistryError(f"No Soul Tree package {tree_id}@{version} is installed.")
     with _locked(root) as state:
         for index, raw in enumerate(state["packages"]):
             if (raw["tree_id"], raw["version"]) != (tree_id, version):
                 continue
-            entry = _entry(root, raw)
+            entry = _entry(root, raw)  # refuses a stored path other than packages/<tree_id>/<version>
             if _is_active(state, entry):
                 raise RegistryError(f"{entry.ref} is active; use another tree first.")
-            target = entry.path.resolve()
-            if root.resolve() not in target.parents:
-                raise RegistryError(f"{target} is outside the registry; not deleting it.")
+            target = root / _release_dir(tree_id, version)
+            if target.is_symlink():
+                raise RegistryError(f"{target} is a symlink; not deleting through it.")
             shutil.rmtree(target, ignore_errors=True)
             del state["packages"][index]
             return entry
-    if tree_id == reference_pack().tree_id:
-        raise RegistryError(f"{tree_id} is the reference tree; it ships with omni-os and can't be removed.")
     raise RegistryError(f"No Soul Tree package {tree_id}@{version} is installed.")
 
 

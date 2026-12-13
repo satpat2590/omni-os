@@ -150,7 +150,7 @@ def test_install_refuses_a_failing_package_and_the_reference_id(tmp_path):
     assert any(d.startswith("audit:") for d in failed.value.details)
     with pytest.raises(registry.RegistryError, match="reference tree"):
         registry.install(make_pack(tmp_path / "impostor", tree_id="omni-soul-tree"), registry=reg)
-    assert not (reg / "packages").exists() or not any((reg / "packages").iterdir())
+    assert not list(reg.glob("packages/*/*")) and not list(reg.glob("packages/*"))
 
 
 def test_use_accepts_only_the_reference_tree_for_now(tmp_path):
@@ -204,6 +204,74 @@ def test_a_broken_registry_file_is_reported_not_overwritten(tmp_path):
     with pytest.raises(registry.RegistryError, match="not valid JSON"):
         registry.install(make_pack(tmp_path / "src"), registry=reg)
     assert (reg / "registry.json").read_text() == "{not json"
+
+
+def test_a_symlinked_member_is_refused_before_anything_is_installed(tmp_path):
+    reg = tmp_path / "registry"
+    source = make_pack(tmp_path / "src")
+    (source / "tree.yaml").rename(source / "real.yaml")
+    (source / "tree.yaml").symlink_to("real.yaml")
+    assert any(e.startswith("files:") and "symlink" in e for e in registry.check_pack(source)["errors"])
+    with pytest.raises(registry.RegistryError, match="symlink"):
+        registry.install(source, registry=reg)
+    assert not list(reg.glob("packages/*"))                                 # no release, no staging left
+
+
+def test_versions_order_by_number_and_drift_uses_the_base_policy(tmp_path):
+    reg = tmp_path / "registry"
+    newest = make_pack(tmp_path / "v2", version="2.0.0")
+    policy = yaml.safe_load((SOUL_TREE / "drift_policy.yaml").read_text())
+    policy["tiers"]["tier_0_reembed"]["action"] = "package_says_free"
+    (newest / "drift_policy.yaml").write_text(yaml.safe_dump(policy))
+    registry.install(newest, registry=reg)
+    older = registry.install(make_pack(tmp_path / "v15", version="1.5.0", tweak=sharpen_one_example), registry=reg)
+    assert older["package"]["drift"]["from"] == "language-learning@2.0.0"
+    assert older["package"]["drift"]["action"] == "reembed_only"            # omni-os's policy, not the package's
+    assert registry.find_package("language-learning", registry=reg).version == "2.0.0"
+    assert [e.version for e in registry.list_packages(reg)][1:] == ["1.5.0", "2.0.0"]
+
+
+def test_remove_only_deletes_its_own_release_folder(tmp_path):
+    reg = tmp_path / "registry"
+    registry.install(make_pack(tmp_path / "a"), registry=reg)
+    registry.install(make_pack(tmp_path / "b", tree_id="other-tree"), registry=reg)
+    state = json.loads((reg / "registry.json").read_text())
+    state["packages"][0]["path"] = "packages"                               # a hand-edited or damaged entry
+    (reg / "registry.json").write_text(json.dumps(state))
+    with pytest.raises(registry.RegistryError, match="expected packages/language-learning/1.0.0"):
+        registry.remove("language-learning", "1.0.0", registry=reg)
+    assert (reg / "packages" / "other-tree" / "1.0.0" / "tree.yaml").is_file()
+
+
+@pytest.mark.parametrize("content, message", [
+    (b"\xff\xfe not text", "not valid JSON"),
+    (json.dumps({"format": 1, "active": None, "packages": ["x"]}).encode(), "lists a package"),
+    (json.dumps({"format": 1, "active": "lang", "packages": []}).encode(), "active must be"),
+])
+def test_a_damaged_registry_is_a_clear_error(tmp_path, content, message):
+    reg = tmp_path / "registry"
+    reg.mkdir()
+    (reg / "registry.json").write_bytes(content)
+    with pytest.raises(registry.RegistryError, match=message):
+        registry.list_packages(reg)
+    assert (reg / "registry.json").read_bytes() == content
+
+
+def test_a_dangling_active_tree_is_reported(tmp_path):
+    reg = tmp_path / "registry"
+    reg.mkdir()
+    (reg / "registry.json").write_text(json.dumps(
+        {"format": 1, "active": {"tree_id": "gone", "version": "1.0.0"}, "packages": []}))
+    with pytest.raises(registry.RegistryError, match="isn't installed"):
+        registry.active_package(reg)
+
+
+def test_use_and_remove_never_create_a_registry(tmp_path):
+    reg = tmp_path / "typo"
+    assert registry.use("omni-soul-tree", registry=reg).active is True
+    with pytest.raises(registry.RegistryError, match="No Soul Tree package"):
+        registry.remove("language-learning", "1.0.0", registry=reg)
+    assert not reg.exists()
 
 
 # ---------------------------------------------------------------- the CLI

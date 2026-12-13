@@ -34,7 +34,7 @@ A package is a folder with `soul-tree-pack.json` beside the files it names:
 | Field | Required | Meaning |
 |---|---|---|
 | `pack_version` | yes | `2`. Format 1 packs (no identity) still load with `--file` and `ATMA_SOUL_TREE_PACK`, but can't be installed. |
-| `tree_id` | yes | The tree across all its versions: a lowercase slug, at most 64 characters. Its node ids are stable across versions (a rename keeps the id). |
+| `tree_id` | yes | The tree across all its versions: a lowercase slug, at most 64 characters. |
 | `version` | yes | Semantic version of this release. `tree_id@version` names one immutable release. |
 | `owner` | yes | Who publishes the tree: a project or group name. |
 | `schema_version` | yes | The tree YAML's schema (`version:` in the tree file); they must agree. |
@@ -45,9 +45,13 @@ A package is a folder with `soul-tree-pack.json` beside the files it names:
 Roots are fixed in base: a package uses `physical`, `mental`, `financial` and `social`, as the
 database constrains `tasks.category` to them.
 
-The reference package is `omni-soul-tree` (`soul-tree-pack.json` in this folder). Its version is
-bumped by the curator who changes the tree for a release. Between releases the registry tells its
-revisions apart by `content_hash`.
+The reference package is `omni-soul-tree` (`soul-tree-pack.json` in this folder). Curators bump its
+version for a release. Between releases its content changes while its version stays the same, so
+anything that must name exact content also records the tree's `content_hash`.
+
+**Node ids today follow the path.** `rename` and `move` change a node's id and the ids of
+everything under it. OMNI-167 makes node identity stable across renames, moves and syncs. Until
+then, a package's node ids name positions in its tree, not durable concepts.
 
 ## The registry
 
@@ -69,17 +73,23 @@ atma/bin/atma soul-tree package use omni-soul-tree
 atma/bin/atma soul-tree package remove language-learning 1.1.0
 ```
 
-**Install gates** are the bar CI holds the reference tree to:
+**Install copies the package, then checks the copy**, so what is installed is exactly what passed:
 
 1. The manifest has a format 2 identity, and the tree file's schema matches `schema_version`.
-2. `validate`: the tree's structure.
-3. The activity catalog: every entry points at a node the tree has.
-4. `audit --strict`: errors and warnings both fail (`--lenient` lets warnings through).
-5. The drift policy loads.
+2. The package is plain files: a member that is a symlink or lies outside the folder is refused.
+3. `validate`: the tree's structure.
+4. The activity catalog: every entry points at a node the tree has.
+5. `audit --strict`: errors and warnings both fail (`--lenient` lets warnings through).
+6. The drift policy loads.
 
-Installing a newer version of an installed tree records its drift tier from the previous one
-(0 re-embed, 1 prototype refresh, 2 full retrain), which tells the classifier owner what a
-switch would cost.
+These are the structural checks CI runs on the reference tree. CI also runs `expand-check`, which
+needs the reference tree's benchmark; packages don't ship one yet.
+
+When the tree already has an installed version, install records the drift tier from the highest
+version below the new one: 0 re-embed, 1 prototype refresh, 2 full retrain. That tells the
+classifier owner what a switch would cost. The tier is graded with omni-os's own drift policy; a
+package's `drift_policy.yaml` is its curators' advice. `show` and `use` without a version pick the
+highest installed version.
 
 **Releases are immutable.** The same `tree_id@version` with different content is refused: bump the
 version. Installing the same release again changes nothing. A package can't claim the reference
@@ -101,21 +111,26 @@ tasks and strand the points of old ones:
 Nothing in Atma's runtime reads the registry yet. `ATMA_SOUL_TREE_PACK` and `ATMA_SOUL_TREE_PATH`
 keep working as before, for testing a tree locally.
 
-When the gate opens, a switch follows these rules. OMNI-214 implements them and OMNI-167 holds
-node identity steady.
+When the gate opens, a switch follows these rules. OMNI-214 implements them, and depends on
+OMNI-167 for stable node identity.
 
-1. **A task link is `(tree_id, version, node_id)`.** It is the key at the time the link was made.
-   Database tags become a projection of the active tree, not the identity of a link.
-2. **History is never rewritten.** Completions keep the snapshot they were booked with. The
-   classification history (`classification_feedback`, OMNI-213) keeps every node a task was on.
-   Points stay attributed to the tree and node they were earned on.
-3. **Upgrading within a tree** (same `tree_id`, newer `version`) carries links by node id. A
-   renamed or moved node keeps its links. A removed node's links stay in history, shown as
+1. **A task link records `tree_id`, `version`, `content_hash` and `node_id`** as they were when the
+   link was made. `content_hash` names the exact content: the reference tree changes between
+   releases without a version bump. Database tags become a projection of the active tree, not the
+   identity of a link.
+2. **History is never rewritten.** Completions keep the snapshot they were booked with. Points stay
+   attributed to the tree and node they were earned on. The classification history (OMNI-213, in
+   review) keeps every node a task was on.
+3. **Upgrading within a tree** (same `tree_id`, newer `version`) carries links forward by node
+   identity. Once OMNI-167 lands, that is the node id, and a renamed or moved node keeps its links.
+   Until then, links follow the drift diff's moved-or-renamed map between the two versions, and a
+   node it can't match counts as removed. A removed node's links stay in history, shown as
    retired, and the task waits to be reclassified.
 4. **Switching to another tree** (different `tree_id`) leaves existing links untouched. Tasks are
    placed in the new tree only by the owner: one at a time (reclassify) or with an explicit
    old-node to new-node mapping file. Atma never guesses a mapping silently. Switching back shows
    the old links again.
-5. **Classifiers and rules follow the tree.** An Odin artifact is bound to `tree_id` and the tree's
-   `content_hash`, and a mismatched pair is refused (OMNI-216). Dokim subtree rules name
+5. **Classifiers and rules follow the tree.** An Odin artifact is bound to `tree_id`, `version` and
+   `content_hash`, and a mismatched pair is refused (OMNI-216). An installed release has exactly one
+   `content_hash`; the reference tree's changes between releases. Dokim subtree rules name
    `tree_id` and node ids (OMNI-217).
