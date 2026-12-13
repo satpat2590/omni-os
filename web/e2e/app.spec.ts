@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { invite, requireOwnerFor } from "./fixture";
+import { invite, passkeyInvite, requireOwnerFor } from "./fixture";
 import { BRIDGE_PORT, PREVIEW_PORT } from "./ports";
 
 const unique = (browser: string, label: string) =>
@@ -38,6 +38,47 @@ async function addTask(page: Page, title: string, kind = "task") {
   await expect(page.getByRole("status").filter({ hasText: `Added “${title}”` })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
 }
+
+test("enroll a device-bound passkey and return after signing out", async ({
+  page,
+  browserName,
+  context,
+  request,
+}) => {
+  test.skip(browserName !== "chromium", "The virtual authenticator uses Chromium DevTools.");
+  const origin = `http://localhost:${BRIDGE_PORT}`;
+  const authenticator = await context.newCDPSession(page);
+  await authenticator.send("WebAuthn.enable");
+  await authenticator.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "usb",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const code = passkeyInvite();
+  expect((await request.post(`${origin}/api/pair`, { data: { code } })).status()).toBe(400);
+  await page.goto(`${origin}/app/`);
+  await page.getByLabel("Pairing code").fill(code);
+  await page.getByRole("button", { name: "Enroll a passkey" }).click();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await addTask(page, unique(browserName, "Passkey check"));
+  expect(await storedCredential(page)).toBe("");
+  const cookie = (await context.cookies()).find((item) => item.name === "__Host-atma-session");
+  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict" });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  expect((await context.cookies()).some((item) => item.name === "__Host-atma-session")).toBe(false);
+  await page.reload();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+});
 
 test("pair, add, complete and confirm", async ({ page, browserName }) => {
   const logs: string[] = [];

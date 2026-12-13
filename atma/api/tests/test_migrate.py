@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 31, "v": 3}          # 30 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 33, "v": 3}          # 32 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()
@@ -153,3 +153,16 @@ def test_connection_lifecycle_migration_is_idempotent(make_database):
         )
     }
     assert "idx_atma_connections_expires_at" in indexes
+
+
+def test_passkey_migration_preserves_existing_invites(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version < "023":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, "INSERT INTO public.atma_connection_invites(id,name,permissions,code_digest,expires_at) "
+              "VALUES (gen_random_uuid(),'legacy',ARRAY['read'],'digest',now()+interval '15 minutes')")
+    assert migrate(url, out=io.StringIO()) == ["023"]
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["023"].read_text())
+    assert _one(url, "SELECT name,passkey_only FROM public.atma_connection_invites") == [("legacy", False)]

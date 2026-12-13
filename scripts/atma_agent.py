@@ -261,6 +261,7 @@ def build_parser():
     invite.add_argument("name", help="what this connection will be called, e.g. phone or laptop-claude-code")
     invite.add_argument("--allow", choices=ALLOW_CHOICES, nargs="+", default=["read"])
     invite.add_argument("--minutes", type=int, default=15, help="how long the code stays valid (default 15)")
+    invite.add_argument("--passkey", action="store_true", help="only redeem this invite by enrolling a passkey in the web app")
     invite.add_argument("--url", help="the bridge URL clients use (default: the first ATMA_PUBLIC_URL)")
     invite.add_argument("--ca", type=Path, help="the private CA clients pin (default: ATMA_TLS_CA, or ca.pem "
                                                 "beside ATMA_TLS_CERT); omit for a publicly trusted certificate")
@@ -365,16 +366,20 @@ def dispatch(args, parser):
     elif args.action == "invite":
         from local_server import ca_file, fingerprint, public_urls
         with db.cursor() as cur:
-            _, code, expires = connections.invite(args.name, args.allow, minutes=args.minutes, cursor=cur)
+            _, code, expires = connections.invite(args.name, args.allow, minutes=args.minutes,
+                                                   passkey_only=args.passkey, cursor=cur)
         urls = public_urls(os.environ.get("ATMA_PUBLIC_URL"))
         url = (args.url or (urls[0] if urls else "https://HOST:PORT")).removesuffix("/mcp")
         ca = args.ca or ca_file()
         pin = f" --fingerprint {fingerprint(ca.read_text())}" if ca else ""
         print(f"Pairing code for {args.name!r}: {code}  (one use, until {expires.astimezone():%H:%M %Z})")
         print(f"Permissions: {', '.join(sorted({'read', *args.allow}))}")
-        print("On the client, with atma/mcp/atma_pair.py from this repository (Python 3.9+, nothing to install):")
-        print(f"  python3 atma_pair.py {url} {code}{pin} --client claude-code")
-        print("An agent can run that command itself. Send the code over a private channel.")
+        if args.passkey:
+            print(f"Open {url}/app/ and use the code to enroll a passkey.")
+        else:
+            print("On the client, with atma/mcp/atma_pair.py from this repository (Python 3.9+, nothing to install):")
+            print(f"  python3 atma_pair.py {url} {code}{pin} --client claude-code")
+            print("An agent can run that command itself. Send the code over a private channel.")
         list_connections(connections)
     elif args.action == "invites":
         list_invites(connections, as_json=args.as_json, include_expired=not args.active_only)

@@ -26,6 +26,28 @@ The same build is meant to be wrapped by a desktop and mobile shell (OMNI-117).
 
 If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already (see [the bridge README](../atma/mcp/README.md#rest)).
 
+### Passkey preview
+
+Set `ATMA_PASSKEY_ORIGIN` on the bridge to the exact HTTPS origin serving `/app/`, for example
+`https://atma.example.test`, and apply the Atma migrations. Use a current browser, and create a separate
+invite for each approved authenticator:
+
+```sh
+./.omni-local/api/bin/python scripts/atma_agent.py invite my-laptop --passkey --allow manage check_in confirm
+```
+
+Open `/app/` at that origin, enter the invite and select **Enroll a passkey**. Use a device-bound
+platform passkey or a physical FIDO2 key that supports discoverable credentials and user verification.
+The preview checks the credential's backup eligibility and refuses syncable passkeys. A physical key
+can be carried between computers. Atma approves the enrolled authenticator.
+
+Use **Sign in with a passkey** after the eight-hour session expires or after signing out.
+The session lives in a Secure, HttpOnly cookie. A fresh launch verifies the session online before
+showing data, and an already open app can queue check-ins offline. Signing out keeps saved
+check-ins for the same connection. **Forget this browser** clears its local data. Revoke access
+server-side with `scripts/atma_agent.py revoke CONNECTION_UUID` using the bridge's environment.
+Existing bearer connections and ordinary invites for REST and MCP still work.
+
 ## How it keeps your data
 
 - The credential lives in this browser's IndexedDB only. It is sent as a bearer header to the bridge and never put in a URL, web storage, a cookie or a log. Settings → Unpair removes it, with the saved copy and anything unsent.

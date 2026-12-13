@@ -72,7 +72,7 @@ def serve(args):
         db = use(args.db)
         db.query("insert into users (id, name, user_type) values (1, 'Owner', 'human') on conflict do nothing")
         db.query("select setval('users_id_seq', 1, true)")
-        env = {"ATMA_CORS_ORIGINS": args.origins or ""}
+        env = {"ATMA_CORS_ORIGINS": args.origins or "", "ATMA_PASSKEY_ORIGIN": f"http://localhost:{args.port}"}
         if args.app_dir:
             env["ATMA_APP_DIR"] = str(Path(args.app_dir).resolve())
         import signal
@@ -95,7 +95,7 @@ def serve(args):
 def invite(args):
     use(args.db)
     from utils import connections
-    _, code, _ = connections.invite(args.name, args.allow, minutes=5)
+    _, code, _ = connections.invite(args.name, args.allow, minutes=5, passkey_only=args.passkey)
     print(code)
 
 
@@ -120,6 +120,7 @@ def main():
     code.add_argument("--db", required=True)
     code.add_argument("--name", default="e2e-app")
     code.add_argument("--allow", nargs="+", default=["check_in", "manage", "confirm"])
+    code.add_argument("--passkey", action="store_true")
     pol = sub.add_parser("policy")
     pol.add_argument("--db", required=True)
     pol.add_argument("--title", required=True)

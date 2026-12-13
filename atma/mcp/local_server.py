@@ -62,6 +62,7 @@ from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, ex
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
+import browser_passkeys
 
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
@@ -562,27 +563,49 @@ async def wait_for_progress(credential, after=None, seconds=20):
 
 
 class Authenticate:
-    def __init__(self, app):
+    def __init__(self, app, passkey_origin=None):
         self.app = app
+        self.passkey_origin = passkey_origin
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         if (scope["type"] != "http" or path in PUBLIC_PATHS or path == APP_PREFIX
-                or path.startswith(APP_PREFIX + "/")):
+                or path.startswith(APP_PREFIX + "/") or path == browser_passkeys.PREFIX
+                or path.startswith(browser_passkeys.PREFIX + "/")):
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
+        session = None
+        if not header and path.startswith("/api/") and self.passkey_origin:
+            request = Request(scope)
+            session = browser_passkeys.request_session(request, self.passkey_origin)
+            if session and request.method not in {"GET", "HEAD"} and not browser_passkeys.same_origin(request, self.passkey_origin):
+                response = JSONResponse({"error": "Atma requests must come from the app's origin."}, status_code=403,
+                                        headers=browser_passkeys.NO_STORE)
+                return await response(scope, receive, send)
+            if session:
+                value = session
         try:
-            if scheme.lower() != "bearer":
+            if not session and scheme.lower() != "bearer":
                 raise PermissionError
-            await asyncio.to_thread(connections.read_identity, value)
+            identity = await asyncio.to_thread(connections.read_identity, value)
+            if session and Request(scope).headers.get("x-atma-connection") != str(identity["id"]):
+                raise PermissionError
         except PermissionError:
             response = JSONResponse({"error":"Valid Atma connection required"}, status_code=401,
-                                    headers={"WWW-Authenticate":'Bearer realm="atma"'})
+                                    headers={"WWW-Authenticate":'Bearer realm="atma"', "Cache-Control":"no-store"})
             return await response(scope, receive, send)
         ctx = http_token.set(value)
         try:
-            await self.app(scope, receive, send)
+            if session:
+                async def send_private(message):
+                    if message["type"] == "http.response.start":
+                        headers = [(name, value) for name, value in message["headers"] if name.lower() != b"cache-control"]
+                        message["headers"] = headers + [(b"cache-control", b"no-store")]
+                    await send(message)
+                await self.app(scope, receive, send_private)
+            else:
+                await self.app(scope, receive, send)
         finally:
             http_token.reset(ctx)
 
@@ -826,7 +849,7 @@ def build_server(public_url=None):
 # checked the credential can read; each write checks its own permission, so a read-only grant gets 403.
 
 def _credential(request: Request) -> str:
-    return request.headers.get("authorization", "").partition(" ")[2]
+    return http_token.get() or request.headers.get("authorization", "").partition(" ")[2]
 
 
 def _request_id(request: Request, given=None) -> str:
@@ -1944,15 +1967,17 @@ def http_app(server, env=None):
     """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/. CORS sits outside
     authentication, so a browser's preflight (which carries no credential) gets its answer."""
     env = os.environ if env is None else env
+    passkey_origin = browser_passkeys.configured_origin(env)
     app = server.streamable_http_app()
     app.state.atma_env = env
     app.router.routes.extend(rest_routes())
+    app.router.routes.extend(browser_passkeys.routes(passkey_origin, PAIRING, _client_address))
     built = app_dir(env)
     if built:
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(RejectUnknownQuery, router=app.router)
-    app.add_middleware(Authenticate)
+    app.add_middleware(Authenticate, passkey_origin=passkey_origin)
     add_cors(app, env)
     # Built on the first request, so these are in place before any response is sent.
     # Application errors are already {"error": "..."}. Starlette's defaults are text/plain.
