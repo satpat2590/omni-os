@@ -10,6 +10,7 @@ and never reads `~/.config/omni/*.env`.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import hashlib
 import json
 import math
@@ -61,6 +62,29 @@ FAILURE_MODE_TO_OWNER_ROLE: dict[str, str] = {
     "classifier_issue": "classifier-engineer",
     "calibration_or_threshold": "soul-tree-trainer",
 }
+
+RATING_CLOSENESS_SCORES: dict[str, Optional[float]] = {
+    "exact": 1.0,
+    "too_granular_child": 0.70,
+    "too_coarse_parent": 0.65,
+    "sibling_miss": 0.40,
+    "same_root_miss": 0.20,
+    "cross_root_miss": 0.0,
+    "false_abstain": 0.0,
+    "false_positive_ood": 0.0,
+    "missing_node": 0.0,
+    "unlabeled": None,
+}
+
+PROBE_RATINGS: tuple[str, ...] = tuple(RATING_CLOSENESS_SCORES.keys())
+
+GRANULARITY_BUCKETS: tuple[str, ...] = (
+    "broad_l1",
+    "mid_l2",
+    "granular_l3",
+    "ood_abstain",
+    "unlabeled",
+)
 
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
@@ -299,6 +323,201 @@ def _extract_top_competitors(trace: Sequence[Mapping[str, Any]], *, limit: int =
     return competitors
 
 
+@dataclass
+class _ProbeContext:
+    """Session-scoped cache reused across all cases in :func:`probe_suite`."""
+
+    resolved_tree_path: Path
+    tree: SoulTree
+    is_default_tree: bool
+    by_id: dict[str, SoulNode]
+    tree_view: Any
+    explicit_nlp: Optional[Path]
+    resolved_nlp: Optional[Path]
+    node_tokens_map: dict[str, set[str]] = field(default_factory=dict)
+    idf_df: dict[str, int] = field(default_factory=dict)
+    classifiers: dict[tuple[Any, ...], Any] = field(default_factory=dict)
+    instant_clf: Any = None
+    instant_clf_loaded: bool = False
+    instant_gate: Optional[float] = None
+    instant_cal: Any = None
+    instant_cal_loaded: bool = False
+    activity_catalog: Any = None
+    activity_catalog_loaded: bool = False
+    onnx_encoder: Any = None
+    onnx_encoder_failed: Optional[str] = None
+    semantic_index: dict[Optional[str], tuple[list[SoulNode], Any]] = field(default_factory=dict)
+    _router_cache_saved: Optional[dict[Any, Any]] = None
+    _router_cal_cache_saved: Optional[dict[Any, Any]] = None
+
+    def ensure_lexical_index(self) -> tuple[dict[str, set[str]], dict[str, int]]:
+        if not self.node_tokens_map:
+            node_tokens_map = {node.id: _node_token_set(node) for node in self.tree.nodes}
+            df: dict[str, int] = {}
+            for toks in node_tokens_map.values():
+                for tok in toks:
+                    df[tok] = df.get(tok, 0) + 1
+            self.node_tokens_map = node_tokens_map
+            self.idf_df = df
+        return self.node_tokens_map, self.idf_df
+
+    def get_registered_classifier(self, backend_name: str, nlp_dir: Optional[Path]) -> Any:
+        multi_root = os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
+        nlp_key = str(nlp_dir) if nlp_dir is not None else None
+        key = (backend_name, nlp_key, multi_root if backend_name in ("local", "hierarchical") else None)
+        if key in self.classifiers:
+            return self.classifiers[key]
+
+        _ensure_api_on_path()
+        from utils.classifiers import get_classifier
+
+        kwargs: dict[str, Any] = {}
+        if nlp_dir is not None:
+            kwargs["nlp_dir"] = str(nlp_dir)
+        if backend_name in ("local", "hierarchical"):
+            kwargs["multi_root"] = multi_root
+
+        try:
+            clf = get_classifier(backend_name, **kwargs)
+        except TypeError:
+            minimal_kwargs = {"nlp_dir": str(nlp_dir)} if nlp_dir is not None else {}
+            try:
+                clf = get_classifier(backend_name, **minimal_kwargs)
+            except TypeError:
+                clf = get_classifier(backend_name)
+        self.classifiers[key] = clf
+        return clf
+
+
+def _build_probe_context(
+    tree_ref: Optional[Union[str, Path]] = None,
+    nlp_dir: Optional[Union[str, Path]] = None,
+) -> _ProbeContext:
+    resolved_tree_path = resolve_tree_path(tree_ref)
+    tree = load_tree(resolved_tree_path)
+    is_default_tree = tree_ref is None and resolved_tree_path.resolve() == DEFAULT_TREE_PATH.resolve()
+
+    _ensure_api_on_path()
+    from utils.classifiers import SoulTreeView
+
+    tree_view = SoulTreeView.load_default(str(resolved_tree_path))
+    explicit_nlp = Path(nlp_dir).expanduser().resolve() if nlp_dir is not None else None
+    resolved_nlp = _resolve_probe_nlp_dir(nlp_dir)
+
+    ctx = _ProbeContext(
+        resolved_tree_path=resolved_tree_path,
+        tree=tree,
+        is_default_tree=is_default_tree,
+        by_id=tree.node_map(),
+        tree_view=tree_view,
+        explicit_nlp=explicit_nlp,
+        resolved_nlp=resolved_nlp,
+    )
+    try:
+        from utils import taxonomy
+
+        ctx.activity_catalog = taxonomy.catalog()
+        ctx.activity_catalog_loaded = True
+    except Exception:
+        ctx.activity_catalog = None
+        ctx.activity_catalog_loaded = True
+    return ctx
+
+
+def _ancestor_ids(by_id: Mapping[str, SoulNode], node: SoulNode) -> list[str]:
+    ancestors: list[str] = []
+    cur: Optional[SoulNode] = node
+    seen: set[str] = set()
+    while cur is not None and cur.id not in seen:
+        seen.add(cur.id)
+        ancestors.append(cur.id)
+        cur = by_id.get(cur.parent) if cur.parent else None
+    return ancestors
+
+
+def _granularity_bucket_for_expected(expected_info: Optional[Mapping[str, Any]]) -> str:
+    if expected_info is None:
+        return "unlabeled"
+    if expected_info.get("expect_abstain"):
+        return "ood_abstain"
+    path = expected_info.get("path") or []
+    depth = len(path)
+    if depth <= 0:
+        return "unlabeled"
+    if depth == 1:
+        return "broad_l1"
+    if depth == 2:
+        return "mid_l2"
+    return "granular_l3"
+
+
+def rate_probe_case(
+    tree: SoulTree,
+    expected_info: Optional[Mapping[str, Any]],
+    primary_result: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Rate a primary backend prediction against the expected Soul Tree target.
+
+    Returns a dict with ``rating``, ``closeness_score`` (``0.0..1.0`` or ``None`` for
+    unlabeled cases), and ``granularity_bucket``.
+    """
+    if expected_info is None:
+        return {
+            "rating": "unlabeled",
+            "closeness_score": None,
+            "granularity_bucket": "unlabeled",
+        }
+
+    bucket = _granularity_bucket_for_expected(expected_info)
+    pred_node_id = primary_result.get("node_id")
+    pred_path = primary_result.get("path") or []
+    pred_abstained = not bool(pred_path)
+    pred_auto = primary_result.get("auto")
+    pred_gate = primary_result.get("gate")
+    pred_conf = float(primary_result.get("confidence") or 0.0)
+
+    if expected_info.get("expect_abstain"):
+        if pred_abstained or (pred_auto is False and pred_gate is not None and pred_conf < float(pred_gate)):
+            rating = "exact"
+        else:
+            rating = "false_positive_ood"
+    elif not expected_info.get("exists"):
+        rating = "missing_node"
+    else:
+        expected_node_id = expected_info.get("node_id")
+        if pred_node_id == expected_node_id:
+            rating = "exact"
+        elif pred_abstained or not pred_node_id:
+            rating = "false_abstain"
+        else:
+            by_id = tree.node_map()
+            exp_node = by_id.get(str(expected_node_id)) if expected_node_id else None
+            pred_node = by_id.get(str(pred_node_id))
+            if exp_node is None or pred_node is None:
+                exp_cat = expected_info.get("category")
+                pred_cat = primary_result.get("category")
+                rating = "same_root_miss" if (exp_cat and pred_cat and exp_cat == pred_cat) else "cross_root_miss"
+            else:
+                exp_ancestors = set(_ancestor_ids(by_id, exp_node))
+                pred_ancestors = set(_ancestor_ids(by_id, pred_node))
+                if pred_node.id in exp_ancestors:
+                    rating = "too_coarse_parent"
+                elif exp_node.id in pred_ancestors:
+                    rating = "too_granular_child"
+                elif exp_node.category == pred_node.category and exp_node.parent == pred_node.parent:
+                    rating = "sibling_miss"
+                elif exp_node.category == pred_node.category:
+                    rating = "same_root_miss"
+                else:
+                    rating = "cross_root_miss"
+
+    return {
+        "rating": rating,
+        "closeness_score": RATING_CLOSENESS_SCORES[rating],
+        "granularity_bucket": bucket,
+    }
+
+
 def _run_instant_backend(
     title: str,
     description: str,
@@ -309,6 +528,7 @@ def _run_instant_backend(
     tree_path: Path,
     is_default_tree: bool,
     nlp_dir_override: Optional[Path],
+    context: Optional[_ProbeContext] = None,
 ) -> dict[str, Any]:
     """Run live instant capture path (`taxonomy.lookup` + `router.route`) without DB or cache mutation."""
     _ensure_api_on_path()
@@ -317,7 +537,12 @@ def _run_instant_backend(
     from utils.classifiers.calibration import CalibratedClassifier
 
     t0 = time.perf_counter()
-    gate = float(router.min_confidence())
+    if context is not None and context.instant_gate is not None:
+        gate = context.instant_gate
+    else:
+        gate = float(router.min_confidence())
+        if context is not None:
+            context.instant_gate = gate
 
     if not (title or "").strip():
         return {
@@ -370,17 +595,22 @@ def _run_instant_backend(
     # Live path via router.route when probing the default tree without nlp_dir override,
     # while snapshotting and restoring router caches so probe never mutates router state.
     if is_default_tree and nlp_dir_override is None:
-        with router._lock:
-            saved_cache = dict(router._cache)
-            saved_cal_cache = dict(router._calibration_cache)
-        try:
+        # When called from probe_suite with a context whose router caches are already saved
+        # around the whole suite, let router.route reuse its own cache across cases.
+        if context is not None and context._router_cache_saved is not None:
             routed = router.route(title, description, hint)
-        finally:
+        else:
             with router._lock:
-                router._cache.clear()
-                router._cache.update(saved_cache)
-                router._calibration_cache.clear()
-                router._calibration_cache.update(saved_cal_cache)
+                saved_cache = dict(router._cache)
+                saved_cal_cache = dict(router._calibration_cache)
+            try:
+                routed = router.route(title, description, hint)
+            finally:
+                with router._lock:
+                    router._cache.clear()
+                    router._cache.update(saved_cache)
+                    router._calibration_cache.clear()
+                    router._calibration_cache.update(saved_cal_cache)
 
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if routed is None:
@@ -441,35 +671,48 @@ def _run_instant_backend(
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    backend_name = router._backend()
-    multi_root = os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
-    eff_nlp = str(nlp_dir_override) if nlp_dir_override is not None else os.environ.get("ATMA_CLASSIFIER_NLP_DIR", "").strip()
-    local_kwargs = {"nlp_dir": eff_nlp} if eff_nlp else {}
-    if backend_name == "local":
-        clf = HierarchicalClassifier("local", multi_root=multi_root, **local_kwargs)
-    elif backend_name in ("decision", "llm"):
-        clf = HierarchicalClassifier(
-            backend_name,
-            multi_root=multi_root,
-            fallback_scorer=LocalHybridScorer(**local_kwargs),
-        )
+    if context is not None and context.instant_clf_loaded:
+        clf = context.instant_clf
     else:
-        try:
-            clf = get_classifier(backend_name, **local_kwargs)
-        except TypeError:
-            clf = get_classifier(backend_name)
+        backend_name = router._backend()
+        multi_root = os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
+        eff_nlp = str(nlp_dir_override) if nlp_dir_override is not None else os.environ.get("ATMA_CLASSIFIER_NLP_DIR", "").strip()
+        local_kwargs = {"nlp_dir": eff_nlp} if eff_nlp else {}
+        if backend_name == "local":
+            clf = HierarchicalClassifier("local", multi_root=multi_root, **local_kwargs)
+        elif backend_name in ("decision", "llm"):
+            clf = HierarchicalClassifier(
+                backend_name,
+                multi_root=multi_root,
+                fallback_scorer=LocalHybridScorer(**local_kwargs),
+            )
+        else:
+            try:
+                clf = get_classifier(backend_name, **local_kwargs)
+            except TypeError:
+                clf = get_classifier(backend_name)
 
-    with router._lock:
-        saved_cal_cache = dict(router._calibration_cache)
-    try:
-        cal = router.calibration()
-    finally:
-        with router._lock:
-            router._calibration_cache.clear()
-            router._calibration_cache.update(saved_cal_cache)
+        if context is not None and context.instant_cal_loaded:
+            cal = context.instant_cal
+        else:
+            with router._lock:
+                saved_cal_cache = dict(router._calibration_cache)
+            try:
+                cal = router.calibration()
+            finally:
+                with router._lock:
+                    router._calibration_cache.clear()
+                    router._calibration_cache.update(saved_cal_cache)
+            if context is not None:
+                context.instant_cal = cal
+                context.instant_cal_loaded = True
 
-    if cal is not None:
-        clf = CalibratedClassifier(clf, cal)
+        if cal is not None:
+            clf = CalibratedClassifier(clf, cal)
+
+        if context is not None:
+            context.instant_clf = clf
+            context.instant_clf_loaded = True
 
     root_hint = hint if hint in tree_view.roots else None
     result = clf.classify(title=title, description=description or "", hint=None, tree=tree_view)
@@ -528,28 +771,31 @@ def _run_registered_backend(
     *,
     tree_view: Any,
     nlp_dir: Optional[Path],
+    context: Optional[_ProbeContext] = None,
 ) -> dict[str, Any]:
     """Dynamically resolve and run a registered classifier backend via ``get_classifier``."""
     _ensure_api_on_path()
     from utils.classifiers import get_classifier
 
     t0 = time.perf_counter()
-    kwargs: dict[str, Any] = {}
-    if nlp_dir is not None:
-        kwargs["nlp_dir"] = str(nlp_dir)
-    if backend_name in ("local", "hierarchical"):
-        kwargs["multi_root"] = os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
-
     try:
-        try:
-            clf = get_classifier(backend_name, **kwargs)
-        except TypeError:
-            # Retry without optional kwargs that a specific backend may not accept.
-            minimal_kwargs = {"nlp_dir": str(nlp_dir)} if nlp_dir is not None else {}
+        if context is not None:
+            clf = context.get_registered_classifier(backend_name, nlp_dir)
+        else:
+            kwargs: dict[str, Any] = {}
+            if nlp_dir is not None:
+                kwargs["nlp_dir"] = str(nlp_dir)
+            if backend_name in ("local", "hierarchical"):
+                kwargs["multi_root"] = os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
             try:
-                clf = get_classifier(backend_name, **minimal_kwargs)
+                clf = get_classifier(backend_name, **kwargs)
             except TypeError:
-                clf = get_classifier(backend_name)
+                # Retry without optional kwargs that a specific backend may not accept.
+                minimal_kwargs = {"nlp_dir": str(nlp_dir)} if nlp_dir is not None else {}
+                try:
+                    clf = get_classifier(backend_name, **minimal_kwargs)
+                except TypeError:
+                    clf = get_classifier(backend_name)
         result = clf.classify(
             title=title,
             description=description or "",
@@ -603,6 +849,7 @@ def _run_semantic_backend(
     tree: SoulTree,
     nlp_dir: Optional[Path],
     top_k: int = 5,
+    context: Optional[_ProbeContext] = None,
 ) -> dict[str, Any]:
     """Run dense ONNX cosine retrieval against positive Soul Tree node docs (graceful when offline)."""
     t0 = time.perf_counter()
@@ -617,26 +864,54 @@ def _run_semantic_backend(
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    try:
-        encoder = _load_onnx_text_encoder(nlp_dir)
-        nodes = [n for n in tree.nodes if not hint or n.category == hint]
-        if not nodes:
-            nodes = list(tree.nodes)
-        query = ". ".join(part.strip() for part in (title, description) if part and part.strip())
-        docs = [query, *[node_positive_doc(node) for node in nodes]]
-        vectors = _l2_normalize_rows(encoder.encode(docs))
-        q_vec = vectors[0]
-        scored = [
-            (node, _dense_cosine(q_vec, vec))
-            for node, vec in zip(nodes, vectors[1:])
-        ]
-        scored.sort(key=lambda pair: (-pair[1], pair[0].id))
-    except Exception as exc:
+    if context is not None and context.onnx_encoder_failed is not None:
         return {
             "backend": "semantic",
             "available": False,
             "nlp_dir": str(nlp_dir),
-            "reason": f"{type(exc).__name__}: {exc}",
+            "reason": context.onnx_encoder_failed,
+            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
+    try:
+        if context is not None and context.onnx_encoder is not None:
+            encoder = context.onnx_encoder
+        else:
+            encoder = _load_onnx_text_encoder(nlp_dir)
+            if context is not None:
+                context.onnx_encoder = encoder
+
+        query = ". ".join(part.strip() for part in (title, description) if part and part.strip())
+        if context is not None and hint in context.semantic_index:
+            nodes, node_vecs = context.semantic_index[hint]
+            q_vec = _l2_normalize_rows(encoder.encode([query]))[0]
+        else:
+            nodes = [n for n in tree.nodes if not hint or n.category == hint]
+            if not nodes:
+                nodes = list(tree.nodes)
+            if context is not None:
+                node_vecs = _l2_normalize_rows(encoder.encode([node_positive_doc(node) for node in nodes]))
+                context.semantic_index[hint] = (nodes, node_vecs)
+                q_vec = _l2_normalize_rows(encoder.encode([query]))[0]
+            else:
+                docs = [query, *[node_positive_doc(node) for node in nodes]]
+                vectors = _l2_normalize_rows(encoder.encode(docs))
+                q_vec = vectors[0]
+                node_vecs = vectors[1:]
+        scored = [
+            (node, _dense_cosine(q_vec, vec))
+            for node, vec in zip(nodes, node_vecs)
+        ]
+        scored.sort(key=lambda pair: (-pair[1], pair[0].id))
+    except Exception as exc:
+        reason = f"{type(exc).__name__}: {exc}"
+        if context is not None and context.onnx_encoder is None:
+            context.onnx_encoder_failed = reason
+        return {
+            "backend": "semantic",
+            "available": False,
+            "nlp_dir": str(nlp_dir),
+            "reason": reason,
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
@@ -722,14 +997,18 @@ def _compute_lexical_neighbors(
     task_tokens: list[str],
     *,
     top_k: int = 5,
+    context: Optional[_ProbeContext] = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Rank Soul Tree nodes by IDF-weighted lexical overlap with the task."""
     n_nodes = max(len(tree.nodes), 1)
-    node_tokens_map = {node.id: _node_token_set(node) for node in tree.nodes}
-    df: dict[str, int] = {}
-    for toks in node_tokens_map.values():
-        for tok in toks:
-            df[tok] = df.get(tok, 0) + 1
+    if context is not None:
+        node_tokens_map, df = context.ensure_lexical_index()
+    else:
+        node_tokens_map = {node.id: _node_token_set(node) for node in tree.nodes}
+        df = {}
+        for toks in node_tokens_map.values():
+            for tok in toks:
+                df[tok] = df.get(tok, 0) + 1
 
     unique_task = list(dict.fromkeys(task_tokens))
     task_idf_sum = sum(math.log((n_nodes + 1) / (df.get(t, 0) + 1)) + 1.0 for t in unique_task) or 1.0
@@ -1087,6 +1366,7 @@ def probe_task(
     board_domain: str = SOUL_TREE_BOARD_DOMAIN,
     board_bin: Optional[Union[str, Path]] = None,
     board_runner: Any = None,
+    context: Optional[_ProbeContext] = None,
 ) -> dict[str, Any]:
     """Probe a sample task through live Atma classifiers, inspect Soul Tree rubrics, and diagnose."""
     clean_title = (title or "").strip()
@@ -1094,18 +1374,28 @@ def probe_task(
         raise ValueError("Task title cannot be empty.")
     clean_desc = (description or "").strip()
 
-    resolved_tree_path = resolve_tree_path(tree_ref)
-    tree = load_tree(resolved_tree_path)
-    is_default_tree = tree_ref is None and resolved_tree_path.resolve() == DEFAULT_TREE_PATH.resolve()
+    if context is not None:
+        resolved_tree_path = context.resolved_tree_path
+        tree = context.tree
+        is_default_tree = context.is_default_tree
+        by_id = context.by_id
+        tree_view = context.tree_view
+        explicit_nlp = context.explicit_nlp
+        resolved_nlp = context.resolved_nlp
+    else:
+        resolved_tree_path = resolve_tree_path(tree_ref)
+        tree = load_tree(resolved_tree_path)
+        is_default_tree = tree_ref is None and resolved_tree_path.resolve() == DEFAULT_TREE_PATH.resolve()
+        by_id = tree.node_map()
 
-    _ensure_api_on_path()
-    from utils.classifiers import SoulTreeView
+        _ensure_api_on_path()
+        from utils.classifiers import SoulTreeView
 
-    tree_view = SoulTreeView.load_default(str(resolved_tree_path))
+        tree_view = SoulTreeView.load_default(str(resolved_tree_path))
+        explicit_nlp = Path(nlp_dir).expanduser().resolve() if nlp_dir is not None else None
+        resolved_nlp = _resolve_probe_nlp_dir(nlp_dir)
+
     requested_backends = _parse_backends(backends)
-
-    explicit_nlp = Path(nlp_dir).expanduser().resolve() if nlp_dir is not None else None
-    resolved_nlp = _resolve_probe_nlp_dir(nlp_dir)
 
     backend_results: dict[str, dict[str, Any]] = {}
     for bname in requested_backends:
@@ -1119,6 +1409,7 @@ def probe_task(
                 tree_path=resolved_tree_path,
                 is_default_tree=is_default_tree,
                 nlp_dir_override=explicit_nlp,
+                context=context,
             )
         elif bname == "semantic":
             backend_results[bname] = _run_semantic_backend(
@@ -1128,6 +1419,7 @@ def probe_task(
                 tree=tree,
                 nlp_dir=resolved_nlp,
                 top_k=top_k_neighbors,
+                context=context,
             )
         else:
             # For `local`, pass nlp_dir only when explicitly requested (matching live env)
@@ -1145,15 +1437,20 @@ def probe_task(
                 hint,
                 tree_view=tree_view,
                 nlp_dir=backend_nlp,
+                context=context,
             )
 
     primary_key = "instant" if "instant" in backend_results else requested_backends[0]
     primary_res = backend_results.get(primary_key) or {}
     matched_node_id = primary_res.get("node_id")
-    by_id = tree.node_map()
 
     task_tokens = _tokenize_raw(f"{clean_title} {clean_desc}")
-    lexical_neighbors, rank_by_id = _compute_lexical_neighbors(tree, task_tokens, top_k=top_k_neighbors)
+    lexical_neighbors, rank_by_id = _compute_lexical_neighbors(
+        tree,
+        task_tokens,
+        top_k=top_k_neighbors,
+        context=context,
+    )
 
     matched_rubric: Optional[dict[str, Any]] = None
     if matched_node_id and matched_node_id in by_id:
@@ -1166,6 +1463,7 @@ def probe_task(
         expected_rubric = _inspect_node_rubric(tree, by_id[expected_info["node_id"]], task_tokens)
         expected_rubric["lexical_rank"] = rank_by_id.get(expected_info["node_id"])
 
+    rating_info = rate_probe_case(tree, expected_info, primary_res)
     diagnosis = _diagnose_probe(
         title=clean_title,
         description=clean_desc,
@@ -1177,6 +1475,9 @@ def probe_task(
         expected_rubric=expected_rubric,
         lexical_neighbors=lexical_neighbors,
     )
+    diagnosis["rating"] = rating_info["rating"]
+    diagnosis["closeness_score"] = rating_info["closeness_score"]
+    diagnosis["granularity_bucket"] = rating_info["granularity_bucket"]
 
     board_action: Optional[dict[str, Any]] = None
     if create_card:
@@ -1316,6 +1617,21 @@ def render_probe_report(report: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _extract_case_expected(case: Mapping[str, Any]) -> Optional[str]:
+    if case.get("expect_abstain"):
+        return "abstain"
+    if "expected" in case and case.get("expected") is not None:
+        raw = str(case.get("expected")).strip()
+        return raw or None
+    category = str(case.get("expected_category") or "").strip()
+    path = [str(p).strip() for p in (case.get("expected_path") or []) if str(p).strip()]
+    if category:
+        return "/".join([category, *path]) if path else category
+    if path:
+        return "/".join(path)
+    return None
+
+
 def probe_suite(
     benchmark,
     *,
@@ -1329,18 +1645,20 @@ def probe_suite(
     board_runner=None,
     split=None,
     limit=None,
+    bucket: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Run a curated benchmark of tasks through the Odin backends and triage every failure.
+    """Run a curated benchmark or ad-hoc task list through Odin backends and rate/triage each case.
 
     ``benchmark`` is a path to a JSON file (a list of cases or ``{"cases": [...]}``) or an
-    in-memory sequence of case mappings. Each case uses the classifier-benchmark shape:
-    ``title``, ``description``, ``expected_category``, ``expected_path``, optional
-    ``expect_abstain``, and optional ``split``.
+    in-memory sequence of case mappings. Supports both the full classifier-benchmark shape
+    (``title``, ``description``, ``expected_category``, ``expected_path``, optional
+    ``expect_abstain``, optional ``split``) and simplified/unlabeled ad-hoc lists
+    (``{"title": ..., "expected": ...}`` or ``{"title": ...}``).
 
-    Every case is probed with :func:`probe_task`; a case whose diagnosis verdict is not
-    ``correct`` is counted as triaged. With ``create_card=True``, each triaged case files a
-    deduplicated Soul Tree board card (injectable ``board_runner`` for tests). Returns a rollup
-    with per-case verdicts plus aggregate ``passed`` / ``triaged`` counts.
+    Loads Soul Tree, NLP dir, activity catalog, and classifier backends once via
+    :class:`_ProbeContext`, probes every case, computes granularity/closeness ratings, and
+    returns an enriched aggregate rollup. With ``create_card=True``, each failing case files
+    a deduplicated Soul Tree board card (injectable ``board_runner`` for tests).
     """
     if isinstance(benchmark, (str, Path)):
         data = json.loads(Path(benchmark).read_text(encoding="utf-8"))
@@ -1349,54 +1667,234 @@ def probe_suite(
         cases = list(benchmark)
     if split is not None:
         cases = [c for c in cases if c.get("split") == split]
+    if bucket is not None and bucket not in GRANULARITY_BUCKETS:
+        cases = [c for c in cases if c.get("bucket") == bucket]
     if limit is not None:
         cases = cases[: int(limit)]
 
+    ctx = _build_probe_context(tree_ref=tree_ref, nlp_dir=nlp_dir)
+    requested_backends = _parse_backends(backends)
+
+    _ensure_api_on_path()
+    from utils import router
+
+    save_router = "instant" in requested_backends and ctx.is_default_tree and ctx.explicit_nlp is None
+    if save_router:
+        with router._lock:
+            ctx._router_cache_saved = dict(router._cache)
+            ctx._router_cal_cache_saved = dict(router._calibration_cache)
+
     results: list[dict[str, Any]] = []
-    for case in cases:
-        title = str(case.get("title") or "").strip()
-        if not title:
-            continue
-        description = str(case.get("description") or "")
-        if case.get("expect_abstain"):
-            expected = "abstain"
-        else:
-            category = str(case.get("expected_category") or "")
-            path = [str(p) for p in (case.get("expected_path") or []) if str(p).strip()]
-            expected = "/".join([category, *path]) if category else ("/".join(path) if path else None)
-        report = probe_task(
-            title,
-            description=description,
-            expected=expected,
-            backends=backends,
-            tree_ref=tree_ref,
-            nlp_dir=nlp_dir,
-            create_card=create_card,
-            ready=ready,
-            board_domain=board_domain,
-            board_bin=board_bin,
-            board_runner=board_runner,
-        )
-        verdict = report["diagnosis"].get("verdict")
-        action = report.get("board_action") or {}
-        results.append(
-            {
+    try:
+        for case in cases:
+            title = str(case.get("title") or "").strip()
+            if not title:
+                continue
+            description = str(case.get("description") or "")
+            hint = case.get("hint")
+            expected = _extract_case_expected(case)
+            report = probe_task(
+                title,
+                description=description,
+                hint=hint,
+                expected=expected,
+                backends=requested_backends,
+                tree_ref=tree_ref,
+                nlp_dir=nlp_dir,
+                create_card=create_card,
+                ready=ready,
+                board_domain=board_domain,
+                board_bin=board_bin,
+                board_runner=board_runner,
+                context=ctx,
+            )
+            diag = report["diagnosis"]
+            primary_key = report.get("primary_backend")
+            primary_res = (report.get("backends") or {}).get(primary_key) or {}
+            action = report.get("board_action") or {}
+            backend_agreement = {
+                bname: res.get("node_id")
+                for bname, res in (report.get("backends") or {}).items()
+                if res.get("available")
+            }
+            record = {
                 "id": case.get("id"),
                 "title": title,
-                "verdict": verdict,
+                "verdict": diag.get("verdict"),
+                "expected": expected,
+                "predicted_node_id": primary_res.get("node_id"),
+                "confidence": primary_res.get("confidence"),
+                "auto": primary_res.get("auto"),
+                "rating": diag.get("rating"),
+                "closeness_score": diag.get("closeness_score"),
+                "granularity_bucket": diag.get("granularity_bucket"),
+                "failure_mode": diag.get("failure_mode"),
+                "suggested_board_kind": diag.get("suggested_board_kind"),
+                "suggested_owner_role": diag.get("suggested_owner_role"),
+                "reasons": list(diag.get("reasons") or []),
+                "backend_agreement": backend_agreement,
                 "card_created": bool(action.get("created")),
                 "card_deduplicated": bool(action.get("deduplicated")),
-                "primary_backend": report.get("primary_backend"),
+                "primary_backend": primary_key,
             }
-        )
+            if bucket is not None and bucket in GRANULARITY_BUCKETS and record["granularity_bucket"] != bucket:
+                continue
+            results.append(record)
+    finally:
+        if save_router and ctx._router_cache_saved is not None and ctx._router_cal_cache_saved is not None:
+            with router._lock:
+                router._cache.clear()
+                router._cache.update(ctx._router_cache_saved)
+                router._calibration_cache.clear()
+                router._calibration_cache.update(ctx._router_cal_cache_saved)
+            ctx._router_cache_saved = None
+            ctx._router_cal_cache_saved = None
 
     passed = sum(1 for r in results if r["verdict"] == "correct")
+    scored_values = [float(r["closeness_score"]) for r in results if r["closeness_score"] is not None]
+    mean_closeness = round(sum(scored_values) / len(scored_values), 4) if scored_values else None
+
+    by_rating: dict[str, int] = {}
+    by_failure_mode: dict[str, int] = {}
+    bucket_acc: dict[str, list[dict[str, Any]]] = {}
+    for r in results:
+        rating_key = r["rating"] or "unlabeled"
+        by_rating[rating_key] = by_rating.get(rating_key, 0) + 1
+        fm = r.get("failure_mode")
+        if fm is not None:
+            by_failure_mode[fm] = by_failure_mode.get(fm, 0) + 1
+        bkey = r.get("granularity_bucket") or "unlabeled"
+        bucket_acc.setdefault(bkey, []).append(r)
+
+    by_granularity_bucket: dict[str, dict[str, Any]] = {}
+    for bkey, items in bucket_acc.items():
+        b_scores = [float(i["closeness_score"]) for i in items if i["closeness_score"] is not None]
+        b_passed = sum(1 for i in items if i["verdict"] == "correct")
+        by_granularity_bucket[bkey] = {
+            "total": len(items),
+            "passed": b_passed,
+            "triaged": len(items) - b_passed,
+            "mean_closeness": round(sum(b_scores) / len(b_scores), 4) if b_scores else None,
+        }
+
     return {
         "schema_version": 1,
         "total": len(results),
         "passed": passed,
         "triaged": len(results) - passed,
+        "mean_closeness": mean_closeness,
+        "by_rating": by_rating,
+        "by_failure_mode": by_failure_mode,
+        "by_granularity_bucket": by_granularity_bucket,
         "create_card": bool(create_card),
-        "backends": list(_parse_backends(backends)),
+        "backends": list(requested_backends),
         "cases": results,
     }
+
+
+def render_probe_suite_report(report: Mapping[str, Any], fmt: str = "text") -> str:
+    """Render a probe-suite rollup in ``text`` or ``markdown`` format."""
+    norm_fmt = (fmt or "text").strip().lower()
+    if norm_fmt == "json":
+        return json.dumps(report, indent=2, ensure_ascii=False)
+    if norm_fmt not in ("text", "markdown"):
+        raise ValueError(f"Unsupported probe-suite format: {fmt!r} (expected 'text' or 'markdown').")
+
+    total = report.get("total", 0)
+    passed = report.get("passed", 0)
+    triaged = report.get("triaged", 0)
+    mean_closeness = report.get("mean_closeness")
+    closeness_str = f"{mean_closeness:.4f}" if isinstance(mean_closeness, (int, float)) else "n/a"
+    backends = ", ".join(report.get("backends") or [])
+    by_rating = report.get("by_rating") or {}
+    by_failure_mode = report.get("by_failure_mode") or {}
+    by_bucket = report.get("by_granularity_bucket") or {}
+    cases = report.get("cases") or []
+
+    if norm_fmt == "markdown":
+        lines: list[str] = [
+            "## Soul Tree Probe Suite Report",
+            f"- **Total:** {total} | **Passed:** {passed} | **Triaged:** {triaged} | **Mean Closeness:** {closeness_str}",
+            f"- **Backends:** `{backends}`",
+            "",
+        ]
+        if by_bucket:
+            lines.extend([
+                "### By Granularity Bucket",
+                "| Bucket | Total | Passed | Triaged | Mean Closeness |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ])
+            for bkey, info in by_bucket.items():
+                bc = info.get("mean_closeness")
+                bc_str = f"{bc:.4f}" if isinstance(bc, (int, float)) else "n/a"
+                lines.append(
+                    f"| `{bkey}` | {info.get('total', 0)} | {info.get('passed', 0)} | {info.get('triaged', 0)} | {bc_str} |"
+                )
+            lines.append("")
+        if by_rating:
+            lines.extend([
+                "### By Rating",
+                "| Rating | Count |",
+                "| --- | ---: |",
+            ])
+            for rkey, count in sorted(by_rating.items()):
+                lines.append(f"| `{rkey}` | {count} |")
+            lines.append("")
+        if by_failure_mode:
+            lines.extend([
+                "### By Failure Mode",
+                "| Failure Mode | Count |",
+                "| --- | ---: |",
+            ])
+            for fkey, count in sorted(by_failure_mode.items()):
+                lines.append(f"| `{fkey}` | {count} |")
+            lines.append("")
+        lines.extend([
+            "### Cases",
+            "| ID | Title | Bucket | Expected | Predicted | Conf | Auto | Rating | Closeness | Failure Mode | Owner |",
+            "| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- | --- |",
+        ])
+        for case in cases:
+            cid = case.get("id") or "-"
+            title = str(case.get("title") or "").replace("|", "\\|")
+            bkt = case.get("granularity_bucket") or "-"
+            exp = case.get("expected") or "-"
+            pred = case.get("predicted_node_id") or "(abstain)"
+            conf = case.get("confidence")
+            conf_str = f"{float(conf):.4f}" if isinstance(conf, (int, float)) else "-"
+            auto = "-" if case.get("auto") is None else str(case.get("auto"))
+            rating = case.get("rating") or "-"
+            cs = case.get("closeness_score")
+            cs_str = f"{float(cs):.2f}" if isinstance(cs, (int, float)) else "n/a"
+            fm = case.get("failure_mode") or "-"
+            owner = case.get("suggested_owner_role") or "-"
+            lines.append(
+                f"| `{cid}` | {title} | `{bkt}` | `{exp}` | `{pred}` | {conf_str} | {auto} | `{rating}` | {cs_str} | `{fm}` | `{owner}` |"
+            )
+        return "\n".join(lines)
+
+    # text format
+    lines = [
+        f"passed {passed}/{total}, triaged {triaged}, mean_closeness={closeness_str}",
+    ]
+    if by_bucket:
+        bucket_parts = []
+        for bkey, info in by_bucket.items():
+            bc = info.get("mean_closeness")
+            bc_str = f"{bc:.4f}" if isinstance(bc, (int, float)) else "n/a"
+            bucket_parts.append(f"{bkey}={info.get('passed', 0)}/{info.get('total', 0)} ({bc_str})")
+        lines.append("buckets: " + ", ".join(bucket_parts))
+    if by_rating:
+        lines.append("ratings: " + ", ".join(f"{k}={v}" for k, v in sorted(by_rating.items())))
+    if by_failure_mode:
+        lines.append("failure_modes: " + ", ".join(f"{k}={v}" for k, v in sorted(by_failure_mode.items())))
+    for case in cases:
+        if case.get("verdict") != "correct":
+            cs = case.get("closeness_score")
+            cs_str = f"{float(cs):.2f}" if isinstance(cs, (int, float)) else "n/a"
+            lines.append(
+                f"  [{case.get('verdict')}|{case.get('rating')}:{cs_str}|{case.get('granularity_bucket')}] "
+                f"{case.get('id')}: {case.get('title')} "
+                f"(pred={case.get('predicted_node_id') or 'abstain'}, exp={case.get('expected') or '-'})"
+            )
+    return "\n".join(lines)

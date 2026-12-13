@@ -57,6 +57,7 @@ from atma.soul_tree import (
     validate_catalog,
     validate_tree,
 )
+from atma.soul_tree.probe import render_probe_suite_report
 
 
 def _json_default(value: Any) -> Any:
@@ -420,14 +421,17 @@ def _cmd_tree_probe_suite(args: argparse.Namespace) -> int:
         board_domain=args.board_domain,
         split=args.split,
         limit=args.limit,
+        bucket=args.bucket,
     )
-    if args.json:
+    fmt = "json" if args.json else (args.format or "text")
+    if fmt == "json":
         _emit_json(rollup)
     else:
-        print(f"passed {rollup['passed']}/{rollup['total']}, triaged {rollup['triaged']}")
-        for case in rollup["cases"]:
-            if case["verdict"] != "correct":
-                print(f"  [{case['verdict']}] {case['id']}: {case['title']}")
+        print(render_probe_suite_report(rollup, fmt=fmt))
+    if args.min_closeness is not None:
+        mean_c = rollup.get("mean_closeness")
+        if mean_c is None or float(mean_c) < float(args.min_closeness):
+            return 1
     return 0
 
 def _cmd_tree_probe(args: argparse.Namespace) -> int:
@@ -1990,8 +1994,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ready", action="store_true", help="Start created cards in 'ready' status.")
     p.add_argument("--board-domain", default=SOUL_TREE_BOARD_DOMAIN, help="Target board domain for --create-card.")
     p.add_argument("--split", default=None, help="Only run cases with this split (dev_cal|holdout).")
+    p.add_argument(
+        "--bucket",
+        default=None,
+        help="Filter by granularity bucket (broad_l1|mid_l2|granular_l3|ood_abstain|unlabeled) or case bucket tag.",
+    )
     p.add_argument("--limit", type=int, default=None, help="Only run the first N cases.")
-    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.add_argument(
+        "--format",
+        choices=("text", "markdown", "json"),
+        default="text",
+        help="Output format for probe-suite rollup (default: text; --json overrides to json).",
+    )
+    p.add_argument(
+        "--min-closeness",
+        type=float,
+        default=None,
+        help="Exit with code 1 if aggregate mean_closeness is below this threshold (0.0..1.0).",
+    )
+    p.add_argument("--json", action="store_true", help="Emit JSON output (overrides --format).")
     p.set_defaults(func=_cmd_tree_probe_suite)
 
     board_p = tree_sub.add_parser(

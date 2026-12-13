@@ -1300,3 +1300,104 @@ def test_wrapper_scripts_resolve_venv_via_git_common_dir(tmp_path):
         assert sym_res.returncode == 0, f"symlink {name} failed: {sym_res.stderr}"
         assert "RESOLVED_VENV" in sym_res.stdout
         assert f"ARGS=-m {expected_mod} --help" in sym_res.stdout
+
+
+def test_cli_probe_suite_formats_bucket_and_min_closeness(monkeypatch, tmp_path, capsys):
+    """CLI `soul-tree probe-suite` supports --format, --json, --bucket, and --min-closeness."""
+    monkeypatch.setenv("ATMA_DISABLE_DEFAULT_NLP_CACHE", "1")
+    monkeypatch.delenv("ATMA_CLASSIFIER_NLP_DIR", raising=False)
+
+    bench_path = tmp_path / "adhoc.json"
+    bench_path.write_text(
+        json.dumps(
+            [
+                {"id": "c-pass", "title": "Practice hiragana", "expected": "mental/languages/japanese/hiragana"},
+                {"id": "c-miss", "title": "Read a book", "expected": "mental/missing/leaf"},
+                {"id": "c-unlabeled", "title": "Wash the car"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    # 1. --format markdown
+    rc = cli_main(["soul-tree", "probe-suite", str(bench_path), "--backends", "instant,local", "--format", "markdown"])
+    assert rc == 0
+    md_out = capsys.readouterr().out
+    assert "## Soul Tree Probe Suite Report" in md_out
+    assert "### By Granularity Bucket" in md_out
+    assert "c-pass" in md_out
+
+    # 2. --json overrides --format markdown
+    rc = cli_main(
+        [
+            "soul-tree",
+            "probe-suite",
+            str(bench_path),
+            "--backends",
+            "instant,local",
+            "--format",
+            "markdown",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 3
+    assert "mean_closeness" in payload
+    assert "by_rating" in payload
+    assert "by_failure_mode" in payload
+    assert "by_granularity_bucket" in payload
+
+    # 3. --bucket filters to granularity_bucket
+    rc = cli_main(
+        [
+            "soul-tree",
+            "probe-suite",
+            str(bench_path),
+            "--backends",
+            "instant",
+            "--bucket",
+            "granular_l3",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    filtered = json.loads(capsys.readouterr().out)
+    assert filtered["total"] == 1
+    assert filtered["cases"][0]["id"] == "c-pass"
+    assert filtered["mean_closeness"] == pytest.approx(1.0)
+
+    # 4. --min-closeness passes when met and returns 1 when below threshold
+    rc_ok = cli_main(
+        [
+            "soul-tree",
+            "probe-suite",
+            str(bench_path),
+            "--backends",
+            "instant",
+            "--bucket",
+            "granular_l3",
+            "--min-closeness",
+            "0.9",
+            "--format",
+            "text",
+        ]
+    )
+    assert rc_ok == 0
+    assert "mean_closeness=1.0000" in capsys.readouterr().out
+
+    rc_fail = cli_main(
+        [
+            "soul-tree",
+            "probe-suite",
+            str(bench_path),
+            "--backends",
+            "instant",
+            "--min-closeness",
+            "0.9",
+            "--format",
+            "text",
+        ]
+    )
+    assert rc_fail == 1
+    assert "mean_closeness=0.5000" in capsys.readouterr().out
