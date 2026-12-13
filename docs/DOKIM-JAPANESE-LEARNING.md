@@ -60,7 +60,7 @@ fields, not accepted keys in today's task verification or tree schemas.
 | Curriculum | `curriculum_id`, immutable `version` and content hash, locale, objective definitions, prerequisite DAG, rank policy, licensed content references |
 | Objective | Stable `objective_id`, `progress_mode: accumulating\|mastery`, finite item-set version, required modalities, mastery policy version, optional Soul Tree binding |
 | Binding | Curriculum/objective version to tree-pack identity, pack revision and node ID; a display/classification mapping, not the owner of task history |
-| Prerequisite | Source objective, destination objective, minimum score, required coverage/modalities, freshness rule, `recommended\|required_for_milestone` |
+| Prerequisite | Source objective and required content version, destination objective, minimum score, required coverage/modalities, freshness rule, `recommended\|required_for_milestone` |
 | Attempt | Owner, installation-issued session/attempt IDs, item and prompt variant, objective/content version, modality, submitted answer, first-response grade, hint state, UTC timestamps |
 | Mastery assessment | Owner, objective/version, source attempt/evidence IDs, policy version, score/coverage snapshot, verdict, reason, superseded assessment if correcting |
 | Learner projection | Owner and objective/version, learned score, demonstrated score, freshness, due items, latest assessment IDs; rebuildable from the append-only ledger |
@@ -159,7 +159,10 @@ objective list alone. Speaking and writing have their own outcomes.
 
 ## First deliverable: hiragana practice and recall
 
-Start with a small explicitly named item set, then expand it through reviewed content versions.
+Start with the small proposed objective `ja.hiragana.vowels`, bound to the existing hiragana
+node. It does not satisfy `ja.hiragana.basic` prerequisites: those require the complete
+basic-character item set at the content version pinned by the curriculum. Add further
+objectives or reviewed content versions with their own explicit coverage.
 Present a kana prompt, accept a reading, give immediate corrective feedback, and mix in due
 items before introducing new ones. Romanization aliases and Unicode normalization belong to
 the content/grading specification. Do not rely on a Japanese IME conversion to prove writing.
