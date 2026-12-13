@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import replace
 import os
 import subprocess
@@ -577,17 +578,304 @@ def test_neural_coarse_system1_uses_its_raw_score_scale(monkeypatch):
 
 def test_neural_coarse_dual_real_benchmark_coverage():
     from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
-    from utils.classifiers.eval import evaluate, load_benchmark
+    from utils.classifiers.eval import (
+        check_expansion_regression_gate,
+        evaluate_trained_split,
+        format_trained_split_summary,
+        load_benchmark,
+        load_latest_trained_snapshot,
+        trained_node_ids_from_snapshot,
+    )
 
     nlp = Path(os.environ.get("ATMA_TEST_NLP_DIR", ""))
     if not (nlp / "encoder.onnx").is_file() or not (nlp / "verifier.onnx").is_file():
         pytest.skip("Local ONNX NLP assets not installed")
+
+    tree = SoulTreeView.load_default()
     cases = load_benchmark("real")
+    trained_snapshot = load_latest_trained_snapshot(nlp_dir=nlp)
+    trained_node_ids = trained_node_ids_from_snapshot(trained_snapshot)
+
     dual = DualSystemClassifier(system1=CoarseToFineGraphClassifier(nlp_dir=nlp))
-    report = evaluate(dual, cases=cases)
-    assert report["answered_cases"] >= 230
-    assert report["answered_cases"] / len(cases) >= 0.90
-    assert report["wrong_answer_rate"] <= 0.07
+    split_report = evaluate_trained_split(
+        dual,
+        cases=cases,
+        trained_node_ids=trained_node_ids,
+        tree=tree,
+        snapshot_tag=str(trained_snapshot.get("tag") or "unknown"),
+    )
+    summary = format_trained_split_summary(split_report)
+    logging.getLogger(__name__).info("\n%s", summary)
+    print(summary)
+
+    assert split_report["trained_case_count"] + split_report["untrained_case_count"] == len(cases)
+    assert split_report["trained_case_count"] > 0
+    failures = check_expansion_regression_gate(
+        split_report,
+        max_wrong_answer_rate=0.07,
+        min_answered_ratio=0.90,
+        min_answered_cases=230,
+    )
+    assert not failures, "\n".join(failures) + "\n" + summary
+
+
+def test_trained_snapshot_resolution_prefers_marked_trained_and_manifest_hash(tmp_path: Path) -> None:
+    from utils.classifiers.eval import load_latest_trained_snapshot, trained_node_ids_from_snapshot
+
+    snap_dir = tmp_path / "snapshots"
+    snap_dir.mkdir()
+
+    def _write_snap(
+        filename: str,
+        *,
+        tag: str,
+        created_at: str,
+        structure_hash: str,
+        node_ids: Sequence[str],
+        marked_trained: bool,
+    ) -> None:
+        payload = {
+            "schema_version": 1,
+            "tag": tag,
+            "created_at": created_at,
+            "structure_hash": structure_hash,
+            "trained_manifest": (
+                {"marked_trained": True, "tree_hash": structure_hash, "created_at": created_at}
+                if marked_trained
+                else None
+            ),
+            "nodes": {nid: {"id": nid} for nid in node_ids},
+        }
+        (snap_dir / filename).write_text(json.dumps(payload), encoding="utf-8")
+
+    # No trained snapshots yet -> FileNotFoundError
+    _write_snap(
+        "v2-baseline.json",
+        tag="v2-baseline",
+        created_at="2026-11-29T00:00:00+00:00",
+        structure_hash="hash-base",
+        node_ids=("mental/cs/python",),
+        marked_trained=False,
+    )
+    with pytest.raises(FileNotFoundError, match="No trained Soul Tree snapshot"):
+        load_latest_trained_snapshot(snap_dir)
+
+    # Trained wave1 + newer untrained wave2 pointed to by latest.json -> must still pick wave1!
+    _write_snap(
+        "wave1-stem.json",
+        tag="wave1-stem",
+        created_at="2026-11-29T02:00:00+00:00",
+        structure_hash="hash-wave1",
+        node_ids=("mental/cs/python", "mental/cs/databases"),
+        marked_trained=True,
+    )
+    _write_snap(
+        "v2-wave2.json",
+        tag="v2-wave2",
+        created_at="2026-11-30T16:00:00+00:00",
+        structure_hash="hash-wave2",
+        node_ids=("mental/cs/python", "mental/cs/databases", "financial/investing"),
+        marked_trained=False,
+    )
+    (snap_dir / "latest.json").write_text(json.dumps({"snapshot": "v2-wave2.json"}), encoding="utf-8")
+
+    chosen = load_latest_trained_snapshot(snap_dir)
+    assert chosen["tag"] == "wave1-stem"
+    assert trained_node_ids_from_snapshot(chosen) == frozenset({"mental/cs/python", "mental/cs/databases"})
+
+    # A newer trained snapshot supersedes wave1 by default
+    _write_snap(
+        "wave3-trained.json",
+        tag="wave3-trained",
+        created_at="2026-12-05T10:00:00+00:00",
+        structure_hash="hash-wave3",
+        node_ids=("mental/cs/python", "mental/cs/databases", "financial/investing"),
+        marked_trained=True,
+    )
+    assert load_latest_trained_snapshot(snap_dir)["tag"] == "wave3-trained"
+
+    # When nlp_dir carries a manifest.json whose tree_hash matches an earlier snapshot, match that snapshot
+    nlp_dir = tmp_path / "nlp"
+    nlp_dir.mkdir()
+    (nlp_dir / "manifest.json").write_text(json.dumps({"tree_hash": "hash-wave1"}), encoding="utf-8")
+    assert load_latest_trained_snapshot(snap_dir, nlp_dir=nlp_dir)["tag"] == "wave1-stem"
+
+
+def test_expansion_regression_gate_splits_trained_and_untrained_cases() -> None:
+    from utils.classifiers.eval import (
+        check_expansion_regression_gate,
+        evaluate_trained_split,
+        format_trained_split_summary,
+        load_benchmark,
+        load_latest_trained_snapshot,
+        split_cases_by_trained_nodes,
+        trained_node_ids_from_snapshot,
+    )
+
+    tree = _build_tree()
+    # Pretend the model was trained on movement/walking + cs/python + cs/databases,
+    # while movement/hiking and financial/investing are newly expanded untrained nodes.
+    trained_ids = frozenset({"physical/movement/walking", "mental/cs/python", "mental/cs/databases"})
+
+    # Build 15 trained cases (13 single-tag, 1 multi-tag all-trained, 1 expected abstain)
+    # plus 4 untrained cases (3 single-tag new nodes + 1 multi-tag touching a new node).
+    trained_spec = [
+        {
+            "id": f"tr-py-{i}",
+            "title": f"Python task {i}",
+            "expected_category": "mental",
+            "expected_path": ["Computer Science", "Python"],
+            "expect_abstain": False,
+        }
+        for i in range(13)
+    ] + [
+        {
+            "id": "tr-multi",
+            "title": "Python and SQL task",
+            "expected_paths": [
+                {"category": "mental", "path": ["Computer Science", "Python"]},
+                {"category": "mental", "path": ["Computer Science", "Databases"]},
+            ],
+            "expect_abstain": False,
+        },
+        {
+            "id": "tr-abstain",
+            "title": "Vague errand",
+            "expect_abstain": True,
+        },
+    ]
+    untrained_spec = [
+        {
+            "id": "un-hike-1",
+            "title": "Trail hike 1",
+            "expected_category": "physical",
+            "expected_path": ["Movement", "Hiking"],
+            "expect_abstain": False,
+        },
+        {
+            "id": "un-hike-2",
+            "title": "Trail hike 2",
+            "expected_category": "physical",
+            "expected_path": ["Movement", "Hiking"],
+            "expect_abstain": False,
+        },
+        {
+            "id": "un-inv-1",
+            "title": "Rebalance index fund",
+            "expected_category": "financial",
+            "expected_path": ["Investing"],
+            "expect_abstain": False,
+        },
+        {
+            "id": "un-multi",
+            "title": "Python ETF backtest",
+            "expected_paths": [
+                {"category": "mental", "path": ["Computer Science", "Python"]},
+                {"category": "financial", "path": ["Investing"]},
+            ],
+            "expect_abstain": False,
+        },
+    ]
+    all_cases = trained_spec + untrained_spec
+
+    got_trained, got_untrained = split_cases_by_trained_nodes(all_cases, trained_ids, tree=tree)
+    assert [c["id"] for c in got_trained] == [c["id"] for c in trained_spec]
+    assert [c["id"] for c in got_untrained] == [c["id"] for c in untrained_spec]
+
+    py_ok = ClassificationResult("mental", ["Computer Science", "Python"], "mental/cs/python", 0.92, "dual:system1")
+    db_ok = ClassificationResult("mental", ["Computer Science", "Databases"], "mental/cs/databases", 0.90, "dual:system1")
+    walk_wrong = ClassificationResult("physical", ["Movement", "Walking"], "physical/movement/walking", 0.88, "dual:system1")
+    abstain_ok = ClassificationResult("unclassified", [], None, 0.90, "needs_context", abstain_reason="vague")
+
+    # 1. Untrained-node misses (100% wrong on untrained!) must NOT fail the expansion regression gate
+    #    when trained-node cases stay within the 7% wrong-answer budget (1/15 = 6.67% <= 7%).
+    answers_pass = {f"Python task {i}": py_ok for i in range(13)}
+    answers_pass["Python task 0"] = walk_wrong  # 1/15 = 6.67% wrong on trained (within 7% budget)
+    answers_pass["Python and SQL task"] = replace(py_ok, secondary=(db_ok,))
+    answers_pass["Vague errand"] = abstain_ok
+    answers_pass["Trail hike 1"] = walk_wrong  # wrong on untrained
+    answers_pass["Trail hike 2"] = abstain_ok  # abstained on untrained
+    answers_pass["Rebalance index fund"] = walk_wrong  # wrong on untrained
+    answers_pass["Python ETF backtest"] = walk_wrong  # wrong on untrained
+
+    report_pass = evaluate_trained_split(
+        _ScriptedClassifier("expansion-ok", answers_pass),
+        cases=all_cases,
+        trained_node_ids=trained_ids,
+        tree=tree,
+        snapshot_tag="test-trained",
+    )
+    assert report_pass["trained_case_count"] == 15
+    assert report_pass["untrained_case_count"] == 4
+    assert report_pass["trained"]["wrong_answer_rate"] == pytest.approx(1 / 15, abs=1e-4)
+    assert report_pass["untrained"]["wrong_answer_rate"] == pytest.approx(3 / 4, abs=1e-4)
+    assert report_pass["untrained_coverage"] == pytest.approx(3 / 4, abs=1e-4)
+    assert check_expansion_regression_gate(
+        report_pass,
+        max_wrong_answer_rate=0.07,
+        min_answered_ratio=0.90,
+    ) == []
+    summary = format_trained_split_summary(report_pass)
+    assert "Trained (gated):" in summary
+    assert "Untrained (report-only):" in summary
+    assert "cases=4" in summary
+
+    # 2. A trained-node regression above 7% (2/15 = 13.33%) MUST fail the gate!
+    answers_fail_trained = dict(answers_pass)
+    answers_fail_trained["Python task 1"] = walk_wrong
+    report_fail_trained = evaluate_trained_split(
+        _ScriptedClassifier("trained-regressed", answers_fail_trained),
+        cases=all_cases,
+        trained_node_ids=trained_ids,
+        tree=tree,
+        snapshot_tag="test-trained",
+    )
+    failures_trained = check_expansion_regression_gate(
+        report_fail_trained,
+        max_wrong_answer_rate=0.07,
+        min_answered_ratio=0.90,
+    )
+    assert any("wrong_answer_rate" in msg for msg in failures_trained)
+
+    # 3. An abstain false positive on an expected abstain case also counts in the trained gate!
+    answers_fail_abstain = dict(answers_pass)
+    answers_fail_abstain["Vague errand"] = walk_wrong  # pushes trained wrong answers to 2/15 = 13.33%
+    report_fail_abstain = evaluate_trained_split(
+        _ScriptedClassifier("abstain-regressed", answers_fail_abstain),
+        cases=all_cases,
+        trained_node_ids=trained_ids,
+        tree=tree,
+        snapshot_tag="test-trained",
+    )
+    failures_abstain = check_expansion_regression_gate(
+        report_fail_abstain,
+        max_wrong_answer_rate=0.07,
+        min_answered_ratio=0.90,
+    )
+    assert any("wrong_answer_rate" in msg for msg in failures_abstain)
+
+    # 4. When every node is trained (e.g., immediately after a Tier 2 retrain), untrained slice is empty cleanly
+    all_node_ids = {n.id for n in tree.nodes}
+    report_post_retrain = evaluate_trained_split(
+        _ScriptedClassifier("post-retrain", {c["title"]: py_ok for c in trained_spec[:14]} | {"Vague errand": abstain_ok}),
+        cases=trained_spec,
+        trained_node_ids=all_node_ids,
+        tree=tree,
+        snapshot_tag="post-retrain",
+    )
+    assert report_post_retrain["untrained_case_count"] == 0
+    assert report_post_retrain["untrained_coverage"] is None
+    assert "cases=0" in format_trained_split_summary(report_post_retrain)
+
+    # 5. Real repository trained snapshot resolves cleanly and partitions benchmark_real.json
+    repo_snap = load_latest_trained_snapshot()
+    assert repo_snap["trained_manifest"]["marked_trained"] is True
+    repo_trained_ids = trained_node_ids_from_snapshot(repo_snap)
+    assert len(repo_trained_ids) > 0
+    real_cases = load_benchmark("real")
+    real_trained, real_untrained = split_cases_by_trained_nodes(real_cases, repo_trained_ids)
+    assert len(real_trained) > 0
+    assert len(real_trained) + len(real_untrained) == len(real_cases)
 
 
 def test_neural_coarse_system2_cannot_promote_unreviewed_candidates(monkeypatch):
