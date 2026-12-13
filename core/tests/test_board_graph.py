@@ -136,6 +136,22 @@ def test_render_text_and_dot():
     assert dot.endswith("}")
 
 
+def test_render_text_includes_domain_and_blocker_owner_details():
+    cards = [
+        {**_card(10, status="in_progress", priority=1, assignee="codex", title="Upstream blocker"), "domain": "soul-tree"},
+        {**_card(11, status="ready", priority=2, title="Domain-only blocker"), "domain": "odin"},
+        _card(12, status="ready", priority=2, assignee="pi", title="Assignee-only blocker"),
+        {**_card(13, status="ready", priority=1, title="Waiting task"), "domain": "atma"},
+    ]
+    edges = [(13, 10), (13, 11), (13, 12)]
+
+    text = board_graph.render_text(cards, edges)
+    assert "soul-tree" in text
+    assert "odin" in text
+    assert "atma" in text
+    assert "[blocked by OMNI-10 (soul-tree @codex), OMNI-11 (odin), OMNI-12 (@pi)]" in text
+
+
 # ---------------------------------------------------------------- real Postgres integration tests
 
 

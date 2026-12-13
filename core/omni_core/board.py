@@ -184,6 +184,76 @@ def _merge_label_filters(label: Optional[str], labels: Optional[Sequence[str]]) 
     return validate_labels(items) if items else []
 
 
+def _format_blocker(card: dict) -> str:
+    who = f"@{card['assignee']}" if card.get("assignee") else "unassigned"
+    parts: list[str] = []
+    if card.get("domain"):
+        parts.append(str(card["domain"]))
+    parts.append(str(card.get("status", "unknown")))
+    parts.append(who)
+    return f"OMNI-{card['id']} ({', '.join(parts)})"
+
+
+def _render_status_text(report: dict) -> str:
+    lines: list[str] = []
+    scope = report.get("scope")
+    header = f"Coordination status (scope={scope})" if scope else "Coordination status"
+    lines.append(header)
+
+    active_by_tier = report.get("active_by_tier") or {}
+    lines.append("")
+    lines.append("Active by tier (in_progress / review):")
+    if not active_by_tier:
+        lines.append("  (none)")
+    else:
+        for tier in sorted(active_by_tier):
+            lines.append(f"  [{tier}]")
+            for c in active_by_tier[tier]:
+                who = f"@{c['assignee']}" if c.get("assignee") else "unassigned"
+                extras: list[str] = []
+                if c.get("branch"):
+                    extras.append(f"[{c['branch']}]")
+                if c.get("pr_url"):
+                    extras.append(c["pr_url"])
+                if c.get("unblocks"):
+                    extras.append(f"(unblocks {c['unblocks']})")
+                tail = ("  " + "  ".join(extras)) if extras else ""
+                lines.append(f"    OMNI-{c['id']:<4} {c['status']:<12} p{c['priority']} {who:<14} {c['title']}{tail}")
+
+    waiters = report.get("waiters") or []
+    lines.append("")
+    lines.append("Waiters (blocked open cards):")
+    if not waiters:
+        lines.append("  (none)")
+    else:
+        for w in waiters:
+            flag = " [CROSS-TIER]" if w.get("cross_tier") else ""
+            b_strs = []
+            for b in w.get("blockers") or []:
+                who = f"@{b['assignee']}" if b.get("assignee") else "unassigned"
+                dom = f"{b['domain']}, " if b.get("domain") else ""
+                b_strs.append(f"OMNI-{b['id']} ({dom}{b['status']}, {who})")
+            lines.append(
+                f"  OMNI-{w['id']:<4} [{w['domain']}] {w['status']:<12} p{w['priority']}{flag} {w['title']}"
+            )
+            if b_strs:
+                lines.append("    waiting on: " + ", ".join(b_strs))
+
+    next_by_tier = report.get("next_by_tier") or {}
+    lines.append("")
+    lines.append("Next runnable by tier (top 3 ready):")
+    if not next_by_tier:
+        lines.append("  (none)")
+    else:
+        for tier in sorted(next_by_tier):
+            lines.append(f"  [{tier}]")
+            for c in next_by_tier[tier]:
+                unblocks = f"  (unblocks {c['unblocks']})" if c.get("unblocks") else ""
+                lines.append(f"    OMNI-{c['id']:<4} p{c['priority']} {c['scope']:<8} {c['title']}{unblocks}")
+
+    return "\n".join(lines)
+
+
 class Board:
     def __init__(self, url: Optional[str] = None, *, actor: Optional[str] = None):
         self._url = url
@@ -594,6 +664,96 @@ class Board:
             return runnable
         return self._run(go)
 
+    def status(self, scope: Optional[str] = None) -> dict:
+        """Read-only multi-tier coordination snapshot: active work, waiters, and next runnable cards."""
+        if scope and scope not in SCOPES:
+            raise BoardError(f"scope must be one of {', '.join(SCOPES)}")
+
+        def go(cur):
+            cur.execute("select * from board.cards order by priority, id")
+            all_cards = [dict(r) for r in cur.fetchall()]
+            all_by_id = {int(c["id"]): c for c in all_cards}
+            all_edges = self._all_edges(cur)
+            counts = board_graph.downstream_counts(all_cards, all_edges)
+
+            visible = [c for c in all_cards if not scope or c["scope"] == scope]
+
+            active_by_tier: dict[str, list[dict]] = {}
+            active_cards = [c for c in visible if c["status"] in ("in_progress", "review")]
+            active_cards.sort(key=lambda c: (c["status"] != "in_progress", int(c["priority"]), int(c["id"])))
+            for c in active_cards:
+                tier = c.get("domain") or DEFAULT_DOMAIN
+                active_by_tier.setdefault(tier, []).append({
+                    "id": c["id"],
+                    "title": c["title"],
+                    "status": c["status"],
+                    "priority": c["priority"],
+                    "scope": c["scope"],
+                    "domain": tier,
+                    "assignee": c.get("assignee"),
+                    "branch": c.get("branch"),
+                    "pr_url": c.get("pr_url"),
+                    "unblocks": counts.get(int(c["id"]), 0),
+                })
+
+            waiters: list[dict] = []
+            for c in visible:
+                if c["status"] not in OPEN:
+                    continue
+                blocker_ids = board_graph.blocking_deps(int(c["id"]), all_by_id, all_edges)
+                if not blocker_ids:
+                    continue
+                tier = c.get("domain") or DEFAULT_DOMAIN
+                blocker_entries: list[dict] = []
+                for bid in blocker_ids:
+                    bc = all_by_id.get(bid)
+                    b_domain = (bc.get("domain") if bc else None) or DEFAULT_DOMAIN
+                    blocker_entries.append({
+                        "id": bid,
+                        "domain": b_domain,
+                        "status": bc.get("status", "unknown") if bc else "unknown",
+                        "assignee": bc.get("assignee") if bc else None,
+                    })
+                waiters.append({
+                    "id": c["id"],
+                    "title": c["title"],
+                    "status": c["status"],
+                    "priority": c["priority"],
+                    "scope": c["scope"],
+                    "domain": tier,
+                    "assignee": c.get("assignee"),
+                    "cross_tier": any(b["domain"] != tier for b in blocker_entries),
+                    "blockers": blocker_entries,
+                })
+            waiters.sort(key=lambda w: (not w["cross_tier"], int(w["priority"]), int(w["id"])))
+
+            runnable = board_graph.runnable_cards(all_cards, all_edges)
+            if scope:
+                runnable = [c for c in runnable if c["scope"] == scope]
+            next_by_tier: dict[str, list[dict]] = {}
+            for c in runnable:
+                tier = c.get("domain") or DEFAULT_DOMAIN
+                bucket = next_by_tier.setdefault(tier, [])
+                if len(bucket) < 3:
+                    bucket.append({
+                        "id": c["id"],
+                        "title": c["title"],
+                        "status": c["status"],
+                        "priority": c["priority"],
+                        "scope": c["scope"],
+                        "domain": tier,
+                        "unblocks": c.get("unblocks", 0),
+                    })
+
+            return {
+                "scope": scope,
+                "active_by_tier": dict(sorted(active_by_tier.items())),
+                "waiters": waiters,
+                "next_by_tier": dict(sorted(next_by_tier.items())),
+            }
+
+        return self._run(go)
+
     # ---- writes
     def add(
         self,
@@ -663,20 +823,29 @@ class Board:
             if now["assignee"] and now["assignee"] != me:
                 raise BoardError(f"OMNI-{cid} is claimed by {now['assignee']}; coordinate there, don't fork the work")
             if self._has_dependencies_table(cur):
-                cur.execute(
-                    "select c.id, c.status from board.card_dependencies d "
-                    "join board.cards c on c.id = d.depends_on_id "
-                    "where d.card_id = %s order by c.id",
-                    (cid,),
-                )
+                if self._has_domain_columns(cur):
+                    cur.execute(
+                        "select c.id, c.domain, c.status, c.assignee from board.card_dependencies d "
+                        "join board.cards c on c.id = d.depends_on_id "
+                        "where d.card_id = %s order by c.id",
+                        (cid,),
+                    )
+                else:
+                    cur.execute(
+                        "select c.id, c.status, c.assignee from board.card_dependencies d "
+                        "join board.cards c on c.id = d.depends_on_id "
+                        "where d.card_id = %s order by c.id",
+                        (cid,),
+                    )
                 dep_rows = [dict(r) for r in cur.fetchall()]
                 dep_cards = {r["id"]: r for r in dep_rows}
                 dep_edges = [(cid, r["id"]) for r in dep_rows]
                 blockers = board_graph.blocking_deps(cid, dep_cards, dep_edges)
             else:
+                dep_cards = {}
                 blockers = []
             if blockers and not force:
-                names = ", ".join(f"OMNI-{b}" for b in blockers)
+                names = ", ".join(_format_blocker(dep_cards.get(b, {"id": b, "status": "unknown"})) for b in blockers)
                 raise BoardError(
                     f"OMNI-{cid} is blocked by unfinished dependencies: {names} (finish them first, or use --force)"
                 )
@@ -951,6 +1120,8 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     nx.add_argument("--domain", default=None, help="filter runnable cards by domain slug")
     nx.add_argument("--label", action="append", dest="labels", default=None,
                     help="filter runnable cards by label (repeatable)")
+    st = sub.add_parser("status", aliases=["coord"], help="multi-tier coordination status (active, waiters, next)")
+    st.add_argument("--scope", choices=SCOPES)
 
 
 def _line(c: dict) -> str:
@@ -1096,6 +1267,13 @@ def run(opts, board: Optional[Board] = None) -> int:
             return 0
         elif c == "next":
             result = board.next_cards(opts.scope, domain=opts.domain, labels=opts.labels)
+        elif c in ("status", "coord"):
+            report = board.status(scope=opts.scope)
+            if opts.json:
+                print(json.dumps(report, default=str, indent=2))
+            else:
+                print(_render_status_text(report))
+            return 0
         else:
             raise BoardError(f"unknown board command {c}")
     except BoardError as exc:
