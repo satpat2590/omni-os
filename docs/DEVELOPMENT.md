@@ -136,3 +136,13 @@ jobs:
     monthly_usd: 5
     workdir: $HOME/worktrees/dev-triage
 ```
+
+## Releases
+
+Every Atma UAT rebuild is a release:
+
+1. Bump `VERSION` (semver; minor for a new feature, patch otherwise).
+2. Add a `## vX.Y.Z — YYYY-MM-DD` section to `CHANGELOG.md`, grouped by feature, one line per PR.
+3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
+
+`/.well-known/atma` reports the deployed `release` and `commit`.

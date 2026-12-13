@@ -1119,6 +1119,8 @@ export interface components {
             service: string;
             /** @description Discovery document version. This stays 1. */
             version: number;
+            /** @description Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one. */
+            release?: string | null;
             /** @description Git SHA of the checkout serving this bridge. Null when it is not a git checkout. */
             commit?: string | null;
             /** @description Git SHA stamped into the served app (index.html meta name omni-build). Null when the app is not built or has no stamp. */
