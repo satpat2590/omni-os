@@ -1,0 +1,211 @@
+{
+  "synthetic": true,
+  "completion_source": "actual Dokim runner in disposable test database",
+  "mastery_source": "test-only reference model with simulated elapsed time",
+  "objective": "ja.hiragana.vowels",
+  "soul_tree_node": "mental/languages/japanese/hiragana",
+  "assessed_modality": "visual_reading",
+  "sample_quiz": [
+    {
+      "prompt": "あ",
+      "accepted_answers": [
+        "a"
+      ]
+    },
+    {
+      "prompt": "い",
+      "accepted_answers": [
+        "i"
+      ]
+    },
+    {
+      "prompt": "う",
+      "accepted_answers": [
+        "u"
+      ]
+    },
+    {
+      "prompt": "え",
+      "accepted_answers": [
+        "e"
+      ]
+    },
+    {
+      "prompt": "お",
+      "accepted_answers": [
+        "o"
+      ]
+    }
+  ],
+  "practice": {
+    "title": "Practice the five hiragana vowels",
+    "grade": {
+      "objective_id": "ja.hiragana.vowels",
+      "content_version": "1",
+      "modality": "visual_reading",
+      "responses": 10,
+      "distinct_items": 5,
+      "correct_responses": 8,
+      "eligible_items": 5,
+      "eligible_correct": 4,
+      "practice_qualifies": true,
+      "quiz_passed": false,
+      "first": {
+        "a": true,
+        "i": true,
+        "u": true,
+        "e": true,
+        "o": false
+      }
+    },
+    "completions": [
+      {
+        "id": 1,
+        "task_id": 1,
+        "points": 10,
+        "credit_state": "verified",
+        "source": "verifier"
+      }
+    ]
+  },
+  "failed_quiz": {
+    "title": "Pass an unhinted five-vowel recall check",
+    "eligible_correct": 4,
+    "completions": []
+  },
+  "passed_quiz": {
+    "title": "Pass an unhinted five-vowel recall check",
+    "grade": {
+      "objective_id": "ja.hiragana.vowels",
+      "content_version": "1",
+      "modality": "visual_reading",
+      "responses": 5,
+      "distinct_items": 5,
+      "correct_responses": 5,
+      "eligible_items": 5,
+      "eligible_correct": 5,
+      "practice_qualifies": false,
+      "quiz_passed": true,
+      "first": {
+        "a": true,
+        "i": true,
+        "u": true,
+        "e": true,
+        "o": true
+      }
+    },
+    "completions": [
+      {
+        "id": 2,
+        "task_id": 2,
+        "points": 30,
+        "credit_state": "verified",
+        "source": "verifier"
+      }
+    ]
+  },
+  "simulated_mastery": {
+    "day0": {
+      "objective_id": "ja.hiragana.vowels",
+      "modality": "visual_reading",
+      "stages": {
+        "a": 1,
+        "i": 1,
+        "u": 1,
+        "e": 1,
+        "o": 1
+      },
+      "coverage": 1.0,
+      "demonstrated_score": 0.0,
+      "learned_score": 0.0,
+      "rank": "developing",
+      "freshness": "not_established",
+      "due_items": [],
+      "unique_sessions": 1,
+      "handwriting": "unassessed",
+      "speaking": "unassessed",
+      "listening": "unassessed",
+      "full_hiragana": "unassessed"
+    },
+    "day1": {
+      "objective_id": "ja.hiragana.vowels",
+      "modality": "visual_reading",
+      "stages": {
+        "a": 2,
+        "i": 2,
+        "u": 2,
+        "e": 2,
+        "o": 2
+      },
+      "coverage": 1.0,
+      "demonstrated_score": 0.0,
+      "learned_score": 0.0,
+      "rank": "developing",
+      "freshness": "not_established",
+      "due_items": [],
+      "unique_sessions": 2,
+      "handwriting": "unassessed",
+      "speaking": "unassessed",
+      "listening": "unassessed",
+      "full_hiragana": "unassessed"
+    },
+    "day8": {
+      "objective_id": "ja.hiragana.vowels",
+      "modality": "visual_reading",
+      "stages": {
+        "a": 3,
+        "i": 3,
+        "u": 3,
+        "e": 3,
+        "o": 3
+      },
+      "coverage": 1.0,
+      "demonstrated_score": 100.0,
+      "learned_score": 100.0,
+      "rank": "mastered",
+      "freshness": "current",
+      "due_items": [],
+      "unique_sessions": 3,
+      "handwriting": "unassessed",
+      "speaking": "unassessed",
+      "listening": "unassessed",
+      "full_hiragana": "unassessed"
+    },
+    "day22_without_review": {
+      "objective_id": "ja.hiragana.vowels",
+      "modality": "visual_reading",
+      "stages": {
+        "a": 3,
+        "i": 3,
+        "u": 3,
+        "e": 3,
+        "o": 3
+      },
+      "coverage": 1.0,
+      "demonstrated_score": 100.0,
+      "learned_score": 100.0,
+      "rank": "mastered",
+      "freshness": "stale",
+      "due_items": [
+        "a",
+        "e",
+        "i",
+        "o",
+        "u"
+      ],
+      "unique_sessions": 3,
+      "handwriting": "unassessed",
+      "speaking": "unassessed",
+      "listening": "unassessed",
+      "full_hiragana": "unassessed"
+    }
+  },
+  "limitations": [
+    "No live user task or completion was created.",
+    "No authenticated quiz service or durable mastery ledger exists yet.",
+    "A trusted adapter must compute grades; arbitrary telemetry is not proof.",
+    "Existing Dokim allows one session to award multiple different tasks.",
+    "Recall intervals are proposed policy, not validated educational thresholds.",
+    "Recognition does not establish writing, speaking, listening or all hiragana."
+  ]
+}
