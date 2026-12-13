@@ -245,3 +245,12 @@ def test_pack_ships_its_own_catalog(tmp_path, monkeypatch):
     assert node_of("Climb the stairs") == "physical/endurance"
     assert taxonomy.match("Leg day") is None  # only this pack's catalog applies
     assert cli_main(["tree", "validate", "--file", str(pack)]) == 0
+
+
+def test_japanese_dokim_and_dharma_catalog_phrases():
+    assert node_of("Study for JLPT N5") == "mental/languages/japanese"
+    assert node_of("Take a JLPT N5 practice test") == "mental/languages/japanese"
+    assert node_of("Study for JLPT N5 practice test") == "mental/languages/japanese"
+    assert node_of("Take a hiragana quiz") == "mental/languages/japanese/hiragana"
+    assert node_of("Practice hiragana vowels") == "mental/languages/japanese/hiragana"
+    assert node_of("Japanese audio immersion") == "mental/languages/japanese/listening"

@@ -76,6 +76,8 @@ def compute_content_hash(tree: SoulTree) -> str:
 
 
 def _node_rubric_hash(node: SoulNode) -> str:
+    # Keep "governance": None fixed so rubric_hash remains 100% backward-compatible with
+    # historical snapshots while decoupling Dokim/Dharma governance metadata from Odin churn.
     return _sha256_json(
         {
             "description": node.description,
@@ -83,9 +85,16 @@ def _node_rubric_hash(node: SoulNode) -> str:
             "includes": list(node.includes),
             "excludes": list(node.excludes),
             "examples": list(node.examples),
-            "governance": node.governance,
+            "governance": None,
         }
     )
+
+
+def _node_governance_hash(governance: Any) -> str:
+    return _sha256_json({"governance": governance})
+
+
+_NULL_GOVERNANCE_HASH = _node_governance_hash(None)
 
 
 def _node_full_hash(node: SoulNode, path_names: list[str]) -> str:
@@ -133,6 +142,7 @@ def build_snapshot(
             "path": path_names,
             "depth": len(path_names),
             "rubric_hash": _node_rubric_hash(node),
+            "governance_hash": _node_governance_hash(node.governance),
             "content_hash": _node_full_hash(node, path_names),
         }
 
@@ -314,6 +324,7 @@ def diff_snapshots(
 
     moved_or_renamed: list[dict[str, Any]] = []
     rubric_edited: list[str] = []
+    governance_edited: list[str] = []
 
     for nid in shared_ids:
         old_n = old_nodes[nid]
@@ -330,6 +341,10 @@ def diff_snapshots(
             )
         if old_n.get("rubric_hash") != new_n.get("rubric_hash"):
             rubric_edited.append(nid)
+        old_gov_hash = old_n.get("governance_hash", _NULL_GOVERNANCE_HASH)
+        new_gov_hash = new_n.get("governance_hash", _NULL_GOVERNANCE_HASH)
+        if old_gov_hash != new_gov_hash:
+            governance_edited.append(nid)
 
     matched_old: set[str] = set()
     matched_new: set[str] = set()
@@ -399,6 +414,7 @@ def diff_snapshots(
     added = sorted(nid for nid in only_new_ids if nid not in matched_new)
     moved_or_renamed.sort(key=lambda item: (item["old_id"], item["new_id"]))
     rubric_edited = sorted(set(rubric_edited))
+    governance_edited = sorted(set(governance_edited))
 
     new_l1_subtrees = sorted(
         nid for nid in added if new_nodes[nid].get("parent") is None
@@ -432,6 +448,7 @@ def diff_snapshots(
         "removed": removed,
         "moved_or_renamed": moved_or_renamed,
         "rubric_edited": rubric_edited,
+        "governance_edited": governance_edited,
         "new_l1_subtrees": new_l1_subtrees,
         "structural_churn_count": structural_churn_count,
         "content_churn_count": content_churn_count,
