@@ -207,3 +207,18 @@ Every `atma soul-tree` / `atma tree` subcommand accepts `--file <path/to/custom_
 4. Default canonical `atma/soul_tree/omni_soul_tree.yaml`
 
 Because user tasks live in `public.tasks` independently of the YAML catalog, you can validate, audit, snapshot, diff, and sync an alternate Soul Tree file or Pack without mutating or deleting any task history.
+
+### Installable packages (pack format 2) and the registry
+
+A pack with `"pack_version": 2` also carries an identity: `tree_id`, semantic `version`, `owner`, `schema_version`, and optional `license` and `governance` (`forked_from`, `review`, `contact`). `atma/soul_tree/` itself is the reference package (`omni-soul-tree`). An instance installs packages into its registry (`ATMA_SOUL_TREE_REGISTRY`, default `<checkout>/.omni-local/soul-trees`):
+
+```bash
+atma/bin/atma soul-tree package check path/to/pack          # validate + catalog + audit --strict, nothing written
+atma/bin/atma soul-tree package install path/to/pack        # same gates, then copies the named files; releases are immutable
+atma/bin/atma soul-tree package list [--json]
+atma/bin/atma soul-tree package show <tree_id> [<version>]
+atma/bin/atma soul-tree package use omni-soul-tree          # only the reference tree until OMNI-214 and OMNI-216
+atma/bin/atma soul-tree package remove <tree_id> <version>
+```
+
+The format, the gates, and what switching trees does to task links and history are in `atma/soul_tree/PACKAGES.md`.
