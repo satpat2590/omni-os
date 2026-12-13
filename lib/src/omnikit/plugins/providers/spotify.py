@@ -671,8 +671,9 @@ class SpotifyPlugin(_SpotifyHistoryReader):
         validate_options(config.options)
         if set(config.streams) - STREAMS.keys():
             raise ValueError("unknown Spotify stream(s)")
-        if config.consumers:
-            raise ValueError("Spotify is domain-neutral; configure consumers in a future domain adapter")
+        if "atma" in config.consumers:
+            raise ValueError("Spotify is not Atma-compatible; list a domain consumer instead (a registry "
+                             "domain with `consume`)")
 
     def _client(self, config, env):
         from .spotify_client import SpotifyClient
