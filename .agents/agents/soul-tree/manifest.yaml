@@ -7,6 +7,7 @@ description: >-
 folder_rules: atma/soul_tree/AGENTS.md
 drift_policy: atma/soul_tree/drift_policy.yaml
 plugin_root: .agents/plugins/omni-soul-tree
+fence_mode: deny_only
 
 allowed_globs:
   - "atma/soul_tree/**"
@@ -18,15 +19,15 @@ allowed_globs:
   - ".agents/plugins/omni-soul-tree/**"
 
 denied_globs:
+  - "atma/api/utils/classifiers/*.py"
+  - "atma/api/utils/classifiers/**/*.py"
+  - "classify/**"
+  - "scripts/atma-*"
+  - "scripts/classifier.py"
+  - "scripts/nlp_assets.py"
   - "AGENTS.md"
   - "CLAUDE.md"
   - "atma/soul_tree/AGENTS.md"
-  - "docs/**"
-  - "scripts/**"
-  - "core/**"
-  - "atma/api/utils/classifiers/*.py"
-  - "atma/api/main.py"
-  - "atma/api/migrations/**"
   - ".env"
   - "**/*.env"
 

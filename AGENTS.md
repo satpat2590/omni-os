@@ -130,6 +130,17 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 
 For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul_tree/AGENTS.md` (and `.agents/agents/soul-tree/manifest.yaml`) before editing.
 
+## Three-Tier Agentic Hierarchy & Scope Fence
+
+| Tier | Domain | Local Rules | Manifest | Fence |
+|---|---|---|---|---|
+| Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | Unfenced (`fence_mode: none`) |
+| Tier 2 | `atma` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `atma/AGENTS.md` | `.agents/agents/atma/manifest.yaml` | Unfenced (`fence_mode: none`) |
+| Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `deny_only` (blocks `odin` + governance/secrets) |
+| Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` | `.agents/agents/odin/manifest.yaml` | `deny_only` (blocks `soul-tree` + governance/secrets) |
+
+**Scope fence behavior:** Only `soul-tree` and `odin` are fenced (mutually against each other); `atma` and `platform` are unfenced and never auto-set `OMNI_SCOPE`. An unknown, stale, or non-fenced `OMNI_SCOPE` fails closed in `scripts/hooks/pre-commit` — clear it with `unset OMNI_SCOPE` (or `OMNI_ALLOW_OUT_OF_SCOPE=1` for cross-cutting commits). File separate `--domain <slug>` cards instead of editing outside your tier.
+
 ## This machine
 
 If `docs/INSTANCE.md` exists, read it. It's the instance's own notes (its domains, services and

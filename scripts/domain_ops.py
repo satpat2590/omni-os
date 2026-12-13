@@ -179,23 +179,48 @@ def _load_yaml_mapping(path: Path) -> dict[str, Any]:
     return _parse_manifest_stdlib(text)
 
 
+# Domain aliases (e.g. legacy or shorthand names mapped to canonical manifest scopes).
+DOMAIN_ALIASES: dict[str, str] = {
+    "omni": "platform",
+}
+
+# Deterministic precedence rank for manifest-backed domains:
+# soul-tree -> odin -> atma -> custom domains -> platform.
+_DOMAIN_PRECEDENCE: dict[str, tuple[int, str]] = {
+    "soul-tree": (0, "soul-tree"),
+    "odin": (1, "odin"),
+    "atma": (2, "atma"),
+    "platform": (4, "platform"),
+}
+
+
+def resolve_domain_alias(domain: str) -> str:
+    """Resolve known domain aliases (e.g. ``omni`` -> ``platform``)."""
+    cleaned = str(domain or "").strip().lower()
+    return DOMAIN_ALIASES.get(cleaned, cleaned)
+
+
 def load_manifest_scope(repo_root: Path | None, domain: str) -> dict[str, Any] | None:
     """Load scope globs and metadata from ``.agents/agents/<domain>/manifest.yaml`` if present."""
     if repo_root is None:
         return None
-    manifest = Path(repo_root) / ".agents" / "agents" / domain / "manifest.yaml"
+    canonical = resolve_domain_alias(domain)
+    manifest = Path(repo_root) / ".agents" / "agents" / canonical / "manifest.yaml"
     if not manifest.is_file():
         return None
     data = _load_yaml_mapping(manifest)
     allowed = [str(g).strip() for g in (data.get("allowed_globs") or []) if str(g).strip()]
     denied = [str(g).strip() for g in (data.get("denied_globs") or []) if str(g).strip()]
     return {
-        "domain": str(data.get("scope") or data.get("name") or domain).strip() or domain,
+        "domain": str(data.get("scope") or data.get("name") or canonical).strip() or canonical,
         "manifest_path": str(manifest),
         "allowed_globs": allowed,
         "denied_globs": denied,
+        "fence_mode": str(data.get("fence_mode") or "allow_and_deny").strip().lower(),
+        "folder_rules": data.get("folder_rules"),
         "drift_policy": data.get("drift_policy"),
         "plugin_root": data.get("plugin_root"),
+        "verification_cmds": [str(c).strip() for c in (data.get("verification_cmds") or []) if str(c).strip()],
     }
 
 
@@ -216,44 +241,53 @@ def discover_manifest_domains(repo_root: Path | None) -> dict[str, dict[str, Any
 
 
 def get_domain_scope(domain: str, *, repo_root: Path | None = None) -> dict[str, Any]:
-    """Return ``allowed_globs`` and ``denied_globs`` for ``domain``."""
+    """Return ``allowed_globs`` and ``denied_globs`` for ``domain`` (resolving aliases)."""
+    canonical = resolve_domain_alias(domain)
     root = Path(repo_root) if repo_root is not None else default_repo_root()
-    manifest_scope = load_manifest_scope(root, domain)
+    manifest_scope = load_manifest_scope(root, canonical)
     if manifest_scope is not None:
         return manifest_scope
 
-    if domain == "soul-tree":
+    if canonical == "soul-tree":
         return {
             "domain": "soul-tree",
             "manifest_path": None,
             "allowed_globs": list(DEFAULT_SOUL_TREE_ALLOWED_GLOBS),
             "denied_globs": list(DEFAULT_SOUL_TREE_DENIED_GLOBS),
+            "fence_mode": "allow_and_deny",
+            "folder_rules": "atma/soul_tree/AGENTS.md",
             "drift_policy": "atma/soul_tree/drift_policy.yaml",
             "plugin_root": ".agents/plugins/omni-soul-tree",
+            "verification_cmds": [],
         }
 
     for name, globs in BUILTIN_DOMAIN_GLOBS:
-        if name == domain:
+        if name == canonical:
             return {
                 "domain": name,
                 "manifest_path": None,
                 "allowed_globs": list(globs),
                 "denied_globs": [],
+                "fence_mode": "allow_and_deny",
+                "folder_rules": None,
                 "drift_policy": None,
                 "plugin_root": None,
+                "verification_cmds": [],
             }
 
     raise KeyError(f"Unknown domain: {domain!r}")
 
 
 def _ordered_domain_rules(repo_root: Path | None) -> list[tuple[str, tuple[str, ...]]]:
-    """Build ordered (domain, globs) rules: manifest-backed domains first, then built-ins."""
+    """Build ordered (domain, globs) rules: soul-tree -> odin -> atma -> custom -> platform, then built-ins."""
     rules: list[tuple[str, tuple[str, ...]]] = []
     seen: set[str] = set()
 
     manifests = discover_manifest_domains(repo_root)
-    # Put soul-tree first among manifest domains if present, then any others alphabetically.
-    manifest_order = sorted(manifests.keys(), key=lambda d: (0 if d == "soul-tree" else 1, d))
+    manifest_order = sorted(
+        manifests.keys(),
+        key=lambda d: _DOMAIN_PRECEDENCE.get(d, (3, d)),
+    )
     for name in manifest_order:
         allowed = tuple(manifests[name].get("allowed_globs") or ())
         if allowed:
@@ -312,20 +346,29 @@ def check_scope_fence(
     domain: str = "soul-tree",
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Verify every path is inside ``domain``'s ``allowed_globs`` and outside ``denied_globs``."""
+    """Verify ``paths`` respect ``domain``'s manifest fence mode (``allow_and_deny``, ``deny_only``, or ``none``)."""
     scope = get_domain_scope(domain, repo_root=repo_root)
     allowed = scope["allowed_globs"]
     denied = scope["denied_globs"]
+    fence_mode = str(scope.get("fence_mode") or "allow_and_deny").strip().lower()
     normalized = sorted({normalize_path(p) for p in paths if str(p).strip()})
 
     violations: list[str] = []
-    for path in normalized:
-        if any(glob_match(path, d) for d in denied) or not any(glob_match(path, a) for a in allowed):
-            violations.append(path)
+    if fence_mode == "none":
+        violations = []
+    elif fence_mode == "deny_only":
+        for path in normalized:
+            if any(glob_match(path, d) for d in denied):
+                violations.append(path)
+    else:
+        for path in normalized:
+            if any(glob_match(path, d) for d in denied) or not any(glob_match(path, a) for a in allowed):
+                violations.append(path)
 
     return {
         "domain": scope["domain"],
         "manifest_path": scope.get("manifest_path"),
+        "fence_mode": fence_mode,
         "allowed": len(violations) == 0,
         "violations": violations,
         "checked_files": normalized,

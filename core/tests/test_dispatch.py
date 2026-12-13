@@ -835,7 +835,7 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
     )
     assert linked_plan.branch == "agent/codex/custom-soul-tree-branch"
 
-    # 5. Platform card stays default unless --profile soul-tree is explicitly passed
+    # 5. Platform and Atma cards stay default (unfenced, no OMNI_SCOPE); Odin auto-selects odin + OMNI_SCOPE=odin.
     plat_card = b.add("Regular platform task", status="ready", domain="platform")
     dispatch.delegate(db_url, plat_card["id"], "codex", actor="antigravity")
     plat_default = dispatch.dispatch_card(
@@ -847,7 +847,35 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
         home=tmp_path,
     )
     assert plat_default.profile == "default"
+    assert "OMNI_SCOPE" not in plat_default.env
     assert plat_default.branch == f"agent/codex/omni-{plat_card['id']}-regular-platform-task"
+
+    atma_card = b.add("Regular atma task", status="ready", domain="atma")
+    dispatch.delegate(db_url, atma_card["id"], "codex", actor="antigravity")
+    atma_default = dispatch.dispatch_card(
+        atma_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert atma_default.profile == "default"
+    assert "OMNI_SCOPE" not in atma_default.env
+    assert "atma/AGENTS.md" in atma_default.prompt
+
+    odin_card = b.add("Fix classifier routing", status="ready", domain="odin")
+    dispatch.delegate(db_url, odin_card["id"], "codex", actor="antigravity")
+    odin_auto = dispatch.dispatch_card(
+        odin_card["id"],
+        repo_root=repo,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert odin_auto.profile == "odin"
+    assert odin_auto.env == {"OMNI_AGENT": "codex", "OMNI_SCOPE": "odin"}
 
     # 6. CLI `plan` auto-selects soul-tree when --profile is omitted and respects --profile default
     parser = argparse.ArgumentParser()
@@ -883,4 +911,97 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
     assert cli_override["profile"] == "default"
     assert "OMNI_SCOPE" not in cli_override["env"]
     assert cli_override["branch"] == f"agent/codex/omni-{st_card['id']}-expand-literature-branch"
+
+
+def test_dispatch_dynamic_profiles_aliases_and_sibling_context(tmp_path):
+    profiles = dispatch.discover_profiles(REPO_DIR)
+    for expected in ("default", "platform", "atma", "soul-tree", "odin"):
+        assert expected in profiles
+
+    # Only fenced scopes (soul-tree, odin) auto-select; atma/platform/omni stay default (unfenced).
+    assert dispatch.resolve_profile({"domain": "soul-tree"}, repo_root=REPO_DIR) == "soul-tree"
+    assert dispatch.resolve_profile({"domain": "odin"}, repo_root=REPO_DIR) == "odin"
+    assert dispatch.resolve_profile({"domain": "omni"}, repo_root=REPO_DIR) == "default"
+    assert dispatch.resolve_profile({"domain": "platform"}, repo_root=REPO_DIR) == "default"
+    assert dispatch.resolve_profile({"domain": "atma"}, repo_root=REPO_DIR) == "default"
+    assert dispatch.resolve_profile({"domain": "unknown-domain"}, repo_root=REPO_DIR) == "default"
+
+    # Explicit unfenced profile gives prompt guidance without setting OMNI_SCOPE.
+    atma_section = dispatch.build_scoped_profile_section("atma", REPO_DIR)
+    assert "Scoped Agent Profile: `atma` (unfenced guidance)" in atma_section
+    assert "atma/AGENTS.md" in atma_section
+    assert ".agents/agents/atma/manifest.yaml" in atma_section
+    assert "atma/**" in atma_section
+
+    legacy_st = dispatch.build_soul_tree_profile_section(REPO_DIR)
+    assert legacy_st == dispatch.build_scoped_profile_section("soul-tree", REPO_DIR)
+
+    # build_prompt injects sibling & dependency context block and non-fenced pointer for atma/platform
+    wt = tmp_path / "omni-196"
+    wt.mkdir()
+    prompt = dispatch.build_prompt(
+        {
+            "id": 196,
+            "title": "Add Dokim rule",
+            "body": "Implement deterministic check.",
+            "scope": "base",
+            "domain": "atma",
+            "priority": 2,
+            "review_tier": "auto",
+        },
+        worktree=wt,
+        branch="agent/codex/omni-196-add-dokim-rule",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+        sibling_context={
+            "siblings": [{"id": 190, "title": "Sibling UI card", "status": "in_progress", "assignee": "pi"}],
+            "depends_on": [{"id": 180, "title": "Base schema", "status": "done"}],
+            "blocks": [{"id": 200, "title": "Follow-up sweep", "status": "ready"}],
+        },
+    )
+    assert "## Active Sibling & Dependency Context" in prompt
+    assert "OMNI-190" in prompt and "Sibling UI card" in prompt and "@pi" in prompt
+    assert "OMNI-180" in prompt and "Base schema" in prompt
+    assert "OMNI-200" in prompt and "Follow-up sweep" in prompt
+    assert "Domain Guidance (`atma`, unfenced)" in prompt
+    assert "atma/AGENTS.md" in prompt
+
+    # Explicit --profile omni maps to canonical `platform` profile but does NOT set OMNI_SCOPE
+    plan = dispatch.build_launch(
+        "antigravity",
+        prompt,
+        worktree=wt,
+        repo_root=REPO_DIR,
+        home=tmp_path,
+        profile="omni",
+    )
+    assert plan.profile == "platform"
+    assert "OMNI_SCOPE" not in plan.env
+
+    # Fenced profiles (soul-tree, odin) DO set OMNI_SCOPE
+    odin_plan = dispatch.build_launch(
+        "antigravity",
+        prompt,
+        worktree=wt,
+        repo_root=REPO_DIR,
+        home=tmp_path,
+        profile="odin",
+    )
+    assert odin_plan.profile == "odin"
+    assert odin_plan.env["OMNI_SCOPE"] == "odin"
+
+
+def test_fetch_sibling_context_savepoint_does_not_abort_transaction(db_url):
+    con = psycopg2.connect(db_url)
+    try:
+        with con:
+            with con.cursor() as cur:
+                # Passing a non-integer cid triggers a SQL error inside fetch_sibling_context;
+                # the SAVEPOINT must roll it back cleanly so the enclosing transaction stays usable.
+                ctx = dispatch.fetch_sibling_context(cur, "not-an-int", "platform")  # type: ignore[arg-type]
+                assert ctx == {"siblings": [], "depends_on": [], "blocks": []}
+                cur.execute("SELECT 1")
+                assert cur.fetchone()[0] == 1
+    finally:
+        con.close()
 

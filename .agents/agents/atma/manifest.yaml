@@ -1,0 +1,40 @@
+version: 1
+name: atma
+scope: atma
+description: >-
+  Tier 2 Atma domain scope covering Dharma (tasks, routines, completions),
+  Dokim (verification and credit governance), web/mac apps, and Soul Tree integration.
+folder_rules: atma/AGENTS.md
+fence_mode: none
+
+allowed_globs:
+  - "atma/**"
+  - "web/**"
+  - "mac/**"
+  - "scripts/desktop.py"
+  - "dashboard.py"
+  - "mindmap.py"
+  - "docs/ATMA-*.md"
+  - "docs/DOKIM-*.md"
+  - "docs/DATA-MODEL.md"
+  - "docs/PRODUCT.md"
+
+denied_globs:
+  - "atma/soul_tree/omni_soul_tree.yaml"
+  - "atma/soul_tree/activity_catalog.yaml"
+  - "core/**"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "atma/AGENTS.md"
+  - ".env"
+  - "**/*.env"
+
+forbidden_commands:
+  - "launchctl"
+  - "git commit on main or instance/*"
+  - "reading or copying ~/.config/omni/*.env"
+  - "touching live owner home or instance checkout"
+
+verification_cmds:
+  - "python3 scripts/hygiene.py"
+  - "python3 scripts/check_trailers.py origin/main..HEAD"

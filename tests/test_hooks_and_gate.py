@@ -557,16 +557,59 @@ def test_domain_ops_resolver_manifest_and_fence(tmp_path: Path):
     assert domain_ops.resolve_path_domain("atma/soul_tree/omni_soul_tree.yaml", repo_root=ROOT) == "soul-tree"
     assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/benchmark_real.json", repo_root=ROOT) == "soul-tree"
     assert domain_ops.resolve_path_domain("atma/api/tests/test_soul_tree_cli.py", repo_root=ROOT) == "soul-tree"
-    assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/coarse_to_fine.py", repo_root=ROOT) == "odin-classifier"
-    assert domain_ops.resolve_path_domain("atma/api/main.py", repo_root=ROOT) == "atma-app"
-    assert domain_ops.resolve_path_domain("core/omni_core/board.py", repo_root=ROOT) == "core-platform"
-    assert domain_ops.resolve_path_domain("scripts/review_gate.py", repo_root=ROOT) == "core-platform"
+    assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/coarse_to_fine.py", repo_root=ROOT) == "odin"
+    assert domain_ops.resolve_path_domain("atma/api/main.py", repo_root=ROOT) == "atma"
+    assert domain_ops.resolve_path_domain("core/omni_core/board.py", repo_root=ROOT) == "platform"
+    assert domain_ops.resolve_path_domain("scripts/review_gate.py", repo_root=ROOT) == "platform"
 
-    # Stdlib manifest parser matches PyYAML output on the real manifest.
-    manifest_text = (ROOT / ".agents" / "agents" / "soul-tree" / "manifest.yaml").read_text(encoding="utf-8")
-    parsed_stdlib = domain_ops._parse_manifest_stdlib(manifest_text)
-    assert parsed_stdlib["allowed_globs"] == scope["allowed_globs"]
-    assert parsed_stdlib["denied_globs"] == scope["denied_globs"]
+    # Alias `omni` resolves to `platform` manifest.
+    omni_scope = domain_ops.get_domain_scope("omni", repo_root=ROOT)
+    plat_scope = domain_ops.get_domain_scope("platform", repo_root=ROOT)
+    assert omni_scope["domain"] == "platform"
+    assert omni_scope["allowed_globs"] == plat_scope["allowed_globs"]
+    assert omni_scope["denied_globs"] == plat_scope["denied_globs"]
+
+    # Mutual deny_only fencing for soul-tree <-> odin; platform/omni and atma are unfenced (fence_mode: none).
+    assert domain_ops.get_domain_scope("soul-tree", repo_root=ROOT)["fence_mode"] == "deny_only"
+    assert domain_ops.get_domain_scope("odin", repo_root=ROOT)["fence_mode"] == "deny_only"
+    assert domain_ops.get_domain_scope("platform", repo_root=ROOT)["fence_mode"] == "none"
+    assert domain_ops.get_domain_scope("atma", repo_root=ROOT)["fence_mode"] == "none"
+
+    assert domain_ops.check_scope_fence(["core/omni_core/dispatch.py"], domain="omni", repo_root=ROOT)["allowed"] is True
+    assert domain_ops.check_scope_fence(["atma/soul_tree/omni_soul_tree.yaml"], domain="platform", repo_root=ROOT)["allowed"] is True
+    assert domain_ops.check_scope_fence(["atma/api/main.py", "core/omni_core/board.py"], domain="atma", repo_root=ROOT)["allowed"] is True
+
+    # soul-tree denies Odin classifier files and governance/secrets, but allows non-Odin tooling (e.g. atma/cli.py).
+    assert domain_ops.check_scope_fence(["atma/soul_tree/omni_soul_tree.yaml", "atma/cli.py"], domain="soul-tree", repo_root=ROOT)["allowed"] is True
+    assert domain_ops.check_scope_fence(
+        ["atma/api/utils/classifiers/coarse_to_fine.py", "atma/soul_tree/AGENTS.md", "scripts/atma-train"],
+        domain="soul-tree",
+        repo_root=ROOT,
+    )["violations"] == [
+        "atma/api/utils/classifiers/coarse_to_fine.py",
+        "atma/soul_tree/AGENTS.md",
+        "scripts/atma-train",
+    ]
+
+    # odin denies Soul Tree paths and governance/secrets, but allows classifiers and helpers.
+    assert domain_ops.check_scope_fence(["atma/api/utils/classifiers/coarse_to_fine.py", "scripts/atma-train"], domain="odin", repo_root=ROOT)["allowed"] is True
+    assert domain_ops.check_scope_fence(
+        ["atma/soul_tree/omni_soul_tree.yaml", "atma/api/tests/test_soul_tree_cli.py", "AGENTS.md"],
+        domain="odin",
+        repo_root=ROOT,
+    )["violations"] == [
+        "AGENTS.md",
+        "atma/api/tests/test_soul_tree_cli.py",
+        "atma/soul_tree/omni_soul_tree.yaml",
+    ]
+
+    # Stdlib manifest parser matches PyYAML output on all repo manifests.
+    for dom in ("soul-tree", "platform", "atma", "odin"):
+        dom_scope = domain_ops.get_domain_scope(dom, repo_root=ROOT)
+        manifest_text = (ROOT / ".agents" / "agents" / dom / "manifest.yaml").read_text(encoding="utf-8")
+        parsed_stdlib = domain_ops._parse_manifest_stdlib(manifest_text)
+        assert parsed_stdlib["allowed_globs"] == dom_scope["allowed_globs"], dom
+        assert parsed_stdlib["denied_globs"] == dom_scope["denied_globs"], dom
 
     # Custom manifest domain discovery in an isolated repo.
     custom_manifest = tmp_path / ".agents" / "agents" / "payments" / "manifest.yaml"
@@ -651,7 +694,7 @@ def test_review_gate_soul_tree_tier01_expansion_vs_tier2_and_governance():
         soul_tree_drift_tier=0,
         repo_root=ROOT,
     )
-    assert v_mix["domains"] == ["odin-classifier", "soul-tree"]
+    assert v_mix["domains"] == ["odin", "soul-tree"]
     assert v_mix["tier"] == "human"
     assert any("exceeds threshold of 400" in r for r in v_mix["reasons"])
 
@@ -890,13 +933,68 @@ def test_pre_commit_validates_soul_tree_yaml_on_any_branch_and_fences_scoped_bra
     res_ok = _git(repo, "commit", "-m", "edit tree on general branch" + VALID_TRAILERS, check=False)
     assert res_ok.returncode == 0, res_ok.stderr
 
-    # 2. On a soul-tree branch, out-of-scope file docs/note.md is rejected by the scope fence.
+    # 2. On a soul-tree branch, an Odin classifier file is rejected by the mutual deny_only fence.
     _git(repo, "checkout", "-q", "-b", "agent/antigravity/omni-54-soul-tree-curate")
-    (repo / "docs" / "note.md").write_text("out of scope\n", encoding="utf-8")
-    _git(repo, "add", "docs/note.md")
-    res_fence = _git(repo, "commit", "-m", "out of scope" + VALID_TRAILERS, check=False)
+    (repo / "atma" / "api" / "utils" / "classifiers").mkdir(parents=True, exist_ok=True)
+    (repo / "atma" / "api" / "utils" / "classifiers" / "coarse_to_fine.py").write_text("# odin\n", encoding="utf-8")
+    _git(repo, "add", "atma/api/utils/classifiers/coarse_to_fine.py")
+    res_fence = _git(repo, "commit", "-m", "odin edit on soul-tree branch" + VALID_TRAILERS, check=False)
     assert res_fence.returncode != 0
-    assert "docs/note.md" in res_fence.stderr
+    assert "coarse_to_fine.py" in res_fence.stderr
+
+
+def test_pre_commit_mutual_fence_and_fail_closed_unknown_scope(tmp_path: Path):
+    repo, _ = _setup_hooked_repo(tmp_path)
+    for dom in ("soul-tree", "odin"):
+        dst = repo / ".agents" / "agents" / dom / "manifest.yaml"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / ".agents" / "agents" / dom / "manifest.yaml", dst)
+    _git(repo, "add", ".agents")
+    _git(repo, "commit", "-q", "-m", "seed manifests" + VALID_TRAILERS, env={"OMNI_ALLOW_DIRECT_COMMIT": "1"})
+
+    _git(repo, "checkout", "-q", "-b", "agent/antigravity/omni-196-scoped")
+
+    # Unknown or non-fenced OMNI_SCOPE fails closed with clear remediation message.
+    (repo / "note.txt").write_text("ok\n", encoding="utf-8")
+    _git(repo, "add", "note.txt")
+    for bad_scope in ("atma", "platform", "stale-scope"):
+        r_bad = _git(repo, "commit", "-m", "bad scope" + VALID_TRAILERS, check=False, env={"OMNI_SCOPE": bad_scope})
+        assert r_bad.returncode != 0
+        assert f"OMNI_SCOPE='{bad_scope}'" in r_bad.stderr
+        assert "soul-tree, odin" in r_bad.stderr
+        assert "unset OMNI_SCOPE" in r_bad.stderr
+
+    # OMNI_SCOPE=odin allows classifier .py but blocks atma/soul_tree/**.
+    (repo / "atma" / "api" / "utils" / "classifiers").mkdir(parents=True)
+    (repo / "atma" / "api" / "utils" / "classifiers" / "router.py").write_text("# ok\n", encoding="utf-8")
+    _git(repo, "add", "atma/api/utils/classifiers/router.py")
+    r_odin_ok = _git(repo, "commit", "-m", "odin allowed" + VALID_TRAILERS, check=False, env={"OMNI_SCOPE": "odin"})
+    assert r_odin_ok.returncode == 0, r_odin_ok.stderr
+
+    (repo / "atma" / "soul_tree").mkdir(parents=True, exist_ok=True)
+    (repo / "atma" / "soul_tree" / "omni_soul_tree.yaml").write_text("version: 2\nnodes: []\n", encoding="utf-8")
+    _git(repo, "add", "atma/soul_tree/omni_soul_tree.yaml")
+    r_odin_bad = _git(repo, "commit", "-m", "odin blocked" + VALID_TRAILERS, check=False, env={"OMNI_SCOPE": "odin"})
+    assert r_odin_bad.returncode != 0
+    assert "omni_soul_tree.yaml" in r_odin_bad.stderr
+
+    # OMNI_ALLOW_OUT_OF_SCOPE=1 overrides fence for cross-cutting base work.
+    r_override = _git(
+        repo,
+        "commit",
+        "-m",
+        "override" + VALID_TRAILERS,
+        check=False,
+        env={"OMNI_SCOPE": "odin", "OMNI_ALLOW_OUT_OF_SCOPE": "1"},
+    )
+    assert r_override.returncode == 0, r_override.stderr
+
+    # OMNI_SCOPE=soul-tree blocks Odin scripts/atma-* files.
+    (repo / "scripts" / "atma-train").write_text("# odin\n", encoding="utf-8")
+    _git(repo, "add", "scripts/atma-train")
+    r_st_bad = _git(repo, "commit", "-m", "soul-tree blocked" + VALID_TRAILERS, check=False, env={"OMNI_SCOPE": "soul-tree"})
+    assert r_st_bad.returncode != 0
+    assert "scripts/atma-train" in r_st_bad.stderr
 
 
 def test_pre_push_runs_soul_tree_expand_check_and_supports_opt_out(tmp_path: Path):
