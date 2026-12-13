@@ -220,6 +220,42 @@ def test_editing_the_words_resuggests_atmas_node_but_keeps_the_owners(routing, c
     assert kept["category"] == "mental" and _linked(clean_db, task["id"]) == [reading]
 
 
+def test_a_blank_description_is_not_new_words(routing, clean_db):
+    routing(_ByTitle(ROUTES))
+    task = governance.create(TaskCreate(title="Kettlebell triples"), 1, 1)
+    assert task["description"] is None
+    # A client that always sends the description field sends "" for none.
+    governance.edit(task["id"], {"title": "Kettlebell triples", "description": ""}, owner=1)
+    governance.edit(task["id"], {"title": " Kettlebell triples "}, owner=1)
+    assert _history(clean_db, task["id"]) == []
+
+
+def test_a_category_the_owner_chose_survives_a_later_title_edit(routing, clean_db):
+    routing(_ByTitle(ROUTES))
+    task = governance.create(TaskCreate(title="Kettlebell triples"), 1, 1)
+    moved = governance.edit(task["id"], {"category": "mental"}, owner=1, reporter="cli")
+    assert moved["classification"]["method"] == "manual" and moved["classification"]["tag_id"] is None
+    assert not _linked(clean_db, task["id"])
+    renamed = governance.edit(task["id"], {"title": "Kettlebell fives"}, owner=1)
+    assert renamed["category"] == "mental" and not _linked(clean_db, task["id"])
+    assert [c["kind"] for c in _history(clean_db, task["id"])] == ["category"]
+
+
+def test_clear_keeps_provenance_and_set_refiles_an_errand_as_growth(routing, clean_db):
+    routing(_ByTitle(ROUTES))
+    lifting = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    routine = governance.create(TaskCreate(title="Kettlebell triples 3x a week", kind="routine"), 1, 1)
+    assert routine["classification"]["kind_source"] == "owner"
+    cleared = governance.reclassify(routine["id"], "clear", owner=1)
+    assert cleared["classification"]["kind_source"] == "owner"
+    assert cleared["classification"]["schedule_inferred"] == routine["classification"]["schedule_inferred"]
+
+    errand = governance.create(TaskCreate(title="Buy chalk", kind="errand"), 1, 1)
+    refiled = governance.reclassify(errand["id"], "set", tag_id=lifting, owner=1)
+    assert (refiled["kind"], refiled["category"]) == ("task", "physical")
+    assert _linked(clean_db, errand["id"]) == [lifting]
+
+
 def test_history_only_rows_are_never_training_labels(routing, clean_db):
     routing(_ByTitle(ROUTES))
     owned = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
@@ -348,9 +384,12 @@ def test_cli_reclassify_and_edit_follow_the_same_rules(routing, clean_db):
     assert "Reclassified" in _cli("task", "reclassify", tid, "--resuggest")
     assert atma_cli.main(["task", "reclassify", tid, "--path", "physical/Nowhere"]) != 0
 
-    # `task edit --category` goes through governance: the classification snapshot survives.
+    # `task edit --category` goes through governance: the classification snapshot survives, as the
+    # owner's, so a later title edit keeps the category.
     edited = json.loads(_cli("task", "edit", tid, "--category", "mental", "--json"))
-    assert edited["category"] == "mental" and edited["classification"] is not None
+    assert edited["category"] == "mental" and edited["classification"]["method"] == "manual"
+    renamed = json.loads(_cli("task", "edit", tid, "--title", "Kettlebell fives", "--json"))
+    assert renamed["category"] == "mental"
 
     shown = json.loads(_cli("task", "show", tid, "--json"))
     kinds = [c["kind"] for c in shown["classification_history"]]

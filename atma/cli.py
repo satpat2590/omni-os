@@ -2175,7 +2175,8 @@ def build_parser() -> argparse.ArgumentParser:
         "reclassify", help="Set, clear or re-suggest a task's Soul Tree node, archived tasks included."))
     _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
     _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
-    fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
+    fb = task_sub.add_parser("feedback", help="List classification history: owner labels (the distillation's gold labels) and "
+                                 "Atma's re-suggestions and cleared nodes, which are not labels.")
     fb.add_argument("--json", action="store_true", help="Emit JSON output.")
     fb.set_defaults(func=_cmd_task_feedback)
 

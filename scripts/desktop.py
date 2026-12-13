@@ -396,19 +396,19 @@ def operation(action, data):
         if action == "complete":
             complete_task_record(tid,CompletionData(notes=data.get("notes", "")))
         elif action == "accept":
-            if not governance.accept_suggestion(tid, uid, int(data.get("index", 0))):
+            if not governance.accept_suggestion(tid, uid, int(data.get("index", 0)), actor="desktop"):
                 raise ValueError("This task is no longer active.")
             _reset_preview_daemon()
         elif action == "edit":
             changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
             if changes.get("routine"):
                 changes["routine"] = Routine.model_validate(changes["routine"])
-            if not governance.edit(tid, changes, owner=uid):
+            if not governance.edit(tid, changes, owner=uid, reporter="desktop"):
                 raise ValueError("This task is no longer active.")
             if "tag_id" in data or "category" in data:
                 _reset_preview_daemon()
         else:
-            governance.edit(tid, {"is_active":False}, owner=uid)
+            governance.edit(tid, {"is_active":False}, owner=uid, reporter="desktop")
     if action in ("openAtma", "startAtma"):
         _maybe_spawn_preview_daemon()
     from utils.change_feed import revision

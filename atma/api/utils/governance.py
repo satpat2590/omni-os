@@ -271,6 +271,11 @@ def linked_tags(cur, task_id):
     return [row["tag_id"] for row in cur.fetchall()]
 
 
+def _words(text):
+    """Text as an edit compares it: a blank or missing description is the same as none."""
+    return (text or "").strip()
+
+
 def growth_kind(task):
     """The kind to classify a growth task as again, so a re-suggestion never files it as an errand."""
     return "routine" if task.get("routine") or task.get("is_recurring") else "task"
@@ -328,6 +333,10 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
     ``resuggest`` asks Atma to classify the current title and description again; ``accept`` links
     the pending suggestion at ``index``. Each records a classification_feedback row with ``actor``
     and the tags linked before. The task's points follow it: credit reads its current tags.
+
+    ``set`` on an errand files it as growth under that tag: the owner chose a node for it.
+    ``clear`` and ``resuggest`` are history, not labels, and they supersede the task's earlier
+    owner label for training: asking Atma again means the owner's earlier choice no longer stands.
     Returns None when the task is missing or ``owner`` doesn't own it.
     """
     if action not in RECLASSIFY_ACTIONS:
@@ -360,6 +369,9 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
                             catalog_revision=taxonomy.revision(), assigned_category=UNCLASSIFIED, hint=None,
                             input_title=task["title"], input_description=task["description"], kind="task",
                             cleared=True)
+            for key in ("kind_source", "schedule_inferred"):
+                if previous and key in previous:
+                    decision[key] = previous[key]
             cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
             router.record_feedback(cur, task_id, previous, kind="cleared", corrected_category=UNCLASSIFIED,
                                    actor=actor, previous_tag_ids=before)
@@ -437,9 +449,16 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
                 router.record_feedback(cur, task_id, task["classification"], kind="category",
                                        corrected_category=values["category"], actor=reporter,
                                        previous_tag_ids=linked_tags(cur, task_id))
+                if "classification" not in values:
+                    # The owner chose the root: the snapshot is theirs now, so a later edit of the
+                    # words never re-suggests over it, and it names no tag it no longer links.
+                    owned = {key: value for key, value in task["classification"].items() if key != "tag_ids"}
+                    values["classification"] = Json(dict(owned, method="manual", tag_id=None, path=[],
+                                                         assigned_category=values["category"]))
             cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
-        elif automatic(task) and any(key in values and values[key] != task[key] for key in ("title", "description")):
+        elif automatic(task) and any(key in values and _words(values[key]) != _words(task[key])
+                                     for key in ("title", "description")):
             # New words, new suggestion: a node Atma chose follows the edit. An owner's choice stays.
             values.update(_refile(cur, task, None, title=values.get("title", task["title"]),
                                   description=values.get("description", task["description"]),
