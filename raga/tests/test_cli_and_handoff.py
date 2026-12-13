@@ -68,7 +68,10 @@ def test_core_sync_hands_spotify_records_to_raga(raga_dsn, no_machine_env, monke
     monkeypatch.setenv("RAGA_DATABASE_URL", raga_dsn)
     register_plugin(SpotifyPlugin(transport=api, clock=lambda: now), replace=True)
     try:
-        domains = {"raga": registry.Domain(name="raga", workdir=REPO_ROOT / "raga", consume=("bin/raga", "ingest"))}
+        # Core gives the consumer only what it declares: its database (PGPASSWORD for CI's server)
+        # and, in a worktree without core/.venv, the interpreter to use.
+        domains = {"raga": registry.Domain(name="raga", workdir=REPO_ROOT / "raga", consume=("bin/raga", "ingest"),
+                                           consume_env=("RAGA_DATABASE_URL", "PGPASSWORD", "RAGA_PYTHON"))}
         mgr = core_plugins.PluginManager(raga_dsn, env={PREFIX + "ACCESS_TOKEN": "test-access"}, domains=domains)
         mgr.enable("spotify", streams=["profile", "recently_played", "playback"], consumers=["raga"],
                    options={"store_raw": True})

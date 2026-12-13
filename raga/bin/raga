@@ -45,9 +45,10 @@ done
     exit 2
 }
 
-# Keep explicit caller overrides: omni-svc would otherwise replace them with the machine's values.
-env_args=(PYTHONPATH="$repo_root")
-[ -n "${RAGA_DATABASE_URL:-}" ] && env_args+=(RAGA_DATABASE_URL="$RAGA_DATABASE_URL")
-[ -n "${OMNI_DATABASE_URL:-}" ] && env_args+=(OMNI_DATABASE_URL="$OMNI_DATABASE_URL")
-
-exec "$svc" env "${env_args[@]}" "$py" -P -m raga.cli "$@"
+# A caller that already names a database (core's handoff, tests) runs without omni-svc, so Raga never
+# loads the machine's other secrets (provider tokens among them). Otherwise load settings the way
+# services do, keeping any explicit override.
+if [ -n "${RAGA_DATABASE_URL:-}" ] || [ -n "${OMNI_DATABASE_URL:-}" ]; then
+    exec env PYTHONPATH="$repo_root" "$py" -P -m raga.cli "$@"
+fi
+exec "$svc" env PYTHONPATH="$repo_root" "$py" -P -m raga.cli "$@"

@@ -157,6 +157,7 @@ create table if not exists raga.playlist_items (
     added_at    timestamptz,
     added_by    text,
     is_local    boolean     not null default false,
+    seen_at     timestamptz not null,
     primary key (provider, playlist_id, snapshot_id, position)
 );
 
@@ -214,12 +215,23 @@ left join lateral (
 ) latest on true
 where latest.taken_at is null or l.last_seen_at >= latest.taken_at;
 
+-- A playlist's current contents are its most recently read snapshot (playlist items are re-read
+-- only when the snapshot changes). Playlists that left the library are dropped; playlists Raga
+-- never saw listed (the `playlists` stream off) still show.
 create or replace view raga.current_playlist_items as
+with latest as (
+    select distinct on (provider, playlist_id) provider, playlist_id, snapshot_id
+    from raga.playlist_items
+    order by provider, playlist_id, seen_at desc
+)
 select pi.*
 from raga.playlist_items pi
-join raga.playlists p
-  on p.provider = pi.provider and p.playlist_id = pi.playlist_id
- and coalesce(p.snapshot_id, '') = pi.snapshot_id;
+join latest l
+  on l.provider = pi.provider and l.playlist_id = pi.playlist_id and l.snapshot_id = pi.snapshot_id
+where not exists (select 1 from raga.library lib
+                  where lib.provider = pi.provider and lib.kind = 'playlists' and lib.item_id = pi.playlist_id)
+   or exists (select 1 from raga.current_library cl
+              where cl.provider = pi.provider and cl.kind = 'playlists' and cl.item_id = pi.playlist_id);
 
 -- Plays grouped into sessions: a new session starts after 30 minutes with nothing played.
 create or replace view raga.listening_sessions as
@@ -246,12 +258,20 @@ from marked
 group by provider, session_no;
 
 -- Continuous playing of one item, from player samples (sees skips, episodes and audiobooks).
+-- `completed` is three-valued, because samples are a minute or so apart:
+--   true  the samples saw at least 90 % of the item;
+--   false the next sample came before the item could have reached 90 % (skipped or stopped);
+--   null  it may have finished between samples, or there is no later sample yet.
 create or replace view raga.playback_segments as
-with playing as (
+with samples as (
+    select s.*, lead(s.sampled_at) over w as next_at
+    from raga.playback_samples s
+    window w as (partition by s.provider order by s.sampled_at)
+), playing as (
     select s.*,
            lag(s.item_id)    over w as prev_item,
            lag(s.sampled_at) over w as prev_at
-    from raga.playback_samples s
+    from samples s
     where s.is_playing and s.item_id is not null
     window w as (partition by s.provider order by s.sampled_at)
 ), marked as (
@@ -261,19 +281,31 @@ with playing as (
                     then 1 else 0 end)
                over (partition by p.provider order by p.sampled_at) as segment_no
     from playing p
+), segments as (
+    select provider, segment_no,
+           min(item_type)   as item_type,
+           min(item_id)     as item_id,
+           min(sampled_at)  as started_at,
+           max(sampled_at)  as ended_at,
+           count(*)         as samples,
+           max(progress_ms) as max_progress_ms,
+           max(duration_ms) as duration_ms,
+           min(device_name) as device_name,
+           (array_agg(progress_ms order by sampled_at desc))[1] as last_progress_ms,
+           (array_agg(next_at order by sampled_at desc))[1]     as next_sample_at
+    from marked
+    group by provider, segment_no
 )
-select provider, segment_no,
-       min(item_type)   as item_type,
-       min(item_id)     as item_id,
-       min(sampled_at)  as started_at,
-       max(sampled_at)  as ended_at,
-       count(*)         as samples,
-       max(progress_ms) as max_progress_ms,
-       max(duration_ms) as duration_ms,
-       min(device_name) as device_name,
-       coalesce(max(progress_ms) >= 0.9 * nullif(max(duration_ms), 0), false) as completed
-from marked
-group by provider, segment_no;
+select provider, segment_no, item_type, item_id, started_at, ended_at, samples, max_progress_ms,
+       duration_ms, device_name,
+       case
+           when coalesce(duration_ms, 0) = 0 then null
+           when max_progress_ms >= 0.9 * duration_ms then true
+           when next_sample_at is not null
+                and extract(epoch from next_sample_at - ended_at) * 1000
+                    < 0.9 * duration_ms - coalesce(last_progress_ms, 0) then false
+       end as completed
+from segments;
 
 -- Daily totals in the database session's time zone.
 create or replace view raga.daily_listening as

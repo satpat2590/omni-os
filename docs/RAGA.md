@@ -6,7 +6,8 @@ practice, ear training, language immersion. Agent rules: `raga/AGENTS.md`.
 
 Raga is also the proof that a domain can be added without core knowing about it. Core polls the
 provider through the shared plugin SDK and hands every batch to Raga over a CLI boundary. Raga never
-calls Spotify, never holds a credential, and never reads core's tables.
+calls Spotify, never sees a provider credential (core passes a consumer only the variables it
+declares in `consume_env`), and never reads core's tables.
 
 ```text
 Spotify Web API ─► omnikit SpotifyPlugin (lib/) ─► omni plugin sync spotify (core/)
@@ -28,17 +29,22 @@ Every key starts with `provider`, so another provider can share the tables.
 | `raga.playback_samples` | One row per player poll: item, progress, device, context. Sees episodes, audiobooks, skips and pauses |
 | `raga.library`, `raga.snapshots`, view `raga.current_library` | Saved tracks, albums, shows, episodes, audiobooks, followed artists and playlists. An item missing from the newest full listing has been removed; its history stays |
 | `raga.playlists`, `raga.playlist_items`, view `raga.current_playlist_items` | Playlists and their contents per `snapshot_id` |
-| `raga.top_items` | Top tracks and artists per time range, one list per day |
+| `raga.top_items` | Top tracks and artists per time range, one list per UTC day |
 | `raga.profile`, `raga.devices`, `raga.state` | Account, Spotify Connect devices, latest queue |
 | `raga.item_tags` | Labels such as `lang:ja` (from a show's or audiobook's languages) |
 | view `raga.listening_sessions` | Plays grouped into sessions (30 minutes of silence ends one) |
-| view `raga.playback_segments` | Continuous playing of one item from player samples, with `completed` (≥ 90 %) |
+| view `raga.playback_segments` | Continuous playing of one item from player samples. `completed` is true when a sample saw ≥ 90 %, false when the next sample came too soon for that (a skip), and null when it may have finished between samples |
 | view `raga.daily_listening` | Plays, minutes and distinct items per day |
 | `raga.ingest_runs` | Every handoff: received, applied, ignored, rejected, notes |
 
 Ingest is idempotent: core re-sends a whole batch when a handoff fails, so everything is an upsert.
 A record Raga cannot read is rejected and noted in `raga.ingest_runs`, never allowed to stop the
-feed. Record types Raga does not know yet are counted as ignored.
+feed. Record types Raga does not know yet are counted as ignored. A database error fails the batch,
+so core keeps the cursor and re-sends it.
+
+Removal detection has limits. A listing with a rejected record is not recorded as a snapshot, so
+nothing is marked removed on its account. An empty listing (unsaving every album) sends no records,
+so the last items stay current until something is saved again.
 
 ## What Spotify lets a Personal-tier app read
 
@@ -86,10 +92,11 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
    PKCE stores the refreshable tokens in `~/.config/omni/spotify.env`. Use `--scope-preset all`
    only if something should also control playback or edit the library; Raga only reads.
 3. **Raga's schema.** `raga/bin/raga migrate` (a production database change: owner's OK).
-4. **Registry** (`core/registry.yaml` on the instance branch):
+4. **Registry** (`core/registry.yaml` on the instance branch). `consume_env` names what Raga may
+   see of core's environment: its database URL, nothing else.
    ```yaml
    domains:
-     raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest]}
+     raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [RAGA_DATABASE_URL, OMNI_DATABASE_URL]}
    jobs:
      spotify-sync:
        domain: raga
@@ -106,6 +113,7 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
      --option 'stream_intervals={"playback":60,"queue":300,"recently_played":600,"devices":900,"saved_tracks":3600,"saved_albums":3600,"saved_shows":3600,"saved_episodes":3600,"saved_audiobooks":3600,"playlists":3600,"playlist_items":3600,"followed_artists":86400,"top_tracks":86400,"top_artists":86400,"profile":86400}'
    ```
    `store_raw` keeps the provider payload, which is where artist and album ids of recent plays are.
+   Leave `retention_days.playlist_items` unset: unchanged playlists are not re-read.
 6. **Schedule** with `omni launchd apply` (owner-approved), or try it first in the foreground:
    `core/bin/omni-svc omni plugin watch spotify --cycles 3`.
 7. **Check.** `raga/bin/raga status`, `raga/bin/raga plays`, `raga/bin/raga sessions`.

@@ -284,17 +284,18 @@ class Ingestor:
             """
             insert into raga.playlists (provider, playlist_id, name, description, owner_id, public,
                                         collaborative, snapshot_id, item_total, uri, updated_at)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             on conflict (provider, playlist_id) do update set
                 name = excluded.name, description = excluded.description, owner_id = excluded.owner_id,
                 public = excluded.public, collaborative = excluded.collaborative,
                 snapshot_id = excluded.snapshot_id, item_total = excluded.item_total,
-                uri = coalesce(excluded.uri, raga.playlists.uri), updated_at = now()
+                uri = coalesce(excluded.uri, raga.playlists.uri), updated_at = excluded.updated_at
+            where raga.playlists.updated_at <= excluded.updated_at   -- an older poll never wins
             """,
             (self.provider, str(n["id"]), n.get("name"), n.get("description"), _dict(n.get("owner")).get("id"),
              n.get("public") if isinstance(n.get("public"), bool) else None,
              n.get("collaborative") if isinstance(n.get("collaborative"), bool) else None,
-             n.get("snapshot_id"), _int(total), n.get("uri")),
+             n.get("snapshot_id"), _int(total), n.get("uri"), rec["observed_at"]),
         )
         self.touch_library(cur, "playlists", str(n["id"]), rec["observed_at"])
 
@@ -307,15 +308,16 @@ class Ingestor:
         cur.execute(
             """
             insert into raga.playlist_items (provider, playlist_id, snapshot_id, position, item_type, item_id,
-                                             added_at, added_by, is_local)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                             added_at, added_by, is_local, seen_at)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             on conflict (provider, playlist_id, snapshot_id, position) do update set
                 item_type = excluded.item_type, item_id = excluded.item_id, added_at = excluded.added_at,
-                added_by = excluded.added_by, is_local = excluded.is_local
+                added_by = excluded.added_by, is_local = excluded.is_local,
+                seen_at = greatest(raga.playlist_items.seen_at, excluded.seen_at)
             """,
             (self.provider, str(n["playlist_id"]), n.get("playlist_snapshot_id") or "", _int(n["position"]),
              key[0] if key else n.get("item_type"), key[1] if key else n.get("item_id"),
-             n.get("added_at"), n.get("added_by"), bool(n.get("is_local"))),
+             n.get("added_at"), n.get("added_by"), bool(n.get("is_local")), rec["observed_at"]),
         )
 
     def _top_item(self, cur, rec):
@@ -333,7 +335,7 @@ class Ingestor:
         cur.execute(
             """
             insert into raga.top_items (provider, kind, time_range, taken_on, rank, item_id)
-            values (%s, %s, %s, (%s::timestamptz)::date, %s, %s)
+            values (%s, %s, %s, (%s::timestamptz at time zone 'UTC')::date, %s, %s)
             on conflict (provider, kind, time_range, taken_on, rank) do update set item_id = excluded.item_id
             """,
             (self.provider, kind, time_range, rec["observed_at"], rank, item_id),
@@ -416,8 +418,12 @@ class Ingestor:
         summary = {"provider": self.provider, "received": 0, "applied": 0, "ignored": 0, "rejected": 0}
         notes: List[str] = []
         snapshots: Dict[str, Dict[str, Any]] = {}
+        # A listing with a rejected record is incomplete: recording it would mark that item removed.
+        incomplete: set = set()
 
-        def reject(line_no: int, reason: str) -> None:
+        def reject(line_no: int, reason: str, stream: Optional[str] = None) -> None:
+            if stream:
+                incomplete.add(stream)
             summary["rejected"] += 1
             if len(notes) < MAX_NOTES:
                 notes.append(f"line {line_no}: {reason}")
@@ -452,11 +458,17 @@ class Ingestor:
                         handler(cur, rec)
                     except RejectedRecord as exc:
                         cur.execute("rollback to savepoint raga_record")
-                        reject(line_no, str(exc))
+                        reject(line_no, str(exc), rec.get("stream"))
                         continue
                     except (psycopg2.DataError, psycopg2.IntegrityError) as exc:
                         cur.execute("rollback to savepoint raga_record")
-                        reject(line_no, type(exc).__name__ + ": " + str(exc).strip().splitlines()[0])
+                        reject(line_no, type(exc).__name__ + ": " + str(exc).strip().splitlines()[0], rec.get("stream"))
+                        continue
+                    except psycopg2.Error:
+                        raise   # schema or connection trouble: fail the batch so core retries it
+                    except Exception as exc:  # an unexpected shape must not wedge the feed
+                        cur.execute("rollback to savepoint raga_record")
+                        reject(line_no, f"unreadable {rec.get('record_type')}: {type(exc).__name__}", rec.get("stream"))
                         continue
                     cur.execute("release savepoint raga_record")
                     summary["applied"] += 1
@@ -466,6 +478,8 @@ class Ingestor:
                         snap = snapshots.setdefault(stream, {"taken_at": rec["observed_at"], "items": 0})
                         snap["items"] += 1
                         snap["taken_at"] = max(snap["taken_at"], rec["observed_at"])
+                for stream in incomplete:
+                    snapshots.pop(stream, None)
                 for stream, snap in snapshots.items():
                     cur.execute(
                         "insert into raga.snapshots (provider, stream, taken_at, items) values (%s, %s, %s, %s) "

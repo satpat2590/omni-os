@@ -1,17 +1,18 @@
 ---
 name: omni-migrations
-description: Rules and steps for changing a database schema in Omni OS (Atma's database, core's run ledger, or the development board). Use whenever a change adds, alters or removes tables, columns, constraints, views or triggers.
+description: Rules and steps for changing a database schema in Omni OS (Atma's database, core's run ledger, the development board, or a domain's own schema such as Raga's). Use whenever a change adds, alters or removes tables, columns, constraints, views or triggers.
 ---
 
 # Schema changes
 
-Omni has three schemas, each with its own numbered migrations and runner:
+Omni has four schemas, each with its own numbered migrations and runner:
 
 | Database | Migrations | Applied by | Recorded in |
 |---|---|---|---|
 | Atma | `atma/api/migrations/NNN_name.sql` | `atma/api/scripts/migrate.py` | `public.schema_migrations` |
 | Core run ledger | `core/migrations/NNN_name.sql` | `omni migrate` | nothing: every file re-runs each time, so each **must** be idempotent |
 | Development board | `core/board/NNN_name.sql` | `omni board migrate` | `board.schema_migrations` |
+| Raga domain | `raga/migrations/NNN_name.sql` | `raga/bin/raga migrate` (`raga/db.py`) | `raga.schema_migrations` |
 
 ## Rules
 
