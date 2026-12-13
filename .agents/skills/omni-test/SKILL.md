@@ -63,6 +63,20 @@ checksummed model files. That is a model download, not a service container. The 
 calls a hosted model skips unless `TYPESAFE_API_KEY` is set. `atma/mcp/test_mcp_client.py` is a
 manual smoke script and is exempt from the layout check.
 
+### Real-benchmark quality gate: expansion vs. retrain
+
+- **During Soul Tree expansion (pre-retrain):** `test_neural_coarse_dual_real_benchmark_coverage`
+  (`atma/api/tests/test_dual_system_bakeoff.py`) enforces a **regression gate on trained nodes
+  only**. It partitions `benchmark_real.json` against the latest trained snapshot in
+  `atma/soul_tree/snapshots/` (or the snapshot matching `ATMA_TEST_NLP_DIR/manifest.json` when
+  present) and enforces the `<= 7%` wrong-answer rate and coverage thresholds only on expected
+  abstain cases plus cases whose expected nodes existed in that trained snapshot. Cases for newly
+  expanded (untrained) nodes are evaluated and reported separately (count, coverage, exact
+  accuracy, wrong-answer rate) without failing the expansion gate.
+- **During Tier 2 retrain promotion (`soul-tree-retrain`):** the **absolute full-benchmark holdout
+  gate** applies across every node in `benchmark_real.json` (including newly trained nodes) before
+  promoting the retrained artifacts and recording a new `--mark-trained` snapshot.
+
 The macOS installer and the SwiftUI apps aren't covered by CI: changes to
 `install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual
 check in a throwaway install on the forgery (never the production checkout or the owner's
