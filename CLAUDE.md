@@ -10,6 +10,10 @@
   and `soul-tree-retrain` are available by name.
 - For work inside `atma/soul_tree/`, follow the folder-local contract in `atma/soul_tree/AGENTS.md`
   and `.agents/agents/soul-tree/manifest.yaml`.
+- For tiered scopes (`platform`/`omni`, `atma`, `soul-tree`, `odin`), follow the matching
+  folder-local `AGENTS.md` (`core/AGENTS.md`, `atma/AGENTS.md`, `atma/soul_tree/AGENTS.md`) and
+  manifest under `.agents/agents/<domain>/manifest.yaml`. New domain onboarding follows
+  `docs/DOMAIN-AGENT-TEMPLATE.md`.
 - All agent work (sessions, card worktrees, branch pushes, GitHub pull requests, reviews, and
   merges) runs on the production forgery against the public GitHub repo. Nothing agent-run may
   run, be scheduled, or read or write the owner's personal test instance. Roles are in

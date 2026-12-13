@@ -48,9 +48,30 @@ Whenever a user reports a wrong tag, tests a new task phrasing, or wants to insp
    - `correct`: report per-backend scores, auto-tag gate status, matched path, and rubric alignment.
    - `missing_soul_tree_node`: topic is absent from `omni_soul_tree.yaml` -> file/claim a `soul-tree` card (`--kind missing-node`) and route to `curator`.
    - `rubric_or_example_overlap`: expected node exists, but a colliding node overlaps lexically/semantically or lacks contrastive `excludes` -> file/claim a `soul-tree` card (`--kind rubric-overlap`) and route to `curator`.
-   - `classifier_issue`: expected node exists with clean rubrics and `>= 5` examples, yet instant or Odin misroutes, hijacks on generic action verbs, or fails OOD abstention -> file a card (`--kind classifier-bug`) targeting `atma/api/utils/classifiers/*.py` for an Odin classifier session. **NEVER edit classifier `.py` files under `OMNI_SCOPE=soul-tree`.**
-   - `calibration_or_threshold`: right top-1 path, wrong auto-tag gate or confidence -> file a card (`--kind calibration`) and route to `trainer`.
+   - `classifier_issue`: expected node exists with clean rubrics and `>= 5` examples, yet instant or Odin misroutes, hijacks on generic action verbs, or fails OOD abstention -> file a card (`--domain odin`, `--kind classifier-bug`) targeting `atma/api/utils/classifiers/*.py` for an **Odin** classifier session (`.agents/agents/odin/manifest.yaml`). **NEVER edit classifier `.py` files under `OMNI_SCOPE=soul-tree`.**
+   - `calibration_or_threshold`: right top-1 path, wrong auto-tag gate or confidence -> file a card (`--kind calibration`) and route to `trainer` (or `--domain odin` when code changes under `atma/api/utils/classifiers/*.py` are required).
 3. If the user asks for an immediate Soul Tree YAML fix, hand off to `curator`, amend YAML + stratified `benchmark_real.json`, re-run `atma/bin/atma soul-tree probe` to confirm the fix, and hand off to `auditor`.
+
+## Granularity Balance Rubric
+
+Every node addition, split, or merge must hit the right level of abstraction — neither bloated catch-all buckets nor fragile micro-tags:
+
+| Signal | Too Coarse (Split) | Balanced (Keep) | Too Granular (Merge / Keep as Example) |
+|---|---|---|---|
+| **Scope breadth** | Mixes distinct domains or skill families with unrelated rubrics | Cohesive skill or subject with clear `includes` and contrastive `excludes` | Describes a single one-off errand, specific tool brand, or ephemeral task title |
+| **Example diversity** | Examples cluster into 2+ separate sub-skills that users track separately | `>= 5` genuinely distinct, realistic tasks exercising the same skill | Hard to write 5 non-duplicate examples without repeating boilerplate |
+| **Scale test (broad vs granular)** | Broad tasks ("study math") collide with too many unrelated leaves | Both broad tasks (route cleanly to parent/L1) and granular tasks (route cleanly to leaf) have an unambiguous home within `max_depth <= 3` | Adding the leaf creates sibling collisions (`>= 0.78`) or a 1-child chain |
+
+When unsure, test 2 broad prompts and 3 granular prompts with `atma/bin/atma soul-tree probe` before committing to a split.
+
+## UAT-to-Soul-Tree Feedback Loop
+
+Real-world mis-tags discovered during owner UAT or live probing flow through a closed, auditable loop:
+
+1. **Reproduce with probe:** `atma/bin/atma soul-tree probe "<task title>" [--description "..."] [--expected <node_id|abstain>] --json`.
+2. **Deduplicate & file:** Check `atma/bin/atma soul-tree board list --json` first; file on `--domain soul-tree` for taxonomy/rubric defects (`missing-node`, `rubric-overlap`, `calibration`) or on `--domain odin` for classifier/routing defects (`classifier-bug`).
+3. **Fix & verify:** `curator` updates `omni_soul_tree.yaml` + stratified `benchmark_real.json` (`dev_cal` and `holdout`, zero leakage); `auditor` runs strict + semantic audit and `expand-check`; `trainer` executes the matching drift tier refresh (Tier 0/1/2).
+4. **Re-probe to close:** Re-run the original probe command and paste exact output into the board card before moving to `review`/`done`.
 
 ## Kanban-First Triage (`atma soul-tree board`)
 

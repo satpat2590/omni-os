@@ -1,0 +1,35 @@
+version: 1
+name: platform
+scope: platform
+description: >-
+  Tier 1 Omni OS platform scope covering core control plane, shared SDK,
+  development board, dispatch, scripts, CI, docs, and governance contracts.
+folder_rules: core/AGENTS.md
+
+allowed_globs:
+  - "core/**"
+  - "lib/**"
+  - "scripts/**"
+  - "omni-sdlc/**"
+  - ".github/**"
+  - "tests/**"
+  - "docs/**"
+  - ".agents/**"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "install.sh"
+
+denied_globs:
+  - "atma/soul_tree/omni_soul_tree.yaml"
+  - ".env"
+  - "**/*.env"
+
+forbidden_commands:
+  - "launchctl (outside owner-approved deploy/migration/restart on production forgery)"
+  - "git commit on main or instance/*"
+  - "reading or copying ~/.config/omni/*.env"
+  - "touching live owner home or instance checkout"
+
+verification_cmds:
+  - "python3 scripts/hygiene.py"
+  - "python3 scripts/check_trailers.py origin/main..HEAD"

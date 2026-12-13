@@ -835,10 +835,10 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
     )
     assert linked_plan.branch == "agent/codex/custom-soul-tree-branch"
 
-    # 5. Platform card stays default unless --profile soul-tree is explicitly passed
+    # 5. Platform card auto-selects manifest-backed profile="platform" (and --profile default overrides)
     plat_card = b.add("Regular platform task", status="ready", domain="platform")
     dispatch.delegate(db_url, plat_card["id"], "codex", actor="antigravity")
-    plat_default = dispatch.dispatch_card(
+    plat_auto = dispatch.dispatch_card(
         plat_card["id"],
         repo_root=repo,
         worktrees_dir=wt_dir,
@@ -846,8 +846,9 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
         dry_run=True,
         home=tmp_path,
     )
-    assert plat_default.profile == "default"
-    assert plat_default.branch == f"agent/codex/omni-{plat_card['id']}-regular-platform-task"
+    assert plat_auto.profile == "platform"
+    assert plat_auto.env == {"OMNI_AGENT": "codex", "OMNI_SCOPE": "platform"}
+    assert plat_auto.branch == f"agent/codex/omni-{plat_card['id']}-regular-platform-task"
 
     # 6. CLI `plan` auto-selects soul-tree when --profile is omitted and respects --profile default
     parser = argparse.ArgumentParser()
@@ -883,4 +884,67 @@ def test_dispatch_auto_profiles_soul_tree_domain_and_respects_explicit_override(
     assert cli_override["profile"] == "default"
     assert "OMNI_SCOPE" not in cli_override["env"]
     assert cli_override["branch"] == f"agent/codex/omni-{st_card['id']}-expand-literature-branch"
+
+
+def test_dispatch_dynamic_profiles_aliases_and_sibling_context(tmp_path):
+    profiles = dispatch.discover_profiles(REPO_DIR)
+    for expected in ("default", "platform", "atma", "soul-tree", "odin"):
+        assert expected in profiles
+
+    # omni aliases to platform
+    assert dispatch.resolve_profile({"domain": "omni"}, repo_root=REPO_DIR) == "platform"
+    assert dispatch.resolve_profile({"domain": "atma"}, repo_root=REPO_DIR) == "atma"
+    assert dispatch.resolve_profile({"domain": "odin"}, repo_root=REPO_DIR) == "odin"
+    assert dispatch.resolve_profile({"domain": "unknown-domain"}, repo_root=REPO_DIR) == "default"
+
+    # build_scoped_profile_section renders manifest details; legacy helper stays compatible
+    atma_section = dispatch.build_scoped_profile_section("atma", REPO_DIR)
+    assert "Scoped Agent Profile: `atma` (`OMNI_SCOPE=atma`)" in atma_section
+    assert "atma/AGENTS.md" in atma_section
+    assert ".agents/agents/atma/manifest.yaml" in atma_section
+    assert "atma/**" in atma_section
+
+    legacy_st = dispatch.build_soul_tree_profile_section(REPO_DIR)
+    assert legacy_st == dispatch.build_scoped_profile_section("soul-tree", REPO_DIR)
+
+    # build_prompt injects sibling & dependency context block when provided
+    wt = tmp_path / "omni-196"
+    wt.mkdir()
+    prompt = dispatch.build_prompt(
+        {
+            "id": 196,
+            "title": "Add Dokim rule",
+            "body": "Implement deterministic check.",
+            "scope": "base",
+            "domain": "atma",
+            "priority": 2,
+            "review_tier": "auto",
+        },
+        worktree=wt,
+        branch="agent/codex/omni-196-add-dokim-rule",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+        sibling_context={
+            "siblings": [{"id": 190, "title": "Sibling UI card", "status": "in_progress", "assignee": "pi"}],
+            "depends_on": [{"id": 180, "title": "Base schema", "status": "done"}],
+            "blocks": [{"id": 200, "title": "Follow-up sweep", "status": "ready"}],
+        },
+    )
+    assert "## Active Sibling & Dependency Context" in prompt
+    assert "OMNI-190" in prompt and "Sibling UI card" in prompt and "@pi" in prompt
+    assert "OMNI-180" in prompt and "Base schema" in prompt
+    assert "OMNI-200" in prompt and "Follow-up sweep" in prompt
+    assert "Scoped Agent Profile: `atma` (`OMNI_SCOPE=atma`)" in prompt
+
+    # build_launch maps `omni` profile to canonical `platform` scope
+    plan = dispatch.build_launch(
+        "antigravity",
+        prompt,
+        worktree=wt,
+        repo_root=REPO_DIR,
+        home=tmp_path,
+        profile="omni",
+    )
+    assert plan.profile == "platform"
+    assert plan.env["OMNI_SCOPE"] == "platform"
 

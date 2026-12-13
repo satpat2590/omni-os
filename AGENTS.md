@@ -130,6 +130,19 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 
 For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul_tree/AGENTS.md` (and `.agents/agents/soul-tree/manifest.yaml`) before editing.
 
+## Three-Tier Agentic Hierarchy & Non-Interference
+
+Omni OS separates agent governance into three non-overlapping tiers so agents stay focused and never step on each other's scope. Read the tier-local `AGENTS.md` and manifest for your card's `domain` before editing:
+
+| Tier | Scope / Domain | Local Rules | Manifest | Owns | Never Edits |
+|---|---|---|---|---|---|
+| Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | `core/`, `lib/`, `scripts/`, `omni-sdlc/`, `.github/`, `tests/`, `docs/`, `.agents/`, root `AGENTS.md`/`CLAUDE.md`, `install.sh` | `atma/soul_tree/omni_soul_tree.yaml`, `.env`, `**/*.env` |
+| Tier 2 | `atma` (and future domains, e.g. `raga`) | `atma/AGENTS.md` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `.agents/agents/atma/manifest.yaml` | `atma/` (excluding Soul Tree YAML curation), `web/`, `mac/`, Atma/Dokim docs | `atma/soul_tree/omni_soul_tree.yaml`, `atma/soul_tree/activity_catalog.yaml`, `core/`, governance files |
+| Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `atma/soul_tree/**`, `benchmark*.json`, `test_soul_tree_*.py`, Soul Tree skills/plugin | `core/`, `scripts/`, `docs/`, classifier `.py`, `atma/soul_tree/AGENTS.md` |
+| Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` (classifier handoff) | `.agents/agents/odin/manifest.yaml` | `atma/api/utils/classifiers/**`, `classify/**`, `scripts/atma-*`, classifier/Odin tests & docs | `atma/soul_tree/omni_soul_tree.yaml`, `core/`, root `AGENTS.md`/`CLAUDE.md` |
+
+Cross-domain defects are filed as separate cards on the board (`core/bin/omni-board add ... --domain <slug>`) instead of editing outside your scope. Under `OMNI_SCOPE=<domain>`, `scripts/hooks/pre-commit` enforces the matching manifest's `allowed_globs` and `denied_globs`.
+
 ## This machine
 
 If `docs/INSTANCE.md` exists, read it. It's the instance's own notes (its domains, services and

@@ -30,6 +30,9 @@ from .board import BoardError
 TARGET_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh", "human")
 DISPATCH_HARNESSES = ("claude-code", "codex", "antigravity", "opencode", "pi", "dsh")
 DISPATCH_PROFILES = ("default", "soul-tree")
+DOMAIN_ALIASES: dict[str, str] = {
+    "omni": "platform",
+}
 REVIEW_TIERS = ("auto", "human")
 
 _SOUL_TREE_MANIFEST_REL = Path(".agents/agents/soul-tree/manifest.yaml")
@@ -153,31 +156,73 @@ class DispatchPlan:
         return asdict(self)
 
 
-def _normalize_profile(profile: Optional[str]) -> str:
-    resolved = (profile or "default").strip().lower() or "default"
-    if resolved not in DISPATCH_PROFILES:
+def _default_repo_root_hint() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _canonical_domain(domain: Optional[str]) -> Optional[str]:
+    if domain is None:
+        return None
+    cleaned = str(domain).strip().lower()
+    if not cleaned:
+        return None
+    return DOMAIN_ALIASES.get(cleaned, cleaned)
+
+
+def discover_profiles(repo_root: Optional[Path] = None) -> tuple[str, ...]:
+    """Discover available dispatch profiles dynamically from ``.agents/agents/*/manifest.yaml``."""
+    found = {"default", "soul-tree"}
+    root = Path(repo_root).expanduser() if repo_root is not None else _default_repo_root_hint()
+    agents_dir = root / ".agents" / "agents"
+    if agents_dir.is_dir():
+        for manifest in sorted(agents_dir.glob("*/manifest.yaml")):
+            found.add(manifest.parent.name.strip().lower())
+    ordered = ["default"]
+    ordered.extend(sorted(found - {"default"}))
+    return tuple(ordered)
+
+
+def _normalize_profile(profile: Optional[str], repo_root: Optional[Path] = None) -> str:
+    raw = (profile or "default").strip().lower() or "default"
+    resolved = DOMAIN_ALIASES.get(raw, raw)
+    available = discover_profiles(repo_root)
+    if resolved not in available:
         raise DispatchError(
-            f"unknown profile {profile!r}; expected one of {', '.join(DISPATCH_PROFILES)}"
+            f"unknown profile {profile!r}; expected one of {', '.join(available)}"
         )
     return resolved
 
 
-def resolve_profile(card: Optional[dict] = None, profile: Optional[str] = None) -> str:
-    """Resolve dispatch profile: explicit override wins; else auto-select 'soul-tree' for soul-tree cards."""
+def resolve_profile(
+    card: Optional[dict] = None,
+    profile: Optional[str] = None,
+    *,
+    repo_root: Optional[Path] = None,
+) -> str:
+    """Resolve dispatch profile: explicit override wins; else auto-select matching manifest scope for card domain."""
     if profile is not None:
-        return _normalize_profile(profile)
-    if card and card.get("domain") == "soul-tree":
-        return "soul-tree"
+        return _normalize_profile(profile, repo_root=repo_root)
+    domain = _canonical_domain(card.get("domain")) if card else None
+    if domain:
+        available = discover_profiles(repo_root)
+        if domain in available:
+            return domain
     return "default"
 
 
-def default_branch_name(card: dict, *, agent_id: str, profile: Optional[str] = None) -> str:
+def default_branch_name(
+    card: dict,
+    *,
+    agent_id: str,
+    profile: Optional[str] = None,
+    repo_root: Optional[Path] = None,
+) -> str:
     """Return the card's existing branch or compute the default agent branch (adding soul-tree- slug when scoped)."""
     if card.get("branch"):
         return str(card["branch"])
     cid = card["id"]
     slug = slugify(card.get("title") or "")
-    resolved_profile = resolve_profile(card, profile)
+    resolved_profile = resolve_profile(card, profile, repo_root=repo_root)
     if resolved_profile == "soul-tree":
         if slug == "soul-tree" or slug.startswith("soul-tree-"):
             return f"agent/{agent_id}/omni-{cid}-{slug}"
@@ -185,17 +230,32 @@ def default_branch_name(card: dict, *, agent_id: str, profile: Optional[str] = N
     return f"agent/{agent_id}/omni-{cid}-{slug}"
 
 
-def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
-    fallback = {
-        "scope": "soul-tree",
-        "drift_policy": "atma/soul_tree/drift_policy.yaml",
-        "allowed_globs": list(_DEFAULT_SOUL_TREE_ALLOWED_GLOBS),
-        "denied_globs": ["AGENTS.md", "CLAUDE.md", "docs/**", "scripts/**", "core/**"],
-        "verification_cmds": list(_DEFAULT_SOUL_TREE_VERIFICATION_CMDS),
-    }
+def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
+    canonical = _canonical_domain(profile) or profile
+    if canonical == "soul-tree":
+        fallback = {
+            "scope": "soul-tree",
+            "folder_rules": "atma/soul_tree/AGENTS.md",
+            "drift_policy": "atma/soul_tree/drift_policy.yaml",
+            "allowed_globs": list(_DEFAULT_SOUL_TREE_ALLOWED_GLOBS),
+            "denied_globs": ["AGENTS.md", "CLAUDE.md", "docs/**", "scripts/**", "core/**"],
+            "verification_cmds": list(_DEFAULT_SOUL_TREE_VERIFICATION_CMDS),
+        }
+    else:
+        fallback = {
+            "scope": canonical,
+            "folder_rules": None,
+            "drift_policy": None,
+            "allowed_globs": [],
+            "denied_globs": [],
+            "verification_cmds": [
+                "python3 scripts/hygiene.py",
+                "python3 scripts/check_trailers.py origin/main..HEAD",
+            ],
+        }
     if repo_root is None:
         return fallback
-    manifest_path = Path(repo_root).expanduser() / _SOUL_TREE_MANIFEST_REL
+    manifest_path = Path(repo_root).expanduser() / ".agents" / "agents" / canonical / "manifest.yaml"
     if not manifest_path.is_file():
         return fallback
     try:
@@ -209,31 +269,52 @@ def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
     return fallback
 
 
-def build_soul_tree_profile_section(repo_root: Optional[Path] = None) -> str:
-    """Build the scoped Soul Tree agent prompt block injected across all harnesses."""
-    manifest = _load_soul_tree_manifest(repo_root)
-    allowed = manifest.get("allowed_globs") or list(_DEFAULT_SOUL_TREE_ALLOWED_GLOBS)
+def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
+    return _load_profile_manifest("soul-tree", repo_root)
+
+
+def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None) -> str:
+    """Build the scoped agent prompt block for any manifest-backed profile."""
+    canonical = _canonical_domain(profile) or profile
+    manifest = _load_profile_manifest(canonical, repo_root)
+    allowed = manifest.get("allowed_globs") or []
     denied = manifest.get("denied_globs") or []
-    verify_cmds = manifest.get("verification_cmds") or list(_DEFAULT_SOUL_TREE_VERIFICATION_CMDS)
-    drift_policy = manifest.get("drift_policy") or "atma/soul_tree/drift_policy.yaml"
+    verify_cmds = manifest.get("verification_cmds") or []
+    folder_rules = manifest.get("folder_rules")
+    manifest_rel = f".agents/agents/{canonical}/manifest.yaml"
 
     lines = [
-        "## Scoped Agent Profile: `soul-tree` (`OMNI_SCOPE=soul-tree`)",
-        "- Folder-local governance rules: `atma/soul_tree/AGENTS.md` (read before making changes).",
-        f"- Manifest (single source of truth): `{_SOUL_TREE_MANIFEST_REL.as_posix()}`",
-        "- Role contracts: `.agents/agents/soul-tree/{triager,curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
-        "- Live probe & Soul Tree board commands: `atma/bin/atma soul-tree probe \"<title>\" --json` (alias `triage`) and `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>`.",
-        "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
-        f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
-        "- **Benchmark Anti-Leakage:** every new or moved/renamed node requires `>= 2` cases in `benchmark_real.json` split across `dev_cal` and `holdout` with zero copied example titles.",
-        "- **Allowed file globs (hard-enforced by pre-commit & plugin hooks):**",
-        *[f"  - `{glob}`" for glob in allowed],
+        f"## Scoped Agent Profile: `{canonical}` (`OMNI_SCOPE={canonical}`)",
     ]
+    if folder_rules:
+        lines.append(f"- Folder-local governance rules: `{folder_rules}` (read before making changes).")
+    lines.append(f"- Manifest (single source of truth): `{manifest_rel}`")
+
+    if canonical == "soul-tree":
+        drift_policy = manifest.get("drift_policy") or "atma/soul_tree/drift_policy.yaml"
+        lines.extend([
+            "- Role contracts: `.agents/agents/soul-tree/{triager,curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+            "- Live probe & Soul Tree board commands: `atma/bin/atma soul-tree probe \"<title>\" --json` (alias `triage`) and `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>`.",
+            "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
+            f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
+            "- **Benchmark Anti-Leakage:** every new or moved/renamed node requires `>= 2` cases in `benchmark_real.json` split across `dev_cal` and `holdout` with zero copied example titles.",
+        ])
+
+    if allowed:
+        lines.append("- **Allowed file globs (hard-enforced by pre-commit hooks):**" if canonical != "soul-tree" else "- **Allowed file globs (hard-enforced by pre-commit & plugin hooks):**")
+        lines.extend(f"  - `{glob}`" for glob in allowed)
     if denied:
         lines.append("- **Explicitly denied globs:** " + ", ".join(f"`{g}`" for g in denied))
-    lines.append("- **Required Soul Tree verification commands:**")
-    lines.extend(f"  - `{cmd}`" for cmd in verify_cmds)
+    if verify_cmds:
+        label = "Required Soul Tree verification commands:" if canonical == "soul-tree" else "Required verification commands:"
+        lines.append(f"- **{label}**")
+        lines.extend(f"  - `{cmd}`" for cmd in verify_cmds)
     return "\n".join(lines)
+
+
+def build_soul_tree_profile_section(repo_root: Optional[Path] = None) -> str:
+    """Backward-compatible wrapper for ``build_scoped_profile_section('soul-tree', repo_root)``."""
+    return build_scoped_profile_section("soul-tree", repo_root)
 
 
 def _is_executable(path: Path) -> bool:
@@ -458,6 +539,85 @@ def delegate(
         con.close()
 
 
+def fetch_sibling_context(cur, cid: int, domain: Optional[str] = None) -> dict:
+    """Query active sibling cards and upstream/downstream dependencies for prompt context."""
+    context: dict[str, list[dict]] = {
+        "siblings": [],
+        "depends_on": [],
+        "blocks": [],
+    }
+    try:
+        if domain:
+            cur.execute(
+                """
+                SELECT id, title, status, assignee
+                FROM board.cards
+                WHERE domain = %s
+                  AND id <> %s
+                  AND status IN ('in_progress', 'review')
+                ORDER BY id
+                LIMIT 10
+                """,
+                (domain, cid),
+            )
+            context["siblings"] = [dict(r) for r in cur.fetchall()]
+
+        cur.execute("SELECT pg_catalog.to_regclass('board.card_dependencies') AS reg")
+        row = cur.fetchone()
+        reg = row["reg"] if isinstance(row, dict) else (row[0] if row else None)
+        if reg:
+            cur.execute(
+                """
+                SELECT c.id, c.title, c.status
+                FROM board.card_dependencies d
+                JOIN board.cards c ON c.id = d.depends_on_id
+                WHERE d.card_id = %s
+                ORDER BY c.id
+                """,
+                (cid,),
+            )
+            context["depends_on"] = [dict(r) for r in cur.fetchall()]
+            cur.execute(
+                """
+                SELECT c.id, c.title, c.status
+                FROM board.card_dependencies d
+                JOIN board.cards c ON c.id = d.card_id
+                WHERE d.depends_on_id = %s
+                ORDER BY c.id
+                """,
+                (cid,),
+            )
+            context["blocks"] = [dict(r) for r in cur.fetchall()]
+    except Exception:
+        pass
+    return context
+
+
+def _build_sibling_context_section(sibling_context: Optional[dict]) -> str:
+    if not sibling_context:
+        return ""
+    siblings = sibling_context.get("siblings") or []
+    depends_on = sibling_context.get("depends_on") or []
+    blocks = sibling_context.get("blocks") or []
+    if not (siblings or depends_on or blocks):
+        return ""
+    lines = ["## Active Sibling & Dependency Context"]
+    if siblings:
+        lines.append("- **Active sibling cards (same domain):**")
+        for s in siblings:
+            who = f" (@{s['assignee']})" if s.get("assignee") else ""
+            lines.append(f"  - `OMNI-{s['id']}` [{s.get('status', '?')}]{who} — {s.get('title', '')}")
+    if depends_on:
+        lines.append("- **Depends on:**")
+        for d in depends_on:
+            lines.append(f"  - `OMNI-{d['id']}` [{d.get('status', '?')}] — {d.get('title', '')}")
+    if blocks:
+        lines.append("- **Blocks downstream:**")
+        for b_card in blocks:
+            lines.append(f"  - `OMNI-{b_card['id']}` [{b_card.get('status', '?')}] — {b_card.get('title', '')}")
+    return "\n".join(lines)
+
+
 def build_prompt(
     card: dict,
     *,
@@ -466,9 +626,10 @@ def build_prompt(
     repo_root: Path,
     agent_id: Optional[str] = None,
     profile: Optional[str] = None,
+    sibling_context: Optional[dict] = None,
 ) -> str:
     """Compose a structured, concrete engineering brief from a board card (never a vague prompt)."""
-    resolved_profile = resolve_profile(card, profile)
+    resolved_profile = resolve_profile(card, profile, repo_root=repo_root)
     cid = card["id"]
     card_key = f"OMNI-{cid}"
     title = (card.get("title") or "").strip()
@@ -533,8 +694,11 @@ def build_prompt(
         f"5. Record exact test results on the card: `core/bin/omni-board comment {cid} \"<exact test output>\"`",
         f"6. Push `{branch}` and move the card to review: `core/bin/omni-board move {cid} review --note \"<summary>\"`",
     ]
-    if resolved_profile == "soul-tree":
-        lines.extend(["", build_soul_tree_profile_section(repo_root)])
+    context_block = _build_sibling_context_section(sibling_context)
+    if context_block:
+        lines.extend(["", context_block])
+    if resolved_profile != "default":
+        lines.extend(["", build_scoped_profile_section(resolved_profile, repo_root)])
     return "\n".join(lines) + "\n"
 
 
@@ -556,7 +720,7 @@ def build_launch(
         raise DispatchError(
             f"unknown harness {harness!r}; expected one of {', '.join(DISPATCH_HARNESSES)}"
         )
-    resolved_profile = _normalize_profile(profile)
+    resolved_profile = _normalize_profile(profile, repo_root=repo_root)
     spec = HARNESSES[harness]
     wt = Path(worktree).expanduser()
     check_not_live_instance(wt, home=home)
@@ -564,11 +728,11 @@ def build_launch(
     resolved_agent = agent_id or spec.default_agent
     binary = resolve_harness_bin(harness, repo_root=repo_root, env=env, home=home)
     launch_env = {"OMNI_AGENT": resolved_agent}
-    if resolved_profile == "soul-tree":
-        launch_env["OMNI_SCOPE"] = "soul-tree"
+    if resolved_profile != "default":
+        launch_env["OMNI_SCOPE"] = resolved_profile
 
     if harness == "antigravity":
-        scope_note = " and OMNI_SCOPE=soul-tree" if resolved_profile == "soul-tree" else ""
+        scope_note = f" and OMNI_SCOPE={resolved_profile}" if resolved_profile != "default" else ""
         handoff = {
             "harness": "antigravity",
             "agent_id": resolved_agent,
@@ -736,12 +900,13 @@ def dispatch_card(
     approve: bool = False,
 ) -> DispatchPlan:
     """Verify card + dependencies, prepare/plan isolated worktree, and build/execute harness dispatch."""
-    explicit_profile = _normalize_profile(profile) if profile is not None else None
     repo = Path(repo_root).expanduser()
+    explicit_profile = _normalize_profile(profile, repo_root=repo) if profile is not None else None
     wt_root = Path(worktrees_dir).expanduser()
     check_not_live_instance(repo, home=home)
 
     cid = board.card_id(card_ref)
+    sibling_context: dict = {}
     con = _connect(board_url)
     try:
         with con:
@@ -757,6 +922,7 @@ def dispatch_card(
                 if blocking:
                     names = ", ".join(f"OMNI-{d}" for d in blocking)
                     raise DispatchError(f"OMNI-{cid} is blocked by unfinished dependencies: {names}")
+                sibling_context = fetch_sibling_context(cur, cid, card.get("domain"))
     except psycopg2.errors.UndefinedTable:
         raise DispatchError("the board has no tables yet: run `omni board migrate`") from None
     finally:
@@ -777,9 +943,9 @@ def dispatch_card(
             f"unknown harness {chosen!r}; expected one of {', '.join(DISPATCH_HARNESSES)}"
         )
 
-    resolved_profile = resolve_profile(card, explicit_profile)
+    resolved_profile = resolve_profile(card, explicit_profile, repo_root=repo)
     resolved_agent = agent_id or HARNESSES[chosen].default_agent
-    branch = default_branch_name(card, agent_id=resolved_agent, profile=resolved_profile)
+    branch = default_branch_name(card, agent_id=resolved_agent, profile=resolved_profile, repo_root=repo)
     worktree = wt_root / f"omni-{cid}"
     check_not_live_instance(worktree, home=home)
 
@@ -795,6 +961,7 @@ def dispatch_card(
         repo_root=repo,
         agent_id=resolved_agent,
         profile=resolved_profile,
+        sibling_context=sibling_context,
     )
     base_plan = build_launch(
         chosen,
@@ -889,9 +1056,8 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
         sp.add_argument("--model", default=None, help="optional model override")
         sp.add_argument(
             "--profile",
-            choices=DISPATCH_PROFILES,
             default=None,
-            help="scoped agent profile (default: auto-select soul-tree when card domain is soul-tree, else default)",
+            help="scoped agent profile (default: auto-select matching manifest scope for card domain, else default)",
         )
         sp.add_argument("--repo-root", type=Path, default=None)
         sp.add_argument("--worktrees-dir", type=Path, default=None)
