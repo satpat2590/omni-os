@@ -9,6 +9,7 @@ Collected today:
 - core/tests — pytest in the core venv (Postgres service for the board)
 - atma/api/tests — pytest in the Atma API venv (Postgres service)
 - classify/tests, lib/tests, tests — pytest in the core venv
+- raga/tests — pytest in the core venv (Postgres service)
 - omni-sdlc/tests/test_*.sh — bash
 - web/src/**/*.test.ts and *.test.tsx — vitest (see web/vite.config.ts)
 - web/e2e/**/*.{spec,test}.{ts,js,mjs} — Playwright (see web/playwright.config.ts)
@@ -27,6 +28,7 @@ PY_DIRS = (
     "classify/tests/",
     "lib/tests/",
     "tests/",
+    "raga/tests/",
 )
 EXEMPT = {"atma/mcp/test_mcp_client.py"}
 SKIP_DIRS = {".git", "node_modules", ".venv", "__pycache__", "dist", ".omni-local", ".pytest_cache"}

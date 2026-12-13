@@ -52,6 +52,8 @@ jobs:
         run: cd atma/api && .venv/bin/python -m pytest -q
       - name: classify, lib, hygiene and root tests
         run: PYTHONPATH=.:lib/src core/.venv/bin/python -m pytest -q classify/tests lib/tests tests
+      - name: Raga domain
+        run: PYTHONPATH=. core/.venv/bin/python -m pytest -q raga/tests
       - name: SDLC tools
         env:
           OMNI_PYTHON: ${{ github.workspace }}/core/.venv/bin/python
