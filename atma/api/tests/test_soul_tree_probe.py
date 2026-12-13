@@ -574,3 +574,267 @@ def test_probe_suite_triages_failures_and_skips_passes(monkeypatch, tmp_path):
     assert len(add_cmds) == 1
     assert "--domain" in add_cmds[0]
     assert add_cmds[0][add_cmds[0].index("--domain") + 1] == "soul-tree"
+    assert rollup["mean_closeness"] == pytest.approx(0.5)
+    assert rollup["by_rating"] == {"exact": 1, "missing_node": 1}
+    assert by_id["pass-hiragana"]["granularity_bucket"] == "granular_l3"
+    assert by_id["fail-missing-node"]["rating"] == "missing_node"
+    assert "backend_agreement" in by_id["pass-hiragana"]
+
+
+def test_rate_probe_case_covers_every_rating_and_bucket():
+    """Verify every rating enum, closeness score, and granularity bucket in rate_probe_case."""
+    from atma.soul_tree import load_tree
+    from atma.soul_tree.probe import RATING_CLOSENESS_SCORES, _parse_expected_target, rate_probe_case
+
+    tree = load_tree(DEFAULT_TREE_PATH)
+
+    def _check(expected_raw, pred, exp_rating, exp_bucket):
+        exp_info = _parse_expected_target(tree, expected_raw)
+        got = rate_probe_case(tree, exp_info, pred)
+        assert got["rating"] == exp_rating
+        assert got["closeness_score"] == RATING_CLOSENESS_SCORES[exp_rating]
+        assert got["granularity_bucket"] == exp_bucket
+
+    # exact (L1, L2, L3, OOD abstain)
+    _check("mental/reading-and-research", {"node_id": "mental/reading-and-research", "path": ["Reading and Research"], "category": "mental"}, "exact", "broad_l1")
+    _check("physical/movement/hiking", {"node_id": "physical/movement/hiking", "path": ["Movement", "Hiking"], "category": "physical"}, "exact", "mid_l2")
+    _check("mental/languages/japanese/hiragana", {"node_id": "mental/languages/japanese/hiragana", "path": ["Languages", "Japanese", "Hiragana"], "category": "mental"}, "exact", "granular_l3")
+    _check("abstain", {"node_id": None, "path": [], "category": "unclassified", "auto": False, "gate": 0.65, "confidence": 0.0}, "exact", "ood_abstain")
+
+    # too_coarse_parent (0.65) and too_granular_child (0.70)
+    _check("mental/languages/japanese/hiragana", {"node_id": "mental/languages/japanese", "path": ["Languages", "Japanese"], "category": "mental"}, "too_coarse_parent", "granular_l3")
+    _check("mental/languages/japanese", {"node_id": "mental/languages/japanese/hiragana", "path": ["Languages", "Japanese", "Hiragana"], "category": "mental"}, "too_granular_child", "mid_l2")
+
+    # sibling_miss (0.40), same_root_miss (0.20), cross_root_miss (0.0)
+    _check("mental/languages/japanese/hiragana", {"node_id": "mental/languages/japanese/katakana", "path": ["Languages", "Japanese", "Katakana"], "category": "mental"}, "sibling_miss", "granular_l3")
+    _check("mental/languages/japanese/hiragana", {"node_id": "mental/music/piano", "path": ["Music", "Piano"], "category": "mental"}, "same_root_miss", "granular_l3")
+    _check("mental/languages/japanese/hiragana", {"node_id": "physical/movement/hiking", "path": ["Movement", "Hiking"], "category": "physical"}, "cross_root_miss", "granular_l3")
+
+    # false_abstain (0.0), false_positive_ood (0.0), missing_node (0.0), unlabeled (None)
+    _check("mental/reading-and-research", {"node_id": None, "path": [], "category": "unclassified"}, "false_abstain", "broad_l1")
+    _check("abstain", {"node_id": "mental/reading-and-research", "path": ["Reading and Research"], "category": "mental", "auto": True, "gate": 0.65, "confidence": 0.85}, "false_positive_ood", "ood_abstain")
+    _check("mental/does-not-exist/sub", {"node_id": "mental/reading-and-research", "path": ["Reading and Research"], "category": "mental"}, "missing_node", "mid_l2")
+    _check(None, {"node_id": "mental/reading-and-research", "path": ["Reading and Research"], "category": "mental"}, "unlabeled", "unlabeled")
+
+
+def test_probe_suite_caches_tree_nlp_dir_and_classifiers_across_cases(monkeypatch, tmp_path):
+    """probe_suite loads tree, resolves nlp_dir, and instantiates each classifier backend once."""
+    from atma.soul_tree import probe as probe_mod
+    from utils import classifiers
+
+    monkeypatch.setenv("ATMA_DISABLE_DEFAULT_NLP_CACHE", "1")
+    monkeypatch.delenv("ATMA_CLASSIFIER_NLP_DIR", raising=False)
+
+    load_tree_calls = 0
+    real_load_tree = probe_mod.load_tree
+
+    def counting_load_tree(*args, **kwargs):
+        nonlocal load_tree_calls
+        load_tree_calls += 1
+        return real_load_tree(*args, **kwargs)
+
+    nlp_calls = 0
+    real_resolve_nlp = probe_mod._resolve_probe_nlp_dir
+
+    def counting_resolve_nlp(*args, **kwargs):
+        nonlocal nlp_calls
+        nlp_calls += 1
+        return real_resolve_nlp(*args, **kwargs)
+
+    clf_calls = 0
+    real_get_clf = classifiers.get_classifier
+
+    def counting_get_clf(*args, **kwargs):
+        nonlocal clf_calls
+        clf_calls += 1
+        return real_get_clf(*args, **kwargs)
+
+    monkeypatch.setattr(probe_mod, "load_tree", counting_load_tree)
+    monkeypatch.setattr(probe_mod, "_resolve_probe_nlp_dir", counting_resolve_nlp)
+    monkeypatch.setattr(classifiers, "get_classifier", counting_get_clf)
+
+    # Seed router sentinel to verify suite restores router caches cleanly at the end.
+    router.reset()
+    sentinel = ("suite-sentinel",)
+    with router._lock:
+        router._cache[sentinel] = ("keep-clf", "keep-tree")
+        router._calibration_cache[sentinel] = "keep-cal"
+
+    tasks = [
+        {"id": "t1", "title": "Practice hiragana", "expected": "mental/languages/japanese/hiragana"},
+        {"id": "t2", "title": "Practice katakana", "expected": "mental/languages/japanese/katakana"},
+        {"id": "t3", "title": "Buy groceries tomorrow"},  # unlabeled ad-hoc UAT case
+        {"id": "t4", "title": "Go for a 5k run", "expected": "physical/movement/running"},
+    ]
+    try:
+        rollup = probe_suite(tasks, backends="instant,local", nlp_dir=None)
+    finally:
+        with router._lock:
+            cache_after = dict(router._cache)
+            cal_after = dict(router._calibration_cache)
+        router.reset()
+
+    assert load_tree_calls == 1
+    assert nlp_calls == 1
+    assert clf_calls == 1
+    assert cache_after == {sentinel: ("keep-clf", "keep-tree")}
+    assert cal_after == {sentinel: "keep-cal"}
+    assert rollup["total"] == 4
+    assert rollup["by_rating"]["unlabeled"] == 1
+    assert "unlabeled" in rollup["by_granularity_bucket"]
+    assert rollup["by_granularity_bucket"]["unlabeled"]["mean_closeness"] is None
+    assert isinstance(rollup["mean_closeness"], float)
+
+    md = probe_mod.render_probe_suite_report(rollup, fmt="markdown")
+    assert "## Soul Tree Probe Suite Report" in md
+    assert "### By Granularity Bucket" in md
+    assert "### By Rating" in md
+    assert "| ID | Title |" in md
+    txt = probe_mod.render_probe_suite_report(rollup, fmt="text")
+    assert "mean_closeness=" in txt
+    assert "buckets:" in txt
+
+
+def test_probe_suite_bucket_filters_before_probe_and_card_creation(monkeypatch, tmp_path):
+    """Out-of-bucket failures are skipped before probe_task or board card creation."""
+    from atma.soul_tree import probe as probe_mod
+
+    monkeypatch.setenv("ATMA_DISABLE_DEFAULT_NLP_CACHE", "1")
+    monkeypatch.delenv("ATMA_CLASSIFIER_NLP_DIR", raising=False)
+
+    probed_titles: list[str] = []
+    real_probe_task = probe_mod.probe_task
+
+    def spy_probe_task(title, *args, **kwargs):
+        probed_titles.append(title)
+        return real_probe_task(title, *args, **kwargs)
+
+    monkeypatch.setattr(probe_mod, "probe_task", spy_probe_task)
+
+    board_cmds: list[list[str]] = []
+    open_cards: list[dict[str, Any]] = []
+
+    def spy_board_runner(cmd, **kwargs):
+        board_cmds.append(list(cmd))
+        if cmd[1] == "list":
+            return _completed(cmd, 0, stdout=json.dumps(open_cards))
+        if cmd[1] == "add":
+            card = {
+                "id": 950 + len(open_cards),
+                "title": cmd[2],
+                "status": "ready" if "--ready" in cmd else "backlog",
+                "domain": "soul-tree",
+                "priority": 2,
+                "labels": ["triage"],
+            }
+            open_cards.append(card)
+            return _completed(cmd, 0, stdout=json.dumps(card))
+        raise AssertionError(f"unexpected board cmd {cmd}")
+
+    cases = [
+        {
+            "id": "out-of-bucket-broad",
+            "title": "Read a book",
+            "expected": "mental/missing-broad",
+        },
+        {
+            "id": "in-bucket-pass",
+            "title": "Practice hiragana",
+            "expected": "mental/languages/japanese/hiragana",
+        },
+        {
+            "id": "in-bucket-fail",
+            "title": "Read a novel",
+            "expected": "mental/languages/japanese/missing-leaf",
+        },
+    ]
+
+    rollup = probe_suite(
+        cases,
+        backends="instant",
+        bucket="granular_l3",
+        create_card=True,
+        board_bin=tmp_path / "omni-board",
+        board_runner=spy_board_runner,
+    )
+
+    assert probed_titles == ["Practice hiragana", "Read a novel"]
+    assert rollup["total"] == 2
+    assert rollup["passed"] == 1
+    assert rollup["triaged"] == 1
+    add_cmds = [c for c in board_cmds if c[1] == "add"]
+    assert len(add_cmds) == 1
+    assert "missing-leaf" in add_cmds[0][2]
+
+
+def test_bare_root_expected_target_rating_and_diagnosis(monkeypatch, tmp_path):
+    """Bare root expected='mental' is treated as valid broad_l1 root-only expectation."""
+    from atma.soul_tree import load_tree
+    from atma.soul_tree.probe import _diagnose_probe, _parse_expected_target, rate_probe_case
+
+    monkeypatch.setenv("ATMA_DISABLE_DEFAULT_NLP_CACHE", "1")
+    tree = load_tree(DEFAULT_TREE_PATH)
+
+    exp_info = _parse_expected_target(tree, "mental")
+    assert exp_info["root_only"] is True
+    assert exp_info["exists"] is True
+    assert exp_info["category"] == "mental"
+    assert exp_info["node_id"] is None
+
+    # 1. Match same root -> exact / 1.0 / broad_l1 / correct
+    pred_match = {"node_id": "mental/languages/japanese/hiragana", "path": ["Languages", "Japanese", "Hiragana"], "category": "mental", "confidence": 1.0, "auto": True, "gate": 0.65}
+    rated = rate_probe_case(tree, exp_info, pred_match)
+    assert rated == {"rating": "exact", "closeness_score": 1.0, "granularity_bucket": "broad_l1"}
+    diag = _diagnose_probe(
+        title="Practice hiragana",
+        description="",
+        hint=None,
+        tree=tree,
+        backend_results={"instant": {"available": True, **pred_match}},
+        expected_info=exp_info,
+        matched_rubric=None,
+        expected_rubric=None,
+        lexical_neighbors=[],
+    )
+    assert diag["verdict"] == "correct"
+    assert diag["failure_mode"] == "correct"
+
+    # 2. Cross-root miss -> cross_root_miss / 0.0 / wrong
+    pred_cross = {"node_id": "physical/movement/hiking", "path": ["Movement", "Hiking"], "category": "physical", "confidence": 0.9, "auto": True, "gate": 0.65}
+    assert rate_probe_case(tree, exp_info, pred_cross) == {"rating": "cross_root_miss", "closeness_score": 0.0, "granularity_bucket": "broad_l1"}
+    diag_cross = _diagnose_probe(
+        title="Go hiking",
+        description="",
+        hint=None,
+        tree=tree,
+        backend_results={"instant": {"available": True, **pred_cross}},
+        expected_info=exp_info,
+        matched_rubric=None,
+        expected_rubric=None,
+        lexical_neighbors=[],
+    )
+    assert diag_cross["verdict"] == "wrong"
+    assert diag_cross["failure_mode"] == "classifier_issue"
+
+    # 3. Abstain -> false_abstain / 0.0 / wrong
+    pred_abs = {"node_id": None, "path": [], "category": "unclassified", "confidence": 0.0, "auto": False, "gate": 0.65}
+    assert rate_probe_case(tree, exp_info, pred_abs) == {"rating": "false_abstain", "closeness_score": 0.0, "granularity_bucket": "broad_l1"}
+    diag_abs = _diagnose_probe(
+        title="Hmm",
+        description="",
+        hint=None,
+        tree=tree,
+        backend_results={"instant": {"available": True, **pred_abs}},
+        expected_info=exp_info,
+        matched_rubric=None,
+        expected_rubric=None,
+        lexical_neighbors=[],
+    )
+    assert diag_abs["verdict"] == "wrong"
+    assert diag_abs["failure_mode"] == "classifier_issue"
+
+    # End-to-end via probe_task
+    report = probe_task("Practice hiragana", expected="mental", backends=["instant"], nlp_dir=tmp_path)
+    assert report["diagnosis"]["verdict"] == "correct"
+    assert report["diagnosis"]["rating"] == "exact"
+    assert report["diagnosis"]["granularity_bucket"] == "broad_l1"

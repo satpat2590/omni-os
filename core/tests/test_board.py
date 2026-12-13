@@ -656,3 +656,130 @@ def test_doctor_cli_reports_problems_with_exit_code(roles, monkeypatch, capsys):
     monkeypatch.setenv("OMNI_AGENT", "gemini")
     assert board_mod.run(parser.parse_args(["doctor", "--json"]), Board(roles.member)) == 0
     assert json.loads(capsys.readouterr().out)["agent"] == "gemini"
+
+
+def test_claim_error_includes_blocker_domain_status_and_assignee(url):
+    codex = as_(url, "codex")
+    anti = as_(url, "antigravity")
+
+    blocker_claimed = codex.add(
+        "Claimed soul-tree blocker", scope="base", priority=1, status="ready", domain="soul-tree"
+    )
+    codex.claim(blocker_claimed["id"])
+    blocker_unassigned = anti.add(
+        "Unassigned odin blocker", scope="base", priority=2, status="ready", domain="odin"
+    )
+    waiter = anti.add(
+        "Atma waiter", scope="base", priority=1, status="ready", domain="atma"
+    )
+    anti.depend(waiter["id"], blocker_claimed["id"])
+    anti.depend(waiter["id"], blocker_unassigned["id"])
+
+    with pytest.raises(BoardError) as exc_info:
+        anti.claim(waiter["id"])
+    msg = str(exc_info.value)
+    assert f"OMNI-{blocker_claimed['id']} (soul-tree, in_progress, @codex)" in msg
+    assert f"OMNI-{blocker_unassigned['id']} (odin, ready, unassigned)" in msg
+
+
+def test_claim_and_status_work_on_pre_004_schema():
+    admin, name, dsn = _create_isolated_db()
+    try:
+        _migrate_through_003(dsn)
+        b = Board(dsn, actor="antigravity")
+        up = b.add("Pre-004 upstream", status="ready", priority=1)
+        down = b.add("Pre-004 downstream", status="ready", priority=2)
+        b.depend(down["id"], up["id"])
+
+        with pytest.raises(BoardError) as exc_info:
+            b.claim(down["id"])
+        assert f"OMNI-{up['id']} (ready, unassigned)" in str(exc_info.value)
+
+        report = b.status()
+        assert report["active_by_tier"] == {}
+        assert any(w["id"] == down["id"] and w["cross_tier"] is False for w in report["waiters"])
+        assert any(c["id"] == up["id"] for c in report["next_by_tier"]["platform"])
+    finally:
+        _drop_isolated_db(admin, name)
+
+
+def test_status_and_coord_alias_output_and_cross_tier_waiters(monkeypatch):
+    admin, name, dsn = _create_isolated_db()
+    try:
+        Board(dsn, actor="test").migrate()
+        codex = Board(dsn, actor="codex")
+        anti = Board(dsn, actor="antigravity")
+
+        # Active cards across tiers
+        st_active = codex.add("Soul tree active", scope="base", priority=1, status="ready", domain="soul-tree")
+        codex.claim(st_active["id"], branch="agent/codex/st-active")
+        plat_review = anti.add("Platform PR", scope="base", priority=2, status="ready", domain="platform")
+        anti.claim(plat_review["id"], branch="agent/antigravity/plat-pr")
+        anti.link(plat_review["id"], pr="https://github.com/satpat2590/omni-os/pull/99")
+        anti.move(plat_review["id"], "review")
+
+        # Waiters: one cross-tier (atma -> soul-tree), one same-tier (soul-tree -> soul-tree)
+        atma_waiter = anti.add("Atma waiting on soul-tree", scope="base", priority=1, status="ready", domain="atma")
+        anti.depend(atma_waiter["id"], st_active["id"])
+        st_waiter = codex.add("Soul tree waiting on soul-tree", scope="base", priority=2, status="ready", domain="soul-tree")
+        codex.depend(st_waiter["id"], st_active["id"])
+
+        # Instance card should be excluded when --scope base is passed
+        inst_ready = anti.add("Instance ready card", scope="instance", priority=1, status="ready", domain="platform")
+
+        # More than 3 ready cards in platform to verify top-3 cap
+        plat_ready = [
+            anti.add(f"Platform ready {i}", scope="base", priority=i, status="ready", domain="platform")
+            for i in range(1, 5)
+        ]
+
+        monkeypatch.setenv("OMNI_BOARD_URL", dsn)
+        monkeypatch.setenv("OMNI_AGENT", "antigravity")
+        parser = argparse.ArgumentParser()
+        board_mod.add_arguments(parser)
+
+        def cli(*argv):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = board_mod.run(parser.parse_args(list(argv)))
+            return code, out.getvalue(), err.getvalue()
+
+        # JSON output via `status`
+        code, out, err = cli("status", "--scope", "base", "--json")
+        assert code == 0, err
+        report = json.loads(out)
+        assert report["scope"] == "base"
+
+        assert [c["id"] for c in report["active_by_tier"]["soul-tree"]] == [st_active["id"]]
+        assert report["active_by_tier"]["soul-tree"][0]["unblocks"] == 2
+        assert report["active_by_tier"]["soul-tree"][0]["assignee"] == "codex"
+        assert report["active_by_tier"]["platform"][0]["pr_url"] == "https://github.com/satpat2590/omni-os/pull/99"
+
+        waiters_by_id = {w["id"]: w for w in report["waiters"]}
+        assert waiters_by_id[atma_waiter["id"]]["cross_tier"] is True
+        assert waiters_by_id[atma_waiter["id"]]["blockers"] == [{
+            "id": st_active["id"],
+            "domain": "soul-tree",
+            "status": "in_progress",
+            "assignee": "codex",
+        }]
+        assert waiters_by_id[st_waiter["id"]]["cross_tier"] is False
+        # Cross-tier waiters come before same-tier waiters
+        assert [w["id"] for w in report["waiters"]][0] == atma_waiter["id"]
+
+        # next_by_tier capped at 3 and excludes instance card
+        plat_next_ids = [c["id"] for c in report["next_by_tier"]["platform"]]
+        assert plat_next_ids == [c["id"] for c in plat_ready[:3]]
+        assert inst_ready["id"] not in plat_next_ids
+
+        # Text output via `coord` alias
+        code, text, err = cli("coord", "--scope", "base")
+        assert code == 0, err
+        assert "Coordination status (scope=base)" in text
+        assert "[soul-tree]" in text
+        assert "[CROSS-TIER]" in text
+        assert f"OMNI-{st_active['id']} (soul-tree, in_progress, @codex)" in text
+        assert "(unblocks 2)" in text
+        assert "Next runnable by tier (top 3 ready):" in text
+    finally:
+        _drop_isolated_db(admin, name)

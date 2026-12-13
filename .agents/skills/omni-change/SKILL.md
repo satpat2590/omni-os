@@ -26,13 +26,28 @@ Roles are in `AGENTS.md`. Names and paths are in `~/.config/omni/host.env` (`hos
 
 ## 2. Card and branch
 
+Before claiming, check concurrent work across tiers with `core/bin/omni-board status` (alias `coord`,
+optional `--scope base|instance` and `--json`). It shows active cards by domain, `[CROSS-TIER]`
+waiters with blocker owner/status, and the top 3 runnable cards per domain.
+
 ```bash
 export OMNI_AGENT=<you>
+core/bin/omni-board status --scope base
 core/bin/omni-board claim <id>
 git fetch github           # or `origin` if cloned directly from GitHub
 git worktree add -b agent/$OMNI_AGENT/omni-<id>-<slug> "$HOME/omni-worktrees/omni-<id>" github/main
 core/bin/omni-board link <id> --branch agent/$OMNI_AGENT/omni-<id>-<slug>
 ```
+
+### Concurrent 3-agent & cross-tier handoff protocol
+
+- Each agent works in its own isolated worktree (`$HOME/omni-worktrees/omni-<id>`) off `main` and
+  stays inside its tier's domain (`platform`, `atma`, `soul-tree`, `odin`).
+- Declare cross-tier ordering with `omni-board depend <downstream> --on <upstream>` before starting
+  dependent work. If `claim` is blocked, it reports the blocker's `(domain, status, @assignee)` —
+  comment on that card rather than bypassing with `--force`.
+- When an upstream PR merges, move its card to `done` so waiting tiers immediately see it unblocked
+  in `omni-board next` and `omni-board status`.
 
 (Use `omni-sdlc/bin/omni-sdlc branch <repo> <agent> <slug>` where the repo is in `repos.yaml`;
 it does the same and places the worktree under `<repo>/.worktrees/`.)
