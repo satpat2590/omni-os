@@ -26,7 +26,8 @@ def test_spotify_manifest_and_atma_compat():
     assert {"OMNI_PLUGIN_SPOTIFY_CREDENTIALS_FILE", "OMNI_PLUGIN_SPOTIFY_EXPIRES_AT",
             "OMNI_PLUGIN_SPOTIFY_SCOPES"} <= set(m.auth.optional_env_vars)
     assert {"recently_played", "saved_episodes", "profile", "saved_tracks", "saved_albums",
-            "playlists", "followed_artists", "top_tracks", "top_artists", "playback"} == set(m.stream_names())
+            "playlists", "followed_artists", "top_tracks", "top_artists", "playback",
+            "saved_shows", "saved_audiobooks", "playlist_items", "queue", "devices"} == set(m.stream_names())
     assert m.default_streams() == ("recently_played", "profile")
     assert m.atma_compat.compatible is False
     assert not m.atma_compat.dokim_sources
