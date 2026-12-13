@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Completion, Connection } from "../api/client";
@@ -100,4 +100,73 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
   expect(screen.getByText("Self-verified: 10 pts")).toBeInTheDocument();
   expect(screen.getByText("Unverified: 10 pts")).toBeInTheDocument();
   expect(screen.getByText("Physical: 10 verified / 20 total")).toBeInTheDocument();
+});
+
+const archived = {
+  id: 3,
+  title: "Run 5k",
+  is_active: false,
+  kind: "task",
+  category: "mental",
+  soul_tree_paths: [{ tag_id: 7, category: "mental", path: ["Reading", "Fiction"] }],
+};
+
+function bridgeAnswering(routes: Record<string, unknown>) {
+  return vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url.replace("https://b.local", "")}`;
+    if (!(key in routes))
+      return new Response(JSON.stringify({ error: `unexpected ${key}` }), { status: 500 });
+    return new Response(JSON.stringify(routes[key]));
+  });
+}
+
+it("moves a completed task to another Soul Tree node, or asks Atma again", async () => {
+  const fetchMock = bridgeAnswering({
+    "GET /api/tasks/3": archived,
+    "GET /api/tags": [{ id: 8, category: "physical", path: ["Endurance", "Running"] }],
+    "POST /api/tasks/3/classification": { ...archived, category: "physical" },
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const onReclassified = vi.fn();
+  const manager = { ...conn, permissions: [...conn.permissions, "manage"] as Connection["permissions"] };
+  render(
+    <History
+      conn={manager}
+      completions={[waiting]}
+      queued={[]}
+      canConfirm={false}
+      onConfirmed={() => {}}
+      canManage
+      onReclassified={onReclassified}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Change the Soul Tree node of Run 5k" }));
+  expect(await screen.findByText("Mental → Reading → Fiction")).toBeInTheDocument();
+
+  await userEvent.type(screen.getByPlaceholderText("e.g. algebra"), "running");
+  await userEvent.click(screen.getByRole("button", { name: "Physical → Endurance → Running" }));
+  await userEvent.click(screen.getByRole("button", { name: "Move here" }));
+  await waitFor(() =>
+    expect(onReclassified).toHaveBeenCalledWith(expect.objectContaining({ category: "physical" })),
+  );
+  const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/classification")) as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(JSON.parse(String(sent[1].body))).toEqual({ action: "set", tag_id: 8 });
+  expect((sent[1].headers as Record<string, string>)["Idempotency-Key"]).toMatch(/^app:/);
+
+  await userEvent.click(screen.getByRole("button", { name: "Change the Soul Tree node of Run 5k" }));
+  await screen.findByText("Mental → Reading → Fiction");
+  await userEvent.click(screen.getByRole("button", { name: "Suggest again" }));
+  await waitFor(() => expect(onReclassified).toHaveBeenCalledTimes(2));
+  const last = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
+  expect(JSON.parse(String(last[1].body))).toEqual({ action: "resuggest" });
+});
+
+it("offers no Soul Tree change without the manage permission", () => {
+  render(
+    <History conn={conn} completions={[waiting]} queued={[]} canConfirm={false} onConfirmed={() => {}} />,
+  );
+  expect(screen.queryByRole("button", { name: /Soul Tree node/ })).toBeNull();
 });

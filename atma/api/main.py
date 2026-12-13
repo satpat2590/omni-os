@@ -1118,7 +1118,7 @@ async def update_task(
             update_data["tag_id"] = task.tag_id
         if "verification" in provided:
             update_data["verification"] = task.verification
-        result = governance.edit(task_id, update_data)
+        result = governance.edit(task_id, update_data, reporter=f"api:{agent.name}")
         if not result:
             raise HTTPException(status_code=404, detail="Task not found")
         return result

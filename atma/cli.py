@@ -994,8 +994,10 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         or []
     )
     task["completions"] = completions
-    from utils import rule_versions
+    from utils import governance, rule_versions
     task["verification_history"] = rule_versions.history_for_task(task["id"])
+    with db.cursor() as cur:
+        task["classification_history"] = [_normalize_row(dict(r)) for r in governance.history(cur, task["id"])]
 
     if args.json:
         _emit_json(task)
@@ -1016,7 +1018,23 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         if task.get("verification_version"):
             print(f"  Verification version: {task['verification_version']}")
         print(f"  Completions: {len(completions)}")
+        if task["classification_history"]:
+            print("  Classification history:")
+            for change in task["classification_history"]:
+                print(f"    {_describe_change(change)}")
     return 0
+
+
+def _path_text(paths: list[dict[str, Any]], category: Optional[str] = None) -> str:
+    return ", ".join("/".join([p.get("category") or "", *p.get("path", [])]) for p in paths) or (category or "-")
+
+
+def _describe_change(change: dict[str, Any]) -> str:
+    """One classification history row: when, how, who, and the node before and after."""
+    when = str(change.get("created_at") or "")[:16].replace("T", " ")
+    return (f"{when}  {change['method']:<8} {change['kind']:<12} by {change.get('actor') or change.get('source') or '?'}: "
+            f"{_path_text(change.get('previous_paths') or [])} -> "
+            f"{_path_text(change.get('corrected_paths') or [], change.get('corrected_category'))}")
 
 
 def _cmd_task_edit(args: argparse.Namespace) -> int:
@@ -1071,7 +1089,6 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
             if new_cat not in (*_ROOT_CHOICES, "unclassified"):
                 raise ValueError(f"Unknown category {new_cat!r}.")
             update_data["category"] = new_cat
-            update_data["classification"] = None
         if new_prio != cur_prio:
             update_data["priority"] = new_prio
         if not update_data:
@@ -1090,7 +1107,6 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
             update_data["description"] = args.description
         if args.category is not None:
             update_data["category"] = args.category
-            update_data["classification"] = None
         if args.priority is not None:
             if not (1 <= args.priority <= 5):
                 raise ValueError("Priority must be between 1 and 5.")
@@ -1099,10 +1115,13 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
         if not update_data:
             raise ValueError("Provide at least one field to edit (--title, --description, --category, --priority).")
 
-    result = db.table("tasks").update(update_data).eq("id", task_id).execute().data
-    if not result:
+    # Through governance, like the API: a category change keeps the classification history, and a
+    # new title or description re-suggests a node Atma chose. Archived tasks stay editable here.
+    from utils import governance
+    task = governance.edit(task_id, update_data, reporter="cli")
+    if not task:
         raise LookupError(f"Task #{task_id} not found.")
-    task = result[0]
+    task = _normalize_row(dict(task))
     if args.json:
         _emit_json(task)
     else:
@@ -1140,6 +1159,42 @@ def _edit_task_kind(args: argparse.Namespace) -> int:
         print(f"Updated task #{task['id']}: now {task.get('kind') or 'task'}"
               + (f" [{_tag_label(task.get('classification'))}]" if task.get("kind") != "errand" and _tag_label(task.get("classification")) else "")
               + f": {task['title']}")
+    return 0
+
+
+def _cmd_task_reclassify(args: argparse.Namespace) -> int:
+    """`task reclassify ID`: set, clear or re-suggest the Soul Tree node, archived tasks included."""
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import governance, router
+    from utils.db import db
+
+    tag_id = args.tag
+    if args.path:
+        category, *names = [part.strip() for part in args.path.strip("/").split("/") if part.strip()]
+        if not names:
+            raise ValueError('Give a path below a root, e.g. "mental/Reading and Research".')
+        with db.cursor() as cur:
+            tag_id = router.find_tree_tag(cur, category.lower(), names)
+        if tag_id is None:
+            raise LookupError(f"No tag for {args.path!r}. Run `atma tree sync` to add it, or pass --tag.")
+    if tag_id is not None:
+        action = "set"
+    elif args.clear:
+        action = "clear"
+    elif args.accept is not None:
+        action = "accept"
+    else:
+        action = "resuggest"
+    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli")
+    if not task:
+        raise LookupError(f"Task #{args.id} not found.")
+    task = _normalize_row(dict(task))
+    if args.json:
+        _emit_json(task)
+    else:
+        label = _tag_label(task.get("classification")) or task.get("category") or "unclassified"
+        print(f"Reclassified task #{task['id']} ({action}): {label}: {task['title']}")
     return 0
 
 
@@ -1845,6 +1900,19 @@ def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=_cmd_task_edit)
 
 
+def _add_task_reclassify_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", type=int, help="Task ID, active or archived.")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--tag", type=int, default=None, help="Link this tag id.")
+    which.add_argument("--path", default=None, help='Link this Soul Tree path, e.g. "mental/Reading and Research".')
+    which.add_argument("--clear", action="store_true", help="Remove the Soul Tree node (unclassified).")
+    which.add_argument("--resuggest", action="store_true", help="Classify the current title and description again.")
+    which.add_argument("--accept", type=int, nargs="?", const=0, default=None, metavar="N",
+                       help="Accept pending suggestion N (default 0).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_reclassify)
+
+
 def _add_task_complete_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
     p.add_argument("--notes", default="", help="Optional completion notes.")
@@ -2209,9 +2277,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_task_list_args(task_sub.add_parser("list", help="List Atma tasks."))
     _add_task_show_args(task_sub.add_parser("show", help="Show details, tags, and completions for a task."))
     _add_task_edit_args(task_sub.add_parser("edit", help="Edit fields of an existing task."))
+    _add_task_reclassify_args(task_sub.add_parser(
+        "reclassify", help="Set, clear or re-suggest a task's Soul Tree node, archived tasks included."))
     _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
     _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
-    fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
+    fb = task_sub.add_parser("feedback", help="List classification history: owner labels (the distillation's gold labels) and "
+                                 "Atma's re-suggestions and cleared nodes, which are not labels.")
     fb.add_argument("--json", action="store_true", help="Emit JSON output.")
     fb.set_defaults(func=_cmd_task_feedback)
 

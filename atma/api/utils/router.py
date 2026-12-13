@@ -367,7 +367,7 @@ def _owner_errands() -> list[str]:
         from .db import db
 
         rows = db.query(
-            """SELECT DISTINCT ON (cf.task_id) cf.corrected_category, t.title,
+            """SELECT DISTINCT ON (cf.task_id) cf.kind, cf.corrected_category, t.title,
                       COALESCE(t.description,'') AS description
                FROM classification_feedback cf JOIN tasks t ON t.id=cf.task_id
                WHERE t.category='errand'
@@ -376,7 +376,8 @@ def _owner_errands() -> list[str]:
         return []
     from .classifiers.errand import task_text
 
-    return [task_text(r["title"], r["description"]) for r in rows or () if r.get("corrected_category") == "errand"]
+    return [task_text(r["title"], r["description"]) for r in rows or ()
+            if r.get("corrected_category") == "errand" and r.get("kind") not in HISTORY_ONLY_KINDS]
 
 
 def errand_detector() -> Any:
@@ -730,23 +731,44 @@ def tag_path(cur, tag_id: int) -> tuple[str | None, list[str]]:
     return (rows[-1]["category"] if rows else None), [r["name"] for r in rows]
 
 
-def record_feedback(cur, task_id: int, previous: dict | None, *, kind: str,
-                    corrected_tag_ids: list[int] | None = None, corrected_category: str | None = None,
-                    source: str = "owner") -> None:
-    """Append one correction (or confirmation) to classification_feedback and live kNN memory."""
-    from psycopg2.extras import Json
+# classification_feedback kinds that are history, not owner labels: Atma classifying a task again
+# (resuggest) and the owner removing its node (cleared). Training and live memory skip them, and
+# each still supersedes the task's older labels.
+HISTORY_ONLY_KINDS = frozenset({"resuggest", "cleared"})
 
+
+def tag_paths_for(cur, tag_ids) -> list[dict[str, Any]]:
+    """``[{tag_id, category, path}]`` for tag ids, the shape classification_feedback stores."""
     paths = []
-    for tag_id in corrected_tag_ids or []:
+    for tag_id in tag_ids or []:
         category, names = tag_path(cur, tag_id)
         paths.append({"tag_id": tag_id, "category": category, "path": names})
+    return paths
+
+
+def record_feedback(cur, task_id: int, previous: dict | None, *, kind: str,
+                    corrected_tag_ids: list[int] | None = None, corrected_category: str | None = None,
+                    source: str = "owner", actor: str | None = None,
+                    previous_tag_ids: list[int] | None = None) -> None:
+    """Append one classification change to classification_feedback, the task's history.
+
+    Owner labels (correction, confirmation, manual, category) also feed live kNN memory; the
+    history-only kinds (resuggest, cleared) do not. ``previous_tag_ids`` are the tags linked before
+    the change and ``actor`` says who made it.
+    """
+    from psycopg2.extras import Json
+
+    paths = tag_paths_for(cur, corrected_tag_ids)
     resolved_category = corrected_category or (paths[0]["category"] if paths else None)
     cur.execute(
-        """INSERT INTO classification_feedback(task_id,kind,predicted,corrected_category,corrected_paths,source)
-           VALUES (%s,%s,%s,%s,%s,%s)""",
+        """INSERT INTO classification_feedback(task_id,kind,predicted,corrected_category,corrected_paths,source,
+                                               actor,previous_paths)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
         (task_id, kind, Json(previous) if previous else None,
-         resolved_category, Json(paths), source),
+         resolved_category, Json(paths), source, actor, Json(tag_paths_for(cur, previous_tag_ids))),
     )
+    if kind in HISTORY_ONLY_KINDS:
+        return
     # Feed live in-process DynamicKNNMemory immediately (zero retraining).
     try:
         cur.execute("SELECT title, COALESCE(description, '') AS description FROM tasks WHERE id=%s", (task_id,))

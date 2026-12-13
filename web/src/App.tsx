@@ -156,6 +156,11 @@ export function App() {
     setFlash(`Confirmed “${updated.task_title}”.`);
   }
 
+  function reclassified(task: Task) {
+    setFlash(`Updated the Soul Tree node of “${task.title}”. Its points follow it.`);
+    if (conn) refresh(conn);
+  }
+
   const tab = (name: "today" | "history" | "plugins" | "settings", label: string) => (
     <button
       type="button"
@@ -241,6 +246,8 @@ export function App() {
             queued={queued}
             canConfirm={can(conn, "confirm")}
             onConfirmed={confirmed}
+            canManage={can(conn, "manage")}
+            onReclassified={reclassified}
           />
         )}
         {view.name === "plugins" && (

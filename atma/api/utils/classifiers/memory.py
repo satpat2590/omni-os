@@ -18,6 +18,8 @@ from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
+from utils.router import HISTORY_ONLY_KINDS
+
 from .base import SoulTreeView, slugify
 
 
@@ -365,6 +367,8 @@ class FeedbackMemoryStore:
                 continue
             if task_id is not None:
                 seen_task_ids.add(task_id)
+            if row.get("kind") in HISTORY_ONLY_KINDS:
+                continue
 
             title = str(row.get("title") or "").strip()
             if not title:
