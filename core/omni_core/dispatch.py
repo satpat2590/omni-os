@@ -24,6 +24,7 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
+from omnikit.connect import safe_connect_reason
 
 from . import board
 from .board import BoardError
@@ -490,10 +491,13 @@ def unfinished_dependencies(cur, cid: int) -> list[int]:
 
 
 def _connect(board_url: Optional[str]):
+    target = board_url or board.dsn()
     try:
-        return psycopg2.connect(board_url or board.dsn(), connect_timeout=5)
+        return psycopg2.connect(target, connect_timeout=5)
     except psycopg2.Error as exc:
-        raise DispatchError(f"board unreachable: {str(exc).splitlines()[0]}") from None
+        raise DispatchError(
+            f"board unreachable: {safe_connect_reason(exc, target, env_var='OMNI_BOARD_URL')}"
+        ) from None
 
 
 def delegate(
