@@ -132,11 +132,13 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         routed = {}
         route_paths = []
         errand = False
+        node_id = None
         if hit is not None:
             # The activity catalog: a known everyday activity, tagged (or filed as an errand) as is.
             root, path, method = governance.catalog_target(hit)
             errand = hit.is_errand
             routed = governance.catalog_snapshot(hit)
+            node_id = hit.paths[0].node_id if hit.paths else None
             if len(hit.paths) > 1:
                 route_paths = hit.items()
         else:
@@ -150,6 +152,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 elif result.confident:
                     root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
                     route_paths = result.paths
+                    node_id = result.paths[0].get("node_id")
         if not path and not errand and (semantic or complete):
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
         if not path and not errand and semantic:
@@ -162,6 +165,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 item, support = result
                 root, path, existing = item.root, list(item.path), item.tag_id
                 method = "nlp"
+                node_id = governance.tree_node_id(root, path)
             elif not complete:
                 method = "needs_context"
         if not path and not errand and complete and stats["calls"] < limit:
@@ -171,6 +175,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 if selection:
                     root, path, existing = selection.category, selection.path, selection.tag_id
                     method = "provider"
+                    node_id = governance.tree_node_id(root, path)
                 else:
                     method = "needs_context"
             except Exception:
@@ -211,7 +216,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 for fresh in new_tags:
                     if fresh not in links:
                         cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)",(row["id"],fresh))
-            decision = dict(policy_version=2,policy=policy,catalog_revision=taxonomy.revision(),method=method,tag_id=tag,path=path,hint=hint,
+            decision = dict(policy_version=2,policy=policy,catalog_revision=taxonomy.revision(),method=method,tag_id=tag,node_id=node_id,path=path,hint=hint,
                             assigned_category=root,input_title=row["title"],input_description=row["description"],
                             attempted_at=datetime.now(timezone.utc).isoformat(), **routed)
             if len(new_tags) > 1:

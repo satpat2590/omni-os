@@ -102,6 +102,18 @@ def activity(title, description=None):
     return (cadence.strip(title, inferred.phrase) if inferred else title), inferred
 
 
+def tree_node_id(category, path):
+    """The active Soul Tree node id for a category and display path, when that node exists."""
+    if not path:
+        return None
+    try:
+        from .classifiers import SoulTreeView
+        node = SoulTreeView.load_default().find_by_path(str(category), list(path))
+    except Exception:
+        return None
+    return node.id if node is not None else None
+
+
 def selection(cur, title, description, hint, tag_id, kind=None):
     """(category, decision) for a task. ``kind`` is the owner's choice: errand, task/routine, or None.
 
@@ -109,6 +121,7 @@ def selection(cur, title, description, hint, tag_id, kind=None):
     the router this is growth, so it never files the task as an errand.
     """
     routed = {}
+    node_id = None
     if kind == "errand":
         category, path, method, tags = ERRAND, [], "manual", []
     elif tag_id is None:
@@ -120,6 +133,7 @@ def selection(cur, title, description, hint, tag_id, kind=None):
             category, path, method = catalog_target(hit)
             tags = catalog_tags(cur, hit)
             routed = catalog_snapshot(hit)
+            node_id = hit.paths[0].node_id if hit.paths else None
         else:
             category, path, method, tags = hint or "unclassified", [], "pending", []
             result = router.route(text, description, hint, errands=False if kind in ("task", "routine") else None)
@@ -135,13 +149,14 @@ def selection(cur, title, description, hint, tag_id, kind=None):
                         item["tag_id"] = tag
                         if tag not in tags:
                             tags.append(tag)
+                    node_id = result.paths[0].get("node_id")
     else:
-        cur.execute("SELECT category FROM tags WHERE id=%s", (tag_id,))
-        row = cur.fetchone()
-        if not row:
+        category, path = router.tag_path(cur, tag_id)
+        if not category:
             raise ValueError("The selected tag no longer exists")
-        category, path, method, tags = row["category"], [], "manual", [tag_id]
-    decision = dict(method=method, tag_id=tags[0] if tags else None, path=path, policy_version=2,
+        method, tags = "manual", [tag_id]
+        node_id = tree_node_id(category, path)
+    decision = dict(method=method, tag_id=tags[0] if tags else None, node_id=node_id, path=path, policy_version=2,
                     catalog_revision=taxonomy.revision(), assigned_category=category, hint=hint, input_title=title,
                     input_description=description, **routed)
     decision["kind"] = "errand" if category == ERRAND else "task"
@@ -365,7 +380,7 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
         else:
             previous = task["classification"]
             before = linked_tags(cur, task_id)
-            decision = dict(method="manual", tag_id=None, path=[], policy_version=2,
+            decision = dict(method="manual", tag_id=None, node_id=None, path=[], policy_version=2,
                             catalog_revision=taxonomy.revision(), assigned_category=UNCLASSIFIED, hint=None,
                             input_title=task["title"], input_description=task["description"], kind="task",
                             cleared=True)
@@ -453,7 +468,7 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
                     # The owner chose the root: the snapshot is theirs now, so a later edit of the
                     # words never re-suggests over it, and it names no tag it no longer links.
                     owned = {key: value for key, value in task["classification"].items() if key != "tag_ids"}
-                    values["classification"] = Json(dict(owned, method="manual", tag_id=None, path=[],
+                    values["classification"] = Json(dict(owned, method="manual", tag_id=None, node_id=None, path=[],
                                                          assigned_category=values["category"]))
             cur.execute("""DELETE FROM task_tags l USING tags t WHERE l.tag_id=t.id AND l.task_id=%s
                            AND t.category IS DISTINCT FROM %s""", (task_id, values["category"]))
