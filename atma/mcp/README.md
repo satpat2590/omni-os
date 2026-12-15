@@ -1,6 +1,6 @@
 # Connect an agent to Atma
 
-One installed Omni account owns this bridge. MCP clients and ordinary scripts can list tasks, read tag paths and history, create and edit tasks and routines, archive them, and log check-ins. Atma applies the same tagging, quota, and points rules as the Mac app. Archive retains prior completions.
+One installed Omni account owns this bridge. MCP clients and ordinary scripts can list tasks, read tag paths and history, create and edit tasks and routines, archive them, and log check-ins, and, when the host has the development board, read and file its cards. Atma applies the same tagging, quota, and points rules as the Mac app. Archive retains prior completions.
 
 ## Give a client access
 
@@ -14,6 +14,18 @@ export ATMA_CONNECTION_FILE="$HOME/.atma-phone"
 ```
 
 Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. `confirm` lets a client attest for the owner: it settles a check-in that Dokim left waiting for the owner (verdict `needs_owner`). Grant it only to a client that the owner alone uses, such as their own [Atma app](../../web/README.md). To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
+
+## Read and file board cards
+
+The bridge can expose the shared Omni development board to an agent that has no SSH access to the host. It uses the same connection credential and permissions as the rest of Atma: `read` covers `board_list` and `board_show`, and `manage` covers `board_add` and `board_comment`. A guiding agent therefore needs no new token or permission. There are deliberately no claim, move, link or edit tools on the bridge, so an agent that only files findings can never be assigned or moved a card.
+
+- `board_list(status="all", scope=?, domain=?, label=?)` returns every status by default, including `done` and `dropped`, so a client can deduplicate before filing. Pass `status="open"` for unfinished cards, or one specific status. `board_show(card_id)` returns the card with its dependencies, blockers and event history.
+- `board_add(request_id, title, body?, scope?, priority?, status?, domain?, labels?, metadata?)` creates a card. The defaults are `base`, priority 3, `backlog`, the `platform` domain and no labels. Only domains and labels already in use on the board are accepted (`platform` is always available); omit labels for none. The new card is unassigned.
+- `board_comment(request_id, card_id, text)` appends a comment.
+
+The connection's name is the board agent identity, normalized like `OMNI_AGENT` (for example, a connection named `remote-agent` is attributed as `remote-agent`). The caller cannot choose it, and the board database stamps its own role and OS user on every event. A retry with the same `request_id` (or `Idempotency-Key`) returns the original card or comment; reusing the key for a different change is a 400. Revoking the connection makes the next board call fail like any other Atma call.
+
+The bridge needs `OMNI_BOARD_URL` in its environment and a checkout that includes `core/`; `omni-svc` provides the URL in an Omni install. If the board is not configured, the tools say so. The role that `OMNI_BOARD_URL` connects as needs the board's `ACCESS` grant, the same one `core/bin/omni-board` uses.
 
 ## Pair a client with a one-time code
 
@@ -116,6 +128,10 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `POST /api/tasks/{id}/archive` | `atma_archive_task` | manage | Take a task off the active list; its history stays |
 | `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 | `POST /api/completions/{id}/confirm` | `atma_confirm_completion` | confirm | The owner confirms a `needs_owner` check-in; its credit becomes `self_verified`. 404 if unknown, 409 if it isn't waiting |
+| `GET /api/board` | `board_list` | read | Board cards, every status by default (`status` is `open`, `all`, or one status; also `scope`, `domain`, `label`) |
+| `GET /api/board/{id}` | `board_show` | read | One card with its dependencies, blockers and event history |
+| `POST /api/board` | `board_add` | manage | File a card: `{"title", "body"?, "scope"?, "priority"?, "status"?, "domain"?, "labels"?, "metadata"?}`; returns 201. The connection's name is the actor |
+| `POST /api/board/{id}/comments` | `board_comment` | manage | Append a comment: `{"text"}`; returns 201 |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, or a query parameter the route does not declare). A 422 names the parameter in `error` and lists field errors in `detail`. `GET /api/plugins/{id}/records` accepts `stream` (the provider stream, such as `cycles` or `workouts`) along with `record_type`, `since`, and `limit`.
 

@@ -90,14 +90,19 @@ def available_migrations() -> list:
     return sorted(p.stem for p in MIGRATIONS.glob("*.sql"))
 
 
-def agent(env: Optional[dict] = None) -> str:
-    env = os.environ if env is None else env
-    name = (env.get("OMNI_AGENT") or "").strip().lower()
+def agent_name(value: str) -> str:
+    """Normalize and validate a board agent identity."""
+    name = (value or "").strip().lower()
     if not name:
         raise BoardError("set OMNI_AGENT to who you are (claude-code, codex, opencode/omni-dev, pi, human)")
     if not _AGENT.match(name):
         raise BoardError(f"OMNI_AGENT {name!r}: use lowercase letters, digits and . _ / - (60 max)")
     return name
+
+
+def agent(env: Optional[dict] = None) -> str:
+    env = os.environ if env is None else env
+    return agent_name(env.get("OMNI_AGENT") or "")
 
 
 def card_id(ref) -> int:
@@ -271,7 +276,7 @@ class Board:
             ) from None
 
     def _actor_name(self) -> str:
-        return self._actor or agent()
+        return agent_name(self._actor) if self._actor is not None else agent()
 
     def _run(self, fn, url: Optional[str] = None):
         con = self._connect(url)
@@ -546,6 +551,23 @@ class Board:
                 args.append(self._actor_name())
             cur.execute(q + " order by array_position(%s, status), priority, id", args + [list(LIST_ORDER)])
             return [dict(r) for r in cur.fetchall()]
+        return self._run(go)
+
+    def vocabulary(self) -> dict:
+        """The domains and labels already in use on the board.
+
+        A remote caller may add a card only with these values, so a new client cannot fragment
+        the board's filters with invented tags. ``platform`` is always available as the default
+        domain, even before its first card exists.
+        """
+        def go(cur):
+            self._require_domain_columns(cur)
+            cur.execute("select distinct domain from board.cards order by 1")
+            domains = {row["domain"] for row in cur.fetchall()}
+            domains.add(DEFAULT_DOMAIN)
+            cur.execute("select distinct l.label from board.cards c, unnest(c.labels) as l(label) order by 1")
+            labels = [row["label"] for row in cur.fetchall()]
+            return {"domains": sorted(domains), "labels": labels}
         return self._run(go)
 
     def show(self, ref) -> dict:

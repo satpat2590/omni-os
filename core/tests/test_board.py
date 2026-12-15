@@ -783,3 +783,22 @@ def test_status_and_coord_alias_output_and_cross_tier_waiters(monkeypatch):
         assert "Next runnable by tier (top 3 ready):" in text
     finally:
         _drop_isolated_db(admin, name)
+
+
+def test_vocabulary_lists_existing_domains_and_labels(url):
+    b = as_(url, "vocab-agent")
+    tag = uuid.uuid4().hex[:8]
+    domain, label = f"vocab-{tag}", f"vocab-{tag}"
+    b.add("Vocabulary card", domain=domain, labels=[label])
+
+    vocabulary = b.vocabulary()
+    assert "platform" in vocabulary["domains"]
+    assert domain in vocabulary["domains"]
+    assert label in vocabulary["labels"]
+
+
+def test_explicit_actor_names_are_normalized_and_validated(url):
+    card = Board(url, actor="Remote-Agent").add("Explicit actor card")
+    assert card["created_by"] == "remote-agent"
+    with pytest.raises(BoardError, match="OMNI_AGENT"):
+        Board(url, actor="not a valid name").add("Should fail")
