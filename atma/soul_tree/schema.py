@@ -79,6 +79,7 @@ class SoulNode:
     includes: list[str] = field(default_factory=list)
     excludes: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
+    tag_dependencies: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -94,6 +95,8 @@ class SoulNode:
             payload["includes"] = list(self.includes)
             payload["excludes"] = list(self.excludes)
         payload["examples"] = list(self.examples)
+        if self.tag_dependencies:
+            payload["tag_dependencies"] = list(self.tag_dependencies)
         payload["governance"] = self.governance
         return payload
 
@@ -125,6 +128,14 @@ class SoulNode:
         else:
             raise ValueError(f"Node {raw.get('id')!r} excludes must be a list.")
 
+        deps_raw = raw.get("tag_dependencies")
+        if deps_raw is None:
+            tag_dependencies: list[str] = []
+        elif isinstance(deps_raw, list):
+            tag_dependencies = [str(dep) for dep in deps_raw]
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} tag_dependencies must be a list.")
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -135,6 +146,7 @@ class SoulNode:
             includes=includes,
             excludes=excludes,
             examples=examples,
+            tag_dependencies=tag_dependencies,
             governance=raw.get("governance"),
         )
 
@@ -149,6 +161,7 @@ class SoulNode:
             includes=list(self.includes),
             excludes=list(self.excludes),
             examples=list(self.examples),
+            tag_dependencies=list(self.tag_dependencies),
             governance=deepcopy(self.governance) if isinstance(self.governance, dict) else self.governance,
         )
 
@@ -622,6 +635,13 @@ def validate_tree(tree: SoulTree) -> list[str]:
         ):
             errors.append(f"Node {label!r} examples must be a list of non-empty strings.")
 
+        if not isinstance(node.tag_dependencies, list) or any(
+            not isinstance(dep, str) or not dep.strip() for dep in node.tag_dependencies
+        ):
+            errors.append(f"Node {label!r} tag_dependencies must be a list of non-empty node ids.")
+        elif len(set(node.tag_dependencies)) != len(node.tag_dependencies):
+            errors.append(f"Node {label!r} tag_dependencies contains duplicate entries.")
+
         if node.governance is not None and not isinstance(node.governance, dict):
             errors.append(f"Node {label!r} governance must be null or a mapping.")
 
@@ -696,6 +716,14 @@ def validate_tree(tree: SoulTree) -> list[str]:
             if cur_node is None:
                 break
             current = cur_node.parent
+
+    # Tag dependency targets must exist and must not self-reference
+    for node in tree.nodes:
+        for dep in node.tag_dependencies:
+            if dep == node.id:
+                errors.append(f"Node {node.id!r} tag_dependencies cannot reference itself.")
+            elif dep not in nodes_by_id:
+                errors.append(f"Node {node.id!r} tag_dependencies references unknown node {dep!r}.")
 
     # Typed governance validation and prerequisite DAG acyclicity
     prereq_edges: dict[str, list[str]] = {}
@@ -923,6 +951,7 @@ def add_node(
     examples: Iterable[str] = (),
     includes: Iterable[str] = (),
     excludes: Iterable[str] = (),
+    tag_dependencies: Iterable[str] = (),
     governance: Optional[dict[str, Any]] = None,
 ) -> SoulNode:
     """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
@@ -969,6 +998,7 @@ def add_node(
     clean_examples = [str(ex).strip() for ex in examples if str(ex).strip()]
     clean_includes = [str(item).strip() for item in includes if str(item).strip()]
     clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
+    clean_deps = [str(dep).strip() for dep in tag_dependencies if str(dep).strip()]
     node = SoulNode(
         id=node_id,
         name=clean_name,
@@ -979,6 +1009,7 @@ def add_node(
         includes=clean_includes,
         excludes=clean_excludes,
         examples=clean_examples,
+        tag_dependencies=clean_deps,
         governance=governance,
     )
     tree.nodes.append(node)
@@ -1014,6 +1045,24 @@ def _rewrite_governance_prereqs(tree: SoulTree, id_map: Mapping[str, str]) -> No
         for item in prereqs:
             if isinstance(item, dict) and item.get("node") in id_map:
                 item["node"] = id_map[item["node"]]
+
+
+def _rewrite_tag_dependencies(tree: SoulTree, id_map: Mapping[str, str]) -> None:
+    """Rewrite node `tag_dependencies` references after move/rename."""
+    if not id_map:
+        return
+    for node in tree.nodes:
+        if node.tag_dependencies:
+            node.tag_dependencies = [id_map.get(dep, dep) for dep in node.tag_dependencies]
+
+
+def _prune_tag_dependencies(tree: SoulTree, drop_ids: set[str]) -> None:
+    """Prune node `tag_dependencies` references to removed node IDs."""
+    if not drop_ids:
+        return
+    for node in tree.nodes:
+        if node.tag_dependencies:
+            node.tag_dependencies = [dep for dep in node.tag_dependencies if dep not in drop_ids]
 
 
 def _prune_governance_prereqs(tree: SoulTree, drop_ids: set[str]) -> None:
@@ -1100,6 +1149,7 @@ def move_node(tree: SoulTree, node_id: str, new_parent_id: Optional[str]) -> Sou
                 node.parent = new_prefix + node.parent[len(old_prefix):]
 
     _rewrite_governance_prereqs(updated_tree, id_map)
+    _rewrite_tag_dependencies(updated_tree, id_map)
     updated_tree.nodes = updated_tree.sorted_nodes()
     errors = validate_tree(updated_tree)
     if errors:
@@ -1159,6 +1209,7 @@ def rename_node(tree: SoulTree, node_id: str, new_name: str) -> SoulTree:
                     node.parent = new_prefix + node.parent[len(old_prefix):]
 
     _rewrite_governance_prereqs(updated_tree, id_map)
+    _rewrite_tag_dependencies(updated_tree, id_map)
     updated_tree.nodes = updated_tree.sorted_nodes()
     errors = validate_tree(updated_tree)
     if errors:
@@ -1182,12 +1233,16 @@ def remove_node(tree: SoulTree, node_id: str, *, recursive: bool = False) -> Sou
     updated_tree = tree.copy()
     updated_tree.nodes = [n for n in updated_tree.nodes if n.id not in drop_ids]
     _prune_governance_prereqs(updated_tree, drop_ids)
+    _prune_tag_dependencies(updated_tree, drop_ids)
     return updated_tree
 
 
 def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[str, Any]]:
     changes: dict[str, dict[str, Any]] = {}
-    for attr in ("name", "category", "description", "outcome", "includes", "excludes", "examples", "governance"):
+    for attr in (
+        "name", "category", "description", "outcome", "includes", "excludes",
+        "examples", "tag_dependencies", "governance",
+    ):
         old_val = getattr(old_node, attr)
         new_val = getattr(new_node, attr)
         if old_val != new_val:
