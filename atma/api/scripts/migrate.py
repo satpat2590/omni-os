@@ -23,6 +23,8 @@ from pathlib import Path
 
 import psycopg2
 
+from omnikit.connect import safe_connect_reason
+
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 _NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
@@ -129,7 +131,13 @@ def migrate(url: str, baseline: bool = False, status: bool = False, directory: P
             out=sys.stdout) -> list[str]:
     """Apply what is pending; return the versions applied (or that would be, with status=True)."""
     todo = migrations(directory)
-    con = psycopg2.connect(url, connect_timeout=8)
+    try:
+        con = psycopg2.connect(url, connect_timeout=8)
+    except psycopg2.Error as exc:
+        raise SystemExit(
+            f"cannot connect to the Atma database: "
+            f"{safe_connect_reason(exc, url, env_var='ATMA_DATABASE_URL')}"
+        ) from None
     try:
         with con, con.cursor() as cur:
             _ensure_ledger(cur)

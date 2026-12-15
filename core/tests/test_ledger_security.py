@@ -1,9 +1,12 @@
 """Security tests for Ledger connection error formatting (OMNI-211)."""
 from __future__ import annotations
 
+import traceback
+
 import psycopg2
 import pytest
 
+from omni_core import board, dispatch, readiness
 from omni_core.ledger import Ledger, LedgerError, safe_connect_reason
 
 SECRET = "s3cr3t_tok_98765"
@@ -14,6 +17,18 @@ MALFORMED_DSNS = [
     f"host=localhost password=FAKE {SECRET} dbname=omni",
     "postgresql://omni:" + f"FAKE/{SECRET}" + "@localhost/omni",
 ]
+UNREACHABLE_DSN = "postgresql://omni:" + SECRET + "@127.0.0.1:1/omni"
+
+
+def _assert_clean(err, *, malformed=False, env_var=None):
+    message = str(err.value)
+    assert SECRET not in message and "FAKE" not in message
+    assert SECRET not in "".join(traceback.format_exception(err.value))
+    assert err.value.__cause__ is None
+    if malformed:
+        assert "malformed" in message
+    if env_var:
+        assert env_var in message
 
 
 @pytest.mark.parametrize("bad_dsn", MALFORMED_DSNS)
@@ -73,3 +88,49 @@ def test_safe_connect_reason_honors_custom_env_var_name():
     reason = safe_connect_reason(exc, bad_dsn, env_var="CUSTOM_DB_URL")
     assert reason == "the database URL (CUSTOM_DB_URL) is malformed"
     assert SECRET not in reason
+
+
+@pytest.mark.parametrize("bad_dsn", MALFORMED_DSNS)
+def test_board_malformed_dsn_never_echoes_password(bad_dsn):
+    with pytest.raises(board.BoardError) as err:
+        board.Board(bad_dsn, actor="test").list()
+    _assert_clean(err, malformed=True, env_var="OMNI_BOARD_URL")
+
+
+def test_board_unreachable_dsn_masks_password():
+    with pytest.raises(board.BoardError) as err:
+        board.Board(UNREACHABLE_DSN, actor="test").list()
+    _assert_clean(err)
+    assert "malformed" not in str(err.value)
+
+
+@pytest.mark.parametrize("bad_dsn", MALFORMED_DSNS)
+def test_dispatch_malformed_dsn_never_echoes_password(bad_dsn):
+    with pytest.raises(dispatch.DispatchError) as err:
+        dispatch._connect(bad_dsn)
+    _assert_clean(err, malformed=True, env_var="OMNI_BOARD_URL")
+
+
+def test_dispatch_unreachable_dsn_masks_password():
+    with pytest.raises(dispatch.DispatchError) as err:
+        dispatch._connect(UNREACHABLE_DSN)
+    _assert_clean(err)
+    assert "malformed" not in str(err.value)
+
+
+@pytest.mark.parametrize("bad_dsn", MALFORMED_DSNS)
+def test_readiness_malformed_probe_never_echoes_password(monkeypatch, bad_dsn):
+    monkeypatch.setenv("TEST_READINESS_URL", bad_dsn)
+    probe = readiness.Probe("feed", "select 1", 60, postgres="TEST_READINESS_URL")
+    with pytest.raises(readiness.ReadinessError) as err:
+        readiness.probe_value(probe)
+    _assert_clean(err, malformed=True, env_var="TEST_READINESS_URL")
+
+
+def test_readiness_unreachable_probe_masks_password(monkeypatch):
+    monkeypatch.setenv("TEST_READINESS_URL", UNREACHABLE_DSN)
+    probe = readiness.Probe("feed", "select 1", 60, postgres="TEST_READINESS_URL")
+    with pytest.raises(readiness.ReadinessError) as err:
+        readiness.probe_value(probe)
+    _assert_clean(err)
+    assert "malformed" not in str(err.value)

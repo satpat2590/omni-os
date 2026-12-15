@@ -39,6 +39,8 @@ SOUL_TREE_YAML_PATH = "atma/soul_tree/omni_soul_tree.yaml"
 # when the diff is purely within the `soul-tree` domain and Drift Tier is 0 or 1.
 SOUL_TREE_EXPANSION_GLOBS: tuple[str, ...] = (
     "atma/soul_tree/*.yaml",
+    "atma/soul_tree/soul-tree-pack.json",
+    "atma/soul_tree/PACKAGES.md",
     "atma/soul_tree/snapshots/*.json",
     "atma/api/utils/classifiers/benchmark*.json",
 )
@@ -87,7 +89,7 @@ def match_high_risk_path(path: str) -> str | None:
 
 
 def _is_soul_tree_expansion_diff(files: list[str]) -> bool:
-    """Return True when every changed file is a Soul Tree YAML, snapshot, or benchmark file."""
+    """Return True when every changed file belongs to a Soul Tree expansion or package release."""
     return bool(files) and all(
         any(domain_ops.glob_match(path, pat) for pat in SOUL_TREE_EXPANSION_GLOBS)
         for path in files
