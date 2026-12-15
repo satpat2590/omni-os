@@ -24,7 +24,6 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
-from omnikit.connect import safe_connect_reason
 
 from . import board
 from .board import BoardError

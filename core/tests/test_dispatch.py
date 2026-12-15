@@ -659,7 +659,9 @@ print(json.dumps({{
     info = json.loads(probe.stdout)
     assert info["board_url"] == "postgresql:///board_test"
     assert info["has_secret"] is False
-    assert Path(info["pythonpath"]).resolve() == CORE_DIR.resolve()
+    pythonpath = [Path(part).resolve() for part in info["pythonpath"].split(os.pathsep)]
+    assert pythonpath == [CORE_DIR.resolve(), (REPO_DIR / "lib" / "src").resolve()]
+    assert decoy.resolve() not in pythonpath
 
 
 def test_dispatch_profile_soul_tree_across_all_harnesses(tmp_path):

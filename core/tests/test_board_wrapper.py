@@ -48,3 +48,21 @@ def test_running_from_inside_another_core_does_not_import_it(tmp_path):
 
 def test_plain_case_still_runs_this_core(tmp_path):
     assert _ran_this_core(_run(tmp_path))
+
+
+def test_pythonpath_is_this_checkout_core_and_lib(tmp_path):
+    """The launcher puts lib/src on PYTHONPATH and ignores an env file's decoy path."""
+    stub = tmp_path / "python"
+    stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$PYTHONPATH\"\n")
+    stub.chmod(0o755)
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    (env_dir / "machine.env").write_text('PYTHONPATH="/decoy/core"\n')
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "OMNI_ENV_DIR": str(env_dir),
+           "OMNI_SVC": str(CORE / "bin" / "omni-svc"), "OMNI_PYTHON": str(stub), "OMNI_AGENT": "test"}
+    result = subprocess.run([str(CORE / "bin" / "omni-board"), "--help"], env=env,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    parts = [Path(part) for part in result.stdout.strip().split(":")]
+    assert parts == [CORE, CORE.parent / "lib" / "src"]
+    assert "decoy" not in result.stdout

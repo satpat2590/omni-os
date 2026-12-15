@@ -751,3 +751,97 @@ def test_newer_provider_correction_is_applied(clean_plugins, mock_wearable):
 
     recs = plugins.list_plugin_records("mock_whoop", owner_id=1)
     assert {r["normalized"]["strain"] for r in recs} == {15.0}
+
+
+class _GatePlugin:
+    """Offline plugin whose pull fails when it has no token, or when ``fail_pull`` is set."""
+
+    def __init__(self, plugin_id: str, token_env: str) -> None:
+        self._id = plugin_id
+        self._token_env = token_env
+        self.fail_pull = False
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Gate",
+            description="Offline sync-gate plugin",
+            auth=AuthSpec(kind="oauth2", env_vars=(self._token_env,)),
+            streams=(StreamSpec("files", "document_activity"),),
+            default_schedule="every 30m",
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        if not str(env.get(self._token_env, "")).strip():
+            return HealthResult(ok=False, status="auth_missing", detail=f"missing {self._token_env}")
+        if self.fail_pull:
+            return HealthResult(ok=False, status="error", detail="upstream 503")
+        return HealthResult(ok=True, status="ok", detail="ok")
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        if not str(env.get(self._token_env, "")).strip():
+            return SyncResult(plugin_id=self._id, ok=False, errors=[f"missing {self._token_env}"])
+        if self.fail_pull:
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+        return SyncResult(plugin_id=self._id, ok=True, records=[], next_cursor={}, counts={})
+
+
+def test_unconfigured_plugin_is_skipped_and_a_real_pull_error_fails(clean_plugins, monkeypatch):
+    """No credentials is a one-time skip (exit 0). A connected plugin that errors still fails."""
+    bare = _GatePlugin("mock_bare", "OMNI_PLUGIN_MOCK_BARE_TOKEN")
+    ready = _GatePlugin("mock_ready", "OMNI_PLUGIN_MOCK_READY_TOKEN")
+    register_plugin(bare, replace=True)
+    register_plugin(ready, replace=True)
+    monkeypatch.delenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", raising=False)
+    monkeypatch.setenv("OMNI_PLUGIN_MOCK_READY_TOKEN", "tok")
+    try:
+        plugins.enable_plugin("mock_bare", owner_id=1)
+        plugins.enable_plugin("mock_ready", owner_id=1)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 0
+        assert "mock_bare" in text and "skipped: not configured" in text
+        assert "failed" not in text
+        assert "mock_ready" in text and "ok" in text
+        saved = plugins.get_plugin_config("mock_bare", owner_id=1)
+        assert saved["last_sync_status"] == "not_configured"
+        assert saved["last_health_status"] == "not_configured"
+        assert saved["last_sync_error"] is None
+        assert plugins.read_plugin_health("mock_bare", owner_id=1)["status"] == "not_configured"
+        assert plugins.list_sync_runs("mock_bare", owner_id=1) == []
+
+        # Already recorded: the next tick stays quiet and still exits 0.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 0
+        assert "skipped: not configured" not in text
+        assert "mock_bare" not in text
+        assert "mock_ready" in text and "ok" in text
+
+        ready.fail_pull = True
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 1
+        assert "mock_ready" in text and "failed" in text
+        assert "skipped: not configured" not in text
+        assert plugins.list_sync_runs("mock_ready", owner_id=1, limit=1)[0]["status"] == "failed"
+        assert plugins.get_plugin_config("mock_ready", owner_id=1)["last_sync_status"] == "failed"
+        assert plugins.get_plugin_config("mock_bare", owner_id=1)["last_sync_status"] == "not_configured"
+    finally:
+        unregister_plugin("mock_bare")
+        unregister_plugin("mock_ready")

@@ -569,6 +569,8 @@ NON_FUNCTIONAL_HEALTH_STATUSES = frozenset({
     "auth_expired",
     "config_error",
     "non_functional",
+    # Sync records this when a plugin has no credentials, instead of "failed".
+    "not_configured",
 })
 HEALTHY_STATUSES = frozenset({"ok", "healthy"})
 

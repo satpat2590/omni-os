@@ -19,4 +19,7 @@ done
 # PYTHONPATH is set after omni-svc has loaded the env files (an instance env may set its own, pointing at
 # another core), and -P keeps the working directory off sys.path (run from inside another checkout's
 # core/, `python -m` would import that copy). Either way this checkout's board must be the one that runs.
-exec "$svc" env PYTHONPATH="$core" "$py" -P -m omni_core.cli board "$@"
+# lib/src is this checkout's omnikit. Host base venvs install core and not lib, so the launcher has to
+# put it on the path; the modules also fall back to the same directory if a caller imports them directly.
+lib_src="$(cd "$core/../lib/src" && pwd)"
+exec "$svc" env PYTHONPATH="$core:$lib_src" "$py" -P -m omni_core.cli board "$@"

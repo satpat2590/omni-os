@@ -9,6 +9,7 @@
 # Reads only OMNI_BOARD_URL via omni-svc in a short-lived subshell so unrelated machine secrets
 # from ~/.config/omni/*.env never enter this process or any harness it launches. The board does
 # not fall back to OMNI_DATABASE_URL. Always runs this checkout's omni_core via PYTHONPATH + python -P.
+# lib/src is this checkout's omnikit: host base venvs install core and not lib.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 core="$root/core"
@@ -30,4 +31,5 @@ if [ -z "${OMNI_BOARD_URL:-}" ] && [ -x "$svc" ]; then
     fi
 fi
 
-exec env PYTHONPATH="$core" "$py" -P -m omni_core.cli dispatch "$@"
+lib_src="$(cd "$core/../lib/src" && pwd)"
+exec env PYTHONPATH="$core:$lib_src" "$py" -P -m omni_core.cli dispatch "$@"
