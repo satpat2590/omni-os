@@ -614,10 +614,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared development board cards, every status by default
+         * @description Needs the `read` permission.
+         */
+        get: operations["listBoardCards"];
+        put?: never;
+        /**
+         * File a card as this connection's name; never claim or move one
+         * @description Needs the `manage` permission.
+         */
+        post: operations["addBoardCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One board card with dependencies, blockers and history
+         * @description Needs the `read` permission.
+         */
+        get: operations["getBoardCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board/{card_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Append a comment as this connection's name
+         * @description Needs the `manage` permission.
+         */
+        post: operations["commentOnBoardCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * BoardCardCreate
+         * @description The body of ``POST /api/board``. The connection's name is the card's board identity.
+         */
+        BoardCardCreate: {
+            /** Title */
+            title: string;
+            /**
+             * Body
+             * @default
+             */
+            body?: string;
+            /**
+             * Scope
+             * @default base
+             * @enum {string}
+             */
+            scope?: "base" | "instance";
+            /**
+             * Priority
+             * @default 3
+             */
+            priority?: number;
+            /**
+             * Status
+             * @default backlog
+             * @enum {string}
+             */
+            status?: "backlog" | "ready";
+            /**
+             * Domain
+             * @default null
+             */
+            domain?: string | null;
+            /** Labels */
+            labels?: string[];
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * BoardCommentBody
+         * @description The body of ``POST /api/board/{card_id}/comments``.
+         */
+        BoardCommentBody: {
+            /** Text */
+            text: string;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
         /**
          * CheckIn
          * @description The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
@@ -1333,6 +1460,82 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        BoardCard: {
+            id: number;
+            title: string;
+            body: string;
+            /** @enum {string} */
+            status: "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+            /** @enum {string} */
+            scope: "base" | "instance";
+            priority: number;
+            assignee?: string | null;
+            claimed_at?: string | null;
+            branch?: string | null;
+            pr_url?: string | null;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            domain?: string;
+            labels?: string[];
+            metadata?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        BoardEvent: {
+            id: number;
+            card_id: number;
+            /** Format: date-time */
+            at: string;
+            account: string;
+            os_user: string;
+            actor: string;
+            kind: string;
+            data: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        BoardCardDetail: {
+            id: number;
+            title: string;
+            body: string;
+            /** @enum {string} */
+            status: "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+            /** @enum {string} */
+            scope: "base" | "instance";
+            priority: number;
+            assignee?: string | null;
+            claimed_at?: string | null;
+            branch?: string | null;
+            pr_url?: string | null;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            domain?: string;
+            labels?: string[];
+            metadata?: {
+                [key: string]: unknown;
+            };
+            depends_on: number[];
+            blocks: number[];
+            events: components["schemas"]["BoardEvent"][];
+        } & {
+            [key: string]: unknown;
+        };
+        BoardComment: {
+            id: number;
+            comment: string;
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: {
         /** @description Not JSON, or the command was refused */
@@ -1401,6 +1604,7 @@ export interface components {
     };
     parameters: {
         TaskId: number;
+        BoardCardId: number;
         /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
         IdempotencyKey: string;
     };
@@ -2282,6 +2486,123 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listBoardCards: {
+        parameters: {
+            query?: {
+                status?: "all" | "open" | "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+                scope?: "base" | "instance";
+                domain?: string;
+                label?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCard"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    addBoardCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardCardCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getBoardCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCardDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    commentOnBoardCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardCommentBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
         };
     };

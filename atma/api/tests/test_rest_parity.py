@@ -38,6 +38,10 @@ TWINS = {
     "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),
     "atma_run_dokim_check": ("POST", "/api/dokim/run"),
     "atma_get_skill_tree": ("GET", "/api/skill-tree"),
+    "board_list": ("GET", "/api/board"),
+    "board_show": ("GET", "/api/board/{card_id}"),
+    "board_add": ("POST", "/api/board"),
+    "board_comment": ("POST", "/api/board/{card_id}/comments"),
 }
 
 

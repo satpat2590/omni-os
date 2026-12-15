@@ -1422,10 +1422,350 @@
         "description": "Needs the `read` permission.",
         "x-atma-permission": "read"
       }
+    },
+    "/api/board": {
+      "get": {
+        "operationId": "listBoardCards",
+        "summary": "Shared development board cards, every status by default",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BoardCard"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "open",
+                "backlog",
+                "ready",
+                "in_progress",
+                "review",
+                "blocked",
+                "done",
+                "dropped"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Scope",
+              "enum": [
+                "base",
+                "instance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Domain",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Label",
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "addBoardCard",
+        "summary": "File a card as this connection's name; never claim or move one",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCard"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardCardCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/board/{card_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BoardCardId"
+        }
+      ],
+      "get": {
+        "operationId": "getBoardCard",
+        "summary": "One board card with dependencies, blockers and history",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCardDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/board/{card_id}/comments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BoardCardId"
+        }
+      ],
+      "post": {
+        "operationId": "commentOnBoardCard",
+        "summary": "Append a comment as this connection's name",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardComment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardCommentBody"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BoardCardCreate": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/board``. The connection's name is the card's board identity.",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "scope": {
+            "default": "base",
+            "enum": [
+              "base",
+              "instance"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "priority": {
+            "default": 3,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "status": {
+            "default": "backlog",
+            "enum": [
+              "backlog",
+              "ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domain"
+          },
+          "labels": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "BoardCardCreate",
+        "type": "object"
+      },
+      "BoardCommentBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/board/{card_id}/comments``.",
+        "properties": {
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BoardCommentBody",
+        "type": "object"
+      },
       "CheckIn": {
         "description": "The body of ``POST /api/tasks/{id}/complete``. Every field is optional.\n\n``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in\nwhile offline and replay it later so the completion lands on its original routine day. Omit it\n(older clients) and the bridge records now.",
         "properties": {
@@ -3769,6 +4109,315 @@
           }
         },
         "additionalProperties": true
+      },
+      "BoardCard": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "scope",
+          "priority",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "backlog",
+              "ready",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "dropped"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "base",
+              "instance"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "card_id",
+          "at",
+          "account",
+          "os_user",
+          "actor",
+          "kind",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "card_id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "string"
+          },
+          "os_user": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardCardDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "scope",
+          "priority",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "depends_on",
+          "blocks",
+          "events"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "backlog",
+              "ready",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "dropped"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "base",
+              "instance"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardEvent"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "comment"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     "securitySchemes": {
@@ -3785,6 +4434,15 @@
         "required": true,
         "schema": {
           "type": "integer"
+        }
+      },
+      "BoardCardId": {
+        "name": "card_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "IdempotencyKey": {

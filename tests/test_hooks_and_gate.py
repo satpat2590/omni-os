@@ -662,6 +662,18 @@ def test_review_gate_soul_tree_tier01_expansion_vs_tier2_and_governance():
     assert v_t0["domains"] == ["soul-tree"]
     assert v_t0["soul_tree_drift_tier"] == 0
 
+    # A package release (manifest version bump plus its changelog) keeps the expansion allowance.
+    v_pack = review_gate.classify_diff(
+        ["atma/soul_tree/omni_soul_tree.yaml", "atma/soul_tree/soul-tree-pack.json",
+         "atma/soul_tree/PACKAGES.md", "atma/api/utils/classifiers/benchmark_real.json"],
+        lines_changed=950,
+        soul_tree_drift_tier=0,
+        repo_root=ROOT,
+    )
+    assert v_pack["tier"] == "auto"
+    assert v_pack["auto_merge_eligible"] is True
+    assert v_pack["domains"] == ["soul-tree"]
+
     v_t1 = review_gate.classify_diff(
         ["atma/soul_tree/omni_soul_tree.yaml", "atma/api/utils/classifiers/benchmark_real.json"],
         lines_changed=1200,

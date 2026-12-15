@@ -10,6 +10,8 @@ import socket
 from pathlib import Path
 from typing import Optional
 
+from omnikit.connect import safe_connect_reason
+
 CORE_DIR = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = CORE_DIR / "migrations"
 DATABASE = "omni"
@@ -25,30 +27,6 @@ def dsn(env: Optional[dict] = None) -> str:
     if env.get("OMNI_DATABASE_URL"):
         return env["OMNI_DATABASE_URL"]
     raise LedgerError("no ledger DSN: set OMNI_DATABASE_URL (core/bin/omni-svc loads it from ~/.config/omni)")
-
-
-def safe_connect_reason(exc: BaseException, dsn_url: str, env_var: str = "OMNI_DATABASE_URL") -> str:
-    """Format a psycopg2 connect error without ever echoing a DSN password.
-
-    libpq quotes the offending fragment of a malformed URL or key/value DSN, which can be the
-    password: return a fixed message naming ``env_var`` instead. For other connect errors,
-    mask any password parsed from ``dsn_url``.
-    """
-    import psycopg2
-    from psycopg2.extensions import parse_dsn
-
-    first = (str(exc).strip().splitlines() or ["unknown error"])[0]
-    lowered = first.lower()
-    if isinstance(exc, psycopg2.ProgrammingError) or any(
-        s in lowered
-        for s in ("dsn", "connection info", "connection option", "percent-encoded", "uri", 'missing "="')
-    ):
-        return f"the database URL ({env_var}) is malformed"
-    try:
-        password = parse_dsn(dsn_url).get("password")
-    except (psycopg2.Error, TypeError):
-        return "connection failed"
-    return first.replace(password, "***") if password else first
 
 
 class Ledger:

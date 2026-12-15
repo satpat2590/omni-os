@@ -24,6 +24,7 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
+from omnikit.connect import safe_connect_reason
 
 from . import board
 from .board import BoardError
@@ -396,6 +397,10 @@ def resolve_harness_bin(
         local_bin = home_dir / ".local" / "bin" / "claude"
         if _is_executable(local_bin):
             return str(local_bin)
+    elif harness == "pi":
+        managed_bin = home_dir / ".pi" / "agent" / "bin" / "pi"
+        if _is_executable(managed_bin):
+            return str(managed_bin)
 
     return None
 
@@ -490,10 +495,13 @@ def unfinished_dependencies(cur, cid: int) -> list[int]:
 
 
 def _connect(board_url: Optional[str]):
+    target = board_url or board.dsn()
     try:
-        return psycopg2.connect(board_url or board.dsn(), connect_timeout=5)
+        return psycopg2.connect(target, connect_timeout=5)
     except psycopg2.Error as exc:
-        raise DispatchError(f"board unreachable: {str(exc).splitlines()[0]}") from None
+        raise DispatchError(
+            f"board unreachable: {safe_connect_reason(exc, target, env_var='OMNI_BOARD_URL')}"
+        ) from None
 
 
 def delegate(
@@ -755,6 +763,7 @@ def build_launch(
     worktree: Path,
     agent_id: Optional[str] = None,
     model: Optional[str] = None,
+    provider: Optional[str] = None,
     repo_root: Optional[Path] = None,
     env: Optional[dict] = None,
     home: Optional[Path] = None,
@@ -823,9 +832,13 @@ def build_launch(
         argv.append(prompt)
     elif harness == "pi":
         # Auto-approve is opt-in, same as running the harness (`--execute --approve`).
+        if provider and not model:
+            raise DispatchError("--provider requires --model for pi")
         argv = [cmd, "-p"]
         if approve:
             argv.append("--approve")
+        if provider and model:
+            argv += ["--provider", provider]
         if model:
             argv += ["--model", model]
         argv.append(prompt)
@@ -938,6 +951,7 @@ def dispatch_card(
     board_url: Optional[str] = None,
     agent_id: Optional[str] = None,
     model: Optional[str] = None,
+    provider: Optional[str] = None,
     base_ref: str = "origin/main",
     dry_run: bool = True,
     execute: bool = False,
@@ -1015,6 +1029,7 @@ def dispatch_card(
         worktree=worktree,
         agent_id=resolved_agent,
         model=model,
+        provider=provider,
         repo_root=repo,
         home=home,
         profile=resolved_profile,
@@ -1100,6 +1115,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
         sp.add_argument("--harness", choices=DISPATCH_HARNESSES, default=None)
         sp.add_argument("--agent", default=None, help="override OMNI_AGENT identity")
         sp.add_argument("--model", default=None, help="optional model override")
+        sp.add_argument("--provider", default=None, help="optional provider override (requires --model for pi)")
         sp.add_argument(
             "--profile",
             default=None,
@@ -1189,6 +1205,7 @@ def run(opts) -> int:
                 worktrees_dir=wt_dir,
                 agent_id=opts.agent,
                 model=opts.model,
+                provider=opts.provider,
                 base_ref=opts.base_ref,
                 dry_run=not do_execute,
                 execute=do_execute,
