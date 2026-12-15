@@ -3,7 +3,7 @@
 Every shape here was checked against a real run on this host (2026-11-14):
 ``hermes --usage-file`` writes ``estimated_cost_usd`` / ``input_tokens`` / ``output_tokens``;
 ``opencode run --format json`` emits ``step_finish`` events carrying ``part.cost`` and
-``part.tokens``; ``pi -p --mode json`` (1.5.2) emits assistant ``message_end`` events carrying
+``part.tokens``; ``pi -p --mode json`` (1.10.0) emits assistant ``message_end`` events carrying
 ``message.usage.cost.total``.
 """
 from __future__ import annotations
@@ -84,7 +84,8 @@ def build(harness: Harness, job: Job, prompt: Optional[str], scratch: Path) -> I
         # Registering a job with a workdir is the owner's decision to trust that folder.
         argv = [binary, "-p", "--mode", "json", "--no-session", "--approve"]
         if job.model:
-            argv += ["--provider", "openrouter", "--model", job.model]
+            provider = job.provider or harness.provider or "openrouter"
+            argv += ["--provider", provider, "--model", job.model]
         if job.tools is not None:
             argv += ["--tools", ",".join(job.tools)]
         return Invocation(argv=argv + [prompt])

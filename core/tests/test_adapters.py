@@ -101,6 +101,20 @@ def test_pi_cost_is_unknown_without_a_costed_assistant_message(tmp_path):
     assert adapters.usage(PI, inv, _pi_event("message_end", "assistant", None)).cost_usd is None
 
 
+def test_pi_provider_override_priority(tmp_path):
+    harness_with_provider = Harness("pi", "pi", "/bin/echo", provider="deepseek")
+    inv_harness = adapters.build(harness_with_provider, _job("pi", prompt="p", model="m"), "p", tmp_path)
+    assert inv_harness.argv == [
+        "/bin/echo", "-p", "--mode", "json", "--no-session", "--approve",
+        "--provider", "deepseek", "--model", "m", "p",
+    ]
+    inv_job = adapters.build(harness_with_provider, _job("pi", prompt="p", model="m", provider="anthropic"), "p", tmp_path)
+    assert inv_job.argv == [
+        "/bin/echo", "-p", "--mode", "json", "--no-session", "--approve",
+        "--provider", "anthropic", "--model", "m", "p",
+    ]
+
+
 def test_missing_binary_is_reported():
     assert adapters.unavailable(SCRIPT) is None
     assert adapters.unavailable(HERMES) is None

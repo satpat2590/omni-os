@@ -1171,3 +1171,39 @@ def test_dispatch_raga_domain_discovers_real_manifest_without_scope_fence(db_url
     assert "OMNI_SCOPE" not in plan.env
     assert "## Domain Guidance (`raga`, unfenced)" in plan.prompt
     assert "Read `raga/AGENTS.md`" in plan.prompt
+
+
+def test_resolve_harness_bin_pi_falls_back_to_managed_agent_bin(tmp_path):
+    managed = _make_executable(tmp_path / ".pi" / "agent" / "bin" / "pi")
+    resolved = dispatch.resolve_harness_bin("pi", env={"PATH": ""}, home=tmp_path)
+    assert resolved == str(managed)
+
+
+def test_build_launch_pi_provider_with_and_without_model(tmp_path):
+    _make_executable(tmp_path / ".pi" / "agent" / "bin" / "pi")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    plan = dispatch.build_launch(
+        "pi",
+        "triage",
+        worktree=wt,
+        model="deepseek/deepseek-v4.1-flash-1214",
+        provider="openrouter",
+        env={"PATH": ""},
+        home=tmp_path,
+        profile="soul-tree",
+        approve=True,
+    )
+    assert plan.env == {"OMNI_AGENT": "pi", "OMNI_SCOPE": "soul-tree"}
+    assert plan.argv[-5:] == [
+        "--approve",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash-1214",
+        "triage",
+    ][-5:]
+    assert "--approve" in plan.argv
+
+    with pytest.raises(dispatch.DispatchError, match="--provider requires --model"):
+        dispatch.build_launch("pi", "triage", worktree=wt, provider="openrouter", env={"PATH": ""}, home=tmp_path)
