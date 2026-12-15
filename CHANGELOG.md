@@ -4,6 +4,16 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION`, add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.10 — 2026-12-15
+
+Covers everything merged since v0.0.9 (`48a9916`).
+
+### Agents and board tooling
+- `omni-board`, `omni-job` and `omni-dispatch` run on a plain checkout again: launchers add this checkout's `lib/src`, and board, dispatch, ledger and readiness fall back to it when `omnikit` is not installed; CI checks the board CLI in a venv without `omnikit` (#138, fixes #125)
+
+### Plugins and Spotify
+- Plugin sync skips plugins with no credentials as `not_configured` instead of `failed`, and exits 0 when every configured plugin succeeded; a pull that errors with credentials present still fails (#140, fixes #135)
+
 ## v0.0.9 — 2026-12-14
 
 Covers everything merged since v0.0.8 (`a5d5418`).
