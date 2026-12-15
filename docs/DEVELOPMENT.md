@@ -99,7 +99,7 @@ agent.
 | `scripts/install_hooks.py` | `pre-commit`, `commit-msg`, `pre-push` |
 | `scripts/review_gate.py` | `auto` vs `human` review tier |
 
-The board is `core/bin/omni-board`. Point every checkout at one board with `OMNI_BOARD_URL`.
+The board is `core/bin/omni-board`. There is one board for this repository. `config/board.yaml` names it (`repo`, `board_id`). `OMNI_BOARD_URL` is the connection string and is not committed. Every checkout uses that same URL. On connect the database's `board.identity` row must match the file; otherwise the command stops with `board not configured` or `board identity mismatch`. The owner runs `omni board migrate` once on that database to stamp the identity. Claims and status changes are compare-and-set on `board.cards.version`: a loser sees `board conflict: OMNI-<id> changed; retry`.
 
 **Board access.** One owner role owns the `board` schema, and only it changes it. Every account
 connects as its own login role, a member. Members can do everything the commands need, but they

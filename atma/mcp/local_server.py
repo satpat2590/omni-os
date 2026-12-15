@@ -659,16 +659,12 @@ def _board_error(exc):
 
 
 def _board_url():
-    """The bridge requires OMNI_BOARD_URL. It does not use ``board.dsn()``.
-
-    ``board.dsn()`` falls back to OMNI_DATABASE_URL, which the core CLI still does when the board
-    shares the ledger database. The bridge's environment always has OMNI_DATABASE_URL for the
-    instance, so that fallback would attach these tools to the instance database.
-    """
-    url = os.environ.get("OMNI_BOARD_URL", "").strip()
-    if not url:
-        raise ValueError("board not configured")
-    return url
+    """The same resolver the core CLI uses: OMNI_BOARD_URL, or ``board not configured``."""
+    board_module = _board_module()
+    try:
+        return board_module.dsn()
+    except board_module.BoardError as exc:
+        raise _board_error(exc) from None
 
 
 def list_board_cards(credential, status="all", scope=None, domain=None, label=None):

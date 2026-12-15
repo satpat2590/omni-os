@@ -33,7 +33,7 @@ def _run(tmp_path, *, env_line='UNRELATED="1"', cwd=None):
 
 def _ran_this_core(result):
     # With no board configured, this checkout's board refuses cleanly; a decoy prints DECOY instead.
-    return "DECOY" not in result.stdout and result.returncode == 2 and "no board" in result.stderr
+    return "DECOY" not in result.stdout and result.returncode == 2 and "board not configured" in result.stderr
 
 
 def test_an_env_file_pythonpath_does_not_shadow_this_checkouts_core(tmp_path):

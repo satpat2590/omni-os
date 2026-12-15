@@ -171,6 +171,15 @@ def test_unfinished_dependencies_graceful_without_table_and_blocks_dispatch_when
                     cur.execute("SELECT pg_catalog.to_regclass('board.card_dependencies')")
                     assert cur.fetchone()[0] is None
                     assert dispatch.unfinished_dependencies(cur, pre_id) == []
+                    # Identity is required before any board command. It does not create the
+                    # dependency table, so dispatch can still run without one.
+                    cur.execute("SET LOCAL search_path = ''")
+                    cur.execute((board_mod.MIGRATIONS / "005_board_identity.sql").read_text(encoding="utf-8"))
+                    pointer = board_mod.load_pointer()
+                    cur.execute(
+                        "insert into board.identity (singleton, repo, board_id) values (true, %s, %s)",
+                        (pointer["repo"], pointer["board_id"]),
+                    )
         finally:
             con.close()
 

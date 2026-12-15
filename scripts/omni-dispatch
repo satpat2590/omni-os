@@ -6,9 +6,9 @@
 #   scripts/omni-dispatch harnesses
 #   scripts/omni-dispatch run 25 --harness pi [--execute]
 #
-# Reads only OMNI_BOARD_URL (or OMNI_DATABASE_URL) via omni-svc in a short-lived subshell so
-# unrelated machine secrets from ~/.config/omni/*.env never enter this process or any harness it
-# launches. Always runs this checkout's omni_core via PYTHONPATH + python -P.
+# Reads only OMNI_BOARD_URL via omni-svc in a short-lived subshell so unrelated machine secrets
+# from ~/.config/omni/*.env never enter this process or any harness it launches. The board does
+# not fall back to OMNI_DATABASE_URL. Always runs this checkout's omni_core via PYTHONPATH + python -P.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 core="$root/core"
@@ -23,8 +23,8 @@ for candidate in "$core/.venv/bin/python" "$core/../.omni-local/base/bin/python"
 done
 [ -n "$py" ] || { echo "omni-dispatch: no Python with Omni core (create core/.venv; see .agents/skills/omni-test)" >&2; exit 2; }
 
-if [ -z "${OMNI_BOARD_URL:-}" ] && [ -z "${OMNI_DATABASE_URL:-}" ] && [ -x "$svc" ]; then
-    board_url="$("$svc" /bin/sh -c 'printf "%s" "${OMNI_BOARD_URL:-${OMNI_DATABASE_URL:-}}"' 2>/dev/null || true)"
+if [ -z "${OMNI_BOARD_URL:-}" ] && [ -x "$svc" ]; then
+    board_url="$("$svc" /bin/sh -c 'printf "%s" "${OMNI_BOARD_URL:-}"' 2>/dev/null || true)"
     if [ -n "$board_url" ]; then
         export OMNI_BOARD_URL="$board_url"
     fi

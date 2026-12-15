@@ -495,13 +495,8 @@ def unfinished_dependencies(cur, cid: int) -> list[int]:
 
 
 def _connect(board_url: Optional[str]):
-    target = board_url or board.dsn()
-    try:
-        return psycopg2.connect(target, connect_timeout=5)
-    except psycopg2.Error as exc:
-        raise DispatchError(
-            f"board unreachable: {safe_connect_reason(exc, target, env_var='OMNI_BOARD_URL')}"
-        ) from None
+    """Open the shared board. The same resolver and identity check as ``omni board``."""
+    return board.Board(board_url)._connect()
 
 
 def delegate(
@@ -528,7 +523,7 @@ def delegate(
     try:
         with con:
             with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute("SELECT * FROM board.cards WHERE id = %s FOR UPDATE", (cid,))
+                cur.execute("SELECT * FROM board.cards WHERE id = %s", (cid,))
                 card = cur.fetchone()
                 if not card:
                     raise DispatchError(f"no card OMNI-{cid}")
@@ -539,18 +534,22 @@ def delegate(
                         f"OMNI-{cid} is claimed by {card['assignee']}; coordinate there before delegating"
                     )
                 if review_tier is not None:
-                    cur.execute(
-                        "UPDATE board.cards SET target_harness = %s, review_tier = %s, updated_at = now() "
-                        "WHERE id = %s RETURNING *",
-                        (harness, review_tier, cid),
-                    )
+                    assignment = "target_harness = %s, review_tier = %s"
+                    params = (harness, review_tier, cid, card["version"], me)
                 else:
-                    cur.execute(
-                        "UPDATE board.cards SET target_harness = %s, updated_at = now() "
-                        "WHERE id = %s RETURNING *",
-                        (harness, cid),
-                    )
-                updated = dict(cur.fetchone())
+                    assignment = "target_harness = %s"
+                    params = (harness, cid, card["version"], me)
+                cur.execute(
+                    f"UPDATE board.cards SET {assignment}, version = version + 1, updated_at = now() "
+                    "WHERE id = %s AND version = %s "
+                    "AND status NOT IN ('done', 'dropped') "
+                    "AND (assignee IS NULL OR assignee = %s) RETURNING *",
+                    params,
+                )
+                updated_row = cur.fetchone()
+                if updated_row is None:
+                    raise DispatchError(f"board conflict: OMNI-{cid} changed; retry")
+                updated = dict(updated_row)
                 event_data = {
                     "target_harness": harness,
                     "review_tier": updated.get("review_tier"),

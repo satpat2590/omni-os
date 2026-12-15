@@ -7,6 +7,7 @@ import argparse
 import io
 import json
 import os
+import threading
 import uuid
 from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
@@ -21,19 +22,20 @@ from omni_core.board import Board, BoardError
 SERVER = os.environ.get("OMNI_TEST_SERVER_URL")
 
 
-def test_cli_dsn_falls_back_to_the_ledger_database(monkeypatch):
-    """The core CLI keeps the ledger fallback when OMNI_BOARD_URL is unset.
-
-    The Atma bridge does not. Its environment always has OMNI_DATABASE_URL, so the same
-    fallback would point board tools at the instance database. See atma/mcp/local_server.py.
-    """
+def test_dsn_requires_omni_board_url(monkeypatch):
+    """Every entry point uses OMNI_BOARD_URL. The instance database is not a board."""
     monkeypatch.delenv("OMNI_BOARD_URL", raising=False)
     monkeypatch.delenv("OMNI_BOARD_OWNER_URL", raising=False)
     monkeypatch.setenv("OMNI_DATABASE_URL", "postgresql://localhost/omni")
-    assert board_mod.dsn() == "postgresql://localhost/omni"
-    assert board_mod.owner_dsn() == "postgresql://localhost/omni"
+    with pytest.raises(BoardError, match="^board not configured$"):
+        board_mod.dsn()
+    with pytest.raises(BoardError, match="^board not configured$"):
+        board_mod.owner_dsn()
     monkeypatch.setenv("OMNI_BOARD_URL", "postgresql://localhost/board")
     assert board_mod.dsn() == "postgresql://localhost/board"
+    assert board_mod.owner_dsn() == "postgresql://localhost/board"
+    monkeypatch.setenv("OMNI_BOARD_OWNER_URL", "postgresql://localhost/board-owner")
+    assert board_mod.owner_dsn() == "postgresql://localhost/board-owner"
 
 
 @pytest.fixture(scope="module")
@@ -294,8 +296,16 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
         pre_id = _migrate_through_003(dsn)
 
         applied = Board(dsn, actor="test").migrate()
-        assert applied == ["004_domains_and_labels.sql"]
+        assert applied == ["004_domains_and_labels.sql", "005_board_identity.sql"]
         assert Board(dsn, actor="test").migrate() == []
+        pointer = board_mod.load_pointer()
+        con = psycopg2.connect(dsn)
+        try:
+            with con.cursor() as cur:
+                cur.execute("select repo, board_id from board.identity")
+                assert cur.fetchone() == (pointer["repo"], pointer["board_id"])
+        finally:
+            con.close()
 
         card = Board(dsn, actor="test").show(pre_id)
         assert card["domain"] == "platform"
@@ -310,6 +320,9 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
                     cur.execute("SET LOCAL search_path = ''")
                     cur.execute(sql_004)
                     cur.execute(sql_004)
+                    sql_005 = (board_mod.MIGRATIONS / "005_board_identity.sql").read_text(encoding="utf-8")
+                    cur.execute(sql_005)
+                    cur.execute(sql_005)
                     cur.execute(
                         "SELECT indexname FROM pg_catalog.pg_indexes "
                         "WHERE schemaname = 'board' AND tablename = 'cards'"
@@ -333,38 +346,25 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
         _drop_isolated_db(admin, name)
 
 
-def test_unmigrated_003_db_runs_ordinary_commands_and_gives_actionable_error_for_004_flags():
+def test_unstamped_board_refuses_commands_until_migrate():
+    """A database without this repository's identity is not the shared board."""
     admin, name, dsn = _create_isolated_db()
     try:
         pre_id = _migrate_through_003(dsn)
         b = Board(dsn, actor="antigravity")
-
-        # Ordinary operations must keep working without 004 migrated
-        created = b.add("Ordinary pre-004 card", body="No domain flags", status="ready", priority=2)
-        assert created["title"] == "Ordinary pre-004 card"
-        assert any(c["id"] == pre_id for c in b.list())
-        assert b.show(created["id"])["id"] == created["id"]
-        assert b.edit(created["id"], title="Updated pre-004 card")["title"] == "Updated pre-004 card"
-        assert any(c["id"] == created["id"] for c in b.next_cards())
-        assert created["id"] in b.graph()["order"]
-
-        # Any 004 feature raises a clear actionable error telling the board owner to migrate
         with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Domain card", domain="soul-tree")
+            b.add("Ordinary card")
         with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Label card", labels=["missing-node"])
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Meta card", metadata={"k": "v"})
+            b.show(pre_id)
         with pytest.raises(BoardError, match="omni board migrate"):
             b.list(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.list(label="missing-node")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.next_cards(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.graph(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.edit(created["id"], domain="soul-tree")
+
+        applied = b.migrate()
+        assert "005_board_identity.sql" in applied
+        created = b.add("After stamp", body="Now the shared board", status="ready", priority=2)
+        assert created["title"] == "After stamp"
+        assert b.show(created["id"])["id"] == created["id"]
+        assert any(c["id"] == pre_id for c in b.list())
     finally:
         _drop_isolated_db(admin, name)
 
@@ -586,10 +586,9 @@ def test_a_member_cannot_migrate_and_is_told_what_is_pending(roles, monkeypatch,
     with pytest.raises(BoardError, match="only its owner") as refused:
         agent.migrate()
     assert all(v in str(refused.value) for v in pending)
-    card = agent.add("Blocked on the schema")
     with pytest.raises(BoardError, match="behind this checkout") as behind:
-        agent.depend(card["id"], card["id"] + 1)
-    assert pending[0] in str(behind.value)
+        agent.add("Blocked on the schema")
+    assert "005_board_identity" in str(behind.value)
 
     report = agent.doctor()
     assert not report["ok"] and report["pending"] == pending and report["owner"] == roles.owner_role
@@ -597,6 +596,7 @@ def test_a_member_cannot_migrate_and_is_told_what_is_pending(roles, monkeypatch,
 
     applied = owner.migrate()
     assert [p.removesuffix(".sql") for p in applied] == pending
+    card = agent.add("Blocked on the schema")
     other = agent.add("Other")
     assert agent.depend(card["id"], other["id"])["added"] and agent.undepend(card["id"], other["id"])["removed"]
     assert agent.doctor()["ok"] and agent.migrate() == []
@@ -697,18 +697,18 @@ def test_claim_error_includes_blocker_domain_status_and_assignee(url):
     assert f"OMNI-{blocker_unassigned['id']} (odin, ready, unassigned)" in msg
 
 
-def test_claim_and_status_work_on_pre_004_schema():
+def test_claim_and_status_report_unfinished_dependencies():
     admin, name, dsn = _create_isolated_db()
     try:
-        _migrate_through_003(dsn)
+        Board(dsn, actor="antigravity").migrate()
         b = Board(dsn, actor="antigravity")
-        up = b.add("Pre-004 upstream", status="ready", priority=1)
-        down = b.add("Pre-004 downstream", status="ready", priority=2)
+        up = b.add("Upstream", status="ready", priority=1)
+        down = b.add("Downstream", status="ready", priority=2)
         b.depend(down["id"], up["id"])
 
         with pytest.raises(BoardError) as exc_info:
             b.claim(down["id"])
-        assert f"OMNI-{up['id']} (ready, unassigned)" in str(exc_info.value)
+        assert f"OMNI-{up['id']} (platform, ready, unassigned)" in str(exc_info.value)
 
         report = b.status()
         assert report["active_by_tier"] == {}
@@ -817,3 +817,113 @@ def test_explicit_actor_names_are_normalized_and_validated(url):
     assert card["created_by"] == "remote-agent"
     with pytest.raises(BoardError, match="OMNI_AGENT"):
         Board(url, actor="not a valid name").add("Should fail")
+
+
+def _race(calls):
+    """Run callables on threads that start together. Each returns ('ok', value) or ('err', message)."""
+    barrier = threading.Barrier(len(calls))
+    outcomes = []
+    lock = threading.Lock()
+
+    def run(fn):
+        barrier.wait(10)
+        try:
+            value = fn()
+            item = ("ok", value)
+        except BoardError as exc:
+            item = ("err", str(exc))
+        with lock:
+            outcomes.append(item)
+
+    threads = [threading.Thread(target=run, args=(fn,)) for fn in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+        assert not thread.is_alive()
+    return outcomes
+
+
+def test_concurrent_claims_have_one_winner(url):
+    card = Board(url, actor="human").add("One claim", status="ready")
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").claim(card["id"]),
+        lambda: Board(url, actor="beta").claim(card["id"]),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "claimed" in losses[0][1] or "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["assignee"] == wins[0][1]["assignee"]
+    assert stored["status"] == "in_progress"
+
+
+def test_concurrent_moves_do_not_lose_the_winner(url):
+    card = Board(url, actor="alpha").add("One move", status="ready")
+    Board(url, actor="alpha").claim(card["id"])
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").move(card["id"], "review"),
+        lambda: Board(url, actor="alpha").move(card["id"], "blocked"),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["status"] == wins[0][1]["status"]
+    assert stored["status"] in ("review", "blocked")
+
+
+def test_concurrent_edits_keep_the_winning_title(url):
+    card = Board(url, actor="alpha").add("Title race", status="ready")
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").edit(card["id"], title="Title from alpha"),
+        lambda: Board(url, actor="beta").edit(card["id"], title="Title from beta"),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["title"] == wins[0][1]["title"]
+
+
+def test_concurrent_adds_allocate_distinct_ids(url):
+    outcomes = _race([
+        lambda n=n: Board(url, actor="human").add(f"Parallel card {n}", status="ready")
+        for n in range(8)
+    ])
+    assert [item[0] for item in outcomes] == ["ok"] * 8
+    ids = [item[1]["id"] for item in outcomes]
+    assert len(set(ids)) == 8
+
+
+def test_concurrent_comments_are_both_kept(url):
+    card = Board(url, actor="human").add("Comments", status="ready")
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").comment(card["id"], "note from alpha"),
+        lambda: Board(url, actor="beta").comment(card["id"], "note from beta"),
+    ])
+    assert [item[0] for item in outcomes] == ["ok", "ok"]
+    texts = [event["data"]["text"] for event in Board(url, actor="human").show(card["id"])["events"]
+             if event["kind"] == "commented"]
+    assert texts == ["note from alpha", "note from beta"] or texts == ["note from beta", "note from alpha"]
+
+
+def test_identity_mismatch_is_refused():
+    admin, name, dsn = _create_isolated_db()
+    try:
+        Board(dsn, actor="human").migrate()
+        Board(dsn, actor="human").list()
+        con = psycopg2.connect(dsn)
+        con.autocommit = True
+        with con.cursor() as cur:
+            cur.execute("update board.identity set board_id = 'other-board'")
+        con.close()
+        with pytest.raises(BoardError, match="board identity mismatch"):
+            Board(dsn, actor="human").list()
+        with pytest.raises(BoardError, match="board identity mismatch"):
+            Board(dsn, actor="human").migrate()
+    finally:
+        _drop_isolated_db(admin, name)

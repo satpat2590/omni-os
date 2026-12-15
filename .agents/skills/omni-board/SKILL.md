@@ -10,8 +10,10 @@ Code, Codex, OpenCode, Pi and the owner avoid building the same thing twice, or 
 something nobody asked for.
 
 Run it through `core/bin/omni-board`, which loads the board's address (`OMNI_BOARD_URL`) the same
-way services load their secrets. Set `OMNI_AGENT` on every write. Add `--json` to any command when
-you need to read the result.
+way services load their secrets. There is no fallback to `OMNI_DATABASE_URL`. `config/board.yaml`
+names this repository's board, and the database must declare that same identity. Set `OMNI_AGENT`
+on every write. Add `--json` to any command when you need to read the result. If a write answers
+`board conflict: OMNI-<id> changed; retry`, read the card again and retry the command.
 
 ```bash
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
