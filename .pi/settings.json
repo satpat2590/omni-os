@@ -1,4 +1,5 @@
 {
   "defaultProvider": "openrouter",
-  "defaultModel": "deepseek/deepseek-v4.1-flash-1214"
+  "defaultModel": "deepseek/deepseek-v4.1-flash-1214",
+  "defaultTools": ["+codemode"]
 }
