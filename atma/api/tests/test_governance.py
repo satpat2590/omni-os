@@ -273,6 +273,43 @@ def test_daily_respects_atma_owner_id(clean_db, monkeypatch):
     assert rows[other_task["id"]]["classification"]["method"] == "pending"
 
 
+def test_daily_records_relink_history(owner, clean_db):
+    from utils.daily import run
+
+    task = owner.post("/api/tasks", json={"title": "Practice Hiragana Alphabet"}).json()
+    old_tag = clean_db.query("select tag_id from task_tags where task_id=%s", (task["id"],))[0]["tag_id"]
+    assert not clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))
+
+    # A title edit changes the catalog node; the job's relink becomes history.
+    clean_db.query("update tasks set title=%s where id=%s", ("Practice writing katakana", task["id"]))
+    assert run()["classified"] == 1
+
+    new_tag = clean_db.query("select tag_id from task_tags where task_id=%s", (task["id"],))[0]["tag_id"]
+    assert new_tag != old_tag
+    change, = clean_db.query(
+        "select kind,actor,source,corrected_paths,previous_paths,predicted "
+        "from classification_feedback where task_id=%s", (task["id"],))
+    assert change["kind"] == "resuggest"
+    assert change["actor"] == "daily" and change["source"] == "daily"
+    assert [part["path"] for part in change["corrected_paths"]] == [["Languages", "Japanese", "Katakana"]]
+    assert [part["path"] for part in change["previous_paths"]] == [["Languages", "Japanese", "Hiragana"]]
+    assert change["predicted"]["method"] == "catalog"
+
+    # Running the pass again changes nothing and adds no second history row.
+    run()
+    assert len(clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))) == 1
+
+
+def test_daily_rewrites_without_relinking_record_no_history(owner, clean_db):
+    from utils.daily import run
+
+    task = owner.post("/api/tasks", json={"title": "Practice Hiragana Alphabet"}).json()
+    clean_db.query("update tasks set classification = classification || '{\"method\":\"pending\"}' where id=%s",
+                   (task["id"],))
+    run()
+    assert not clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))
+
+
 def test_local_seed_owner_uses_explicit_atma_owner_id(clean_db, monkeypatch):
     from pathlib import Path
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "scripts"))
