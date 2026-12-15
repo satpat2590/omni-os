@@ -10,6 +10,15 @@ job="$1"; shift
 [ "$1" = "--" ] && shift
 core="$HOME/omni/core"
 py="$core/.venv/bin/python"
+# This checkout's omnikit. The probe below uses python -I, which ignores PYTHONPATH; the modules
+# fall back to lib/src themselves. The run that follows does not use -I, so it gets the path here.
+lib_src="$core/../lib/src"
+if [ -d "$lib_src" ]; then
+    lib_src="$(cd "$lib_src" && pwd)"
+    export PYTHONPATH="$core:$lib_src"
+else
+    export PYTHONPATH="$core"
+fi
 
 fallback() {
     if [ "$#" -gt 0 ]; then

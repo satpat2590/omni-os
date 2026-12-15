@@ -10,7 +10,10 @@ import socket
 from pathlib import Path
 from typing import Optional
 
-from omnikit.connect import safe_connect_reason
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
 
 CORE_DIR = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = CORE_DIR / "migrations"
