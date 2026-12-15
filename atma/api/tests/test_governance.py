@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from main import app
 from utils import auth, governance
+from utils.classifiers import SoulTreeView
 from utils.data import TaskCreate
 
 
@@ -90,6 +91,8 @@ def test_catalog_capture(owner,title,category,path):
     row = owner.post("/api/tasks",json={"title":title}).json()
     assert row["category"] == category
     assert row["classification"]["path"] == path
+    node = SoulTreeView.load_default().find_by_path(category, path) if path else None
+    assert row["classification"]["node_id"] == (node.id if node else None)
 
 
 def test_refine_old_languages_link_after_base_moved(owner,clean_db):

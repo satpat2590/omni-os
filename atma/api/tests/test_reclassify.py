@@ -183,6 +183,7 @@ def test_accepting_a_suggestion_on_an_archived_task(routing, clean_db):
     governance.edit(task["id"], {"is_active": False}, owner=1)
     row = governance.accept_suggestion(task["id"], 1)
     assert row["is_active"] is False and row["classification"]["method"] == "manual"
+    assert row["classification"]["path"] == ["Strength Training", "Kettlebells"]
     [tag] = _linked(clean_db, task["id"])
     with clean_db.cursor() as cur:
         assert router.tag_path(cur, tag) == ("physical", ["Strength Training", "Kettlebells"])
@@ -325,6 +326,7 @@ async def test_rest_and_mcp_reclassify_an_archived_task(routing, clean_db, bridg
         moved = await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(writer, "r1"))
         assert moved.status_code == 200, moved.text
         assert moved.json()["category"] == "physical" and moved.json()["is_active"] is False
+        assert moved.json()["classification"]["path"] == ["Strength Training", "Kettlebells"]
         retry = await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(writer, "r1"))
         assert retry.json() == moved.json()
         assert _linked(clean_db, task["id"]) == [right]
@@ -378,9 +380,12 @@ def test_cli_reclassify_and_edit_follow_the_same_rules(routing, clean_db):
 
     moved = json.loads(_cli("task", "reclassify", tid, "--path", "physical/Strength Training/Kettlebells", "--json"))
     assert moved["category"] == "physical" and moved["is_active"] is False
+    assert moved["classification"]["path"] == ["Strength Training", "Kettlebells"]
     assert _linked(clean_db, task["id"]) == [right]
     assert json.loads(_cli("task", "reclassify", tid, "--clear", "--json"))["category"] == "unclassified"
-    assert json.loads(_cli("task", "reclassify", tid, "--tag", str(wrong), "--json"))["category"] == "mental"
+    tagged = json.loads(_cli("task", "reclassify", tid, "--tag", str(wrong), "--json"))
+    assert tagged["category"] == "mental"
+    assert tagged["classification"]["path"] == ["Reading", "Fiction"]
     assert "Reclassified" in _cli("task", "reclassify", tid, "--resuggest")
     assert atma_cli.main(["task", "reclassify", tid, "--path", "physical/Nowhere"]) != 0
 
