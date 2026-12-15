@@ -118,3 +118,13 @@ When `claim` is refused because of unfinished dependencies, the error names each
 The title is an imperative under 70 characters ("Restrict tasks.category to the four roots").
 The body says what's wrong or wanted, where it is (paths and lines), what done looks like, and how
 to verify it. Priority runs from 1 (now) to 5 (someday); most cards are 3.
+
+## Remote agents with an Atma connection
+
+An agent that cannot run `core/bin/omni-board` on the host can read and file cards through the Atma
+bridge instead. Use its MCP tools `board_list`, `board_show`, `board_add` and `board_comment`, or
+their REST twins under `/api/board`. A `read` connection can list and show; a `manage` connection
+can add and comment. The connection name is the board actor, and `request_id` makes writes
+idempotent. `board_list` includes `done` and `dropped` by default so you can dedupe before filing.
+Only existing domains and labels are accepted. There are no remote claim, move, link or edit tools;
+file the card and leave the development workflow to a coding agent on the host.
