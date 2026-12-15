@@ -611,6 +611,69 @@ def read_plugin_health(
     return _stored_health(manifest_id, _load_row(conn, owner_id, manifest_id))
 
 
+def enable_unconfigured_skip_logging() -> None:
+    """Send the one-time ``skipped: not configured`` info line to stdout."""
+    _sdk().enable_unconfigured_skip_logging()
+
+
+def _skip_unconfigured(
+    conn: Database,
+    *,
+    owner_id: int,
+    plugin_id: str,
+    existing: Optional[Mapping[str, Any]],
+    health_res: Any,
+    sync_run_id: Optional[int],
+    dry_run: bool,
+) -> Dict[str, Any]:
+    """Record a plugin with no credentials as not configured, not as a failed sync.
+
+    The info line is emitted only the first time (and on an explicit dry run).
+    A later scheduled tick stays quiet and still returns ok so the job can exit 0.
+    """
+    sdk = _sdk()
+    already = bool(existing and existing.get("last_sync_status") == sdk.NOT_CONFIGURED_STATUS)
+    detail = health_res.detail or sdk.NOT_CONFIGURED_REASON
+    if not dry_run:
+        if sync_run_id is not None:
+            # The run was opened before pull. Drop it: the status check only
+            # allows running/ok/failed, and a not-configured skip is neither ok data
+            # nor a failure.
+            conn.query(
+                "DELETE FROM public.plugin_sync_runs WHERE id = %s AND status = 'running'",
+                (int(sync_run_id),),
+            )
+        conn.query(
+            "UPDATE public.plugin_configs SET "
+            "  last_sync_status = %s, last_sync_error = NULL, "
+            "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, "
+            "  updated_at = NOW() "
+            "WHERE owner_id = %s AND plugin_id = %s",
+            (
+                sdk.NOT_CONFIGURED_STATUS,
+                sdk.NOT_CONFIGURED_STATUS,
+                detail,
+                health_res.checked_at,
+                int(owner_id),
+                plugin_id,
+            ),
+        )
+    announce = bool(dry_run or not already)
+    if announce:
+        sdk.log_unconfigured_skip(plugin_id)
+    return {
+        "ok": True,
+        "skipped": True,
+        "plugin_id": plugin_id,
+        "reason": sdk.NOT_CONFIGURED_REASON,
+        "status": sdk.NOT_CONFIGURED_STATUS,
+        "health_status": sdk.NOT_CONFIGURED_STATUS,
+        "records_pulled": 0,
+        "records_upserted": 0,
+        "announce": announce,
+    }
+
+
 def check_plugin_health(
     plugin_id: str,
     owner_id: int = 1,
@@ -714,6 +777,9 @@ def sync_plugin(
     """Pull records from ``plugin_id`` in standalone Atma mode and upsert into ``public.plugin_records``.
 
     Skips Omni-managed plugins (``managed_by == 'omni'``) unless ``force=True``.
+    A plugin whose health is ``auth_missing`` (no credentials / not connected) is
+    skipped as ``not_configured`` and does not count as a failure. A pull that
+    errors when credentials are present still fails.
     Wraps ``plugin.pull()`` in ``try/except`` so ``public.plugin_sync_runs`` never stays ``running``.
     Preserves existing ``cursor`` when a poll returns 0 records.
     """
@@ -768,6 +834,16 @@ def sync_plugin(
     if not pull_res.ok:
         err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
         health_res = plugin.health_check(cfg, _env_map(env))
+        if _sdk().is_unconfigured_health(health_res.status):
+            return _skip_unconfigured(
+                conn,
+                owner_id=owner_id,
+                plugin_id=manifest.id,
+                existing=existing,
+                health_res=health_res,
+                sync_run_id=sync_run_id,
+                dry_run=dry_run,
+            )
         health_status = health_res.status if not health_res.ok else "degraded"
         health_detail = health_res.detail if not health_res.ok else err_msg
         if sync_run_id is not None:

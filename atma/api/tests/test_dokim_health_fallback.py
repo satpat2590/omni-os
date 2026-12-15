@@ -81,6 +81,7 @@ def test_health_classification_and_provider_observability(make_database, monkeyp
     assert dokim_signals.classify_health_state(None) == "healthy"
     assert dokim_signals.classify_health_state("auth_expired") == "non_functional"
     assert dokim_signals.classify_health_state("auth_missing") == "non_functional"
+    assert dokim_signals.classify_health_state("not_configured") == "non_functional"
     assert dokim_signals.classify_health_state("unreachable") == "degraded"
     assert dokim_signals.classify_health_state("rate_limited") == "degraded"
 
