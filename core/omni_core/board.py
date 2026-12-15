@@ -33,6 +33,8 @@ import psycopg2
 import psycopg2.extras
 from psycopg2 import sql
 
+from omnikit.connect import safe_connect_reason
+
 from . import board_graph
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "board"
@@ -260,10 +262,13 @@ class Board:
         self._actor = actor
 
     def _connect(self, url: Optional[str] = None):
+        target = url or self._url or dsn()
         try:
-            return psycopg2.connect(url or self._url or dsn(), connect_timeout=5)
+            return psycopg2.connect(target, connect_timeout=5)
         except psycopg2.Error as exc:
-            raise BoardError(f"board unreachable: {str(exc).splitlines()[0]}") from None
+            raise BoardError(
+                f"board unreachable: {safe_connect_reason(exc, target, env_var='OMNI_BOARD_URL')}"
+            ) from None
 
     def _actor_name(self) -> str:
         return self._actor or agent()
