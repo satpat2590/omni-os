@@ -495,7 +495,10 @@ def unfinished_dependencies(cur, cid: int) -> list[int]:
 
 def _connect(board_url: Optional[str]):
     """Open the shared board. The same resolver and identity check as ``omni board``."""
-    return board.Board(board_url)._connect()
+    try:
+        return board.Board(board_url)._connect()
+    except BoardError as exc:
+        raise DispatchError(str(exc)) from None
 
 
 def delegate(
