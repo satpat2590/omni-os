@@ -4,6 +4,32 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION`, add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.9 — 2026-12-14
+
+Covers everything merged since v0.0.8 (`a5d5418`).
+
+### Atma tasks and classification
+- Manual accepts and tag choices store the tree path and Soul Tree node id; migration 025 backfills empty paths (#118)
+- Daily re-linking is recorded in classification history (#117)
+
+### Soul Tree
+- CFA and institutional finance expansion: accounting and corporate finance subtree, investment ethics, derivatives, portfolio management, study craft and exam prep; `tag_dependencies` schema field (#121)
+- Review gate counts Soul Tree package releases as expansion diffs (#116)
+
+### Gardener (Pi)
+- Standalone Gardener launcher and Pi extension for Soul Tree curation (#122)
+- Gardener scope may edit related Odin code; gated "sync Odin" release PRs with independent read-only review (#123)
+- Pi 1.10.0 harness, OpenRouter provider config, Soul Tree/Odin fence (#120)
+
+### Plugins and Spotify
+- Plugins honor a provider cooldown and flag stale syncs; core migration 005 (#114)
+
+### Platform and security
+- Database connect errors redacted in board, dispatch, readiness and Atma migrate (#119)
+
+### Agents and board tooling
+- Board tools for remote agents over the Atma bridge: list, show, add, comment (#115)
+
 ## v0.0.8 — 2026-12-13
 
 First versioned UAT build. Covers everything merged since `36492517`.
