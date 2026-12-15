@@ -3832,6 +3832,316 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "acct-corporate-finance-overview",
+      "title": "read corporate finance chapter on capital structure and reporting",
+      "description": "mixed accounting and corporate finance fundamentals",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "acct-exam-review-mixed",
+      "title": "review accounting and corporate finance cheat sheet",
+      "description": "mixed reporting, cost accounting, and treasury topics",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fsa-income-statement",
+      "title": "work through income statement and balance sheet practice questions",
+      "description": "accrual adjustments and financial ratios",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Financial Accounting and Statements"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fsa-cashflow-reconcile",
+      "title": "prepare operating cash flow reconciliation from trial balance",
+      "description": "indirect method statement of cash flows",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Financial Accounting and Statements"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "val-dcf-wacc",
+      "title": "estimate WACC and run a DCF for a manufacturer",
+      "description": "terminal value and enterprise value",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Corporate Valuation and M and A"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "val-merger-diligence",
+      "title": "draft merger accretion dilution analysis for an acquisition",
+      "description": "precedent transactions and synergy assumptions",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Corporate Valuation and M and A"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fpa-annual-budget",
+      "title": "assemble next year operating budget with headcount drivers",
+      "description": "departmental budget and forecast",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Financial Planning and Analysis"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fpa-variance-review",
+      "title": "explain quarterly budget-to-actual variance for executives",
+      "description": "KPI dashboard and scenario commentary",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Financial Planning and Analysis"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "audit-internal-controls",
+      "title": "document cash disbursement internal controls and segregation of duties",
+      "description": "audit risk assessment",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Auditing and Internal Controls"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "audit-evidence-sampling",
+      "title": "select accounts receivable audit sample and draft working papers",
+      "description": "substantive testing materiality",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Auditing and Internal Controls"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "cost-abc-model",
+      "title": "allocate manufacturing overhead with activity-based costing",
+      "description": "product line cost drivers",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Managerial and Cost Accounting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "cost-breakeven-transfer",
+      "title": "solve break-even volume and transfer pricing case",
+      "description": "contribution margin and relevant costs",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Managerial and Cost Accounting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "treasury-cash-cycle",
+      "title": "calculate cash conversion cycle and receivables policy",
+      "description": "working capital management",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Treasury and Working Capital"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "treasury-liquidity-covenant",
+      "title": "forecast corporate liquidity and review loan covenant compliance",
+      "description": "treasury cash pooling and credit facility",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Treasury and Working Capital"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "ethics-cfa-standards",
+      "title": "review CFA standards on duties to clients and conflicts of interest",
+      "description": "professional conduct and fiduciary duty",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Investment Ethics and Standards"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "ethics-market-integrity",
+      "title": "answer ethics questions about insider trading and manipulation",
+      "description": "investment ethics and compliance",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Investment Ethics and Standards"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "deriv-option-greeks",
+      "title": "calculate delta gamma and vega for an equity option",
+      "description": "option pricing and Greeks",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Derivatives and Risk Management"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "deriv-swap-pricing",
+      "title": "value a fixed-for-floating interest rate swap",
+      "description": "derivatives hedging and futures margin",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Derivatives and Risk Management"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "pm-efficient-frontier",
+      "title": "derive efficient frontier with mean variance optimization",
+      "description": "asset allocation and Sharpe ratio",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Portfolio Management and Asset Allocation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "pm-attribution",
+      "title": "run multifactor performance attribution and tracking error report",
+      "description": "CAPM and portfolio risk budgeting",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Portfolio Management and Asset Allocation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fi-duration-convexity",
+      "title": "compute duration and convexity for a corporate bond",
+      "description": "CFA fixed income analytics",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Fixed Income and Real Estate"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fi-yield-curve",
+      "title": "analyze treasury yield curve and credit spread changes",
+      "description": "fixed income valuation",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Fixed Income and Real Estate"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "learn-feynman-drill",
+      "title": "explain photosynthesis from memory using Feynman technique",
+      "description": "active recall study practice",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning",
+        "Active Recall and Study Craft"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "learn-interleaving",
+      "title": "set up interleaved practice problems with an error log",
+      "description": "retrieval practice study session",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning",
+        "Active Recall and Study Craft"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "exam-mock-schedule",
+      "title": "plan eight weeks of timed mock exams for a certification",
+      "description": "standardized test study calendar",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning",
+        "Exam and Certification Prep"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "exam-score-diagnostic",
+      "title": "analyze practice test score report to find weak sections",
+      "description": "pacing strategy and question bank drills",
+      "expected_category": "mental",
+      "expected_path": [
+        "Learning",
+        "Exam and Certification Prep"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }

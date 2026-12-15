@@ -123,3 +123,35 @@ def test_bad_consumer_commands_are_rejected(tmp_path, domain, message):
     path.write_text("version: 1\nharnesses: {script: {kind: script}}\ndomains:\n  " + domain + "\njobs: {}\n")
     with pytest.raises(RegistryError, match=message):
         load(path)
+
+
+def test_pi_harness_and_job_provider_field(tmp_path):
+    path = tmp_path / "registry.yaml"
+    path.write_text(textwrap.dedent("""\
+        version: 1
+        harnesses:
+          script: {kind: script}
+          pi: {kind: pi, bin: /bin/echo, provider: openrouter}
+        domains:
+          omni: {workdir: /tmp}
+        jobs:
+          j1: {domain: omni, harness: pi, prompt: "hi", model: "deepseek/deepseek-v4.1-flash-1214"}
+          j2: {domain: omni, harness: pi, prompt: "hi", model: "m", provider: "deepseek"}
+    """))
+    reg = load(path)
+    assert reg.harnesses["pi"].provider == "openrouter"
+    assert reg.jobs["j1"].provider is None
+    assert reg.jobs["j2"].provider == "deepseek"
+
+
+@pytest.mark.parametrize("snippet, message", [
+    ("harnesses:\n  script: {kind: script, provider: openrouter}\ndomains: {omni: {workdir: /tmp}}\njobs: {}", "script harness takes no provider"),
+    ("harnesses:\n  pi: {kind: pi, bin: /bin/echo, provider: ''}\ndomains: {omni: {workdir: /tmp}}\njobs: {}", "non-empty string"),
+    ("harnesses:\n  script: {kind: script}\ndomains: {omni: {workdir: /tmp}}\njobs:\n  a: {domain: omni, harness: script, command: [/bin/echo], provider: openrouter}", "script job takes no provider"),
+    ("harnesses:\n  pi: {kind: pi, bin: /bin/echo}\ndomains: {omni: {workdir: /tmp}}\njobs:\n  a: {domain: omni, harness: pi, prompt: hi, provider: '  '}", "non-empty string"),
+])
+def test_invalid_provider_values_are_rejected(tmp_path, snippet, message):
+    path = tmp_path / "registry.yaml"
+    path.write_text("version: 1\n" + snippet + "\n")
+    with pytest.raises(RegistryError, match=message):
+        load(path)
