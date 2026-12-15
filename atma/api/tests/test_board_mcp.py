@@ -189,6 +189,38 @@ async def test_remote_agent_reads_adds_and_comments_with_manage(clean_db, board_
         assert revoked.status_code == 401
 
 
+async def _assert_board_not_configured(http, reader):
+    listed = await http.get("/api/board", headers=_auth(reader))
+    assert listed.status_code == 400
+    assert listed.json() == {"error": "board not configured"}
+
+    response = await http.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+              "params": {"name": "board_list", "arguments": {}}},
+        headers={"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {reader}"},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    assert result["isError"] is True
+    # FastMCP prefixes every tool exception. The message after the prefix is the REST error.
+    text = " ".join(block.get("text", "") for block in result.get("content", []))
+    assert text == "Error executing tool board_list: board not configured"
+
+
+@pytest.mark.asyncio
+async def test_unset_board_url_is_not_configured(clean_db, monkeypatch, bridge):
+    """OMNI_BOARD_URL unset or blank must not fall back to OMNI_DATABASE_URL."""
+    monkeypatch.delenv("OMNI_BOARD_URL", raising=False)
+    monkeypatch.setenv("OMNI_DATABASE_URL", "postgresql://127.0.0.1:1/omni_board_fallback")
+    _, reader = connections.issue("remote-reader", ["read"])
+    server, client = _connect(bridge)
+    async with server.session_manager.run(), client as http:
+        await _assert_board_not_configured(http, reader)
+        monkeypatch.setenv("OMNI_BOARD_URL", "  ")
+        await _assert_board_not_configured(http, reader)
+
+
 @pytest.mark.asyncio
 async def test_remote_add_keeps_board_vocabulary_honest(clean_db, board_url, bridge):
     seed = _seed(board_url)

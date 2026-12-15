@@ -21,6 +21,21 @@ from omni_core.board import Board, BoardError
 SERVER = os.environ.get("OMNI_TEST_SERVER_URL")
 
 
+def test_cli_dsn_falls_back_to_the_ledger_database(monkeypatch):
+    """The core CLI keeps the ledger fallback when OMNI_BOARD_URL is unset.
+
+    The Atma bridge does not. Its environment always has OMNI_DATABASE_URL, so the same
+    fallback would point board tools at the instance database. See atma/mcp/local_server.py.
+    """
+    monkeypatch.delenv("OMNI_BOARD_URL", raising=False)
+    monkeypatch.delenv("OMNI_BOARD_OWNER_URL", raising=False)
+    monkeypatch.setenv("OMNI_DATABASE_URL", "postgresql://localhost/omni")
+    assert board_mod.dsn() == "postgresql://localhost/omni"
+    assert board_mod.owner_dsn() == "postgresql://localhost/omni"
+    monkeypatch.setenv("OMNI_BOARD_URL", "postgresql://localhost/board")
+    assert board_mod.dsn() == "postgresql://localhost/board"
+
+
 @pytest.fixture(scope="module")
 def url():
     if not SERVER:
