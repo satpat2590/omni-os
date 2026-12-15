@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { type ExtensionAPI, isToolCallEventType } from "@earendil-works/pi-coding-agent";
 
-const FENCED_SCOPES = new Set(["soul-tree", "odin"]);
+const FENCED_SCOPES = new Set(["soul-tree", "odin", "gardener"]);
 
 const IMMUTABLE_GOVERNANCE_GLOBS = ["AGENTS.md", "CLAUDE.md", ".env", "**/*.env"];
 const SOUL_TREE_GOVERNANCE_GLOBS = ["atma/soul_tree/AGENTS.md"];
@@ -35,6 +35,7 @@ const DEFAULT_RULES: Record<string, { fenceMode: string; allowed: string[]; deni
       "**/*.env",
     ],
   },
+  gardener: { fenceMode: "allow_and_deny", allowed: [], denied: [] },
   odin: {
     fenceMode: "deny_only",
     allowed: [
@@ -178,7 +179,7 @@ function loadScopeRules(repoRoot: string | null, scope: string): ScopeRules {
   let denied = [...defaults.denied];
 
   if (repoRoot) {
-    const manifestPath = path.join(repoRoot, ".agents", "agents", scope, "manifest.yaml");
+    const manifestPath = path.join(scope === "gardener" ? process.env.OMNI_GARDENER_HOME || repoRoot : repoRoot, ".agents", "agents", scope, "manifest.yaml");
     if (fs.existsSync(manifestPath)) {
       try {
         const text = fs.readFileSync(manifestPath, "utf-8");
@@ -544,7 +545,7 @@ export default function (pi: ExtensionAPI) {
       if (isToolCallEventType("write", event) || isToolCallEventType("edit", event) || isToolCallEventType("bash", event)) {
         return {
           block: true,
-          reason: `Omni scope fence: unknown OMNI_SCOPE=${JSON.stringify(scope)}. Valid fenced scopes: soul-tree, odin. Clear with 'unset OMNI_SCOPE'.`,
+          reason: `Omni scope fence: unknown OMNI_SCOPE=${JSON.stringify(scope)}. Valid fenced scopes: soul-tree, odin, gardener. Clear with 'unset OMNI_SCOPE'.`,
         };
       }
       return;

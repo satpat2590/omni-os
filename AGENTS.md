@@ -140,7 +140,12 @@ For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul
 | Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `deny_only` (blocks `odin` + governance/secrets) |
 | Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` | `.agents/agents/odin/manifest.yaml` | `deny_only` (blocks `soul-tree` + governance/secrets) |
 
-**Scope fence behavior:** Only `soul-tree` and `odin` are fenced (mutually against each other); `atma` and `platform` are unfenced and never auto-set `OMNI_SCOPE`. An unknown, stale, or non-fenced `OMNI_SCOPE` fails closed in `scripts/hooks/pre-commit` — clear it with `unset OMNI_SCOPE` (or `OMNI_ALLOW_OUT_OF_SCOPE=1` for cross-cutting commits). File separate `--domain <slug>` cards instead of editing outside your tier.
+**Pi Gardener exception.** The standalone `gardener` launcher sets `OMNI_SCOPE=gardener`.
+Pi may edit both Soul Tree content and related Odin classifier code with regression tests.
+The allowlist in `.agents/agents/gardener/manifest.yaml` applies. See [Gardener](docs/GARDENER.md).
+The owner reviews and merges release PRs.
+
+**Scope fence behavior for standard domain agents:** Only `soul-tree` and `odin` are fenced (mutually against each other); `atma` and `platform` are unfenced and never auto-set `OMNI_SCOPE`. An unknown, stale, or non-fenced `OMNI_SCOPE` fails closed in `scripts/hooks/pre-commit` — clear it with `unset OMNI_SCOPE` (or `OMNI_ALLOW_OUT_OF_SCOPE=1` for cross-cutting commits). File separate `--domain <slug>` cards instead of editing outside your tier.
 
 ## This machine
 
