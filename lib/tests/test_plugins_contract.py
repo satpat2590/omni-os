@@ -7,6 +7,7 @@ from typing import Any, Mapping, Optional
 import pytest
 
 from omnikit.plugins import (
+    NOT_CONFIGURED_STATUS,
     AtmaCompatSpec,
     AuthSpec,
     CompositeSink,
@@ -21,6 +22,8 @@ from omnikit.plugins import (
     SyncResult,
     ensure_utc,
     format_utc,
+    is_unconfigured_health,
+    log_unconfigured_skip,
     get_plugin,
     list_manifests,
     list_plugins,
@@ -42,6 +45,23 @@ def _sample_record(external_id: str = "w-1", strain: float = 12.5) -> PluginReco
         normalized={"duration_min": 45.0, "strain": strain, "sport": "weightlifting"},
         raw={"id": external_id},
     )
+
+
+def test_unconfigured_health_is_auth_missing_and_logs_once_at_info(caplog):
+    import logging
+
+    assert is_unconfigured_health("auth_missing")
+    assert is_unconfigured_health(" auth_missing ")
+    for status in ("auth_expired", "error", "ok", "rate_limited", "unreachable", "", None):
+        assert not is_unconfigured_health(status)
+    assert NOT_CONFIGURED_STATUS == "not_configured"
+
+    with caplog.at_level(logging.INFO, logger="omni.plugin_sync"):
+        log_unconfigured_skip("google_drive")
+    infos = [rec for rec in caplog.records if rec.levelno == logging.INFO]
+    assert len(infos) == 1
+    assert infos[0].message.startswith("google_drive")
+    assert infos[0].message.endswith("skipped: not configured")
 
 
 def test_auth_spec_validation_and_missing_env():

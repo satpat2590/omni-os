@@ -272,7 +272,7 @@ during `omni plugin sync`, `core/omni_core/plugins.py` propagates the health sta
 `dokim_signals.classify_health_state()` maps provider health into:
 
 - `healthy`: `ok` / `healthy` / `None`
-- `non_functional`: `auth_missing`, `auth_expired`, `config_error`, `non_functional`
+- `non_functional`: `auth_missing`, `auth_expired`, `config_error`, `non_functional`, `not_configured`
 - `degraded`: `rate_limited`, `unreachable`, or other transient failures
 
 During `dokim_runner.run_dokim_checks()`:

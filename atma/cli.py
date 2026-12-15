@@ -1558,6 +1558,9 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     from utils import plugins
 
+    if not args.json:
+        plugins.enable_unconfigured_skip_logging()
+
     owner = _owner_id()
     run_dokim = not bool(getattr(args, "no_dokim", False))
     if args.all_plugins or not args.plugin_id:
@@ -1584,7 +1587,10 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     else:
         for r in results:
             if r.get("skipped"):
-                print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
+                # not_configured is logged once at info inside the sync. Other skips
+                # (an Omni-managed plugin) still print on every run.
+                if r.get("status") != "not_configured":
+                    print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
             else:
                 status = "ok" if r.get("ok") else "failed"
                 dokim_note = ""

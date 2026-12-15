@@ -951,3 +951,87 @@ def test_cli_reports_a_paused_plugin_and_list_check_fails(omni_db_url, mock_plug
     assert "PAUSED until" in buf.getvalue()
     mgr._query("update plugins.configs set blocked_until = null, blocked_reason = null where plugin_id = 'mock_whoop'")
     mgr.disable("mock_whoop")
+
+
+class _GatePlugin:
+    """Offline plugin whose pull fails when it has no token, or when ``fail_pull`` is set."""
+
+    def __init__(self, plugin_id: str = "mock_bare") -> None:
+        self._id = plugin_id
+        self.fail_pull = False
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Gate",
+            description="Offline sync-gate plugin",
+            auth=AuthSpec(kind="oauth2", env_vars=("OMNI_PLUGIN_MOCK_BARE_TOKEN",)),
+            streams=(StreamSpec("files", "document_activity"),),
+            default_schedule="every 30m",
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        if not str(env.get("OMNI_PLUGIN_MOCK_BARE_TOKEN", "")).strip():
+            return HealthResult(ok=False, status="auth_missing", detail="missing token")
+        if self.fail_pull:
+            return HealthResult(ok=False, status="error", detail="upstream 503")
+        return HealthResult(ok=True, status="ok", detail="ok")
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        if not str(env.get("OMNI_PLUGIN_MOCK_BARE_TOKEN", "")).strip():
+            return SyncResult(plugin_id=self._id, ok=False, errors=["missing token"])
+        if self.fail_pull:
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+        return SyncResult(plugin_id=self._id, ok=True, records=[], next_cursor={}, counts={})
+
+
+def test_unconfigured_plugin_sync_exits_0_and_a_real_error_exits_nonzero(omni_db_url, monkeypatch):
+    plugin = _GatePlugin()
+    register_plugin(plugin, replace=True)
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    monkeypatch.delenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", raising=False)
+    try:
+        mgr = PluginManager(omni_db_url, env={}, command_runner=lambda *a, **k: CommandResult(0, "", ""))
+        mgr.enable("mock_bare", storage={"kind": "omni_db"}, consumers=[])
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 0
+        assert "skipped: not configured" in buf.getvalue()
+        assert "failed" not in buf.getvalue()
+        listed = {item["plugin_id"]: item for item in mgr.list_plugins()}["mock_bare"]
+        assert listed["last_sync_status"] == "not_configured"
+        assert listed["last_health_status"] == "not_configured"
+        assert mgr.list_sync_runs("mock_bare") == []
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 0
+        assert buf.getvalue() == ""
+
+        monkeypatch.setenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", "tok")
+        plugin.fail_pull = True
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 1
+        assert "failed" in buf.getvalue()
+        assert mgr.list_sync_runs("mock_bare", limit=1)[0]["status"] == "failed"
+        listed = {item["plugin_id"]: item for item in mgr.list_plugins()}["mock_bare"]
+        assert listed["last_sync_status"] == "failed"
+    finally:
+        try:
+            PluginManager(omni_db_url, env={}).disable("mock_bare")
+        except PluginCoreError:
+            pass
+        unregister_plugin("mock_bare")

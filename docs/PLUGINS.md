@@ -300,6 +300,13 @@ of many hours) must be left alone, not retried every schedule tick. A failed `pu
 The Spotify provider reports the `Retry-After` of a 429 on every stream, including the history reader.
 Other providers opt in by setting `retry_after_s` on a failed `SyncResult`.
 
+**Not configured.** An enabled plugin with no credentials (`health_check` status `auth_missing`,
+for example Google Drive on a machine that was never connected) is not a sync failure.
+`atma plugin sync` and `omni plugin sync` store plugin health as `not_configured`, log
+`skipped: not configured` once at info, and exit 0 when every connected plugin succeeded.
+Later ticks stay quiet. A pull that errors while credentials are present, including
+`auth_expired`, still fails that plugin and the job exits non-zero.
+
 **Stale data.** An enabled plugin is stale when no sync has succeeded for three schedule intervals
 (never less than ten minutes). A plugin that never synced is measured from when its config was
 created. Set `options.stale_after_s` to override the threshold. `omni plugin list` marks
