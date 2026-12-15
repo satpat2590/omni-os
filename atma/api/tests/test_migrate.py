@@ -153,3 +153,41 @@ def test_connection_lifecycle_migration_is_idempotent(make_database):
         )
     }
     assert "idx_atma_connections_expires_at" in indexes
+
+
+def test_classification_path_backfill_migration(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version <= "024":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, """
+        INSERT INTO public.tags(name, category) VALUES ('Languages', 'mental');
+        INSERT INTO public.tags(name, category, parent_tag_id)
+            SELECT 'Japanese', 'mental', id FROM public.tags WHERE name = 'Languages';
+        INSERT INTO public.tasks(title, category, classification) VALUES
+          ('Manual link', 'mental', jsonb_build_object(
+              'method', 'manual', 'tag_id', (SELECT id FROM public.tags WHERE name = 'Japanese'),
+              'path', '[]'::jsonb)),
+          ('No tag', 'unclassified', '{"method":"pending","tag_id":null,"path":[]}'::jsonb),
+          ('Path kept', 'mental', jsonb_build_object(
+              'method', 'hierarchical', 'tag_id', (SELECT id FROM public.tags WHERE name = 'Japanese'),
+              'path', '["Kept"]'::jsonb)),
+          ('Missing tag', 'mental', '{"method":"manual","tag_id":999999,"path":[]}'::jsonb)
+    """)
+
+    applied = migrate(url, out=io.StringIO())
+    assert "025" in applied
+    paths = {title: path for title, path in _one(
+        url, "SELECT title, classification->'path' FROM public.tasks ORDER BY title")}
+    assert paths == {
+        "Manual link": ["Languages", "Japanese"],
+        "Missing tag": [],
+        "No tag": [],
+        "Path kept": ["Kept"],
+    }
+    # The backfill is safe to run by hand and makes no second change.
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["025"].read_text())
+    assert _one(url, "SELECT classification->'path' FROM public.tasks WHERE title = 'Manual link'") == [
+        (["Languages", "Japanese"],)
+    ]

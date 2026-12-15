@@ -102,6 +102,9 @@ def test_accepting_a_suggestion_links_it_and_records_a_confirmation(routing, cle
 
     row = governance.accept_suggestion(task["id"], 1, index=1)
     assert row["classification"]["method"] == "manual"
+    assert row["classification"]["path"] == ["Endurance", "Running"]
+    node = SoulTreeView.load_default().find_by_path("physical", ["Endurance", "Running"])
+    assert node is not None and row["classification"]["node_id"] == node.id
     [tag] = _linked(clean_db, task["id"])
     with clean_db.cursor() as cur:
         assert router.tag_path(cur, tag) == ("physical", ["Endurance", "Running"])
