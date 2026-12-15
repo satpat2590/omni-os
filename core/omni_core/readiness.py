@@ -22,7 +22,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from omnikit.connect import safe_connect_reason
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
 
 from . import jobstate, schedule
 
