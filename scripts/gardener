@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gardener: standalone Soul Tree Gardener launcher (Pi + OMNI_SCOPE=soul-tree).
+# gardener: standalone Soul Tree Gardener launcher (Pi + OMNI_SCOPE=gardener).
 #
 # Usage:
 #   gardener                  # open/resume persistent interactive Gardener session
@@ -131,8 +131,15 @@ fi
 
 [ -f atma/soul_tree/omni_soul_tree.yaml ] || { echo "gardener: missing Soul Tree" >&2; exit 2; }
 unset OMNI_GARDENER_SUBAGENT
-export OMNI_AGENT="${OMNI_AGENT:-pi}"
-export OMNI_SCOPE="soul-tree"
+export OMNI_AGENT="pi"
+export OMNI_SCOPE="gardener"
+export OMNI_GARDENER_HOME="$(cd "$EXT/../.." && pwd -P)"
+export OMNI_GARDENER_BRANCH="$BRANCH"
+export OMNI_DEV_ROOT="$DEV_ROOT"
+export OMNI_GARDENER_PYTHON="${OMNI_GARDENER_PYTHON:-${ATMA_PYTHON:-$HOME/.local/share/omni/gardener/bin/python}}"
+if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON="$DEV_ROOT/atma/api/.venv/bin/python"; fi
+unset ATMA_SOUL_TREE_PATH ATMA_SOUL_TREE_PACK
+if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON=python3; fi
 export OMNI_GARDENER="1"
 
 # Detect non-interactive print mode or explicit session flags so we don't collide.

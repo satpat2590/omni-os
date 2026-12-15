@@ -39,7 +39,7 @@ def test_pi_scope_fence_extension_exists_and_handles_both_fenced_scopes():
     ext_path = PI_DIR / "extensions" / "omni-scope-fence.ts"
     assert ext_path.is_file()
     text = ext_path.read_text(encoding="utf-8")
-    assert 'FENCED_SCOPES = new Set(["soul-tree", "odin"])' in text
+    assert 'FENCED_SCOPES = new Set(["soul-tree", "odin", "gardener"])' in text
     assert 'pi.on("tool_call"' in text
     assert "isToolCallEventType" in text
     assert "OMNI_PROTECTED_HOMES" in text

@@ -65,7 +65,7 @@ def test_gardener_launch_and_reuse(tmp_path):
 
     first = launch("--worktree", "linked")
     assert first.returncode == 0, first.stderr
-    assert first.stdout.splitlines()[:2] == [str(tree.resolve()), "soul-tree"]
+    assert first.stdout.splitlines()[:2] == [str(tree.resolve()), "gardener"]
     assert str(GARDENER_EXT) in first.stdout and "omni-scope-fence.ts" in first.stdout
     assert "--continue" in first.stdout
     fresh = launch("--new")

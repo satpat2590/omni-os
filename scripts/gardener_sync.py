@@ -1,0 +1,308 @@
+"""Gardener's release transaction. The Pi tool supplies the independently reviewed Git tree."""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+TREE = Path("atma/soul_tree")
+PACK = TREE / "soul-tree-pack.json"
+SNAPS = TREE / "snapshots"
+BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
+HOME = Path(__file__).resolve().parents[1]
+
+
+def run(*args, env=None):
+    result = subprocess.run(args, env=env, text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"{args[0]} {args[1]} failed: {(result.stdout + result.stderr)[-2400:]}")
+    return result.stdout.strip()
+
+
+def git(*args):
+    return run("git", *args)
+
+
+def fingerprint():
+    # Hash the exact content Git would publish, including new files, modes and deletes.
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        head = git("rev-parse", "HEAD")
+        run("git", "read-tree", head, env=env)
+        run("git", "add", "-A", "--", ".", env=env)
+        return head + ":" + run("git", "write-tree", env=env)
+
+
+def tree(*args):
+    return json.loads(run("atma/bin/atma", "soul-tree", *args, "--json"))
+
+
+def next_version(version, tier):
+    if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
+        raise ValueError("Expected a three-part pack version")
+    major, minor, patch = map(int, version.split("."))
+    return f"{major}.{minor + 1}.0" if tier else f"{major}.{minor}.{patch + 1}"
+
+
+def split_cases(cases):
+    parts = {"dev_cal": [], "holdout": []}
+    titles, ids = set(), set()
+    for row in cases:
+        title = " ".join(row["title"].casefold().split())
+        if not title or title in titles or not row["id"] or row["id"] in ids:
+            raise ValueError("Empty or duplicate benchmark title or ID")
+        titles.add(title)
+        ids.add(row["id"])
+        parts[row["split"]].append(row)
+    if not all(parts.values()):
+        raise ValueError("Both dev_cal and holdout are required")
+    return parts["dev_cal"], parts["holdout"]
+
+
+def preserve_holdout(previous, current):
+    _, held = split_cases(previous)
+    _, proposed = split_cases(current)
+    by_id = {row["id"]: row for row in proposed}
+    if any(by_id.get(row["id"]) != row for row in held):
+        raise ValueError("Holdout cases changed or disappeared. Review benchmark migrations separately.")
+
+
+def gate(report, count):
+    answered = report["answered_cases"]
+    wrong = report["wrong_answer_rate"]
+    if (not count or report["total_cases"] != count or not 0 <= answered <= count
+            or not math.isfinite(wrong) or not 0 <= wrong <= 0.07 or answered / count < 0.90):
+        raise ValueError(f"Holdout gate failed: answered {answered}/{count}, wrong rate {wrong}")
+    return {"cases": count, "answered": answered, "wrong_answer_rate": wrong,
+            "coverage": round(answered / count, 5), "exact_path_accuracy": report["exact_path_accuracy"]}
+
+
+def encoder_scorer(directory, node_ids):
+    import numpy as np
+    import onnxruntime as ort
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_file(str(directory / "tokenizer/tokenizer.json"))
+    tokenizer.enable_truncation(max_length=128)
+    session = ort.InferenceSession(str(directory / "model.onnx"), providers=["CPUExecutionProvider"])
+
+    def score(text, candidates):
+        encoded = tokenizer.encode(text)
+        logits = session.run(["logits"], {"input_ids": np.array([encoded.ids], dtype=np.int64),
+                                          "attention_mask": np.array([encoded.attention_mask], dtype=np.int64)})[0]
+        if logits.shape != (1, len(node_ids)) or not np.isfinite(logits).all():
+            raise ValueError("Invalid encoder logits")
+        return dict(zip(node_ids, 1 / (1 + np.exp(-np.clip(logits[0], -60, 60)))))
+
+    return score
+
+
+def candidate(tier, directory, nlp):
+    from utils.classifiers.base import SoulTreeView
+    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+    from utils.classifiers.dual_system import DualSystemClassifier
+    from utils.classifiers.eval import (evaluate, evaluate_trained_split, check_expansion_regression_gate,
+                                        load_latest_trained_snapshot, trained_node_ids_from_snapshot)
+    from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+    from utils.classifiers.runtime import compute_tree_hash
+
+    view = SoulTreeView.load_default(TREE / "omni_soul_tree.yaml")
+    dev, holdout = split_cases(json.loads(BENCH.read_text())["cases"])
+    manifest = directory / "manifest.json"
+    if tier == 0:
+        model = DualSystemClassifier(system1=CoarseToFineGraphClassifier(nlp_dir=nlp))
+        metadata = {"backend_type": "reembed_only", "tree_hash": compute_tree_hash(view)}
+    else:
+        backend = {1: "prototype_head", 2: "pytorch_encoder"}[tier]
+        dataset = directory / "dev.json"
+        dataset.write_text(json.dumps({"cases": dev}))
+        options = (["--nlp-dir", str(nlp)] if tier == 1 else
+                   ["--epochs", "3", "--lr", "0.00002", "--export-onnx"])
+        if tier == 2 and os.environ.get("GARDENER_ENCODER_MODEL"):
+            options.extend(["--model-id", os.environ["GARDENER_ENCODER_MODEL"]])
+        run("scripts/atma-train", "--backend", backend, "--dataset", dataset, "--split", "dev_cal",
+            "--tree", TREE / "omni_soul_tree.yaml", "--output-dir", directory, *options)
+        dataset.unlink()
+        metadata = json.loads(manifest.read_text())
+        if metadata["tree_hash"] != compute_tree_hash(view) or metadata["backend_type"] != backend:
+            raise ValueError("Candidate manifest does not match tree or backend")
+        if tier == 1:
+            if not metadata["calibration_params"]["enabled"]:
+                raise ValueError("Prototype calibration missing")
+            model = ModernDiscriminativeClassifier(mode="prototype_head", artifact_dir=directory, nlp_dir=nlp)
+        else:
+            ids = metadata["node_ids"]
+            if ids != [node.id for node in view.nodes]:
+                raise ValueError("Candidate label order differs from the tree")
+            model = ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids))
+    metrics = gate(evaluate(model, tree=view, cases=holdout), len(holdout))
+    baseline = load_latest_trained_snapshot(SNAPS)
+    regression = evaluate_trained_split(model, cases=dev + holdout, tree=view,
+                                        trained_node_ids=trained_node_ids_from_snapshot(baseline))
+    failures = check_expansion_regression_gate(regression)
+    if failures:
+        raise ValueError("; ".join(failures))
+    metrics["trained_coverage"] = regression["trained_coverage"]
+    metrics["trained_wrong"] = regression["trained"]["wrong_answer_rate"]
+    if Path(str(metadata.get("model_id", ""))).is_absolute():
+        metadata["model_id"] = "local-encoder"
+    metadata.setdefault("metrics", {})["holdout"] = metrics
+    manifest.write_text(json.dumps(metadata, indent=2) + "\n")
+    return metrics
+
+
+def trained_baseline():
+    from utils.classifiers.eval import load_latest_trained_snapshot
+    return load_latest_trained_snapshot(SNAPS)["tag"]
+
+
+def board_path():
+    return Path(os.environ.get("OMNI_DEV_ROOT", Path.home() / "omni-main")) / "core/bin/omni-board"
+
+
+def publish(card, branch, title, body):
+    run("python3", "scripts/check_trailers.py", "origin/main..HEAD")
+    git("push", "origin", f"HEAD:refs/heads/{branch}")
+    existing = json.loads(run("gh", "pr", "list", "--head", branch, "--base", "main",
+                              "--state", "open", "--json", "url"))
+    if existing:
+        url = existing[0]["url"]
+        run("gh", "pr", "edit", url, "--title", title, "--body", body)
+    else:
+        url = run("gh", "pr", "create", "--base", "main", "--head", branch,
+                  "--title", title, "--body", body)
+    print(url, flush=True)
+    board = board_path()
+    run(board, "link", card, "--branch", branch, "--pr", url)
+    run(board, "move", card, "review", "--note", "Gardener gates passed. Awaiting human merge. " + url)
+
+
+def release(card, reviewed):
+    if not re.fullmatch("[1-9][0-9]*", card):
+        raise ValueError("Expected numeric Omni card ID")
+    branch = f"agent/pi/omni-{card}-gardener"
+    if (git("branch", "--show-current") != os.environ["OMNI_GARDENER_BRANCH"]
+            or not Path(".git").is_file() or not os.environ["OMNI_GARDENER_BRANCH"].startswith("agent/pi/")):
+        raise ValueError("Use a dedicated Pi worktree")
+    if git("diff", "--cached", "--name-only") or fingerprint() != reviewed:
+        raise ValueError("Staged or changed inputs. Review the current unstaged batch again.")
+    assignment = json.loads(run(board_path(), "show", card, "--json"))
+    if (assignment["assignee"] != "pi" or assignment["scope"] != "base"
+            or assignment["status"] not in ("in_progress", "review")):
+        raise ValueError("Use an active base card claimed by Pi")
+    git("fetch", "origin", "main")
+    run("gh", "auth", "status")
+    head, approved = reviewed.split(":")
+    receipt = Path(git("rev-parse", "--absolute-git-dir")) / "gardener-release"
+    if head != git("rev-parse", "origin/main"):
+        # An interrupted push or PR creation can resume without training or bumping twice.
+        if (receipt.is_file() and receipt.read_text() == head and git("rev-parse", "HEAD^{tree}") == approved
+                and git("log", "-1", "--format=%(trailers:key=Gardener-Release,valueonly)") == card):
+            return publish(card, branch, git("log", "-1", "--format=%s"), git("log", "-1", "--format=%b"))
+        raise ValueError("Start from current origin/main. Reconcile previous releases before syncing.")
+    paths = git("diff", "--name-only", "--no-renames", "-z", head, approved).split("\0")
+    paths = [p for p in paths if p]
+    if paths:
+        run(sys.executable, HOME / "scripts/domain_ops.py", "fence", "--domain", "gardener",
+            "--repo", HOME, *paths)
+    for p in paths:
+        if p == str(PACK) or SNAPS in Path(p).parents or Path(p).is_symlink():
+            raise ValueError(f"Reserved release path or symlink: {p}")
+    if str(BENCH) in paths:
+        preserve_holdout(json.loads(git("show", f"HEAD:{BENCH}"))["cases"],
+                         json.loads(BENCH.read_text())["cases"])
+    baseline = trained_baseline()
+    drift = tree("drift", "--against", baseline)
+    audit = tree("audit", "--strict", "--semantic")
+    semantic = audit["diagnostics"]["semantic_audit"]
+    if not (audit["strict_passed"] and semantic["enabled"] and semantic["available"]
+            and semantic["nodes_embedded"] == tree("validate")["node_count"]):
+        raise ValueError("Incomplete semantic audit")
+    if not tree("expand-check", "--against", baseline)["passed"]:
+        raise ValueError("Expansion check failed against trained baseline")
+    tier = drift["tier"]
+    if tier not in (0, 1, 2):
+        raise ValueError("Unsupported drift tier")
+    if not paths and not tier:
+        raise ValueError("No pending changes or retraining required")
+    pack = json.loads(PACK.read_text())
+    version = next_version(pack["version"], tier)
+    tag = "pack-" + version
+    snapshot = SNAPS / (tag + ".json")
+    if snapshot.exists():
+        raise ValueError("Snapshot already exists")
+    nlp = Path(os.environ.get("ATMA_NLP_DIR") or os.environ.get("ATMA_TEST_NLP_DIR")
+               or Path.home() / ".cache/atma-bakeoff-nlp")
+    os.environ["ATMA_TEST_NLP_DIR"] = str(nlp)
+    # The bakeoff coverage test evaluates the incumbent. candidate() applies its gate to the new model.
+    run(sys.executable, "-m", "pytest", "-q", "-k", "not test_neural_coarse_dual_real_benchmark_coverage",
+        "atma/api/tests/test_dual_system_bakeoff.py", "atma/api/tests/test_classifier_runtime_training.py",
+        "atma/api/tests/test_classifier_eval.py",
+        *[p for p in paths if p.startswith("atma/api/tests/") and Path(p).is_file()])
+    store = Path(git("rev-parse", "--absolute-git-dir")) / "gardener-candidates"
+    store.mkdir(exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix=tag + "-", dir=store))
+    metrics = candidate(tier, directory, nlp)
+    if git("rev-parse", "HEAD") != head:
+        raise ValueError("Branch changed during training")
+    if fingerprint() != reviewed or git("diff", "--cached", "--name-only"):
+        raise ValueError("Inputs changed during training. Audit again.")
+    latest = SNAPS / "latest.json"
+    original = {p: p.read_bytes() for p in (PACK, latest)}
+    pack["version"] = version
+    title = f"Soul Tree {version} and Odin {drift['action']} (OMNI-{card})"
+    body = (f"Pack {version}, trained baseline {baseline}.\n\n"
+            f"Independent review, strict semantic audit, expansion and regression checks passed.\n"
+            f"Tier {tier} against {baseline}. {', '.join(drift['reasons'])}\n\n"
+            f"Holdout: {metrics['answered']}/{metrics['cases']} answered, "
+            f"{metrics['wrong_answer_rate']:.2%} wrong, {metrics['exact_path_accuracy']:.2%} exact.\n"
+            f"Reviewed tree: {approved}. Candidate retained locally. No production deployment.\n\n"
+            f"Trained coverage {metrics['trained_coverage']:.2%}, wrong {metrics['trained_wrong']:.2%}.\n\n"
+            + git("diff", "--stat", head, approved)
+            + f"\n\nGardener-Release: {card}\nCard: OMNI-{card}\nAgent: pi")
+    try:
+        PACK.write_text(json.dumps(pack, indent=2) + "\n")
+        mark = ["--mark-trained", "--manifest", directory / "manifest.json"] if tier else []
+        tree("snapshot", "--tag", tag, *mark)
+        tree("validate")
+        run("python3", "scripts/hygiene.py")
+        git("add", "--", *paths, PACK, latest, snapshot)
+        if git("diff", "--cached", "--name-only", approved, "--", ".", f":(exclude){PACK}",
+               f":(exclude){latest}", f":(exclude){snapshot}") or git("diff", "--name-only"):
+            raise ValueError("Staged files differ from reviewed inputs")
+        git("commit", "-m", title, "-m", body)
+        receipt.write_text(git("rev-parse", "HEAD"))
+    except BaseException:
+        if git("rev-parse", "HEAD") == head:
+            git("reset", "-q", "HEAD", "--", *paths, PACK, latest, snapshot)
+            for p, data in original.items():
+                p.write_bytes(data)
+            snapshot.unlink(missing_ok=True)
+        raise
+    print(f"Candidate {directory} passed {metrics}", flush=True)
+    publish(card, branch, title, body)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--card")
+    parser.add_argument("--reviewed")
+    args = parser.parse_args()
+    if not args.card:
+        print(fingerprint())
+    else:
+        sys.path[:0] = [str(Path.cwd() / "atma/api"), str(Path.cwd()), str(Path.cwd() / "lib/src")]
+        os.environ["PYTHONPATH"] = os.pathsep.join(sys.path[:3])
+        os.environ["ATMA_PYTHON"] = sys.executable
+        os.environ.pop("ATMA_SOUL_TREE_PACK", None)
+        os.environ.pop("ATMA_SOUL_TREE_PATH", None)
+        with open(Path(git("rev-parse", "--absolute-git-dir")) / "gardener.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            release(args.card, args.reviewed)
