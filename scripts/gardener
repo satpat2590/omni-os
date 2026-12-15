@@ -28,7 +28,7 @@ DEV_ROOT="${OMNI_DEV_ROOT:-$HOME/omni-main}"
 WORKTREES_DIR="${OMNI_WORKTREES_DIR:-$HOME/omni-worktrees}"
 WORKTREE="${OMNI_GARDENER_WORKTREE:-$WORKTREES_DIR/gardener}"
 BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
-SESSION_ID="gardener"
+
 NEW_SESSION=0
 PASSTHROUGH=()
 
@@ -73,8 +73,39 @@ if [ -z "$PI_CMD" ] || [ ! -x "$PI_CMD" ]; then
     exit 2
 fi
 
-# Quietly fetch origin if reachable; never fail if offline.
-git -C "$DEV_ROOT" fetch origin --quiet 2>/dev/null || true
+# Resolve the installed launcher even when linked into ~/.local/bin.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    target="$(readlink "$SOURCE")"
+    case "$target" in
+        /*) SOURCE="$target" ;;
+        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
+    esac
+done
+EXT="$(cd "$(dirname "$SOURCE")/../.pi/extensions" && pwd -P)"
+for file in gardener.ts omni-scope-fence.ts; do
+    [ -r "$EXT/$file" ] || { echo "gardener: missing $EXT/$file" >&2; exit 2; }
+done
+
+case "$WORKTREE" in /*) ;; *) WORKTREE="$PWD/$WORKTREE" ;; esac
+case "$BRANCH" in main|master|instance/*|"-"*|"") echo "gardener: unsafe branch" >&2; exit 2 ;; esac
+git check-ref-format "refs/heads/$BRANCH" || exit 2
+common_dir() {
+    (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
+}
+if [ -e "$WORKTREE" ]; then
+    if [ ! -f "$WORKTREE/.git" ] ||
+       [ "$(common_dir "$WORKTREE")" != "$(common_dir "$DEV_ROOT")" ] ||
+       [ "$(git -C "$WORKTREE" symbolic-ref -q HEAD)" != "refs/heads/$BRANCH" ]; then
+        echo "gardener: expected a linked worktree of $DEV_ROOT on $BRANCH at $WORKTREE" >&2
+        exit 2
+    fi
+fi
+
+if git -C "$DEV_ROOT" remote get-url origin >/dev/null 2>&1; then
+    GIT_TERMINAL_PROMPT=0 git -C "$DEV_ROOT" fetch origin --quiet ||
+        echo "gardener: offline, using local refs" >&2
+fi
 
 # Prepare or reuse the dedicated Gardener worktree (never edit omni-main in place).
 if [ ! -e "$WORKTREE" ]; then
@@ -86,15 +117,20 @@ if [ ! -e "$WORKTREE" ]; then
         if ! git -C "$DEV_ROOT" rev-parse --verify --quiet "$BASE_REF" >/dev/null; then
             BASE_REF="HEAD"
         fi
-        git -C "$DEV_ROOT" worktree add -b "$BRANCH" "$WORKTREE" "$BASE_REF" >/dev/null
+        git -C "$DEV_ROOT" worktree add --no-track -b "$BRANCH" "$WORKTREE" "$BASE_REF" >/dev/null
     fi
-elif [ -z "$(git -C "$WORKTREE" status --porcelain 2>/dev/null || true)" ]; then
-    # Clean worktree: fast-forward to origin/main if possible.
-    git -C "$WORKTREE" merge --ff-only origin/main --quiet 2>/dev/null || true
 fi
 
 cd "$WORKTREE"
+dirty="$(git status --porcelain)"
+if [ -z "$dirty" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+    # Clean worktree: fast-forward to origin/main if possible.
+    git merge --ff-only origin/main --quiet ||
+        echo "gardener: branch diverged, review before shipping" >&2
+fi
 
+[ -f atma/soul_tree/omni_soul_tree.yaml ] || { echo "gardener: missing Soul Tree" >&2; exit 2; }
+unset OMNI_GARDENER_SUBAGENT
 export OMNI_AGENT="${OMNI_AGENT:-pi}"
 export OMNI_SCOPE="soul-tree"
 export OMNI_GARDENER="1"
@@ -107,15 +143,17 @@ for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
         -p|--print)
             IS_PRINT=1
             ;;
-        -c|--continue|-r|--resume|--session|--session-id|--no-session)
+        -c|--continue|-r|--resume|--session|--session-id|--session-dir|--fork|--no-session)
             HAS_SESSION_FLAG=1
             ;;
     esac
 done
 
-PI_ARGS=("--approve")
-if [ "$IS_PRINT" -eq 0 ] && [ "$NEW_SESSION" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
-    PI_ARGS+=("--session-id" "$SESSION_ID")
+PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
+
+if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
+    PI_ARGS+=(--session-dir "$(git rev-parse --absolute-git-dir)/gardener-sessions")
+    if [ "$NEW_SESSION" -eq 0 ]; then PI_ARGS+=(--continue); fi
 fi
 
 exec "$PI_CMD" "${PI_ARGS[@]}" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"
