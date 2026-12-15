@@ -28,9 +28,9 @@ DEFAULT_PATH = default_path()
 HARNESS_KINDS = ("script", "hermes", "opencode", "pi", "dsh")
 DEFAULT_TIMEOUT_S = 600
 
-_HARNESS_KEYS = {"kind", "bin"}
+_HARNESS_KEYS = {"kind", "bin", "provider"}
 _DOMAIN_KEYS = {"workdir", "consume", "consume_env"}
-_JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "profile",
+_JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "provider", "profile",
              "agent", "tools", "timeout_s", "monthly_usd", "rules", "schedule", "launchd", "log", "workdir", "hermes_cron"}
 _SERVICE_KEYS = {"domain", "launchd", "port"}
 _PLAN_KEYS = {"description", "stages"}
@@ -50,6 +50,7 @@ class Harness:
     name: str
     kind: str
     bin: Optional[str] = None
+    provider: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class Job:
     command: Optional[tuple] = None      # script jobs
     prompt: Optional[str] = None         # agent jobs (inline, or read from prompt_file at load)
     model: Optional[str] = None
+    provider: Optional[str] = None
     profile: Optional[str] = None        # hermes profile
     agent: Optional[str] = None          # opencode agent
     tools: Optional[tuple] = None        # pi tool allowlist
@@ -170,7 +172,14 @@ def _harnesses(raw: dict) -> dict:
             raise RegistryError(f"harnesses.{name}.kind must be one of {HARNESS_KINDS}, got {kind!r}")
         if kind != "script" and not entry.get("bin"):
             raise RegistryError(f"harnesses.{name}: a {kind} harness needs `bin`")
-        out[name] = Harness(name=name, kind=kind, bin=entry.get("bin"))
+        provider = entry.get("provider")
+        if provider is not None:
+            if kind == "script":
+                raise RegistryError(f"harnesses.{name}: a script harness takes no provider")
+            if not isinstance(provider, str) or not provider.strip():
+                raise RegistryError(f"harnesses.{name}: provider must be a non-empty string")
+            provider = provider.strip()
+        out[name] = Harness(name=name, kind=kind, bin=entry.get("bin"), provider=provider)
     return out
 
 
@@ -230,6 +239,8 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
             raise RegistryError(f"{where}: a script job needs `command` as a non-empty list of strings")
         if prompt or entry.get("model"):
             raise RegistryError(f"{where}: a script job takes no prompt or model")
+        if entry.get("provider"):
+            raise RegistryError(f"{where}: a script job takes no provider")
     else:
         if command:
             raise RegistryError(f"{where}: `command` is only for script jobs")
@@ -242,6 +253,11 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
     cap = entry.get("monthly_usd")
     if cap is not None and (isinstance(cap, bool) or not isinstance(cap, (int, float)) or cap < 0):
         raise RegistryError(f"{where}: monthly_usd must be a number >= 0")
+    provider = entry.get("provider")
+    if provider is not None:
+        if not isinstance(provider, str) or not provider.strip():
+            raise RegistryError(f"{where}: provider must be a non-empty string")
+        provider = provider.strip()
     tools = entry.get("tools")
     if tools is not None and not (isinstance(tools, list) and all(isinstance(t, str) for t in tools)):
         raise RegistryError(f"{where}: tools must be a list of strings")
@@ -265,7 +281,7 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
         name=name, domain=entry["domain"], harness=entry["harness"],
         enabled=entry.get("enabled", True),
         command=tuple(command) if command else None, prompt=prompt,
-        model=entry.get("model"), profile=entry.get("profile"), agent=entry.get("agent"),
+        model=entry.get("model"), provider=provider, profile=entry.get("profile"), agent=entry.get("agent"),
         tools=tuple(tools) if tools is not None else None,
         timeout_s=timeout_s, monthly_usd=None if cap is None else float(cap),
         rules=entry.get("rules", True), schedule=sched, launchd=entry.get("launchd"),

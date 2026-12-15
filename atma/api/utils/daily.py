@@ -210,7 +210,8 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 tag = existing or (governance.resolve_tag(cur,root,path) if path else None)
                 new_tags = [tag] if tag else []
             tag = new_tags[0] if new_tags else None
-            if set(new_tags) != links:
+            relinked = set(new_tags) != links
+            if relinked:
                 for stale in links - set(new_tags):
                     cur.execute("DELETE FROM task_tags WHERE task_id=%s AND tag_id=%s",(row["id"],stale))
                 for fresh in new_tags:
@@ -229,5 +230,11 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
             if selection:
                 decision["evidence_source"] = selection.evidence_source
             cur.execute("UPDATE tasks SET classification=%s,category=%s WHERE id=%s",(json.dumps(decision),root,row["id"]))
+            if relinked:
+                router.record_feedback(
+                    cur, row["id"], current["classification"], kind="resuggest",
+                    corrected_tag_ids=new_tags, corrected_category=None if new_tags else root,
+                    source="daily", actor="daily", previous_tag_ids=sorted(links),
+                )
             stats["errands" if errand else ("classified" if tag else "pending")] += 1
     return stats

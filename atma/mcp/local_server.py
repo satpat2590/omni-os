@@ -67,6 +67,7 @@ from utils.routines import Routine
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
 Title = Annotated[str, Field(min_length=1, max_length=255)]
+CardTitle = Annotated[str, Field(min_length=1, max_length=200)]
 # auto: Odin decides growth or errand, and schedule words ("3x a week") make a routine.
 # task / routine: growth, linked to the Soul Tree. errand: no Soul Tree tag and no points.
 Kind = Literal["auto", "task", "routine", "errand"]
@@ -273,6 +274,39 @@ class DokimRunBody(BaseModel):
 class SkillTreeQuery(QueryModel):
     """``GET /api/skill-tree``: optional credit filter for effective points."""
     credit: Literal["all", "trusted", "verified"] = "all"
+
+
+BoardStatusFilter = Literal["all", "open", "backlog", "ready", "in_progress", "review", "blocked",
+                            "done", "dropped"]
+
+
+class BoardListQuery(QueryModel):
+    """``GET /api/board``: cards by status, scope, domain and label. Defaults to every status."""
+    status: BoardStatusFilter = "all"
+    scope: Literal["base", "instance"] | None = None
+    domain: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    label: Annotated[str, Field(min_length=1, max_length=60)] | None = None
+
+
+class BoardCardCreate(BaseModel):
+    """The body of ``POST /api/board``. The connection's name is the card's board identity."""
+    model_config = ConfigDict(extra="forbid")
+    title: CardTitle
+    body: str = ""
+    scope: Literal["base", "instance"] = "base"
+    priority: Annotated[int, Field(ge=1, le=5)] = 3
+    status: Literal["backlog", "ready"] = "backlog"
+    domain: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    labels: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    request_id: RequestId | None = None
+
+
+class BoardCommentBody(BaseModel):
+    """The body of ``POST /api/board/{card_id}/comments``."""
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, Field(min_length=1)]
+    request_id: RequestId | None = None
 
 
 class NotFound(LookupError):
@@ -604,6 +638,113 @@ async def wait_for_progress(credential, after=None, seconds=20):
     return {"revision":revision, "changed":True, "tasks":tasks}
 
 
+# ---- the shared development board (OMNI-241)
+
+def _board_module():
+    """Import Omni's board package lazily; an Atma-only install may not include core/."""
+    path = str(ROOT / "core")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    try:
+        from omni_core import board as board_module
+    except ImportError as exc:
+        raise RuntimeError("The Omni board is not available in this checkout") from exc
+    return board_module
+
+
+def _board_error(exc):
+    """A board refusal is a 400, except an unknown card, which is a 404 like an unknown task."""
+    message = str(exc)
+    return NotFound(message) if message.startswith("no card") else ValueError(message)
+
+
+def list_board_cards(credential, status="all", scope=None, domain=None, label=None):
+    """Read cards. The default status is every status, so a client can dedupe against closed cards."""
+    connections.read_identity(credential)
+    board_module = _board_module()
+    statuses = {"all": board_module.STATUSES, "open": board_module.OPEN}.get(status, (status,))
+    try:
+        return board_module.Board().list(statuses=statuses, scope=scope, domain=domain, label=label)
+    except board_module.BoardError as exc:
+        raise _board_error(exc) from None
+
+
+def get_board_card(credential, card_id):
+    connections.read_identity(credential)
+    board_module = _board_module()
+    try:
+        return board_module.Board().show(card_id)
+    except board_module.BoardError as exc:
+        raise _board_error(exc) from None
+
+
+def add_board_card(credential, request_id, title, body="", scope="base", priority=3, status="backlog",
+                   domain=None, labels=None, metadata=None):
+    """File a card as this connection: its name is the board agent identity, never chosen by the caller."""
+    if not str(title).strip():
+        raise ValueError("a board card needs a nonempty title")
+    if isinstance(labels, str):
+        labels = [labels]
+    args = {
+        "title": title,
+        "body": body,
+        "scope": scope,
+        "priority": priority,
+        "status": status,
+        "domain": domain,
+        "labels": list(labels or []),
+        "metadata": metadata or {},
+    }
+
+    def apply(_cur, identity):
+        board_module = _board_module()
+        try:
+            board = board_module.Board(actor=identity["name"])
+            cleaned_labels = board_module.validate_labels(labels or [])
+            if domain is not None:
+                domain_value = board_module.validate_domain(domain)
+                vocabulary = board.vocabulary()
+                if domain_value not in vocabulary["domains"]:
+                    raise ValueError(
+                        f"domain {domain_value!r} is not in use on the board; use one of: "
+                        + ", ".join(vocabulary["domains"])
+                    )
+            else:
+                domain_value = None
+                vocabulary = board.vocabulary() if cleaned_labels else None
+            if cleaned_labels:
+                vocabulary = vocabulary or board.vocabulary()
+                unknown = [label for label in cleaned_labels if label not in vocabulary["labels"]]
+                if unknown:
+                    raise ValueError(
+                        "label(s) not in use on the board: " + ", ".join(unknown)
+                        + "; use existing labels or omit labels"
+                    )
+            return board.add(
+                title, body=body, scope=scope, priority=priority, status=status, domain=domain_value,
+                labels=cleaned_labels, metadata=metadata,
+            )
+        except board_module.BoardError as exc:
+            raise _board_error(exc) from None
+
+    return connections.command(credential, "manage", request_id, "board_add", args, apply)
+
+
+def comment_on_board_card(credential, request_id, card_id, text):
+    if not str(text).strip():
+        raise ValueError("write something")
+    args = {"card_id": int(card_id), "text": text}
+
+    def apply(_cur, identity):
+        board_module = _board_module()
+        try:
+            return board_module.Board(actor=identity["name"]).comment(card_id, text)
+        except board_module.BoardError as exc:
+            raise _board_error(exc) from None
+
+    return connections.command(credential, "manage", request_id, "board_comment", args, apply)
+
+
 class Authenticate:
     def __init__(self, app):
         self.app = app
@@ -648,7 +789,8 @@ def build_server(public_url=None):
         netloc = urlsplit(value).netloc
         hosts.append(netloc)
         origins.append("https://" + netloc)
-    server = FastMCP("Atma", instructions="Use stable request IDs for writes. Confirm the intended activity before logging it.",
+    server = FastMCP("Atma", instructions="Use stable request IDs for writes. Confirm the intended activity before logging it. "
+                                         "Board reads need read; board writes need manage and use this connection's name as the board agent.",
                      stateless_http=True, json_response=True, transport_security=TransportSecuritySettings(
                          enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins))
     # MCP serverInfo.version: the Omni release, not the mcp package's own version.
@@ -873,6 +1015,44 @@ def build_server(public_url=None):
         Pass credit='all' (default), 'trusted', or 'verified' to filter effective points.
         Requires the read permission."""
         return get_skill_tree_api(token(), credit=credit)
+
+    @server.tool()
+    def board_list(status: BoardStatusFilter = "all",
+                   scope: Literal["base", "instance"] | None = None,
+                   domain: str | None = None,
+                   label: str | None = None) -> list[dict[str, Any]]:
+        """List the shared Omni development board. Defaults to every status, including done and
+        dropped, so a caller can dedupe before filing. Pass status='open' for unfinished work, or
+        one specific status. Optional scope, domain and label filters. Requires the read permission."""
+        return list_board_cards(token(), status, scope, domain, label)
+
+    @server.tool()
+    def board_show(card_id: Annotated[int, Field(ge=1)]) -> dict[str, Any]:
+        """Read one Omni board card, including its dependencies, blockers and event history.
+        Requires the read permission."""
+        return get_board_card(token(), card_id)
+
+    @server.tool()
+    def board_add(request_id: RequestId, title: CardTitle, body: str = "",
+                  scope: Literal["base", "instance"] = "base",
+                  priority: Annotated[int, Field(ge=1, le=5)] = 3,
+                  status: Literal["backlog", "ready"] = "backlog",
+                  domain: str | None = None,
+                  labels: list[str] | None = None,
+                  metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+        """File a card on the shared Omni development board. Requires the manage permission.
+        The connection's name is recorded as the board agent; this tool cannot claim, assign, move
+        or edit a card. A retry with the same request_id returns the original card. Use only
+        domains and labels already in use on the board (omit labels for none)."""
+        return add_board_card(token(), request_id, title, body, scope, priority, status,
+                              domain, labels, metadata)
+
+    @server.tool()
+    def board_comment(request_id: RequestId, card_id: Annotated[int, Field(ge=1)],
+                      text: Annotated[str, Field(min_length=1)]) -> dict[str, Any]:
+        """Append a comment to one Omni board card. Requires the manage permission and a stable
+        request_id for idempotent retries; the connection's name is recorded as the actor."""
+        return comment_on_board_card(token(), request_id, card_id, text)
 
     return server
 
@@ -1236,6 +1416,61 @@ async def rest_get_skill_tree(request: Request):
     return await _respond(get_skill_tree_api, _credential(request), query.credit)
 
 
+async def rest_board_list(request: Request):
+    try:
+        query = BoardListQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(list_board_cards, _credential(request), query.status, query.scope,
+                          query.domain, query.label)
+
+
+async def rest_board_show(request: Request):
+    return await _respond(get_board_card, _credential(request), request.path_params["card_id"])
+
+
+async def rest_board_add(request: Request):
+    credential = _credential(request)
+    try:
+        card = BoardCardCreate.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid board card", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(
+        add_board_card,
+        credential,
+        _request_id(request, card.request_id),
+        card.title,
+        card.body,
+        card.scope,
+        card.priority,
+        card.status,
+        card.domain,
+        card.labels,
+        card.metadata,
+        status=201,
+    )
+
+
+async def rest_board_comment(request: Request):
+    credential = _credential(request)
+    try:
+        comment = BoardCommentBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid board comment", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(
+        comment_on_board_card,
+        credential,
+        _request_id(request, comment.request_id),
+        request.path_params["card_id"],
+        comment.text,
+        status=201,
+    )
+
+
 # Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
 
 def ca_file(env=None):
@@ -1370,6 +1605,27 @@ def _ref(name):
 
 def _nullable(schema):
     return {"anyOf": [schema, {"type": "null"}]}
+
+
+_BOARD_CARD_PROPERTIES = {
+    "id": {"type": "integer"},
+    "title": {"type": "string"},
+    "body": {"type": "string"},
+    "status": {"type": "string", "enum": ["backlog", "ready", "in_progress", "review", "blocked",
+                                           "done", "dropped"]},
+    "scope": {"type": "string", "enum": ["base", "instance"]},
+    "priority": {"type": "integer", "minimum": 1, "maximum": 5},
+    "assignee": _nullable({"type": "string"}),
+    "claimed_at": _nullable({"type": "string", "format": "date-time"}),
+    "branch": _nullable({"type": "string"}),
+    "pr_url": _nullable({"type": "string"}),
+    "created_by": {"type": "string"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "domain": {"type": "string"},
+    "labels": {"type": "array", "items": {"type": "string"}},
+    "metadata": {"type": "object", "additionalProperties": True},
+}
 
 
 RESPONSE_SCHEMAS = {
@@ -1656,6 +1912,27 @@ RESPONSE_SCHEMAS = {
         "verified_completions": {"type": "integer"},
         "children": {"type": "array", "items": _ref("SkillTreeNode")}},
         "additionalProperties": True},
+    "BoardCard": {"type": "object", "required": [
+        "id", "title", "body", "status", "scope", "priority", "created_by", "created_at", "updated_at"],
+        "properties": _BOARD_CARD_PROPERTIES, "additionalProperties": True},
+    "BoardEvent": {"type": "object", "required": [
+        "id", "card_id", "at", "account", "os_user", "actor", "kind", "data"], "properties": {
+        "id": {"type": "integer"}, "card_id": {"type": "integer"},
+        "at": {"type": "string", "format": "date-time"},
+        "account": {"type": "string"}, "os_user": {"type": "string"}, "actor": {"type": "string"},
+        "kind": {"type": "string"},
+        "data": {"type": "object", "additionalProperties": True}},
+        "additionalProperties": True},
+    "BoardCardDetail": {"type": "object", "required": [
+        "id", "title", "body", "status", "scope", "priority", "created_by", "created_at", "updated_at",
+        "depends_on", "blocks", "events"], "properties": {
+        **_BOARD_CARD_PROPERTIES,
+        "depends_on": {"type": "array", "items": {"type": "integer"}},
+        "blocks": {"type": "array", "items": {"type": "integer"}},
+        "events": {"type": "array", "items": _ref("BoardEvent")}},
+        "additionalProperties": True},
+    "BoardComment": {"type": "object", "required": ["id", "comment"], "properties": {
+        "id": {"type": "integer"}, "comment": {"type": "string"}}, "additionalProperties": True},
 }
 
 
@@ -1702,7 +1979,7 @@ def _query(model):
 
 def openapi_document(base_url=""):
     requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
-                PluginConfigUpdateBody, ReclassifyBody]
+                PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -1845,6 +2122,26 @@ def openapi_document(base_url=""):
             "get": _operation(
                 "getSkillTree", "Hierarchical Soul Tree with credit-segmented point rollups", "read",
                 _json(_ref("SkillTree")), params=_query(SkillTreeQuery), errors=("422",))},
+        "/api/board": {
+            "get": _operation(
+                "listBoardCards", "Shared development board cards, every status by default", "read",
+                _json({"type": "array", "items": _ref("BoardCard")}), params=_query(BoardListQuery),
+                errors=("400", "422")),
+            "post": _operation(
+                "addBoardCard", "File a card as this connection's name; never claim or move one", "manage",
+                _json(_ref("BoardCard"), "Created"), status="201", body=body("BoardCardCreate"), retry=True,
+                errors=("400", "422"))},
+        "/api/board/{card_id}": {
+            "parameters": [{"$ref": "#/components/parameters/BoardCardId"}],
+            "get": _operation(
+                "getBoardCard", "One board card with dependencies, blockers and history", "read",
+                _json(_ref("BoardCardDetail")), errors=("404",))},
+        "/api/board/{card_id}/comments": {
+            "parameters": [{"$ref": "#/components/parameters/BoardCardId"}],
+            "post": _operation(
+                "commentOnBoardCard", "Append a comment as this connection's name", "manage",
+                _json(_ref("BoardComment"), "Created"), status="201", body=body("BoardCommentBody"),
+                retry=True, errors=("400", "404", "422"))},
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -1864,6 +2161,8 @@ def openapi_document(base_url=""):
                                            "description": "A connection credential from pairing or a grant"}},
             "parameters": {
                 "TaskId": {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}},
+                "BoardCardId": {"name": "card_id", "in": "path", "required": True,
+                                "schema": {"type": "integer", "minimum": 1}},
                 "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": False,
                                    "description": "Retry with the same key to get the original result back. "
                                                   "Reusing a key for a different change is a 400.",
@@ -1954,6 +2253,10 @@ def rest_routes():
         _rest("/api/tasks/{task_id:int}/verification", rest_set_task_verification, ["PUT"]),
         _rest("/api/dokim/run", rest_run_dokim_check, ["POST"]),
         _rest("/api/skill-tree", rest_get_skill_tree, ["GET"], SkillTreeQuery),
+        _rest("/api/board", rest_board_list, ["GET"], BoardListQuery),
+        _rest("/api/board", rest_board_add, ["POST"]),
+        _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),
+        _rest("/api/board/{card_id:int}/comments", rest_board_comment, ["POST"]),
     ]
 
 
