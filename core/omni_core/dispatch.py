@@ -24,7 +24,11 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
-from omnikit.connect import safe_connect_reason
+
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
 
 from . import board
 from .board import BoardError

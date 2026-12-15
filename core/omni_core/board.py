@@ -33,7 +33,10 @@ import psycopg2
 import psycopg2.extras
 from psycopg2 import sql
 
-from omnikit.connect import safe_connect_reason
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
 
 from . import board_graph
 

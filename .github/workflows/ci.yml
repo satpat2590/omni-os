@@ -48,6 +48,21 @@ jobs:
           uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
       - name: Core (registry, runner, ledger, launchd, board)
         run: cd core && .venv/bin/python -m pytest -q
+      - name: Board CLI without omnikit installed and without lib/src on PYTHONPATH
+        run: |
+          # CI's core venv installs lib, which hides the launcher bug: a host base venv does not.
+          uv venv --python 3.12 "$RUNNER_TEMP/board-cli"
+          uv pip install --python "$RUNNER_TEMP/board-cli/bin/python" -e core
+          if "$RUNNER_TEMP/board-cli/bin/python" -c 'import omnikit'; then
+            echo "board-cli venv unexpectedly has omnikit installed"
+            exit 1
+          fi
+          env -u PYTHONPATH OMNI_PYTHON="$RUNNER_TEMP/board-cli/bin/python" core/bin/omni-board --help
+          env -u PYTHONPATH PYTHONPATH="${PWD}/core" "$RUNNER_TEMP/board-cli/bin/python" -c '
+          import omni_core.board, omni_core.dispatch, omni_core.ledger, omni_core.readiness
+          from omnikit.connect import safe_connect_reason
+          assert callable(safe_connect_reason)
+          '
       - name: Atma API
         run: cd atma/api && .venv/bin/python -m pytest -q
       - name: classify, lib, hygiene and root tests
