@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# gardener: standalone Soul Tree Gardener launcher (Pi + OMNI_SCOPE=soul-tree).
+#
+# Usage:
+#   gardener                  # open/resume persistent interactive Gardener session
+#   gardener --new            # start a fresh Gardener session
+#   gardener -p "..."         # one-shot headless Gardener prompt
+#   gardener --worktree PATH  # override worktree path (default: ~/omni-worktrees/gardener)
+#   gardener --branch NAME    # override branch name (default: agent/pi/gardener-soul-tree)
+set -euo pipefail
+
+# Refuse to run from the owner's personal test instance account (AGENTS.md).
+HOST_ENV="${OMNI_HOST_ENV:-$HOME/.config/omni/host.env}"
+if [ -f "$HOST_ENV" ]; then
+    PERSONAL_USER="$(
+        awk -F= '/^[[:space:]]*(export[[:space:]]+)?OMNI_PERSONAL_USER=/{
+            v=$2; sub(/[[:space:]]*#.*/, "", v); gsub(/["'\''[:space:]]/, "", v); print v; exit
+        }' "$HOST_ENV" 2>/dev/null || true
+    )"
+    CURRENT_USER="$(whoami)"
+    if [ -n "$PERSONAL_USER" ] && [ "$CURRENT_USER" = "$PERSONAL_USER" ]; then
+        echo "gardener: refusing to run on personal test instance account '$CURRENT_USER'." >&2
+        exit 2
+    fi
+fi
+
+DEV_ROOT="${OMNI_DEV_ROOT:-$HOME/omni-main}"
+WORKTREES_DIR="${OMNI_WORKTREES_DIR:-$HOME/omni-worktrees}"
+WORKTREE="${OMNI_GARDENER_WORKTREE:-$WORKTREES_DIR/gardener}"
+BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
+SESSION_ID="gardener"
+NEW_SESSION=0
+PASSTHROUGH=()
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --new)
+            NEW_SESSION=1
+            shift
+            ;;
+        --worktree)
+            [ "$#" -ge 2 ] || { echo "gardener: --worktree requires a path" >&2; exit 2; }
+            WORKTREE="$2"
+            shift 2
+            ;;
+        --branch)
+            [ "$#" -ge 2 ] || { echo "gardener: --branch requires a name" >&2; exit 2; }
+            BRANCH="$2"
+            shift 2
+            ;;
+        *)
+            PASSTHROUGH+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [ ! -d "$DEV_ROOT/.git" ] && [ ! -f "$DEV_ROOT/.git" ]; then
+    echo "gardener: base checkout not found at $DEV_ROOT (set OMNI_DEV_ROOT)." >&2
+    exit 2
+fi
+
+# Resolve Pi binary (PI_BIN -> managed ~/.pi/agent/bin/pi -> PATH).
+PI_CMD="${PI_BIN:-}"
+if [ -z "$PI_CMD" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
+    PI_CMD="$HOME/.pi/agent/bin/pi"
+fi
+if [ -z "$PI_CMD" ]; then
+    PI_CMD="$(command -v pi || true)"
+fi
+if [ -z "$PI_CMD" ] || [ ! -x "$PI_CMD" ]; then
+    echo "gardener: pi binary not found (checked PI_BIN, ~/.pi/agent/bin/pi, and PATH)." >&2
+    exit 2
+fi
+
+# Quietly fetch origin if reachable; never fail if offline.
+git -C "$DEV_ROOT" fetch origin --quiet 2>/dev/null || true
+
+# Prepare or reuse the dedicated Gardener worktree (never edit omni-main in place).
+if [ ! -e "$WORKTREE" ]; then
+    mkdir -p "$(dirname "$WORKTREE")"
+    if git -C "$DEV_ROOT" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+        git -C "$DEV_ROOT" worktree add "$WORKTREE" "$BRANCH" >/dev/null
+    else
+        BASE_REF="origin/main"
+        if ! git -C "$DEV_ROOT" rev-parse --verify --quiet "$BASE_REF" >/dev/null; then
+            BASE_REF="HEAD"
+        fi
+        git -C "$DEV_ROOT" worktree add -b "$BRANCH" "$WORKTREE" "$BASE_REF" >/dev/null
+    fi
+elif [ -z "$(git -C "$WORKTREE" status --porcelain 2>/dev/null || true)" ]; then
+    # Clean worktree: fast-forward to origin/main if possible.
+    git -C "$WORKTREE" merge --ff-only origin/main --quiet 2>/dev/null || true
+fi
+
+cd "$WORKTREE"
+
+export OMNI_AGENT="${OMNI_AGENT:-pi}"
+export OMNI_SCOPE="soul-tree"
+export OMNI_GARDENER="1"
+
+# Detect non-interactive print mode or explicit session flags so we don't collide.
+IS_PRINT=0
+HAS_SESSION_FLAG=0
+for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
+    case "$arg" in
+        -p|--print)
+            IS_PRINT=1
+            ;;
+        -c|--continue|-r|--resume|--session|--session-id|--no-session)
+            HAS_SESSION_FLAG=1
+            ;;
+    esac
+done
+
+PI_ARGS=("--approve")
+if [ "$IS_PRINT" -eq 0 ] && [ "$NEW_SESSION" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
+    PI_ARGS+=("--session-id" "$SESSION_ID")
+fi
+
+exec "$PI_CMD" "${PI_ARGS[@]}" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"
