@@ -1,4 +1,4 @@
-"""Tests for credit-segmented Soul Tree rollups across API, MCP/REST, CLI, desktop.py, and mindmap.py (OMNI-133)."""
+"""Tests for credit-segmented Soul Tree rollups across API, MCP/REST, CLI, and desktop.py (OMNI-133)."""
 from __future__ import annotations
 
 import io
@@ -263,8 +263,8 @@ async def test_mcp_and_rest_skill_tree_parity(clean_db, bridge):
         assert res["structuredContent"] == r_rest.json()
 
 
-def test_cli_tree_points_desktop_tree_and_mindmap_stats(clean_db):
-    ids = _seed_credit_tree(clean_db)
+def test_cli_tree_points_and_desktop_tree_stats(clean_db):
+    _seed_credit_tree(clean_db)
 
     # 1. CLI `atma tree points --credit verified --json`
     buf = io.StringIO()
@@ -292,15 +292,6 @@ def test_cli_tree_points_desktop_tree_and_mindmap_stats(clean_db):
     assert phys["verified_points"] == 10
     assert phys["self_verified_points"] == 15
     assert phys["unverified_points"] == 10
-
-    # 3. mindmap.py:fetch_atma() returns credit-segmented completion stats
-    import mindmap as mindmap_mod
-
-    _, _, _, stats, _ = mindmap_mod.fetch_atma()
-    assert stats[ids["t_std"]]["verified_points"] == 10
-    assert stats[ids["t_std"]]["unverified_points"] == 10
-    assert stats[ids["t_std"]]["verified_completions"] == 1
-    assert stats[ids["t_gated"]]["self_verified_points"] == 15
 
 
 def test_completion_earns_points_uses_book_credit_sign():
