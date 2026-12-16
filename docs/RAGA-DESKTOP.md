@@ -1,6 +1,6 @@
 # Raga desktop distribution
 
-Raga remains an optional Omni domain. Enabling the raga domain in the instance registry makes **Open Raga** available in the Omni application's Domains section. Install the Raga bundle in the current user's Applications directory, or register it with Launch Services by opening it once. The launcher checks the bundle identifier before opening. The installation never enrolls a device, enables Spotify, starts a tunnel or migrates a database.
+Raga remains an optional Omni domain. Adding `raga` through **Omni → Domains → Add domain** makes **Open Raga** available in the Omni application's Domains section. Install the Raga bundle in the current user's Applications directory, or register it with Launch Services by opening it once. The launcher checks the bundle identifier before opening. The installation never enrolls a device, enables Spotify, starts a tunnel or migrates a database.
 
 ## Desktop builds
 
