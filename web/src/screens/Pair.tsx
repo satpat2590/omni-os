@@ -1,5 +1,5 @@
 import { KeyRound, Lock, Server, Sparkles } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { authStatus, type Connection, login, normalizeBridge, Offline, pair } from "../api/client";
 
 type AuthMode = "login" | "pair";
@@ -69,7 +69,8 @@ function BotanicalEmblem() {
 export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (conn: Connection) => void }) {
   const [bridge, setBridge] = useState(suggested);
   const [mode, setMode] = useState<AuthMode>("pair");
-  const [manualMode, setManualMode] = useState(false);
+  const userTouchedRef = useRef(false);
+  const [authProbed, setAuthProbed] = useState(!suggested.trim());
   const [passwordEnabled, setPasswordEnabled] = useState(false);
   const [pairingEnabled, setPairingEnabled] = useState(true);
   const [showServerInput, setShowServerInput] = useState(!suggested);
@@ -84,11 +85,13 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
     const trimmed = bridge.trim();
     if (!trimmed) {
       setPasswordEnabled(false);
+      setAuthProbed(true);
       return;
     }
     try {
       normalizeBridge(trimmed);
     } catch {
+      setAuthProbed(true);
       return;
     }
 
@@ -103,7 +106,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
           const pairing = status.pairing_enabled !== false;
           setPasswordEnabled(pw);
           setPairingEnabled(pairing);
-          if (!manualMode) {
+          if (isInitialSuggested && !userTouchedRef.current) {
             setMode(pw ? "login" : "pair");
           }
         } catch {
@@ -111,6 +114,8 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
             setPasswordEnabled(false);
             setPairingEnabled(true);
           }
+        } finally {
+          if (!cancelled) setAuthProbed(true);
         }
       },
       isInitialSuggested ? 0 : 350,
@@ -120,7 +125,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [bridge, suggested, manualMode]);
+  }, [bridge, suggested]);
 
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
@@ -157,13 +162,16 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
   }
 
   function switchMode(next: AuthMode) {
-    setManualMode(true);
+    userTouchedRef.current = true;
     setError(null);
     setMode(next);
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
+    <main
+      data-auth-ready={authProbed ? "true" : "false"}
+      className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
+    >
       {/* Ambient botanical sanctuary glow */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
@@ -335,7 +343,10 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
                   className="sanctuary-input font-mono tracking-wider"
                   name="code"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    userTouchedRef.current = true;
+                    setCode(e.target.value.toUpperCase());
+                  }}
                   placeholder="XXXXX-XXXXX"
                   autoComplete="one-time-code"
                   autoCapitalize="characters"

@@ -22,6 +22,7 @@ async function storedCredential(page: Page): Promise<string> {
 }
 
 async function openPairMode(page: Page) {
+  await expect(page.locator("main")).toHaveAttribute("data-auth-ready", "true");
   const pairToggle = page.getByRole("button", { name: /Pair with a one-time code/i });
   if (await pairToggle.isVisible().catch(() => false)) {
     await pairToggle.click();
