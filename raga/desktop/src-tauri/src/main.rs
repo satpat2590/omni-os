@@ -97,6 +97,7 @@ struct Status {
     paused: bool,
     ended: bool,
     bands: Vec<f32>,
+    trace: Vec<f32>,
 }
 #[tauri::command]
 async fn play(
@@ -185,6 +186,9 @@ fn status(output: State<Output>) -> Option<Status> {
         paused: p.sink.is_paused(),
         ended: p.sink.empty(),
         failed: p.failed.load(std::sync::atomic::Ordering::Acquire),
+        trace: (0..256)
+            .map(|i| f32::from_bits(p.meter.buf[(pos + i * 8) % N].load(Relaxed)))
+            .collect(),
         bands,
     })
 }
