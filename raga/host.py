@@ -78,14 +78,16 @@ def scan(cur):
         cur.execute("select track from raga.memberships where root=%s", (root_id,))
         previous = {row[0] for row in cur.fetchall()}
         current = set()
-        for folder, _, names in os.walk(root, followlinks=False):
+        errors = []
+        for folder, _, names in os.walk(root, followlinks=False, onerror=errors.append):
             for name in names:
                 file = Path(folder) / name
                 if file.suffix.lower() not in FORMATS:
                     continue
                 try:
                     info = file.lstat()
-                except OSError:
+                except OSError as exc:
+                    errors.append(exc)
                     continue
                 if not stat.S_ISREG(info.st_mode):
                     continue
@@ -106,6 +108,8 @@ def scan(cur):
                         row = cur.fetchone()
                     indexed[file] = row[0]
                 current.add(indexed[file])
+        if errors:
+            continue
         if previous != current:
             changed = True
             cur.executemany(
@@ -273,3 +277,12 @@ def manage(conn, opts):
             result = library(cur)["folders"]
     print(json.dumps(result, indent=None if opts.json else 2))
     return 0
+
+
+def shared(cur, track):
+    cur.execute(
+        """select exists(select 1 from raga.memberships m join raga.roots r on r.id=m.root
+                where m.track=%s and r.online)""",
+        (track,),
+    )
+    return cur.fetchone()[0]

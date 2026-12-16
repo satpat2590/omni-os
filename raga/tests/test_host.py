@@ -1,5 +1,7 @@
 import asyncio
+import io
 import uuid
+import wave
 from contextlib import closing
 
 from raga import db, host
@@ -42,7 +44,11 @@ def test_private_host(conn, raga_dsn, tmp_path):
     sub = root / "set"
     sub.mkdir(parents=True)
     track = sub / "test.wav"
-    audio = b"RIFF1234WAVE123456789"
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setparams((1, 1, 44100, 0, "NONE", "NONE"))
+        wav.writeframes(b"123456789")
+    audio = buf.getvalue()
     track.write_bytes(audio)
     (root / "other.txt").write_text("private")
     (root / "link.wav").symlink_to(track)
@@ -80,7 +86,7 @@ def test_private_host(conn, raga_dsn, tmp_path):
             for spec, expected in [
                 ("0-3", b"RIFF"),
                 ("-3", b"789"),
-                ("12-", b"123456789"),
+                ("44-", b"123456789"),
             ]:
                 response = await client.get(
                     url, headers={**headers, "Range": "bytes=" + spec}
@@ -115,6 +121,11 @@ def test_private_host(conn, raga_dsn, tmp_path):
             assert (
                 await (await client.get(key + "?revision=1", headers=headers)).json()
             )["data"]["tempo"] == 120
+            assert (
+                await client.post(
+                    PREFIX + "/assets", headers=headers, data=b"RIFF1234WAVE"
+                )
+            ).status == 415
             asset = await (
                 await client.post(PREFIX + "/assets", headers=headers, data=audio)
             ).json()
@@ -131,3 +142,26 @@ def test_private_host(conn, raga_dsn, tmp_path):
             ).status == 401
 
     asyncio.run(run())
+
+
+def test_partial_scan_and_live_grant(conn, tmp_path, monkeypatch):
+    (tmp_path / "track.mp3").write_bytes(b"audio")
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            "insert into raga.roots(id,path) values(%s,%s)",
+            (str(uuid.uuid4()), str(tmp_path.resolve())),
+        )
+        host.scan(cur)
+        track = host.library(cur)["tracks"][0]["id"]
+
+        def partial(root, *, followlinks, onerror):
+            onerror(PermissionError())
+            return []
+
+        monkeypatch.setattr(host.os, "walk", partial)
+        host.scan(cur)
+        assert host.shared(cur, track)
+        opened = host.open_audio(cur, track)
+        with opened[0]:
+            cur.execute("delete from raga.roots")
+            assert not host.shared(cur, track)

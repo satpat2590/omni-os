@@ -2,11 +2,14 @@
 
 import asyncio
 import hashlib
+import io
 import json
 import mimetypes
 import re
+import struct
 import time
 import uuid
+import wave
 from collections import deque
 from contextlib import closing, suppress
 
@@ -201,6 +204,8 @@ def create_app(dsn, refresh=60):
                 if time.monotonic() - last >= 2:
                     try:
                         await auth(req, "stream")
+                        if not await call(host.shared, track):
+                            raise web.HTTPForbidden()
                     except web.HTTPException:
                         if req.transport:
                             req.transport.close()
@@ -267,8 +272,19 @@ def create_app(dsn, refresh=60):
     async def assets(req):
         if req.method == "POST":
             data = await req.read()
-            if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
-                raise web.HTTPUnsupportedMediaType()
+            try:
+                with wave.open(io.BytesIO(data)) as wav:
+                    frames = wav.getnframes()
+                    expected = frames * wav.getnchannels() * wav.getsampwidth()
+                    if (
+                        wav.getnchannels() not in (1, 2)
+                        or not 8000 <= wav.getframerate() <= 192000
+                        or not 0 < expected <= len(data)
+                        or len(wav.readframes(frames)) != expected
+                    ):
+                        raise web.HTTPUnsupportedMediaType()
+            except (wave.Error, EOFError, struct.error, ValueError, RuntimeError):
+                raise web.HTTPUnsupportedMediaType() from None
             key = hashlib.sha256(data).hexdigest()
             return web.json_response({"id": await call(asset_query, key, data)})
         return web.Response(
