@@ -20,6 +20,7 @@ export type Status = {
   ended: boolean;
   failed: boolean;
   bands: number[];
+  trace: number[];
 };
 export function visible(
   lib: Library,
