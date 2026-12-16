@@ -226,7 +226,10 @@ function Field(props: Props) {
         for (let i = 0; i < 256; i++) {
           ctx.lineTo(
             w * (i / 255 - 0.5),
-            -r * 0.86 * (samples[i] || 0) * level,
+            -r *
+              0.86 *
+              (samples[Math.round((i * (2.1 - speed)) / 2)] || 0) *
+              level,
           );
         }
         for (const width of [20, 7, 2]) {
