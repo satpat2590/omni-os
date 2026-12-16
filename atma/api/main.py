@@ -187,6 +187,26 @@ def parse_datetime(value: Optional[str]) -> Optional[datetime]:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def _iso_utc(value) -> Optional[str]:
+    """Format a datetime or ISO string as an ISO-8601 UTC timestamp string."""
+    dt = parse_datetime(value)
+    if dt is None:
+        return None
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _completion_connection_name(item: Dict) -> Optional[str]:
+    """Resolve the acting connection's name from the row or its check_in actor snapshot."""
+    if item.get("connection_name"):
+        return item["connection_name"]
+    check_in = item.get("check_in")
+    if isinstance(check_in, dict):
+        actor = check_in.get("actor")
+        if isinstance(actor, dict) and actor.get("name"):
+            return actor["name"]
+    return None
+
+
 def due_sort_key(task: Dict) -> datetime:
     due_date = parse_datetime(task.get("due_date"))
     return due_date or datetime.max.replace(tzinfo=timezone.utc)
@@ -314,8 +334,10 @@ def fetch_completion_rows(limit: Optional[int] = None, offset: int = 0, *, owner
     statement = (
         "select c.*, case when t.id is null then null"
         " else json_build_object('title', t.title, 'category', t.category) end as tasks,"
+        " coalesce(c.check_in->'actor'->>'name', conn.name) as connection_name,"
         " a.verdict, a.rationale"
         " from task_completions c left join tasks t on t.id = c.task_id"
+        " left join atma_connections conn on conn.id = c.connection_id"
         " left join lateral (select verdict, rationale from dokim_assessments d where d.completion_id = c.id"
         " order by d.created_at desc, d.id desc limit 1) a on true"
     )
@@ -359,6 +381,7 @@ def transform_completion_rows(rows: List[Dict]) -> List[Dict]:
                 "credit_state": item.get("credit_state") or "unverified",
                 "source": item.get("source") or SELF_REPORT,
                 "connection_id": item.get("connection_id"),
+                "connection_name": _completion_connection_name(item),
                 "verdict": item.get("verdict"),
                 "rationale": item.get("rationale"),
             }
@@ -1280,7 +1303,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     tags = db.table("tags").select("*").execute().data or []
     if owner_id is not None:
         tasks = db.query(
-            "SELECT id, category, verification FROM public.tasks WHERE assigned_to = %s OR assigned_to IS NULL",
+            "SELECT id, category, verification, is_active FROM public.tasks WHERE assigned_to = %s OR assigned_to IS NULL",
             (int(owner_id),),
         )
         task_ids_allowed = {t["id"] for t in tasks}
@@ -1291,16 +1314,18 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         )
         completion_rows = (
             db.query(
-                "SELECT task_id, points, credit_state FROM public.task_completions WHERE task_id = ANY(%s)",
+                "SELECT task_id, points, credit_state, completed_at FROM public.task_completions WHERE task_id = ANY(%s)",
                 (list(task_ids_allowed),),
             )
             if task_ids_allowed
             else []
         )
     else:
-        tasks = db.table("tasks").select("id, category, verification").execute().data or []
+        tasks = db.table("tasks").select("id, category, verification, is_active").execute().data or []
         task_tag_rows = db.table("task_tags").select("*").execute().data or []
-        completion_rows = db.table("task_completions").select("task_id, points, credit_state").execute().data or []
+        completion_rows = (
+            db.table("task_completions").select("task_id, points, credit_state, completed_at").execute().data or []
+        )
 
     tags_by_id = {tag["id"]: tag for tag in tags}
     children_by_parent = defaultdict(list)
@@ -1309,9 +1334,20 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
 
     task_category_by_id = {task["id"]: task.get("category") for task in tasks}
     task_credit_mode_by_id = {task["id"]: _task_credit_mode(task) for task in tasks}
+    active_task_ids = {task["id"] for task in tasks if task.get("is_active")}
     task_tags_map = defaultdict(list)
+    tag_active_tasks = defaultdict(set)
     for row in task_tag_rows:
-        task_tags_map[row["task_id"]].append(row["tag_id"])
+        tid = row["task_id"]
+        tag_id_val = row["tag_id"]
+        task_tags_map[tid].append(tag_id_val)
+        if tid in active_task_ids:
+            tag_active_tasks[tag_id_val].add(tid)
+
+    category_active_tasks = defaultdict(set)
+    for task in tasks:
+        if task.get("is_active") and task.get("category"):
+            category_active_tasks[task["category"]].add(task["id"])
 
     path_cache: Dict[int, str] = {}
 
@@ -1321,7 +1357,9 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
 
         parts = []
         current_id = tag_id
-        while current_id:
+        seen = set()
+        while current_id and current_id not in seen:
+            seen.add(current_id)
             tag = tags_by_id.get(current_id)
             if not tag:
                 break
@@ -1337,6 +1375,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     tag_verified_points = defaultdict(float)
     tag_self_verified_points = defaultdict(float)
     tag_unverified_points = defaultdict(float)
+    tag_last_completed: Dict[int, datetime] = {}
 
     category_points = defaultdict(float)
     category_verified_points = defaultdict(float)
@@ -1344,9 +1383,11 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     category_unverified_points = defaultdict(float)
     category_completions = Counter()
     category_verified_completions = Counter()
+    category_last_completed: Dict[str, datetime] = {}
 
     total_completions = 0
     total_verified_completions = 0
+    root_last_completed: Optional[datetime] = None
 
     for completion in completion_rows:
         task_id = completion["task_id"]
@@ -1354,19 +1395,26 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         state = _normalize_credit_state(completion.get("credit_state"))
         task_mode = task_credit_mode_by_id.get(task_id, "standard")
         eff_points = _effective_points(raw_points, state, credit, task_mode)
-        # Counters follow book credit. Point totals below are unchanged.
+        # Counters and recency follow book credit. Point totals below are unchanged.
         earns = _completion_earns_points(raw_points)
+        comp_at = parse_datetime(completion.get("completed_at")) if earns else None
 
         if earns:
             total_completions += 1
             if state == "verified":
                 total_verified_completions += 1
+            if comp_at is not None and (root_last_completed is None or comp_at > root_last_completed):
+                root_last_completed = comp_at
 
         category = task_category_by_id.get(task_id)
         if category:
             category_points[category] += eff_points
             if earns:
                 category_completions[category] += 1
+                if comp_at is not None and (
+                    category not in category_last_completed or comp_at > category_last_completed[category]
+                ):
+                    category_last_completed[category] = comp_at
             if state == "verified":
                 category_verified_points[category] += raw_points
                 if earns:
@@ -1385,6 +1433,10 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         for tag_id in tag_ids:
             if earns:
                 task_counts[tag_id] += 1
+                if comp_at is not None and (
+                    tag_id not in tag_last_completed or comp_at > tag_last_completed[tag_id]
+                ):
+                    tag_last_completed[tag_id] = comp_at
             tag_points[tag_id] += split_eff
             if state == "verified":
                 if earns:
@@ -1395,7 +1447,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
             else:
                 tag_unverified_points[tag_id] += split_raw
 
-    def build_tag_node(tag: Dict) -> Dict:
+    def build_tag_node(tag: Dict):
         tag_id = tag["id"]
         pts = tag_points.get(tag_id, 0.0)
         v_pts = tag_verified_points.get(tag_id, 0.0)
@@ -1403,10 +1455,12 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         uv_pts = tag_unverified_points.get(tag_id, 0.0)
         completed = task_counts[tag_id]
         v_completed = verified_task_counts[tag_id]
+        subtree_active = set(tag_active_tasks.get(tag_id, ()))
+        last_at = tag_last_completed.get(tag_id)
         children = []
 
         for child in sorted(children_by_parent.get(tag["id"], []), key=lambda item: item["name"]):
-            child_node = build_tag_node(child)
+            child_node, child_active, child_last = build_tag_node(child)
             children.append(child_node)
             pts += float(child_node["points"])
             v_pts += float(child_node["verified_points"])
@@ -1414,18 +1468,30 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
             uv_pts += float(child_node["unverified_points"])
             completed += child_node["completed_tasks"]
             v_completed += child_node["verified_completions"]
+            subtree_active |= child_active
+            if child_last is not None and (last_at is None or child_last > last_at):
+                last_at = child_last
 
-        return {
+        node = {
+            "tag_id": tag_id,
             "name": tag["name"],
+            "category": tag.get("category"),
             "points": _round_pts(pts),
             "verified_points": _round_pts(v_pts),
             "self_verified_points": _round_pts(sv_pts),
             "unverified_points": _round_pts(uv_pts),
             "completed_tasks": completed,
             "verified_completions": v_completed,
+            "active_tasks": len(subtree_active),
+            "last_completed_at": _iso_utc(last_at),
             "path": get_local_tag_path(tag_id),
             "children": children,
         }
+        return node, subtree_active, last_at
+
+    root_active_tasks = sum(
+        1 for task in tasks if task.get("is_active") and task.get("category") != governance.ERRAND
+    )
 
     root = {
         "name": "All Skills",
@@ -1436,6 +1502,8 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         "unverified_points": _round_pts(sum(category_unverified_points.values())),
         "completed_tasks": total_completions,
         "verified_completions": total_verified_completions,
+        "active_tasks": root_active_tasks,
+        "last_completed_at": _iso_utc(root_last_completed),
         "children": [],
     }
 
@@ -1448,17 +1516,9 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
     ]
 
     for category in categories:
-        category_node = {
-            "name": category.title(),
-            "points": _round_pts(category_points.get(category, 0.0)),
-            "verified_points": _round_pts(category_verified_points.get(category, 0.0)),
-            "self_verified_points": _round_pts(category_self_verified_points.get(category, 0.0)),
-            "unverified_points": _round_pts(category_unverified_points.get(category, 0.0)),
-            "completed_tasks": category_completions.get(category, 0),
-            "verified_completions": category_verified_completions.get(category, 0),
-            "category": category,
-            "children": [],
-        }
+        cat_active = set(category_active_tasks.get(category, ()))
+        cat_last = category_last_completed.get(category)
+        category_children = []
 
         root_tags = sorted(
             [tag for tag in tags if tag.get("category") == category and tag.get("parent_tag_id") is None],
@@ -1466,18 +1526,340 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         )
 
         for tag in root_tags:
-            tag_node = build_tag_node(tag)
-            category_node["children"].append(tag_node)
+            tag_node, tag_active, tag_last = build_tag_node(tag)
+            category_children.append(tag_node)
+            cat_active |= tag_active
+            if tag_last is not None and (cat_last is None or tag_last > cat_last):
+                cat_last = tag_last
+
+        if cat_last is not None and (root_last_completed is None or cat_last > root_last_completed):
+            root_last_completed = cat_last
+            root["last_completed_at"] = _iso_utc(root_last_completed)
+
+        category_node = {
+            "tag_id": None,
+            "name": category.title(),
+            "points": _round_pts(category_points.get(category, 0.0)),
+            "verified_points": _round_pts(category_verified_points.get(category, 0.0)),
+            "self_verified_points": _round_pts(category_self_verified_points.get(category, 0.0)),
+            "unverified_points": _round_pts(category_unverified_points.get(category, 0.0)),
+            "completed_tasks": category_completions.get(category, 0),
+            "verified_completions": category_verified_completions.get(category, 0),
+            "active_tasks": len(cat_active),
+            "last_completed_at": _iso_utc(cat_last),
+            "category": category,
+            "children": category_children,
+        }
 
         root["children"].append(category_node)
 
     return root
 
 
+def build_skill_tree_node_detail(
+    *,
+    tag_id: Optional[int] = None,
+    category: Optional[str] = None,
+    credit: CreditFilter = "all",
+    owner_id: Optional[int] = None,
+    limit: int = 30,
+) -> Optional[Dict]:
+    """Build drill-down detail (rollups, active tasks, recent completions) for a tag subtree or category."""
+    if credit not in VALID_CREDIT_FILTERS:
+        raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
+    if (tag_id is None) == (category is None):
+        raise ValueError("Provide exactly one of tag_id or category")
+    limit = int(limit)
+    if limit < 1 or limit > 100:
+        raise ValueError("limit must be between 1 and 100")
+
+    tags = db.table("tags").select("*").execute().data or []
+    tags_by_id = {tag["id"]: tag for tag in tags}
+    children_by_parent = defaultdict(list)
+    for tag in tags:
+        children_by_parent[tag.get("parent_tag_id")].append(tag)
+
+    def get_tag_path_parts(tid: int) -> List[str]:
+        parts = []
+        current_id = tid
+        seen = set()
+        while current_id and current_id not in seen:
+            seen.add(current_id)
+            t = tags_by_id.get(current_id)
+            if not t:
+                break
+            parts.insert(0, t["name"])
+            current_id = t.get("parent_tag_id")
+        return parts
+
+    if tag_id is not None:
+        root_tag = tags_by_id.get(int(tag_id))
+        if root_tag is None:
+            return None
+        subtree_tag_ids = set()
+        stack = [root_tag["id"]]
+        while stack:
+            current = stack.pop()
+            if current in subtree_tag_ids:
+                continue
+            subtree_tag_ids.add(current)
+            for child in children_by_parent.get(current, []):
+                stack.append(child["id"])
+
+        node_kind = "tag"
+        node_tag_id: Optional[int] = root_tag["id"]
+        node_name = root_tag["name"]
+        node_category = root_tag.get("category") or ""
+        node_path = "/".join(get_tag_path_parts(root_tag["id"]))
+
+        if owner_id is not None:
+            matching_tasks = db.query(
+                """SELECT DISTINCT t.*
+                     FROM public.tasks t
+                     JOIN public.task_tags tt ON tt.task_id = t.id
+                    WHERE tt.tag_id = ANY(%s)
+                      AND (t.assigned_to = %s OR t.assigned_to IS NULL)
+                    ORDER BY t.id""",
+                (list(subtree_tag_ids), int(owner_id)),
+            )
+        else:
+            matching_tasks = db.query(
+                """SELECT DISTINCT t.*
+                     FROM public.tasks t
+                     JOIN public.task_tags tt ON tt.task_id = t.id
+                    WHERE tt.tag_id = ANY(%s)
+                    ORDER BY t.id""",
+                (list(subtree_tag_ids),),
+            )
+    else:
+        category_key = (category or "").strip().lower()
+        if not category_key:
+            return None
+        subtree_tag_ids = {t["id"] for t in tags if t.get("category") == category_key}
+        node_kind = "category"
+        node_tag_id = None
+        node_name = category_key.title()
+        node_category = category_key
+        node_path = ""
+
+        if owner_id is not None:
+            matching_tasks = db.query(
+                """SELECT t.*
+                     FROM public.tasks t
+                    WHERE t.category = %s
+                      AND (t.assigned_to = %s OR t.assigned_to IS NULL)
+                    ORDER BY t.id""",
+                (category_key, int(owner_id)),
+            )
+        else:
+            matching_tasks = db.query(
+                """SELECT t.*
+                     FROM public.tasks t
+                    WHERE t.category = %s
+                    ORDER BY t.id""",
+                (category_key,),
+            )
+
+    matching_task_ids = [t["id"] for t in matching_tasks]
+    task_credit_mode_by_id = {t["id"]: _task_credit_mode(t) for t in matching_tasks}
+
+    task_tags_map: Dict[int, List[int]] = defaultdict(list)
+    if matching_task_ids:
+        all_task_tag_rows = db.query(
+            "SELECT task_id, tag_id FROM public.task_tags WHERE task_id = ANY(%s)",
+            (matching_task_ids,),
+        )
+        for row in all_task_tag_rows:
+            task_tags_map[row["task_id"]].append(row["tag_id"])
+
+    pts = 0.0
+    v_pts = 0.0
+    sv_pts = 0.0
+    uv_pts = 0.0
+    completed_tasks = 0
+    verified_completions = 0
+    last_completed_at: Optional[datetime] = None
+
+    if matching_task_ids:
+        all_completions = db.query(
+            "SELECT task_id, points, credit_state, completed_at FROM public.task_completions WHERE task_id = ANY(%s)",
+            (matching_task_ids,),
+        )
+        for comp in all_completions:
+            tid = comp["task_id"]
+            raw_points = float(comp.get("points", 0) or 0)
+            state = _normalize_credit_state(comp.get("credit_state"))
+            task_mode = task_credit_mode_by_id.get(tid, "standard")
+            eff_points = _effective_points(raw_points, state, credit, task_mode)
+            earns = _completion_earns_points(raw_points)
+            comp_at = parse_datetime(comp.get("completed_at")) if earns else None
+
+            if node_kind == "tag":
+                all_tids = task_tags_map.get(tid, [])
+                if not all_tids:
+                    continue
+                in_subtree = sum(1 for link_id in all_tids if link_id in subtree_tag_ids)
+                if not in_subtree:
+                    continue
+                weight = in_subtree / len(all_tids)
+                pts += eff_points * weight
+                if state == "verified":
+                    v_pts += raw_points * weight
+                elif state == "self_verified":
+                    sv_pts += raw_points * weight
+                else:
+                    uv_pts += raw_points * weight
+                if earns:
+                    completed_tasks += in_subtree
+                    if state == "verified":
+                        verified_completions += in_subtree
+                    if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
+                        last_completed_at = comp_at
+            else:
+                pts += eff_points
+                if state == "verified":
+                    v_pts += raw_points
+                elif state == "self_verified":
+                    sv_pts += raw_points
+                else:
+                    uv_pts += raw_points
+                if earns:
+                    completed_tasks += 1
+                    if state == "verified":
+                        verified_completions += 1
+                    if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
+                        last_completed_at = comp_at
+
+    active_rows = [t for t in matching_tasks if t.get("is_active")]
+    progress_by_task: Dict[int, Dict] = {}
+    scheduled = [t for t in active_rows if t.get("routine")]
+    if scheduled:
+        now = datetime.now(timezone.utc)
+        earliest = min(routines.window(t["routine"], parse_datetime(t["created_at"]), now)[0] for t in scheduled)
+        recent_stamps = db.query(
+            """SELECT task_id, completed_at FROM public.task_completions
+                WHERE task_id = ANY(%s) AND completed_at >= %s AND completed_at <= %s""",
+            ([t["id"] for t in scheduled], earliest, now),
+        )
+        stamps = defaultdict(list)
+        for event in recent_stamps:
+            stamps[event["task_id"]].append(parse_datetime(event["completed_at"]))
+        for t in scheduled:
+            progress_by_task[t["id"]] = routines.progress(
+                t["routine"], parse_datetime(t["created_at"]), now, stamps[t["id"]]
+            )
+
+    active_rows.sort(key=lambda t: (due_sort_key(t), t["id"]))
+    active_summaries = [
+        {
+            "id": t["id"],
+            "title": t["title"],
+            "kind": governance.task_kind(t),
+            "is_active": bool(t.get("is_active")),
+            "due_date": _iso_utc(t.get("due_date")),
+            "progress": progress_by_task.get(t["id"]),
+            "soul_tree_paths": [
+                {
+                    "tag_id": link_id,
+                    "category": tags_by_id[link_id].get("category"),
+                    "path": get_tag_path_parts(link_id),
+                }
+                for link_id in sorted(set(task_tags_map.get(t["id"], [])))
+                if link_id in tags_by_id
+            ],
+        }
+        for t in active_rows
+    ]
+
+    recent_completions: List[Dict] = []
+    if matching_task_ids:
+        recent_rows = db.query(
+            """SELECT c.id, c.task_id, c.points, c.credit_state, c.completed_at, c.notes,
+                      c.source, c.check_in, c.connection_id,
+                      COALESCE(c.check_in->'actor'->>'name', conn.name) AS connection_name,
+                      t.title AS task_title,
+                      a.verdict
+                 FROM public.task_completions c
+                 LEFT JOIN public.tasks t ON t.id = c.task_id
+                 LEFT JOIN public.atma_connections conn ON conn.id = c.connection_id
+                 LEFT JOIN LATERAL (
+                     SELECT verdict
+                       FROM public.dokim_assessments d
+                      WHERE d.completion_id = c.id
+                      ORDER BY d.created_at DESC, d.id DESC
+                      LIMIT 1
+                 ) a ON true
+                WHERE c.task_id = ANY(%s)
+                ORDER BY c.completed_at DESC, c.id DESC
+                LIMIT %s""",
+            (matching_task_ids, limit),
+        )
+        for row in recent_rows:
+            snap = row.get("check_in") if isinstance(row.get("check_in"), dict) else {}
+            recent_completions.append(
+                {
+                    "id": row["id"],
+                    "task_id": row["task_id"],
+                    "task_title": snap.get("title") or row.get("task_title") or "Unknown Task",
+                    "points": int(row.get("points") or 0),
+                    "credit_state": _normalize_credit_state(row.get("credit_state")),
+                    "verdict": row.get("verdict"),
+                    "completed_at": _iso_utc(row.get("completed_at")),
+                    "notes": row.get("notes"),
+                    "source": row.get("source") or SELF_REPORT,
+                    "connection_name": _completion_connection_name(row),
+                }
+            )
+
+    return {
+        "kind": node_kind,
+        "tag_id": node_tag_id,
+        "name": node_name,
+        "category": node_category,
+        "path": node_path,
+        "credit": credit,
+        "points": _round_pts(pts),
+        "verified_points": _round_pts(v_pts),
+        "self_verified_points": _round_pts(sv_pts),
+        "unverified_points": _round_pts(uv_pts),
+        "completed_tasks": completed_tasks,
+        "verified_completions": verified_completions,
+        "last_completed_at": _iso_utc(last_completed_at),
+        "active_tasks": active_summaries,
+        "recent_completions": recent_completions,
+    }
+
+
 @app.get("/api/skill-tree")
 async def get_skill_tree(credit: CreditFilter = Query("all")):
     """Get hierarchical skill tree with credit-segmented points"""
     return build_skill_tree_payload(credit=credit)
+
+
+@app.get("/api/skill-tree/nodes/{tag_id}")
+async def get_skill_tree_node(
+    tag_id: int,
+    credit: CreditFilter = Query("all"),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Get Soul Tree rollup, active tasks, and recent completions for one tag subtree."""
+    detail = build_skill_tree_node_detail(tag_id=tag_id, credit=credit, limit=limit)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Tag not found")
+    return detail
+
+
+@app.get("/api/skill-tree/categories/{category}")
+async def get_skill_tree_category(
+    category: str,
+    credit: CreditFilter = Query("all"),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Get Soul Tree rollup, active tasks, and recent completions for one category domain."""
+    detail = build_skill_tree_node_detail(category=category, credit=credit, limit=limit)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return detail
 
 
 ######## Agent-only API surface for Hermes / MCP wrappers

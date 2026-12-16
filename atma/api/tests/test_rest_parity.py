@@ -38,6 +38,8 @@ TWINS = {
     "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),
     "atma_run_dokim_check": ("POST", "/api/dokim/run"),
     "atma_get_skill_tree": ("GET", "/api/skill-tree"),
+    "atma_get_skill_tree_node": ("GET", "/api/skill-tree/nodes/{tag_id}"),
+    "atma_get_skill_tree_category": ("GET", "/api/skill-tree/categories/{category}"),
     "board_list": ("GET", "/api/board"),
     "board_show": ("GET", "/api/board/{card_id}"),
     "board_add": ("POST", "/api/board"),
@@ -297,6 +299,8 @@ async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
             conforms(document, "DokimAssessment", assess_row)
         conforms(document, "DokimRunResult", (await http.post("/api/dokim/run", json={"proactive": False}, headers=h)).json())
         conforms(document, "SkillTree", (await http.get("/api/skill-tree", headers=h)).json())
+        conforms(document, "SkillTreeNodeDetail", (await http.get(f"/api/skill-tree/nodes/{tag}", headers=h)).json())
+        conforms(document, "SkillTreeNodeDetail", (await http.get("/api/skill-tree/categories/mental", headers=h)).json())
         conforms(document, "Error", (await http.get("/api/tasks/999999", headers=h)).json())
         conforms(document, "Discovery", (await http.get("/.well-known/atma")).json())
 
