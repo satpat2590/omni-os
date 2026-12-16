@@ -189,7 +189,7 @@ export function Remote({ volume }: { volume: number }) {
   function forget() {
     run(async () => {
       stop();
-      await call("forget");
+      await call("forget", null, paired ? origin : null);
       localStorage.removeItem("raga.host");
       host("");
       reset();

@@ -122,6 +122,11 @@ pub async fn remote(
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = ACCESS.lock().map_err(|_| "Host busy")?;
         if action == "forget" {
+            if let Some(expected) = origin {
+                if endpoint(&expected)? != auth()?.0 {
+                    return Err("Paired host changed. Reconnect first.".into());
+                }
+            }
             entry()?
                 .delete_credential()
                 .map_err(|_| "Could not remove the device credential")?;
