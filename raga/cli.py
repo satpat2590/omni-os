@@ -15,7 +15,7 @@ import json
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-from . import db
+from . import db, host
 from .ingest import PROVIDERS, Ingestor
 
 
@@ -128,6 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("plays", "sessions"):
         p = sub.add_parser(name, help=f"latest {name}")
         p.add_argument("--limit", type=int, default=20)
+    host.parsers(sub)
     for p in sub.choices.values():
         p.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
@@ -148,7 +149,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"raga: {exc}", file=sys.stderr)
         return 3
     try:
-        return COMMANDS[opts.cmd](conn, opts)
+        return COMMANDS.get(opts.cmd, host.manage)(conn, opts)
     except db.RagaDBError as exc:
         print(f"raga: {exc}", file=sys.stderr)
         return 3
