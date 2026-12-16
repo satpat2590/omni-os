@@ -1,3 +1,4 @@
+import { ArrowLeft, Search, Sparkles, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -11,6 +12,7 @@ import {
   type TaskFields,
 } from "../api/client";
 import { localZone } from "../tasks";
+import { domainPalette } from "../theme/domains";
 
 type KindChoice = "auto" | "task" | "routine" | "errand";
 
@@ -27,7 +29,8 @@ export interface Picked {
 }
 
 export function tagLabel(tag: Pick<Tag, "category" | "path">) {
-  return [tag.category.charAt(0).toUpperCase() + tag.category.slice(1), ...tag.path].join(" → ");
+  const cat = tag.category ? tag.category.charAt(0).toUpperCase() + tag.category.slice(1) : "";
+  return [cat, ...tag.path].filter(Boolean).join(" → ");
 }
 
 /** Optional: file the task under a Soul Tree path. Without a pick, Atma classifies it itself. */
@@ -50,6 +53,7 @@ export function SoulTreePicker({
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -64,12 +68,15 @@ export function SoulTreePicker({
 
   async function suggest() {
     setNote(null);
+    setSuggesting(true);
     try {
       const preview = await api.preview(conn, title);
       setSuggestions(preview.suggestions);
       if (preview.suggestions.length === 0) setNote("No suggestions for this title.");
     } catch (error) {
       setNote(error instanceof Offline ? "Suggestions need the bridge." : (error as Error).message);
+    } finally {
+      setSuggesting(false);
     }
   }
 
@@ -80,65 +87,149 @@ export function SoulTreePicker({
       : [];
 
   return (
-    <fieldset className="picker">
-      <legend>{legend}</legend>
+    <fieldset
+      className="space-y-3 rounded-xl p-4"
+      style={{
+        background: "var(--surface-2)",
+        border: "1px solid var(--border-subtle)",
+      }}
+    >
+      <legend
+        className="px-1 text-xs font-semibold uppercase tracking-wider"
+        style={{ color: "var(--ink-secondary)" }}
+      >
+        {legend}
+      </legend>
+
       {value ? (
-        <div className="row">
-          <span className="tag">{value.label}</span>
-          <button type="button" className="quiet" onClick={() => onChange(null)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="sanctuary-pill"
+            style={{
+              background: "var(--accent-emerald-soft)",
+              borderColor: "color-mix(in srgb, var(--accent-emerald) 40%, transparent)",
+              color: "var(--ink-primary)",
+            }}
+          >
+            {value.label}
+          </span>
+          <button
+            type="button"
+            className="sanctuary-btn-ghost px-2.5 py-1 text-xs"
+            onClick={() => onChange(null)}
+          >
+            <X className="h-3 w-3" />
             Clear
           </button>
         </div>
       ) : (
-        <p className="muted">{emptyHint}</p>
+        <p className="text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+          {emptyHint}
+        </p>
       )}
-      <div className="row">
-        <button type="button" className="quiet" onClick={suggest} disabled={!title.trim()}>
-          Suggest from title
+
+      <div>
+        <button
+          type="button"
+          className="sanctuary-btn-ghost px-3 py-1.5 text-xs"
+          onClick={suggest}
+          disabled={!title.trim() || suggesting}
+        >
+          <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--accent-emerald)" }} />
+          {suggesting ? "Suggesting…" : "Suggest from title"}
         </button>
       </div>
+
       {suggestions && suggestions.length > 0 && (
-        <ul className="choices" aria-label="Suggestions">
+        <ul className="space-y-1.5" aria-label="Suggestions">
           {suggestions.map((s) => {
             const label = s.label ?? [s.category, ...s.path].join(" → ");
+            const palette = domainPalette(s.category);
             return (
               <li key={label}>
                 <button
                   type="button"
-                  className="quiet"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors"
+                  style={{
+                    background: "var(--surface-1)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--ink-primary)",
+                  }}
                   disabled={s.tag_id == null}
                   title={s.tag_id == null ? "Not in your Soul Tree yet" : undefined}
                   onClick={() => s.tag_id != null && onChange({ tagId: s.tag_id, label })}
                 >
-                  {label} <span className="muted">{Math.round(s.confidence * 100)}%</span>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: palette.base }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  <span className="font-mono-num shrink-0" style={{ color: "var(--ink-muted)" }}>
+                    {Math.round(s.confidence * 100)}%
+                  </span>
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+
       {Array.isArray(tags) && tags.length > 0 && (
-        <label>
-          Search your tree
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. algebra" />
+        <label className="block space-y-1.5 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+          <span>Search your tree</span>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+              style={{ color: "var(--ink-muted)" }}
+            />
+            <input
+              className="sanctuary-input pl-8 text-sm"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="e.g. algebra"
+            />
+          </div>
         </label>
       )}
+
       {matches.length > 0 && (
-        <ul className="choices" aria-label="Matching paths">
-          {matches.map((tag) => (
-            <li key={tag.id}>
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => onChange({ tagId: tag.id, label: tagLabel(tag) })}
-              >
-                {tagLabel(tag)}
-              </button>
-            </li>
-          ))}
+        <ul className="max-h-48 space-y-1 overflow-y-auto" aria-label="Matching paths">
+          {matches.map((tag) => {
+            const palette = domainPalette(tag.category);
+            const label = tagLabel(tag);
+            return (
+              <li key={tag.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs transition-colors hover:opacity-95"
+                  style={{
+                    background: "var(--surface-1)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--ink-primary)",
+                  }}
+                  onClick={() => onChange({ tagId: tag.id, label })}
+                >
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: palette.base }}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {note && <p className="muted">{note}</p>}
+
+      {note && (
+        <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+          {note}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -200,64 +291,108 @@ export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
   }
 
   return (
-    <section aria-labelledby="form-title">
-      <h1 id="form-title">{editing ? "Edit task" : "Add a task"}</h1>
-      <form onSubmit={submit} className="card stack">
-        <label>
-          Title
+    <section aria-labelledby="form-title" className="mx-auto max-w-2xl px-4 py-6 pb-24 sm:px-6 md:pb-12">
+      <div className="mb-5 flex items-center gap-3">
+        <button
+          type="button"
+          className="sanctuary-btn-ghost px-2.5 py-1.5 text-xs"
+          onClick={onCancel}
+          aria-label="Back"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <p className="sanctuary-section-label">{editing ? "Refine practice" : "New practice"}</p>
+          <h1 id="form-title" className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            {editing ? "Edit task" : "Add a task"}
+          </h1>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="sanctuary-glass space-y-5 rounded-2xl p-5 sm:p-7">
+        <label className="block space-y-1.5 text-sm font-medium" style={{ color: "var(--ink-secondary)" }}>
+          <span>Title</span>
           <input
+            className="sanctuary-input"
             name="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={255}
+            placeholder="e.g. Run 5k, Meditate 15m, Practice piano"
             required
           />
         </label>
-        <label>
-          Details
+
+        <label className="block space-y-1.5 text-sm font-medium" style={{ color: "var(--ink-secondary)" }}>
+          <span>Details</span>
           <textarea
+            className="sanctuary-input resize-y"
             name="description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
-            placeholder="Optional"
+            placeholder="Optional context or intentions"
           />
         </label>
-        <label>
-          Kind
-          <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as KindChoice)}>
-            {!editing && <option value="auto">Let Atma decide</option>}
-            <option value="task">Task (grows your Soul Tree)</option>
-            <option value="routine">Routine (repeats each week)</option>
-            <option value="errand">Errand (no Soul Tree, no points)</option>
-          </select>
-        </label>
-        {kind === "routine" && (
-          <label>
-            Times per week
-            <input
-              name="per-week"
-              type="number"
-              min={1}
-              max={7}
-              value={perWeek}
-              onChange={(e) => setPerWeek(Number(e.target.value) || 1)}
-            />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm font-medium" style={{ color: "var(--ink-secondary)" }}>
+            <span>Kind</span>
+            <select
+              className="sanctuary-input"
+              name="kind"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as KindChoice)}
+            >
+              {!editing && <option value="auto">Let Atma decide</option>}
+              <option value="task">Task (grows your Soul Tree)</option>
+              <option value="routine">Routine (repeats each week)</option>
+              <option value="errand">Errand (no Soul Tree, no points)</option>
+            </select>
           </label>
-        )}
+
+          {kind === "routine" && (
+            <label
+              className="block space-y-1.5 text-sm font-medium"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              <span>Times per week</span>
+              <input
+                className="sanctuary-input font-mono-num"
+                name="per-week"
+                type="number"
+                min={1}
+                max={7}
+                value={perWeek}
+                onChange={(e) => setPerWeek(Number(e.target.value) || 1)}
+              />
+            </label>
+          )}
+        </div>
+
         {kind !== "errand" && (
           <SoulTreePicker conn={conn} title={title} value={picked} onChange={setPicked} />
         )}
+
         {error && (
-          <p role="alert" className="error">
+          <p
+            role="alert"
+            className="rounded-xl px-3.5 py-2.5 text-sm"
+            style={{
+              background: "var(--accent-rose-soft)",
+              border: "1px solid color-mix(in srgb, var(--accent-rose) 38%, transparent)",
+              color: "var(--accent-rose)",
+            }}
+          >
             {error}
           </p>
         )}
-        <div className="row">
-          <button type="submit" disabled={busy || !title.trim()}>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <button type="submit" className="sanctuary-btn-primary" disabled={busy || !title.trim()}>
             {busy ? "Saving…" : editing ? "Save changes" : "Add task"}
           </button>
-          <button type="button" className="quiet" onClick={onCancel}>
+          <button type="button" className="sanctuary-btn-ghost" onClick={onCancel}>
             Cancel
           </button>
         </div>

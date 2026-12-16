@@ -13,7 +13,6 @@ allowed_globs:
   - "mac/**"
   - "scripts/desktop.py"
   - "dashboard.py"
-  - "mindmap.py"
   - "docs/ATMA-*.md"
   - "docs/DOKIM-*.md"
   - "docs/DATA-MODEL.md"

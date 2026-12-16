@@ -108,6 +108,13 @@ def policy(args):
     print(rows[0]["id"])
 
 
+def set_user(args):
+    use(args.db)
+    from utils import web_auth
+    user = web_auth.upsert_web_user(args.username, args.password, role=args.role, display_name=args.display_name or "")
+    print(user["username"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -123,13 +130,19 @@ def main():
     pol = sub.add_parser("policy")
     pol.add_argument("--db", required=True)
     pol.add_argument("--title", required=True)
+    usr = sub.add_parser("user")
+    usr.add_argument("--db", required=True)
+    usr.add_argument("--username", required=True)
+    usr.add_argument("--password", required=True)
+    usr.add_argument("--role", choices=("owner", "viewer"), default="owner")
+    usr.add_argument("--display-name", default="")
     sub.add_parser("drop").add_argument("--db", required=True)
     args = parser.parse_args()
     if args.action == "drop":
         database_url(args.db)
         admin(f'drop database if exists "{args.db}" with (force)')
     else:
-        {"serve": serve, "invite": invite, "policy": policy}[args.action](args)
+        {"serve": serve, "invite": invite, "policy": policy, "user": set_user}[args.action](args)
 
 
 if __name__ == "__main__":
