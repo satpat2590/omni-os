@@ -78,7 +78,14 @@ try {
             id: args.id,
             paused: false,
             position: 24,
-            bands: Array(32).fill(0.4),
+            bands: Array.from(
+              { length: 32 },
+              (_, i) => 0.35 + 0.32 * Math.cos(i * 0.65),
+            ),
+            trace: Array.from(
+              { length: 256 },
+              (_, i) => 0.4 * Math.sin(i * 0.13) + 0.2 * Math.cos(i * 0.74),
+            ),
           };
         if (cmd === "control") active.paused = args.action === "pause";
         if (cmd === "status") return { ...active, ended: window.ended };
@@ -91,6 +98,39 @@ try {
   await p.getByText("NOW PLAYING").waitFor();
   await p.waitForTimeout(500);
   await p.screenshot({ path: "/tmp/raga-listen.png" });
+  for (const scene of [
+    "Mycelium",
+    "Nebula",
+    "Oscilloscope",
+    "Lotus",
+    "Terminal",
+    "Liquid Ink",
+  ]) {
+    await p.locator(".scene button").first().click();
+    await p.getByRole("button", { name: scene, exact: true }).click();
+    await p.getByRole("button", { name: /Palette/ }).click();
+    await p.keyboard.press("Escape");
+    const canvas = p.locator("canvas");
+    await canvas.waitFor();
+    await p.waitForTimeout(180);
+    assert.match(await canvas.getAttribute("aria-label"), new RegExp(scene));
+    if (scene !== "Liquid Ink")
+      assert(
+        await canvas.evaluate((c) =>
+          c
+            .getContext("2d")
+            .getImageData(0, 0, c.width, c.height)
+            .data.some((v, i) => i % 4 !== 3 && v > 55),
+        ),
+      );
+    if (process.env.RAGA_SHOTS)
+      await p.screenshot({ path: "/tmp/scene-" + scene + ".png" });
+  }
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.waitForTimeout(250);
+  const still = await p.locator("canvas").screenshot();
+  await p.waitForTimeout(150);
+  assert(still.equals(await p.locator("canvas").screenshot()));
   await p.keyboard.press("v");
   await p.waitForSelector(".page1");
   await p.keyboard.press("Escape");
@@ -164,6 +204,14 @@ try {
   await p.screenshot({ path: "/tmp/raga-lab.png" });
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
+  await p.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === "webgl2" ? null : get.call(this, type, ...args);
+    };
+  });
+  await p.reload();
+  await p.locator(".stage>.art").waitFor();
   assert.deepEqual(errors, []);
   console.log("Listening room smoke passed");
 } finally {
