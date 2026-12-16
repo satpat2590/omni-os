@@ -57,8 +57,15 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from main import build_skill_tree_payload, complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
-from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins
+from main import (
+    build_skill_tree_node_detail,
+    build_skill_tree_payload,
+    complete_task_record,
+    fetch_completion_rows,
+    fetch_tasks,
+    transform_completion_rows,
+)
+from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.router import tag_paths_for
@@ -78,7 +85,14 @@ WaitSeconds = Annotated[int, Field(ge=0, le=25)]
 ReviewStatus = Literal["open", "reviewed", "planned", "embedded", "dismissed"]
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Reachable without a credential: what a new client needs to set itself up, and nothing else.
-PUBLIC_PATHS = ("/.well-known/atma", "/.well-known/atma/ca.pem", "/api/pair", "/api/openapi.json")
+PUBLIC_PATHS = (
+    "/.well-known/atma",
+    "/.well-known/atma/ca.pem",
+    "/api/pair",
+    "/api/auth/status",
+    "/api/auth/login",
+    "/api/openapi.json",
+)
 # The app's own files are public too: it holds no data until it pairs, and every /api call it makes
 # carries its credential.
 APP_PREFIX = "/app"
@@ -276,6 +290,12 @@ class SkillTreeQuery(QueryModel):
     credit: Literal["all", "trusted", "verified"] = "all"
 
 
+class SkillTreeDetailQuery(QueryModel):
+    """``GET /api/skill-tree/nodes/{tag_id}`` and ``/api/skill-tree/categories/{category}``."""
+    credit: Literal["all", "trusted", "verified"] = "all"
+    limit: Limit = 30
+
+
 BoardStatusFilter = Literal["all", "open", "backlog", "ready", "in_progress", "review", "blocked",
                             "done", "dropped"]
 
@@ -307,6 +327,26 @@ class BoardCommentBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Annotated[str, Field(min_length=1)]
     request_id: RequestId | None = None
+
+
+WebUserRole = Literal["owner", "viewer"]
+
+
+class WebLoginBody(BaseModel):
+    """The body of ``POST /api/auth/login``."""
+    model_config = ConfigDict(extra="forbid")
+    username: Annotated[str, Field(max_length=120)]
+    password: Annotated[str, Field(max_length=1024)]
+    device: Annotated[str, Field(max_length=64)] | None = None
+
+
+class WebUserUpsertBody(BaseModel):
+    """The body of ``POST /api/auth/users``."""
+    model_config = ConfigDict(extra="forbid")
+    username: Annotated[str, Field(min_length=2, max_length=120)]
+    password: Annotated[str, Field(min_length=8, max_length=1024)]
+    role: WebUserRole = "viewer"
+    display_name: Annotated[str, Field(max_length=120)] = ""
 
 
 class NotFound(LookupError):
@@ -518,6 +558,57 @@ def _require_manage(credential):
     return ident
 
 
+def _require_owner_permissions(credential):
+    """Require both ``manage`` and ``confirm`` (owner-only accounts and owner apps)."""
+    ident = connections.read_identity(credential)
+    perms = set(ident.get("permissions", ()))
+    if not {"manage", "confirm"} <= perms:
+        raise PermissionError("Connection is unavailable or lacks owner permissions")
+    return ident
+
+
+def logout_connection_api(credential):
+    ident = connections.read_identity(credential)
+    connections.revoke_connection(ident["id"])
+    return {"revoked": True, "connection_id": str(ident["id"])}
+
+
+def list_web_users_api(credential):
+    _require_owner_permissions(credential)
+    return web_auth.list_web_users()
+
+
+def upsert_web_user_api(credential, username, password, role="viewer", display_name=""):
+    _require_owner_permissions(credential)
+    return web_auth.upsert_web_user(username, password, role=role, display_name=display_name)
+
+
+def disable_web_user_api(credential, username):
+    _require_owner_permissions(credential)
+    cleaned = (username or "").strip().lower()
+    if not web_auth.disable_web_user(cleaned, protect_last_owner=True):
+        raise NotFound(f"Unknown web user: {username}")
+    return {"disabled": True, "username": cleaned}
+
+
+def list_connections_api(credential):
+    ident = connections.read_identity(credential)
+    current_id = str(ident["id"])
+    rows = connections.list_connections_summary()
+    return [{**row, "is_current": row["id"] == current_id} for row in rows]
+
+
+def revoke_connection_api(credential, connection_id):
+    ident = _require_owner_permissions(credential)
+    target = (connection_id or "").strip()
+    if target.lower() == str(ident["id"]).lower():
+        raise ValueError("Cannot revoke your current connection here; use POST /api/auth/logout instead")
+    try:
+        return connections.revoke_connection(target)
+    except LookupError as exc:
+        raise NotFound(str(exc)) from None
+
+
 def configure_plugin_api(credential, plugin_id, streams=None, poll_schedule=None, options=None, enabled=None):
     _require_manage(credential)
     owner_id = connections.owner_id()
@@ -580,6 +671,42 @@ def list_dokim_providers_api(credential):
 def get_skill_tree_api(credential, credit: Literal["all", "trusted", "verified"] = "all"):
     connections.read_identity(credential)
     return build_skill_tree_payload(credit=credit, owner_id=connections.owner_id())
+
+
+def get_skill_tree_node_api(
+    credential,
+    tag_id: int,
+    credit: Literal["all", "trusted", "verified"] = "all",
+    limit: int = 30,
+):
+    connections.read_identity(credential)
+    detail = build_skill_tree_node_detail(
+        tag_id=int(tag_id),
+        credit=credit,
+        owner_id=connections.owner_id(),
+        limit=limit,
+    )
+    if detail is None:
+        raise NotFound("Unknown tag")
+    return detail
+
+
+def get_skill_tree_category_api(
+    credential,
+    category: str,
+    credit: Literal["all", "trusted", "verified"] = "all",
+    limit: int = 30,
+):
+    connections.read_identity(credential)
+    detail = build_skill_tree_node_detail(
+        category=category,
+        credit=credit,
+        owner_id=connections.owner_id(),
+        limit=limit,
+    )
+    if detail is None:
+        raise NotFound("Unknown category")
+    return detail
 
 
 def list_assessments_api(credential, completion_id):
@@ -1030,6 +1157,26 @@ def build_server(public_url=None):
         return get_skill_tree_api(token(), credit=credit)
 
     @server.tool()
+    def atma_get_skill_tree_node(
+        tag_id: Annotated[int, Field(ge=1)],
+        credit: Literal["all", "trusted", "verified"] = "all",
+        limit: Limit = 30,
+    ) -> dict[str, Any]:
+        """Return Soul Tree credit rollups, active tasks, and recent completions for one tag subtree.
+        Requires the read permission."""
+        return get_skill_tree_node_api(token(), tag_id=tag_id, credit=credit, limit=limit)
+
+    @server.tool()
+    def atma_get_skill_tree_category(
+        category: Annotated[str, Field(min_length=1, max_length=64)],
+        credit: Literal["all", "trusted", "verified"] = "all",
+        limit: Limit = 30,
+    ) -> dict[str, Any]:
+        """Return Soul Tree credit rollups, active tasks, and recent completions for one category domain.
+        Requires the read permission."""
+        return get_skill_tree_category_api(token(), category=category, credit=credit, limit=limit)
+
+    @server.tool()
     def board_list(status: BoardStatusFilter = "all",
                    scope: Literal["base", "instance"] | None = None,
                    domain: str | None = None,
@@ -1429,6 +1576,34 @@ async def rest_get_skill_tree(request: Request):
     return await _respond(get_skill_tree_api, _credential(request), query.credit)
 
 
+async def rest_get_skill_tree_node(request: Request):
+    try:
+        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(
+        get_skill_tree_node_api,
+        _credential(request),
+        request.path_params["tag_id"],
+        query.credit,
+        query.limit,
+    )
+
+
+async def rest_get_skill_tree_category(request: Request):
+    try:
+        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(
+        get_skill_tree_category_api,
+        _credential(request),
+        request.path_params["category"],
+        query.credit,
+        query.limit,
+    )
+
+
 async def rest_board_list(request: Request):
     try:
         query = BoardListQuery.model_validate(dict(request.query_params))
@@ -1533,7 +1708,9 @@ def discovery_body(base, env=None):
             "mcp_url": base + "/mcp", "rest_base": base + "/api",
             "openapi_url": base + "/api/openapi.json",
             "auth": {"scheme": "bearer", "header": "Authorization",
-                     "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}}},
+                     "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}},
+                     "password": {"url": base + "/api/auth/login", "method": "POST",
+                                  "status_url": base + "/api/auth/status"}},
             "permissions": sorted(connections.PERMISSIONS),
             "tls": ({"private_ca": base + "/.well-known/atma/ca.pem", "fingerprint": fingerprint(ca.read_text())}
                     if ca else {"private_ca": None})}
@@ -1577,6 +1754,7 @@ class Throttle:
 
 
 PAIRING = Throttle()
+LOGIN = Throttle()
 
 
 def _client_address(request: Request):
@@ -1602,6 +1780,91 @@ async def rest_pair(request: Request):
     base = _base_url(request)
     return JSONResponse({**jsonable_encoder(paired), "mcp_url": base + "/mcp", "rest_base": base + "/api"},
                         status_code=201, headers=headers)
+
+
+async def rest_auth_status(_request: Request):
+    enabled = await asyncio.to_thread(web_auth.has_active_web_users)
+    return JSONResponse(
+        {"password_login_enabled": bool(enabled), "pairing_enabled": True},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def rest_auth_login(request: Request):
+    client = _client_address(request)
+    headers = {"Cache-Control": "no-store"}
+    if LOGIN.blocked(client):
+        return JSONResponse(
+            {"error": "Too many sign-in attempts. Wait a minute."},
+            status_code=429,
+            headers={**headers, "Retry-After": "60"},
+        )
+    try:
+        body = WebLoginBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        response = _invalid("Invalid sign-in request", exc)
+        response.headers.update(headers)
+        return response
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400, headers=headers)
+
+    session = await asyncio.to_thread(
+        web_auth.authenticate_web_user,
+        body.username,
+        body.password,
+        device_label=body.device or "web",
+    )
+    if session is None:
+        LOGIN.failed(client)
+        return JSONResponse({"error": "Invalid username or password."}, status_code=401, headers=headers)
+
+    base = _base_url(request)
+    return JSONResponse(
+        {**jsonable_encoder(session), "mcp_url": base + "/mcp", "rest_base": base + "/api"},
+        status_code=200,
+        headers=headers,
+    )
+
+
+async def rest_auth_logout(request: Request):
+    response = await _respond(logout_connection_api, _credential(request))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def rest_list_web_users(request: Request):
+    return await _respond(list_web_users_api, _credential(request))
+
+
+async def rest_upsert_web_user(request: Request):
+    credential = _credential(request)
+    try:
+        body = WebUserUpsertBody.model_validate(await _body(request))
+    except ValidationError as exc:
+        return _invalid("Invalid web user", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return await _respond(
+        upsert_web_user_api,
+        credential,
+        body.username,
+        body.password,
+        body.role,
+        body.display_name,
+        status=201,
+    )
+
+
+async def rest_disable_web_user(request: Request):
+    return await _respond(disable_web_user_api, _credential(request), request.path_params["username"])
+
+
+async def rest_list_connections(request: Request):
+    return await _respond(list_connections_api, _credential(request))
+
+
+async def rest_revoke_connection(request: Request):
+    return await _respond(revoke_connection_api, _credential(request), request.path_params["connection_id"])
 
 
 # The OpenAPI 3.1 document for the REST surface, so a web or desktop client can generate its types.
@@ -1710,6 +1973,7 @@ RESPONSE_SCHEMAS = {
         "quality": _nullable({"type": "integer"}), "time_spent_minutes": _nullable({"type": "integer"}),
         "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
         "connection_id": _nullable({"type": "string", "format": "uuid"}),
+        "connection_name": _nullable({"type": "string"}),
         "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
         "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
                               "description": "Dokim's latest verdict; null when it was never assessed"}),
@@ -1899,10 +2163,11 @@ RESPONSE_SCHEMAS = {
         "results": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
         "additionalProperties": True},
     "SkillTreeNode": {"type": "object", "required": [
-        "name", "points", "verified_points", "self_verified_points", "unverified_points",
-        "completed_tasks", "verified_completions", "children"], "properties": {
+        "name", "tag_id", "category", "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
+        "tag_id": _nullable({"type": "integer"}),
         "name": {"type": "string"},
-        "category": {"type": "string"},
+        "category": _nullable({"type": "string"}),
         "path": {"type": "string"},
         "points": {"type": "number"},
         "verified_points": {"type": "number"},
@@ -1910,11 +2175,13 @@ RESPONSE_SCHEMAS = {
         "unverified_points": {"type": "number"},
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
+        "active_tasks": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
         "children": {"type": "array", "items": _ref("SkillTreeNode")}},
         "additionalProperties": True},
     "SkillTree": {"type": "object", "required": [
         "name", "credit", "points", "verified_points", "self_verified_points", "unverified_points",
-        "completed_tasks", "verified_completions", "children"], "properties": {
+        "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
         "name": {"type": "string"},
         "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
         "points": {"type": "number"},
@@ -1923,7 +2190,54 @@ RESPONSE_SCHEMAS = {
         "unverified_points": {"type": "number"},
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
+        "active_tasks": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
         "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "additionalProperties": True},
+    "SkillTreeActiveTask": {"type": "object", "required": [
+        "id", "title", "kind", "is_active", "due_date", "progress", "soul_tree_paths"], "properties": {
+        "id": {"type": "integer"},
+        "title": {"type": "string"},
+        "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
+        "is_active": {"type": "boolean"},
+        "due_date": _nullable({"type": "string", "format": "date-time"}),
+        "progress": _nullable(_ref("RoutineProgress")),
+        "soul_tree_paths": {"type": "array", "items": _ref("TreePath")}},
+        "additionalProperties": True},
+    "SkillTreeRecentCompletion": {"type": "object", "required": [
+        "id", "task_id", "task_title", "points", "credit_state", "verdict",
+        "completed_at", "notes", "source", "connection_name"], "properties": {
+        "id": {"type": "integer"},
+        "task_id": {"type": "integer"},
+        "task_title": {"type": "string"},
+        "points": {"type": "integer"},
+        "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]},
+        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"]}),
+        "completed_at": {"type": "string", "format": "date-time"},
+        "notes": _nullable({"type": "string"}),
+        "source": {"type": "string"},
+        "connection_name": _nullable({"type": "string"})},
+        "additionalProperties": True},
+    "SkillTreeNodeDetail": {"type": "object", "required": [
+        "kind", "tag_id", "name", "category", "path",
+        "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "last_completed_at",
+        "active_tasks", "recent_completions"], "properties": {
+        "kind": {"type": "string", "enum": ["tag", "category"]},
+        "tag_id": _nullable({"type": "integer"}),
+        "name": {"type": "string"},
+        "category": _nullable({"type": "string"}),
+        "path": {"type": "string"},
+        "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
+        "points": {"type": "number"},
+        "verified_points": {"type": "number"},
+        "self_verified_points": {"type": "number"},
+        "unverified_points": {"type": "number"},
+        "completed_tasks": {"type": "integer"},
+        "verified_completions": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
+        "active_tasks": {"type": "array", "items": _ref("SkillTreeActiveTask")},
+        "recent_completions": {"type": "array", "items": _ref("SkillTreeRecentCompletion")}},
         "additionalProperties": True},
     "BoardCard": {"type": "object", "required": [
         "id", "title", "body", "status", "scope", "priority", "created_by", "created_at", "updated_at"],
@@ -1946,6 +2260,53 @@ RESPONSE_SCHEMAS = {
         "additionalProperties": True},
     "BoardComment": {"type": "object", "required": ["id", "comment"], "properties": {
         "id": {"type": "integer"}, "comment": {"type": "string"}}, "additionalProperties": True},
+    "AuthStatus": {"type": "object", "required": ["password_login_enabled", "pairing_enabled"], "properties": {
+        "password_login_enabled": {"type": "boolean"},
+        "pairing_enabled": {"type": "boolean"}}},
+    "WebLoginResult": {"type": "object", "required": [
+        "connection_id", "name", "permissions", "credential", "username", "display_name", "role",
+        "expires_at", "mcp_url", "rest_base"], "properties": {
+        "connection_id": {"type": "string", "format": "uuid"},
+        "name": {"type": "string"},
+        "permissions": {"type": "array", "items": {"type": "string"}},
+        "credential": {"type": "string", "description": "Shown once. Send it as Authorization: Bearer."},
+        "username": {"type": "string"},
+        "display_name": {"type": "string"},
+        "role": {"type": "string", "enum": ["owner", "viewer"]},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "mcp_url": {"type": "string"},
+        "rest_base": {"type": "string"}}, "additionalProperties": True},
+    "RevokedConnection": {"type": "object", "required": ["revoked", "connection_id"], "properties": {
+        "revoked": {"type": "boolean"},
+        "connection_id": {"type": "string", "format": "uuid"}}},
+    "WebUser": {"type": "object", "required": [
+        "id", "username", "display_name", "role", "permissions", "is_active", "created_at", "updated_at"],
+        "properties": {
+        "id": {"type": "integer"},
+        "username": {"type": "string"},
+        "display_name": {"type": "string"},
+        "role": {"type": "string", "enum": ["owner", "viewer"]},
+        "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}},
+        "is_active": {"type": "boolean"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "updated_at": {"type": "string", "format": "date-time"},
+        "last_login_at": _nullable({"type": "string", "format": "date-time"})},
+        "additionalProperties": True},
+    "DisabledWebUser": {"type": "object", "required": ["disabled", "username"], "properties": {
+        "disabled": {"type": "boolean"},
+        "username": {"type": "string"}}},
+    "ConnectionSummary": {"type": "object", "required": [
+        "id", "name", "permissions", "created_at", "active", "is_current"], "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "name": {"type": "string"},
+        "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}},
+        "created_at": {"type": "string", "format": "date-time"},
+        "last_used_at": _nullable({"type": "string", "format": "date-time"}),
+        "expires_at": _nullable({"type": "string", "format": "date-time"}),
+        "revoked_at": _nullable({"type": "string", "format": "date-time"}),
+        "active": {"type": "boolean"},
+        "is_current": {"type": "boolean"}},
+        "additionalProperties": True},
 }
 
 
@@ -1959,8 +2320,8 @@ def _operation(op_id, summary, permission, response, *, status="200", body=None,
             responses["403"] = {"$ref": "#/components/responses/Forbidden"}
     for code in errors:
         responses[code] = {"$ref": "#/components/responses/" +
-                           {"400": "BadRequest", "404": "NotFound", "409": "Conflict", "422": "Invalid",
-                            "429": "TooMany"}[code]}
+                           {"400": "BadRequest", "401": "Unauthorized", "404": "NotFound",
+                            "409": "Conflict", "422": "Invalid", "429": "TooMany"}[code]}
     operation = {"operationId": op_id, "summary": summary, "responses": responses,
                  "parameters": [*params, *([{"$ref": "#/components/parameters/IdempotencyKey"}] if retry else [])]}
     if public:
@@ -1992,7 +2353,8 @@ def _query(model):
 
 def openapi_document(base_url=""):
     requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
-                PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody]
+                PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody,
+                WebLoginBody, WebUserUpsertBody]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -2013,6 +2375,38 @@ def openapi_document(base_url=""):
             _json(_ref("Paired"), "Paired: store the credential"), status="201", public=True, errors=("400", "429"),
             body={"required": True, "content": {"application/json": {"schema": {
                 "type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}}}})},
+        "/api/auth/status": {"get": _operation(
+            "authStatus", "Whether password sign-in and pairing are enabled on this bridge", None,
+            _json(_ref("AuthStatus")), public=True, errors=())},
+        "/api/auth/login": {"post": _operation(
+            "webLogin", "Sign in with username and password for a scoped web session credential", None,
+            _json(_ref("WebLoginResult"), "Signed in: store the credential"), status="200", public=True,
+            body=body("WebLoginBody"), errors=("400", "401", "422", "429"))},
+        "/api/auth/logout": {"post": _operation(
+            "webLogout", "Revoke the caller's own connection credential immediately", "read",
+            _json(_ref("RevokedConnection")), errors=())},
+        "/api/auth/users": {
+            "get": _operation(
+                "listWebUsers", "List web sign-in users (owner-only; never includes password hashes)",
+                "manage,confirm", _json({"type": "array", "items": _ref("WebUser")}), errors=()),
+            "post": _operation(
+                "upsertWebUser", "Create or update a web sign-in user (owner-only)", "manage,confirm",
+                _json(_ref("WebUser"), "Saved"), status="201", body=body("WebUserUpsertBody"),
+                errors=("400", "422"))},
+        "/api/auth/users/{username}/disable": {
+            "parameters": [{"name": "username", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "post": _operation(
+                "disableWebUser", "Disable a web sign-in user and revoke their active web sessions (owner-only)",
+                "manage,confirm", _json(_ref("DisabledWebUser")), errors=("400", "404"))},
+        "/api/connections": {"get": _operation(
+            "listConnections", "List granted connections and web sessions without exposing token hashes",
+            "read", _json({"type": "array", "items": _ref("ConnectionSummary")}), errors=())},
+        "/api/connections/{connection_id}/revoke": {
+            "parameters": [{"name": "connection_id", "in": "path", "required": True,
+                            "schema": {"type": "string", "format": "uuid"}}],
+            "post": _operation(
+                "revokeConnection", "Revoke a connection credential (owner-only; use /api/auth/logout for self)",
+                "manage,confirm", _json(_ref("RevokedConnection")), errors=("400", "404"))},
         "/api/openapi.json": {"get": _operation(
             "openapi", "This document", None, _json({"type": "object"}), public=True, errors=())},
         "/api/whoami": {"get": _operation(
@@ -2135,6 +2529,18 @@ def openapi_document(base_url=""):
             "get": _operation(
                 "getSkillTree", "Hierarchical Soul Tree with credit-segmented point rollups", "read",
                 _json(_ref("SkillTree")), params=_query(SkillTreeQuery), errors=("422",))},
+        "/api/skill-tree/nodes/{tag_id}": {
+            "parameters": [{"name": "tag_id", "in": "path", "required": True, "schema": {"type": "integer", "minimum": 1}}],
+            "get": _operation(
+                "getSkillTreeNode", "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
+                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
+                errors=("404", "422"))},
+        "/api/skill-tree/categories/{category}": {
+            "parameters": [{"name": "category", "in": "path", "required": True, "schema": {"type": "string", "minLength": 1}}],
+            "get": _operation(
+                "getSkillTreeCategory", "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
+                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
+                errors=("404", "422"))},
         "/api/board": {
             "get": _operation(
                 "listBoardCards", "Shared development board cards, every status by default", "read",
@@ -2237,6 +2643,14 @@ def rest_routes():
         _rest("/.well-known/atma", well_known, ["GET"]),
         _rest("/.well-known/atma/ca.pem", well_known_ca, ["GET"]),
         _rest("/api/pair", rest_pair, ["POST"]),
+        _rest("/api/auth/status", rest_auth_status, ["GET"]),
+        _rest("/api/auth/login", rest_auth_login, ["POST"]),
+        _rest("/api/auth/logout", rest_auth_logout, ["POST"]),
+        _rest("/api/auth/users", rest_list_web_users, ["GET"]),
+        _rest("/api/auth/users", rest_upsert_web_user, ["POST"]),
+        _rest("/api/auth/users/{username}/disable", rest_disable_web_user, ["POST"]),
+        _rest("/api/connections", rest_list_connections, ["GET"]),
+        _rest("/api/connections/{connection_id}/revoke", rest_revoke_connection, ["POST"]),
         _rest("/api/openapi.json", rest_openapi, ["GET"]),
         _rest("/api/whoami", rest_whoami, ["GET"]),
         _rest("/api/tasks", rest_list_tasks, ["GET"]),
@@ -2266,6 +2680,8 @@ def rest_routes():
         _rest("/api/tasks/{task_id:int}/verification", rest_set_task_verification, ["PUT"]),
         _rest("/api/dokim/run", rest_run_dokim_check, ["POST"]),
         _rest("/api/skill-tree", rest_get_skill_tree, ["GET"], SkillTreeQuery),
+        _rest("/api/skill-tree/nodes/{tag_id:int}", rest_get_skill_tree_node, ["GET"], SkillTreeDetailQuery),
+        _rest("/api/skill-tree/categories/{category}", rest_get_skill_tree_category, ["GET"], SkillTreeDetailQuery),
         _rest("/api/board", rest_board_list, ["GET"], BoardListQuery),
         _rest("/api/board", rest_board_add, ["POST"]),
         _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),

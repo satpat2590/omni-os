@@ -28,6 +28,8 @@
 | `021_evidence_versioning.sql` | Versions `evidence` (`version`, `supersedes`, `reporter`) so a provider correction or conflicting report appends a new immutable version instead of being dropped against the first one; Dokim verdicts bind to the exact version they judged. |
 | `022_verification_versioning.sql` | Versions a task's Dokim verification spec and subtree-rule clauses (`dokim_rule_versions`: `version`, `supersedes`, `reporter`). An identical replay reuses the current version; an edit appends the next one. Existing specs are backfilled as version 1. New assessments and checks cite the version they evaluated. |
 | `024_classification_history.sql` | Makes `classification_feedback` each task's classification history: adds `actor` and `previous_paths`, and the history-only kinds `resuggest` and `cleared`, which training and live memory skip. |
+| `025_classification_path_backfill.sql` | Backfills `tasks.classification->'path'` from linked tags when a manual classification stored an empty path. |
+| `026_web_auth.sql` | Adds `atma_web_users` for remote Atma UI password sign-in (owner and read-only viewer accounts) issuing scoped session connections in `atma_connections`. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
