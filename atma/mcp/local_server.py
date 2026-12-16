@@ -42,6 +42,10 @@ from starlette.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"atma/api"))
+_MCP_DIR = str(Path(__file__).resolve().parent)
+if _MCP_DIR not in sys.path:
+    sys.path.insert(0, _MCP_DIR)
+import host_routes
 
 
 def _load_web_build():
@@ -2307,6 +2311,7 @@ RESPONSE_SCHEMAS = {
         "active": {"type": "boolean"},
         "is_current": {"type": "boolean"}},
         "additionalProperties": True},
+    **host_routes.HOST_RESPONSE_SCHEMAS,
 }
 
 
@@ -2354,7 +2359,7 @@ def _query(model):
 def openapi_document(base_url=""):
     requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
                 PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody,
-                WebLoginBody, WebUserUpsertBody]
+                WebLoginBody, WebUserUpsertBody, *host_routes.HOST_REQUEST_MODELS]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -2561,6 +2566,7 @@ def openapi_document(base_url=""):
                 "commentOnBoardCard", "Append a comment as this connection's name", "manage",
                 _json(_ref("BoardComment"), "Created"), status="201", body=body("BoardCommentBody"),
                 retry=True, errors=("400", "404", "422"))},
+        **host_routes.host_openapi_paths(_operation, _json, body, _query),
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -2626,7 +2632,7 @@ def cors_origins(raw):
 def add_cors(app, env=None):
     env = os.environ if env is None else env
     app.add_middleware(CORSMiddleware, allow_origins=cors_origins(env.get("ATMA_CORS_ORIGINS")),
-                       allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH", "PUT"],
+                       allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
                        expose_headers=["Retry-After"], max_age=600)
 
@@ -2686,6 +2692,18 @@ def rest_routes():
         _rest("/api/board", rest_board_add, ["POST"]),
         _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),
         _rest("/api/board/{card_id:int}/comments", rest_board_comment, ["POST"]),
+        *host_routes.make_host_routes(
+            rest_fn=_rest,
+            respond_fn=_respond,
+            credential_fn=_credential,
+            query_error_fn=_query_error,
+            connections_mod=connections,
+            plugins_mod=plugins,
+            require_owner_fn=_require_owner_permissions,
+            not_found_cls=NotFound,
+            release=RELEASE,
+            bundle_status_fn=lambda env: web_build.bundle_status(ROOT, app_dir(env)),
+        ),
     ]
 
 
