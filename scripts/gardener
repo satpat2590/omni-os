@@ -2,11 +2,12 @@
 # gardener: standalone Soul Tree Gardener launcher (Pi + OMNI_SCOPE=gardener).
 #
 # Usage:
-#   gardener                  # open/resume persistent interactive Gardener session
-#   gardener --new            # start a fresh Gardener session
-#   gardener -p "..."         # one-shot headless Gardener prompt
-#   gardener --worktree PATH  # override worktree path (default: ~/omni-worktrees/gardener)
-#   gardener --branch NAME    # override branch name (default: agent/pi/gardener-soul-tree)
+#   gardener                          # open/resume persistent interactive Gardener session
+#   gardener --new                    # start a fresh Gardener session
+#   gardener -p "..."                 # one-shot headless Gardener prompt
+#   gardener --worktree PATH          # override worktree path (default: ~/omni-worktrees/gardener)
+#   gardener --branch NAME            # override branch name (default: agent/pi/gardener-soul-tree)
+#   gardener trace [latest|list|stats|<file>] [--json]  # summarize telemetry/session traces
 set -euo pipefail
 
 # Refuse to run from the owner's personal test instance account (AGENTS.md).
@@ -55,6 +56,41 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
+# Resolve the installed launcher even when linked into ~/.local/bin.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    target="$(readlink "$SOURCE")"
+    case "$target" in
+        /*) SOURCE="$target" ;;
+        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
+    esac
+done
+SCRIPT_DIR="$(cd "$(dirname "$SOURCE")" && pwd -P)"
+export OMNI_GARDENER_TELEMETRY_DIR="${OMNI_GARDENER_TELEMETRY_DIR:-$HOME/.local/share/omni/gardener/traces}"
+
+# Subcommand: gardener trace [latest|list|stats|<file>] [--json]
+if [ "${#PASSTHROUGH[@]}" -gt 0 ] && [ "${PASSTHROUGH[0]}" = "trace" ]; then
+    case "$WORKTREE" in /*) ;; *) WORKTREE="$PWD/$WORKTREE" ;; esac
+    SESSIONS_DIR=""
+    if [ -e "$WORKTREE" ]; then
+        WT_GIT_DIR="$(git -C "$WORKTREE" rev-parse --absolute-git-dir 2>/dev/null || true)"
+        if [ -n "$WT_GIT_DIR" ] && [ -d "$WT_GIT_DIR/gardener-sessions" ]; then
+            SESSIONS_DIR="$WT_GIT_DIR/gardener-sessions"
+        fi
+    fi
+    if [ -z "$SESSIONS_DIR" ] && [ -d "$DEV_ROOT/.git/worktrees/$(basename "$WORKTREE")/gardener-sessions" ]; then
+        SESSIONS_DIR="$DEV_ROOT/.git/worktrees/$(basename "$WORKTREE")/gardener-sessions"
+    fi
+    TRACE_ARGS=(--telemetry-dir "$OMNI_GARDENER_TELEMETRY_DIR")
+    if [ -n "$SESSIONS_DIR" ]; then
+        TRACE_ARGS+=(--sessions-dir "$SESSIONS_DIR")
+    fi
+    if [ "${#PASSTHROUGH[@]}" -gt 1 ]; then
+        TRACE_ARGS+=("${PASSTHROUGH[@]:1}")
+    fi
+    exec python3 "$SCRIPT_DIR/gardener_trace.py" "${TRACE_ARGS[@]}"
+fi
+
 if [ ! -d "$DEV_ROOT/.git" ] && [ ! -f "$DEV_ROOT/.git" ]; then
     echo "gardener: base checkout not found at $DEV_ROOT (set OMNI_DEV_ROOT)." >&2
     exit 2
@@ -73,16 +109,7 @@ if [ -z "$PI_CMD" ] || [ ! -x "$PI_CMD" ]; then
     exit 2
 fi
 
-# Resolve the installed launcher even when linked into ~/.local/bin.
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-    target="$(readlink "$SOURCE")"
-    case "$target" in
-        /*) SOURCE="$target" ;;
-        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
-    esac
-done
-EXT="$(cd "$(dirname "$SOURCE")/../.pi/extensions" && pwd -P)"
+EXT="$(cd "$SCRIPT_DIR/../.pi/extensions" && pwd -P)"
 for file in gardener.ts omni-scope-fence.ts; do
     [ -r "$EXT/$file" ] || { echo "gardener: missing $EXT/$file" >&2; exit 2; }
 done
@@ -140,6 +167,16 @@ export OMNI_GARDENER_PYTHON="${OMNI_GARDENER_PYTHON:-${ATMA_PYTHON:-$HOME/.local
 if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON="$DEV_ROOT/atma/api/.venv/bin/python"; fi
 unset ATMA_SOUL_TREE_PATH ATMA_SOUL_TREE_PACK
 if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON=python3; fi
+export ATMA_PYTHON="$OMNI_GARDENER_PYTHON"
+if [ -x "$DEV_ROOT/core/.venv/bin/python" ]; then
+    export OMNI_PYTHON="$DEV_ROOT/core/.venv/bin/python"
+elif [ -n "${OMNI_PYTHON:-}" ] && [ -x "$OMNI_PYTHON" ]; then
+    export OMNI_PYTHON
+elif [ -x "$OMNI_GARDENER_PYTHON" ]; then
+    export OMNI_PYTHON="$OMNI_GARDENER_PYTHON"
+else
+    export OMNI_PYTHON="python3"
+fi
 export OMNI_GARDENER="1"
 
 # Detect non-interactive print mode or explicit session flags so we don't collide.

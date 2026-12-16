@@ -1,14 +1,58 @@
 """Validate The Gardener launcher script and Pi extension."""
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GARDENER_SCRIPT = REPO_ROOT / "scripts" / "gardener"
+GARDENER_TRACE_SCRIPT = REPO_ROOT / "scripts" / "gardener_trace.py"
 GARDENER_EXT = REPO_ROOT / ".pi" / "extensions" / "gardener.ts"
+
+
+def _run_gardener_node_ts(js_body: str, env_overrides: dict[str, str] | None = None) -> dict:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node binary not available")
+    probe = subprocess.run(
+        [node, "--input-type=module", "-e", "import { registerHooks } from 'node:module'; console.log(typeof registerHooks);"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if probe.returncode != 0 or "function" not in probe.stdout:
+        pytest.skip("node lacks module.registerHooks / native TS support")
+    wrapper = f"""
+import {{ registerHooks }} from "node:module";
+registerHooks({{
+  resolve(specifier, context, nextResolve) {{
+    if (specifier === "@earendil-works/pi-coding-agent") {{
+      return {{ shortCircuit: true, url: "data:text/javascript,export {{}};" }};
+    }}
+    if (specifier === "typebox") {{
+      return {{
+        shortCircuit: true,
+        url: "data:text/javascript,const id = (x) => x; export const Type = {{ Object: id, Union: id, Literal: id, Optional: id, String: id, Number: id, Integer: id, Array: id }};",
+      }};
+    }}
+    return nextResolve(specifier, context);
+  }},
+}});
+const mod = await import({json.dumps(str(GARDENER_EXT))});
+{js_body}
+"""
+    env = dict(os.environ)
+    if env_overrides:
+        env.update(env_overrides)
+    proc = subprocess.run([node, "--input-type=module", "-e", wrapper], env=env, capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"node failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
+    return json.loads(proc.stdout)
 
 
 def test_gardener_script_exists_is_executable_and_valid_bash():
@@ -74,3 +118,267 @@ def test_gardener_launch_and_reuse(tmp_path):
     assert launch("--branch", "unrelated").returncode == 2
     assert launch("--worktree", str(base)).returncode == 2
     assert launch("--worktree", str(tmp_path)).returncode == 2
+
+
+def test_gardener_exports_python_and_telemetry_env_vars(tmp_path):
+    base = tmp_path / "base"
+    tree = tmp_path / "linked"
+    fake_pi = tmp_path / "pi"
+    fake_pi.write_text(
+        '#!/bin/bash\nprintf "%s\\n" "$OMNI_GARDENER_PYTHON" "$ATMA_PYTHON" "$OMNI_PYTHON" "$OMNI_GARDENER_TELEMETRY_DIR"\n',
+        encoding="utf-8",
+    )
+    fake_pi.chmod(0o755)
+    fake_gardener_py = tmp_path / "gardener-py"
+    fake_gardener_py.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    fake_gardener_py.chmod(0o755)
+
+    subprocess.run(["git", "init", "-b", "main", str(base)], check=True)
+    yaml = base / "atma/soul_tree/omni_soul_tree.yaml"
+    yaml.parent.mkdir(parents=True)
+    yaml.write_text("nodes: []", encoding="utf-8")
+    subprocess.run(["git", "-C", str(base), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(base), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture"],
+        check=True,
+    )
+
+    # Without core/.venv/bin/python -> OMNI_PYTHON falls back to OMNI_GARDENER_PYTHON.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"ATMA_PYTHON", "OMNI_PYTHON", "OMNI_GARDENER_TELEMETRY_DIR"}
+    }
+    env.update(
+        OMNI_DEV_ROOT=str(base),
+        OMNI_HOST_ENV=str(tmp_path / "missing"),
+        OMNI_GARDENER_WORKTREE=str(tree),
+        OMNI_GARDENER_PYTHON=str(fake_gardener_py),
+        PI_BIN=str(fake_pi),
+    )
+    res_fallback = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
+    assert res_fallback.returncode == 0, res_fallback.stderr
+    g_py, atma_py, omni_py, telem_dir = res_fallback.stdout.splitlines()
+    assert g_py == str(fake_gardener_py)
+    assert atma_py == str(fake_gardener_py)
+    assert omni_py == str(fake_gardener_py)
+    assert telem_dir == str(Path.home() / ".local/share/omni/gardener/traces")
+
+    # With executable core/.venv/bin/python -> OMNI_PYTHON prefers core/.venv/bin/python.
+    core_py = base / "core/.venv/bin/python"
+    core_py.parent.mkdir(parents=True)
+    core_py.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    core_py.chmod(0o755)
+    custom_traces = tmp_path / "custom-traces"
+    env["OMNI_GARDENER_TELEMETRY_DIR"] = str(custom_traces)
+    res_core = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
+    assert res_core.returncode == 0, res_core.stderr
+    g_py2, atma_py2, omni_py2, telem_dir2 = res_core.stdout.splitlines()
+    assert g_py2 == str(fake_gardener_py)
+    assert atma_py2 == str(fake_gardener_py)
+    assert omni_py2 == str(core_py)
+    assert telem_dir2 == str(custom_traces)
+
+
+def test_gardener_extension_telemetry_emission_and_context_guidance(tmp_path):
+    assert GARDENER_TRACE_SCRIPT.is_file()
+    telem_dir = tmp_path / "traces"
+    secret_token = "sk" + "-or-v1-" + ("0" * 24)
+    out = _run_gardener_node_ts(
+        f"""
+const handlers = new Map();
+const pi = {{
+  on(event, fn) {{
+    if (!handlers.has(event)) handlers.set(event, []);
+    handlers.get(event).push(fn);
+  }},
+  registerTool() {{}},
+}};
+mod.default(pi);
+async function emit(name, event, ctx) {{
+  for (const fn of handlers.get(name) || []) {{
+    await fn(event, ctx);
+  }}
+}}
+const ctx = {{
+  cwd: {json.dumps(str(REPO_ROOT))},
+  model: {{ id: "deepseek/deepseek-v4.1-flash-1214", provider: "openrouter" }},
+  ui: {{ setStatus() {{}} }},
+  sessionManager: {{
+    getSessionId: () => "sess-telemetry-test",
+    getSessionFile: () => "/tmp/fake.session.jsonl",
+  }},
+}};
+await emit("session_start", {{ type: "session_start", reason: "startup" }}, ctx);
+await emit("tool_execution_start", {{ type: "tool_execution_start", toolCallId: "c1", toolName: "soul_tree_inspect", args: {{ mode: "summary" }} }}, ctx);
+await emit("tool_result", {{ type: "tool_result", toolCallId: "c1", toolName: "soul_tree_inspect", isError: false, content: [{{ type: "text", text: "ok total=167 OPENROUTER_API_KEY={secret_token}" }}] }}, ctx);
+await emit("tool_execution_end", {{ type: "tool_execution_end", toolCallId: "c1", toolName: "soul_tree_inspect", isError: false, durationMs: 12, result: {{ content: [{{ type: "text", text: "ok" }}] }} }}, ctx);
+// Simulate a fence-blocked bash call where Pi skips tool_result and only fires tool_execution_start + tool_execution_end.
+await emit("tool_execution_start", {{ type: "tool_execution_start", toolCallId: "c2", toolName: "bash", args: {{ command: "uv pip install onnxscript" }} }}, ctx);
+await emit("tool_execution_end", {{ type: "tool_execution_end", toolCallId: "c2", toolName: "bash", isError: true, result: {{ content: [{{ type: "text", text: "Omni scope fence (gardener): package installation (uv pip install) is forbidden in fenced scopes. Use the pre-installed $OMNI_GARDENER_PYTHON environment instead." }}] }} }}, ctx);
+await emit("turn_end", {{
+  type: "turn_end",
+  turnIndex: 0,
+  message: {{
+    role: "assistant",
+    model: "deepseek/deepseek-v4.1-flash-1214",
+    provider: "openrouter",
+    stopReason: "stop",
+    durationMs: 450,
+    usage: {{ input: 1000, output: 120, cacheRead: 200, cacheWrite: 0, reasoning: 10, totalTokens: 1320, cost: {{ total: 0.00042 }} }},
+  }},
+  toolResults: [],
+}}, ctx);
+const ctxPrompt = mod.formatGardenerContext({json.dumps(str(REPO_ROOT))}, "Unaudited");
+console.log(JSON.stringify({{ ctxPrompt }}));
+""",
+        env_overrides={
+            "OMNI_GARDENER": "1",
+            "OMNI_SCOPE": "gardener",
+            "OMNI_GARDENER_TELEMETRY_DIR": str(telem_dir),
+            "OMNI_GARDENER_BRANCH": "agent/pi/gardener-soul-tree",
+        },
+    )
+
+    prompt = out["ctxPrompt"]
+    assert "gardener_sync_odin" in prompt
+    assert "sync Odin" in prompt
+    assert "ATMA_PYTHON" in prompt
+    assert "OMNI_GARDENER_PYTHON" in prompt
+    assert "OMNI_PYTHON" in prompt
+
+    telem_file = telem_dir / "sess-telemetry-test.telemetry.jsonl"
+    index_file = telem_dir / "index.jsonl"
+    assert telem_file.is_file()
+    assert index_file.is_file()
+
+    raw_telem = telem_file.read_text(encoding="utf-8")
+    assert secret_token not in raw_telem
+    assert "[REDACTED]" in raw_telem
+
+    events = [json.loads(line) for line in raw_telem.splitlines() if line.strip()]
+    event_types = [e["event"] for e in events]
+    assert event_types == ["session_start", "tool_call", "tool_result", "tool_call", "tool_result", "fence_block", "turn_end"]
+    fence_ev = next(e for e in events if e["event"] == "fence_block")
+    assert fence_ev["toolName"] == "bash"
+    assert "Omni scope fence" in fence_ev["reason"]
+    turn_ev = next(e for e in events if e["event"] == "turn_end")
+    assert turn_ev["cost_usd"] == pytest.approx(0.00042)
+    assert turn_ev["tokens"]["total"] == 1320
+
+    index_rows = [json.loads(line) for line in index_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(index_rows) == 1
+    assert index_rows[0]["session_id"] == "sess-telemetry-test"
+    assert index_rows[0]["turns"] == 1
+    assert index_rows[0]["tool_calls"] == 2
+    assert index_rows[0]["tool_errors"] == 1
+    assert index_rows[0]["fence_blocks"] == 1
+    assert index_rows[0]["cost_usd"] == pytest.approx(0.00042)
+
+    # Verify `gardener trace` CLI reads the emitted telemetry file cleanly.
+    cli_env = {**os.environ, "OMNI_GARDENER_TELEMETRY_DIR": str(telem_dir), "OMNI_HOST_ENV": str(tmp_path / "missing")}
+    latest = subprocess.run([str(GARDENER_SCRIPT), "trace", "latest", "--json"], env=cli_env, capture_output=True, text=True, check=False)
+    assert latest.returncode == 0, latest.stderr
+    parsed = json.loads(latest.stdout)
+    assert parsed["format"] == "telemetry"
+    assert parsed["session_id"] == "sess-telemetry-test"
+    assert parsed["turns"] == 1
+    assert parsed["tool_calls"] == 2
+    assert parsed["tool_errors"] == 1
+    assert parsed["fence_blocks"] == 1
+    assert parsed["cost_usd"] == pytest.approx(0.00042)
+
+
+def test_gardener_trace_cli_fallback_to_pi_session_jsonl_and_subcommands(tmp_path):
+    base = tmp_path / "base"
+    tree = tmp_path / "linked"
+    subprocess.run(["git", "init", "-b", "main", str(base)], check=True)
+    yaml = base / "atma/soul_tree/omni_soul_tree.yaml"
+    yaml.parent.mkdir(parents=True)
+    yaml.write_text("nodes: []", encoding="utf-8")
+    subprocess.run(["git", "-C", str(base), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(base), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture"],
+        check=True,
+    )
+    subprocess.run(["git", "-C", str(base), "worktree", "add", "-b", "agent/pi/gardener-soul-tree", str(tree), "HEAD"], check=True)
+    git_dir = Path(subprocess.check_output(["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"], text=True).strip())
+    sessions_dir = git_dir / "gardener-sessions"
+    sessions_dir.mkdir(parents=True)
+    session_file = sessions_dir / "2026-12-16T03-27-29-182Z_demo-session.jsonl"
+    session_lines = [
+        {"type": "session", "version": 3, "id": "demo-session", "timestamp": "2026-12-16T03:27:29.182Z", "cwd": str(tree)},
+        {"type": "model_change", "provider": "openrouter", "modelId": "deepseek/deepseek-v4.1-flash-1214", "timestamp": "2026-12-16T03:27:29.200Z"},
+        {
+            "type": "message",
+            "timestamp": "2026-12-16T03:27:31.000Z",
+            "message": {
+                "role": "assistant",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
+                "provider": "openrouter",
+                "content": [{"type": "toolCall", "id": "call_1", "name": "bash", "arguments": {"command": "uv pip install foo"}}],
+                "usage": {"input": 500, "output": 50, "cacheRead": 0, "totalTokens": 550, "cost": {"total": 0.0001}},
+            },
+        },
+        {
+            "type": "message",
+            "timestamp": "2026-12-16T03:27:31.100Z",
+            "message": {
+                "role": "toolResult",
+                "toolCallId": "call_1",
+                "toolName": "bash",
+                "isError": True,
+                "content": [{"type": "text", "text": "Omni scope fence (gardener): package installation (uv pip install) is forbidden"}],
+            },
+        },
+        {
+            "type": "message",
+            "timestamp": "2026-12-16T03:27:32.000Z",
+            "message": {
+                "role": "assistant",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
+                "provider": "openrouter",
+                "content": [{"type": "toolCall", "id": "call_2", "name": "bash", "arguments": {"command": "echo retry"}}],
+                "usage": {"input": 600, "output": 60, "cacheRead": 100, "totalTokens": 760, "cost": {"total": 0.0002}},
+            },
+        },
+    ]
+    session_file.write_text("\n".join(json.dumps(r) for r in session_lines) + "\n", encoding="utf-8")
+
+    empty_telem = tmp_path / "empty-traces"
+    env = {
+        **os.environ,
+        "OMNI_DEV_ROOT": str(base),
+        "OMNI_GARDENER_WORKTREE": str(tree),
+        "OMNI_GARDENER_TELEMETRY_DIR": str(empty_telem),
+        "OMNI_HOST_ENV": str(tmp_path / "missing"),
+    }
+
+    latest_json = subprocess.run([str(GARDENER_SCRIPT), "trace", "latest", "--json"], env=env, capture_output=True, text=True, check=False)
+    assert latest_json.returncode == 0, latest_json.stderr
+    data = json.loads(latest_json.stdout)
+    assert data["format"] == "pi_session"
+    assert data["session_id"] == "demo-session"
+    assert data["turns"] == 2
+    assert data["tool_calls"] == 2
+    assert data["tool_errors"] == 1
+    assert data["fence_blocks"] == 1
+    assert data["retries"] == 1
+    assert data["tokens"]["total"] == 1310
+    assert data["cost_usd"] == pytest.approx(0.0003)
+
+    listed = subprocess.run([str(GARDENER_SCRIPT), "trace", "list", "--json"], env=env, capture_output=True, text=True, check=False)
+    assert listed.returncode == 0, listed.stderr
+    assert len(json.loads(listed.stdout)) == 1
+
+    stats = subprocess.run([str(GARDENER_SCRIPT), "trace", "stats", "--json"], env=env, capture_output=True, text=True, check=False)
+    assert stats.returncode == 0, stats.stderr
+    stats_data = json.loads(stats.stdout)
+    assert stats_data["sessions"] == 1
+    assert stats_data["fence_blocks"] == 1
+    assert stats_data["cost_usd"] == pytest.approx(0.0003)
+
+    direct = subprocess.run([str(GARDENER_SCRIPT), "trace", str(session_file)], env=env, capture_output=True, text=True, check=False)
+    assert direct.returncode == 0, direct.stderr
+    assert "Gardener Trace: demo-session (pi_session)" in direct.stdout
+    assert "fence_blocks=1" in direct.stdout
