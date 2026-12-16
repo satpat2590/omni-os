@@ -38,10 +38,12 @@ class SpotifyClient:
     def credentials(self):
         return self.auth.credentials(self.env)
 
-    def require_scopes(self, required, credentials=None):
+    def require_scopes(self, required, credentials=None, *, explicit=False):
         credentials = credentials or self.credentials()
         if self.allowed_scopes is not None and set(required) - self.allowed_scopes:
             raise SpotifyAuthError("operation disabled by Spotify scope configuration; reconnect if scopes change")
+        if explicit and PREFIX + "SCOPES" not in credentials:
+            raise SpotifyAuthError("Spotify permission metadata unavailable; reconnect")
         # Legacy manually supplied bearer tokens may not include scope metadata.
         if PREFIX + "SCOPES" in credentials:
             granted = set(credentials[PREFIX + "SCOPES"].split())
@@ -49,7 +51,7 @@ class SpotifyClient:
             if missing:
                 raise SpotifyAuthError("missing Spotify scopes: " + ", ".join(sorted(missing)) + "; reconnect")
 
-    def request(self, method, path, *, payload=None, required_scopes=()):
+    def request(self, method, path, *, payload=None, required_scopes=(), explicit_scopes=False):
         """Reusable by domains; callers explicitly declare scopes for their API operation."""
         url = path if path.startswith("https://") else self.api_base + path
         p = urllib.parse.urlsplit(url)
@@ -62,7 +64,7 @@ class SpotifyClient:
         import json
         body = json.dumps(payload).encode() if payload is not None else None
         credentials = self.credentials()
-        self.require_scopes(required_scopes, credentials)
+        self.require_scopes(required_scopes, credentials, explicit=explicit_scopes)
         refreshed = False
         for attempt in range(self.max_retries + 2):
             token = credentials[PREFIX + "ACCESS_TOKEN"]
@@ -85,7 +87,7 @@ class SpotifyClient:
                     credentials = self.auth.credentials(self.env, force_refresh=True, rejected_token=token)
                 except SpotifyAuthError:
                     raise SpotifyAPIError(401) from None
-                self.require_scopes(required_scopes, credentials)
+                self.require_scopes(required_scopes, credentials, explicit=explicit_scopes)
                 refreshed = True
                 continue
             if status == 429:
