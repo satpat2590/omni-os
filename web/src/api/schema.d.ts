@@ -756,6 +756,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skill-tree/nodes/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Soul Tree credit rollups, active tasks, and recent completions for one tag subtree
+         * @description Needs the `read` permission.
+         */
+        get: operations["getSkillTreeNode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/skill-tree/categories/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Soul Tree credit rollups, active tasks, and recent completions for one category domain
+         * @description Needs the `read` permission.
+         */
+        get: operations["getSkillTreeCategory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/board": {
         parameters: {
             query?: never;
@@ -1358,6 +1402,7 @@ export interface components {
             credit_state: "verified" | "self_verified" | "unverified";
             source: string;
             connection_id?: string | null;
+            connection_name?: string | null;
             check_in?: Record<string, never> | null;
             verdict?: ("accepted" | "rejected" | "needs_owner") | null;
             rationale?: string | null;
@@ -1611,8 +1656,9 @@ export interface components {
             [key: string]: unknown;
         };
         SkillTreeNode: {
+            tag_id: number | null;
             name: string;
-            category?: string;
+            category: string | null;
             path?: string;
             points: number;
             verified_points: number;
@@ -1620,6 +1666,8 @@ export interface components {
             unverified_points: number;
             completed_tasks: number;
             verified_completions: number;
+            active_tasks: number;
+            last_completed_at: string | null;
             children: components["schemas"]["SkillTreeNode"][];
         } & {
             [key: string]: unknown;
@@ -1634,7 +1682,58 @@ export interface components {
             unverified_points: number;
             completed_tasks: number;
             verified_completions: number;
+            active_tasks: number;
+            last_completed_at: string | null;
             children: components["schemas"]["SkillTreeNode"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeActiveTask: {
+            id: number;
+            title: string;
+            /** @enum {string} */
+            kind: "task" | "routine" | "errand";
+            is_active: boolean;
+            due_date: string | null;
+            progress: components["schemas"]["RoutineProgress"] | null;
+            soul_tree_paths: components["schemas"]["TreePath"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeRecentCompletion: {
+            id: number;
+            task_id: number;
+            task_title: string;
+            points: number;
+            /** @enum {string} */
+            credit_state: "verified" | "self_verified" | "unverified";
+            verdict: ("accepted" | "rejected" | "needs_owner") | null;
+            /** Format: date-time */
+            completed_at: string;
+            notes: string | null;
+            source: string;
+            connection_name: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeNodeDetail: {
+            /** @enum {string} */
+            kind: "tag" | "category";
+            tag_id: number | null;
+            name: string;
+            category: string | null;
+            path: string;
+            /** @enum {string} */
+            credit?: "all" | "trusted" | "verified";
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+            completed_tasks: number;
+            verified_completions: number;
+            last_completed_at: string | null;
+            active_tasks: components["schemas"]["SkillTreeActiveTask"][];
+            recent_completions: components["schemas"]["SkillTreeRecentCompletion"][];
         } & {
             [key: string]: unknown;
         };
@@ -2918,6 +3017,62 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getSkillTreeNode: {
+        parameters: {
+            query?: {
+                credit?: "all" | "trusted" | "verified";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillTreeNodeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getSkillTreeCategory: {
+        parameters: {
+            query?: {
+                credit?: "all" | "trusted" | "verified";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillTreeNodeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
         };
     };

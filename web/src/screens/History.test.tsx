@@ -76,8 +76,11 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
         unverified_points: 10,
         completed_tasks: 3,
         verified_completions: 1,
+        active_tasks: 2,
+        last_completed_at: "2026-12-01T10:00:00Z",
         children: [
           {
+            tag_id: null,
             name: "Physical",
             category: "physical",
             points: 20,
@@ -86,6 +89,8 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
             unverified_points: 10,
             completed_tasks: 2,
             verified_completions: 1,
+            active_tasks: 1,
+            last_completed_at: "2026-12-01T10:00:00Z",
             children: [],
           },
         ],
