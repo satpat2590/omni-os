@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -55,7 +56,7 @@ function omniBuildMeta(): Plugin {
 // base "./": the same build runs at the bridge's /app/, on any other origin, and inside a Tauri shell.
 export default defineConfig({
   base: "./",
-  plugins: [react(), omniBuildMeta()],
+  plugins: [tailwindcss(), react(), omniBuildMeta()],
   build: { outDir: "dist", sourcemap: false, target: "es2022" },
   test: {
     environment: "jsdom",
