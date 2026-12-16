@@ -43,7 +43,7 @@ own taxonomy without coupling task history or governance rules to a single fixed
 | `lib/src/omnikit/` | Shared clients: `jev` (decision models) and `providers` (OpenAI-compatible completion: HTTPS or loopback only, no redirects) | Know about any one domain |
 | `classify/` | The ontology-driven "where does this belong" classifier | |
 | `omni-sdlc/` | Agent branches in worktrees, the gated merge lane, and the repo audit | Move the production checkout's branch |
-| `dashboard.py`, `system_page.py`, `static/`, `mindmap.py` | The base web dashboard (system page and the Atma tree graph) | |
+| `dashboard.py`, `system_page.py`, `static/` | The base web dashboard (system page; `/mindmap` points/redirects to the Atma web app at `/app/`) | |
 
 ## Two installs on one Mac
 
