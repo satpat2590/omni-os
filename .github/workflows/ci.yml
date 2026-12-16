@@ -142,17 +142,24 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        if: hashFiles('raga/desktop/package-lock.json') != ''
+        if: hashFiles('raga/desktop/**') != ''
         with:
           node-version-file: web/.node-version
       - name: Check the desktop frontend and native engine
-        if: hashFiles('raga/desktop/package-lock.json') != ''
+        if: hashFiles('raga/desktop/**') != ''
         working-directory: raga/desktop
         run: |
           npm ci
           npm test
           npm run build
           cd src-tauri
+          rustup update stable --no-self-update
+          cargo +stable test --locked
+
+      - name: Verify the Raga sampler and project renderer
+        if: hashFiles('raga/engine/**') != ''
+        working-directory: raga/engine
+        run: |
           rustup update stable --no-self-update
           cargo +stable test --locked
 
