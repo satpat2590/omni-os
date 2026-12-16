@@ -38,6 +38,8 @@ try {
             ),
             null,
           ];
+        if (cmd === "play" && window.badTrack === args.id)
+          throw Error("Invalid audio");
         if (cmd === "play")
           active = {
             id: args.id,
@@ -46,7 +48,7 @@ try {
             bands: Array(32).fill(0.4),
           };
         if (cmd === "control") active.paused = args.action === "pause";
-        if (cmd === "status") return active;
+        if (cmd === "status") return { ...active, ended: window.ended };
       },
     };
   });
@@ -59,6 +61,22 @@ try {
   await p.keyboard.press("v");
   await p.waitForSelector(".page1");
   await p.keyboard.press("Escape");
+  await p.getByPlaceholder("Find a track").fill("no results");
+  await p.getByTitle("Next", { exact: true }).click();
+  await p.locator("h1", { hasText: "Amber Current" }).waitFor();
+  await p.getByPlaceholder("Find a track").fill("After");
+  await p.getByTitle("Queue track").click();
+  await p.evaluate(() => {
+    window.badTrack = -3;
+    window.ended = true;
+  });
+  await p.getByText("READY TO PLAY").waitFor();
+  assert.equal(await p.locator(".queue .row").count(), 1);
+  await p.evaluate(() => {
+    window.badTrack = null;
+    window.ended = false;
+  });
+  await p.locator(".error").click();
   await p.getByPlaceholder("Find a track").fill("Amber");
   assert.equal(await p.locator(".rows .song").count(), 1);
   await p.locator(".rows .song").click();

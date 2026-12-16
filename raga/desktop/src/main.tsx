@@ -144,7 +144,7 @@ function App() {
   async function control(action: string, value = 0) {
     await invoke("control", { action, value });
   }
-  async function start(n: number, replace = false) {
+  async function start(n: number, replace = false, queueIndex?: number) {
     if (starting.current) return;
     starting.current = true;
     setError("");
@@ -154,8 +154,17 @@ function App() {
       setPlaying(true);
       setId(n);
       setPosition(0);
-      if (replace) setOrder(ids);
+      if (replace || !order.length)
+        setOrder(ids.includes(n) ? ids : [n, ...ids]);
+      if (queueIndex !== undefined)
+        setQueue((old) =>
+          old[queueIndex] === n ? old.filter((_, i) => i !== queueIndex) : old,
+        );
     } catch (e) {
+      if (loaded.current === null) {
+        setPlaying(false);
+        setPosition(0);
+      }
       fail(e);
     } finally {
       starting.current = false;
@@ -177,8 +186,7 @@ function App() {
       return;
     }
     if (dir > 0 && queue.length) {
-      setQueue(queue.slice(1));
-      start(queue[0]);
+      start(queue[0], false, 0);
       return;
     }
     const next = random
@@ -188,7 +196,7 @@ function App() {
       : nextId(playlist, id, dir);
     if (next !== undefined && (!auto || random || playlist.at(-1) !== id))
       start(next);
-    else {
+    else if (auto) {
       setPlaying(false);
       setPosition(0);
       loaded.current = null;
@@ -558,9 +566,7 @@ function App() {
                         <button
                           className="song"
                           onClick={() => {
-                            start(n);
-                            if (queue.length)
-                              setQueue(queue.filter((_, j) => j !== i));
+                            start(n, false, queue.length ? i : undefined);
                           }}
                         >
                           <Art id={n} />

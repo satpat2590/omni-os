@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod buffer;
 mod catalog;
 mod demo;
 use base64::Engine;
@@ -119,7 +120,7 @@ async fn play(
     let rate = source.sample_rate();
     sink.set_volume(volume.clamp(0., 1.));
     sink.append(Tap {
-        inner: source,
+        inner: buffer::Buffered::new(source),
         meter: meter.clone(),
         ch: 0,
     });
