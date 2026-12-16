@@ -57,7 +57,14 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from main import build_skill_tree_payload, complete_task_record, fetch_tasks, fetch_completion_rows, transform_completion_rows
+from main import (
+    build_skill_tree_node_detail,
+    build_skill_tree_payload,
+    complete_task_record,
+    fetch_completion_rows,
+    fetch_tasks,
+    transform_completion_rows,
+)
 from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
 from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
@@ -281,6 +288,12 @@ class DokimRunBody(BaseModel):
 class SkillTreeQuery(QueryModel):
     """``GET /api/skill-tree``: optional credit filter for effective points."""
     credit: Literal["all", "trusted", "verified"] = "all"
+
+
+class SkillTreeDetailQuery(QueryModel):
+    """``GET /api/skill-tree/nodes/{tag_id}`` and ``/api/skill-tree/categories/{category}``."""
+    credit: Literal["all", "trusted", "verified"] = "all"
+    limit: Limit = 30
 
 
 BoardStatusFilter = Literal["all", "open", "backlog", "ready", "in_progress", "review", "blocked",
@@ -658,6 +671,42 @@ def list_dokim_providers_api(credential):
 def get_skill_tree_api(credential, credit: Literal["all", "trusted", "verified"] = "all"):
     connections.read_identity(credential)
     return build_skill_tree_payload(credit=credit, owner_id=connections.owner_id())
+
+
+def get_skill_tree_node_api(
+    credential,
+    tag_id: int,
+    credit: Literal["all", "trusted", "verified"] = "all",
+    limit: int = 30,
+):
+    connections.read_identity(credential)
+    detail = build_skill_tree_node_detail(
+        tag_id=int(tag_id),
+        credit=credit,
+        owner_id=connections.owner_id(),
+        limit=limit,
+    )
+    if detail is None:
+        raise NotFound("Unknown tag")
+    return detail
+
+
+def get_skill_tree_category_api(
+    credential,
+    category: str,
+    credit: Literal["all", "trusted", "verified"] = "all",
+    limit: int = 30,
+):
+    connections.read_identity(credential)
+    detail = build_skill_tree_node_detail(
+        category=category,
+        credit=credit,
+        owner_id=connections.owner_id(),
+        limit=limit,
+    )
+    if detail is None:
+        raise NotFound("Unknown category")
+    return detail
 
 
 def list_assessments_api(credential, completion_id):
@@ -1108,6 +1157,26 @@ def build_server(public_url=None):
         return get_skill_tree_api(token(), credit=credit)
 
     @server.tool()
+    def atma_get_skill_tree_node(
+        tag_id: Annotated[int, Field(ge=1)],
+        credit: Literal["all", "trusted", "verified"] = "all",
+        limit: Limit = 30,
+    ) -> dict[str, Any]:
+        """Return Soul Tree credit rollups, active tasks, and recent completions for one tag subtree.
+        Requires the read permission."""
+        return get_skill_tree_node_api(token(), tag_id=tag_id, credit=credit, limit=limit)
+
+    @server.tool()
+    def atma_get_skill_tree_category(
+        category: Annotated[str, Field(min_length=1, max_length=64)],
+        credit: Literal["all", "trusted", "verified"] = "all",
+        limit: Limit = 30,
+    ) -> dict[str, Any]:
+        """Return Soul Tree credit rollups, active tasks, and recent completions for one category domain.
+        Requires the read permission."""
+        return get_skill_tree_category_api(token(), category=category, credit=credit, limit=limit)
+
+    @server.tool()
     def board_list(status: BoardStatusFilter = "all",
                    scope: Literal["base", "instance"] | None = None,
                    domain: str | None = None,
@@ -1507,6 +1576,34 @@ async def rest_get_skill_tree(request: Request):
     return await _respond(get_skill_tree_api, _credential(request), query.credit)
 
 
+async def rest_get_skill_tree_node(request: Request):
+    try:
+        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(
+        get_skill_tree_node_api,
+        _credential(request),
+        request.path_params["tag_id"],
+        query.credit,
+        query.limit,
+    )
+
+
+async def rest_get_skill_tree_category(request: Request):
+    try:
+        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(
+        get_skill_tree_category_api,
+        _credential(request),
+        request.path_params["category"],
+        query.credit,
+        query.limit,
+    )
+
+
 async def rest_board_list(request: Request):
     try:
         query = BoardListQuery.model_validate(dict(request.query_params))
@@ -1876,6 +1973,7 @@ RESPONSE_SCHEMAS = {
         "quality": _nullable({"type": "integer"}), "time_spent_minutes": _nullable({"type": "integer"}),
         "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
         "connection_id": _nullable({"type": "string", "format": "uuid"}),
+        "connection_name": _nullable({"type": "string"}),
         "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
         "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
                               "description": "Dokim's latest verdict; null when it was never assessed"}),
@@ -2065,10 +2163,11 @@ RESPONSE_SCHEMAS = {
         "results": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
         "additionalProperties": True},
     "SkillTreeNode": {"type": "object", "required": [
-        "name", "points", "verified_points", "self_verified_points", "unverified_points",
-        "completed_tasks", "verified_completions", "children"], "properties": {
+        "name", "tag_id", "category", "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
+        "tag_id": _nullable({"type": "integer"}),
         "name": {"type": "string"},
-        "category": {"type": "string"},
+        "category": _nullable({"type": "string"}),
         "path": {"type": "string"},
         "points": {"type": "number"},
         "verified_points": {"type": "number"},
@@ -2076,11 +2175,13 @@ RESPONSE_SCHEMAS = {
         "unverified_points": {"type": "number"},
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
+        "active_tasks": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
         "children": {"type": "array", "items": _ref("SkillTreeNode")}},
         "additionalProperties": True},
     "SkillTree": {"type": "object", "required": [
         "name", "credit", "points", "verified_points", "self_verified_points", "unverified_points",
-        "completed_tasks", "verified_completions", "children"], "properties": {
+        "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
         "name": {"type": "string"},
         "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
         "points": {"type": "number"},
@@ -2089,7 +2190,54 @@ RESPONSE_SCHEMAS = {
         "unverified_points": {"type": "number"},
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
+        "active_tasks": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
         "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "additionalProperties": True},
+    "SkillTreeActiveTask": {"type": "object", "required": [
+        "id", "title", "kind", "is_active", "due_date", "progress", "soul_tree_paths"], "properties": {
+        "id": {"type": "integer"},
+        "title": {"type": "string"},
+        "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
+        "is_active": {"type": "boolean"},
+        "due_date": _nullable({"type": "string", "format": "date-time"}),
+        "progress": _nullable(_ref("RoutineProgress")),
+        "soul_tree_paths": {"type": "array", "items": _ref("TreePath")}},
+        "additionalProperties": True},
+    "SkillTreeRecentCompletion": {"type": "object", "required": [
+        "id", "task_id", "task_title", "points", "credit_state", "verdict",
+        "completed_at", "notes", "source", "connection_name"], "properties": {
+        "id": {"type": "integer"},
+        "task_id": {"type": "integer"},
+        "task_title": {"type": "string"},
+        "points": {"type": "integer"},
+        "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]},
+        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"]}),
+        "completed_at": {"type": "string", "format": "date-time"},
+        "notes": _nullable({"type": "string"}),
+        "source": {"type": "string"},
+        "connection_name": _nullable({"type": "string"})},
+        "additionalProperties": True},
+    "SkillTreeNodeDetail": {"type": "object", "required": [
+        "kind", "tag_id", "name", "category", "path",
+        "points", "verified_points", "self_verified_points", "unverified_points",
+        "completed_tasks", "verified_completions", "last_completed_at",
+        "active_tasks", "recent_completions"], "properties": {
+        "kind": {"type": "string", "enum": ["tag", "category"]},
+        "tag_id": _nullable({"type": "integer"}),
+        "name": {"type": "string"},
+        "category": _nullable({"type": "string"}),
+        "path": {"type": "string"},
+        "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
+        "points": {"type": "number"},
+        "verified_points": {"type": "number"},
+        "self_verified_points": {"type": "number"},
+        "unverified_points": {"type": "number"},
+        "completed_tasks": {"type": "integer"},
+        "verified_completions": {"type": "integer"},
+        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
+        "active_tasks": {"type": "array", "items": _ref("SkillTreeActiveTask")},
+        "recent_completions": {"type": "array", "items": _ref("SkillTreeRecentCompletion")}},
         "additionalProperties": True},
     "BoardCard": {"type": "object", "required": [
         "id", "title", "body", "status", "scope", "priority", "created_by", "created_at", "updated_at"],
@@ -2381,6 +2529,18 @@ def openapi_document(base_url=""):
             "get": _operation(
                 "getSkillTree", "Hierarchical Soul Tree with credit-segmented point rollups", "read",
                 _json(_ref("SkillTree")), params=_query(SkillTreeQuery), errors=("422",))},
+        "/api/skill-tree/nodes/{tag_id}": {
+            "parameters": [{"name": "tag_id", "in": "path", "required": True, "schema": {"type": "integer", "minimum": 1}}],
+            "get": _operation(
+                "getSkillTreeNode", "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
+                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
+                errors=("404", "422"))},
+        "/api/skill-tree/categories/{category}": {
+            "parameters": [{"name": "category", "in": "path", "required": True, "schema": {"type": "string", "minLength": 1}}],
+            "get": _operation(
+                "getSkillTreeCategory", "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
+                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
+                errors=("404", "422"))},
         "/api/board": {
             "get": _operation(
                 "listBoardCards", "Shared development board cards, every status by default", "read",
@@ -2520,6 +2680,8 @@ def rest_routes():
         _rest("/api/tasks/{task_id:int}/verification", rest_set_task_verification, ["PUT"]),
         _rest("/api/dokim/run", rest_run_dokim_check, ["POST"]),
         _rest("/api/skill-tree", rest_get_skill_tree, ["GET"], SkillTreeQuery),
+        _rest("/api/skill-tree/nodes/{tag_id:int}", rest_get_skill_tree_node, ["GET"], SkillTreeDetailQuery),
+        _rest("/api/skill-tree/categories/{category}", rest_get_skill_tree_category, ["GET"], SkillTreeDetailQuery),
         _rest("/api/board", rest_board_list, ["GET"], BoardListQuery),
         _rest("/api/board", rest_board_add, ["POST"]),
         _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),
