@@ -1686,6 +1686,144 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/skill-tree/nodes/{tag_id}": {
+      "parameters": [
+        {
+          "name": "tag_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeNode",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/skill-tree/categories/{category}": {
+      "parameters": [
+        {
+          "name": "category",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeCategory",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
     "/api/board": {
       "get": {
         "operationId": "listBoardCards",
@@ -3287,6 +3425,16 @@
               }
             ]
           },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "check_in": {
             "anyOf": [
               {
@@ -4350,20 +4498,41 @@
         "type": "object",
         "required": [
           "name",
+          "tag_id",
+          "category",
           "points",
           "verified_points",
           "self_verified_points",
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
           "category": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "path": {
             "type": "string"
@@ -4386,6 +4555,20 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
@@ -4406,6 +4589,8 @@
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
@@ -4438,10 +4623,267 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SkillTreeNode"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeActiveTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "is_active",
+          "due_date",
+          "progress",
+          "soul_tree_paths"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soul_tree_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeRecentCompletion": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "points",
+          "credit_state",
+          "verdict",
+          "completed_at",
+          "notes",
+          "source",
+          "connection_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "credit_state": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "self_verified",
+              "unverified"
+            ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "needs_owner"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeNodeDetail": {
+        "type": "object",
+        "required": [
+          "kind",
+          "tag_id",
+          "name",
+          "category",
+          "path",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "verified_completions",
+          "last_completed_at",
+          "active_tasks",
+          "recent_completions"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "category"
+            ]
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string",
+            "enum": [
+              "all",
+              "trusted",
+              "verified"
+            ]
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "verified_completions": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeActiveTask"
+            }
+          },
+          "recent_completions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeRecentCompletion"
             }
           }
         },
