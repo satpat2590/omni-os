@@ -229,6 +229,48 @@ def list_connections(*, cursor=None):
     return result
 
 
+def list_connections_summary(*, cursor=None):
+    """Safe connection summary for UI display (never exposing token digests)."""
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at,
+                              (expires_at IS NOT NULL AND expires_at <= now()) AS is_expired
+                       FROM atma_connections
+                       ORDER BY (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())) DESC,
+                                COALESCE(last_used_at, created_at) DESC,
+                                created_at DESC""")
+        rows = cur.fetchall()
+    return [
+        {
+            "id": str(row["id"]),
+            "name": row["name"],
+            "permissions": sorted(row["permissions"]),
+            "created_at": _iso(row["created_at"]),
+            "last_used_at": _iso(row["last_used_at"]),
+            "expires_at": _iso(row["expires_at"]),
+            "revoked_at": _iso(row["revoked_at"]),
+            "active": bool(row["revoked_at"] is None and not row["is_expired"]),
+        }
+        for row in rows
+    ]
+
+
+def revoke_connection(connection_id, *, cursor=None):
+    """Revoke one connection by UUID. Raises ValueError on bad UUID, LookupError if unknown."""
+    raw = (str(connection_id) if connection_id is not None else "").strip()
+    try:
+        parsed_uuid = str(uuid.UUID(raw))
+    except ValueError as exc:
+        raise ValueError("Invalid connection ID") from exc
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("SELECT id,name,revoked_at FROM atma_connections WHERE id=%s FOR UPDATE", (parsed_uuid,))
+        row = cur.fetchone()
+        if not row:
+            raise LookupError("Unknown connection")
+        if row["revoked_at"] is None:
+            cur.execute("UPDATE atma_connections SET revoked_at=now() WHERE id=%s", (parsed_uuid,))
+    return {"revoked": True, "connection_id": parsed_uuid}
+
+
 def list_invites(*, include_expired=True, cursor=None):
     """List pairing invites (pending, redeemed, expired) without exposing code digests."""
     where = "" if include_expired else " WHERE redeemed_at IS NOT NULL OR expires_at > now()"
