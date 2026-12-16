@@ -25,7 +25,7 @@ The bridge can expose the shared Omni development board to an agent that has no 
 
 The connection's name is the board agent identity, normalized like `OMNI_AGENT` (for example, a connection named `remote-agent` is attributed as `remote-agent`). The caller cannot choose it, and the board database stamps its own role and OS user on every event. A retry with the same `request_id` (or `Idempotency-Key`) returns the original card or comment; reusing the key for a different change is a 400. Revoking the connection makes the next board call fail like any other Atma call.
 
-The bridge needs `OMNI_BOARD_URL` in its environment and a checkout that includes `core/`; `omni-svc` provides the URL in an Omni install. If the board is not configured, the tools say so. The role that `OMNI_BOARD_URL` connects as needs the board's `ACCESS` grant, the same one `core/bin/omni-board` uses.
+The bridge uses the same resolver as `core/bin/omni-board` ([The one board](../../docs/DEVELOPMENT.md#the-one-board)). Production and UAT are not given `OMNI_BOARD_URL`. Where a development bridge does have it, the value is the member credential for that one board, and `board.identity` must match `config/board.yaml`. There is no fallback to `OMNI_DATABASE_URL`. If the URL is unset or the identity row is missing, every board route returns `400` `{"error": "board not configured"}`. A different identity is `400` `{"error": "board identity mismatch: ..."}`. MCP tools return `isError` with that same message, prefixed the way every other tool error is (`Error executing tool board_list: board not configured`). A conflicting card write is `board conflict: OMNI-<id> changed; retry`: re-read and retry. The caller's role needs the board `ACCESS` grant.
 
 ## Pair a client with a one-time code
 

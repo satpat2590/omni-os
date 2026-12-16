@@ -8,9 +8,9 @@ same board, so two of them never build the same thing in silos.
 - Every change appends an event. The event records the agent identity (OMNI_AGENT), the OS user,
   and the database role that wrote it, which the server sets and an agent cannot choose.
 
-The board lives in its own Postgres schema, `board`, at OMNI_BOARD_URL (else OMNI_DATABASE_URL, the
-ledger's database). Writes require OMNI_AGENT, e.g. "claude-code", "codex", "opencode/omni-dev",
-"pi", or "human".
+The board lives in its own Postgres schema, `board`, at OMNI_BOARD_URL. There is one board for
+this repository: `config/board.yaml` names it, and the database must declare the same identity.
+Writes require OMNI_AGENT, e.g. "claude-code", "codex", "opencode/omni-dev", "pi", or "human".
 
 Access. One owner role owns the schema; it alone changes it. Every account connects as its own
 member role, which may read cards and write through the commands below, but never edit or delete
@@ -31,6 +31,7 @@ from typing import Optional, Sequence
 
 import psycopg2
 import psycopg2.extras
+import yaml
 from psycopg2 import sql
 
 from .omnikit_import import ensure_omnikit
@@ -41,6 +42,8 @@ from omnikit.connect import safe_connect_reason  # noqa: E402
 from . import board_graph
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "board"
+POINTER_PATH = Path(__file__).resolve().parents[2] / "config" / "board.yaml"
+_NOT_CONFIGURED = "board not configured"
 STATUSES = ("backlog", "ready", "in_progress", "review", "blocked", "done", "dropped")
 LIST_ORDER = ("in_progress", "review", "blocked", "ready", "backlog", "done", "dropped")
 OPEN = ("backlog", "ready", "in_progress", "review", "blocked")
@@ -62,6 +65,7 @@ ACCESS = {
     "events": ("SELECT", "INSERT"),
     "card_dependencies": ("SELECT", "INSERT", "DELETE"),
     "schema_migrations": ("SELECT",),
+    "identity": ("SELECT",),
 }
 SEQUENCE_ACCESS = ("USAGE", "SELECT")
 _FIX = "see `omni board doctor`"
@@ -72,21 +76,68 @@ class BoardError(RuntimeError):
 
 
 def dsn(env: Optional[dict] = None) -> str:
+    """The shared board's connection string. OMNI_BOARD_URL only; never the instance database."""
     env = os.environ if env is None else env
-    url = env.get("OMNI_BOARD_URL") or env.get("OMNI_DATABASE_URL")
+    url = (env.get("OMNI_BOARD_URL") or "").strip()
     if not url:
-        raise BoardError("no board: set OMNI_BOARD_URL (or OMNI_DATABASE_URL); core/bin/omni-svc loads it")
+        raise BoardError(_NOT_CONFIGURED)
     return url
 
 
 def owner_dsn(env: Optional[dict] = None) -> str:
-    """The board owner's connection (OMNI_BOARD_OWNER_URL), else the ordinary one.
+    """The owner's connection to the same board (OMNI_BOARD_OWNER_URL), else OMNI_BOARD_URL.
 
     Only the owner's account sets it; agents never receive it (scripts/omni-dispatch passes only
-    OMNI_BOARD_URL).
+    OMNI_BOARD_URL). It is not a second board and it does not fall back to OMNI_DATABASE_URL.
     """
     env = os.environ if env is None else env
-    return env.get("OMNI_BOARD_OWNER_URL") or dsn(env)
+    url = (env.get("OMNI_BOARD_OWNER_URL") or "").strip()
+    return url or dsn(env)
+
+
+def load_pointer(path: Optional[Path] = None) -> dict:
+    """The repository's committed board identity: repo slug and board id. No connection string."""
+    path = path or POINTER_PATH
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError:
+        raise BoardError(_NOT_CONFIGURED) from None
+    if not isinstance(raw, dict):
+        raise BoardError(_NOT_CONFIGURED)
+    repo = str(raw.get("repo") or "").strip()
+    board_id = str(raw.get("board_id") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise BoardError(_NOT_CONFIGURED)
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", board_id):
+        raise BoardError(_NOT_CONFIGURED)
+    return {"repo": repo, "board_id": board_id}
+
+
+def _identity_row(row) -> tuple:
+    if row is None:
+        return None, None
+    if isinstance(row, dict):
+        return row["repo"], row["board_id"]
+    return row[0], row[1]
+
+
+def verify_identity(cur, pointer: Optional[dict] = None) -> dict:
+    """Refuse a database that does not declare this repository's board.
+
+    A missing row is ``board not configured`` (the owner has not stamped this database).
+    A different repo or board id is a mismatch: this checkout must not use that database.
+    """
+    pointer = pointer or load_pointer()
+    cur.execute("select repo, board_id from board.identity where singleton")
+    repo, board_id = _identity_row(cur.fetchone())
+    if repo is None:
+        raise BoardError(_NOT_CONFIGURED)
+    if repo != pointer["repo"] or board_id != pointer["board_id"]:
+        raise BoardError(
+            f"board identity mismatch: this checkout is {pointer['repo']} board {pointer['board_id']}, "
+            f"the database declares {repo} board {board_id}"
+        )
+    return pointer
 
 
 def available_migrations() -> list:
@@ -269,20 +320,41 @@ class Board:
         self._url = url
         self._actor = actor
 
-    def _connect(self, url: Optional[str] = None):
+    def _connect(self, url: Optional[str] = None, *, verify: bool = True):
         target = url or self._url or dsn()
         try:
-            return psycopg2.connect(target, connect_timeout=5)
+            con = psycopg2.connect(target, connect_timeout=5)
         except psycopg2.Error as exc:
             raise BoardError(
                 f"board unreachable: {safe_connect_reason(exc, target, env_var='OMNI_BOARD_URL')}"
             ) from None
+        if not verify:
+            return con
+        try:
+            with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute("select to_regclass('board.identity') is not null as ok")
+                if not cur.fetchone()["ok"]:
+                    con.close()
+                    raise BoardError(self._behind())
+                verify_identity(cur)
+        except psycopg2.errors.UndefinedTable:
+            con.close()
+            raise BoardError(self._behind()) from None
+        except psycopg2.errors.InsufficientPrivilege as exc:
+            con.close()
+            first = str(exc).strip().splitlines()[0]
+            raise BoardError(f"insufficient database privilege ({first}); the board's owner runs "
+                             f"`omni board grant <your role>` ({_FIX})") from None
+        except BoardError:
+            con.close()
+            raise
+        return con
 
     def _actor_name(self) -> str:
         return agent_name(self._actor) if self._actor is not None else agent()
 
-    def _run(self, fn, url: Optional[str] = None):
-        con = self._connect(url)
+    def _run(self, fn, url: Optional[str] = None, *, verify: bool = True):
+        con = self._connect(url, verify=verify)
         try:
             with con:
                 with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -299,7 +371,7 @@ class Board:
     def _behind(self) -> str:
         """Why a table or column is missing: which migrations this checkout has that the board lacks."""
         try:
-            con = self._connect()
+            con = self._connect(verify=False)
             try:
                 with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                     pending = self._pending(cur)
@@ -438,14 +510,42 @@ class Board:
                 cur.execute(path.read_text())
                 cur.execute("insert into board.schema_migrations (version) values (%s)", (path.stem,))
                 applied.append(path.name)
+            self._stamp_identity(cur)
             self._apply_access(cur, self._members(cur))
             return applied
-        return self._run(go, self._owner_url())
+        return self._run(go, self._owner_url(), verify=False)
+
+    def _stamp_identity(self, cur) -> Optional[dict]:
+        """Insert this repository's identity, or refuse a database already stamped as another board.
+
+        A checkout that has not applied 005 yet has no identity table. Stamping waits for that migration.
+        """
+        cur.execute("select to_regclass('board.identity') is not null as ok")
+        if not cur.fetchone()["ok"]:
+            return None
+        pointer = load_pointer()
+        cur.execute("select repo, board_id from board.identity where singleton")
+        repo, board_id = _identity_row(cur.fetchone())
+        if repo is None:
+            cur.execute(
+                "insert into board.identity (singleton, repo, board_id) values (true, %s, %s)",
+                (pointer["repo"], pointer["board_id"]),
+            )
+            return pointer
+        if repo != pointer["repo"] or board_id != pointer["board_id"]:
+            raise BoardError(
+                f"board identity mismatch: this checkout is {pointer['repo']} board {pointer['board_id']}, "
+                f"the database declares {repo} board {board_id}"
+            )
+        return pointer
 
     def grant(self, role: str) -> dict:
         """Make an existing login role a board member (owner only)."""
         def go(cur):
             self._require_owner(cur, "grant access")
+            cur.execute("select to_regclass('board.identity') is not null as ok")
+            if cur.fetchone()["ok"]:
+                verify_identity(cur)
             cur.execute("select rolname from pg_roles where rolname = %s", (role,))
             if not cur.fetchone():
                 raise BoardError(f"no database role {role!r}: create it first (create role ... login)")
@@ -455,12 +555,15 @@ class Board:
                 sql.Identifier(cur.fetchone()["db"]), who))
             cur.execute(sql.SQL("grant usage on schema board to {}").format(who))
             return {"role": role, "granted": self._apply_access(cur, [role])}
-        return self._run(go, self._owner_url())
+        return self._run(go, self._owner_url(), verify=False)
 
     def revoke(self, role: str) -> dict:
         """Remove a member role's access to the board (owner only). Its history stays."""
         def go(cur):
             owner = self._require_owner(cur, "revoke access")
+            cur.execute("select to_regclass('board.identity') is not null as ok")
+            if cur.fetchone()["ok"]:
+                verify_identity(cur)
             if role == owner:
                 raise BoardError("the owner can't revoke itself")
             if role not in self._members(cur):
@@ -472,7 +575,7 @@ class Board:
                     kind, sql.Identifier("board", rel["relname"]), who))
             cur.execute(sql.SQL("revoke usage on schema board from {}").format(who))
             return {"role": role, "revoked": True}
-        return self._run(go, self._owner_url())
+        return self._run(go, self._owner_url(), verify=False)
 
     def doctor(self) -> dict:
         """What this caller can do on the board: its identity, the schema's state, missing privileges."""
@@ -517,11 +620,28 @@ class Board:
                                 + f"; the owner runs `omni board grant {me['role']}`")
             if actor_error:
                 problems.append(actor_error)
+            identity = None
+            cur.execute("select to_regclass('board.identity') is not null as ok")
+            if cur.fetchone()["ok"]:
+                cur.execute("select has_table_privilege(current_user, 'board.identity', 'SELECT') as ok")
+                if cur.fetchone()["ok"]:
+                    cur.execute("select repo, board_id from board.identity where singleton")
+                    repo, board_id = _identity_row(cur.fetchone())
+                    if repo is None:
+                        problems.append(_NOT_CONFIGURED)
+                    else:
+                        identity = {"repo": repo, "board_id": board_id}
+                        pointer = load_pointer()
+                        if repo != pointer["repo"] or board_id != pointer["board_id"]:
+                            problems.append(
+                                f"board identity mismatch: this checkout is {pointer['repo']} board "
+                                f"{pointer['board_id']}, the database declares {repo} board {board_id}"
+                            )
             return {"role": me["role"], "database": me["db"], "os_user": getpass.getuser(), "agent": actor,
                     "owner": owner, "is_owner": mine, "applied": [v for v in available_migrations() if v not in pending],
                     "pending": pending, "members": self._members(cur) if owner else [], "missing": missing,
-                    "problems": problems, "ok": not problems}
-        return self._run(go)
+                    "identity": identity, "problems": problems, "ok": not problems}
+        return self._run(go, verify=False)
 
     # ---- reads
     def list(
@@ -784,6 +904,21 @@ class Board:
 
         return self._run(go)
 
+    def _write_card(self, cur, cid: int, version: int, assignment_sql: str, params: tuple,
+                    extra_sql: str = "", extra_params: tuple = ()) -> Optional[dict]:
+        """Compare-and-set one card. None means the row changed or the predicate no longer holds."""
+        cur.execute(
+            f"update board.cards set {assignment_sql}, version = version + 1, updated_at = now() "
+            f"where id = %s and version = %s {extra_sql} returning *",
+            (*params, cid, version, *extra_params),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+    @staticmethod
+    def _conflict(cid: int) -> BoardError:
+        return BoardError(f"board conflict: OMNI-{cid} changed; retry")
+
     # ---- writes
     def add(
         self,
@@ -844,7 +979,7 @@ class Board:
     def claim(self, ref, branch: Optional[str] = None, force: bool = False) -> dict:
         cid, me = card_id(ref), self._actor_name()
         def go(cur):
-            cur.execute("select * from board.cards where id = %s for update", (cid,))
+            cur.execute("select * from board.cards where id = %s", (cid,))
             now = cur.fetchone()
             if not now:
                 raise BoardError(f"no card OMNI-{cid}")
@@ -879,10 +1014,16 @@ class Board:
                 raise BoardError(
                     f"OMNI-{cid} is blocked by unfinished dependencies: {names} (finish them first, or use --force)"
                 )
-            cur.execute("update board.cards set assignee = %s, claimed_at = coalesce(claimed_at, now()), "
-                        "status = 'in_progress', branch = coalesce(%s, branch), updated_at = now() "
-                        "where id = %s returning *", (me, branch, cid))
-            card = dict(cur.fetchone())
+            card = self._write_card(
+                cur, cid, now["version"],
+                "assignee = %s, claimed_at = coalesce(claimed_at, now()), status = 'in_progress', "
+                "branch = coalesce(%s, branch)",
+                (me, branch),
+                "and (assignee is null or assignee = %s) and status not in ('done', 'dropped')",
+                (me,),
+            )
+            if card is None:
+                raise self._conflict(cid)
             event_data: dict = {"branch": card["branch"]}
             if blockers and force:
                 event_data["forced_deps"] = blockers
@@ -936,28 +1077,37 @@ class Board:
             return {"card_id": cid, "depends_on_id": dep_id, "removed": removed}
         return self._run(go)
 
-    def _holder_check(self, cur, cid: int, force: bool) -> dict:
-        cur.execute("select * from board.cards where id = %s for update", (cid,))
+    def _read_card(self, cur, cid: int) -> dict:
+        cur.execute("select * from board.cards where id = %s", (cid,))
         card = cur.fetchone()
         if not card:
             raise BoardError(f"no card OMNI-{cid}")
+        return card
+
+    def _holder_check(self, card: dict, cid: int, force: bool) -> None:
         if card["assignee"] and card["assignee"] != self._actor_name() and not force:
             raise BoardError(f"OMNI-{cid} is held by {card['assignee']}; only they move it (or use --force, which is recorded)")
-        return card
 
     def move(self, ref, status: str, note: str = "", force: bool = False) -> dict:
         if status not in STATUSES:
             raise BoardError(f"status must be one of {', '.join(STATUSES)}")
         cid = card_id(ref)
         def go(cur):
-            card = self._holder_check(cur, cid, force)
+            card = self._read_card(cur, cid)
+            self._holder_check(card, cid, force)
             if status == "in_progress" and not card["assignee"]:
                 raise BoardError(f"claim OMNI-{cid} to start it (`omni board claim {cid}`)")
             release = status in ("backlog", "ready", "done", "dropped")
-            cur.execute("update board.cards set status = %s, updated_at = now()"
-                        + (", assignee = null, claimed_at = null" if release else "")
-                        + " where id = %s returning *", (status, cid))
-            moved = dict(cur.fetchone())
+            assignment = "status = %s"
+            if release:
+                assignment += ", assignee = null, claimed_at = null"
+            moved = self._write_card(
+                cur, cid, card["version"], assignment, (status,),
+                "and status = %s and (assignee is not distinct from %s or %s)",
+                (card["status"], card["assignee"], force),
+            )
+            if moved is None:
+                raise self._conflict(cid)
             self._event(cur, cid, "moved", {"from": card["status"], "to": status, "note": note,
                                            "forced": bool(force and card["assignee"] and card["assignee"] != self._actor_name())})
             return moved
@@ -966,11 +1116,18 @@ class Board:
     def release(self, ref, note: str = "", force: bool = False) -> dict:
         cid = card_id(ref)
         def go(cur):
-            card = self._holder_check(cur, cid, force)
+            card = self._read_card(cur, cid)
+            self._holder_check(card, cid, force)
             status = "ready" if card["status"] == "in_progress" else card["status"]
-            cur.execute("update board.cards set assignee = null, claimed_at = null, status = %s, updated_at = now() "
-                        "where id = %s returning *", (status, cid))
-            released = dict(cur.fetchone())
+            released = self._write_card(
+                cur, cid, card["version"],
+                "assignee = null, claimed_at = null, status = %s",
+                (status,),
+                "and (assignee is not distinct from %s or %s)",
+                (card["assignee"], force),
+            )
+            if released is None:
+                raise self._conflict(cid)
             self._event(cur, cid, "released", {"was": card["assignee"], "note": note})
             return released
         return self._run(go)
@@ -993,13 +1150,16 @@ class Board:
         if not branch and not pr:
             raise BoardError("give --branch and/or --pr")
         def go(cur):
-            cur.execute("update board.cards set branch = coalesce(%s, branch), pr_url = coalesce(%s, pr_url), "
-                        "updated_at = now() where id = %s returning *", (branch, pr, cid))
-            card = cur.fetchone()
-            if not card:
-                raise BoardError(f"no card OMNI-{cid}")
+            current = self._read_card(cur, cid)
+            card = self._write_card(
+                cur, cid, current["version"],
+                "branch = coalesce(%s, branch), pr_url = coalesce(%s, pr_url)",
+                (branch, pr),
+            )
+            if card is None:
+                raise self._conflict(cid)
             self._event(cur, cid, "linked", {"branch": branch, "pr": pr})
-            return dict(card)
+            return card
         return self._run(go)
 
     def edit(
@@ -1049,14 +1209,13 @@ class Board:
                 else:
                     set_parts.append(f"{k} = %s")
                     params.append(v)
+            current = self._read_card(cur, cid)
             sets = ", ".join(set_parts)
-            cur.execute(f"update board.cards set {sets}, updated_at = now() where id = %s returning *",
-                        (*params, cid))
-            card = cur.fetchone()
-            if not card:
-                raise BoardError(f"no card OMNI-{cid}")
+            card = self._write_card(cur, cid, current["version"], sets, tuple(params))
+            if card is None:
+                raise self._conflict(cid)
             self._event(cur, cid, "edited", {k: (v if k != "body" else "(changed)") for k, v in changes.items()})
-            return dict(card)
+            return card
         return self._run(go)
 
 
@@ -1220,6 +1379,9 @@ def run(opts, board: Optional[Board] = None) -> int:
                       f"  os user {report['os_user']}")
                 print(f"agent     {report['agent'] or '(OMNI_AGENT not set)'}")
                 print(f"owner     {owner}")
+                ident = report.get("identity")
+                if ident:
+                    print(f"board     {ident['repo']}  {ident['board_id']}")
                 print(f"members   {', '.join(report['members']) or '(none)'}")
                 print(f"schema    applied {', '.join(report['applied']) or '(none)'}"
                       + (f"; pending {', '.join(report['pending'])}" if report["pending"] else ""))

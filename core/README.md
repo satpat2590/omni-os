@@ -26,7 +26,9 @@ through `bin/omni-svc`, so it has `OMNI_DATABASE_URL` and the job's secrets.
 | `omni diagram [--write]` | Mermaid for the system and every plan. |
 | `omni migrate` | Creates or updates the ledger tables. |
 | `omni deploy [--force]` | Rebuilds `web/dist` when `web/` sources or the lockfile changed. Same as `./install.sh update`. Exits non-zero if the build fails and leaves the previous bundle in place. |
-| `omni board ...` | The shared development board: `list`, `show`, `add`, `claim`, `move`, `release`, `comment`, `link`, `edit`, `depend`, `graph`, `next`, `doctor`, and the owner's `migrate`, `grant`, `revoke`. Writes need `OMNI_AGENT`; the database is `OMNI_BOARD_URL` (else the ledger's), and the owner's commands use `OMNI_BOARD_OWNER_URL` when set. `bin/omni-board` loads the settings. |
+| `omni board ...` | The one repository board: `list`, `show`, `add`, `claim`, `move`, `release`, `comment`, `link`, `edit`, `depend`, `graph`, `next`, `doctor`, and the owner's `migrate`, `grant`, `revoke`. Writes need `OMNI_AGENT`. Connection is `OMNI_BOARD_URL` only. See [The one board](../docs/DEVELOPMENT.md#the-one-board). |
+
+The run ledger (`OMNI_DATABASE_URL`) is not the board. `omni board` never falls back to it.
 
 ## The registry
 

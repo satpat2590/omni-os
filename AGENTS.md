@@ -35,7 +35,10 @@ machine's domains, registry, and configuration.
 ## The loop: card, branch, test, commit, pull request
 
 Nothing is built outside this loop. Two agents never work on the same thing at once, and every
-commit can be traced to the card and the agent behind it.
+commit can be traced to the card and the agent behind it. Those commands use the one repository
+board on the development machine ([The one board](docs/DEVELOPMENT.md#the-one-board)). On
+`board conflict`, re-read the card and retry. On `board identity mismatch` or `board not configured`,
+stop. Production and UAT are not on this board.
 
 1. **Find or create the card.** `OMNI_AGENT=<you> core/bin/omni-board list`. If no card covers
    your work, `add` one. Don't do work that has no card.

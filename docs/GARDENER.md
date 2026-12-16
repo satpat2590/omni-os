@@ -41,7 +41,7 @@ have been retained for deployment.
 Link `scripts/gardener` into PATH from a persistent checkout. Install Pi, Git and
 authenticated GitHub CLI. The launcher defaults to `~/omni-main` and
 `~/omni-worktrees/gardener`. Override these with `OMNI_DEV_ROOT` and
-`OMNI_GARDENER_WORKTREE`. The base checkout supplies the board CLI and its environment.
+`OMNI_GARDENER_WORKTREE`. The base checkout supplies the board CLI and its environment. The board is [the one repository board](DEVELOPMENT.md#the-one-board), not a board of its own.
 For model training, from the repository root run
 
 ```sh

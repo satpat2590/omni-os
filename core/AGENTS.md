@@ -16,7 +16,7 @@ Extends root `AGENTS.md`. Guidance manifest: `.agents/agents/platform/manifest.y
 - **Runner (`core/omni_core/runner.py`):** Executes registered jobs without hardcoding domain logic in `core/`.
 - **Run Ledger (`core/omni_core/ledger.py`):** Records outcome/timing/cost; fails closed to `None` on partial usage telemetry.
 - **Launchd (`core/omni_core/launchd.py`):** Owner-approved deploys/migrations/restarts only, on the production forgery.
-- **Board (`core/omni_core/board.py`):** Migrations under `core/board/` are append-only and idempotent under empty `search_path`.
+- **Board (`core/omni_core/board.py`):** One board for the repository, on the development machine ([The one board](../docs/DEVELOPMENT.md#the-one-board)). Migrations under `core/board/` are append-only and idempotent under empty `search_path`. Do not point an instance at it.
 
 ## Domain Plug-In Points
 

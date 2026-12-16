@@ -77,7 +77,7 @@ read or write there. Roles are in `AGENTS.md`.
    assesses it). The Soul Tree rolls points up the current ancestry.
 4. **Automation.** `omni run JOB` (or **Run** in Omni.app) reads the registry, checks the cap,
    runs the harness, and writes `core.runs`.
-5. **Development.** Cards on the board → agent branches in worktrees on the production forgery
+5. **Development.** Cards on [the one board](../../../docs/DEVELOPMENT.md#the-one-board) → agent branches in worktrees on the production forgery
    → GitHub PRs → CI and review → merge to `main` → owner-approved deploy of public `main` into
    the production checkout (`omni-release`), including `./install.sh update` so `web/dist` matches
    the pulled `web/` tree. The owner's personal test instance is never part of this flow. Roles

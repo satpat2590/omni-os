@@ -658,13 +658,23 @@ def _board_error(exc):
     return NotFound(message) if message.startswith("no card") else ValueError(message)
 
 
+def _board_url():
+    """The same resolver the core CLI uses: OMNI_BOARD_URL, or ``board not configured``."""
+    board_module = _board_module()
+    try:
+        return board_module.dsn()
+    except board_module.BoardError as exc:
+        raise _board_error(exc) from None
+
+
 def list_board_cards(credential, status="all", scope=None, domain=None, label=None):
     """Read cards. The default status is every status, so a client can dedupe against closed cards."""
     connections.read_identity(credential)
     board_module = _board_module()
+    url = _board_url()
     statuses = {"all": board_module.STATUSES, "open": board_module.OPEN}.get(status, (status,))
     try:
-        return board_module.Board().list(statuses=statuses, scope=scope, domain=domain, label=label)
+        return board_module.Board(url).list(statuses=statuses, scope=scope, domain=domain, label=label)
     except board_module.BoardError as exc:
         raise _board_error(exc) from None
 
@@ -672,8 +682,9 @@ def list_board_cards(credential, status="all", scope=None, domain=None, label=No
 def get_board_card(credential, card_id):
     connections.read_identity(credential)
     board_module = _board_module()
+    url = _board_url()
     try:
-        return board_module.Board().show(card_id)
+        return board_module.Board(url).show(card_id)
     except board_module.BoardError as exc:
         raise _board_error(exc) from None
 
@@ -698,8 +709,9 @@ def add_board_card(credential, request_id, title, body="", scope="base", priorit
 
     def apply(_cur, identity):
         board_module = _board_module()
+        url = _board_url()
         try:
-            board = board_module.Board(actor=identity["name"])
+            board = board_module.Board(url, actor=identity["name"])
             cleaned_labels = board_module.validate_labels(labels or [])
             if domain is not None:
                 domain_value = board_module.validate_domain(domain)
@@ -737,8 +749,9 @@ def comment_on_board_card(credential, request_id, card_id, text):
 
     def apply(_cur, identity):
         board_module = _board_module()
+        url = _board_url()
         try:
-            return board_module.Board(actor=identity["name"]).comment(card_id, text)
+            return board_module.Board(url, actor=identity["name"]).comment(card_id, text)
         except board_module.BoardError as exc:
             raise _board_error(exc) from None
 
