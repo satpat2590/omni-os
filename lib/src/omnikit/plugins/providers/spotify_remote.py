@@ -8,7 +8,6 @@ from __future__ import annotations
 import re
 from urllib.parse import urlencode
 
-from .spotify_auth import PREFIX, SpotifyAuthError
 from .spotify_client import SpotifyAPIError
 
 READ = "user-read-playback-state"
@@ -56,11 +55,9 @@ def remote(client, action, *, device_id=None, position_ms=None, track_uri=None):
                                   or not re.fullmatch(r"spotify:track:[a-zA-Z0-9]{22}", track_uri)):
         raise ValueError("expected a Spotify track URI for play")
 
-    if PREFIX + "SCOPES" not in client.credentials():
-        raise SpotifyAuthError("Spotify permission metadata unavailable; reconnect")
     if action in ("devices", "state"):
         path = PLAYER if action == "state" else PLAYER + "/devices"
-        status, data = client.request("GET", path, required_scopes=(READ,))
+        status, data = client.request("GET", path, required_scopes=(READ,), explicit_scopes=True)
         if action == "state":
             return _state(data) if status == 200 else {"playing": None}
         return {"devices": [_device(d) for d in data.get("devices", [])
@@ -79,7 +76,7 @@ def remote(client, action, *, device_id=None, position_ms=None, track_uri=None):
             path += "?" + urlencode(query)
         payload = {"uris": [track_uri]} if track_uri else None
     try:
-        client.request(method, path, payload=payload, required_scopes=(WRITE,))
+        client.request(method, path, payload=payload, required_scopes=(WRITE,), explicit_scopes=True)
     except SpotifyAPIError as exc:
         if exc.status == 404:
             return {"accepted": False, "reason": "no_active_device"}

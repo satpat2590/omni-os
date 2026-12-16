@@ -67,3 +67,18 @@ def test_safe_device_errors_and_no_duplicate_skip():
         plugin.remote(CONFIG, ENV, "next")
     assert error.value.retry_after == 1 and "private" not in str(error.value)
     assert len(calls) == 3
+
+
+def test_refresh_must_retain_explicit_scopes():
+    class Auth:
+        def credentials(self, env, *, force_refresh=False, **kwargs):
+            return {PREFIX+"ACCESS_TOKEN":"renewed"} if force_refresh else ENV
+
+    calls = []
+    def send(*args):
+        calls.append(1)
+        return 401, {}
+
+    with pytest.raises(SpotifyAuthError, match="metadata"):
+        SpotifyPlugin(send, auth=Auth()).remote(CONFIG, ENV, "next")
+    assert calls == [1]

@@ -705,7 +705,7 @@ class SpotifyPlugin(_SpotifyHistoryReader):
         return self._client(config, env)
 
     def remote(self, config, env, action, **params):
-        """Foreground remote only. Never retry skips or other device writes."""
+        """Foreground remote only. Disable rate-limit retries. A rejected 401 may refresh once."""
         from .spotify_remote import remote
         if not config.enabled:
             raise ValueError("Spotify connection disabled")
