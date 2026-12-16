@@ -3,6 +3,7 @@ mod buffer;
 mod catalog;
 mod demo;
 mod remote;
+mod studio;
 use base64::Engine;
 use catalog::{resolve, Store};
 use lofty::file::TaggedFileExt;
@@ -98,6 +99,7 @@ struct Status {
     paused: bool,
     ended: bool,
     bands: Vec<f32>,
+    trace: Vec<f32>,
 }
 #[tauri::command]
 async fn play(
@@ -108,7 +110,25 @@ async fn play(
 ) -> Result<(), String> {
     let file = File::open(resolve(&store, id)?).map_err(|e| e.to_string())?;
     let source = Decoder::try_from(file).map_err(|e| format!("Cannot decode this track: {e}"))?;
-    play_source(output.lock().unwrap(), id, volume, source)
+    start_source(&output, id, volume, source, None)
+}
+fn start_source(
+    output: &Output,
+    id: i64,
+    volume: f32,
+    source: impl Source + Send + 'static,
+    ticket: Option<usize>,
+) -> Result<(), String> {
+    use std::sync::atomic::Ordering::SeqCst;
+    let guard = output.lock().unwrap();
+    if let Some(ticket) = ticket {
+        if studio::GENERATION.load(SeqCst) != ticket {
+            return Ok(());
+        }
+    } else {
+        studio::GENERATION.fetch_add(1, SeqCst);
+    }
+    play_source(guard, id, volume, source)
 }
 fn play_source(
     mut guard: std::sync::MutexGuard<'_, Option<Player>>,
@@ -151,6 +171,9 @@ fn play_source(
 async fn control(output: State<'_, Output>, action: String, value: f64) -> Result<(), String> {
     let guard = output.lock().unwrap();
     let p = guard.as_ref().ok_or("Select a track first")?;
+    if p.id == 0 {
+        return Ok(());
+    }
     match action.as_str() {
         "volume" => p.sink.set_volume(value.clamp(0., 1.) as f32),
         "seek" => p
@@ -193,6 +216,9 @@ fn status(output: State<Output>) -> Option<Status> {
         paused: p.sink.is_paused(),
         ended: p.sink.empty(),
         failed: p.failed.load(std::sync::atomic::Ordering::Acquire),
+        trace: (0..256)
+            .map(|i| f32::from_bits(p.meter.buf[(pos + i * 8) % N].load(Relaxed)))
+            .collect(),
         bands,
     })
 }
@@ -251,6 +277,11 @@ fn main() {
             remote::remote_ticket,
             remote::remote_play,
             remote::remote_stop,
+            studio::studio,
+            studio::studio_default,
+            studio::studio_stop,
+            studio::studio_ticket,
+            studio::waveform,
             catalog::library,
             play,
             control,

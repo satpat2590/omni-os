@@ -40,20 +40,29 @@ export function Ink({
   warm,
   speed,
   level,
+  feedback,
+  intensity,
+  fallback,
 }: {
   bands: { current: number[] };
   playing: boolean;
   warm: boolean;
   speed: number;
   level: number;
+  feedback: number;
+  intensity: number;
+  fallback: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const params = useRef({ playing, warm, speed, level });
-  params.current = { playing, warm, speed, level };
+  const params = useRef({ playing, warm, speed, level, feedback, intensity });
+  params.current = { playing, warm, speed, level, feedback, intensity };
   useEffect(() => {
     const canvas = ref.current!,
       gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
-    if (!gl) return;
+    if (!gl) {
+      fallback();
+      return;
+    }
     const program = gl.createProgram()!;
     function shader(type: number, src: string) {
       const s = gl!.createShader(type)!;
@@ -64,14 +73,24 @@ export function Ink({
       gl!.attachShader(program, s);
       gl!.deleteShader(s);
     }
-    shader(
-      gl.VERTEX_SHADER,
-      `#version 300 es
+    try {
+      shader(
+        gl.VERTEX_SHADER,
+        `#version 300 es
  void main(){gl_Position=vec4(vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.,0.,1.);}`,
-    );
-    shader(gl.FRAGMENT_SHADER, frag);
-    gl.linkProgram(program);
-    gl.useProgram(program);
+      );
+      shader(gl.FRAGMENT_SHADER, frag);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        throw Error("Shader link failed");
+      gl.useProgram(program);
+    } catch {
+      gl.deleteProgram(program);
+      fallback();
+      return;
+    }
+    canvas.addEventListener("webglcontextlost", fallback);
+
     const loc = (key: string) => gl.getUniformLocation(program, key);
     const [size, t, lo, hi, h, e] = [
       "size",
@@ -106,11 +125,20 @@ export function Ink({
         canvas.width = w;
         canvas.height = height;
       }
-      const { playing, warm, speed, level } = params.current;
+      const { playing, warm, speed, level, feedback, intensity } =
+        params.current;
       const data = bands.current;
+      if (reduce.matches) {
+        bass = 0;
+        top = 0;
+      }
       const reactive = playing && !reduce.matches;
-      bass += ((reactive ? Math.max(0, ...data.slice(0, 9)) : 0) - bass) * 0.23;
-      top += ((reactive ? Math.max(0, ...data.slice(14)) : 0) - top) * 0.19;
+      bass +=
+        ((reactive ? Math.max(0, ...data.slice(0, 9)) : 0) - bass) *
+        (1 - feedback * 0.95);
+      top +=
+        ((reactive ? Math.max(0, ...data.slice(14)) : 0) - top) *
+        (1 - feedback * 0.95);
       if (!reduce.matches)
         time += Math.min(60, dt) * 0.001 * speed * (playing ? 1 + bass : 0.25);
       gl!.viewport(0, 0, w, height);
@@ -119,12 +147,16 @@ export function Ink({
       gl!.uniform1f(lo, bass * level);
       gl!.uniform1f(hi, top * level);
       gl!.uniform1f(h, warm ? 1 : 0);
-      gl!.uniform1f(e, (bass + top) * level);
+      gl!.uniform1f(
+        e,
+        ((0.84 + 0.36 * (bass + top) * level) * intensity - 0.84) / 0.36,
+      );
       gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     }
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener("webglcontextlost", fallback);
       gl.deleteProgram(program);
     };
   }, []);

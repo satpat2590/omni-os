@@ -3192,6 +3192,7 @@ dependencies = [
  "lofty",
  "notify",
  "open",
+ "raga-engine",
  "reqwest 0.12.28",
  "rodio",
  "rusqlite",
@@ -3204,6 +3205,15 @@ dependencies = [
  "tauri-plugin-dialog",
  "uuid",
  "walkdir",
+]
+
+[[package]]
+name = "raga-engine"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -31,7 +31,7 @@ import {
 import "@fontsource-variable/space-grotesk";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
-import { Ink } from "./Ink";
+import { Scenes, defaults, names, type Scene, type Preset } from "./Scenes";
 import {
   type Library,
   type Track,
@@ -41,6 +41,7 @@ import {
   nextId,
 } from "./library";
 import { Remote, Spotify } from "./Remote";
+import { Studio } from "./Studio";
 import { Preview } from "./Preview";
 const pages = [
   "Listen",
@@ -86,9 +87,17 @@ function App() {
     [busy, setBusy] = useState(false);
   const [details, setDetails] = useState<[number[], string | null]>([[], null]),
     [art, setArt] = useState(false);
-  const [warm, setWarm] = useSaved("warm", false),
-    [speed, setSpeed] = useSaved("speed", 1),
-    [level, setLevel] = useSaved("level", 1);
+  const [scene, setScene] = useSaved<Scene>("scene", "Liquid Ink");
+  const [presets, setPresets] = useSaved<Partial<Record<Scene, Preset>>>(
+    "presets",
+    {},
+  );
+  const preset = presets[scene] ?? defaults;
+  const trace = useRef<number[]>([]);
+  function tweak(values: Partial<Preset>) {
+    setPresets((old) => ({ ...old, [scene]: { ...preset, ...values } }));
+    setArt(false);
+  }
   const bands = useRef<number[]>([]),
     input = useRef<HTMLInputElement>(null),
     loaded = useRef<number | null>(null),
@@ -237,6 +246,7 @@ function App() {
           return;
         }
         bands.current = s.bands;
+        trace.current = s.trace ?? [];
         setPosition(s.position);
       } catch (e) {
         fail(e);
@@ -250,10 +260,10 @@ function App() {
     };
   }, [playing, id]);
   function navigate(i: number) {
-    if (starting.current && i >= 5) return;
+    if (starting.current && i >= 2) return;
     setPage(i);
     setOverlay("");
-    if (i >= 5 && loaded.current !== null) {
+    if (i >= 2 && loaded.current !== null) {
       loaded.current = null;
       setPlaying(false);
       setPosition(0);
@@ -488,18 +498,19 @@ function App() {
                 <Art id={id} />
               )
             ) : (
-              <Ink
+              <Scenes
+                scene={scene}
+                trace={trace}
                 bands={bands}
                 playing={playing}
-                warm={warm}
-                speed={speed}
-                level={level}
+                {...preset}
+                fallback={() => setArt(true)}
               />
             )}
             <div className="scene">
-              <button onClick={() => setOverlay("Liquid Ink")}>
+              <button onClick={() => setOverlay("Visual presets")}>
                 <Settings2 />
-                {art ? "Artwork" : "Liquid Ink"}
+                {art ? "Artwork" : scene}
               </button>
               <span />
               <button title="Toggle artwork" onClick={() => setArt(!art)}>
@@ -614,6 +625,8 @@ function App() {
         <Remote volume={volume} />
       ) : page === 5 ? (
         <Spotify />
+      ) : page === 2 || page === 3 ? (
+        <Studio lab={page === 2} volume={volume} library={lib.tracks} />
       ) : page >= 2 ? (
         <Preview page={page} />
       ) : (
@@ -723,7 +736,10 @@ function App() {
         </footer>
       )}
       {overlay && (
-        <div className="shade" onClick={() => setOverlay("")}>
+        <div
+          className={overlay === "Visual presets" ? "shade editing" : "shade"}
+          onClick={() => setOverlay("")}
+        >
           <section
             className="dialog"
             role="dialog"
@@ -762,36 +778,39 @@ function App() {
               ))
             ) : (
               <>
-                <button
-                  onClick={() => {
-                    setWarm(!warm);
-                    setArt(false);
-                  }}
-                >
-                  Palette <span>{warm ? "Solar" : "Iris"}</span>
+                <div className="scene-grid">
+                  {names.map((name) => (
+                    <button
+                      aria-pressed={scene === name && !art}
+                      key={name}
+                      onClick={() => {
+                        setScene(name);
+                        setArt(false);
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <button onClick={() => tweak({ warm: !preset.warm })}>
+                  Palette<span>{preset.warm ? "Solar" : "Iris"}</span>
                 </button>
-                <label>
-                  Speed
-                  <input
-                    type="range"
-                    min=".1"
-                    max="2"
-                    step=".05"
-                    value={speed}
-                    onChange={(e) => setSpeed(+e.target.value)}
-                  />
-                </label>
-                <label>
-                  Response
-                  <input
-                    type="range"
-                    min="0"
-                    max="2"
-                    step=".05"
-                    value={level}
-                    onChange={(e) => setLevel(+e.target.value)}
-                  />
-                </label>
+                {(["speed", "level", "intensity", "feedback"] as const).map(
+                  (key, i) => (
+                    <label key={key}>
+                      {["Speed", "Response", "Intensity", "Feedback"][i]}
+                      <input
+                        min={i === 0 ? 0.1 : 0}
+                        max={i === 3 ? 1 : 2}
+                        step=".05"
+                        type="range"
+                        value={preset[key]}
+                        onChange={(e) => tweak({ [key]: +e.target.value })}
+                      />
+                    </label>
+                  ),
+                )}
+                <button onClick={() => tweak(defaults)}>Reset {scene}</button>
               </>
             )}
           </section>
