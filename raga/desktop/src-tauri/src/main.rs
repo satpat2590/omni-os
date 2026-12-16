@@ -2,6 +2,7 @@
 mod buffer;
 mod catalog;
 mod demo;
+mod studio;
 use base64::Engine;
 use catalog::{resolve, Store};
 use lofty::file::TaggedFileExt;
@@ -108,7 +109,24 @@ async fn play(
 ) -> Result<(), String> {
     let file = File::open(resolve(&store, id)?).map_err(|e| e.to_string())?;
     let source = Decoder::try_from(file).map_err(|e| format!("Cannot decode this track: {e}"))?;
+    start_source(&output, id, volume, source, None)
+}
+fn start_source(
+    output: &Output,
+    id: i64,
+    volume: f32,
+    source: impl Source + Send + 'static,
+    ticket: Option<usize>,
+) -> Result<(), String> {
+    use std::sync::atomic::Ordering::SeqCst;
     let mut guard = output.lock().unwrap();
+    if let Some(ticket) = ticket {
+        if studio::GENERATION.load(SeqCst) != ticket {
+            return Ok(());
+        }
+    } else {
+        studio::GENERATION.fetch_add(1, SeqCst);
+    }
     let stream = if let Some(old) = guard.take() {
         old.sink.stop();
         old._stream
@@ -144,6 +162,9 @@ async fn play(
 async fn control(output: State<'_, Output>, action: String, value: f64) -> Result<(), String> {
     let guard = output.lock().unwrap();
     let p = guard.as_ref().ok_or("Select a track first")?;
+    if p.id == 0 {
+        return Ok(());
+    }
     match action.as_str() {
         "volume" => p.sink.set_volume(value.clamp(0., 1.) as f32),
         "seek" => p
@@ -242,6 +263,11 @@ fn main() {
         })
         .manage(Output::default())
         .invoke_handler(tauri::generate_handler![
+            studio::studio,
+            studio::studio_default,
+            studio::studio_stop,
+            studio::studio_ticket,
+            studio::waveform,
             catalog::library,
             play,
             control,
