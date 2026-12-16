@@ -44,6 +44,9 @@ jobs:
         run: |
           uv venv --python 3.12 core/.venv
           uv pip install --python core/.venv/bin/python -e "core[dev]" -e lib numpy scikit-learn
+          if test -f raga/requirements-host.txt; then
+            uv pip install --python core/.venv/bin/python -r raga/requirements-host.txt
+          fi
           uv venv --python 3.12 atma/api/.venv
           uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
       - name: Core (registry, runner, ledger, launchd, board)
@@ -132,6 +135,26 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: End to end (Chromium, Firefox, WebKit)
         run: npm run e2e
+
+  raga-desktop:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: hashFiles('raga/desktop/package-lock.json') != ''
+        with:
+          node-version-file: web/.node-version
+      - name: Check the desktop frontend and native engine
+        if: hashFiles('raga/desktop/package-lock.json') != ''
+        working-directory: raga/desktop
+        run: |
+          npm ci
+          npm test
+          npm run build
+          cd src-tauri
+          rustup update stable --no-self-update
+          cargo +stable test --locked
 
   hygiene:
     runs-on: ubuntu-latest
