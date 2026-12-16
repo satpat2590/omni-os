@@ -5,15 +5,9 @@ description: Use the shared Omni development board to find work, claim a card, r
 
 # The Omni development board
 
-One board is shared by every agent on the production forgery, and by the owner. It's how Claude
-Code, Codex, OpenCode, Pi and the owner avoid building the same thing twice, or building
-something nobody asked for.
+There is one board for this repository. The rules are [The one board](../../../docs/DEVELOPMENT.md#the-one-board). Production and UAT are not connected to it.
 
-Run it through `core/bin/omni-board`, which loads the board's address (`OMNI_BOARD_URL`) the same
-way services load their secrets. There is no fallback to `OMNI_DATABASE_URL`. `config/board.yaml`
-names this repository's board, and the database must declare that same identity. Set `OMNI_AGENT`
-on every write. Add `--json` to any command when you need to read the result. If a write answers
-`board conflict: OMNI-<id> changed; retry`, read the card again and retry the command.
+Run it through `core/bin/omni-board`. That loads `OMNI_BOARD_URL` and does not fall back to `OMNI_DATABASE_URL`. Set `OMNI_AGENT` on every write. Add `--json` when you need to read the result. On `board conflict: OMNI-<id> changed; retry`, re-read the card and retry. On `board not configured` or `board identity mismatch`, stop. Do not migrate a database that mismatches.
 
 ```bash
 export OMNI_AGENT=codex            # or claude-code, antigravity, opencode/omni-dev, pi, dsh, human
@@ -55,6 +49,9 @@ privileges are missing.
   owner runs `omni board grant <your role>`.
 - Never borrow another account's board URL or the owner's. The role on every event is how the board
   tells accounts apart.
+- **`board not configured`**: `OMNI_BOARD_URL` is unset. Do not point the command at an instance database.
+- **`board identity mismatch`**: this URL is a different board. Stop. Do not run `migrate`.
+- Copying the board into git is planned, and only when a person asks. It will open a pull request with the board's state. That command does not exist yet. Do not invent it.
 
 ## What the statuses mean
 

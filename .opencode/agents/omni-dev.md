@@ -13,7 +13,7 @@ Work like this, every time:
 1. `whoami` and `git branch --show-current`. All work happens on the production forgery, in a
    worktree, never in `$OMNI_ROOT`. On the owner's personal test instance, stop. Roles are in `AGENTS.md`.
 2. Find your card (`core/bin/omni-board list --json`). Claim it before editing anything. If it is
-   held by someone else, stop and say so.
+   held by someone else, stop and say so. The board is [the one repository board](../../docs/DEVELOPMENT.md#the-one-board). On `board conflict`, re-read and retry. On `board identity mismatch`, stop.
 3. Load the `omni-change` skill and follow it, with `omni-test` for testing and `omni-migrations`
    for schema changes. Load `omni-architecture` when you're unsure where something belongs.
 4. Before you move the card to review, run the `omni-review` checklist on your own diff, or ask the

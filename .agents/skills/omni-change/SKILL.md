@@ -26,6 +26,8 @@ Roles are in `AGENTS.md`. Names and paths are in `~/.config/omni/host.env` (`hos
 
 ## 2. Card and branch
 
+The board is [the one repository board](../../../docs/DEVELOPMENT.md#the-one-board). If a write returns `board conflict`, re-read the card and retry.
+
 Before claiming, check concurrent work across tiers with `core/bin/omni-board status` (alias `coord`,
 optional `--scope base|instance` and `--json`). It shows active cards by domain, `[CROSS-TIER]`
 waiters with blocker owner/status, and the top 3 runnable cards per domain.

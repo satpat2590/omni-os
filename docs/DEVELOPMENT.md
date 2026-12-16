@@ -99,9 +99,23 @@ agent.
 | `scripts/install_hooks.py` | `pre-commit`, `commit-msg`, `pre-push` |
 | `scripts/review_gate.py` | `auto` vs `human` review tier |
 
-The board is `core/bin/omni-board`. There is one board for this repository. `config/board.yaml` names it (`repo`, `board_id`). `OMNI_BOARD_URL` is the connection string and is not committed. Every checkout uses that same URL. On connect the database's `board.identity` row must match the file; otherwise the command stops with `board not configured` or `board identity mismatch`. The owner runs `omni board migrate` once on that database to stamp the identity. Claims and status changes are compare-and-set on `board.cards.version`: a loser sees `board conflict: OMNI-<id> changed; retry`.
+## The one board
 
-**Board access.** One owner role owns the `board` schema, and only it changes it. Every account
+There is exactly one kanban board for `satpat2590/omni-os`. It is tied to the repository, not to a worktree, a checkout, or an instance. A second board is not allowed. Other docs link here instead of restating this.
+
+`config/board.yaml` names it: `repo: satpat2590/omni-os` and `board_id: omni-os`. It holds no connection string. The database is on the development machine. Its `board.identity` row must match that file.
+
+Dev agents read and write that database concurrently through `OMNI_BOARD_URL`, the member credential. `core/bin/omni-board` loads it. With no URL the CLI fails with `board not configured`. There is no fallback to `OMNI_DATABASE_URL` or to an instance database. `OMNI_BOARD_OWNER_URL` is only for the owner running `omni board migrate` (and `grant` / `revoke`). Agents do not use it.
+
+Production and UAT are not connected to the board. Do not set `OMNI_BOARD_URL` on those instances, and do not migrate an instance database.
+
+`board identity mismatch` means the URL points at a different board. Stop. Do not migrate it.
+
+Card writes compare-and-set on `board.cards.version`. On `board conflict: OMNI-<id> changed; retry`, re-read the card and retry. Comments are append-only. Keep one pull request per card, and end commits with `Card: OMNI-<id>` and `Agent: <name>`.
+
+The board is copied into git only when a person explicitly asks. That sync is planned: it will open a pull request with the board's state. The command does not exist yet.
+
+**Board access.** One owner role owns the `board` schema, and only it changes it. Every dev account
 connects as its own login role, a member. Members can do everything the commands need, but they
 can't edit or delete history, and they can't change the schema. `omni board doctor` shows any
 caller its role, its `OMNI_AGENT`, the applied and pending migrations, and any privileges it's
@@ -124,7 +138,7 @@ CI is `.github/workflows/ci.yml` (tests, web, hygiene, traceability, review-tier
 `.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). Both run
 on every pull request and every push to `main`.
 
-A headless Pi or OpenCode job on an instance is a registry entry with a spend cap:
+A headless Pi or OpenCode job on an instance is a registry entry with a spend cap. Instance jobs are not board clients.
 
 ```yaml
 # core/registry.yaml on the instance branch
@@ -132,7 +146,7 @@ jobs:
   dev-triage:
     domain: omni
     harness: pi
-    prompt: "Load the omni-board skill. List ready cards and comment on any that lack a clear definition of done."
+    prompt: "Report which registered jobs are overdue."
     monthly_usd: 5
     workdir: $HOME/worktrees/dev-triage
 ```

@@ -2,7 +2,8 @@
 
 ## Claude Code specifics
 
-- Your board identity is `OMNI_AGENT=claude-code`. Use it on every `core/bin/omni-board` write and
+- Your board identity is `OMNI_AGENT=claude-code`. The board is the one repository board
+  ([The one board](docs/DEVELOPMENT.md#the-one-board)). Use it on every `core/bin/omni-board` write and
   in the `Agent:` commit trailer.
 - The skills in `.agents/skills/` are linked into `.claude/skills/`, so `omni-board`,
   `omni-change`, `omni-test`, `omni-review`, `omni-architecture`, `omni-migrations`,
