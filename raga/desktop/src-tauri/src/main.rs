@@ -2,6 +2,7 @@
 mod buffer;
 mod catalog;
 mod demo;
+mod perform;
 mod studio;
 use base64::Engine;
 use catalog::{resolve, Store};
@@ -262,7 +263,15 @@ fn main() {
             Ok(())
         })
         .manage(Output::default())
+        .manage(perform::Stage::default())
         .invoke_handler(tauri::generate_handler![
+            perform::deck,
+            perform::mix,
+            perform::midi,
+            perform::strike,
+            perform::crate_export,
+            perform::reset_stage,
+            perform::live,
             studio::studio,
             studio::studio_default,
             studio::studio_stop,
