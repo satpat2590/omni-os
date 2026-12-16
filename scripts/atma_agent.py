@@ -1,6 +1,7 @@
 """Local installer entry point for granting, revoking and serving Atma agent connections."""
 import argparse
 import datetime
+import getpass
 import ipaddress
 import json
 import os
@@ -231,6 +232,27 @@ def list_invites(connections_mod, *, as_json=False, include_expired=True):
         )
 
 
+def list_web_users(web_auth_mod, *, as_json=False):
+    """Print web sign-in users (role, status, last login) without exposing password hashes."""
+    rows = web_auth_mod.list_web_users()
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    for row in rows:
+        status = "active" if row["is_active"] else "disabled"
+        last_login = row["last_login_at"] or "never"
+        parts = [
+            row["username"],
+            row["role"],
+            status,
+            ",".join(row["permissions"]),
+            f"last_login={last_login}",
+        ]
+        if row["display_name"]:
+            parts.append(f"display_name={row['display_name']}")
+        print(*parts)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -273,6 +295,22 @@ def build_parser():
     lst.add_argument("--json", action="store_true", dest="as_json", help="output JSON")
 
     sub.add_parser("revoke").add_argument("id")
+
+    set_pw = sub.add_parser("set-password", help="create or update a web sign-in user password")
+    set_pw.add_argument("username", help="login username or email (2-120 chars)")
+    set_pw.add_argument("--role", choices=("owner", "viewer"), default="owner",
+                        help="account role (default: owner)")
+    set_pw.add_argument("--display-name", default="", help="optional display name")
+    set_pw.add_argument("--password-stdin", action="store_true",
+                        help="read password from stdin instead of prompting")
+
+    users = sub.add_parser("users", help="list web sign-in users")
+    users.add_argument("--json", action="store_true", dest="as_json", help="output JSON")
+
+    disable_user = sub.add_parser("disable-user",
+                                  help="disable a web sign-in user and revoke their web sessions")
+    disable_user.add_argument("username", help="username to disable")
+
     sub.add_parser("serve").add_argument("--transport", choices=("stdio","streamable-http"), default="stdio")
     tls = sub.add_parser("tls", help="issue a private CA and server certificate for serving on a LAN")
     tls.add_argument("names", nargs="+", help="host names and IP addresses clients will connect to")
@@ -292,11 +330,14 @@ def dispatch(args, parser):
         ca, cert, key = issue_tls(args.names, args.dir)
         print(f"Trust {ca} on each client. Serve with ATMA_TLS_CERT={cert} ATMA_TLS_KEY={key}")
         return
-    if args.action not in {"grant", "export", "rotate", "invite", "invites", "list", "revoke", "serve"}:
+    if args.action not in {
+        "grant", "export", "rotate", "invite", "invites", "list", "revoke",
+        "set-password", "users", "disable-user", "serve",
+    }:
         parser.error(f"unhandled command: {args.action}")
     os.environ.update(environment())
     sys.path[:0] = [str(ROOT/"atma/api"), str(ROOT/"atma/mcp")]
-    from utils import connections
+    from utils import connections, web_auth
     from utils.db import db
     if args.action == "grant":
         expires_at = _parse_expires_in(connections, args.expires_in)
@@ -383,6 +424,41 @@ def dispatch(args, parser):
     elif args.action == "revoke":
         rows = db.query("UPDATE atma_connections SET revoked_at=now() WHERE id=%s AND revoked_at IS NULL RETURNING id", (args.id,))
         print("Revoked" if rows else "No active connection with that ID")
+    elif args.action == "set-password":
+        if args.password_stdin:
+            password = sys.stdin.readline().rstrip("\r\n")
+        else:
+            password = getpass.getpass("Password: ")
+            confirm = getpass.getpass("Confirm password: ")
+            if password != confirm:
+                print("atma_agent: passwords do not match", file=sys.stderr)
+                raise SystemExit(1)
+        try:
+            saved = web_auth.upsert_web_user(
+                args.username,
+                password,
+                role=args.role,
+                display_name=args.display_name,
+            )
+        except ValueError as err:
+            print(f"atma_agent: {err}", file=sys.stderr)
+            raise SystemExit(1) from err
+        print(
+            f"Saved web user {saved['username']} "
+            f"(role={saved['role']}, permissions={','.join(saved['permissions'])})"
+        )
+    elif args.action == "users":
+        list_web_users(web_auth, as_json=args.as_json)
+    elif args.action == "disable-user":
+        try:
+            disabled = web_auth.disable_web_user(args.username)
+        except ValueError as err:
+            print(f"atma_agent: {err}", file=sys.stderr)
+            raise SystemExit(1) from err
+        if disabled:
+            print(f"Disabled {args.username.strip().lower()} and revoked active web sessions")
+        else:
+            print(f"No web user found: {args.username}")
     elif args.action == "serve":
         from local_server import serve
         serve(args.transport)

@@ -55,6 +55,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether password sign-in and pairing are enabled on this bridge */
+        get: operations["authStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with username and password for a scoped web session credential */
+        post: operations["webLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the caller's own connection credential immediately
+         * @description Needs the `read` permission.
+         */
+        post: operations["webLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List web sign-in users (owner-only; never includes password hashes)
+         * @description Needs the `manage,confirm` permission.
+         */
+        get: operations["listWebUsers"];
+        put?: never;
+        /**
+         * Create or update a web sign-in user (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["upsertWebUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users/{username}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a web sign-in user and revoke their active web sessions (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["disableWebUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List granted connections and web sessions without exposing token hashes
+         * @description Needs the `read` permission.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a connection credential (owner-only; use /api/auth/logout for self)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["revokeConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/openapi.json": {
         parameters: {
             query?: never;
@@ -1075,6 +1217,42 @@ export interface components {
              */
             request_id?: string | null;
         };
+        /**
+         * WebLoginBody
+         * @description The body of ``POST /api/auth/login``.
+         */
+        WebLoginBody: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+            /**
+             * Device
+             * @default null
+             */
+            device?: string | null;
+        };
+        /**
+         * WebUserUpsertBody
+         * @description The body of ``POST /api/auth/users``.
+         */
+        WebUserUpsertBody: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+            /**
+             * Role
+             * @default viewer
+             * @enum {string}
+             */
+            role?: "owner" | "viewer";
+            /**
+             * Display Name
+             * @default
+             */
+            display_name?: string;
+        };
         Error: {
             /** @description What went wrong, for a person to read. */
             error: unknown;
@@ -1536,6 +1714,68 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        AuthStatus: {
+            password_login_enabled: boolean;
+            pairing_enabled: boolean;
+        };
+        WebLoginResult: {
+            /** Format: uuid */
+            connection_id: string;
+            name: string;
+            permissions: string[];
+            /** @description Shown once. Send it as Authorization: Bearer. */
+            credential: string;
+            username: string;
+            display_name: string;
+            /** @enum {string} */
+            role: "owner" | "viewer";
+            /** Format: date-time */
+            expires_at: string;
+            mcp_url: string;
+            rest_base: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RevokedConnection: {
+            revoked: boolean;
+            /** Format: uuid */
+            connection_id: string;
+        };
+        WebUser: {
+            id: number;
+            username: string;
+            display_name: string;
+            /** @enum {string} */
+            role: "owner" | "viewer";
+            permissions: ("check_in" | "confirm" | "log_external" | "manage" | "read")[];
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            last_login_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        DisabledWebUser: {
+            disabled: boolean;
+            username: string;
+        };
+        ConnectionSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            permissions: ("check_in" | "confirm" | "log_external" | "manage" | "read")[];
+            /** Format: date-time */
+            created_at: string;
+            last_used_at?: string | null;
+            expires_at?: string | null;
+            revoked_at?: string | null;
+            active: boolean;
+            is_current: boolean;
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: {
         /** @description Not JSON, or the command was refused */
@@ -1681,6 +1921,198 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             429: components["responses"]["TooMany"];
+        };
+    };
+    authStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthStatus"];
+                };
+            };
+        };
+    };
+    webLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebLoginBody"];
+            };
+        };
+        responses: {
+            /** @description Signed in: store the credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLoginResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["TooMany"];
+        };
+    };
+    webLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedConnection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listWebUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebUser"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    upsertWebUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebUserUpsertBody"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebUser"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    disableWebUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisabledWebUser"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     openapi: {
