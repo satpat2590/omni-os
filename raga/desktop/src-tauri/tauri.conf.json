@@ -1,0 +1,31 @@
+{
+  "productName": "Raga",
+  "version": "0.1.0",
+  "identifier": "org.omnios.raga",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Raga",
+        "width": 1350,
+        "height": 850,
+        "minWidth": 860,
+        "minHeight": 600,
+        "backgroundColor": "#101110"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "macOS": { "signingIdentity": "-" },
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}
