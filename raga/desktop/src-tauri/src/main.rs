@@ -2,6 +2,7 @@
 mod buffer;
 mod catalog;
 mod demo;
+mod remote;
 use base64::Engine;
 use catalog::{resolve, Store};
 use lofty::file::TaggedFileExt;
@@ -107,7 +108,14 @@ async fn play(
 ) -> Result<(), String> {
     let file = File::open(resolve(&store, id)?).map_err(|e| e.to_string())?;
     let source = Decoder::try_from(file).map_err(|e| format!("Cannot decode this track: {e}"))?;
-    let mut guard = output.lock().unwrap();
+    play_source(output.lock().unwrap(), id, volume, source)
+}
+fn play_source(
+    mut guard: std::sync::MutexGuard<'_, Option<Player>>,
+    id: i64,
+    volume: f32,
+    source: impl Source + Send + 'static,
+) -> Result<(), String> {
     let stream = if let Some(old) = guard.take() {
         old.sink.stop();
         old._stream
@@ -238,6 +246,11 @@ fn main() {
         })
         .manage(Output::default())
         .invoke_handler(tauri::generate_handler![
+            remote::spotify_open,
+            remote::remote,
+            remote::remote_ticket,
+            remote::remote_play,
+            remote::remote_stop,
             catalog::library,
             play,
             control,

@@ -7,9 +7,7 @@ export function Preview({ page }: { page: number }) {
   return (
     <section className="preview" key={page}>
       <div className="tag">INTERACTIVE PREVIEW · DEMO DATA</div>
-      <h1>
-        {["", "", "Sound Lab", "Studio", "Perform", "Spotify Connect"][page]}
-      </h1>
+      <h1>{["", "", "Sound Lab", "Studio", "Perform"][page]}</h1>
       {page === 2 ? (
         <>
           <p>Slice {pad + 1} / Glass · 0.25 s</p>
@@ -67,21 +65,7 @@ export function Preview({ page }: { page: number }) {
             ))}
           </div>
         </>
-      ) : (
-        <>
-          <p>
-            Remote playback requires a paired Omni host and a Premium device.
-            This preview is disconnected.
-          </p>
-          <details>
-            <summary>Playback boundary</summary>
-            <p>
-              Spotify audio remains on the playback device. Sampling, mixing and
-              visualization are unavailable.
-            </p>
-          </details>
-        </>
-      )}
+      ) : null}
     </section>
   );
 }
