@@ -96,6 +96,269 @@
         }
       }
     },
+    "/api/auth/status": {
+      "get": {
+        "operationId": "authStatus",
+        "summary": "Whether password sign-in and pairing are enabled on this bridge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "webLogin",
+        "summary": "Sign in with username and password for a scoped web session credential",
+        "responses": {
+          "200": {
+            "description": "Signed in: store the credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebLoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebLoginBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "webLogout",
+        "summary": "Revoke the caller's own connection credential immediately",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/auth/users": {
+      "get": {
+        "operationId": "listWebUsers",
+        "summary": "List web sign-in users (owner-only; never includes password hashes)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      },
+      "post": {
+        "operationId": "upsertWebUser",
+        "summary": "Create or update a web sign-in user (owner-only)",
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebUserUpsertBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/users/{username}/disable": {
+      "parameters": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "disableWebUser",
+        "summary": "Disable a web sign-in user and revoke their active web sessions (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisabledWebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "summary": "List granted connections and web sessions without exposing token hashes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/connections/{connection_id}/revoke": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "revokeConnection",
+        "summary": "Revoke a connection credential (owner-only; use /api/auth/logout for self)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
     "/api/openapi.json": {
       "get": {
         "operationId": "openapi",
@@ -2631,6 +2894,80 @@
         "title": "TaskVerificationBody",
         "type": "object"
       },
+      "WebLoginBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/login``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebLoginBody",
+        "type": "object"
+      },
+      "WebUserUpsertBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/users``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "role": {
+            "default": "viewer",
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "display_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebUserUpsertBody",
+        "type": "object"
+      },
       "Error": {
         "type": "object",
         "required": [
@@ -4857,6 +5194,254 @@
           },
           "comment": {
             "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "AuthStatus": {
+        "type": "object",
+        "required": [
+          "password_login_enabled",
+          "pairing_enabled"
+        ],
+        "properties": {
+          "password_login_enabled": {
+            "type": "boolean"
+          },
+          "pairing_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WebLoginResult": {
+        "type": "object",
+        "required": [
+          "connection_id",
+          "name",
+          "permissions",
+          "credential",
+          "username",
+          "display_name",
+          "role",
+          "expires_at",
+          "mcp_url",
+          "rest_base"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential": {
+            "type": "string",
+            "description": "Shown once. Send it as Authorization: Bearer."
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mcp_url": {
+            "type": "string"
+          },
+          "rest_base": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RevokedConnection": {
+        "type": "object",
+        "required": [
+          "revoked",
+          "connection_id"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "WebUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "permissions",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DisabledWebUser": {
+        "type": "object",
+        "required": [
+          "disabled",
+          "username"
+        ],
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "permissions",
+          "created_at",
+          "active",
+          "is_current"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_current": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
