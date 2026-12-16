@@ -22,11 +22,20 @@ export type Identity = Schemas["Identity"];
 export type Permission = Identity["permissions"][number];
 export type SkillTree = Schemas["SkillTree"];
 export type SkillTreeNode = Schemas["SkillTreeNode"];
+export type SkillTreeNodeDetail = Schemas["SkillTreeNodeDetail"];
+export type SkillTreeActiveTask = Schemas["SkillTreeActiveTask"];
+export type SkillTreeRecentCompletion = Schemas["SkillTreeRecentCompletion"];
 export type CreditFilter = SkillTree["credit"];
 export type PluginConfig = Schemas["PluginConfig"];
 export type PluginConfigUpdateBody = Schemas["PluginConfigUpdateBody"];
 export type PluginContract = Schemas["PluginContract"];
 export type PluginHealthResult = Schemas["PluginHealthResult"];
+export type AuthStatus = Schemas["AuthStatus"];
+export type WebLoginResult = Schemas["WebLoginResult"];
+export type WebUser = Schemas["WebUser"];
+export type WebUserUpsertBody = Schemas["WebUserUpsertBody"];
+export type ConnectionSummary = Schemas["ConnectionSummary"];
+export type RevokedConnection = Schemas["RevokedConnection"];
 
 export interface Connection {
   bridge: string;
@@ -34,6 +43,9 @@ export interface Connection {
   connectionId: string;
   name: string;
   permissions: Permission[];
+  username?: string;
+  displayName?: string;
+  role?: "owner" | "viewer";
 }
 
 /** The bridge answered with an error. */
@@ -135,6 +147,37 @@ export function newRequestId(): string {
   return `app:${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
+export async function authStatus(bridgeInput: string): Promise<AuthStatus> {
+  const bridge = normalizeBridge(bridgeInput);
+  return request<AuthStatus>(bridge, null, "GET", "/api/auth/status", { timeoutMs: 6000 });
+}
+
+export async function login(
+  bridgeInput: string,
+  username: string,
+  password: string,
+  device?: string,
+): Promise<Connection> {
+  const bridge = normalizeBridge(bridgeInput);
+  const res = await request<WebLoginResult>(bridge, null, "POST", "/api/auth/login", {
+    body: {
+      username: username.trim(),
+      password,
+      ...(device ? { device } : {}),
+    },
+  });
+  return {
+    bridge,
+    credential: res.credential,
+    connectionId: res.connection_id,
+    name: res.name,
+    permissions: res.permissions as Permission[],
+    username: res.username,
+    displayName: res.display_name || undefined,
+    role: res.role,
+  };
+}
+
 export async function pair(bridgeInput: string, code: string): Promise<Connection> {
   const bridge = normalizeBridge(bridgeInput);
   const paired = await request<Paired>(bridge, null, "POST", "/api/pair", { body: { code: code.trim() } });
@@ -156,11 +199,22 @@ const call = <T>(conn: Connection, method: string, path: string, options?: Optio
 
 export const api = {
   whoami: (conn: Connection) => call<Identity>(conn, "GET", "/api/whoami"),
+  logout: (conn: Connection) => call<RevokedConnection>(conn, "POST", "/api/auth/logout"),
+  listWebUsers: (conn: Connection) => call<WebUser[]>(conn, "GET", "/api/auth/users"),
+  upsertWebUser: (conn: Connection, body: WebUserUpsertBody) =>
+    call<WebUser>(conn, "POST", "/api/auth/users", { body }),
+  disableWebUser: (conn: Connection, username: string) =>
+    call<Schemas["DisabledWebUser"]>(conn, "POST", `/api/auth/users/${encodeURIComponent(username)}/disable`),
+  listConnections: (conn: Connection) => call<ConnectionSummary[]>(conn, "GET", "/api/connections"),
+  revokeConnection: (conn: Connection, connectionId: string) =>
+    call<RevokedConnection>(conn, "POST", `/api/connections/${encodeURIComponent(connectionId)}/revoke`),
   listTasks: (conn: Connection) => call<Task[]>(conn, "GET", "/api/tasks"),
   createTask: (conn: Connection, task: NewTask, key: string) =>
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),
   updateTask: (conn: Connection, id: number, fields: TaskFields, key: string) =>
     call<Task>(conn, "PATCH", `/api/tasks/${id}`, { body: fields, idempotencyKey: key }),
+  archiveTask: (conn: Connection, id: number, key: string) =>
+    call<Task>(conn, "POST", `/api/tasks/${id}/archive`, { idempotencyKey: key }),
   getTask: (conn: Connection, id: number) => call<Task>(conn, "GET", `/api/tasks/${id}`),
   /** Set, clear or re-suggest a task's Soul Tree node. Archived (completed) tasks too. */
   reclassifyTask: (conn: Connection, id: number, change: Reclassify, key: string) =>
@@ -179,6 +233,18 @@ export const api = {
     call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
   getSkillTree: (conn: Connection, credit: CreditFilter = "all") =>
     call<SkillTree>(conn, "GET", `/api/skill-tree?credit=${encodeURIComponent(credit)}`),
+  getSkillTreeNode: (conn: Connection, tagId: number, credit: CreditFilter = "all", limit = 30) =>
+    call<SkillTreeNodeDetail>(
+      conn,
+      "GET",
+      `/api/skill-tree/nodes/${tagId}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
+    ),
+  getSkillTreeCategory: (conn: Connection, category: string, credit: CreditFilter = "all", limit = 30) =>
+    call<SkillTreeNodeDetail>(
+      conn,
+      "GET",
+      `/api/skill-tree/categories/${encodeURIComponent(category)}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
+    ),
   listPlugins: (conn: Connection) => call<PluginConfig[]>(conn, "GET", "/api/plugins"),
   listPluginContracts: (conn: Connection) => call<PluginContract[]>(conn, "GET", "/api/plugins/contracts"),
   configurePlugin: (conn: Connection, pluginId: string, body: PluginConfigUpdateBody) =>
