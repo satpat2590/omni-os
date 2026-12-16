@@ -80,6 +80,7 @@ impl Device {
     }
 }
 struct Player {
+    failed: Arc<std::sync::atomic::AtomicBool>,
     sink: Sink,
     _stream: Device,
     meter: Arc<Meter>,
@@ -90,6 +91,7 @@ struct Player {
 type Output = Mutex<Option<Player>>;
 #[derive(serde::Serialize)]
 struct Status {
+    failed: bool,
     id: i64,
     position: f64,
     paused: bool,
@@ -119,12 +121,15 @@ async fn play(
     });
     let rate = source.sample_rate();
     sink.set_volume(volume.clamp(0., 1.));
+    let buffered = buffer::Buffered::new(source);
+    let failed = buffered.failed.clone();
     sink.append(Tap {
-        inner: buffer::Buffered::new(source),
+        inner: buffered,
         meter: meter.clone(),
         ch: 0,
     });
     *guard = Some(Player {
+        failed,
         sink,
         _stream: stream,
         meter,
@@ -179,6 +184,7 @@ fn status(output: State<Output>) -> Option<Status> {
         position: p.sink.get_pos().as_secs_f64(),
         paused: p.sink.is_paused(),
         ended: p.sink.empty(),
+        failed: p.failed.load(std::sync::atomic::Ordering::Acquire),
         bands,
     })
 }

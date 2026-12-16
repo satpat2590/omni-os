@@ -215,6 +215,13 @@ function App() {
         const s = await invoke<Status | null>("status");
         if (!active || !s || s.id !== loaded.current || starting.current)
           return;
+        if (s.failed) {
+          loaded.current = null;
+          setPlaying(false);
+          setPosition(0);
+          fail("Seek failed. Press Play to restart this track.");
+          return;
+        }
         if (s.ended) {
           loaded.current = null;
           finish.current(1, true);

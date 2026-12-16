@@ -18,6 +18,7 @@ export type Status = {
   position: number;
   paused: boolean;
   ended: boolean;
+  failed: boolean;
   bands: number[];
 };
 export function visible(

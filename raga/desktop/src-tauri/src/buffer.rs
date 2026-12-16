@@ -1,6 +1,10 @@
 //! Decoder thread and bounded PCM queue. The audio callback never opens, reads
 //! or seeks a file. Generation tags discard pre-seek samples without blocking.
 use rodio::{source::SeekError, Source};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::{
     sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError},
     time::Duration,
@@ -13,6 +17,8 @@ struct Chunk {
     len: usize,
 }
 pub struct Buffered {
+    pub failed: Arc<AtomicBool>,
+    silence: u16,
     queue: Receiver<Chunk>,
     seek: SyncSender<(u64, Duration)>,
     generation: u64,
@@ -29,6 +35,9 @@ impl Buffered {
         let channels = source.channels();
         let rate = source.sample_rate();
         let duration = source.total_duration();
+        let failed = Arc::new(AtomicBool::new(false));
+        let error = failed.clone();
+        let limit = BLOCK - BLOCK % usize::from(channels);
         std::thread::spawn(move || {
             let mut generation = 0;
             let mut ended = false;
@@ -44,6 +53,7 @@ impl Buffered {
                 if let Some((g, time)) = request {
                     generation = g;
                     if source.try_seek(time).is_err() {
+                        error.store(true, Ordering::Release);
                         let _ = tx.send(Chunk {
                             generation,
                             samples: [0.; BLOCK],
@@ -57,7 +67,7 @@ impl Buffered {
                     samples: [0.; BLOCK],
                     len: 0,
                 };
-                for x in source.by_ref().take(BLOCK) {
+                for x in source.by_ref().take(limit) {
                     chunk.samples[chunk.len] = x;
                     chunk.len += 1
                 }
@@ -68,6 +78,8 @@ impl Buffered {
             }
         });
         Self {
+            failed,
+            silence: 0,
             queue,
             seek,
             generation: 0,
@@ -86,6 +98,10 @@ impl Buffered {
 impl Iterator for Buffered {
     type Item = f32;
     fn next(&mut self) -> Option<f32> {
+        if self.silence > 0 {
+            self.silence -= 1;
+            return Some(0.);
+        }
         while self.index >= self.block.len {
             match self.queue.try_recv() {
                 Ok(chunk) if chunk.generation != self.generation => continue,
@@ -94,7 +110,10 @@ impl Iterator for Buffered {
                     self.block = chunk;
                     self.index = 0
                 }
-                Err(TryRecvError::Empty) => return Some(0.),
+                Err(TryRecvError::Empty) => {
+                    self.silence = self.channels - 1;
+                    return Some(0.);
+                }
                 Err(TryRecvError::Disconnected) => return None,
             }
         }
@@ -124,6 +143,7 @@ impl Source for Buffered {
                 underlying_source: "decoder unavailable",
             })?;
         self.generation = next;
+        self.silence = 0;
         self.block.len = 0;
         Ok(())
     }
@@ -149,5 +169,54 @@ mod tests {
             }
         }
         assert_eq!(count, 1024)
+    }
+
+    #[test]
+    fn underrun_preserves_stereo_frames() {
+        let mut source = Buffered::new(rodio::buffer::SamplesBuffer::new(2, 44100, vec![1., 2.]));
+        let (tx, rx) = sync_channel(2);
+        source.queue = rx;
+        assert_eq!(source.next(), Some(0.));
+        let mut c = Chunk {
+            generation: 0,
+            samples: [0.; BLOCK],
+            len: 2,
+        };
+        c.samples[..2].copy_from_slice(&[1., 2.]);
+        tx.send(c).unwrap();
+        assert_eq!(source.next(), Some(0.));
+        assert_eq!(source.next(), Some(1.));
+        assert_eq!(source.next(), Some(2.));
+    }
+    #[test]
+    fn rejected_seek_is_reported() {
+        struct Unseekable;
+        impl Iterator for Unseekable {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                Some(1.)
+            }
+        }
+        impl Source for Unseekable {
+            fn current_span_len(&self) -> Option<usize> {
+                None
+            }
+            fn channels(&self) -> u16 {
+                1
+            }
+            fn sample_rate(&self) -> u32 {
+                44100
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                None
+            }
+        }
+        let mut source = Buffered::new(Unseekable);
+        source.try_seek(Duration::from_secs(1)).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while source.next().is_some() {
+            assert!(std::time::Instant::now() < deadline)
+        }
+        assert!(source.failed.load(Ordering::Acquire));
     }
 }
