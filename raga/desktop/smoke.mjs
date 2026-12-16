@@ -28,6 +28,39 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "studio_default")
+          return {
+            name: "Glass Garden",
+            bpm: 122,
+            swing: 0.1,
+            seed: 42,
+            pads: Array.from({ length: 16 }, (_, i) => ({
+              voice: i < 6 ? { Sample: i } : "Sine",
+              trim: [0, 1],
+              gain: 1,
+              pan: 0,
+              attack: 0.01,
+              release: 0.5,
+              stretch: 1,
+              cutoff: 12000,
+              drive: 0,
+              delay: 0.2,
+              reverb: 0.1,
+              normalize: false,
+              reverse: false,
+            })),
+            patterns: [{ steps: 16, hits: [] }],
+            arrangement: [0],
+          };
+        if (cmd === "waveform")
+          return Array.from({ length: 256 }, (_, i) =>
+            Math.abs(Math.sin(i * 1.31) * Math.cos(i / 14)),
+          );
+        if (cmd === "studio_ticket") return 1;
+        if (cmd === "studio") {
+          window.lastRender = args;
+          return args.ticket === null ? "WAV saved" : "";
+        }
         if (cmd === "library") return { tracks, folders: [] };
         if (cmd === "details")
           return [
@@ -87,6 +120,48 @@ try {
   await p.getByRole("button", { name: "Studio", exact: true }).click();
   await p.getByTitle("Kick 2").click();
   assert.equal(await p.getByTitle("Kick 2").getAttribute("class"), "hit");
+  await p.getByTitle("Undo").click();
+  assert.equal(
+    await p.getByTitle("Kick 2").getAttribute("aria-pressed"),
+    "false",
+  );
+  await p.getByTitle("Redo").click();
+  await p.getByText("Duplicate", { exact: true }).click();
+  await p.getByText("+ Append").click();
+  await p.getByText("Piano roll", { exact: true }).click();
+  await p.getByLabel("Chord").selectOption("Minor");
+  await p.getByTitle("C4 5", { exact: true }).click();
+  await p.getByText("Pattern", { exact: true }).click();
+  await p.waitForFunction(() => window.lastRender?.ticket === 1);
+  assert.deepEqual(
+    await p.evaluate(() => window.lastRender.project.arrangement),
+    [1],
+  );
+  await p.getByText("Original", { exact: true }).click();
+  await p.getByText("Cancel", { exact: true }).click();
+  await p.getByText("WAV", { exact: true }).click();
+  await p.getByText("WAV saved").waitFor();
+  assert.deepEqual(
+    await p.evaluate(() => window.lastRender.project.arrangement),
+    [0, 1],
+  );
+  assert.equal(
+    await p.evaluate(() => window.lastRender.project.patterns[1].hits.length),
+    4,
+  );
+  await p.getByText("Drums", { exact: true }).click();
+  await p.screenshot({ path: "/tmp/raga-studio.png" });
+  await p.getByRole("button", { name: "Lab", exact: true }).click();
+  await p.getByLabel("Source").selectOption("t-2");
+  await p.getByText("reverse", { exact: true }).click();
+  await p.getByText("Audition", { exact: true }).click();
+  await p.waitForFunction(() => window.lastRender.tracks[0] === -2);
+  assert.equal(
+    await p.evaluate(() => window.lastRender.project.pads[0].reverse),
+    true,
+  );
+  await p.locator(".scope i").first().waitFor();
+  await p.screenshot({ path: "/tmp/raga-lab.png" });
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
   assert.deepEqual(errors, []);

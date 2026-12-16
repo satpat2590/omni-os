@@ -40,6 +40,7 @@ import {
   visible,
   nextId,
 } from "./library";
+import { Studio } from "./Studio";
 import { Preview } from "./Preview";
 const pages = ["Listen", "Visualize", "Lab", "Studio", "Perform", "Spotify"];
 function useSaved<T>(key: string, initial: T) {
@@ -241,8 +242,15 @@ function App() {
     };
   }, [playing, id]);
   function navigate(i: number) {
+    if (starting.current && i >= 2) return;
     setPage(i);
     setOverlay("");
+    if ((i === 2 || i === 3) && loaded.current !== null) {
+      loaded.current = null;
+      setPlaying(false);
+      setPosition(0);
+      control("stop").catch(fail);
+    }
     if (i === 5 && playing)
       control("pause")
         .then(() => setPlaying(false))
@@ -597,6 +605,8 @@ function App() {
             </section>
           )}
         </main>
+      ) : page === 2 || page === 3 ? (
+        <Studio lab={page === 2} volume={volume} library={lib.tracks} />
       ) : page >= 2 ? (
         <Preview page={page} />
       ) : (

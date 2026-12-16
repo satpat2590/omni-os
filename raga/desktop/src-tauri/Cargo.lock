@@ -2615,6 +2615,7 @@ dependencies = [
  "hound",
  "lofty",
  "notify",
+ "raga-engine",
  "rodio",
  "rusqlite",
  "rustfft",
@@ -2624,6 +2625,15 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "walkdir",
+]
+
+[[package]]
+name = "raga-engine"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
