@@ -28,6 +28,39 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "studio_default")
+          return {
+            name: "Glass Garden",
+            bpm: 122,
+            swing: 0.1,
+            seed: 42,
+            pads: Array.from({ length: 16 }, (_, i) => ({
+              voice: i < 6 ? { Sample: i } : "Sine",
+              trim: [0, 1],
+              gain: 1,
+              pan: 0,
+              attack: 0.01,
+              release: 0.5,
+              stretch: 1,
+              cutoff: 12000,
+              drive: 0,
+              delay: 0.2,
+              reverb: 0.1,
+              normalize: false,
+              reverse: false,
+            })),
+            patterns: [{ steps: 16, hits: [] }],
+            arrangement: [0],
+          };
+        if (cmd === "waveform")
+          return Array.from({ length: 256 }, (_, i) =>
+            Math.abs(Math.sin(i * 1.31) * Math.cos(i / 14)),
+          );
+        if (cmd === "studio_ticket") return 1;
+        if (cmd === "studio") {
+          window.lastRender = args;
+          return args.ticket === null ? "WAV saved" : "";
+        }
         if (cmd === "library") return { tracks, folders: [] };
         if (cmd === "details")
           return [
@@ -45,7 +78,14 @@ try {
             id: args.id,
             paused: false,
             position: 24,
-            bands: Array(32).fill(0.4),
+            bands: Array.from(
+              { length: 32 },
+              (_, i) => 0.35 + 0.32 * Math.cos(i * 0.65),
+            ),
+            trace: Array.from(
+              { length: 256 },
+              (_, i) => 0.4 * Math.sin(i * 0.13) + 0.2 * Math.cos(i * 0.74),
+            ),
           };
         if (cmd === "control") active.paused = args.action === "pause";
         if (cmd === "status") return { ...active, ended: window.ended };
@@ -58,6 +98,39 @@ try {
   await p.getByText("NOW PLAYING").waitFor();
   await p.waitForTimeout(500);
   await p.screenshot({ path: "/tmp/raga-listen.png" });
+  for (const scene of [
+    "Mycelium",
+    "Nebula",
+    "Oscilloscope",
+    "Lotus",
+    "Terminal",
+    "Liquid Ink",
+  ]) {
+    await p.locator(".scene button").first().click();
+    await p.getByRole("button", { name: scene, exact: true }).click();
+    await p.getByRole("button", { name: /Palette/ }).click();
+    await p.keyboard.press("Escape");
+    const canvas = p.locator("canvas");
+    await canvas.waitFor();
+    await p.waitForTimeout(180);
+    assert.match(await canvas.getAttribute("aria-label"), new RegExp(scene));
+    if (scene !== "Liquid Ink")
+      assert(
+        await canvas.evaluate((c) =>
+          c
+            .getContext("2d")
+            .getImageData(0, 0, c.width, c.height)
+            .data.some((v, i) => i % 4 !== 3 && v > 55),
+        ),
+      );
+    if (process.env.RAGA_SHOTS)
+      await p.screenshot({ path: "/tmp/scene-" + scene + ".png" });
+  }
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.waitForTimeout(250);
+  const still = await p.locator("canvas").screenshot();
+  await p.waitForTimeout(150);
+  assert(still.equals(await p.locator("canvas").screenshot()));
   await p.keyboard.press("v");
   await p.waitForSelector(".page1");
   await p.keyboard.press("Escape");
@@ -87,8 +160,58 @@ try {
   await p.getByRole("button", { name: "Studio", exact: true }).click();
   await p.getByTitle("Kick 2").click();
   assert.equal(await p.getByTitle("Kick 2").getAttribute("class"), "hit");
+  await p.getByTitle("Undo").click();
+  assert.equal(
+    await p.getByTitle("Kick 2").getAttribute("aria-pressed"),
+    "false",
+  );
+  await p.getByTitle("Redo").click();
+  await p.getByText("Duplicate", { exact: true }).click();
+  await p.getByText("+ Append").click();
+  await p.getByText("Piano roll", { exact: true }).click();
+  await p.getByLabel("Chord").selectOption("Minor");
+  await p.getByTitle("C4 5", { exact: true }).click();
+  await p.getByText("Pattern", { exact: true }).click();
+  await p.waitForFunction(() => window.lastRender?.ticket === 1);
+  assert.deepEqual(
+    await p.evaluate(() => window.lastRender.project.arrangement),
+    [1],
+  );
+  await p.getByText("Original", { exact: true }).click();
+  await p.getByText("Cancel", { exact: true }).click();
+  await p.getByText("WAV", { exact: true }).click();
+  await p.getByText("WAV saved").waitFor();
+  assert.deepEqual(
+    await p.evaluate(() => window.lastRender.project.arrangement),
+    [0, 1],
+  );
+  assert.equal(
+    await p.evaluate(() => window.lastRender.project.patterns[1].hits.length),
+    4,
+  );
+  await p.getByText("Drums", { exact: true }).click();
+  await p.screenshot({ path: "/tmp/raga-studio.png" });
+  await p.getByRole("button", { name: "Lab", exact: true }).click();
+  await p.getByLabel("Source").selectOption("t-2");
+  await p.getByText("reverse", { exact: true }).click();
+  await p.getByText("Audition", { exact: true }).click();
+  await p.waitForFunction(() => window.lastRender.tracks[0] === -2);
+  assert.equal(
+    await p.evaluate(() => window.lastRender.project.pads[0].reverse),
+    true,
+  );
+  await p.locator(".scope i").first().waitFor();
+  await p.screenshot({ path: "/tmp/raga-lab.png" });
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
+  await p.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === "webgl2" ? null : get.call(this, type, ...args);
+    };
+  });
+  await p.reload();
+  await p.locator(".stage>.art").waitFor();
   assert.deepEqual(errors, []);
   console.log("Listening room smoke passed");
 } finally {

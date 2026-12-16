@@ -649,3 +649,27 @@ button.hit {
     max-height: 24%;
   }
 }
+.shade.editing {
+  background: none;
+  backdrop-filter: none;
+  place-items: center end;
+  padding: 20px;
+}
+.dialog {
+  max-height: 92vh;
+  overflow: auto;
+  box-shadow: 0 12px 56px #0008;
+}
+.scene-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.scene-grid button {
+  background: #232624;
+  padding: 11px 13px;
+}
+.scene-grid button[aria-pressed="true"] {
+  color: var(--lime);
+  background: #28361c;
+}

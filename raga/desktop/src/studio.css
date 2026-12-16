@@ -1,0 +1,184 @@
+.studio {
+  padding: 12px clamp(20px, 4vw, 72px) 60px;
+  overflow: auto;
+  background: radial-gradient(ellipse at 80% 10%, #18201a, transparent 65%);
+}
+.rack,
+.chain,
+.vu,
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.rack {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rack strong {
+  font-size: 22px;
+  letter-spacing: -1px;
+}
+.studio :is(button, input:not([type="range"]), select) {
+  background: #242824;
+  border: 1px solid #363b35;
+  padding: 8px 11px;
+  border-radius: 5px;
+  max-width: 180px;
+}
+.studio button:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.studio button:disabled {
+  opacity: 0.4;
+}
+.studio button.hit {
+  background: var(--lime);
+  color: #172014;
+  border-color: transparent;
+}
+.studio small,
+.studio p,
+.studio output,
+.knob,
+.chain,
+.lane {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.studio small,
+.studio output {
+  letter-spacing: 1px;
+  color: var(--lime);
+}
+.studio output {
+  display: block;
+  margin-top: 12px;
+}
+.vu,
+.scope {
+  flex-wrap: nowrap;
+  gap: 2px;
+  justify-content: center;
+}
+.vu {
+  flex: 1;
+  min-width: 70px;
+  height: 30px;
+}
+.vu i,
+.scope i {
+  background: var(--lime);
+  width: 2px;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 4vw;
+  padding-top: 20px;
+}
+.labGrid > div {
+  min-width: 0;
+}
+.padGrid,
+.knobs {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  grid-template-columns: repeat(4, 1fr);
+}
+.padGrid button {
+  aspect-ratio: 1;
+  flex-direction: column;
+  font-size: clamp(11px, 1.15vw, 18px);
+  min-width: 0;
+}
+.padGrid small {
+  color: inherit;
+  opacity: 0.65;
+}
+.scope {
+  height: 145px;
+  background:
+    repeating-linear-gradient(90deg, #222722 0 1px, transparent 1px 6.25%),
+    #121512;
+  margin-top: 14px;
+  gap: 1px;
+}
+.scope i {
+  flex: 1;
+  min-width: 0;
+  background: #9ae2cb;
+}
+.knobs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.knob {
+  flex: 1;
+  min-width: 98px;
+  text-transform: uppercase;
+}
+.knob b {
+  float: right;
+  color: var(--fg);
+}
+.knob input {
+  display: block;
+  width: 100%;
+  margin: 6px 0 0;
+}
+.matrix {
+  overflow: auto;
+  padding: 16px 0;
+}
+.lane {
+  display: flex;
+  gap: 4px;
+  min-width: 100%;
+  width: max-content;
+  margin: 4px 0;
+}
+.lane button:first-child {
+  width: 84px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.lane button:not(:first-child) {
+  min-width: 26px;
+  flex: 1;
+  padding: 0;
+  height: 32px;
+}
+.lane button:nth-child(4n + 2):not(.hit) {
+  margin-left: 7px;
+  background-color: #353b37;
+}
+.lane:nth-child(even) button.hit {
+  background: #8fdfcb;
+}
+.lane button[data-selected="true"] {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.chain {
+  margin-top: 14px;
+  gap: 5px;
+}
+@media (max-width: 1000px) {
+  .labGrid {
+    gap: 18px;
+  }
+  .padGrid {
+    gap: 5px;
+  }
+  .studio .padGrid button {
+    padding: 2px;
+  }
+  .knobs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
