@@ -43,7 +43,7 @@ def conn(raga_dsn):
     from raga import db
 
     c = db.connect(raga_dsn)
-    assert db.migrate(c) == ["001_raga"]
+    assert db.migrate(c) == ["001_raga", "002_host"]
     yield c
     c.close()
 
