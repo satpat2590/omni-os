@@ -36,3 +36,7 @@ export const invite = (...allow: string[]) => run("invite", ...(allow.length ? [
 
 /** Give the task a policy under which the app's check-in waits for the owner (needs_owner). */
 export const requireOwnerFor = (title: string) => run("policy", "--title", title);
+
+/** Create or update a web login user on the throwaway bridge. */
+export const createWebUser = (username: string, password: string, role: "owner" | "viewer" = "owner") =>
+  run("user", "--username", username, "--password", password, "--role", role);
