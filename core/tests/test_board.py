@@ -927,3 +927,156 @@ def test_identity_mismatch_is_refused():
             Board(dsn, actor="human").migrate()
     finally:
         _drop_isolated_db(admin, name)
+
+
+def test_sync_merged_moves_cards_and_unblocks_dependents(url):
+    author, syncer = as_(url, "antigravity"), as_(url, "opencode/omni-dev")
+    base = "https://github.com/satpat2590/omni-os/pull/"
+    review = author.add("Merged review card", status="ready", priority=1)
+    author.claim(review["id"], branch="agent/antigravity/merged-review")
+    author.link(review["id"], pr=f"{base}990001")
+    author.move(review["id"], "review")
+
+    in_progress = author.add("Merged in-progress card", status="ready", priority=2)
+    author.claim(in_progress["id"], branch="agent/antigravity/merged-ip")
+    author.link(in_progress["id"], pr=f"{base}990002")
+
+    unassigned = author.add("Merged unassigned review card", status="ready", priority=3)
+    author.claim(unassigned["id"])
+    author.move(unassigned["id"], "review")
+    author.release(unassigned["id"])
+    author.link(unassigned["id"], pr=f"{base}990003")
+
+    still_open = author.add("Open PR card", status="ready", priority=4)
+    author.claim(still_open["id"])
+    author.link(still_open["id"], pr=f"{base}990004")
+    author.move(still_open["id"], "review")
+
+    foreign = author.add("Other repository PR", status="ready", priority=5)
+    author.claim(foreign["id"])
+    author.link(foreign["id"], pr="https://github.com/other/project/pull/990001")
+    author.move(foreign["id"], "review")
+
+    downstream = author.add("Blocked on merged review", status="ready", priority=1)
+    author.depend(downstream["id"], review["id"])
+    with pytest.raises(BoardError, match="unfinished dependencies"):
+        author.claim(downstream["id"])
+
+    merged = {f"{base}990001", f"{base}990002", f"{base}990003"}
+    preview = syncer.reconcile_merged(merged, dry_run=True)
+    assert preview["dry_run"] is True and preview["matched"] == 3
+    assert {item["id"] for item in preview["moved"]} == {
+        review["id"], in_progress["id"], unassigned["id"],
+    }
+    assert author.show(review["id"])["status"] == "review"
+    assert author.show(review["id"])["assignee"] == "antigravity"
+
+    with pytest.raises(BoardError, match="held by antigravity"):
+        syncer.reconcile_merged(merged)
+    assert author.show(review["id"])["status"] == "review"
+    assert author.show(unassigned["id"])["status"] == "review"   # transaction rolled back
+
+    result = syncer.reconcile_merged(merged, force=True)
+    assert result["matched"] == 3 and len(result["moved"]) == 3
+    for card_id in (review["id"], in_progress["id"], unassigned["id"]):
+        card = syncer.show(card_id)
+        assert card["status"] == "done"
+        assert card["assignee"] is None and card["claimed_at"] is None
+        last = card["events"][-1]
+        assert last["kind"] == "moved"
+        assert last["data"]["from"] != "done" and last["data"]["to"] == "done"
+        assert "Merged PR #99000" in last["data"]["note"]
+    forced = syncer.show(review["id"])["events"][-1]["data"]["forced"]
+    assert forced is True
+    assert syncer.show(unassigned["id"])["events"][-1]["data"]["forced"] is False
+
+    assert author.show(still_open["id"])["status"] == "review"
+    assert author.show(foreign["id"])["status"] == "review"
+
+    assert syncer.reconcile_merged(merged, force=True)["matched"] == 0
+
+    # Done cards no longer block dependent work.
+    assert author.next_cards(scope="base")
+    assert downstream["id"] in [c["id"] for c in author.next_cards(scope="base")]
+
+
+def test_sync_cli_preview_apply_and_github_lookup(url, monkeypatch):
+    monkeypatch.setenv("OMNI_BOARD_URL", url)
+    monkeypatch.setenv("OMNI_AGENT", "opencode/omni-dev")
+    parser = argparse.ArgumentParser()
+    board_mod.add_arguments(parser)
+
+    def cli(*argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = board_mod.run(parser.parse_args(list(argv)))
+        return code, out.getvalue(), err.getvalue()
+
+    author = as_(url, "antigravity")
+    url_a = "https://github.com/satpat2590/omni-os/pull/990010"
+    card = author.add("CLI sync explicit PR", status="ready")
+    author.claim(card["id"])
+    author.link(card["id"], pr=url_a)
+    author.move(card["id"], "review")
+
+    code, out, err = cli("sync", "--merged-pr", "990010", "--dry-run", "--json")
+    assert code == 0, err
+    preview = json.loads(out)
+    assert preview["dry_run"] is True and preview["matched"] == 1
+    assert author.show(card["id"])["status"] == "review"
+
+    code, out, err = cli("sync", "--merged-pr", url_a, "--force", "--json")
+    assert code == 0, err
+    assert json.loads(out)["matched"] == 1
+    assert author.show(card["id"])["status"] == "done"
+
+    url_b = "https://github.com/satpat2590/omni-os/pull/990011"
+    other = author.add("CLI sync looked-up PR", status="ready")
+    author.claim(other["id"])
+    author.link(other["id"], pr=url_b)
+    author.move(other["id"], "review")
+
+    seen = {}
+    def fake_github(urls, *, runner=None):
+        seen["urls"] = list(urls)
+        return {("satpat2590/omni-os", 990011)}
+
+    monkeypatch.setattr(board_mod, "merged_pr_keys_from_github", fake_github)
+    code, out, err = cli("sync", "--force", "--json")
+    assert code == 0, err
+    assert url_b in seen["urls"]
+    assert json.loads(out)["matched"] == 1
+    assert author.show(other["id"])["status"] == "done"
+
+    code, out, err = cli("sync", "--merged-pr", "990011", "--json")
+    assert code == 0, err
+    assert "no open cards linked to merged pull requests" in cli(
+        "sync", "--merged-pr", "990011"
+    )[1]
+
+
+def test_merged_pr_keys_from_github_uses_gh_state_and_reports_failures():
+    urls = [
+        "https://github.com/satpat2590/omni-os/pull/990021",
+        "https://github.com/satpat2590/omni-os/pull/990022",
+        "not a pull request",
+    ]
+
+    def runner(cmd, **kwargs):
+        assert cmd[:3] == ["gh", "pr", "view"] and "--json" in cmd
+        if cmd[3].endswith("990021"):
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"state": "MERGED", "mergedAt": "2026-12-16T00:00:00Z"}), stderr="")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"state": "OPEN", "mergedAt": None}), stderr="")
+
+    assert board_mod.merged_pr_keys_from_github(urls, runner=runner) == {
+        ("satpat2590/omni-os", 990021),
+    }
+
+    def failing(cmd, **kwargs):
+        return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404: Not Found\n")
+
+    with pytest.raises(BoardError, match="could not check pull request.*HTTP 404"):
+        board_mod.merged_pr_keys_from_github(urls[:1], runner=failing)
+    with pytest.raises(BoardError, match="not a pull request"):
+        board_mod.pr_ref("nonsense", "satpat2590/omni-os")
+    assert board_mod.parse_pr_url("https://www.github.com/A/B/pull/42/files") == ("a/b", 42)
