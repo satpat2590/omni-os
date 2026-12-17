@@ -721,10 +721,7 @@ mod tests {
             let reply = "HTTP/1.1 200 OK\r\nContent-Length: 999\r\nConnection: close\r\n\r\n";
             socket.write_all(reply.as_bytes()).await.unwrap();
         });
-        let client = Client::builder()
-            .redirect(Policy::none())
-            .build()
-            .unwrap();
+        let client = Client::builder().redirect(Policy::none()).build().unwrap();
         let response = client
             .get(format!("http://{addr}/large"))
             .send()
@@ -755,10 +752,7 @@ mod tests {
             }
             let _ = socket.write_all(b"0\r\n\r\n").await;
         });
-        let client = Client::builder()
-            .redirect(Policy::none())
-            .build()
-            .unwrap();
+        let client = Client::builder().redirect(Policy::none()).build().unwrap();
         let response = client
             .get(format!("http://{addr}/chunked"))
             .send()
