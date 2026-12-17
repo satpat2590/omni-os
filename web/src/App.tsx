@@ -133,7 +133,7 @@ export function App() {
   const [loadingMoreCompletions, setLoadingMoreCompletions] = useState(false);
   const [skillTree, setSkillTree] = useState<SkillTree | null>(null);
   const [pulseSignal, setPulseSignal] = useState<SoulTreePulse | null>(null);
-  const [hostCaps, setHostCaps] = useState<HostCapabilities | null>(null);
+  const [hostCaps, setHostCaps] = useState<HostCapabilities | null | undefined>(undefined);
   const [ragaInstalled, setRagaInstalled] = useState(false);
 
   const [queued, setQueued] = useState<QueuedCheckIn[]>([]);
@@ -304,21 +304,22 @@ export function App() {
   );
 
   const installedDomains = useMemo<HostInstalledDomain[]>(() => {
-    if (hostCaps) {
-      return hostCaps.installed_domains.filter((d) => d.slug !== "atma");
+    const fromHost = (hostCaps?.installed_domains ?? []).filter((d) => d.slug !== "atma");
+    if (ragaInstalled && !fromHost.some((d) => d.slug === "raga")) {
+      return [
+        ...fromHost,
+        {
+          slug: "raga",
+          name: "Raga",
+          builtin: false,
+          has_web_view: true,
+          desktop_bundle_id: "org.omnios.raga",
+          status: "installed",
+        },
+      ];
     }
-    // When host capabilities are unavailable (older bridge or offline), still expose Raga view gracefully.
-    return [
-      {
-        slug: "raga",
-        name: "Raga",
-        builtin: false,
-        has_web_view: true,
-        desktop_bundle_id: "org.omnios.raga",
-        status: "available",
-      },
-    ];
-  }, [hostCaps]);
+    return fromHost;
+  }, [hostCaps, ragaInstalled]);
 
   const navigate = useCallback((route: StudioRoute) => {
     setView({ name: route });
@@ -1060,7 +1061,7 @@ export function App() {
           {view.name === "host-overview" && (
             <HostOverview
               conn={conn}
-              capabilities={hostCaps}
+              capabilities={hostCaps ?? null}
               onNavigate={navigate}
               onDomainsChanged={() => void fetchHostCaps(conn)}
               onFlash={setFlash}
@@ -1069,18 +1070,7 @@ export function App() {
 
           {view.name === "host-jobs" && <HostJobs conn={conn} onFlash={setFlash} />}
 
-          {view.name === "plugins" && (
-            <section className="mx-auto max-w-4xl px-5 py-6 pb-24 md:pb-12">
-              <div className="mb-6 border-b pb-5" style={{ borderColor: "var(--border-subtle)" }}>
-                <p className="studio-cap mb-1.5 inline-flex items-center gap-1.5">
-                  <Plug className="h-3 w-3" style={{ color: "var(--lime)" }} aria-hidden="true" />
-                  Omni Host
-                </p>
-                <h1 className="font-display text-3xl font-semibold tracking-tight">Plugins</h1>
-              </div>
-              <Plugins conn={conn} canManage={canManage} onFlash={setFlash} embedded />
-            </section>
-          )}
+          {view.name === "plugins" && <Plugins conn={conn} canManage={canManage} onFlash={setFlash} />}
 
           {view.name === "host-classifier" && <HostClassifier conn={conn} onFlash={setFlash} />}
 

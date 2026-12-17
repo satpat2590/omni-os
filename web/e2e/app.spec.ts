@@ -277,19 +277,21 @@ test("omni studio domain rail, command palette, theme toggle, and zero external 
   await pairHere(page);
   expect(externalFonts).toHaveLength(0);
 
-  // Navigate via Left Omni Domain Rail to Raga, Host Overview, Jobs & Ledger, Classifier
+  // Navigate via Left Omni Domain Rail through live /api/host/* workspaces
   const rail = page.getByRole("navigation", { name: "Main" });
-  await rail.getByRole("button", { name: "Raga" }).click();
-  await expect(page.getByRole("heading", { name: "Raga" })).toBeVisible();
-
   await rail.getByRole("button", { name: "Host Overview" }).click();
   await expect(page.getByRole("heading", { name: "Host Overview" })).toBeVisible();
+  await expect(page.getByText("Database healthy")).toBeVisible();
+  await expect(page.getByText("built-in")).toBeVisible();
 
   await rail.getByRole("button", { name: "Jobs & Ledger" }).click();
   await expect(page.getByRole("heading", { name: "Jobs & Ledger" })).toBeVisible();
 
   await rail.getByRole("button", { name: "Classifier" }).click();
   await expect(page.getByRole("heading", { name: "Classifier" })).toBeVisible();
+
+  await rail.getByRole("button", { name: "Plugins" }).click();
+  await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible();
 
   // Open Command Palette and jump back to Soul Tree
   await page.getByRole("button", { name: "Open command palette" }).click();
