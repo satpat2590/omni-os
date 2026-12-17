@@ -13,18 +13,18 @@ export interface HostInstalledDomain {
 
 export interface HostCapabilities {
   api_version: number;
-  release: string;
-  commit: string;
+  release: string | null;
+  commit: string | null;
   min_desktop_version: string;
   capabilities: string[];
   installed_domains: HostInstalledDomain[];
 }
 
 export interface HostOverviewData {
-  release: string;
-  commit: string;
-  web_build: string;
-  web_stale: boolean;
+  release: string | null;
+  commit: string | null;
+  web_build: string | null;
+  web_stale: boolean | null;
   domains_count: number;
   jobs_count: number;
   plugins_enabled: number;
@@ -61,8 +61,8 @@ export interface HostJob {
   name: string;
   domain: string;
   harness: string;
-  schedule: string;
-  monthly_usd: number;
+  schedule: string | null;
+  monthly_usd: number | null;
   enabled: boolean;
   last_status: string | null;
   last_run_at: string | null;
@@ -71,7 +71,7 @@ export interface HostJob {
 export interface RunHostJobResult {
   name: string;
   status: string;
-  run_id?: string | null;
+  run_id?: number | string | null;
   detail?: string | null;
 }
 

@@ -196,11 +196,15 @@ export function HostJobs({ conn, onFlash }: Props) {
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs"
                         style={{ color: "var(--ink-muted)" }}
                       >
-                        <span>{job.schedule}</span>
+                        <span>{job.schedule || "manual"}</span>
                         <span>·</span>
                         <span>{job.harness}</span>
                         <span>·</span>
-                        <span className="tabular-nums">budget ${job.monthly_usd.toFixed(2)}/mo</span>
+                        <span className="tabular-nums">
+                          {job.monthly_usd != null
+                            ? `budget $${job.monthly_usd.toFixed(2)}/mo`
+                            : "no budget cap"}
+                        </span>
                         <span>·</span>
                         <span>last: {formatTimestamp(job.last_run_at)}</span>
                       </div>

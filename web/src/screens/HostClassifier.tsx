@@ -36,7 +36,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
         setMode(cfg.mode);
         setProvider(cfg.provider ?? "");
         setEndpoint(cfg.endpoint ?? "");
-        setMaxCalls(String(cfg.max_calls_per_pass ?? 0));
+        setMaxCalls(String(cfg.max_calls_per_pass ?? 10));
         setShareGrowthContext(Boolean(cfg.share_growth_context));
       }
     } catch (err) {
@@ -58,7 +58,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
         mode,
         provider: provider.trim(),
         endpoint: endpoint.trim(),
-        max_calls_per_pass: Math.max(0, Number.parseInt(maxCalls, 10) || 0),
+        max_calls_per_pass: Math.max(1, Math.min(100, Number.parseInt(maxCalls, 10) || 1)),
         share_growth_context: shareGrowthContext,
       });
       setConfig(updated);
@@ -193,8 +193,8 @@ export function HostClassifier({ conn, onFlash }: Props) {
               <span>Max calls per pass</span>
               <input
                 type="number"
-                min={0}
-                max={500}
+                min={1}
+                max={100}
                 className="sanctuary-input font-mono text-xs tabular-nums"
                 value={maxCalls}
                 onChange={(e) => setMaxCalls(e.target.value)}

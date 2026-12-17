@@ -142,6 +142,16 @@ describe("Host Control, Raga & CommandPalette", () => {
                 last_status: "ok",
                 last_run_at: "2026-12-16T08:00:00Z",
               },
+              {
+                name: "manual-script",
+                domain: "raga",
+                harness: "script",
+                schedule: null,
+                monthly_usd: null,
+                enabled: true,
+                last_status: null,
+                last_run_at: null,
+              },
             ]),
           );
         }
@@ -175,6 +185,8 @@ describe("Host Control, Raga & CommandPalette", () => {
     expect(await screen.findByText("Generated morning brief")).toBeInTheDocument();
     expect(screen.getByText("2.1s")).toBeInTheDocument();
     expect(screen.getByText("$0.012")).toBeInTheDocument();
+    expect(screen.getByText("manual")).toBeInTheDocument();
+    expect(screen.getByText("no budget cap")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run daily-brief now" }));
     await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Triggered job “daily-brief” (ok)."));
