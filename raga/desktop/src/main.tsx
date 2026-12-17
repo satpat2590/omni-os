@@ -41,6 +41,7 @@ import {
   nextId,
 } from "./library";
 import { Studio } from "./Studio";
+import { Perform } from "./Perform";
 import { Preview } from "./Preview";
 const pages = ["Listen", "Visualize", "Lab", "Studio", "Perform", "Spotify"];
 function useSaved<T>(key: string, initial: T) {
@@ -254,7 +255,7 @@ function App() {
     if (starting.current && i >= 2) return;
     setPage(i);
     setOverlay("");
-    if ((i === 2 || i === 3) && loaded.current !== null) {
+    if ((i === 2 || i === 3 || i === 4) && loaded.current !== null) {
       loaded.current = null;
       setPlaying(false);
       setPosition(0);
@@ -297,6 +298,7 @@ function App() {
         return;
       }
       if (
+        e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement
       )
@@ -617,6 +619,8 @@ function App() {
         </main>
       ) : page === 2 || page === 3 ? (
         <Studio lab={page === 2} volume={volume} library={lib.tracks} />
+      ) : page === 4 ? (
+        <Perform tracks={lib.tracks} volume={volume} />
       ) : page >= 2 ? (
         <Preview page={page} />
       ) : (

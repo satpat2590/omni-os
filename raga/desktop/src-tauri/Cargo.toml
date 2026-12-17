@@ -18,6 +18,7 @@ lofty="0.22"
 base64="0.22"
 rusqlite= {version="0.37",features= ["bundled"] }
 hound="3.5"
+midir = "0.10"
 
 [profile.dev]
 opt-level=1
