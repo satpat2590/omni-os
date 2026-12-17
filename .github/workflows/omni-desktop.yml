@@ -1,0 +1,107 @@
+name: Omni desktop packages
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/omni-desktop.yml"
+      - "web/**"
+      - "scripts/omni-desktop"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omni-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundle: app
+            file: Omni-mac.zip
+          - os: windows-latest
+            bundle: nsis
+            file: src-tauri/target/release/bundle/nsis/*.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Update stable Rust toolchain
+        run: rustup update stable --no-self-update
+      - name: Install, check, test, and build web frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      - name: Check and test Tauri shell
+        run: |
+          cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo +stable clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo +stable test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Package desktop bundle
+        run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundle }}
+        env:
+          RUSTUP_TOOLCHAIN: stable
+      - name: Verify and archive macOS application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=src-tauri/target/release/bundle/macos/Omni.app
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" Omni-mac.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Omni-${{ matrix.os }}-${{ runner.arch }}
+          path: web/${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download built installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p release-artifacts
+          gh run download "${GITHUB_RUN_ID}" --dir release-artifacts
+      - name: Attach installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "Omni $tag" --generate-notes
+          fi
+          shopt -s nullglob
+          assets=(release-artifacts/*/*.zip release-artifacts/*/*.exe)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "No release installers found to upload" >&2
+            exit 1
+          fi
+          gh release upload "$tag" "${assets[@]}" --clobber
