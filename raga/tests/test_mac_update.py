@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import mac_update
+from raga.desktop import mac_update
 
 
 @unittest.skipUnless(sys.platform == "darwin", "requires Darwin directory exchange")
@@ -30,7 +30,7 @@ class MacUpdateTests(unittest.TestCase):
             if command[0] != "/usr/bin/codesign":
                 return run(command, **kwargs)
 
-        mock = patch("mac_update.subprocess.run", side_effect=check)
+        mock = patch("raga.desktop.mac_update.subprocess.run", side_effect=check)
         mock.start()
         self.addCleanup(mock.stop)
 
@@ -73,7 +73,7 @@ class MacUpdateTests(unittest.TestCase):
     def test_failed_post_install_check_restores_old_contents(self):
         mac_update.publish(self.build, self.app)
         (self.contents / "version").write_text("new")
-        with patch("mac_update.verify", side_effect=[None, None, None, ValueError()]):
+        with patch("raga.desktop.mac_update.verify", side_effect=[None, None, None, ValueError()]):
             with self.assertRaises(ValueError):
                 mac_update.publish(self.build, self.app)
         self.assertEqual((self.app / "Contents/version").read_text(), "original")
@@ -89,8 +89,8 @@ class MacUpdateTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"RAGA_APPLICATIONS_DIR": str(self.app.parent),
                                      "CARGO_TARGET_DIR": str(target)}), \
-             patch("mac_update.check_installed"), patch("mac_update.provenance"), \
-             patch("mac_update.subprocess.run", side_effect=fail):
+             patch("raga.desktop.mac_update.check_installed"), patch("raga.desktop.mac_update.provenance"), \
+             patch("raga.desktop.mac_update.subprocess.run", side_effect=fail):
             with self.assertRaises(OSError):
                 mac_update.main("node", "tauri.js")
         self.assertFalse(bundle.exists())

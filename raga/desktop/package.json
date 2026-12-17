@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "node tauri.mjs",
     "test": "vitest run",
-    "update:mac": "node tauri.mjs build --bundles app"
+    "update:mac": "node tauri.mjs build --bundles app",
+    "pretest": "node mac-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",
