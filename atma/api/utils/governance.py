@@ -8,6 +8,7 @@ from psycopg2.extras import Json
 from .db import db
 
 from . import cadence, dokim_rules, router, rule_versions, taxonomy
+from .classifiers.identity import classification_fingerprint
 
 LOCK = "LOCK TABLE tags IN SHARE ROW EXCLUSIVE MODE"
 ERRAND = "errand"  # the category an errand is stored under (see migration 008)
@@ -159,6 +160,12 @@ def selection(cur, title, description, hint, tag_id, kind=None):
     decision = dict(method=method, tag_id=tags[0] if tags else None, node_id=node_id, path=path, policy_version=2,
                     catalog_revision=taxonomy.revision(), assigned_category=category, hint=hint, input_title=title,
                     input_description=description, **routed)
+    try:
+        from .classifiers import SoulTreeView
+        tree = SoulTreeView.load_default()
+    except Exception:
+        tree = None
+    decision.update(classification_fingerprint(tree))
     decision["kind"] = "errand" if category == ERRAND else "task"
     if kind:
         decision["kind_source"] = "owner"
