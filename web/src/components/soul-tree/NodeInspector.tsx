@@ -161,16 +161,14 @@ export function NodeInspector({
     .map((id) => nodesById?.get(id))
     .filter((n): n is LayoutNode => Boolean(n));
 
-  const borderSubtle = isDark
-    ? "var(--border-subtle, rgba(214, 232, 224, 0.11))"
-    : "var(--border-subtle, rgba(22, 36, 28, 0.12))";
-  const inkPrimary = isDark ? "var(--ink-primary, #edf3ee)" : "var(--ink-primary, #16201c)";
-  const inkSecondary = isDark ? "var(--ink-secondary, #99aba2)" : "var(--ink-secondary, #4c5e56)";
-  const inkMuted = isDark ? "var(--ink-muted, #64786e)" : "var(--ink-muted, #74867d)";
+  const borderSubtle = isDark ? "var(--border-subtle, #292c2b)" : "var(--border-subtle, #dadcd7)";
+  const inkPrimary = isDark ? "var(--ink-primary, #f1f2eb)" : "var(--ink-primary, #141614)";
+  const inkSecondary = isDark ? "var(--ink-secondary, #b7bcb9)" : "var(--ink-secondary, #4a504c)";
+  const inkMuted = isDark ? "var(--ink-muted, #979c99)" : "var(--ink-muted, #6b726d)";
   const surfaceGlass = isDark
-    ? "var(--surface-glass, rgba(14, 23, 21, 0.88))"
-    : "var(--surface-glass, rgba(255, 253, 248, 0.92))";
-  const surfaceCard = isDark ? "rgba(21, 36, 32, 0.72)" : "rgba(255, 255, 255, 0.82)";
+    ? "var(--surface-glass, rgba(16, 17, 16, 0.92))"
+    : "var(--surface-glass, rgba(250, 250, 246, 0.94))";
+  const surfaceCard = isDark ? "rgba(25, 27, 26, 0.85)" : "rgba(255, 255, 255, 0.9)";
 
   // Never collide with the docked right-side Dharma drawer on wide desktop!
   const positionClass = dharmaDocked
@@ -180,7 +178,7 @@ export function NodeInspector({
   return (
     <aside
       aria-label={`Inspect ${node.name}`}
-      className={`pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-2xl border shadow-2xl ${positionClass}`}
+      className={`pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-xl border shadow-2xl ${positionClass}`}
       style={{
         background: surfaceGlass,
         borderColor: borderSubtle,
@@ -242,10 +240,10 @@ export function NodeInspector({
           <h2
             className="m-0 truncate text-xl leading-tight font-semibold tracking-tight"
             style={{
-              fontFamily: 'var(--font-display, "Fraunces", Georgia, serif)',
+              fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)',
               color: inkPrimary,
               textTransform: "none",
-              letterSpacing: "-0.01em",
+              letterSpacing: "-0.03em",
             }}
           >
             {node.name}
@@ -255,7 +253,7 @@ export function NodeInspector({
             <span
               className="inline-flex items-baseline gap-1 text-base font-semibold tabular-nums"
               style={{
-                fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
+                fontFamily: 'var(--font-mono, "IBM Plex Mono", monospace)',
                 color: isDark ? palette.core : palette.deep,
               }}
             >

@@ -114,16 +114,12 @@ export function CanopyList({
     });
   };
 
-  const borderSubtle = isDark
-    ? "var(--border-subtle, rgba(214, 232, 224, 0.09))"
-    : "var(--border-subtle, rgba(22, 36, 28, 0.1))";
-  const inkPrimary = isDark ? "var(--ink-primary, #edf3ee)" : "var(--ink-primary, #16201c)";
-  const inkSecondary = isDark ? "var(--ink-secondary, #99aba2)" : "var(--ink-secondary, #4c5e56)";
-  const inkMuted = isDark ? "var(--ink-muted, #64786e)" : "var(--ink-muted, #74867d)";
-  const surfaceGlass = isDark
-    ? "var(--surface-glass, rgba(14, 23, 21, 0.78))"
-    : "var(--surface-glass, rgba(255, 253, 248, 0.88))";
-  const highlightBg = isDark ? "rgba(52, 211, 153, 0.28)" : "rgba(52, 211, 153, 0.32)";
+  const borderSubtle = isDark ? "var(--border-subtle, #292c2b)" : "var(--border-subtle, #dadcd7)";
+  const inkPrimary = isDark ? "var(--ink-primary, #f1f2eb)" : "var(--ink-primary, #141614)";
+  const inkSecondary = isDark ? "var(--ink-secondary, #b7bcb9)" : "var(--ink-secondary, #4a504c)";
+  const inkMuted = isDark ? "var(--ink-muted, #979c99)" : "var(--ink-muted, #6b726d)";
+  const surfaceGlass = isDark ? "var(--surface-1, #151716)" : "var(--surface-1, #fbfbf8)";
+  const highlightBg = isDark ? "rgba(200, 250, 132, 0.24)" : "rgba(63, 109, 19, 0.2)";
 
   const renderBranch = (item: OutlineNode, level: number) => {
     const { node, children } = item;
@@ -187,10 +183,7 @@ export function CanopyList({
               <span
                 className={`truncate ${node.depth === 1 ? "text-base font-semibold" : "text-sm font-medium"}`}
                 style={{
-                  fontFamily:
-                    node.depth === 1
-                      ? 'var(--font-display, "Fraunces", Georgia, serif)'
-                      : "var(--font-sans, sans-serif)",
+                  fontFamily: 'var(--font-sans, "Space Grotesk Variable", sans-serif)',
                   opacity: node.isLit || node.activeTasks > 0 || node.depth === 1 ? 1 : 0.72,
                 }}
               >
@@ -238,7 +231,7 @@ export function CanopyList({
               <span
                 className="min-w-[3.5rem] text-right text-xs font-semibold tabular-nums"
                 style={{
-                  fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
+                  fontFamily: 'var(--font-mono, "IBM Plex Mono", monospace)',
                   color: node.isLit ? (isDark ? palette.core : palette.deep) : inkMuted,
                 }}
               >
@@ -263,8 +256,8 @@ export function CanopyList({
       style={{
         paddingRight: dharmaDocked ? "min(25rem, 40vw)" : undefined,
         background: isDark
-          ? "var(--bg-radial, radial-gradient(ellipse 80% 70% at 50% 82%, rgba(20, 44, 36, 0.55) 0%, #080d0c 72%))"
-          : "var(--bg-radial, radial-gradient(ellipse 80% 70% at 50% 82%, rgba(214, 231, 218, 0.65) 0%, #f4f1e8 72%))",
+          ? "var(--bg-radial, radial-gradient(ellipse 75% 60% at 50% 82%, rgba(28, 60, 57, 0.28) 0%, #101110 72%))"
+          : "var(--bg-radial, radial-gradient(ellipse 75% 60% at 50% 82%, rgba(212, 224, 214, 0.5) 0%, #f5f5f0 72%))",
         color: inkPrimary,
       }}
     >

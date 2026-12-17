@@ -1,0 +1,348 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Connection, SkillTree } from "../api/client";
+import type { HostCapabilities, HostDomain } from "../api/host";
+import { CommandPalette } from "../components/CommandPalette";
+import { createTauriPlatformBridge, setPlatformForTest } from "../platform";
+import { HostClassifier } from "./HostClassifier";
+import { HostJobs } from "./HostJobs";
+import { HostOverview } from "./HostOverview";
+import { RagaDomain } from "./RagaDomain";
+
+const OWNER_CONN: Connection = {
+  bridge: "https://host.example.test",
+  credential: "tok-owner",
+  connectionId: "conn-1",
+  name: "web:owner",
+  permissions: ["read", "check_in", "manage", "confirm"],
+  role: "owner",
+};
+
+const VIEWER_CONN: Connection = {
+  bridge: "https://host.example.test",
+  credential: "tok-viewer",
+  connectionId: "conn-2",
+  name: "web:viewer",
+  permissions: ["read"],
+  role: "viewer",
+};
+
+describe("Host Control, Raga & CommandPalette", () => {
+  afterEach(() => {
+    cleanup();
+    setPlatformForTest(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("renders HostOverview health cards, update banner, and owner domain registration", async () => {
+    let domains: HostDomain[] = [
+      {
+        slug: "atma",
+        name: "Atma",
+        description: "Personal growth & Soul Tree",
+        builtin: true,
+        path: "atma",
+        job_count: 2,
+        desktop_bundle_id: null,
+        status: "active",
+      },
+    ];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/host/overview")) {
+          return new Response(
+            JSON.stringify({
+              release: "0.4.0",
+              commit: "abcdef1234567890",
+              web_build: "abcdef1234567890",
+              web_stale: false,
+              domains_count: domains.length,
+              jobs_count: 3,
+              plugins_enabled: 2,
+              monthly_spend_usd: 1.45,
+              recent_failures: 0,
+              database_ok: true,
+              core_configured: true,
+            }),
+          );
+        }
+        if (url.endsWith("/api/host/domains") && (!init?.method || init.method === "GET")) {
+          return new Response(JSON.stringify(domains));
+        }
+        if (url.endsWith("/api/host/domains") && init?.method === "POST") {
+          const added = {
+            slug: "raga",
+            name: "Raga",
+            description: "Audio studio",
+            builtin: false,
+            path: "raga",
+            job_count: 1,
+            desktop_bundle_id: "org.omnios.raga",
+            status: "active",
+          };
+          domains = [...domains, added];
+          return new Response(JSON.stringify(added), { status: 201 });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+
+    const caps: HostCapabilities = {
+      api_version: 1,
+      release: "0.4.0",
+      commit: "abcdef1234",
+      min_desktop_version: "0.5.0",
+      capabilities: ["atma", "host"],
+      installed_domains: [],
+    };
+    const onFlash = vi.fn();
+    const onDomainsChanged = vi.fn();
+
+    render(
+      <HostOverview
+        conn={OWNER_CONN}
+        capabilities={caps}
+        onNavigate={vi.fn()}
+        onDomainsChanged={onDomainsChanged}
+        onFlash={onFlash}
+      />,
+    );
+
+    expect(await screen.findByText("0.4.0")).toBeInTheDocument();
+    expect(screen.getByText("$1.45")).toBeInTheDocument();
+    expect(screen.getByText(/recommends client version/i)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Register domain/i }));
+    await userEvent.type(screen.getByLabelText("Slug"), "raga");
+    await userEvent.type(screen.getByLabelText("Display name"), "Raga");
+    await userEvent.click(screen.getByRole("button", { name: "Save domain" }));
+
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Registered domain “Raga”."));
+    expect(onDomainsChanged).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("org.omnios.raga")).toBeInTheDocument();
+  });
+
+  it("renders HostJobs with owner Run now action and Run Ledger table", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/host/jobs")) {
+          return new Response(
+            JSON.stringify([
+              {
+                name: "daily-brief",
+                domain: "atma",
+                harness: "python",
+                schedule: "0 8 * * *",
+                monthly_usd: 2.5,
+                enabled: true,
+                last_status: "ok",
+                last_run_at: "2026-12-16T08:00:00Z",
+              },
+            ]),
+          );
+        }
+        if (url.includes("/api/host/ledger")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 1,
+                job_name: "daily-brief",
+                domain: "atma",
+                status: "ok",
+                started_at: "2026-12-16T08:00:00Z",
+                finished_at: "2026-12-16T08:00:02Z",
+                duration_ms: 2100,
+                cost_usd: 0.012,
+                summary: "Generated morning brief",
+              },
+            ]),
+          );
+        }
+        if (url.endsWith("/api/host/jobs/daily-brief/run") && init?.method === "POST") {
+          return new Response(JSON.stringify({ name: "daily-brief", status: "ok", run_id: "r-42" }));
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+
+    const onFlash = vi.fn();
+    render(<HostJobs conn={OWNER_CONN} onFlash={onFlash} />);
+
+    expect(await screen.findByText("Generated morning brief")).toBeInTheDocument();
+    expect(screen.getByText("2.1s")).toBeInTheDocument();
+    expect(screen.getByText("$0.012")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Run daily-brief now" }));
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Triggered job “daily-brief” (ok)."));
+  });
+
+  it("renders HostClassifier with API key configured badge and saves non-secret updates", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/host/classifier") && (!init?.method || init.method === "GET")) {
+          return new Response(
+            JSON.stringify({
+              mode: "static",
+              provider: "ollama",
+              endpoint: "http://127.0.0.1:11434",
+              max_calls_per_pass: 8,
+              share_growth_context: false,
+              api_key_configured: true,
+            }),
+          );
+        }
+        if (url.endsWith("/api/host/classifier") && init?.method === "PATCH") {
+          const body = JSON.parse(String(init.body));
+          return new Response(
+            JSON.stringify({
+              ...body,
+              api_key_configured: true,
+            }),
+          );
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+
+    const onFlash = vi.fn();
+    render(<HostClassifier conn={OWNER_CONN} onFlash={onFlash} />);
+
+    expect(await screen.findByText("API key configured")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Hybrid/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Save settings/i }));
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved classifier settings (hybrid)."));
+  });
+
+  it("renders RagaDomain listening summary and native launcher on Desktop", async () => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === "check_domain_app") {
+        return { installed: true, path: "/Applications/Raga.app", platform: "macos" };
+      }
+      if (cmd === "launch_domain_app") {
+        return { launched: true, detail: "Opened Raga Studio" };
+      }
+      return null;
+    });
+    setPlatformForTest(createTauriPlatformBridge(invoke as never));
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/host/domains/raga/summary")) {
+          return new Response(
+            JSON.stringify({
+              available: true,
+              configured: true,
+              tracks_count: 420,
+              recent_plays: [
+                {
+                  track_name: "Raag Yaman",
+                  artist_name: "Studio Ensemble",
+                  played_at: "2026-12-16T09:00:00Z",
+                },
+              ],
+              top_artists: [{ name: "Studio Ensemble", plays: 18 }],
+              last_synced_at: "2026-12-16T09:05:00Z",
+              desktop_bundle_id: "org.omnios.raga",
+            }),
+          );
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+
+    const onFlash = vi.fn();
+    render(<RagaDomain conn={VIEWER_CONN} onFlash={onFlash} />);
+
+    expect(await screen.findByText("420")).toBeInTheDocument();
+    expect(screen.getByText("Raag Yaman")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Open Raga Studio/i }));
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Opened Raga Studio"));
+  });
+
+  it("filters workspaces and Soul Tree leaves inside CommandPalette", async () => {
+    const onNavigate = vi.fn();
+    const onJumpToLeaf = vi.fn();
+    const onClose = vi.fn();
+
+    const tree: SkillTree = {
+      name: "Atma",
+      credit: "all",
+      points: 50,
+      verified_points: 50,
+      self_verified_points: 0,
+      unverified_points: 0,
+      completed_tasks: 2,
+      verified_completions: 2,
+      active_tasks: 1,
+      last_completed_at: null,
+      children: [
+        {
+          tag_id: null,
+          name: "Physical",
+          category: "physical",
+          points: 50,
+          verified_points: 50,
+          self_verified_points: 0,
+          unverified_points: 0,
+          completed_tasks: 2,
+          verified_completions: 2,
+          active_tasks: 1,
+          last_completed_at: null,
+          children: [
+            {
+              tag_id: 99,
+              name: "Kettlebell Swings",
+              category: "physical",
+              points: 50,
+              verified_points: 50,
+              self_verified_points: 0,
+              unverified_points: 0,
+              completed_tasks: 2,
+              verified_completions: 2,
+              active_tasks: 1,
+              last_completed_at: null,
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <CommandPalette
+        open
+        onClose={onClose}
+        onNavigate={onNavigate}
+        onToggleTheme={vi.fn()}
+        theme="dark"
+        canManage
+        skillTree={tree}
+        onJumpToLeaf={onJumpToLeaf}
+        domains={[
+          {
+            slug: "raga",
+            name: "Raga",
+            builtin: false,
+            has_web_view: true,
+            desktop_bundle_id: "org.omnios.raga",
+            status: "active",
+          },
+        ]}
+      />,
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Search commands" });
+    await userEvent.type(input, "Kettlebell");
+    await userEvent.click(screen.getByRole("option", { name: /Kettlebell Swings/i }));
+
+    expect(onJumpToLeaf).toHaveBeenCalledWith("tag:99");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
