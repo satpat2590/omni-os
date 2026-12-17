@@ -149,8 +149,8 @@ describe("Settings screen", () => {
     expect(await screen.findByText("Accountability Partner")).toBeInTheDocument();
     expect(screen.getByText("This device")).toBeInTheDocument();
 
-    // Switch to Sunlit Conservatory light mode
-    await userEvent.click(screen.getByRole("button", { name: /Sunlit Conservatory/i }));
+    // Switch to Omni Daylight light mode
+    await userEvent.click(screen.getByRole("button", { name: /Omni Daylight/i }));
     expect(onThemeChange).toHaveBeenCalledWith("light");
 
     // Revoke external guide
