@@ -288,6 +288,36 @@ pub fn resolve_local_verified_ca(
     Ok(None)
 }
 
+/// Read a response body incrementally, aborting as soon as the byte cap is exceeded.
+///
+/// Checking only after `Response::bytes()` would allocate the entire body first; a
+/// malicious or misbehaving endpoint could force the desktop process to buffer an
+/// unbounded response before the cap is enforced.
+async fn read_limited_body(
+    mut response: reqwest::Response,
+    limit: usize,
+    too_large: &str,
+    read_error: &str,
+) -> Result<Vec<u8>, String> {
+    if let Some(declared) = response.content_length() {
+        if declared > limit as u64 {
+            return Err(too_large.to_string());
+        }
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| format!("{read_error}: {e}"))?
+    {
+        if body.len().saturating_add(chunk.len()) > limit {
+            return Err(too_large.to_string());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
 /// Download `/.well-known/atma/ca.pem` from the bridge origin and verify its SHA-256
 /// digest in constant time before trusting or caching it.
 ///
@@ -326,14 +356,14 @@ async fn bootstrap_and_verify_ca(
         ));
     }
 
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed to read bridge CA certificate: {e}"))?;
-    if bytes.len() > MAX_CA_PEM_BYTES {
-        return Err("Bridge CA certificate response exceeded maximum size".into());
-    }
-    let pem_text = String::from_utf8(bytes.to_vec())
+    let bytes = read_limited_body(
+        response,
+        MAX_CA_PEM_BYTES,
+        "Bridge CA certificate response exceeded maximum size",
+        "Failed to read bridge CA certificate",
+    )
+    .await?;
+    let pem_text = String::from_utf8(bytes)
         .map_err(|_| "Bridge CA certificate was not valid UTF-8 PEM".to_string())?;
 
     verify_pem_against_fingerprint(&pem_text, expected)?;
@@ -442,13 +472,13 @@ pub async fn execute_lan_fetch(
         }
     }
 
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed to read host response body: {e}"))?;
-    if bytes.len() > MAX_RESPONSE_BYTES {
-        return Err("Host response body exceeded maximum allowed size".into());
-    }
+    let bytes = read_limited_body(
+        response,
+        MAX_RESPONSE_BYTES,
+        "Host response body exceeded maximum allowed size",
+        "Failed to read host response body",
+    )
+    .await?;
     let body = String::from_utf8_lossy(&bytes).into_owned();
 
     Ok(LanFetchResponse {
@@ -673,6 +703,113 @@ mod tests {
         .await;
         assert!(unpinned_pem.is_err());
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn read_limited_body_stops_at_limit_for_known_and_streamed_lengths() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        // Content-Length longer than the cap is rejected before reading any body bytes.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut req_buf = [0u8; 2048];
+            let _ = socket.read(&mut req_buf).await.unwrap();
+            let reply = "HTTP/1.1 200 OK\r\nContent-Length: 999\r\nConnection: close\r\n\r\n";
+            socket.write_all(reply.as_bytes()).await.unwrap();
+        });
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .build()
+            .unwrap();
+        let response = client
+            .get(format!("http://{addr}/large"))
+            .send()
+            .await
+            .unwrap();
+        let err = read_limited_body(response, 64, "too large", "read failed")
+            .await
+            .unwrap_err();
+        assert_eq!(err, "too large");
+        server.await.unwrap();
+
+        // A chunked response with no Content-Length is stopped once the cap is crossed,
+        // without waiting for the server to finish or buffering the whole body.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut req_buf = [0u8; 2048];
+            let _ = socket.read(&mut req_buf).await.unwrap();
+            let head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            socket.write_all(head.as_bytes()).await.unwrap();
+            let chunk = format!("{:x}\r\n{}\r\n", 40, "a".repeat(40));
+            // Two 40-byte chunks exceed the 64-byte cap; the client must return after the second.
+            for _ in 0..2 {
+                if socket.write_all(chunk.as_bytes()).await.is_err() {
+                    return;
+                }
+            }
+            let _ = socket.write_all(b"0\r\n\r\n").await;
+        });
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .build()
+            .unwrap();
+        let response = client
+            .get(format!("http://{addr}/chunked"))
+            .send()
+            .await
+            .unwrap();
+        let err = read_limited_body(response, 64, "too large", "read failed")
+            .await
+            .unwrap_err();
+        assert_eq!(err, "too large");
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn execute_lan_fetch_rejects_oversized_response_without_buffering() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut req_buf = [0u8; 2048];
+            let _ = socket.read(&mut req_buf).await.unwrap();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                MAX_RESPONSE_BYTES + 1
+            );
+            let _ = socket.write_all(head.as_bytes()).await;
+        });
+
+        let dir = std::env::temp_dir().join(format!(
+            "omni-lan-fetch-limit-test-{}-{}",
+            std::process::id(),
+            TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let err = execute_lan_fetch(
+            &dir,
+            LanFetchRequest {
+                url: format!("http://{addr}/api/host/overview"),
+                method: "GET".into(),
+                headers: HashMap::new(),
+                body: None,
+                ca_fingerprint: None,
+                ca_pem: None,
+                timeout_ms: Some(5_000),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(err.contains("exceeded maximum allowed size"), "{err}");
+        server.await.unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 }
