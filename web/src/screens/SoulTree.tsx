@@ -25,6 +25,8 @@ export interface SoulTreeProps {
   onAddTask: () => void;
   pulseSignal?: SoulTreePulse | null;
   dharmaDocked?: boolean;
+  jumpToNodeId?: string | null;
+  onJumpConsumed?: () => void;
 }
 
 const CREDIT_OPTIONS: ReadonlyArray<{ value: CreditFilter; label: string }> = [
@@ -45,6 +47,8 @@ export function SoulTree({
   onAddTask,
   pulseSignal,
   dharmaDocked = false,
+  jumpToNodeId,
+  onJumpConsumed,
 }: SoulTreeProps) {
   const canvasRef = useRef<TreeCanvasHandle | null>(null);
   const pendingZoomIdRef = useRef<string | null>(null);
@@ -95,6 +99,21 @@ export function SoulTree({
     }
   }, [layout]);
 
+  // Support external jump requests from the ⌘K Command Palette.
+  useEffect(() => {
+    if (!jumpToNodeId || !layout) return;
+    setSelectedNodeId(jumpToNodeId);
+    if (view === "tree") {
+      if (layout.byId.has(jumpToNodeId)) {
+        canvasRef.current?.zoomToNode(jumpToNodeId);
+      } else {
+        pendingZoomIdRef.current = jumpToNodeId;
+        setMode("full");
+      }
+    }
+    onJumpConsumed?.();
+  }, [jumpToNodeId, layout, onJumpConsumed, view]);
+
   const selectedNode = useMemo<LayoutNode | null>(() => {
     if (!selectedNodeId || !layout) return null;
     return layout.byId.get(selectedNodeId) ?? null;
@@ -137,29 +156,27 @@ export function SoulTree({
   const isDormantEmpty = Boolean(skillTree && skillTree.points === 0 && skillTree.active_tasks === 0);
 
   const surfaceGlass = isDark
-    ? "var(--surface-glass, rgba(14, 23, 21, 0.82))"
-    : "var(--surface-glass, rgba(255, 253, 248, 0.88))";
-  const borderSubtle = isDark
-    ? "var(--border-subtle, rgba(214, 232, 224, 0.1))"
-    : "var(--border-subtle, rgba(22, 36, 28, 0.11))";
-  const inkPrimary = isDark ? "var(--ink-primary, #edf3ee)" : "var(--ink-primary, #16201c)";
-  const inkSecondary = isDark ? "var(--ink-secondary, #99aba2)" : "var(--ink-secondary, #4c5e56)";
-  const inkMuted = isDark ? "var(--ink-muted, #64786e)" : "var(--ink-muted, #74867d)";
-  const activeChipBg = isDark ? "rgba(52, 211, 153, 0.18)" : "rgba(6, 95, 70, 0.12)";
-  const activeChipColor = isDark ? "#a7f3d0" : "#065f46";
+    ? "var(--surface-glass, rgba(16, 17, 16, 0.88))"
+    : "var(--surface-glass, rgba(250, 250, 246, 0.92))";
+  const borderSubtle = isDark ? "var(--border-subtle, #292c2b)" : "var(--border-subtle, #dadcd7)";
+  const inkPrimary = isDark ? "var(--ink-primary, #f1f2eb)" : "var(--ink-primary, #141614)";
+  const inkSecondary = isDark ? "var(--ink-secondary, #b7bcb9)" : "var(--ink-secondary, #4a504c)";
+  const inkMuted = isDark ? "var(--ink-muted, #979c99)" : "var(--ink-muted, #6b726d)";
+  const activeChipBg = isDark ? "var(--surface-active, #21271c)" : "var(--surface-active, #e6f2d8)";
+  const activeChipColor = isDark ? "var(--lime, #c8fa84)" : "var(--lime, #3f6d13)";
 
   return (
     <section
       aria-label="Soul Tree"
-      className="relative h-full min-h-[calc(100dvh-3.75rem)] w-full overflow-hidden"
+      className="relative h-full min-h-[calc(100dvh-70px)] w-full overflow-hidden"
       style={{
-        background: isDark ? "var(--bg-canvas, #080d0c)" : "var(--bg-canvas, #f4f1e8)",
+        background: isDark ? "var(--bg-canvas, #101110)" : "var(--bg-canvas, #f5f5f0)",
         color: inkPrimary,
       }}
     >
       {/* Main Tree Canvas or Canopy List */}
       {!layout ? (
-        <div className="flex h-full min-h-[calc(100dvh-3.75rem)] flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="flex h-full min-h-[calc(100dvh-70px)] flex-col items-center justify-center gap-3 px-6 text-center">
           <div
             className="h-12 w-12 animate-pulse rounded-full"
             style={{
@@ -168,9 +185,9 @@ export function SoulTree({
             }}
           />
           <p
-            className="m-0 text-lg"
+            className="m-0 text-base font-medium tracking-tight"
             style={{
-              fontFamily: 'var(--font-display, "Fraunces", Georgia, serif)',
+              fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)',
               color: inkSecondary,
             }}
           >
@@ -178,7 +195,7 @@ export function SoulTree({
           </p>
         </div>
       ) : view === "tree" ? (
-        <div className="h-full min-h-[calc(100dvh-3.75rem)] w-full">
+        <div className="h-full min-h-[calc(100dvh-70px)] w-full">
           <TreeCanvas
             ref={canvasRef}
             layout={layout}
@@ -191,7 +208,7 @@ export function SoulTree({
           />
         </div>
       ) : (
-        <div className="h-full min-h-[calc(100dvh-3.75rem)] w-full">
+        <div className="h-full min-h-[calc(100dvh-70px)] w-full">
           <CanopyList
             layout={layout}
             theme={theme}
@@ -207,11 +224,11 @@ export function SoulTree({
       <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2.5 sm:inset-x-4 sm:top-4">
         {/* Top-Left Atma Aura Pill */}
         <div
-          className="pointer-events-auto flex flex-col gap-2 rounded-2xl border px-3.5 py-2.5 shadow-xl"
+          className="pointer-events-auto flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 shadow-xl"
           style={{
             background: surfaceGlass,
             borderColor: borderSubtle,
-            backdropFilter: "blur(18px)",
+            backdropFilter: "blur(16px)",
             maxWidth: "min(23rem, calc(100vw - 1.5rem))",
           }}
         >
@@ -234,15 +251,15 @@ export function SoulTree({
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
                 <span
-                  className="truncate text-sm font-semibold"
-                  style={{ fontFamily: 'var(--font-display, "Fraunces", Georgia, serif)' }}
+                  className="truncate text-sm font-semibold tracking-tight"
+                  style={{ fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)' }}
                 >
                   {aura.label}
                 </span>
                 <span
-                  className="shrink-0 text-sm font-semibold tabular-nums"
+                  className="shrink-0 text-xs font-semibold tabular-nums"
                   style={{
-                    fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
+                    fontFamily: 'var(--font-mono, "IBM Plex Mono", monospace)',
                     color: aura.dormant ? inkSecondary : isDark ? aura.primaryColor : inkPrimary,
                   }}
                 >
@@ -280,10 +297,10 @@ export function SoulTree({
           {/* Credit Filter Segmented Toggle */}
           <fieldset
             aria-label="Dokim credit filter"
-            className="m-0 flex items-center gap-1 rounded-xl border p-0.5"
+            className="m-0 flex items-center gap-1 rounded-lg border p-0.5"
             style={{
               borderColor: borderSubtle,
-              background: isDark ? "rgba(8, 13, 12, 0.55)" : "rgba(22, 36, 28, 0.04)",
+              background: isDark ? "#151716" : "rgba(16, 17, 16, 0.04)",
             }}
           >
             {CREDIT_OPTIONS.map((opt) => {
@@ -294,7 +311,7 @@ export function SoulTree({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onCreditChange(opt.value)}
-                  className="flex-1 cursor-pointer rounded-lg border-0 px-2.5 py-1 text-xs font-medium transition-colors"
+                  className="flex-1 cursor-pointer rounded-md border-0 px-2.5 py-1 text-xs font-medium transition-colors"
                   style={{
                     background: active ? activeChipBg : "transparent",
                     color: active ? activeChipColor : inkSecondary,
@@ -310,20 +327,20 @@ export function SoulTree({
 
         {/* Top-Right Control Bar */}
         <div
-          className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl border p-1.5 shadow-xl"
+          className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border p-1.5 shadow-xl"
           style={{
             background: surfaceGlass,
             borderColor: borderSubtle,
-            backdropFilter: "blur(18px)",
+            backdropFilter: "blur(16px)",
           }}
         >
           {/* Node Search Jump */}
           <div className="relative">
             <div
-              className="flex items-center gap-1.5 rounded-xl border px-2.5 py-1"
+              className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1"
               style={{
-                borderColor: searchFocused ? aura.primaryColor : borderSubtle,
-                background: isDark ? "rgba(8, 13, 12, 0.55)" : "rgba(255, 255, 255, 0.72)",
+                borderColor: searchFocused ? "var(--lime, #c8fa84)" : borderSubtle,
+                background: isDark ? "#191b1a" : "rgba(255, 255, 255, 0.85)",
               }}
             >
               <Search className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
@@ -412,17 +429,17 @@ export function SoulTree({
           {/* Living / Full Canopy Toggle */}
           <fieldset
             aria-label="Canopy density"
-            className="m-0 flex items-center gap-0.5 rounded-xl border p-0.5"
+            className="m-0 flex items-center gap-0.5 rounded-lg border p-0.5"
             style={{
               borderColor: borderSubtle,
-              background: isDark ? "rgba(8, 13, 12, 0.55)" : "rgba(22, 36, 28, 0.04)",
+              background: isDark ? "#151716" : "rgba(16, 17, 16, 0.04)",
             }}
           >
             <button
               type="button"
               aria-pressed={mode === "living"}
               onClick={() => setMode("living")}
-              className="cursor-pointer rounded-lg border-0 px-2.5 py-1 text-xs font-medium"
+              className="cursor-pointer rounded-md border-0 px-2.5 py-1 text-xs font-medium"
               style={{
                 background: mode === "living" ? activeChipBg : "transparent",
                 color: mode === "living" ? activeChipColor : inkSecondary,
@@ -435,7 +452,7 @@ export function SoulTree({
               type="button"
               aria-pressed={mode === "full"}
               onClick={() => setMode("full")}
-              className="cursor-pointer rounded-lg border-0 px-2.5 py-1 text-xs font-medium"
+              className="cursor-pointer rounded-md border-0 px-2.5 py-1 text-xs font-medium"
               style={{
                 background: mode === "full" ? activeChipBg : "transparent",
                 color: mode === "full" ? activeChipColor : inkSecondary,
@@ -449,17 +466,17 @@ export function SoulTree({
           {/* Tree / List View Toggle */}
           <fieldset
             aria-label="Display mode"
-            className="m-0 flex items-center gap-0.5 rounded-xl border p-0.5"
+            className="m-0 flex items-center gap-0.5 rounded-lg border p-0.5"
             style={{
               borderColor: borderSubtle,
-              background: isDark ? "rgba(8, 13, 12, 0.55)" : "rgba(22, 36, 28, 0.04)",
+              background: isDark ? "#151716" : "rgba(16, 17, 16, 0.04)",
             }}
           >
             <button
               type="button"
               aria-pressed={view === "tree"}
               onClick={() => setView("tree")}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-0 px-2.5 py-1 text-xs font-medium"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border-0 px-2.5 py-1 text-xs font-medium"
               style={{
                 background: view === "tree" ? activeChipBg : "transparent",
                 color: view === "tree" ? activeChipColor : inkSecondary,
@@ -473,7 +490,7 @@ export function SoulTree({
               type="button"
               aria-pressed={view === "list"}
               onClick={() => setView("list")}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-0 px-2.5 py-1 text-xs font-medium"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border-0 px-2.5 py-1 text-xs font-medium"
               style={{
                 background: view === "list" ? activeChipBg : "transparent",
                 color: view === "list" ? activeChipColor : inkSecondary,
@@ -493,7 +510,7 @@ export function SoulTree({
           {legendOpen && (
             <section
               aria-label="Soul Tree visual legend"
-              className="pointer-events-auto w-64 rounded-2xl border p-3.5 text-xs shadow-2xl"
+              className="pointer-events-auto w-64 rounded-xl border p-3.5 text-xs shadow-2xl"
               style={{
                 background: surfaceGlass,
                 borderColor: borderSubtle,
@@ -503,9 +520,9 @@ export function SoulTree({
             >
               <div className="mb-2 flex items-center justify-between">
                 <span
-                  className="text-xs font-semibold"
+                  className="text-xs font-semibold tracking-tight"
                   style={{
-                    fontFamily: 'var(--font-display, "Fraunces", Georgia, serif)',
+                    fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)',
                     color: inkPrimary,
                   }}
                 >
@@ -555,7 +572,7 @@ export function SoulTree({
           )}
 
           <div
-            className="pointer-events-auto flex items-center gap-1 rounded-2xl border p-1 shadow-xl"
+            className="pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-xl"
             style={{
               background: surfaceGlass,
               borderColor: borderSubtle,
@@ -613,7 +630,7 @@ export function SoulTree({
       {layout && isDormantEmpty && !selectedNode && (
         <div className="pointer-events-none absolute inset-x-4 bottom-16 z-20 flex justify-center sm:bottom-6">
           <div
-            className="pointer-events-auto flex flex-col items-center gap-2.5 rounded-2xl border px-5 py-3.5 text-center shadow-2xl sm:flex-row sm:text-left"
+            className="pointer-events-auto flex flex-col items-center gap-2.5 rounded-xl border px-5 py-3.5 text-center shadow-2xl sm:flex-row sm:text-left"
             style={{
               background: surfaceGlass,
               borderColor: borderSubtle,
@@ -622,8 +639,8 @@ export function SoulTree({
           >
             <div>
               <p
-                className="m-0 text-sm font-semibold"
-                style={{ fontFamily: 'var(--font-display, "Fraunces", Georgia, serif)' }}
+                className="m-0 text-sm font-semibold tracking-tight"
+                style={{ fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)' }}
               >
                 Your Soul Tree awaits its first spark
               </p>
@@ -632,17 +649,7 @@ export function SoulTree({
               </p>
             </div>
             {canManage && (
-              <button
-                type="button"
-                onClick={onAddTask}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
-                style={{
-                  background: isDark ? "rgba(52, 211, 153, 0.22)" : "#065f46",
-                  borderColor: isDark ? "rgba(52, 211, 153, 0.55)" : "#065f46",
-                  color: isDark ? "#a7f3d0" : "#ffffff",
-                  minHeight: "2.1rem",
-                }}
-              >
+              <button type="button" onClick={onAddTask} className="sanctuary-btn-primary shrink-0 text-xs">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Add your first task
               </button>

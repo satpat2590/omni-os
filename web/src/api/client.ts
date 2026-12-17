@@ -2,6 +2,7 @@
 // a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
 // The app ships with its bridge (served at /app/ from the same checkout), so every route it
 // calls exists; types come from that bridge's OpenAPI document.
+import { platform } from "../platform";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -46,6 +47,9 @@ export interface Connection {
   username?: string;
   displayName?: string;
   role?: "owner" | "viewer";
+  profileId?: string;
+  label?: string;
+  caFingerprint?: string;
 }
 
 /** The bridge answered with an error. */
@@ -96,33 +100,32 @@ export function normalizeBridge(input: string): string {
   return `${url.origin}${path}`;
 }
 
-interface Options {
+export interface RequestOptions {
   body?: unknown;
   idempotencyKey?: string;
   timeoutMs?: number;
+  caFingerprint?: string | null;
 }
 
-async function request<T>(
+export async function requestBridge<T>(
   bridge: string,
   credential: string | null,
   method: string,
   path: string,
-  options: Options = {},
+  options: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (credential) headers.Authorization = `Bearer ${credential}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
-  let response: Response;
+  let response: Awaited<ReturnType<typeof platform.fetchJson>>;
   try {
-    response = await fetch(bridge + path, {
+    response = await platform.fetchJson(bridge + path, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      cache: "no-store",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
+      body: options.body,
+      timeoutMs: options.timeoutMs ?? 15000,
+      caFingerprint: options.caFingerprint ?? null,
     });
   } catch {
     throw new Offline();
@@ -130,14 +133,14 @@ async function request<T>(
   if (!response.ok) {
     let message = `The bridge answered ${response.status}.`;
     try {
-      const body = (await response.json()) as { error?: unknown };
+      const body = JSON.parse(response.text) as { error?: unknown };
       if (typeof body.error === "string") message = body.error;
     } catch {
       // not JSON: keep the status message
     }
     throw new ApiError(response.status, message);
   }
-  return (await response.json()) as T;
+  return JSON.parse(response.text) as T;
 }
 
 /** A stable id for one write. Retrying with the same id returns the first result. */
@@ -147,9 +150,17 @@ export function newRequestId(): string {
   return `app:${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export async function authStatus(bridgeInput: string): Promise<AuthStatus> {
+export interface ConnectOptions {
+  caFingerprint?: string;
+  label?: string;
+}
+
+export async function authStatus(bridgeInput: string, caFingerprint?: string): Promise<AuthStatus> {
   const bridge = normalizeBridge(bridgeInput);
-  return request<AuthStatus>(bridge, null, "GET", "/api/auth/status", { timeoutMs: 6000 });
+  return requestBridge<AuthStatus>(bridge, null, "GET", "/api/auth/status", {
+    timeoutMs: 6000,
+    caFingerprint,
+  });
 }
 
 export async function login(
@@ -157,14 +168,16 @@ export async function login(
   username: string,
   password: string,
   device?: string,
+  options?: ConnectOptions,
 ): Promise<Connection> {
   const bridge = normalizeBridge(bridgeInput);
-  const res = await request<WebLoginResult>(bridge, null, "POST", "/api/auth/login", {
+  const res = await requestBridge<WebLoginResult>(bridge, null, "POST", "/api/auth/login", {
     body: {
       username: username.trim(),
       password,
       ...(device ? { device } : {}),
     },
+    caFingerprint: options?.caFingerprint,
   });
   return {
     bridge,
@@ -175,18 +188,25 @@ export async function login(
     username: res.username,
     displayName: res.display_name || undefined,
     role: res.role,
+    ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+    ...(options?.caFingerprint?.trim() ? { caFingerprint: options.caFingerprint.trim() } : {}),
   };
 }
 
-export async function pair(bridgeInput: string, code: string): Promise<Connection> {
+export async function pair(bridgeInput: string, code: string, options?: ConnectOptions): Promise<Connection> {
   const bridge = normalizeBridge(bridgeInput);
-  const paired = await request<Paired>(bridge, null, "POST", "/api/pair", { body: { code: code.trim() } });
+  const paired = await requestBridge<Paired>(bridge, null, "POST", "/api/pair", {
+    body: { code: code.trim() },
+    caFingerprint: options?.caFingerprint,
+  });
   return {
     bridge,
     credential: paired.credential,
     connectionId: paired.connection_id,
     name: paired.name,
     permissions: paired.permissions as Permission[],
+    ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+    ...(options?.caFingerprint?.trim() ? { caFingerprint: options.caFingerprint.trim() } : {}),
   };
 }
 
@@ -194,8 +214,11 @@ export function can(conn: Connection, permission: Permission): boolean {
   return conn.permissions.includes(permission);
 }
 
-const call = <T>(conn: Connection, method: string, path: string, options?: Options) =>
-  request<T>(conn.bridge, conn.credential, method, path, options);
+const call = <T>(conn: Connection, method: string, path: string, options?: RequestOptions) =>
+  requestBridge<T>(conn.bridge, conn.credential, method, path, {
+    ...options,
+    caFingerprint: options?.caFingerprint ?? conn.caFingerprint,
+  });
 
 export const api = {
   whoami: (conn: Connection) => call<Identity>(conn, "GET", "/api/whoami"),
