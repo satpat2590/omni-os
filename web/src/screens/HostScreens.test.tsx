@@ -192,18 +192,72 @@ describe("Host Control, Raga & CommandPalette", () => {
     await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Triggered job “daily-brief” (ok)."));
   });
 
-  it("renders HostClassifier with API key configured badge and saves non-secret updates", async () => {
+  it("renders HostClassifier with API key configured badge and saves updates", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/host/classifier") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({
+            mode: "static",
+            provider: "ollama",
+            endpoint: "http://127.0.0.1:11434",
+            model: "",
+            max_calls_per_pass: 8,
+            share_growth_context: false,
+            api_key_configured: true,
+          }),
+        );
+      }
+      if (url.endsWith("/api/host/classifier") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        return new Response(
+          JSON.stringify({
+            mode: body.mode,
+            provider: body.provider,
+            endpoint: body.endpoint,
+            model: body.model,
+            max_calls_per_pass: body.max_calls_per_pass,
+            share_growth_context: body.share_growth_context,
+            api_key_configured: Boolean(body.api_key) || !body.clear_api_key,
+          }),
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const onFlash = vi.fn();
+    render(<HostClassifier conn={OWNER_CONN} onFlash={onFlash} />);
+
+    expect(await screen.findByText("API key configured")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Hybrid/i }));
+    await userEvent.type(screen.getByPlaceholderText("Required for Hybrid and API modes"), "example-model");
+    await userEvent.type(screen.getByPlaceholderText("Replace saved API key"), "next-token");
+    await userEvent.click(screen.getByRole("button", { name: /Save settings/i }));
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved classifier settings (hybrid)."));
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, init]) => String(url).endsWith("/api/host/classifier") && init?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patchCall?.[1]?.body))).toMatchObject({
+      mode: "hybrid",
+      model: "example-model",
+      api_key: "next-token",
+    });
+  });
+
+  it("updates the HostClassifier form when a destination change clears the key and consent", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith("/api/host/classifier") && (!init?.method || init.method === "GET")) {
           return new Response(
             JSON.stringify({
-              mode: "static",
-              provider: "ollama",
-              endpoint: "http://127.0.0.1:11434",
-              max_calls_per_pass: 8,
-              share_growth_context: false,
+              mode: "hybrid",
+              provider: "openrouter",
+              endpoint: "https://openrouter.ai/api/v1",
+              model: "example-model",
+              max_calls_per_pass: 10,
+              share_growth_context: true,
               api_key_configured: true,
             }),
           );
@@ -213,7 +267,8 @@ describe("Host Control, Raga & CommandPalette", () => {
           return new Response(
             JSON.stringify({
               ...body,
-              api_key_configured: true,
+              share_growth_context: false,
+              api_key_configured: false,
             }),
           );
         }
@@ -225,9 +280,13 @@ describe("Host Control, Raga & CommandPalette", () => {
     render(<HostClassifier conn={OWNER_CONN} onFlash={onFlash} />);
 
     expect(await screen.findByText("API key configured")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Hybrid/i }));
+    const endpointInput = screen.getByPlaceholderText("https://openrouter.ai/api/v1");
+    await userEvent.clear(endpointInput);
+    await userEvent.type(endpointInput, "https://api.example.test/v1");
     await userEvent.click(screen.getByRole("button", { name: /Save settings/i }));
-    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved classifier settings (hybrid)."));
+
+    expect(await screen.findByText("No API key configured")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Share growth context/i })).not.toBeChecked();
   });
 
   it("renders RagaDomain listening summary and native launcher on Desktop", async () => {
