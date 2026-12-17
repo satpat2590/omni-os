@@ -1,10 +1,12 @@
-import { KeyRound, Lock, Server, Sparkles } from "lucide-react";
+import { KeyRound, Lock, Server, Shield } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { authStatus, type Connection, login, normalizeBridge, Offline, pair } from "../api/client";
+import { platform } from "../platform";
 
 type AuthMode = "login" | "pair";
 
 function deviceLabel(): string {
+  if (platform.runtime === "desktop") return "Omni Desktop";
   if (typeof navigator === "undefined") return "Web browser";
   const ua = navigator.userAgent;
   if (/iPhone|iPad|iPod/i.test(ua)) return "iOS browser";
@@ -19,54 +21,49 @@ function hostSummary(bridge: string): string {
   try {
     return new URL(normalizeBridge(bridge)).host;
   } catch {
-    return bridge.trim() || "your bridge";
+    return bridge.trim() || "your host";
   }
 }
 
-function BotanicalEmblem() {
+function OmniEmblem() {
   return (
     <div
-      className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-2xl"
+      className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-xl border"
       style={{
-        background:
-          "radial-gradient(circle at 35% 28%, rgba(52, 211, 153, 0.28), rgba(56, 189, 248, 0.14) 55%, rgba(14, 23, 21, 0.9) 100%)",
-        border: "1px solid var(--border-hover)",
-        boxShadow: "0 0 42px -8px rgba(52, 211, 153, 0.45)",
+        background: "var(--surface-active)",
+        borderColor: "color-mix(in srgb, var(--lime) 42%, var(--border-subtle))",
+        color: "var(--lime)",
       }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" aria-hidden="true">
-        <title>Atma Sanctuary emblem</title>
+      <svg viewBox="0 0 36 36" className="h-7 w-7" fill="none" aria-hidden="true">
+        <title>Omni Studio emblem</title>
+        <circle cx="18" cy="18" r="11" stroke="currentColor" strokeWidth="2.4" />
+        <circle cx="18" cy="18" r="4.2" fill="currentColor" />
         <path
-          d="M24 41V22M24 26C19 23 15 18 14 12C19.5 13 23 16.5 24 22ZM24 22C29 19 33 14.5 34.5 9C29 10 25.5 14 24 19.5"
-          stroke="url(#atma-emblem-stroke)"
-          strokeWidth="2.2"
+          d="M18 3V7M18 29V33M3 18H7M29 18H33"
+          stroke="currentColor"
+          strokeWidth="2"
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
-        <circle cx="24" cy="11" r="2.8" fill="#a7f3d0" />
-        <circle cx="14.5" cy="12.5" r="2" fill="#34d399" opacity="0.85" />
-        <circle cx="34" cy="9.5" r="2" fill="#38bdf8" opacity="0.9" />
-        <defs>
-          <linearGradient
-            id="atma-emblem-stroke"
-            x1="14"
-            y1="9"
-            x2="34"
-            y2="41"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#a7f3d0" />
-            <stop offset="0.55" stopColor="#34d399" />
-            <stop offset="1" stopColor="#38bdf8" />
-          </linearGradient>
-        </defs>
       </svg>
     </div>
   );
 }
 
-export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (conn: Connection) => void }) {
+export function Pair({
+  suggested,
+  onPaired,
+  onCancel,
+}: {
+  suggested: string;
+  onPaired: (conn: Connection) => void;
+  onCancel?: () => void;
+}) {
+  const isDesktop = platform.runtime === "desktop";
+  const supportsPinnedCa = platform.capabilities.pinnedLanCa;
+  const supportsMultiHost = platform.capabilities.multiHost;
+
   const [bridge, setBridge] = useState(suggested);
   const [mode, setMode] = useState<AuthMode>("pair");
   const userTouchedRef = useRef(false);
@@ -78,6 +75,9 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [profileLabel, setProfileLabel] = useState("");
+  const [caFingerprint, setCaFingerprint] = useState("");
+  const [showDesktopAdvanced, setShowDesktopAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,7 +100,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
     const timer = window.setTimeout(
       async () => {
         try {
-          const status = await authStatus(trimmed);
+          const status = await authStatus(trimmed, caFingerprint.trim() || undefined);
           if (cancelled) return;
           const pw = Boolean(status.password_login_enabled);
           const pairing = status.pairing_enabled !== false;
@@ -125,14 +125,22 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [bridge, suggested]);
+  }, [bridge, caFingerprint, suggested]);
+
+  const connectOptions =
+    profileLabel.trim() || caFingerprint.trim()
+      ? {
+          ...(profileLabel.trim() ? { label: profileLabel.trim() } : {}),
+          ...(caFingerprint.trim() ? { caFingerprint: caFingerprint.trim() } : {}),
+        }
+      : undefined;
 
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      onPaired(await login(bridge, username, password, deviceLabel()));
+      onPaired(await login(bridge, username, password, deviceLabel(), connectOptions));
     } catch (failure) {
       setError(
         failure instanceof Offline
@@ -149,11 +157,11 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
     setBusy(true);
     setError(null);
     try {
-      onPaired(await pair(bridge, code));
+      onPaired(await pair(bridge, code, connectOptions));
     } catch (failure) {
       setError(
         failure instanceof Offline
-          ? "Can't reach the bridge. Check the address. If the bridge uses its own certificate, install its CA on this device first (the owner's invite prints where)."
+          ? "Can't reach the bridge. Check the address. If the bridge uses its own certificate, install its CA on this device first (or pin its SHA-256 fingerprint on Desktop)."
           : (failure as Error).message,
       );
     } finally {
@@ -167,28 +175,71 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
     setMode(next);
   }
 
+  const desktopFields = (supportsMultiHost || supportsPinnedCa) && (
+    <div className="border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors hover:opacity-85"
+        style={{ color: "var(--ink-secondary)" }}
+        onClick={() => setShowDesktopAdvanced((v) => !v)}
+      >
+        <Shield className="h-3.5 w-3.5" style={{ color: "var(--lime)" }} aria-hidden="true" />
+        {showDesktopAdvanced ? "Hide desktop host options" : "Desktop profile label & LAN CA pin"}
+      </button>
+
+      {showDesktopAdvanced && (
+        <div className="mt-3 space-y-3">
+          {supportsMultiHost && (
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+              <span>Profile label (optional)</span>
+              <input
+                className="sanctuary-input text-xs"
+                name="profileLabel"
+                value={profileLabel}
+                onChange={(e) => setProfileLabel(e.target.value)}
+                placeholder="Home Studio Host"
+              />
+            </label>
+          )}
+          {supportsPinnedCa && (
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+              <span>Pinned LAN CA fingerprint (optional)</span>
+              <input
+                className="sanctuary-input font-mono text-xs"
+                name="caFingerprint"
+                value={caFingerprint}
+                onChange={(e) => setCaFingerprint(e.target.value)}
+                placeholder="SHA256:AA:BB:CC:..."
+                spellCheck={false}
+              />
+            </label>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <main
       data-auth-ready={authProbed ? "true" : "false"}
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
+      style={{ background: "var(--bg-canvas)" }}
     >
-      {/* Ambient botanical sanctuary glow */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse 65% 50% at 50% 25%, rgba(52, 211, 153, 0.10) 0%, transparent 65%), radial-gradient(ellipse 55% 45% at 75% 85%, rgba(56, 189, 248, 0.08) 0%, transparent 65%)",
+            "radial-gradient(ellipse 60% 45% at 50% 18%, rgba(200, 250, 132, 0.06) 0%, transparent 65%), radial-gradient(ellipse 55% 45% at 75% 85%, rgba(28, 60, 57, 0.22) 0%, transparent 65%)",
         }}
         aria-hidden="true"
       />
 
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-3 text-center">
-          <BotanicalEmblem />
+          <OmniEmblem />
           <div className="space-y-1.5">
-            <p className="sanctuary-section-label inline-flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3" style={{ color: "var(--accent-emerald)" }} />
-              Atma Sanctuary
+            <p className="studio-cap inline-flex items-center gap-2">
+              Omni Studio {isDesktop ? "· Desktop" : "· Web"}
             </p>
             <h1
               className="font-display text-3xl font-semibold tracking-tight"
@@ -198,18 +249,18 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
             </h1>
             <p className="mx-auto max-w-sm text-sm leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
               {mode === "login"
-                ? "Enter your credentials to enter your living Soul Tree and daily Dharma."
-                : "Redeem a one-time pairing code generated by your Atma bridge. Credentials stay private in this browser."}
+                ? "Connect to your Omni Host for your Soul Tree, daily Dharma, domains, and host controls."
+                : "Redeem a one-time pairing code generated by your Omni Host."}
             </p>
           </div>
         </div>
 
-        <div className="sanctuary-glass rounded-2xl p-6 sm:p-7">
+        <div className="sanctuary-card p-6 sm:p-7">
           {mode === "login" ? (
             <form onSubmit={submitLogin} className="space-y-4">
               {suggested && !showServerInput ? (
                 <div
-                  className="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-xs"
                   style={{
                     background: "var(--surface-2)",
                     border: "1px solid var(--border-subtle)",
@@ -217,7 +268,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
                   }}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2 truncate">
-                    <Server className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent-emerald)" }} />
+                    <Server className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--lime)" }} />
                     <span className="truncate font-mono">{hostSummary(bridge)}</span>
                   </span>
                   <button
@@ -231,7 +282,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
                 </div>
               ) : (
                 <label
-                  className="block space-y-1.5 text-sm font-medium"
+                  className="block space-y-1.5 text-xs font-medium"
                   style={{ color: "var(--ink-secondary)" }}
                 >
                   <span>Bridge address</span>
@@ -249,7 +300,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
               )}
 
               <label
-                className="block space-y-1.5 text-sm font-medium"
+                className="block space-y-1.5 text-xs font-medium"
                 style={{ color: "var(--ink-secondary)" }}
               >
                 <span>Username or email</span>
@@ -267,7 +318,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
               </label>
 
               <label
-                className="block space-y-1.5 text-sm font-medium"
+                className="block space-y-1.5 text-xs font-medium"
                 style={{ color: "var(--ink-secondary)" }}
               >
                 <span>Password</span>
@@ -283,10 +334,12 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
                 />
               </label>
 
+              {desktopFields}
+
               {error && (
                 <p
                   role="alert"
-                  className="rounded-xl px-3.5 py-2.5 text-sm"
+                  className="rounded-lg px-3.5 py-2.5 text-sm"
                   style={{
                     background: "var(--accent-rose-soft)",
                     border: "1px solid color-mix(in srgb, var(--accent-rose) 38%, transparent)",
@@ -318,7 +371,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
           ) : (
             <form onSubmit={submitPair} className="space-y-4">
               <label
-                className="block space-y-1.5 text-sm font-medium"
+                className="block space-y-1.5 text-xs font-medium"
                 style={{ color: "var(--ink-secondary)" }}
               >
                 <span>Bridge address</span>
@@ -335,7 +388,7 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
               </label>
 
               <label
-                className="block space-y-1.5 text-sm font-medium"
+                className="block space-y-1.5 text-xs font-medium"
                 style={{ color: "var(--ink-secondary)" }}
               >
                 <span>Pairing code</span>
@@ -355,10 +408,12 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
                 />
               </label>
 
+              {desktopFields}
+
               {error && (
                 <p
                   role="alert"
-                  className="rounded-xl px-3.5 py-2.5 text-sm"
+                  className="rounded-lg px-3.5 py-2.5 text-sm"
                   style={{
                     background: "var(--accent-rose-soft)",
                     border: "1px solid color-mix(in srgb, var(--accent-rose) 38%, transparent)",
@@ -388,13 +443,23 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
               )}
             </form>
           )}
+
+          {onCancel && (
+            <div className="mt-4 border-t pt-3 text-center" style={{ borderColor: "var(--border-subtle)" }}>
+              <button type="button" className="sanctuary-btn-ghost text-xs" onClick={onCancel}>
+                Back to active host
+              </button>
+            </div>
+          )}
         </div>
 
         <p className="text-center text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
           {mode === "pair" ? (
             <>
-              Run <code>atma_agent.py invite</code> on your Atma host to generate a one-time code.
+              Run <code>atma_agent.py invite</code> on your Omni Host to generate a one-time code.
             </>
+          ) : isDesktop ? (
+            "Your session token is stored strictly in your OS Keychain and never written to disk in plaintext."
           ) : (
             "Your session token is stored only in this browser's IndexedDB and can be revoked anytime."
           )}

@@ -1,12 +1,10 @@
 import type { Connection } from "../api/client";
-import { clearAll, kv } from "./db";
+import { platform } from "../platform";
 
-const KEY = "connection";
-
-export const loadConnection = () => kv.get<Connection>(KEY);
-export const saveConnection = (conn: Connection) => kv.set(KEY, conn);
+export const loadConnection = () => platform.loadConnection();
+export const saveConnection = (conn: Connection) => platform.saveConnection(conn);
 /** Unpair this device: the credential, the offline copy and unsent check-ins are all removed. */
-export const forgetDevice = () => clearAll();
+export const forgetDevice = () => platform.forgetConnection();
 
 /** The bridge to suggest on the pairing screen: this origin, when the bridge itself served the app. */
 export function suggestedBridge(location: Pick<Location, "origin" | "pathname" | "protocol">): string {

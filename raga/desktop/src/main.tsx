@@ -42,7 +42,7 @@ import {
 } from "./library";
 import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
-import { Preview } from "./Preview";
+import { Perform } from "./Perform";
 const pages = [
   "Listen",
   "Visualize",
@@ -627,8 +627,8 @@ function App() {
         <Spotify />
       ) : page === 2 || page === 3 ? (
         <Studio lab={page === 2} volume={volume} library={lib.tracks} />
-      ) : page >= 2 ? (
-        <Preview page={page} />
+      ) : page === 4 ? (
+        <Perform tracks={lib.tracks} volume={volume} />
       ) : (
         <div className="loading">Opening your library…</div>
       )}

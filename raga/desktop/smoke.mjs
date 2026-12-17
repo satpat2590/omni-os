@@ -78,6 +78,18 @@ try {
           window.lastRender = args;
           return args.ticket === null ? "WAV saved" : "";
         }
+        if (cmd === "reset_stage") return 1;
+        if (cmd === "mix")
+          return [
+            [0, !!window.deckRunning],
+            [0, false],
+          ];
+        if (cmd === "deck" && args.action === "play") window.deckRunning = true;
+        if (cmd === "crate_export") {
+          window.crate = args.ids;
+          return true;
+        }
+        if (cmd === "live") window.code = args.code;
         if (cmd === "library") return { tracks, folders: [] };
         if (cmd === "details")
           return [
@@ -219,6 +231,17 @@ try {
   );
   await p.locator(".scope i").first().waitFor();
   await p.screenshot({ path: "/tmp/raga-lab.png" });
+  await p.getByRole("button", { name: "Perform", exact: true }).click();
+  await p.getByText("Play A", { exact: true }).click();
+  await p.getByText("Pause A", { exact: true }).waitFor();
+  await p.getByText("+ Crate").first().click();
+  await p.getByText("Export M3U8").click();
+  assert.deepEqual(await p.evaluate(() => window.crate), [-1]);
+  await p.getByText("Run loop").click();
+  await p.getByText("Apply", { exact: true }).waitFor();
+  assert.match(await p.evaluate(() => window.code), /kick/);
+  await p.screenshot({ path: "/tmp/raga-perform.png" });
+  await p.getByText("Stop loop").click();
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
   await p

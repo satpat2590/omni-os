@@ -525,7 +525,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // --- Layer 0: Twilight Sanctuary / Sunlit Conservatory atmospheric backdrop ---
+      // --- Layer 0: Omni Studio Obsidian / Daylight Paper atmospheric backdrop ---
       const bgGrad = ctx.createRadialGradient(
         width * 0.5,
         height * 0.82,
@@ -535,13 +535,13 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         Math.max(width, height) * 0.85,
       );
       if (isDark) {
-        bgGrad.addColorStop(0, "rgba(20, 48, 39, 0.72)");
-        bgGrad.addColorStop(0.45, "#0b1412");
-        bgGrad.addColorStop(1, "#070b0a");
+        bgGrad.addColorStop(0, "rgba(28, 60, 57, 0.42)");
+        bgGrad.addColorStop(0.45, "#121413");
+        bgGrad.addColorStop(1, "#101110");
       } else {
-        bgGrad.addColorStop(0, "rgba(213, 232, 219, 0.78)");
-        bgGrad.addColorStop(0.55, "#f3efe6");
-        bgGrad.addColorStop(1, "#ebe6da");
+        bgGrad.addColorStop(0, "rgba(213, 229, 217, 0.7)");
+        bgGrad.addColorStop(0.55, "#f5f5f0");
+        bgGrad.addColorStop(1, "#eeefe9");
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
@@ -983,9 +983,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         const pointsText = showPoints ? ` ${Math.round(node.points)}` : "";
 
         const fontSize = isL1 ? 13 : isFocused ? 12 : 11;
-        const fontFamily = isL1
-          ? '"Fraunces", "Iowan Old Style", Georgia, serif'
-          : '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+        const fontFamily = '"Space Grotesk Variable", -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.font = `${isL1 || isFocused ? 600 : 500} ${fontSize}px ${fontFamily}`;
 
         const textW = ctx.measureText(labelText + pointsText).width;
@@ -1004,26 +1002,26 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
         const pal = domainPalette(node.category);
 
-        // Frosted twilight pill behind label for effortless legibility against branches & glow.
+        // Crisp obsidian / paper studio pill behind label for effortless legibility.
         ctx.fillStyle = isDark
           ? isFocused
-            ? "rgba(14, 26, 23, 0.92)"
-            : "rgba(9, 15, 14, 0.74)"
+            ? "rgba(25, 27, 26, 0.94)"
+            : "rgba(16, 17, 16, 0.8)"
           : isFocused
-            ? "rgba(255, 253, 248, 0.96)"
-            : "rgba(251, 249, 243, 0.84)";
+            ? "rgba(255, 255, 255, 0.96)"
+            : "rgba(250, 250, 246, 0.88)";
         ctx.strokeStyle = isFocused
           ? pal.base
           : isL1
             ? isDark
-              ? `${pal.base}48`
+              ? `${pal.base}52`
               : `${pal.base}66`
             : isDark
-              ? "rgba(214, 232, 224, 0.1)"
-              : "rgba(22, 36, 28, 0.1)";
-        ctx.lineWidth = isFocused ? 1.2 : 0.8;
+              ? "#292c2b"
+              : "#dadcd7";
+        ctx.lineWidth = isFocused ? 1.2 : 0.9;
 
-        const pillR = boxH * 0.5;
+        const pillR = 6;
         ctx.beginPath();
         ctx.roundRect(boxX, boxY, boxW, boxH, pillR);
         ctx.fill();
@@ -1035,14 +1033,14 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
           const ptsW = ctx.measureText(pointsText).width;
           const startX = sx - (nameW + ptsW) * 0.5;
           ctx.textAlign = "left";
-          ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#edf3ee" : "#99aba2") : "#16201c";
+          ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#f1f2eb" : "#979c99") : "#141614";
           ctx.fillText(labelText, startX, textCenterY);
           ctx.fillStyle = isDark ? pal.core : pal.deep;
-          ctx.font = `600 ${fontSize - 1}px "JetBrains Mono", ui-monospace, monospace`;
+          ctx.font = `600 ${fontSize - 1}px "IBM Plex Mono", ui-monospace, monospace`;
           ctx.fillText(pointsText, startX + nameW, textCenterY);
           ctx.textAlign = "center";
         } else {
-          ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#edf3ee" : "#99aba2") : "#16201c";
+          ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#f1f2eb" : "#979c99") : "#141614";
           ctx.fillText(labelText, sx, textCenterY);
         }
       }

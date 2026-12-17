@@ -868,6 +868,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/host/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Host gateway capabilities, release metadata, and installed Omni domains
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Host health, build sync, domain/job/plugin counts, spend, and failure summary
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registered Omni domains on this host (always includes built-in Atma)
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostDomains"];
+        put?: never;
+        /**
+         * Register a new custom Omni domain on this host (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["createHostDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains/raga/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only listening summary for the Raga music domain (degrades cleanly when unconfigured)
+         * @description Needs the `read` permission.
+         */
+        get: operations["getRagaDomainSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a custom Omni domain from the host registry (owner-only; refuses built-in atma)
+         * @description Needs the `manage,confirm` permission.
+         */
+        delete: operations["deleteHostDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registered Omni Core jobs with schedule, budget, and latest run status
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/jobs/{name}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger a manual run of a registered Omni Core job (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["runHostJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Omni Core job runs from the run ledger, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/classifier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Non-secret classifier configuration for this host (never returns raw API keys)
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostClassifier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update non-secret classifier settings for this host (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        patch: operations["updateHostClassifier"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1087,6 +1279,60 @@ export interface components {
              * @default null
              */
             request_id?: string | null;
+        };
+        /**
+         * HostClassifierUpdate
+         * @description Body of ``PATCH /api/host/classifier`` (non-secret settings only).
+         */
+        HostClassifierUpdate: {
+            /**
+             * Mode
+             * @default null
+             */
+            mode?: ("static" | "local" | "hybrid" | "api") | null;
+            /**
+             * Provider
+             * @default null
+             */
+            provider?: string | null;
+            /**
+             * Endpoint
+             * @default null
+             */
+            endpoint?: string | null;
+            /**
+             * Max Calls Per Pass
+             * @default null
+             */
+            max_calls_per_pass?: number | null;
+            /**
+             * Share Growth Context
+             * @default null
+             */
+            share_growth_context?: boolean | null;
+        };
+        /**
+         * HostDomainCreate
+         * @description Body of ``POST /api/host/domains``.
+         */
+        HostDomainCreate: {
+            /** Slug */
+            slug: string;
+            /**
+             * Name
+             * @default null
+             */
+            name?: string | null;
+            /**
+             * Path
+             * @default null
+             */
+            path?: string | null;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
         };
         /**
          * NewTask
@@ -1872,6 +2118,127 @@ export interface components {
             revoked_at?: string | null;
             active: boolean;
             is_current: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        HostDomainSummary: {
+            slug: string;
+            name: string;
+            builtin: boolean;
+            has_web_view: boolean;
+            desktop_bundle_id: string | null;
+            status: string;
+        } & {
+            [key: string]: unknown;
+        };
+        HostCapabilities: {
+            api_version: number;
+            release: string | null;
+            commit: string | null;
+            min_desktop_version: string;
+            capabilities: string[];
+            installed_domains: components["schemas"]["HostDomainSummary"][];
+        } & {
+            [key: string]: unknown;
+        };
+        HostOverview: {
+            release: string | null;
+            commit: string | null;
+            web_build: string | null;
+            web_stale: boolean | null;
+            domains_count: number;
+            jobs_count: number;
+            plugins_enabled: number;
+            monthly_spend_usd: number;
+            recent_failures: number;
+            database_ok: boolean;
+            core_configured: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        HostDomain: {
+            slug: string;
+            name: string;
+            description: string;
+            builtin: boolean;
+            path: string;
+            job_count: number;
+            desktop_bundle_id: string | null;
+            status: string;
+        } & {
+            [key: string]: unknown;
+        };
+        HostDomainRemoved: {
+            removed: boolean;
+            slug: string;
+        };
+        HostJob: {
+            name: string;
+            domain: string;
+            harness: string;
+            schedule: string | null;
+            monthly_usd: number | null;
+            enabled: boolean;
+            last_status: string | null;
+            last_run_at: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostJobRunResult: {
+            name: string;
+            status: string;
+            run_id?: number | null;
+            detail?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostLedgerEntry: {
+            id: number;
+            job_name: string;
+            domain: string;
+            status: string;
+            /** Format: date-time */
+            started_at: string;
+            finished_at: string | null;
+            duration_ms: number | null;
+            cost_usd: number | null;
+            summary: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostClassifierConfig: {
+            /** @enum {string} */
+            mode: "static" | "local" | "hybrid" | "api";
+            provider: string;
+            endpoint: string;
+            max_calls_per_pass: number;
+            share_growth_context: boolean;
+            api_key_configured: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaRecentPlay: {
+            track_name: string;
+            artist_name: string;
+            /** Format: date-time */
+            played_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaTopArtist: {
+            name: string;
+            plays: number;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaSummary: {
+            available: boolean;
+            configured: boolean;
+            tracks_count: number;
+            recent_plays: components["schemas"]["RagaRecentPlay"][];
+            top_artists: components["schemas"]["RagaTopArtist"][];
+            last_synced_at: string | null;
+            desktop_bundle_id: string;
         } & {
             [key: string]: unknown;
         };
@@ -3190,6 +3557,267 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getHostCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostCapabilities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getHostOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listHostDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomain"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createHostDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostDomainCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getRagaDomainSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagaSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteHostDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomainRemoved"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listHostJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostJob"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runHostJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostJobRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listHostLedger: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostLedgerEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getHostClassifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostClassifierConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateHostClassifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostClassifierUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostClassifierConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
         };
     };

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WEB_DIR="$ROOT/web"
+TAURI_MANIFEST="$WEB_DIR/src-tauri/Cargo.toml"
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/omni-desktop <command> [args...]
+
+Commands:
+  dev      Start the Omni Desktop Tauri 2 development shell
+  build    Build the Omni Desktop application bundle (forwards extra flags to tauri build)
+  test     Run Rust unit tests (--locked) for the Tauri 2 shell
+  check    Run cargo fmt --check, cargo clippy -D warnings, and cargo test --locked
+EOF
+}
+
+cmd="${1:-}"
+if [ -z "$cmd" ]; then
+  usage >&2
+  exit 2
+fi
+shift
+
+case "$cmd" in
+  dev)
+    cd "$WEB_DIR"
+    exec npx --yes @tauri-apps/cli@2 dev "$@"
+    ;;
+  build)
+    cd "$WEB_DIR"
+    exec npx --yes @tauri-apps/cli@2 build "$@"
+    ;;
+  test)
+    exec cargo test --manifest-path "$TAURI_MANIFEST" --locked "$@"
+    ;;
+  check)
+    cargo fmt --manifest-path "$TAURI_MANIFEST" --check
+    cargo clippy --manifest-path "$TAURI_MANIFEST" --all-targets -- -D warnings
+    cargo test --manifest-path "$TAURI_MANIFEST" --locked
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    echo "omni-desktop: unknown command '$cmd'" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

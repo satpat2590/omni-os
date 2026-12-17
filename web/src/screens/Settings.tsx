@@ -3,15 +3,19 @@ import {
   Laptop,
   LogOut,
   Moon,
+  Plus,
+  Server,
   Shield,
   SlidersHorizontal,
   Sun,
+  Trash2,
   UserPlus,
   Users,
   XCircle,
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Connection, type ConnectionSummary, can, type WebUser } from "../api/client";
+import { type HostProfile, platform } from "../platform";
 import { Plugins } from "./Plugins";
 
 interface Props {
@@ -20,6 +24,11 @@ interface Props {
   onThemeChange: (theme: "dark" | "light") => void;
   onSignOut: () => Promise<void> | void;
   onFlash: (message: string | null) => void;
+  showPlugins?: boolean;
+  profiles?: HostProfile[];
+  onSwitchProfile?: (profileId: string) => void;
+  onDeleteProfile?: (profileId: string) => void;
+  onAddHostProfile?: () => void;
 }
 
 function formatDate(iso: string | null | undefined): string {
@@ -31,8 +40,20 @@ function isWebSessionName(name: string): boolean {
   return name.trim().toLowerCase().startsWith("web:");
 }
 
-export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Props) {
+export function Settings({
+  conn,
+  theme,
+  onThemeChange,
+  onSignOut,
+  onFlash,
+  showPlugins = true,
+  profiles = [],
+  onSwitchProfile,
+  onDeleteProfile,
+  onAddHostProfile,
+}: Props) {
   const isOwner = can(conn, "manage") && can(conn, "confirm");
+  const isDesktopMultiHost = platform.capabilities.multiHost;
   const roleLabel = conn.role ?? (isOwner ? "owner" : "viewer");
   const identityLabel = conn.displayName || conn.username || conn.name;
 
@@ -155,10 +176,10 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
       aria-labelledby="settings-title"
       className="mx-auto max-w-4xl space-y-8 px-4 py-6 pb-24 sm:px-6 md:pb-12"
     >
-      <div>
-        <p className="sanctuary-section-label mb-1 inline-flex items-center gap-1.5">
-          <SlidersHorizontal className="h-3 w-3" style={{ color: "var(--accent-emerald)" }} />
-          Sanctuary Control
+      <div className="border-b pb-5" style={{ borderColor: "var(--border-subtle)" }}>
+        <p className="studio-cap mb-1.5 inline-flex items-center gap-1.5">
+          <SlidersHorizontal className="h-3 w-3" style={{ color: "var(--lime)" }} />
+          Omni Host
         </p>
         <h1 id="settings-title" className="font-display text-3xl font-semibold tracking-tight">
           Settings
@@ -166,24 +187,24 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
       </div>
 
       {/* 1. Account & Appearance */}
-      <section aria-labelledby="account-heading" className="sanctuary-glass space-y-6 rounded-2xl p-5 sm:p-6">
+      <section aria-labelledby="account-heading" className="sanctuary-card space-y-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 id="account-heading" className="font-display text-xl font-semibold">
               Account &amp; Appearance
             </h2>
             <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
-              Your active session on this device and the sanctuary atmosphere.
+              Your active session on this device and studio theme preference.
             </p>
           </div>
           <span
             className="sanctuary-pill"
             style={{
-              background: isOwner ? "var(--accent-emerald-soft)" : "var(--accent-sapphire-soft)",
+              background: isOwner ? "var(--surface-active)" : "var(--accent-sapphire-soft)",
               borderColor: isOwner
-                ? "color-mix(in srgb, var(--accent-emerald) 40%, transparent)"
+                ? "color-mix(in srgb, var(--lime) 42%, transparent)"
                 : "color-mix(in srgb, var(--accent-sapphire) 40%, transparent)",
-              color: isOwner ? "var(--accent-emerald)" : "var(--accent-sapphire)",
+              color: isOwner ? "var(--lime)" : "var(--accent-sapphire)",
             }}
           >
             <Shield className="h-3 w-3" aria-hidden="true" />
@@ -205,6 +226,14 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
           <dd className="break-all font-mono text-xs sm:text-sm" style={{ color: "var(--ink-primary)" }}>
             {conn.bridge}
           </dd>
+          {conn.caFingerprint && (
+            <>
+              <dt style={{ color: "var(--ink-muted)" }}>Pinned LAN CA</dt>
+              <dd className="break-all font-mono text-xs" style={{ color: "var(--lime)" }}>
+                {conn.caFingerprint}
+              </dd>
+            </>
+          )}
           <dt style={{ color: "var(--ink-muted)" }}>Permissions</dt>
           <dd className="flex flex-wrap gap-1.5">
             {conn.permissions.map((perm) => (
@@ -217,34 +246,34 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
 
         {/* Theme Switcher */}
         <fieldset className="space-y-2.5 border-t pt-5" style={{ borderColor: "var(--border-subtle)" }}>
-          <legend className="sanctuary-section-label">Atmosphere</legend>
+          <legend className="studio-cap">Studio Theme</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <button
               type="button"
               aria-pressed={theme === "dark"}
               onClick={() => onThemeChange("dark")}
-              className="flex items-center gap-3 rounded-xl p-3.5 text-left transition-all"
+              className="flex items-center gap-3 rounded-lg p-3.5 text-left transition-all"
               style={{
-                background: theme === "dark" ? "var(--accent-emerald-soft)" : "var(--surface-2)",
-                border: `1px solid ${theme === "dark" ? "var(--accent-emerald)" : "var(--border-subtle)"}`,
+                background: theme === "dark" ? "var(--surface-active)" : "var(--surface-2)",
+                border: `1px solid ${theme === "dark" ? "var(--lime)" : "var(--border-subtle)"}`,
               }}
             >
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
                 style={{
-                  background: "#080d0c",
-                  color: "#34d399",
-                  border: "1px solid rgba(214,232,224,0.16)",
+                  background: "#101110",
+                  color: "#c8fa84",
+                  border: "1px solid #292c2b",
                 }}
               >
                 <Moon className="h-4 w-4" />
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold" style={{ color: "var(--ink-primary)" }}>
-                  Twilight Sanctuary
+                  Omni Obsidian
                 </span>
                 <span className="block text-xs" style={{ color: "var(--ink-secondary)" }}>
-                  Deep nocturnal conservatory
+                  Matte obsidian dark studio
                 </span>
               </span>
             </button>
@@ -253,24 +282,24 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
               type="button"
               aria-pressed={theme === "light"}
               onClick={() => onThemeChange("light")}
-              className="flex items-center gap-3 rounded-xl p-3.5 text-left transition-all"
+              className="flex items-center gap-3 rounded-lg p-3.5 text-left transition-all"
               style={{
-                background: theme === "light" ? "var(--accent-emerald-soft)" : "var(--surface-2)",
-                border: `1px solid ${theme === "light" ? "var(--accent-emerald)" : "var(--border-subtle)"}`,
+                background: theme === "light" ? "var(--surface-active)" : "var(--surface-2)",
+                border: `1px solid ${theme === "light" ? "var(--lime)" : "var(--border-subtle)"}`,
               }}
             >
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                style={{ background: "#f4f1e8", color: "#059669", border: "1px solid rgba(22,36,28,0.14)" }}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                style={{ background: "#f5f5f0", color: "#3f6d13", border: "1px solid #dadcd7" }}
               >
                 <Sun className="h-4 w-4" />
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold" style={{ color: "var(--ink-primary)" }}>
-                  Sunlit Conservatory
+                  Omni Daylight
                 </span>
                 <span className="block text-xs" style={{ color: "var(--ink-secondary)" }}>
-                  Warm daylight botanical paper
+                  Crisp daylight studio paper
                 </span>
               </span>
             </button>
@@ -617,10 +646,92 @@ export function Settings({ conn, theme, onThemeChange, onSignOut, onFlash }: Pro
         </section>
       )}
 
+      {/* Desktop Multi-Host Profiles */}
+      {isDesktopMultiHost && (
+        <section aria-labelledby="profiles-heading" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Server className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
+                <h2 id="profiles-heading" className="font-display text-xl font-semibold">
+                  Host Profiles
+                </h2>
+              </div>
+              <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
+                Switch between saved Omni Hosts. Credentials stay isolated in your OS Keychain.
+              </p>
+            </div>
+            {onAddHostProfile && (
+              <button type="button" className="sanctuary-btn-ghost text-xs" onClick={onAddHostProfile}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add host
+              </button>
+            )}
+          </div>
+
+          <ul className="space-y-2">
+            {profiles.map((prof) => (
+              <li
+                key={prof.id}
+                className="sanctuary-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{prof.label}</span>
+                    {prof.is_active && (
+                      <span
+                        className="sanctuary-pill font-mono text-[10px]"
+                        style={{
+                          background: "var(--surface-active)",
+                          borderColor: "color-mix(in srgb, var(--lime) 45%, transparent)",
+                          color: "var(--lime)",
+                        }}
+                      >
+                        active
+                      </span>
+                    )}
+                    {prof.ca_fingerprint && (
+                      <span className="sanctuary-pill font-mono text-[10px]">pinned LAN CA</span>
+                    )}
+                  </div>
+                  <p className="truncate font-mono text-xs" style={{ color: "var(--ink-muted)" }}>
+                    {prof.bridge}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {!prof.is_active && onSwitchProfile && (
+                    <button
+                      type="button"
+                      className="sanctuary-btn-ghost px-3 py-1.5 text-xs"
+                      onClick={() => onSwitchProfile(prof.id)}
+                    >
+                      Switch
+                    </button>
+                  )}
+                  {!prof.is_active && onDeleteProfile && (
+                    <button
+                      type="button"
+                      className="sanctuary-btn-danger px-2.5 py-1.5 text-xs"
+                      aria-label={`Remove profile ${prof.label}`}
+                      onClick={() => onDeleteProfile(prof.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* 4. Plugins */}
-      <div className="border-t pt-8" style={{ borderColor: "var(--border-subtle)" }}>
-        <Plugins conn={conn} canManage={can(conn, "manage")} onFlash={onFlash} embedded />
-      </div>
+      {showPlugins && (
+        <div className="border-t pt-8" style={{ borderColor: "var(--border-subtle)" }}>
+          <Plugins conn={conn} canManage={can(conn, "manage")} onFlash={onFlash} embedded />
+        </div>
+      )}
     </section>
   );
 }

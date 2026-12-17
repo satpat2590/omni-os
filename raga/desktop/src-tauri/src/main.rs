@@ -2,6 +2,7 @@
 mod buffer;
 mod catalog;
 mod demo;
+mod perform;
 mod remote;
 mod studio;
 use base64::Engine;
@@ -271,12 +272,20 @@ fn main() {
             Ok(())
         })
         .manage(Output::default())
+        .manage(perform::Stage::default())
         .invoke_handler(tauri::generate_handler![
             remote::spotify_open,
             remote::remote,
             remote::remote_ticket,
             remote::remote_play,
             remote::remote_stop,
+            perform::deck,
+            perform::mix,
+            perform::midi,
+            perform::strike,
+            perform::crate_export,
+            perform::reset_stage,
+            perform::live,
             studio::studio,
             studio::studio_default,
             studio::studio_stop,

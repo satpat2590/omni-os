@@ -263,3 +263,48 @@ test("web sign-in lands on Soul Tree Sanctuary, inspects a domain, and signs out
   await goToDharma(page);
   await expect(page.getByRole("button", { name: "Add task" })).toHaveCount(0);
 });
+
+test("omni studio domain rail, command palette, theme toggle, and zero external font requests", async ({
+  page,
+}) => {
+  const externalFonts: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("fonts.googleapis.com") || req.url().includes("fonts.gstatic.com")) {
+      externalFonts.push(req.url());
+    }
+  });
+
+  await pairHere(page);
+  expect(externalFonts).toHaveLength(0);
+
+  // Navigate via Left Omni Domain Rail through live /api/host/* workspaces
+  const rail = page.getByRole("navigation", { name: "Main" });
+  await rail.getByRole("button", { name: "Host Overview" }).click();
+  await expect(page.getByRole("heading", { name: "Host Overview" })).toBeVisible();
+  await expect(page.getByText("Database healthy")).toBeVisible();
+  await expect(page.getByText("built-in")).toBeVisible();
+
+  await rail.getByRole("button", { name: "Jobs & Ledger" }).click();
+  await expect(page.getByRole("heading", { name: "Jobs & Ledger" })).toBeVisible();
+
+  await rail.getByRole("button", { name: "Classifier" }).click();
+  await expect(page.getByRole("heading", { name: "Classifier" })).toBeVisible();
+
+  await rail.getByRole("button", { name: "Plugins" }).click();
+  await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible();
+
+  // Open Command Palette and jump back to Soul Tree
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("searchbox", { name: "Search commands" }).fill("Soul Tree");
+  await dialog.getByRole("option", { name: /Soul Tree/ }).click();
+  await expect(page.getByRole("region", { name: "Soul Tree" })).toBeVisible();
+
+  // Toggle light and dark themes
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await rail.getByRole("button", { name: "Light mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await rail.getByRole("button", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
