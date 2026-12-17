@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "tauri": "tauri",
-    "test": "vitest run"
+    "tauri": "node tauri.mjs",
+    "test": "vitest run",
+    "update:mac": "node tauri.mjs build --bundles app",
+    "pretest": "node mac-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",
