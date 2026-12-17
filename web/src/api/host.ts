@@ -93,6 +93,7 @@ export interface HostClassifierConfig {
   mode: ClassifierMode;
   provider: string;
   endpoint: string;
+  model: string;
   max_calls_per_pass: number;
   share_growth_context: boolean;
   api_key_configured: boolean;
@@ -102,8 +103,11 @@ export interface UpdateHostClassifierBody {
   mode?: ClassifierMode;
   provider?: string;
   endpoint?: string;
+  model?: string;
   max_calls_per_pass?: number;
   share_growth_context?: boolean;
+  api_key?: string;
+  clear_api_key?: boolean;
 }
 
 export interface RagaRecentPlay {
