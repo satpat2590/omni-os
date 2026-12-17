@@ -113,6 +113,8 @@ Production and UAT are not connected to the board. Do not set `OMNI_BOARD_URL` o
 
 Card writes compare-and-set on `board.cards.version`. On `board conflict: OMNI-<id> changed; retry`, re-read the card and retry. Comments are append-only. Keep one pull request per card, and end commits with `Card: OMNI-<id>` and `Agent: <name>`.
 
+`omni board sync` reconciles the board with GitHub: it moves open cards whose linked `pr_url` is merged to `done`, releases the claim, and records the merge in the card's history. `--dry-run` previews, `--merged-pr URL_OR_NUMBER` supplies the merged set without calling GitHub, and `--force` is required to move a stale card held by another agent (and is recorded).
+
 The board is copied into git only when a person explicitly asks. That sync is planned: it will open a pull request with the board's state. The command does not exist yet.
 
 **Board access.** One owner role owns the `board` schema, and only it changes it. Every dev account
