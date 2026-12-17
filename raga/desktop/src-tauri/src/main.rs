@@ -3,6 +3,7 @@ mod buffer;
 mod catalog;
 mod demo;
 mod perform;
+mod remote;
 mod studio;
 use base64::Engine;
 use catalog::{resolve, Store};
@@ -120,7 +121,7 @@ fn start_source(
     ticket: Option<usize>,
 ) -> Result<(), String> {
     use std::sync::atomic::Ordering::SeqCst;
-    let mut guard = output.lock().unwrap();
+    let guard = output.lock().unwrap();
     if let Some(ticket) = ticket {
         if studio::GENERATION.load(SeqCst) != ticket {
             return Ok(());
@@ -128,6 +129,14 @@ fn start_source(
     } else {
         studio::GENERATION.fetch_add(1, SeqCst);
     }
+    play_source(guard, id, volume, source)
+}
+fn play_source(
+    mut guard: std::sync::MutexGuard<'_, Option<Player>>,
+    id: i64,
+    volume: f32,
+    source: impl Source + Send + 'static,
+) -> Result<(), String> {
     let stream = if let Some(old) = guard.take() {
         old.sink.stop();
         old._stream
@@ -265,6 +274,11 @@ fn main() {
         .manage(Output::default())
         .manage(perform::Stage::default())
         .invoke_handler(tauri::generate_handler![
+            remote::spotify_open,
+            remote::remote,
+            remote::remote_ticket,
+            remote::remote_play,
+            remote::remote_stop,
             perform::deck,
             perform::mix,
             perform::midi,

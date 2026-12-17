@@ -40,10 +40,18 @@ import {
   visible,
   nextId,
 } from "./library";
+import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
 import { Perform } from "./Perform";
-import { Preview } from "./Preview";
-const pages = ["Listen", "Visualize", "Lab", "Studio", "Perform", "Spotify"];
+const pages = [
+  "Listen",
+  "Visualize",
+  "Lab",
+  "Studio",
+  "Perform",
+  "Spotify",
+  "Host",
+];
 function useSaved<T>(key: string, initial: T) {
   const [v, set] = useState<T>(
     () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
@@ -255,16 +263,12 @@ function App() {
     if (starting.current && i >= 2) return;
     setPage(i);
     setOverlay("");
-    if ((i === 2 || i === 3 || i === 4) && loaded.current !== null) {
+    if (i >= 2 && loaded.current !== null) {
       loaded.current = null;
       setPlaying(false);
       setPosition(0);
       control("stop").catch(fail);
     }
-    if (i === 5 && playing)
-      control("pause")
-        .then(() => setPlaying(false))
-        .catch(fail);
   }
   function choose(i: number) {
     setFolder(i);
@@ -315,7 +319,7 @@ function App() {
         return;
       }
       if (overlay) return;
-      if (/^[1-6]$/.test(k)) navigate(Number(k) - 1);
+      if (/^[1-7]$/.test(k)) navigate(Number(k) - 1);
       if (k === "f") full();
       if (k === "v") navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
@@ -617,12 +621,14 @@ function App() {
             </section>
           )}
         </main>
+      ) : page === 6 ? (
+        <Remote volume={volume} />
+      ) : page === 5 ? (
+        <Spotify />
       ) : page === 2 || page === 3 ? (
         <Studio lab={page === 2} volume={volume} library={lib.tracks} />
       ) : page === 4 ? (
         <Perform tracks={lib.tracks} volume={volume} />
-      ) : page >= 2 ? (
-        <Preview page={page} />
       ) : (
         <div className="loading">Opening your library…</div>
       )}

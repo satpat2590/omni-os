@@ -28,6 +28,23 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "remote") {
+          if (args.action === "health")
+            return {
+              origin: "https://music.example",
+              changes: { projects: 1, library: 1 },
+            };
+          if (args.action === "library")
+            return {
+              tracks: [
+                { name: "Remote demo", size: 800, id: "fixture", roots: [] },
+              ],
+              folders: [],
+            };
+          if (args.action === "projects") return [];
+          if (args.action === "save") throw Error("Revision conflict");
+        }
+        if (cmd === "spotify_open") window.opened = args.link;
         if (cmd === "studio_default")
           return {
             name: "Glass Garden",
@@ -227,6 +244,25 @@ try {
   await p.getByText("Stop loop").click();
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
+  await p
+    .getByLabel("Spotify track")
+    .fill("spotify:track:0000000000000000000000");
+  await p.getByText("Open Spotify ↗").click();
+  await p.getByText(/Opened Spotify/).waitFor();
+  assert.equal(
+    await p.evaluate(() => window.opened),
+    "spotify:track:0000000000000000000000",
+  );
+  await p.getByRole("button", { name: "Host", exact: true }).click();
+  await p.getByText("Reconnect saved device").click();
+  await p.getByText(/Remote demo/).waitFor();
+  await p.getByPlaceholder("Title").fill("Glass session");
+  await p.getByText("Save revision").click();
+  await p.getByText(/Revision conflict/).waitFor();
+  assert.equal(await p.getByPlaceholder("Title").inputValue(), "Glass session");
+  await p.getByText("Discard draft").click();
+  await p.getByText("Disconnect", { exact: true }).click();
+  await p.getByText("Pair a device").waitFor();
   await p.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
