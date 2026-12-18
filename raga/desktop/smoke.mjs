@@ -79,6 +79,15 @@ try {
           return args.ticket === null ? "WAV saved" : "";
         }
         if (cmd === "reset_stage") return 1;
+        if (cmd === "bridge_ports") return [["virtual", "Raga"]];
+        if (cmd === "bridge_connect") window.bridge = args;
+        if (cmd === "bridge_send") {
+          if (window.unplug) throw new Error("Disconnected device");
+          window.gesture = args.gesture;
+        }
+        if (cmd === "bridge_status") return [true, 124.5];
+        if (cmd === "chime") window.note = args.note;
+        if (cmd === "open_dj") window.opened = args.app;
         if (cmd === "mix")
           return [
             [0, !!window.deckRunning],
@@ -242,8 +251,55 @@ try {
   assert.match(await p.evaluate(() => window.code), /kick/);
   await p.screenshot({ path: "/tmp/raga-perform.png" });
   await p.getByText("Stop loop").click();
+  await p.getByText("Live Studio", { exact: true }).click();
+  await p.locator(".notes button").first().click();
+  await p.waitForFunction(() => window.note === 0);
+  await p.keyboard.press("k");
+  await p.waitForFunction(() => window.note === 6);
+  await p.screenshot({ path: "/tmp/raga-bloom.png" });
+  await p.getByLabel("Live pattern").fill("glass");
+  await p.keyboard.press("a");
+  assert.equal(await p.evaluate(() => window.note), 6);
+  await p.getByText("djay MIDI", { exact: true }).click();
+  const connect = p.getByRole("button", { name: "Connect", exact: true });
+  assert.ok(await connect.isDisabled());
+  await p.getByLabel(/using local files/).check();
+  await connect.click();
+  await p.getByText("Hot cue 1").last().click();
+  assert.deepEqual(await p.evaluate(() => window.gesture), {
+    side: 1,
+    control: "cue",
+    value: 127,
+  });
+  assert.equal(
+    await p.evaluate(() => window.bridge.destination.port),
+    "virtual",
+  );
+  await p.getByLabel("External crossfader").press("End");
+  await p.waitForFunction(
+    () => window.gesture.control === "cross" && window.gesture.value === 127,
+  );
+  await p.screenshot({ path: "/tmp/raga-bridge.png" });
+  await p.getByText("VirtualDJ", { exact: true }).click();
+  assert.ok(await connect.isDisabled());
+  await p.getByLabel(/using local files/).check();
+  await connect.click();
+  await p
+    .getByText(/124.5 BPM/)
+    .first()
+    .waitFor();
+  assert.equal(await p.evaluate(() => window.bridge.destination.port), 8080);
+  await p.evaluate(() => (window.unplug = true));
+  await p.getByText("Play / Pause").first().click();
+  await p.getByText(/Disconnected device/).waitFor();
+  assert.ok(await connect.isDisabled());
+  await p.getByText("Raga Native", { exact: true }).click();
+  assert.equal(await p.getByLabel("Live pattern").inputValue(), "glassa");
+  assert.ok(await p.getByText("Export M3U8").isEnabled());
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
+  await p.getByText("Open rekordbox ↗").click();
+  assert.equal(await p.evaluate(() => window.opened), "rekordbox");
   await p
     .getByLabel("Spotify track")
     .fill("spotify:track:0000000000000000000000");

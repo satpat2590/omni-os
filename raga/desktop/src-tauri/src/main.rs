@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod bridge;
 mod buffer;
 mod catalog;
 mod demo;
@@ -279,10 +280,16 @@ fn main() {
             remote::remote_ticket,
             remote::remote_play,
             remote::remote_stop,
+            bridge::bridge_ports,
+            bridge::bridge_connect,
+            bridge::bridge_send,
+            bridge::bridge_status,
+            bridge::open_dj,
             perform::deck,
             perform::mix,
             perform::midi,
             perform::strike,
+            perform::chime,
             perform::crate_export,
             perform::reset_stage,
             perform::live,

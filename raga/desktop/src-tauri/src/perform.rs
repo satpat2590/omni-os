@@ -18,6 +18,7 @@ fn sink_time(seconds: f64, speed: f32) -> Result<Duration, String> {
 }
 #[derive(Default)]
 pub struct Rig {
+    bridge: Option<bridge::Bridge>,
     epoch: usize,
     device: Option<Device>,
     decks: [Option<Channel>; 2],
@@ -35,8 +36,22 @@ impl Rig {
         }
         Ok(&self.device.as_ref().unwrap().mixer)
     }
+    pub fn attach(&mut self, epoch: usize, bridge: bridge::Bridge) -> Result<(), String> {
+        self.check(epoch)?;
+        if self.device.is_some() || self.midi.is_some() {
+            return Err("Close the local session first".into());
+        }
+        self.bridge = Some(bridge);
+        Ok(())
+    }
+    pub fn bridge(&mut self, epoch: usize) -> Result<&mut bridge::Bridge, String> {
+        self.bridge
+            .as_mut()
+            .filter(|_| self.epoch == epoch)
+            .ok_or_else(|| "Controller disconnected".into())
+    }
     fn check(&self, epoch: usize) -> Result<(), String> {
-        if self.epoch != epoch {
+        if self.epoch != epoch || self.bridge.is_some() {
             return Err("Performance closed".into());
         }
         Ok(())
@@ -302,6 +317,9 @@ pub async fn strike(
             .collect()
     }
     let sample = r.pads.get(pad).ok_or("Invalid pad")?.clone();
+    voice(&mut r, sample, volume)
+}
+fn voice(r: &mut Rig, sample: SamplesBuffer, volume: f32) -> Result<(), String> {
     r.voices.retain(|s| !s.empty());
     if r.voices.len() >= 12 {
         r.voices.remove(0);
@@ -404,4 +422,59 @@ mod tests {
         );
         assert!(playlist(&["a\nb".into()]).is_err())
     }
+}
+
+// A struck glass voice with a detuned pair, inharmonic partial and two stereo taps.
+fn bloom(note: usize, light: f32, space: f32) -> Result<SamplesBuffer, String> {
+    let semitone = *[0, 3, 5, 7, 10, 12, 15, 17]
+        .get(note)
+        .ok_or("Unknown key")?;
+    let hz = 293.665 * 2_f32.powf(semitone as f32 / 12.);
+    let mut samples = Vec::with_capacity(4 * RATE as usize);
+    for frame in 0..(2 * RATE) as usize {
+        let t = frame as f32 / RATE as f32;
+        let phase = t * hz * std::f32::consts::TAU;
+        let envelope = (t * 250.).min(1.) * (-4. * t).exp() * (100. * (2. - t)).min(1.);
+        let dry = envelope
+            * (0.38 * phase.sin()
+                + 0.18 * (phase * 1.004).sin()
+                + 0.24 * light * (phase * 2.71).sin() * (-6. * t).exp());
+        let tap = |delay: usize| frame.checked_sub(delay).map_or(0., |i| samples[i * 2]);
+        let left = dry + space * 0.29 * tap(RATE as usize / 5);
+        let right = dry + space * 0.36 * tap(RATE as usize * 3 / 10);
+        samples.extend([left, right]);
+    }
+    Ok(SamplesBuffer::new(2, RATE, samples))
+}
+#[tauri::command]
+pub async fn chime(
+    stage: State<'_, Stage>,
+    epoch: usize,
+    note: usize,
+    light: f32,
+    space: f32,
+    volume: f32,
+) -> Result<(), String> {
+    stage.lock().unwrap().check(epoch)?;
+    let sample = tauri::async_runtime::spawn_blocking(move || {
+        bloom(note, light.clamp(0., 1.), space.clamp(0., 1.))
+    })
+    .await
+    .map_err(|_| "Voice unavailable")??;
+    let mut r = stage.lock().unwrap();
+    r.check(epoch)?;
+    voice(&mut r, sample, volume)
+}
+#[test]
+fn bloom_voice_has_a_stereo_tail() {
+    let data: Vec<_> = bloom(0, 1., 1.).unwrap().collect();
+    assert_eq!(data.len(), 4 * RATE as usize);
+    assert!(data.iter().all(|s| s.is_finite() && s.abs() < 1.));
+    assert!(data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .any(|p| (p[0] - p[1]).abs() > 0.04));
+    assert!(data.iter().rev().take(1000).all(|s| s.abs() < 0.01));
+    assert!(bloom(8, 0., 0.).is_err());
 }
