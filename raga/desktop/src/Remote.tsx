@@ -37,6 +37,24 @@ export function Spotify() {
         Spotify audio stays outside Raga. No waveform, visualizer, mixing or
         recording.
       </p>
+      <h2>Mix in a DJ app</h2>
+      <p>
+        Sign in to Spotify Premium inside the DJ app and use its own decks
+        online for private, non-commercial practice. Choose tracks there. If the
+        app is unavailable, its website opens.
+      </p>
+      {["djay", "VirtualDJ", "rekordbox"].map((name) => (
+        <button
+          key={name}
+          onClick={() =>
+            invoke("open_dj", { app: name.toLowerCase() }).catch((e) =>
+              say(String(e)),
+            )
+          }
+        >
+          Open {name} ↗
+        </button>
+      ))}
       <output>{message}</output>
     </section>
   );

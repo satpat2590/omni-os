@@ -30,3 +30,38 @@ Scan inputs to choose a MIDI controller. Notes 36 through 41 on any channel trig
 | Visualization | [projectM](https://github.com/projectM-visualizer/projectm) | Explore MilkDrop-style presets separately with authorized local audio. |
 
 These are independent programs. Raga uses original notation and audio code. It does not bundle their runtimes, sample libraries or presets. Review the [Strudel license guidance](https://warm.strudel.cc/technical-manual/project-start/) before integrating its AGPL code, and check the [projectM licensing notes](https://github.com/projectM-visualizer/projectm#license) separately for the library and presets. Use material you own or have permission to sample.
+
+## Live Studio
+
+Choose **Perform → Live Studio**. Run the pattern and try A, G, K, J on the keyboard, or click the glass keys. Bloom plays D minor pentatonic notes from D4 to G5. Light adds a bright partial and Space adds stereo echoes. Editing the pattern temporarily takes the keyboard away from Bloom. The flower responds to the last note and the two sound settings.
+
+Raga Native and Live Studio share playback. Switching to an external controller stops the local decks, loops and pads. The crate and draft pattern survive until you leave Perform. Disconnecting a controller leaves playback in the other app running.
+
+## Mix Spotify tracks in an official DJ app
+
+In **Spotify**, choose **Open djay**, **Open rekordbox** or **Open VirtualDJ**. On macOS this opens the installed application if available. Otherwise the button opens its official website. Sign in to Spotify Premium in the partner app, load two songs there and use its mixer. No track links, credentials, audio or deck state are transferred by these buttons. See [Spotify's supported software and restrictions](https://support.spotify.com/us/article/dj-integration/) for availability, online use and private, non-commercial playback. [djay](https://www.algoriddim.com/spotify) offers a free starting point with Premium.
+
+## Control local files in a separate DJ app
+
+Use only tracks you have permission to mix. The checkbox confirms your choice. Raga cannot inspect the file source in another application. Disconnect before loading any streaming music. Neither bridge receives audio or automatically loads a track. Knobs display outgoing values, so start with the listening volume low to avoid sudden changes.
+
+### djay MIDI
+
+On macOS, choose **Perform → djay MIDI → Raga · virtual controller**, confirm local files and connect. In djay Pro select Raga as the MIDI source and use [MIDI Learn](https://help.algoriddim.com/user-manual/djay-pro-mac/hardware/midi-mapping/mapping) to bind each control. Save the mapping there. Other platforms require an existing MIDI output routed into the DJ application. MIDI is one-way. An open output does not establish whether the other application is listening.
+
+| Control | MIDI message |
+| --- | --- |
+| Deck A, deck B | Channels 1 and 2 respectively |
+| Play/pause, hot cue 1, sync, four-beat loop, exit loop, FX 1 | Notes 36–41, press followed by release |
+| Level, low, mid, high, filter | CC 16–20, values 0–127 |
+| Crossfader | Channel 1, CC 21, center 64 |
+
+### VirtualDJ
+
+Install [Network Control](https://virtualdj.com/wiki/NetworkControlPlugin) in VirtualDJ Pro 2023 or later. In the Master effect settings choose a port from 1024 to 65535. Restrict plugin access to this machine and use authentication. In **Perform → VirtualDJ**, enter that port, confirm local files and connect. Raga uses only 127.0.0.1 and displays each deck's play state and BPM. The plugin's own network exposure depends on its configuration and firewall.
+
+For an authenticated plugin, supply RAGA_VDJ_TOKEN and matching RAGA_VDJ_PORT through the private environment loaded by omni-svc for the desktop process. Leave both unset for a plugin without authentication. The token has no default. Raga sends it in the Authorization header only to that port. No external account credentials are needed.
+
+### Check a setup
+
+With two short local tracks and the output turned down, start A, change B's filter and center the crossfader. Confirm the matching controls move in the DJ app. For VirtualDJ compare BPM, then disable the plugin and verify that Raga disconnects. On macOS a terminal in a working CoreMIDI session can test a temporary source and receiver with `cargo test --locked virtual_source_sends_real_midi -- --ignored` in `raga/desktop/src-tauri`.
