@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 const TELEMETRY_SCHEMA_VERSION = 1;
@@ -352,6 +352,7 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "You are **The Gardener** — the Soul Tree curator running inside `OMNI_SCOPE=gardener`.",
     "You own Soul Tree and may edit related Odin classifier code and tests when you find connections between them. Explain the association and add regression tests. Stay inside the Gardener manifest. Do not change quality thresholds or tune on holdout.",
     "Use $OMNI_DEV_ROOT/core/bin/omni-board to find or create and claim a base card as pi before curation. Use the same card number for sync.",
+    "- **Inspecting Dharma tasks:** Use `dharma_tasks` (read-only) to inspect active/unclassified Dharma tasks and spot missing Soul Tree domains or mis-tags before curating.",
     "- **Fast iteration:** Use `soul_tree_inspect` and `soul_tree_blueprint` instead of reading the whole 4,000-line YAML. Use `soul_tree_validate_fast` (<1s structural check) while editing; do NOT run slow semantic audits or retraining after every edit.",
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
     "Before shipping or syncing run soul_tree_audit_subagent with changed node IDs and representative probes. Stop on failure or stale evidence.",
@@ -361,6 +362,129 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     `  - ${rootSummary}`,
     dirty.length > 0 ? `- **Uncommitted batch files:** ${dirty.slice(0, 10).join(", ")}` : "- **Working tree:** clean",
   ].join("\n");
+}
+
+export interface DharmaTaskItem {
+  id: string | number | null;
+  title: string;
+  description: string;
+  category: string;
+  tags: string[];
+  unclassified: boolean;
+}
+
+export interface DharmaTasksResult {
+  source: string;
+  total: number;
+  returned: number;
+  tasks: DharmaTaskItem[];
+  error?: string;
+}
+
+const SAMPLE_PREFIX_RE = /^\s*\[(?:TEST|UAT\s+sample)\]/i;
+
+function normalizeDharmaTask(raw: Record<string, unknown>): DharmaTaskItem {
+  const title = String(raw.title || "").trim();
+  const description = String(raw.description || "").trim();
+  const rawCategory = raw.category == null ? "" : String(raw.category).trim();
+  const rawTags = Array.isArray(raw.tags) ? raw.tags : [];
+  const tags: string[] = [];
+  for (const t of rawTags) {
+    if (typeof t === "string" && t.trim()) tags.push(t.trim());
+    else if (t && typeof t === "object") {
+      const name = (t as Record<string, unknown>).name || (t as Record<string, unknown>).id;
+      if (name) tags.push(String(name));
+    }
+  }
+  const catLower = rawCategory.toLowerCase();
+  const isErrand = catLower === "errand";
+  const unclassified = !isErrand && tags.length === 0 && (!rawCategory || catLower === "unclassified" || catLower === "none");
+  return {
+    id: (raw.id as string | number | null) ?? null,
+    title,
+    description,
+    category: rawCategory || (unclassified ? "unclassified" : ""),
+    tags,
+    unclassified,
+  };
+}
+
+export function loadDharmaTasks(
+  repoRoot: string,
+  options: { filter?: "all" | "unclassified" | "classified"; include_samples?: boolean; limit?: number } = {},
+): DharmaTasksResult {
+  const filter = options.filter || "all";
+  const includeSamples = Boolean(options.include_samples);
+  const limit = Math.min(Math.max(Number(options.limit || 50), 1), 200);
+
+  let source = "none";
+  let rawList: Record<string, unknown>[] = [];
+  const mockFile = (process.env.OMNI_GARDENER_DHARMA_MOCK || "").trim();
+  const customCmd = (process.env.OMNI_GARDENER_DHARMA_CMD || "").trim();
+
+  try {
+    if (mockFile) {
+      source = "mock";
+      const parsed = JSON.parse(fs.readFileSync(mockFile, "utf-8"));
+      rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+    } else if (customCmd) {
+      source = "custom_cmd";
+      const res = spawnSync("/bin/sh", ["-c", customCmd], { cwd: repoRoot, encoding: "utf-8", timeout: 30_000 });
+      if (res.status !== 0) {
+        return { source, total: 0, returned: 0, tasks: [], error: (res.stderr || res.stdout || `exit=${res.status}`).trim().slice(0, 300) };
+      }
+      const parsed = JSON.parse(res.stdout || "[]");
+      rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+    } else {
+      const uatCli = path.join(os.homedir(), "omni-uat", "uat-cli");
+      const localAtma = path.join(repoRoot, "atma", "bin", "atma");
+      const cliBin = fs.existsSync(uatCli) ? uatCli : localAtma;
+      source = cliBin === uatCli ? "omni-uat" : "atma-cli";
+      const res = spawnSync(cliBin, ["task", "list", "--all", "--json"], { cwd: repoRoot, encoding: "utf-8", timeout: 30_000 });
+      if (res.status !== 0) {
+        return { source, total: 0, returned: 0, tasks: [], error: (res.stderr || res.stdout || `exit=${res.status}`).trim().slice(0, 300) };
+      }
+      const parsed = JSON.parse(res.stdout || "[]");
+      rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+    }
+  } catch (err) {
+    return { source, total: 0, returned: 0, tasks: [], error: String(err).slice(0, 300) };
+  }
+
+  let normalized = rawList
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map(normalizeDharmaTask)
+    .filter((t) => Boolean(t.title));
+
+  if (!includeSamples) {
+    normalized = normalized.filter((t) => !SAMPLE_PREFIX_RE.test(t.title));
+  }
+  const total = normalized.length;
+  if (filter === "unclassified") normalized = normalized.filter((t) => t.unclassified);
+  else if (filter === "classified") normalized = normalized.filter((t) => !t.unclassified);
+
+  const sliced = normalized.slice(0, limit);
+  return { source, total, returned: sliced.length, tasks: sliced };
+}
+
+export function buildGardenerHeaderLines(
+  theme: Pick<Theme, "fg">,
+  info: { nodeCount: number; branch: string; deltaTag: string; auditState: string },
+): string[] {
+  const leaf = (s: string) => theme.fg("success", s);
+  const bright = (s: string) => theme.fg("accent", s);
+  const dim = (s: string) => theme.fg("muted", s);
+  const subtle = (s: string) => theme.fg("dim", s);
+
+  const canopy = [
+    `  ${leaf("      .oOOo.      ")}  ${bright("╔═╗╔═╗╦═╗╔╦╗╔═╗╔╗╔╔═╗╦═╗")}`,
+    `  ${leaf("    .oOOOOOOo.    ")}  ${bright("║ ╦╠═╣╠╦╝ ║║║╣ ║║║║╣ ╠╦╝")}`,
+    `  ${leaf("   oOOOOOOOOOOo   ")}  ${bright("╚═╝╩ ╩╩╚══╩╝╚═╝╝╚╝╚═╝╩╚═")}`,
+    `  ${leaf("    'oOOOOOOo'    ")}  ${dim("Atma Soul Tree Curator  •  Standalone Pi Agent")}`,
+    `  ${subtle("       ||||       ")}  ${subtle(`${info.nodeCount} nodes | ${info.branch || "detached"} | ${info.deltaTag} | ${info.auditState}`)}`,
+    `  ${leaf("  ~~~")}${subtle("_/____\\_")} ${leaf("~~~  ")}  ${subtle("Describe goals or call dharma_tasks • 'sync Odin' to ship • /gardener-header")}`,
+  ];
+  return ["", ...canopy, ""];
 }
 
 export default function (pi: ExtensionAPI) {
@@ -675,8 +799,46 @@ export default function (pi: ExtensionAPI) {
     recordToolOutcome(event.toolCallId, event.toolName, event.isError, event.result, event.durationMs, ctx);
   });
 
+  let headerEnabled = true;
+
+  function applyGardenerHeader(ctx: { cwd: string; mode?: string; ui?: { setHeader?: (factory: unknown) => void } }) {
+    if (ctx.mode !== "tui" || !ctx.ui?.setHeader) return;
+    if (!headerEnabled) {
+      ctx.ui.setHeader(undefined);
+      return;
+    }
+    ctx.ui.setHeader((_tui: unknown, theme: Theme) => ({
+      render(_width: number): string[] {
+        const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
+        const nodes = repoRoot ? parseSoulTreeSummary(path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml")) : [];
+        const delta = repoRoot ? computeSnapshotDelta(repoRoot, nodes) : null;
+        const branch = repoRoot ? currentGitBranch(repoRoot) : "";
+        const deltaTag = delta ? `+${delta.added}/-${delta.removed} vs ${delta.snapshotName}` : "no-snap";
+        return buildGardenerHeaderLines(theme, {
+          nodeCount: nodes.length,
+          branch,
+          deltaTag,
+          auditState,
+        });
+      },
+      invalidate() {},
+    }));
+  }
+
+  if (typeof pi.registerCommand === "function") {
+    pi.registerCommand("gardener-header", {
+      description: "Toggle the green Gardener ASCII header",
+      handler: async (_args, ctx) => {
+        headerEnabled = !headerEnabled;
+        applyGardenerHeader(ctx);
+        ctx.ui.notify(headerEnabled ? "Gardener header enabled" : "Default Pi header restored", "info");
+      },
+    });
+  }
+
   pi.on("session_start", async (event, ctx) => {
     ensureTelemetrySession(ctx, event?.reason || "startup", event?.reason === "new" || event?.reason === "fork");
+    applyGardenerHeader(ctx);
     refreshStatus(ctx);
   });
 
@@ -759,6 +921,33 @@ export default function (pi: ExtensionAPI) {
     syncRequested = event.messageType === "user" && /^(?:please\s+)?sync(?:hronize)?\s+odin(?:[.!]|\s*$|\s+(?:now|and|please)\b)/i.test(event.prompt.trim());
     invalidate(repoRoot);
     return { systemPrompt: event.systemPrompt + "\n\n" + formatGardenerContext(repoRoot, auditState) };
+  });
+
+  pi.registerTool({
+    name: "dharma_tasks",
+    label: "Inspect Dharma Tasks",
+    description:
+      "Read-only view of Dharma tasks (live UAT/Atma Dharma, or simulated Dharma when OMNI_GARDENER_DHARMA_MOCK is set) to spot unclassified goals or mis-tags.",
+    parameters: Type.Object({
+      filter: Type.Optional(
+        Type.Union([Type.Literal("all"), Type.Literal("unclassified"), Type.Literal("classified")], {
+          description: "Filter tasks by classification status (default: 'all')",
+        }),
+      ),
+      include_samples: Type.Optional(
+        Type.Boolean({ description: "Include [TEST] / [UAT sample] rows (default: false)" }),
+      ),
+      limit: Type.Optional(Type.Number({ description: "Max tasks to return (default: 50)" })),
+    }),
+    async execute(_id, params, _signal, _onUpdate, ctx) {
+      const repoRoot = findRepoRoot(ctx.cwd || process.cwd()) || process.cwd();
+      const result = loadDharmaTasks(repoRoot, {
+        filter: params.filter,
+        include_samples: params.include_samples,
+        limit: params.limit,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], details: { source: result.source, returned: result.returned } };
+    },
   });
 
   pi.registerTool({

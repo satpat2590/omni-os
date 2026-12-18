@@ -179,9 +179,10 @@ else
 fi
 export OMNI_GARDENER="1"
 
-# Detect non-interactive print mode or explicit session flags so we don't collide.
+# Detect non-interactive print mode or explicit session/theme flags so we don't collide.
 IS_PRINT=0
 HAS_SESSION_FLAG=0
+HAS_THEME_FLAG=0
 for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
     case "$arg" in
         -p|--print)
@@ -190,10 +191,18 @@ for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
         -c|--continue|-r|--resume|--session|--session-id|--session-dir|--fork|--no-session)
             HAS_SESSION_FLAG=1
             ;;
+        --use-theme|--theme|--no-themes)
+            HAS_THEME_FLAG=1
+            ;;
     esac
 done
 
 PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
+
+THEME_FILE="$EXT/../themes/gardener.json"
+if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_THEME_FLAG" -eq 0 ] && [ -r "$THEME_FILE" ]; then
+    PI_ARGS+=(--theme "$THEME_FILE" --use-theme gardener)
+fi
 
 if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
     PI_ARGS+=(--session-dir "$(git rev-parse --absolute-git-dir)/gardener-sessions")

@@ -38,7 +38,7 @@ registerHooks({{
     if (specifier === "typebox") {{
       return {{
         shortCircuit: true,
-        url: "data:text/javascript,const id = (x) => x; export const Type = {{ Object: id, Union: id, Literal: id, Optional: id, String: id, Number: id, Integer: id, Array: id }};",
+        url: "data:text/javascript,const id = (x) => x; export const Type = {{ Object: id, Union: id, Literal: id, Optional: id, String: id, Number: id, Integer: id, Boolean: id, Array: id }};",
       }};
     }}
     return nextResolve(specifier, context);
@@ -382,3 +382,82 @@ def test_gardener_trace_cli_fallback_to_pi_session_jsonl_and_subcommands(tmp_pat
     assert direct.returncode == 0, direct.stderr
     assert "Gardener Trace: demo-session (pi_session)" in direct.stdout
     assert "fence_blocks=1" in direct.stdout
+
+
+def test_gardener_theme_json_is_valid_and_green():
+    theme_path = REPO_ROOT / ".pi" / "themes" / "gardener.json"
+    assert theme_path.is_file()
+    theme = json.loads(theme_path.read_text(encoding="utf-8"))
+    assert theme["name"] == "gardener"
+    assert theme["appearance"] == "dark"
+    assert isinstance(theme.get("vars"), dict) and "emerald" in theme["vars"]
+    colors = theme.get("colors") or {}
+    for required in ("accent", "border", "borderAccent", "success", "error", "warning", "text", "muted", "dim", "bashMode"):
+        assert required in colors, f"missing required theme color {required}"
+
+
+def test_gardener_dharma_tasks_mock_and_header_rendering(tmp_path):
+    mock_file = tmp_path / "mock_dharma.json"
+    mock_file.write_text(
+        json.dumps({
+            "tasks": [
+                {"id": 1, "title": "Cut dovetail joints", "category": "unclassified", "tags": []},
+                {"id": 2, "title": "Run 5k tempo", "category": "physical", "tags": [{"name": "Running"}]},
+                {"id": 3, "title": "[TEST] ignore me", "category": "unclassified", "tags": []},
+                {"id": 4, "title": "Buy soap", "category": "errand", "tags": []},
+            ]
+        }),
+        encoding="utf-8",
+    )
+    out = _run_gardener_node_ts(
+        f"""
+const all = mod.loadDharmaTasks({json.dumps(str(REPO_ROOT))}, {{ filter: "all" }});
+const unc = mod.loadDharmaTasks({json.dumps(str(REPO_ROOT))}, {{ filter: "unclassified" }});
+const withSamples = mod.loadDharmaTasks({json.dumps(str(REPO_ROOT))}, {{ filter: "all", include_samples: true }});
+const banner = mod.buildGardenerHeaderLines(
+  {{ fg: (_role, text) => text }},
+  {{ nodeCount: 167, branch: "main", deltaTag: "+12 vs snap", auditState: "Unaudited" }},
+);
+console.log(JSON.stringify({{ all, unc, withSamples, banner }}));
+""",
+        env_overrides={"OMNI_GARDENER_DHARMA_MOCK": str(mock_file)},
+    )
+    assert out["all"]["source"] == "mock"
+    assert out["all"]["returned"] == 3  # excludes [TEST]
+    assert out["unc"]["returned"] == 1
+    assert out["unc"]["tasks"][0]["title"] == "Cut dovetail joints"
+    assert out["withSamples"]["returned"] == 4
+    banner_text = "\n".join(out["banner"])
+    assert "Atma Soul Tree Curator" in banner_text
+    assert "167 nodes" in banner_text
+
+
+def test_gardener_launcher_uses_green_theme_in_interactive_mode(tmp_path):
+    base = tmp_path / "base"
+    tree = tmp_path / "wt"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(base)], check=True)
+    subprocess.run(["git", "-C", str(base), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(base), "config", "user.email", "test@example.invalid"], check=True)
+    (base / "atma" / "soul_tree").mkdir(parents=True)
+    (base / "atma" / "soul_tree" / "omni_soul_tree.yaml").write_text("version: 2\nnodes: []\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(base), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(base), "commit", "-q", "-m", "init"], check=True)
+
+    fake_pi = tmp_path / "fake-pi"
+    fake_pi.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8")
+    fake_pi.chmod(0o755)
+    env = {
+        **os.environ,
+        "OMNI_DEV_ROOT": str(base),
+        "OMNI_GARDENER_WORKTREE": str(tree),
+        "OMNI_HOST_ENV": str(tmp_path / "missing"),
+        "PI_BIN": str(fake_pi),
+    }
+    interactive = subprocess.run([str(GARDENER_SCRIPT)], env=env, capture_output=True, text=True, check=False)
+    assert interactive.returncode == 0, interactive.stderr
+    assert "--use-theme" in interactive.stdout.splitlines()
+    assert "gardener" in interactive.stdout.splitlines()
+
+    headless = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
+    assert headless.returncode == 0, headless.stderr
+    assert "--use-theme" not in headless.stdout.splitlines()
