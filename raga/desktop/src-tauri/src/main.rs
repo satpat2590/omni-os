@@ -3,6 +3,7 @@ mod bridge;
 mod buffer;
 mod catalog;
 mod demo;
+mod ensemble;
 mod perform;
 mod remote;
 mod studio;
@@ -294,6 +295,7 @@ fn main() {
             perform::reset_stage,
             perform::live,
             studio::studio,
+            ensemble::ensemble_save,
             studio::studio_default,
             studio::studio_stop,
             studio::studio_ticket,

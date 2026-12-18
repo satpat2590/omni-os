@@ -28,6 +28,13 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "ensemble_save") {
+          window.bounce = {
+            size: args.byteLength,
+            nonzero: args.some((x) => x !== 0),
+          };
+          return "Loop saved as WAV";
+        }
         if (cmd === "remote") {
           if (args.action === "health")
             return {
@@ -132,6 +139,47 @@ try {
   });
   await p.goto("http://localhost:1420");
   p.setDefaultTimeout(5500);
+  const button = (name) => p.getByRole("button", { name, exact: true });
+  await button("Ensemble").click();
+  await button("Play loop").waitFor();
+  await button("Play loop").hover();
+  await p.mouse.move(2, 2);
+  await p.screenshot({ path: "/tmp/ensemble.png" });
+  await button("Play loop").click();
+  await p.locator(".enBeats .now").waitFor();
+  await button("Stop").click();
+  await button("Clear").click();
+  assert.ok(await button("Save WAV").isDisabled());
+  await button("Harp F4").click();
+  await button("Harp step 1").click();
+  await button("Harp step 1 F4").waitFor();
+  await button("Mute Harp").click();
+  assert.ok(await button("Save WAV").isDisabled());
+  await button("Undo").click();
+  await button("Tin whistle").click();
+  await button("Record").click();
+  await p.keyboard.press("g");
+  await p.locator(".enRow.chosen .enCell[aria-pressed=true]").waitFor();
+  await p.keyboard.press("j");
+  await button("Finish take").click();
+  await button("Stop").click();
+  await button("Save WAV").click();
+  await p.getByText("Loop saved as WAV").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.bounce), {
+    size: 4 * Math.round((44100 * 480) / 116),
+    nonzero: true,
+  });
+  await button("Undo").click();
+  assert.equal(
+    await p.locator(".enRow.chosen .enCell[aria-pressed=true]").count(),
+    0,
+  );
+  await button("Starter").click();
+  await button("Undo").click();
+  await button("Listen").click();
+  await button("Ensemble").click();
+  await button("Harp step 1 F4").waitFor();
+  await button("Listen").click();
   await p.getByTitle("Play", { exact: true }).click();
   await p.getByText("NOW PLAYING").waitFor();
   await p.waitForTimeout(500);

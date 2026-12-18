@@ -1,0 +1,333 @@
+.ensemble {
+  overflow: auto;
+  padding: 20px max(3vw, calc((100% - 1350px) / 2)) 26px;
+  background: radial-gradient(ellipse at top left, #19201c, transparent 68%);
+}
+.enTop,
+.enGuide,
+.enFoot,
+.enTop label,
+.enPads {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.enTop h1 {
+  font-size: 28px;
+  margin: 0 auto 0 0;
+  letter-spacing: -1.2px;
+}
+.enTop button,
+.enGuide button {
+  background: #242925;
+  border: 1px solid #383e39;
+  color: var(--fg);
+  padding: 9px 13px;
+  gap: 7px;
+  font-weight: 550;
+}
+.enTop .enPlay {
+  background: var(--lime);
+  color: #172012;
+  min-width: 112px;
+}
+.enRec svg {
+  fill: #ff9187;
+  color: #ff9187;
+}
+.enTop .enRec[aria-pressed="true"] {
+  color: #191312;
+  background: #ff9187;
+}
+.enRec[aria-pressed="true"] svg {
+  fill: #251614;
+  color: #251614;
+}
+.ensemble button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.enTop label,
+.enIntro small,
+.enFoot,
+.enBeats,
+.enPads kbd,
+.enCell {
+  font: 12px var(--mono);
+}
+.enTop label {
+  min-width: 185px;
+  justify-content: center;
+}
+.enTop input {
+  width: 100px;
+}
+.enInstrument {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  gap: 24px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, #151916);
+  background:
+    radial-gradient(
+      ellipse at 60% 110%,
+      color-mix(in srgb, var(--ink) 12%, #111612),
+      transparent 67%
+    ),
+    #141915;
+  border-radius: 16px;
+  padding: 18px 24px;
+  margin: 18px 0;
+}
+.enIntro {
+  align-self: center;
+}
+.enIntro small {
+  color: var(--ink);
+  letter-spacing: 1.2px;
+  font-size: 11px;
+}
+.enIntro h2 {
+  font-size: clamp(30px, 3.6vw, 56px);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  margin: 8px 0 12px;
+}
+.enIntro p {
+  color: #b4beb6;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 32ch;
+}
+.enPads {
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.enPads button {
+  height: clamp(145px, 24vh, 280px);
+  flex: 1;
+  flex-direction: column;
+  color: var(--ink);
+  gap: 5px;
+  border: 1px solid #ffffff0c;
+  background: #ffffff03;
+  border-radius: 10px;
+  padding: 9px 0;
+}
+.enPads button > * {
+  pointer-events: none;
+}
+.enPads button[aria-pressed="true"],
+.enPads button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.enPads button.sounding {
+  color: #151a16;
+  background: var(--ink);
+  transition: none;
+}
+.enPads svg {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.enPads kbd {
+  border: 1px solid currentColor;
+  opacity: 0.7;
+  min-width: 25px;
+  padding: 2px;
+  border-radius: 5px;
+}
+.enGuide strong {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.enGuide span,
+.enFoot,
+.enBeats {
+  color: #a4aba6;
+}
+.enGuide span {
+  margin-right: auto;
+  font-size: 13px;
+}
+.enGuide button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.enRow {
+  display: grid;
+  grid-template-columns: 30px 115px repeat(16, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.enBeats {
+  margin: 8px 0 5px;
+  text-align: center;
+}
+.enBeats .now {
+  color: var(--lime);
+  font-weight: bold;
+}
+.enRow > :nth-child(11) {
+  margin-left: 6px;
+}
+.enName {
+  justify-content: flex-start;
+  font-weight: 550;
+}
+.chosen .enName {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.enCell {
+  height: clamp(32px, 5vh, 56px);
+  background: #222623;
+  transition: background 0.1s;
+}
+.enCell:nth-child(4n + 3) {
+  background: #2a302d;
+}
+.enCell:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.enCell[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 85%, #222);
+  color: #101410;
+  font-weight: 650;
+}
+.enCell i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.enCell.quiet {
+  opacity: 0.35;
+}
+.enCell.now {
+  box-shadow: inset 0 0 0 2px #eee;
+}
+.enCell.now[aria-pressed="true"] {
+  background: white;
+}
+.enFoot {
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 11px;
+}
+.enFoot output {
+  color: #ffca99;
+}
+@media (max-width: 1150px) {
+  .enTop {
+    gap: 7px;
+  }
+  .enTop button {
+    padding: 8px;
+  }
+  .enTop label {
+    min-width: 145px;
+    gap: 6px;
+  }
+  .enTop input {
+    width: 75px;
+  }
+  .enTop h1 {
+    font-size: 24px;
+  }
+  .enInstrument {
+    padding: 12px;
+    gap: 12px;
+  }
+  .enIntro p {
+    font-size: 13px;
+  }
+  .enRow {
+    gap: 4px;
+    grid-template-columns: 28px 99px repeat(16, minmax(0, 1fr));
+  }
+  .enPads {
+    gap: 3px;
+  }
+  .enName {
+    font-size: 13px;
+  }
+  .enIntro small {
+    font-size: 9px;
+  }
+}
+@media (max-height: 740px) {
+  .ensemble {
+    padding: 10px 2vw;
+  }
+  .enInstrument {
+    margin: 9px 0;
+    padding: 10px 14px;
+  }
+  .enPads button {
+    height: 132px;
+  }
+  .enRow {
+    margin-bottom: 3px;
+  }
+  .enBeats {
+    margin-top: 4px;
+  }
+  .enCell {
+    height: 29px;
+  }
+  .enGuide strong {
+    font-size: 16px;
+  }
+  .enIntro h2 {
+    font-size: 30px;
+  }
+  .enFoot {
+    margin-top: 6px;
+  }
+  .enName {
+    padding-block: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ensemble button {
+    transition: none;
+  }
+}
+.enFoot label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.enFoot input {
+  width: 98px;
+}
+.enFoot output:empty {
+  display: none;
+}
+.enPads button:disabled {
+  opacity: 1;
+}
+.enPads button.sounding svg {
+  animation: pluck 0.23s ease-out;
+}
+@keyframes pluck {
+  from {
+    transform: scaleX(0.72);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enPads button.sounding svg {
+    animation: none;
+  }
+}

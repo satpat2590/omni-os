@@ -65,3 +65,19 @@ For an authenticated plugin, supply RAGA_VDJ_TOKEN and matching RAGA_VDJ_PORT th
 ### Check a setup
 
 With two short local tracks and the output turned down, start A, change B's filter and center the crossfader. Confirm the matching controls move in the DJ app. For VirtualDJ compare BPM, then disable the plugin and verify that Raga disconnects. On macOS a terminal in a working CoreMIDI session can test a temporary source and receiver with `cargo test --locked virtual_source_sends_real_midi -- --ignored` in `raga/desktop/src-tauri`.
+
+## Ensemble
+
+Open Ensemble with **8**. Press **Play loop** to hear the two-bar starter. Drag across the harp strings, or play **A G J H** on the keyboard. Pick the **Tin whistle** row to answer the harp in the same D minor pentatonic scale. The four percussion rows offer four different strokes apiece.
+
+Press **Record** while the loop plays and tap a phrase. The nearest eighth note on the chosen row takes your new sound, replacing any hit already there. **Finish take** returns to auditioning without stopping the loop. **Undo** reverses a continuous take as a group. A grid or tempo edit starts a separate undo group.
+
+For precise edits, tap a sound above the grid and then an empty square on that instrument's row. Tap a filled square to remove it. The speaker buttons silence individual rows. Clear and Starter both replace the current pattern and can be undone while Ensemble remains open.
+
+Raga keeps one draft on this device, including tempo and muted rows. Leaving Ensemble stops the audio and discards the undo history. **Save WAV** exports one cycle of the unmuted rows as normalized 44.1 kHz stereo, with a warm-up cycle for ringing tails. Choose a new filename. The volume slider changes monitoring only. To use a loop in the decks or the Lab, save it to a local music folder and refresh that folder in Listen.
+
+### Offline sounds
+
+The 32 mono one-shots in `raga/desktop/instruments/ensemble.pcm` were rendered from the six CC0 Fantasy Ensemble Synthesis Core packages. Their dedication is included in the instruments folder. No external code, accounts, MIDI devices or downloaded tracks are needed to play. The bank contains fixed articulations, with an eight-note harp, an eight-note D whistle and four strokes each for percussion, thunder drums, shaker and tambourine.
+
+For maintainers who have the original sources, run `node /path/to/raga/desktop/instruments/render.cjs > ensemble.pcm` in a scratch directory alongside the six extracted `*-SynthesisCore` directories. The generator loads these source packages as code, so only use trusted copies. It writes little-endian 16-bit PCM at 24 kHz. Keep the bank order and durations in sync with `src/loopModel.ts`.
