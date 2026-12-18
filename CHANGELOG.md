@@ -4,6 +4,16 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION`, add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.12 — 2026-12-18
+
+Covers everything merged since v0.0.11 (`eb8ea22`).
+
+### Gardener (Pi)
+- Fix Gardener TUI startup crash (`currentGitBranch` ReferenceError) and cache header info in `refreshStatus` so `render()` performs zero per-frame disk or git I/O (#168)
+
+### Raga
+- Raga Ensemble: play, edit and record a two-bar groove with a bundled CC0 sound bank and native WAV export (#169)
+
 ## v0.0.11 — 2026-12-17
 
 Covers everything merged since v0.0.10 (`84ec894`).
