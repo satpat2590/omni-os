@@ -1,10 +1,115 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+
+const TELEMETRY_SCHEMA_VERSION = 1;
+const TELEMETRY_MAX_SUMMARY_CHARS = 300;
+const FENCE_BLOCK_RE = /Omni scope fence|Use gardener_sync_odin/i;
+
+export function redactSecrets(input: string): string {
+  return input
+    .replace(/\b(?:sk-or-v1-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, "[REDACTED]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[REDACTED]")
+    .replace(/(:\/\/[^:\s/@]+:)[^@\s/]+(@)/g, "$1[REDACTED]$2")
+    .replace(/(\b[A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|DATABASE_URL|POSTGRES_URL|AUTH)[A-Z0-9_]*\s*[=:]\s*)([^\s'",;]+)/gi, "$1[REDACTED]");
+}
+
+function safeTruncate(text: string, maxChars = TELEMETRY_MAX_SUMMARY_CHARS): string {
+  const cleaned = redactSecrets(text).replace(/\s+/g, " ").trim();
+  if (cleaned.length <= maxChars) return cleaned;
+  return cleaned.slice(0, Math.max(0, maxChars - 3)) + "...";
+}
+
+function summarizeInput(input: unknown): string {
+  if (input == null) return "";
+  if (typeof input === "string") return safeTruncate(input);
+  if (typeof input === "object") {
+    const obj = input as Record<string, unknown>;
+    if (typeof obj.command === "string") return safeTruncate(obj.command);
+    if (typeof obj.path === "string") return safeTruncate(obj.path);
+    try {
+      return safeTruncate(JSON.stringify(obj));
+    } catch {
+      return "";
+    }
+  }
+  return safeTruncate(String(input));
+}
+
+function extractResultText(contentOrResult: unknown): string {
+  if (contentOrResult == null) return "";
+  if (typeof contentOrResult === "string") return contentOrResult;
+  if (Array.isArray(contentOrResult)) {
+    return contentOrResult
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part === "object" && "text" in part && typeof (part as { text?: unknown }).text === "string") {
+          return (part as { text: string }).text;
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (typeof contentOrResult === "object") {
+    const obj = contentOrResult as { content?: unknown; text?: unknown; message?: unknown };
+    if (obj.content !== undefined) return extractResultText(obj.content);
+    if (typeof obj.text === "string") return obj.text;
+    if (typeof obj.message === "string") return obj.message;
+    try {
+      return JSON.stringify(obj);
+    } catch {
+      return "";
+    }
+  }
+  return String(contentOrResult);
+}
+
+function resolveTelemetryDir(): string {
+  const configured = (process.env.OMNI_GARDENER_TELEMETRY_DIR || "").trim();
+  if (configured) return path.resolve(configured);
+  return path.join(os.homedir(), ".local", "share", "omni", "gardener", "traces");
+}
+
+function sanitizeSessionId(raw: string): string {
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+  return cleaned || `gardener-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+}
+
+interface TokenTotals {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  reasoning: number;
+  total: number;
+}
+
+interface SessionTelemetryIndexEntry {
+  schema_version: number;
+  session_id: string;
+  started_at: string;
+  updated_at: string;
+  telemetry_file: string;
+  session_file: string | null;
+  cwd: string;
+  branch: string;
+  model: string | null;
+  provider: string | null;
+  turns: number;
+  tool_calls: number;
+  tool_errors: number;
+  fence_blocks: number;
+  retries: number;
+  tool_counts: Record<string, number>;
+  tokens: TokenTotals;
+  cost_usd: number;
+}
 
 interface TreeNodeSummary {
   id: string;
@@ -219,7 +324,7 @@ async function review(cwd: string, notes: string, probes: string[], signal?: Abo
   return { passed, output: [output, ...evidence].join("\n") };
 }
 
-function formatGardenerContext(repoRoot: string, auditState: string): string {
+export function formatGardenerContext(repoRoot: string, auditState: string): string {
   const treePath = path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml");
   const nodes = parseSoulTreeSummary(treePath);
   const delta = computeSnapshotDelta(repoRoot, nodes);
@@ -250,7 +355,8 @@ function formatGardenerContext(repoRoot: string, auditState: string): string {
     "- **Fast iteration:** Use `soul_tree_inspect` and `soul_tree_blueprint` instead of reading the whole 4,000-line YAML. Use `soul_tree_validate_fast` (<1s structural check) while editing; do NOT run slow semantic audits or retraining after every edit.",
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
     "Before shipping or syncing run soul_tree_audit_subagent with changed node IDs and representative probes. Stop on failure or stale evidence.",
-    "When the user explicitly requests sync Odin, call gardener_sync_odin with the claimed card. It runs fresh review, trains, checks the candidate, versions the pack and opens a PR. Leave changes unstaged. Never bypass the tool, merge, deploy, or manually edit release metadata. Report the URL or exact blocker.",
+    "- **Retraining & Odin sync:** For retraining or Odin sync ALWAYS use `gardener_sync_odin` (triggered by an explicit `sync Odin` request) with the claimed board card. NEVER run manual `scripts/atma-train`, `atma soul-tree snapshot --mark-trained`, or `pip`/`uv pip` install loops. Leave changes unstaged, never bypass the tool, merge, deploy, or manually edit release metadata, and report the PR URL or exact blocker.",
+    "- **Preconfigured Python environments:** `ATMA_PYTHON`, `OMNI_GARDENER_PYTHON`, and `OMNI_PYTHON` are already exported and preconfigured with all required dependencies (including PyTorch, transformers, onnxscript, scikit-learn, and Omni core). NEVER install packages (`pip`/`uv pip`/`npm`/`brew`) or hunt for virtualenvs.",
     `- **Live Tree (${nodes.length} nodes | ${deltaLine} | audit=${auditState}):**`,
     `  - ${rootSummary}`,
     dirty.length > 0 ? `- **Uncommitted batch files:** ${dirty.slice(0, 10).join(", ")}` : "- **Working tree:** clean",
@@ -261,6 +367,261 @@ export default function (pi: ExtensionAPI) {
   if (process.env.OMNI_GARDENER !== "1" || activeScope() !== "gardener" || isSubagent()) return;
 
   let auditState: "Unaudited" | "Audited: PASS" | "Audited: FAIL" = "Unaudited";
+
+  // Structured Gardener telemetry state (always fail-safe: telemetry errors never break Pi).
+  let telemetrySessionId = "";
+  let telemetryFilePath = "";
+  let telemetryStarted = false;
+  let telemetryIndex: SessionTelemetryIndexEntry | null = null;
+  const seenToolCalls = new Set<string>();
+  const seenToolResults = new Set<string>();
+  const toolStartTimes = new Map<string, number>();
+  const toolInputSummaries = new Map<string, string>();
+  const seenCallSignatures = new Set<string>();
+  let lastFailedToolName: string | null = null;
+
+  function appendTelemetryEvent(record: Record<string, unknown>) {
+    if (!telemetryFilePath) return;
+    try {
+      fs.mkdirSync(path.dirname(telemetryFilePath), { recursive: true });
+      fs.appendFileSync(telemetryFilePath, JSON.stringify(record) + "\n", "utf-8");
+    } catch {
+      // Telemetry must never interrupt Gardener operation.
+    }
+  }
+
+  function loadExistingIndexEntry(dir: string, sessionId: string): SessionTelemetryIndexEntry | null {
+    try {
+      const indexPath = path.join(dir, "index.jsonl");
+      if (!fs.existsSync(indexPath)) return null;
+      let match: SessionTelemetryIndexEntry | null = null;
+      for (const rawLine of fs.readFileSync(indexPath, "utf-8").split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        try {
+          const parsed = JSON.parse(line) as SessionTelemetryIndexEntry;
+          if (parsed && parsed.session_id === sessionId) match = parsed;
+        } catch {
+          // Ignore malformed lines.
+        }
+      }
+      return match;
+    } catch {
+      return null;
+    }
+  }
+
+  function flushTelemetryIndex() {
+    if (!telemetryIndex) return;
+    try {
+      const dir = resolveTelemetryDir();
+      fs.mkdirSync(dir, { recursive: true });
+      const indexPath = path.join(dir, "index.jsonl");
+      const rows: SessionTelemetryIndexEntry[] = [];
+      if (fs.existsSync(indexPath)) {
+        for (const rawLine of fs.readFileSync(indexPath, "utf-8").split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          try {
+            const parsed = JSON.parse(line) as SessionTelemetryIndexEntry;
+            if (parsed && parsed.session_id && parsed.session_id !== telemetryIndex.session_id) {
+              rows.push(parsed);
+            }
+          } catch {
+            // Skip malformed lines.
+          }
+        }
+      }
+      rows.push(telemetryIndex);
+      const tmpPath = `${indexPath}.tmp.${process.pid}.${Date.now()}`;
+      fs.writeFileSync(tmpPath, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "utf-8");
+      fs.renameSync(tmpPath, indexPath);
+    } catch {
+      // Telemetry index write must never interrupt Gardener operation.
+    }
+  }
+
+  function ensureTelemetrySession(
+    ctx: { cwd?: string; model?: { id?: string; provider?: string }; sessionManager?: { getSessionId?: () => string; getSessionFile?: () => string | undefined } },
+    reason = "startup",
+    forceReset = false,
+  ) {
+    const rawId = ctx?.sessionManager?.getSessionId?.() || "";
+    const resolvedId = rawId ? sanitizeSessionId(rawId) : (telemetrySessionId || sanitizeSessionId(""));
+    if (telemetryStarted && !forceReset && resolvedId === telemetrySessionId) {
+      if (telemetryIndex && ctx?.model) {
+        if (ctx.model.id) telemetryIndex.model = ctx.model.id;
+        if (ctx.model.provider) telemetryIndex.provider = ctx.model.provider;
+      }
+      return;
+    }
+
+    telemetrySessionId = resolvedId;
+    const dir = resolveTelemetryDir();
+    telemetryFilePath = path.join(dir, `${telemetrySessionId}.telemetry.jsonl`);
+    telemetryStarted = true;
+    seenToolCalls.clear();
+    seenToolResults.clear();
+    toolStartTimes.clear();
+    toolInputSummaries.clear();
+    seenCallSignatures.clear();
+    lastFailedToolName = null;
+
+    const now = new Date().toISOString();
+    const cwd = ctx?.cwd || process.cwd();
+    const branch = (process.env.OMNI_GARDENER_BRANCH || "").trim();
+    const model = ctx?.model?.id || null;
+    const provider = ctx?.model?.provider || null;
+    const sessionFile = ctx?.sessionManager?.getSessionFile?.() || null;
+
+    const existing = !forceReset ? loadExistingIndexEntry(dir, telemetrySessionId) : null;
+    telemetryIndex = existing
+      ? {
+          ...existing,
+          updated_at: now,
+          telemetry_file: telemetryFilePath,
+          session_file: sessionFile || existing.session_file,
+          cwd,
+          branch: branch || existing.branch,
+          model: model || existing.model,
+          provider: provider || existing.provider,
+        }
+      : {
+          schema_version: TELEMETRY_SCHEMA_VERSION,
+          session_id: telemetrySessionId,
+          started_at: now,
+          updated_at: now,
+          telemetry_file: telemetryFilePath,
+          session_file: sessionFile,
+          cwd,
+          branch,
+          model,
+          provider,
+          turns: 0,
+          tool_calls: 0,
+          tool_errors: 0,
+          fence_blocks: 0,
+          retries: 0,
+          tool_counts: {},
+          tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 },
+          cost_usd: 0,
+        };
+
+    appendTelemetryEvent({
+      schema_version: TELEMETRY_SCHEMA_VERSION,
+      ts: now,
+      session_id: telemetrySessionId,
+      event: "session_start",
+      scope: activeScope(),
+      cwd,
+      branch,
+      model,
+      provider,
+      reason,
+      session_file: sessionFile,
+    });
+    flushTelemetryIndex();
+  }
+
+  function recordToolCall(
+    toolCallId: string,
+    toolName: string,
+    input: unknown,
+    ctx: { cwd?: string; model?: { id?: string; provider?: string }; sessionManager?: { getSessionId?: () => string; getSessionFile?: () => string | undefined } },
+  ) {
+    ensureTelemetrySession(ctx);
+    const id = toolCallId || `${toolName}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    if (seenToolCalls.has(id)) return;
+    seenToolCalls.add(id);
+    toolStartTimes.set(id, Date.now());
+    const inputSummary = summarizeInput(input);
+    toolInputSummaries.set(id, inputSummary);
+
+    const sig = `${toolName}::${inputSummary}`;
+    const isRetry = (lastFailedToolName !== null && lastFailedToolName === toolName) || (inputSummary.length > 0 && seenCallSignatures.has(sig));
+    seenCallSignatures.add(sig);
+
+    const now = new Date().toISOString();
+    if (telemetryIndex) {
+      telemetryIndex.tool_calls += 1;
+      telemetryIndex.tool_counts[toolName] = (telemetryIndex.tool_counts[toolName] || 0) + 1;
+      if (isRetry) telemetryIndex.retries += 1;
+      telemetryIndex.updated_at = now;
+    }
+
+    appendTelemetryEvent({
+      schema_version: TELEMETRY_SCHEMA_VERSION,
+      ts: now,
+      session_id: telemetrySessionId,
+      event: "tool_call",
+      toolCallId: id,
+      toolName,
+      inputSummary,
+    });
+  }
+
+  function recordToolOutcome(
+    toolCallId: string,
+    toolName: string,
+    isError: boolean,
+    rawContent: unknown,
+    explicitDurationMs: number | undefined,
+    ctx: { cwd?: string; model?: { id?: string; provider?: string }; sessionManager?: { getSessionId?: () => string; getSessionFile?: () => string | undefined } },
+  ) {
+    ensureTelemetrySession(ctx);
+    const id = toolCallId || `${toolName}-${Date.now()}`;
+    if (seenToolResults.has(id)) return;
+    seenToolResults.add(id);
+
+    const started = toolStartTimes.get(id);
+    toolStartTimes.delete(id);
+    const durationMs =
+      typeof explicitDurationMs === "number" && Number.isFinite(explicitDurationMs)
+        ? Math.max(0, Math.round(explicitDurationMs))
+        : started !== undefined
+          ? Math.max(0, Date.now() - started)
+          : 0;
+
+    const rawText = extractResultText(rawContent);
+    const summary = safeTruncate(rawText);
+    const inputSummary = toolInputSummaries.get(id) || "";
+    toolInputSummaries.delete(id);
+    const isFenceBlock = isError && FENCE_BLOCK_RE.test(rawText);
+    lastFailedToolName = isError ? toolName : null;
+
+    const now = new Date().toISOString();
+    if (telemetryIndex) {
+      if (isError) telemetryIndex.tool_errors += 1;
+      if (isFenceBlock) telemetryIndex.fence_blocks += 1;
+      telemetryIndex.updated_at = now;
+    }
+
+    appendTelemetryEvent({
+      schema_version: TELEMETRY_SCHEMA_VERSION,
+      ts: now,
+      session_id: telemetrySessionId,
+      event: "tool_result",
+      toolCallId: id,
+      toolName,
+      isError: Boolean(isError),
+      durationMs,
+      summary,
+    });
+
+    if (isFenceBlock) {
+      appendTelemetryEvent({
+        schema_version: TELEMETRY_SCHEMA_VERSION,
+        ts: now,
+        session_id: telemetrySessionId,
+        event: "fence_block",
+        toolCallId: id,
+        toolName,
+        reason: summary,
+        inputSummary,
+      });
+    }
+    flushTelemetryIndex();
+  }
 
   let reviewed = "";
   function invalidate(root: string) {
@@ -282,8 +643,13 @@ export default function (pi: ExtensionAPI) {
     ctx.ui.setStatus("gardener", `Gardener | ${nodes.length} nodes | ${dirtyTag} | ${deltaTag} | ${auditState}`);
   }
 
+  pi.on("tool_execution_start", async (event, ctx) => {
+    recordToolCall(event.toolCallId, event.toolName, event.args, ctx);
+  });
+
   // The shared fence applies the Gardener manifest. Protect generated metadata too.
   pi.on("tool_call", async (event, ctx) => {
+    recordToolCall(event.toolCallId, event.toolName, event.input, ctx);
     if (event.toolName === "bash" && /\b(?:git\s+push|gh\s+pr\s+(?:merge|create)|gardener_sync\.py)\b|--mark-trained/.test(String(event.input.command))) {
       return { block: true, reason: "Use gardener_sync_odin. The owner reviews and merges." };
     }
@@ -301,11 +667,88 @@ export default function (pi: ExtensionAPI) {
     }
   });
 
-  pi.on("session_start", async (_event, ctx) => {
+  pi.on("tool_result", async (event, ctx) => {
+    recordToolOutcome(event.toolCallId, event.toolName, event.isError, event.content, undefined, ctx);
+  });
+
+  pi.on("tool_execution_end", async (event, ctx) => {
+    recordToolOutcome(event.toolCallId, event.toolName, event.isError, event.result, event.durationMs, ctx);
+  });
+
+  pi.on("session_start", async (event, ctx) => {
+    ensureTelemetrySession(ctx, event?.reason || "startup", event?.reason === "new" || event?.reason === "fork");
     refreshStatus(ctx);
   });
 
-  pi.on("turn_end", async (_event, ctx) => {
+  pi.on("turn_end", async (event, ctx) => {
+    ensureTelemetrySession(ctx);
+    const msg = (event?.message || {}) as {
+      role?: string;
+      model?: string;
+      provider?: string;
+      stopReason?: string;
+      durationMs?: number;
+      usage?: {
+        input?: number;
+        output?: number;
+        cacheRead?: number;
+        cacheWrite?: number;
+        reasoning?: number;
+        totalTokens?: number;
+        cost?: number | { total?: number };
+      };
+    };
+    const usage = msg.usage || {};
+    const tokIn = Number(usage.input || 0);
+    const tokOut = Number(usage.output || 0);
+    const tokCacheRead = Number(usage.cacheRead || 0);
+    const tokCacheWrite = Number(usage.cacheWrite || 0);
+    const tokReasoning = Number(usage.reasoning || 0);
+    const tokTotal = Number(usage.totalTokens || tokIn + tokOut + tokCacheRead + tokCacheWrite);
+    const costUsd =
+      typeof usage.cost === "number"
+        ? usage.cost
+        : Number((usage.cost && typeof usage.cost === "object" ? usage.cost.total : 0) || 0);
+
+    const now = new Date().toISOString();
+    const model = msg.model || ctx?.model?.id || telemetryIndex?.model || null;
+    const provider = msg.provider || ctx?.model?.provider || telemetryIndex?.provider || null;
+
+    if (telemetryIndex) {
+      telemetryIndex.turns += 1;
+      if (model) telemetryIndex.model = model;
+      if (provider) telemetryIndex.provider = provider;
+      telemetryIndex.tokens.input += tokIn;
+      telemetryIndex.tokens.output += tokOut;
+      telemetryIndex.tokens.cacheRead += tokCacheRead;
+      telemetryIndex.tokens.cacheWrite += tokCacheWrite;
+      telemetryIndex.tokens.reasoning += tokReasoning;
+      telemetryIndex.tokens.total += tokTotal;
+      telemetryIndex.cost_usd = Number((telemetryIndex.cost_usd + costUsd).toFixed(8));
+      telemetryIndex.updated_at = now;
+    }
+
+    appendTelemetryEvent({
+      schema_version: TELEMETRY_SCHEMA_VERSION,
+      ts: now,
+      session_id: telemetrySessionId,
+      event: "turn_end",
+      turnIndex: typeof event?.turnIndex === "number" ? event.turnIndex : Math.max(0, (telemetryIndex?.turns || 1) - 1),
+      model,
+      provider,
+      stopReason: msg.stopReason || null,
+      durationMs: typeof msg.durationMs === "number" ? Math.round(msg.durationMs) : null,
+      tokens: {
+        input: tokIn,
+        output: tokOut,
+        cacheRead: tokCacheRead,
+        cacheWrite: tokCacheWrite,
+        reasoning: tokReasoning,
+        total: tokTotal,
+      },
+      cost_usd: Number(costUsd.toFixed(8)),
+    });
+    flushTelemetryIndex();
     refreshStatus(ctx);
   });
 

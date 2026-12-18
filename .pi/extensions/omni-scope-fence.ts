@@ -73,6 +73,11 @@ const DIRECT_MAIN_COMMIT_RE = /\bgit\b[^\n;&|]*\b(?:checkout|switch)\s+(?:-B\s+)
 const PUSH_PROTECTED_RE = /\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*(?:\bmain\b|\bmaster\b|\binstance\/)/;
 const OVERRIDE_ENV_RE = /\b(?:OMNI_ALLOW_DIRECT_COMMIT|OMNI_ALLOW_OUT_OF_SCOPE)\s*=\s*1\b/;
 const SHELL_MUTATORS = new Set(["rm", "mv", "cp", "touch", "truncate", "chmod", "chown"]);
+const SHELL_WRAPPERS = new Set(["nohup", "env", "sudo", "command", "time", "exec"]);
+const SHELL_INTERPRETERS = new Set(["sh", "bash", "zsh", "dash"]);
+const PIP_READONLY_SUBS = new Set(["list", "freeze", "show", "check", "search", "inspect", "config", "help", "debug", "hash", "completion"]);
+const NPM_READONLY_SUBS = new Set(["list", "ls", "view", "info", "show", "test", "run", "run-script", "exec", "help", "config", "root", "prefix", "version"]);
+const BREW_READONLY_SUBS = new Set(["list", "ls", "info", "search", "deps", "uses", "config", "doctor", "--prefix", "--version"]);
 
 interface ScopeRules {
   scope: string;
@@ -172,7 +177,7 @@ function findRepoRoot(cwd: string, scope: string): string | null {
   }
 }
 
-function loadScopeRules(repoRoot: string | null, scope: string): ScopeRules {
+export function loadScopeRules(repoRoot: string | null, scope: string): ScopeRules {
   const defaults = DEFAULT_RULES[scope] || { fenceMode: "deny_only", allowed: [], denied: [] };
   let fenceMode = defaults.fenceMode;
   let allowed = [...defaults.allowed];
@@ -243,7 +248,7 @@ function resolveTargetRel(rawPath: string, cwd: string, repoRoot: string): strin
   return rel;
 }
 
-function checkWritePath(rawPath: string, cwd: string, repoRoot: string | null, rules: ScopeRules, homes: string[]): string | null {
+export function checkWritePath(rawPath: string, cwd: string, repoRoot: string | null, rules: ScopeRules, homes: string[]): string | null {
   if (!rawPath || !rawPath.trim()) {
     return `Omni scope fence (${rules.scope}): missing target file path.`;
   }
@@ -283,7 +288,7 @@ function protectedHomeRegex(homes: string[]): RegExp | null {
   return new RegExp(`(?:^|[\\s'"=:;,])(?:${escaped.join("|")})`, "i");
 }
 
-function extractShellRedirTargets(command: string): string[] {
+export function extractShellRedirTargets(command: string): string[] {
   const targets: string[] = [];
   let i = 0;
   let inSingle = false;
@@ -319,6 +324,15 @@ function extractShellRedirTargets(command: string): string[] {
       continue;
     }
     if (ch === ">") {
+      // Comparison and arrow operators (>=, =>) are not shell output redirections.
+      if (i + 1 < command.length && command[i + 1] === "=") {
+        i += 2;
+        continue;
+      }
+      if (i > 0 && command[i - 1] === "=") {
+        i += 1;
+        continue;
+      }
       i += 1;
       if (i < command.length && (command[i] === ">" || command[i] === "|")) i += 1;
       else if (i < command.length && command[i] === "&") {
@@ -460,7 +474,88 @@ function tokenizeSimple(seg: string): string[] {
   return tokens;
 }
 
-function checkShellCommand(command: string, cwd: string, repoRoot: string | null, rules: ScopeRules, homes: string[]): string | null {
+export function detectPackageInstall(command: string, depth = 0): string | null {
+  if (depth > 3) return null;
+  for (const segment of splitShellSegments(command)) {
+    const tokens = tokenizeSimple(segment.trim());
+    let idx = 0;
+    while (idx < tokens.length) {
+      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[idx])) {
+        idx += 1;
+        continue;
+      }
+      const base = path.posix.basename(tokens[idx]);
+      if (SHELL_WRAPPERS.has(base)) {
+        idx += 1;
+        while (idx < tokens.length && tokens[idx].startsWith("-")) idx += 1;
+        continue;
+      }
+      break;
+    }
+    if (idx >= tokens.length) continue;
+    const exe = path.posix.basename(tokens[idx]);
+    const rest = tokens.slice(idx + 1);
+    const beforeDashDash = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
+    const nonFlags = beforeDashDash.filter((t) => !t.startsWith("-"));
+
+    if (exe === "pip" || exe === "pip3" || /^pip3?\.\d+$/.test(exe)) {
+      if (nonFlags.length > 0 && !PIP_READONLY_SUBS.has(nonFlags[0])) {
+        const hit = nonFlags.find((t) => t === "install" || t === "download");
+        if (hit) return `${exe} ${hit}`;
+      }
+    } else if (exe === "uv") {
+      const pipIdx = nonFlags.indexOf("pip");
+      if (pipIdx !== -1) {
+        const afterPip = nonFlags.slice(pipIdx + 1);
+        if (afterPip.length > 0 && !PIP_READONLY_SUBS.has(afterPip[0])) {
+          const hit = afterPip.find((t) => t === "install" || t === "download");
+          if (hit) return `uv pip ${hit}`;
+        }
+      }
+    } else if (/^python(?:\d+(?:\.\d+)?)?$/.test(exe)) {
+      for (let j = 0; j < rest.length; j += 1) {
+        if (rest[j] === "-m" && j + 1 < rest.length) {
+          const mod = rest[j + 1];
+          const tail = rest.slice(j + 2);
+          const tailClean = (tail.includes("--") ? tail.slice(0, tail.indexOf("--")) : tail).filter((t) => !t.startsWith("-"));
+          if (mod === "pip" && tailClean.length > 0 && !PIP_READONLY_SUBS.has(tailClean[0])) {
+            const hit = tailClean.find((t) => t === "install" || t === "download");
+            if (hit) return `${exe} -m pip ${hit}`;
+          } else if (mod === "uv") {
+            const pipIdx = tailClean.indexOf("pip");
+            if (pipIdx !== -1) {
+              const afterPip = tailClean.slice(pipIdx + 1);
+              if (afterPip.length > 0 && !PIP_READONLY_SUBS.has(afterPip[0])) {
+                const hit = afterPip.find((t) => t === "install" || t === "download");
+                if (hit) return `${exe} -m uv pip ${hit}`;
+              }
+            }
+          }
+        }
+      }
+    } else if (exe === "npm") {
+      if (nonFlags.length > 0 && !NPM_READONLY_SUBS.has(nonFlags[0])) {
+        const hit = nonFlags.find((t) => t === "install" || t === "i" || t === "ci");
+        if (hit) return `npm ${hit}`;
+      }
+    } else if (exe === "brew") {
+      if (nonFlags.length > 0 && !BREW_READONLY_SUBS.has(nonFlags[0])) {
+        const hit = nonFlags.find((t) => t === "install" || t === "reinstall");
+        if (hit) return `brew ${hit}`;
+      }
+    } else if (SHELL_INTERPRETERS.has(exe)) {
+      for (let j = 0; j < rest.length; j += 1) {
+        if ((rest[j] === "-c" || /^-[^-]*c$/.test(rest[j])) && j + 1 < rest.length) {
+          const nested = detectPackageInstall(rest[j + 1], depth + 1);
+          if (nested) return nested;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function checkShellCommand(command: string, cwd: string, repoRoot: string | null, rules: ScopeRules, homes: string[]): string | null {
   const homeRe = protectedHomeRegex(homes);
   if (homeRe && homeRe.test(command)) {
     return `Omni scope fence (${rules.scope}): commands referencing a protected home directory are forbidden.`;
@@ -473,6 +568,10 @@ function checkShellCommand(command: string, cwd: string, repoRoot: string | null
   }
   if (OVERRIDE_ENV_RE.test(command)) {
     return `Omni scope fence (${rules.scope}): bypassing guardrails via OMNI_ALLOW_* is forbidden.`;
+  }
+  const pkgInstall = detectPackageInstall(command);
+  if (pkgInstall) {
+    return `Omni scope fence (${rules.scope}): package installation (${pkgInstall}) is forbidden in fenced scopes. Use the pre-installed $OMNI_GARDENER_PYTHON environment instead.`;
   }
   if (DIRECT_MAIN_COMMIT_RE.test(command)) {
     return `Omni scope fence (${rules.scope}): direct commits on main or instance/* branches are forbidden.`;
