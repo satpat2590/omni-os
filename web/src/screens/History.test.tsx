@@ -16,6 +16,7 @@ const waiting: Completion = {
   id: 11,
   task_id: 3,
   task_title: "Run 5k",
+  task_category: "physical",
   completed_at: "2026-12-02T09:00:00Z",
   points: 30,
   credit_state: "unverified",
@@ -35,6 +36,7 @@ it("lets the owner confirm a check-in that waits for them", async () => {
   const onConfirmed = vi.fn();
   render(<History conn={conn} completions={[waiting]} queued={[]} canConfirm onConfirmed={onConfirmed} />);
   expect(screen.getByText("Needs you")).toBeInTheDocument();
+  expect(screen.getByText(/1 check-in awaiting your confirmation/i)).toBeInTheDocument();
   expect(screen.getByText(/no evidence was offered/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Confirm Run 5k" }));
   expect(onConfirmed).toHaveBeenCalledWith(
@@ -62,6 +64,69 @@ it("offers no confirm without the permission, and labels settled credit", () => 
   expect(screen.getByText("Verified")).toBeInTheDocument();
 });
 
+it("shows external guide attribution, filters by search/domain/credit, and triggers Load more", async () => {
+  const onLoadMore = vi.fn();
+  const botCompletion: Completion = {
+    id: 20,
+    task_id: 8,
+    task_title: "Morning Mobility",
+    task_category: "physical",
+    completed_at: "2026-12-03T08:00:00Z",
+    points: 15,
+    credit_state: "verified",
+    source: "mcp",
+    connection_name: "coach-bot",
+    verdict: "accepted",
+    notes: "Hip openers and shoulders",
+  };
+  const webCompletion: Completion = {
+    id: 21,
+    task_id: 9,
+    task_title: "Read Algorithms",
+    task_category: "mental",
+    completed_at: "2026-12-03T10:00:00Z",
+    points: 20,
+    credit_state: "self_verified",
+    source: "rest",
+    connection_name: "web:owner",
+    verdict: "accepted",
+    notes: "Dynamic programming chapter",
+  };
+
+  render(
+    <History
+      conn={conn}
+      completions={[botCompletion, webCompletion]}
+      queued={[]}
+      canConfirm={false}
+      onConfirmed={() => {}}
+      hasMore
+      onLoadMore={onLoadMore}
+    />,
+  );
+
+  // External guide badge appears for coach-bot, NOT for web:owner session
+  expect(screen.getByText("via coach-bot")).toBeInTheDocument();
+  expect(screen.queryByText(/via web:/)).toBeNull();
+  // No Dokim attention banner when no needs_owner items exist
+  expect(screen.queryByText(/awaiting your confirmation/i)).toBeNull();
+
+  // Filter by search
+  await userEvent.type(screen.getByLabelText("Search history"), "Dynamic");
+  expect(screen.getByText("Read Algorithms")).toBeInTheDocument();
+  expect(screen.queryByText("Morning Mobility")).toBeNull();
+
+  await userEvent.clear(screen.getByLabelText("Search history"));
+  // Filter by domain
+  await userEvent.click(screen.getByRole("button", { name: "Physical" }));
+  expect(screen.getByText("Morning Mobility")).toBeInTheDocument();
+  expect(screen.queryByText("Read Algorithms")).toBeNull();
+
+  // Load more
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+});
+
 it("renders Soul Tree verified vs unverified credit breakdown when provided", () => {
   render(
     <History
@@ -76,8 +141,11 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
         unverified_points: 10,
         completed_tasks: 3,
         verified_completions: 1,
+        active_tasks: 2,
+        last_completed_at: "2026-12-01T10:00:00Z",
         children: [
           {
+            tag_id: null,
             name: "Physical",
             category: "physical",
             points: 20,
@@ -86,6 +154,8 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
             unverified_points: 10,
             completed_tasks: 2,
             verified_completions: 1,
+            active_tasks: 1,
+            last_completed_at: "2026-12-01T10:00:00Z",
             children: [],
           },
         ],

@@ -535,6 +535,21 @@ struct ClassifierForm: View {
 
 struct OmniView: View {
     @ObservedObject var store: Store
+    private func launchRaga() {
+        let identifier = "org.omnios.raga"
+        let workspace = NSWorkspace.shared
+        let installed = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/Raga.app")
+        let target = Bundle(url: installed)?.bundleIdentifier == identifier
+            ? installed : workspace.urlForApplication(withBundleIdentifier: identifier)
+        guard let target, Bundle(url: target)?.bundleIdentifier == identifier else {
+            store.error = "Install Raga.app in Applications to open the listening room."
+            return
+        }
+        if !workspace.open(target) {
+            store.error = "Raga could not open. Check the app in Applications."
+        }
+    }
     @State private var domain = ""
     @State private var selected = "atma"
     @State private var name = ""
@@ -558,6 +573,9 @@ struct OmniView: View {
                     HStack {
                         Text(entry == "atma" ? "Atma" : entry)
                         Spacer()
+                        if entry == "raga" {
+                            Button("Open Raga", action: launchRaga)
+                        }
                         if entry != "atma" {
                             Button("Remove") { store.request("removeDomain",["name":entry]) { selected="atma" } }
                                 .disabled(store.data.jobs.contains { $0.domain == entry })

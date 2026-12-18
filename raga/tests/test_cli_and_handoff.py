@@ -30,7 +30,7 @@ def test_cli_exit_codes_and_messages(raga_dsn, no_machine_env):
     behind = run(["ingest", "--provider", "spotify"], stdin="", env_extra=env)
     assert behind.returncode == 3 and "run `raga migrate`" in behind.stderr
 
-    assert json.loads(run(["migrate", "--dry-run", "--json"], env_extra=env).stdout) == {"pending": ["001_raga"]}
+    assert json.loads(run(["migrate", "--dry-run", "--json"], env_extra=env).stdout) == {"pending": ["001_raga", "002_host"]}
     assert run(["migrate"], env_extra=env).returncode == 0
     empty = run(["ingest", "--provider", "spotify"], stdin="", env_extra=env)
     assert empty.returncode == 0 and json.loads(empty.stdout)["received"] == 0

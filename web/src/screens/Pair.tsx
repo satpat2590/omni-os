@@ -1,22 +1,150 @@
-import { type FormEvent, useState } from "react";
-import { type Connection, Offline, pair } from "../api/client";
+import { KeyRound, Lock, Server, Shield } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { authStatus, type Connection, login, normalizeBridge, Offline, pair } from "../api/client";
+import { platform } from "../platform";
 
-export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (conn: Connection) => void }) {
+type AuthMode = "login" | "pair";
+
+function deviceLabel(): string {
+  if (platform.runtime === "desktop") return "Omni Desktop";
+  if (typeof navigator === "undefined") return "Web browser";
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS browser";
+  if (/Android/i.test(ua)) return "Android browser";
+  if (/Macintosh|Mac OS X/i.test(ua)) return "Mac browser";
+  if (/Windows/i.test(ua)) return "Windows browser";
+  if (/Linux/i.test(ua)) return "Linux browser";
+  return "Web browser";
+}
+
+function hostSummary(bridge: string): string {
+  try {
+    return new URL(normalizeBridge(bridge)).host;
+  } catch {
+    return bridge.trim() || "your host";
+  }
+}
+
+function OmniEmblem() {
+  return (
+    <div
+      className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-xl border"
+      style={{
+        background: "var(--surface-active)",
+        borderColor: "color-mix(in srgb, var(--lime) 42%, var(--border-subtle))",
+        color: "var(--lime)",
+      }}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 36 36" className="h-7 w-7" fill="none" aria-hidden="true">
+        <title>Omni Studio emblem</title>
+        <circle cx="18" cy="18" r="11" stroke="currentColor" strokeWidth="2.4" />
+        <circle cx="18" cy="18" r="4.2" fill="currentColor" />
+        <path
+          d="M18 3V7M18 29V33M3 18H7M29 18H33"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+export function Pair({
+  suggested,
+  onPaired,
+  onCancel,
+}: {
+  suggested: string;
+  onPaired: (conn: Connection) => void;
+  onCancel?: () => void;
+}) {
+  const isDesktop = platform.runtime === "desktop";
+  const supportsPinnedCa = platform.capabilities.pinnedLanCa;
+  const supportsMultiHost = platform.capabilities.multiHost;
+
   const [bridge, setBridge] = useState(suggested);
+  const [mode, setMode] = useState<AuthMode>("pair");
+  const userTouchedRef = useRef(false);
+  const [authProbed, setAuthProbed] = useState(!suggested.trim());
+  const [passwordEnabled, setPasswordEnabled] = useState(false);
+  const [pairingEnabled, setPairingEnabled] = useState(true);
+  const [showServerInput, setShowServerInput] = useState(!suggested);
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [profileLabel, setProfileLabel] = useState("");
+  const [caFingerprint, setCaFingerprint] = useState("");
+  const [showDesktopAdvanced, setShowDesktopAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit(event: FormEvent) {
+  useEffect(() => {
+    const trimmed = bridge.trim();
+    if (!trimmed) {
+      setPasswordEnabled(false);
+      setAuthProbed(true);
+      return;
+    }
+    try {
+      normalizeBridge(trimmed);
+    } catch {
+      setAuthProbed(true);
+      return;
+    }
+
+    let cancelled = false;
+    const isInitialSuggested = trimmed === suggested.trim();
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const status = await authStatus(trimmed, caFingerprint.trim() || undefined);
+          if (cancelled) return;
+          const pw = Boolean(status.password_login_enabled);
+          const pairing = status.pairing_enabled !== false;
+          setPasswordEnabled(pw);
+          setPairingEnabled(pairing);
+          if (isInitialSuggested && !userTouchedRef.current) {
+            setMode(pw ? "login" : "pair");
+          }
+        } catch {
+          if (!cancelled) {
+            setPasswordEnabled(false);
+            setPairingEnabled(true);
+          }
+        } finally {
+          if (!cancelled) setAuthProbed(true);
+        }
+      },
+      isInitialSuggested ? 0 : 350,
+    );
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [bridge, caFingerprint, suggested]);
+
+  const connectOptions =
+    profileLabel.trim() || caFingerprint.trim()
+      ? {
+          ...(profileLabel.trim() ? { label: profileLabel.trim() } : {}),
+          ...(caFingerprint.trim() ? { caFingerprint: caFingerprint.trim() } : {}),
+        }
+      : undefined;
+
+  async function submitLogin(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      onPaired(await pair(bridge, code));
+      onPaired(await login(bridge, username, password, deviceLabel(), connectOptions));
     } catch (failure) {
       setError(
         failure instanceof Offline
-          ? "Can't reach the bridge. Check the address. If the bridge uses its own certificate, install its CA on this device first (the owner's invite prints where)."
+          ? "Can't reach the bridge. Check the server address and try again."
           : (failure as Error).message,
       );
     } finally {
@@ -24,48 +152,321 @@ export function Pair({ suggested, onPaired }: { suggested: string; onPaired: (co
     }
   }
 
+  async function submitPair(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onPaired(await pair(bridge, code, connectOptions));
+    } catch (failure) {
+      setError(
+        failure instanceof Offline
+          ? "Can't reach the bridge. Check the address. If the bridge uses its own certificate, install its CA on this device first (or pin its SHA-256 fingerprint on Desktop)."
+          : (failure as Error).message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function switchMode(next: AuthMode) {
+    userTouchedRef.current = true;
+    setError(null);
+    setMode(next);
+  }
+
+  const desktopFields = (supportsMultiHost || supportsPinnedCa) && (
+    <div className="border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors hover:opacity-85"
+        style={{ color: "var(--ink-secondary)" }}
+        onClick={() => setShowDesktopAdvanced((v) => !v)}
+      >
+        <Shield className="h-3.5 w-3.5" style={{ color: "var(--lime)" }} aria-hidden="true" />
+        {showDesktopAdvanced ? "Hide desktop host options" : "Desktop profile label & LAN CA pin"}
+      </button>
+
+      {showDesktopAdvanced && (
+        <div className="mt-3 space-y-3">
+          {supportsMultiHost && (
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+              <span>Profile label (optional)</span>
+              <input
+                className="sanctuary-input text-xs"
+                name="profileLabel"
+                value={profileLabel}
+                onChange={(e) => setProfileLabel(e.target.value)}
+                placeholder="Home Studio Host"
+              />
+            </label>
+          )}
+          {supportsPinnedCa && (
+            <label className="block space-y-1 text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+              <span>Pinned LAN CA fingerprint (optional)</span>
+              <input
+                className="sanctuary-input font-mono text-xs"
+                name="caFingerprint"
+                value={caFingerprint}
+                onChange={(e) => setCaFingerprint(e.target.value)}
+                placeholder="SHA256:AA:BB:CC:..."
+                spellCheck={false}
+              />
+            </label>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <main className="pair">
-      <h1>Connect to your Atma</h1>
-      <p className="muted">
-        On the machine running Atma, the owner runs <code>atma_agent.py invite</code> and reads you a one-time
-        pairing code. The code becomes this device's own connection; it is kept only in this browser.
-      </p>
-      <form onSubmit={submit} className="card stack">
-        <label>
-          Bridge address
-          <input
-            name="bridge"
-            value={bridge}
-            onChange={(e) => setBridge(e.target.value)}
-            placeholder="https://my-computer.local:8766"
-            autoComplete="url"
-            inputMode="url"
-            required
-          />
-        </label>
-        <label>
-          Pairing code
-          <input
-            name="code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="XXXXX-XXXXX"
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            required
-          />
-        </label>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy}>
-          {busy ? "Pairing…" : "Pair this device"}
-        </button>
-      </form>
+    <main
+      data-auth-ready={authProbed ? "true" : "false"}
+      className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
+      style={{ background: "var(--bg-canvas)" }}
+    >
+      <div
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(ellipse 60% 45% at 50% 18%, rgba(200, 250, 132, 0.06) 0%, transparent 65%), radial-gradient(ellipse 55% 45% at 75% 85%, rgba(28, 60, 57, 0.22) 0%, transparent 65%)",
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="w-full max-w-md space-y-6">
+        <div className="space-y-3 text-center">
+          <OmniEmblem />
+          <div className="space-y-1.5">
+            <p className="studio-cap inline-flex items-center gap-2">
+              Omni Studio {isDesktop ? "· Desktop" : "· Web"}
+            </p>
+            <h1
+              className="font-display text-3xl font-semibold tracking-tight"
+              style={{ color: "var(--ink-primary)" }}
+            >
+              {mode === "login" ? "Sign in to Atma" : "Connect to your Atma"}
+            </h1>
+            <p className="mx-auto max-w-sm text-sm leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+              {mode === "login"
+                ? "Connect to your Omni Host for your Soul Tree, daily Dharma, domains, and host controls."
+                : "Redeem a one-time pairing code generated by your Omni Host."}
+            </p>
+          </div>
+        </div>
+
+        <div className="sanctuary-card p-6 sm:p-7">
+          {mode === "login" ? (
+            <form onSubmit={submitLogin} className="space-y-4">
+              {suggested && !showServerInput ? (
+                <div
+                  className="flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-xs"
+                  style={{
+                    background: "var(--surface-2)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2 truncate">
+                    <Server className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--lime)" }} />
+                    <span className="truncate font-mono">{hostSummary(bridge)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 font-medium underline-offset-4 hover:underline"
+                    style={{ color: "var(--ink-primary)" }}
+                    onClick={() => setShowServerInput(true)}
+                  >
+                    Change server
+                  </button>
+                </div>
+              ) : (
+                <label
+                  className="block space-y-1.5 text-xs font-medium"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <span>Bridge address</span>
+                  <input
+                    className="sanctuary-input font-mono text-sm"
+                    name="bridge"
+                    value={bridge}
+                    onChange={(e) => setBridge(e.target.value)}
+                    placeholder="https://my-computer.local:8766"
+                    autoComplete="url"
+                    inputMode="url"
+                    required
+                  />
+                </label>
+              )}
+
+              <label
+                className="block space-y-1.5 text-xs font-medium"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                <span>Username or email</span>
+                <input
+                  className="sanctuary-input"
+                  name="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="your-username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                />
+              </label>
+
+              <label
+                className="block space-y-1.5 text-xs font-medium"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                <span>Password</span>
+                <input
+                  className="sanctuary-input"
+                  type="password"
+                  name="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+
+              {desktopFields}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg px-3.5 py-2.5 text-sm"
+                  style={{
+                    background: "var(--accent-rose-soft)",
+                    border: "1px solid color-mix(in srgb, var(--accent-rose) 38%, transparent)",
+                    color: "var(--accent-rose)",
+                  }}
+                >
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={busy} className="sanctuary-btn-primary w-full py-2.5">
+                <Lock className="h-4 w-4" />
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+
+              {pairingEnabled && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    className="text-xs font-medium transition-colors hover:underline"
+                    style={{ color: "var(--ink-secondary)" }}
+                    onClick={() => switchMode("pair")}
+                  >
+                    Pair with a one-time code
+                  </button>
+                </div>
+              )}
+            </form>
+          ) : (
+            <form onSubmit={submitPair} className="space-y-4">
+              <label
+                className="block space-y-1.5 text-xs font-medium"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                <span>Bridge address</span>
+                <input
+                  className="sanctuary-input font-mono text-sm"
+                  name="bridge"
+                  value={bridge}
+                  onChange={(e) => setBridge(e.target.value)}
+                  placeholder="https://my-computer.local:8766"
+                  autoComplete="url"
+                  inputMode="url"
+                  required
+                />
+              </label>
+
+              <label
+                className="block space-y-1.5 text-xs font-medium"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                <span>Pairing code</span>
+                <input
+                  className="sanctuary-input font-mono tracking-wider"
+                  name="code"
+                  value={code}
+                  onChange={(e) => {
+                    userTouchedRef.current = true;
+                    setCode(e.target.value.toUpperCase());
+                  }}
+                  placeholder="XXXXX-XXXXX"
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  required
+                />
+              </label>
+
+              {desktopFields}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg px-3.5 py-2.5 text-sm"
+                  style={{
+                    background: "var(--accent-rose-soft)",
+                    border: "1px solid color-mix(in srgb, var(--accent-rose) 38%, transparent)",
+                    color: "var(--accent-rose)",
+                  }}
+                >
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={busy} className="sanctuary-btn-primary w-full py-2.5">
+                <KeyRound className="h-4 w-4" />
+                {busy ? "Pairing…" : "Pair this device"}
+              </button>
+
+              {(passwordEnabled || !bridge.trim()) && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    className="text-xs font-medium transition-colors hover:underline"
+                    style={{ color: "var(--ink-secondary)" }}
+                    onClick={() => switchMode("login")}
+                  >
+                    Sign in with password instead
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+
+          {onCancel && (
+            <div className="mt-4 border-t pt-3 text-center" style={{ borderColor: "var(--border-subtle)" }}>
+              <button type="button" className="sanctuary-btn-ghost text-xs" onClick={onCancel}>
+                Back to active host
+              </button>
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+          {mode === "pair" ? (
+            <>
+              Run <code>atma_agent.py invite</code> on your Omni Host to generate a one-time code.
+            </>
+          ) : isDesktop ? (
+            "Your session token is stored strictly in your OS Keychain and never written to disk in plaintext."
+          ) : (
+            "Your session token is stored only in this browser's IndexedDB and can be revoked anytime."
+          )}
+        </p>
+      </div>
     </main>
   );
 }
+
+export const SignIn = Pair;

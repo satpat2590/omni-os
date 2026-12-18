@@ -96,6 +96,269 @@
         }
       }
     },
+    "/api/auth/status": {
+      "get": {
+        "operationId": "authStatus",
+        "summary": "Whether password sign-in and pairing are enabled on this bridge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "webLogin",
+        "summary": "Sign in with username and password for a scoped web session credential",
+        "responses": {
+          "200": {
+            "description": "Signed in: store the credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebLoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebLoginBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "webLogout",
+        "summary": "Revoke the caller's own connection credential immediately",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/auth/users": {
+      "get": {
+        "operationId": "listWebUsers",
+        "summary": "List web sign-in users (owner-only; never includes password hashes)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      },
+      "post": {
+        "operationId": "upsertWebUser",
+        "summary": "Create or update a web sign-in user (owner-only)",
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebUserUpsertBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/users/{username}/disable": {
+      "parameters": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "disableWebUser",
+        "summary": "Disable a web sign-in user and revoke their active web sessions (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisabledWebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "summary": "List granted connections and web sessions without exposing token hashes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/connections/{connection_id}/revoke": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "revokeConnection",
+        "summary": "Revoke a connection credential (owner-only; use /api/auth/logout for self)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
     "/api/openapi.json": {
       "get": {
         "operationId": "openapi",
@@ -1423,6 +1686,144 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/skill-tree/nodes/{tag_id}": {
+      "parameters": [
+        {
+          "name": "tag_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeNode",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/skill-tree/categories/{category}": {
+      "parameters": [
+        {
+          "name": "category",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeCategory",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
     "/api/board": {
       "get": {
         "operationId": "listBoardCards",
@@ -1638,6 +2039,368 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BoardCommentBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/capabilities": {
+      "get": {
+        "operationId": "getHostCapabilities",
+        "summary": "Host gateway capabilities, release metadata, and installed Omni domains",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostCapabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/overview": {
+      "get": {
+        "operationId": "getHostOverview",
+        "summary": "Host health, build sync, domain/job/plugin counts, spend, and failure summary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/domains": {
+      "get": {
+        "operationId": "listHostDomains",
+        "summary": "Registered Omni domains on this host (always includes built-in Atma)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostDomain"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "createHostDomain",
+        "summary": "Register a new custom Omni domain on this host (owner-only)",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostDomain"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostDomainCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/domains/raga/summary": {
+      "get": {
+        "operationId": "getRagaDomainSummary",
+        "summary": "Read-only listening summary for the Raga music domain (degrades cleanly when unconfigured)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagaSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/domains/{slug}": {
+      "parameters": [
+        {
+          "name": "slug",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteHostDomain",
+        "summary": "Remove a custom Omni domain from the host registry (owner-only; refuses built-in atma)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostDomainRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/host/jobs": {
+      "get": {
+        "operationId": "listHostJobs",
+        "summary": "Registered Omni Core jobs with schedule, budget, and latest run status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostJob"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/jobs/{name}/run": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "runHostJob",
+        "summary": "Trigger a manual run of a registered Omni Core job (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostJobRunResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/host/ledger": {
+      "get": {
+        "operationId": "listHostLedger",
+        "summary": "Recent Omni Core job runs from the run ledger, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostLedgerEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/classifier": {
+      "get": {
+        "operationId": "getHostClassifier",
+        "summary": "Non-secret classifier configuration for this host (never returns raw API keys)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostClassifierConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "patch": {
+        "operationId": "updateHostClassifier",
+        "summary": "Update non-secret classifier settings for this host (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostClassifierConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostClassifierUpdate"
               }
             }
           }
@@ -2104,6 +2867,140 @@
         "title": "ExternalActionCreate",
         "type": "object"
       },
+      "HostClassifierUpdate": {
+        "additionalProperties": false,
+        "description": "Body of ``PATCH /api/host/classifier`` (non-secret settings only).",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "static",
+                  "local",
+                  "hybrid",
+                  "api"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Endpoint"
+          },
+          "max_calls_per_pass": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Calls Per Pass"
+          },
+          "share_growth_context": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Share Growth Context"
+          }
+        },
+        "title": "HostClassifierUpdate",
+        "type": "object"
+      },
+      "HostDomainCreate": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/host/domains``.",
+        "properties": {
+          "slug": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "HostDomainCreate",
+        "type": "object"
+      },
       "NewTask": {
         "additionalProperties": false,
         "description": "The body of ``POST /api/tasks``.",
@@ -2491,6 +3388,80 @@
           }
         },
         "title": "TaskVerificationBody",
+        "type": "object"
+      },
+      "WebLoginBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/login``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebLoginBody",
+        "type": "object"
+      },
+      "WebUserUpsertBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/users``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "role": {
+            "default": "viewer",
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "display_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebUserUpsertBody",
         "type": "object"
       },
       "Error": {
@@ -2944,6 +3915,16 @@
               {
                 "type": "string",
                 "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -4013,20 +4994,41 @@
         "type": "object",
         "required": [
           "name",
+          "tag_id",
+          "category",
           "points",
           "verified_points",
           "self_verified_points",
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
           "category": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "path": {
             "type": "string"
@@ -4049,6 +5051,20 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
@@ -4069,6 +5085,8 @@
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
@@ -4101,10 +5119,267 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SkillTreeNode"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeActiveTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "is_active",
+          "due_date",
+          "progress",
+          "soul_tree_paths"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soul_tree_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeRecentCompletion": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "points",
+          "credit_state",
+          "verdict",
+          "completed_at",
+          "notes",
+          "source",
+          "connection_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "credit_state": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "self_verified",
+              "unverified"
+            ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "needs_owner"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeNodeDetail": {
+        "type": "object",
+        "required": [
+          "kind",
+          "tag_id",
+          "name",
+          "category",
+          "path",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "verified_completions",
+          "last_completed_at",
+          "active_tasks",
+          "recent_completions"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "category"
+            ]
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string",
+            "enum": [
+              "all",
+              "trusted",
+              "verified"
+            ]
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "verified_completions": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeActiveTask"
+            }
+          },
+          "recent_completions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeRecentCompletion"
             }
           }
         },
@@ -4414,6 +5689,793 @@
             "type": "integer"
           },
           "comment": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "AuthStatus": {
+        "type": "object",
+        "required": [
+          "password_login_enabled",
+          "pairing_enabled"
+        ],
+        "properties": {
+          "password_login_enabled": {
+            "type": "boolean"
+          },
+          "pairing_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WebLoginResult": {
+        "type": "object",
+        "required": [
+          "connection_id",
+          "name",
+          "permissions",
+          "credential",
+          "username",
+          "display_name",
+          "role",
+          "expires_at",
+          "mcp_url",
+          "rest_base"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential": {
+            "type": "string",
+            "description": "Shown once. Send it as Authorization: Bearer."
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mcp_url": {
+            "type": "string"
+          },
+          "rest_base": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RevokedConnection": {
+        "type": "object",
+        "required": [
+          "revoked",
+          "connection_id"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "WebUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "permissions",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DisabledWebUser": {
+        "type": "object",
+        "required": [
+          "disabled",
+          "username"
+        ],
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "permissions",
+          "created_at",
+          "active",
+          "is_current"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_current": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostDomainSummary": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "builtin",
+          "has_web_view",
+          "desktop_bundle_id",
+          "status"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "has_web_view": {
+            "type": "boolean"
+          },
+          "desktop_bundle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostCapabilities": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "release",
+          "commit",
+          "min_desktop_version",
+          "capabilities",
+          "installed_domains"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "integer"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_desktop_version": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installed_domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostDomainSummary"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostOverview": {
+        "type": "object",
+        "required": [
+          "release",
+          "commit",
+          "web_build",
+          "web_stale",
+          "domains_count",
+          "jobs_count",
+          "plugins_enabled",
+          "monthly_spend_usd",
+          "recent_failures",
+          "database_ok",
+          "core_configured"
+        ],
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web_build": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domains_count": {
+            "type": "integer"
+          },
+          "jobs_count": {
+            "type": "integer"
+          },
+          "plugins_enabled": {
+            "type": "integer"
+          },
+          "monthly_spend_usd": {
+            "type": "number"
+          },
+          "recent_failures": {
+            "type": "integer"
+          },
+          "database_ok": {
+            "type": "boolean"
+          },
+          "core_configured": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostDomain": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "builtin",
+          "path",
+          "job_count",
+          "desktop_bundle_id",
+          "status"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "job_count": {
+            "type": "integer"
+          },
+          "desktop_bundle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostDomainRemoved": {
+        "type": "object",
+        "required": [
+          "removed",
+          "slug"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "HostJob": {
+        "type": "object",
+        "required": [
+          "name",
+          "domain",
+          "harness",
+          "schedule",
+          "monthly_usd",
+          "enabled",
+          "last_status",
+          "last_run_at"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostJobRunResult": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostLedgerEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "job_name",
+          "domain",
+          "status",
+          "started_at",
+          "finished_at",
+          "duration_ms",
+          "cost_usd",
+          "summary"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "job_name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostClassifierConfig": {
+        "type": "object",
+        "required": [
+          "mode",
+          "provider",
+          "endpoint",
+          "max_calls_per_pass",
+          "share_growth_context",
+          "api_key_configured"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "static",
+              "local",
+              "hybrid",
+              "api"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "max_calls_per_pass": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "share_growth_context": {
+            "type": "boolean"
+          },
+          "api_key_configured": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaRecentPlay": {
+        "type": "object",
+        "required": [
+          "track_name",
+          "artist_name",
+          "played_at"
+        ],
+        "properties": {
+          "track_name": {
+            "type": "string"
+          },
+          "artist_name": {
+            "type": "string"
+          },
+          "played_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaTopArtist": {
+        "type": "object",
+        "required": [
+          "name",
+          "plays"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaSummary": {
+        "type": "object",
+        "required": [
+          "available",
+          "configured",
+          "tracks_count",
+          "recent_plays",
+          "top_artists",
+          "last_synced_at",
+          "desktop_bundle_id"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "tracks_count": {
+            "type": "integer"
+          },
+          "recent_plays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RagaRecentPlay"
+            }
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RagaTopArtist"
+            }
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "desktop_bundle_id": {
             "type": "string"
           }
         },
