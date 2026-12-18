@@ -43,6 +43,7 @@ import {
 import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
 import { Perform } from "./Perform";
+import { Ensemble } from "./Ensemble";
 const pages = [
   "Listen",
   "Visualize",
@@ -51,6 +52,7 @@ const pages = [
   "Perform",
   "Spotify",
   "Host",
+  "Ensemble",
 ];
 function useSaved<T>(key: string, initial: T) {
   const [v, set] = useState<T>(
@@ -319,7 +321,7 @@ function App() {
         return;
       }
       if (overlay) return;
-      if (/^[1-7]$/.test(k)) navigate(Number(k) - 1);
+      if (/^[1-8]$/.test(k)) navigate(Number(k) - 1);
       if (k === "f") full();
       if (k === "v") navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
@@ -621,6 +623,8 @@ function App() {
             </section>
           )}
         </main>
+      ) : page === 7 ? (
+        <Ensemble volume={volume} setVolume={setVolume} />
       ) : page === 6 ? (
         <Remote volume={volume} />
       ) : page === 5 ? (
@@ -768,7 +772,7 @@ function App() {
                 L: "Repeat",
                 F: "Fullscreen",
                 V: "Immersive view",
-                "1–6": "Workspaces",
+                "1–8": "Workspaces",
                 "⌘ / Ctrl + K": "Commands",
               }).map(([k, v]) => (
                 <p key={k}>
