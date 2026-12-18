@@ -5,6 +5,8 @@ description: Execute Atma's 3-tier Soul Tree drift retraining workflow (Tier 0 z
 
 # Retraining & Snapshotting After Soul Tree Drift
 
+> **Inside The Gardener (`OMNI_GARDENER=1` / `OMNI_SCOPE=gardener`):** Do **NOT** run manual `scripts/atma-train`, `atma soul-tree snapshot --mark-trained`, or `pip`/`uv pip` commands. Use the `gardener_sync_odin` tool (via an explicit `sync Odin` request) with the claimed board card — it runs independent review, drift tier selection, training, holdout gating, snapshot/pack versioning, and PR creation automatically using the preconfigured `$OMNI_GARDENER_PYTHON` / `$ATMA_PYTHON` environment.
+
 1. **Evaluate drift tier against the latest trained baseline (see `atma/soul_tree/AGENTS.md` and `atma/soul_tree/drift_policy.yaml`):**
    ```bash
    atma/bin/atma soul-tree drift --against v2-baseline --json
