@@ -461,3 +461,56 @@ def test_gardener_launcher_uses_green_theme_in_interactive_mode(tmp_path):
     headless = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
     assert headless.returncode == 0, headless.stderr
     assert "--use-theme" not in headless.stdout.splitlines()
+
+
+def test_gardener_tui_session_start_renders_header_without_error(tmp_path):
+    telem_dir = tmp_path / "traces"
+    out = _run_gardener_node_ts(
+        f"""
+const handlers = new Map();
+const commands = new Map();
+const pi = {{
+  on(event, fn) {{
+    if (!handlers.has(event)) handlers.set(event, []);
+    handlers.get(event).push(fn);
+  }},
+  registerTool() {{}},
+  registerCommand(name, def) {{ commands.set(name, def); }},
+}};
+mod.default(pi);
+let headerFactory = null;
+let statusText = "";
+const ctx = {{
+  cwd: {json.dumps(str(REPO_ROOT))},
+  mode: "tui",
+  model: {{ id: "deepseek/deepseek-v4.1-flash-1214", provider: "openrouter" }},
+  ui: {{
+    setStatus(_id, text) {{ statusText = text; }},
+    setHeader(factory) {{ headerFactory = factory; }},
+    notify() {{}},
+  }},
+  sessionManager: {{
+    getSessionId: () => "sess-tui-header",
+    getSessionFile: () => "/tmp/fake-tui.jsonl",
+  }},
+}};
+for (const fn of handlers.get("session_start") || []) {{
+  await fn({{ type: "session_start", reason: "startup" }}, ctx);
+}}
+const fakeTheme = {{ fg: (_role, text) => text }};
+const rendered = headerFactory ? headerFactory(null, fakeTheme).render(100) : null;
+console.log(JSON.stringify({{ hasCommand: commands.has("gardener-header"), statusText, rendered }}));
+""",
+        env_overrides={
+            "OMNI_GARDENER": "1",
+            "OMNI_SCOPE": "gardener",
+            "OMNI_GARDENER_TELEMETRY_DIR": str(telem_dir),
+            "OMNI_GARDENER_BRANCH": "agent/pi/gardener-soul-tree",
+        },
+    )
+    assert out["hasCommand"] is True
+    assert "Gardener |" in out["statusText"]
+    assert isinstance(out["rendered"], list) and len(out["rendered"]) >= 6
+    joined = "\n".join(out["rendered"])
+    assert "Atma Soul Tree Curator" in joined
+    assert "nodes" in joined

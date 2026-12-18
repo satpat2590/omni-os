@@ -243,6 +243,19 @@ function computeSnapshotDelta(repoRoot: string, nodes: TreeNodeSummary[]): Snaps
   }
 }
 
+function currentGitBranch(cwd: string): string {
+  try {
+    const out = execFileSync("git", ["-C", cwd, "symbolic-ref", "--quiet", "--short", "HEAD"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (out) return out;
+  } catch {
+    // Fall back to OMNI_GARDENER_BRANCH when detached or git unavailable.
+  }
+  return (process.env.OMNI_GARDENER_BRANCH || "").trim();
+}
+
 function gitDirtyFiles(cwd: string): string[] {
   try {
     const out = execFileSync("git", ["-C", cwd, "status", "--porcelain"], {
@@ -755,6 +768,8 @@ export default function (pi: ExtensionAPI) {
     auditState = "Unaudited";
   }
 
+  let headerInfo = { nodeCount: 0, branch: "", deltaTag: "no-snap", auditState: "Unaudited" };
+
   function refreshStatus(ctx: { cwd: string; ui: { setStatus: (id: string, text: string) => void } }) {
     const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
     if (!repoRoot) return;
@@ -764,6 +779,12 @@ export default function (pi: ExtensionAPI) {
     const dirty = gitDirtyFiles(repoRoot);
     const dirtyTag = dirty.length > 0 ? `${dirty.length} dirty` : "clean";
     const deltaTag = delta ? `+${delta.added}/-${delta.removed} vs ${delta.snapshotName}` : "no-snap";
+    headerInfo = {
+      nodeCount: nodes.length,
+      branch: currentGitBranch(repoRoot),
+      deltaTag,
+      auditState,
+    };
     ctx.ui.setStatus("gardener", `Gardener | ${nodes.length} nodes | ${dirtyTag} | ${deltaTag} | ${auditState}`);
   }
 
@@ -809,17 +830,7 @@ export default function (pi: ExtensionAPI) {
     }
     ctx.ui.setHeader((_tui: unknown, theme: Theme) => ({
       render(_width: number): string[] {
-        const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
-        const nodes = repoRoot ? parseSoulTreeSummary(path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml")) : [];
-        const delta = repoRoot ? computeSnapshotDelta(repoRoot, nodes) : null;
-        const branch = repoRoot ? currentGitBranch(repoRoot) : "";
-        const deltaTag = delta ? `+${delta.added}/-${delta.removed} vs ${delta.snapshotName}` : "no-snap";
-        return buildGardenerHeaderLines(theme, {
-          nodeCount: nodes.length,
-          branch,
-          deltaTag,
-          auditState,
-        });
+        return buildGardenerHeaderLines(theme, headerInfo);
       },
       invalidate() {},
     }));
@@ -838,8 +849,8 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (event, ctx) => {
     ensureTelemetrySession(ctx, event?.reason || "startup", event?.reason === "new" || event?.reason === "fork");
-    applyGardenerHeader(ctx);
     refreshStatus(ctx);
+    applyGardenerHeader(ctx);
   });
 
   pi.on("turn_end", async (event, ctx) => {
