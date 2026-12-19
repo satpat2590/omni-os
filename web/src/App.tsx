@@ -50,7 +50,7 @@ import { SoulTree, type SoulTreePulse } from "./screens/SoulTree";
 import { TaskForm } from "./screens/TaskForm";
 import { Today } from "./screens/Today";
 import { forgetDevice, loadConnection, saveConnection, suggestedBridge } from "./store/connection";
-import { cachedRead, kv } from "./store/db";
+import { cachedRead, hostScope, saveCached } from "./store/db";
 import { type CheckInResult, pending, type QueuedCheckIn, replay } from "./store/queue";
 import { creditOf } from "./tasks";
 import { computeAtmaAura } from "./theme/domains";
@@ -203,7 +203,7 @@ export function App() {
   const fetchSkillTree = useCallback(async (c: Connection, activeCredit: CreditFilter) => {
     try {
       if (activeCredit === "all") {
-        const read = await cachedRead("skillTree", () => api.getSkillTree(c, "all"), isOffline);
+        const read = await cachedRead(hostScope(c), "skillTree", () => api.getSkillTree(c, "all"), isOffline);
         setSkillTree(read.value);
       } else {
         const nextTree = await api.getSkillTree(c, activeCredit);
@@ -225,9 +225,9 @@ export function App() {
 
   const refresh = useCallback(
     async (c: Connection, activeCredit: CreditFilter = creditRef.current) => {
-      setQueued(await pending());
+      setQueued(await pending(c));
       try {
-        const read = await cachedRead("tasks", () => api.listTasks(c), isOffline);
+        const read = await cachedRead(hostScope(c), "tasks", () => api.listTasks(c), isOffline);
         setTasks(read.value);
         setSavedAt(read.savedAt);
       } catch (error) {
@@ -240,7 +240,12 @@ export function App() {
         setTasks((current) => current ?? []);
       }
       try {
-        const read = await cachedRead("completions", () => api.listCompletions(c, PAGE_SIZE, 0), isOffline);
+        const read = await cachedRead(
+          hostScope(c),
+          "completions",
+          () => api.listCompletions(c, PAGE_SIZE, 0),
+          isOffline,
+        );
         setCompletions(read.value);
         setHasMoreCompletions(read.value.length >= PAGE_SIZE);
       } catch (error) {
@@ -275,7 +280,7 @@ export function App() {
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
     const timer = window.setInterval(() => {
-      pending().then((items) => {
+      pending(conn).then((items) => {
         if (items.length) sync(conn);
       });
     }, 30000);
@@ -378,6 +383,8 @@ export function App() {
         setCompletions(null);
         setSkillTree(null);
         setHostCaps(null);
+        setQueued([]);
+        setSavedAt(null);
         setRevoked(false);
         setConn(next);
         setFlash(`Switched host to ${next.label || next.bridge}.`);
@@ -445,7 +452,7 @@ export function App() {
     if (!Array.isArray(completions)) return;
     const next = completions.map((c) => (c.id === updated.id ? updated : c));
     setCompletions(next);
-    await kv.set("cache:completions", { at: new Date().toISOString(), value: next });
+    if (conn) await saveCached(hostScope(conn), "completions", next);
     setFlash(`Confirmed “${updated.task_title}”.`);
     if (conn) void fetchSkillTree(conn, creditRef.current);
   }

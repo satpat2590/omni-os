@@ -63,24 +63,65 @@ export async function clearAll(): Promise<void> {
   await run(QUEUE, "readwrite", (s) => s.clear());
 }
 
+/**
+ * Whose data a saved copy or a queued check-in is: the bridge it came from and the user signed in
+ * there. Task ids only mean something on their own bridge, so the desktop app, which keeps several
+ * hosts, must never show one host's copy or send one host's check-ins to another. A re-pair with
+ * the same bridge and user keeps the same scope, so check-ins queued before it are still sent.
+ * Percent-encoded, so it never holds the ":" that separates a cache key's parts.
+ */
+export function hostScope(host: { bridge: string; username?: string | null }): string {
+  const bridge = host.bridge.trim().replace(/\/+$/, "").toLowerCase();
+  return `${encodeURIComponent(bridge)}~${encodeURIComponent(host.username?.trim() ?? "")}`;
+}
+
+function cacheKey(scope: string, key: string): string {
+  return `cache:${scope}:${key}`;
+}
+
+/** A copy saved before copies were kept per host: `cache:<name>`, with no scope. */
+const LEGACY_CACHE_KEY = /^cache:[^:]+$/;
+
+/**
+ * Forget one host's offline copy and unsent check-ins, leaving every other host's alone. Copies and
+ * check-ins saved before they carried a scope go too, since they can't be told apart.
+ */
+export async function clearScope(scope: string): Promise<void> {
+  const keys = await run<IDBValidKey[]>(KV, "readonly", (s) => s.getAllKeys());
+  for (const key of keys) {
+    if (typeof key !== "string") continue;
+    if (key.startsWith(cacheKey(scope, "")) || LEGACY_CACHE_KEY.test(key)) await kv.delete(key);
+  }
+  const items = await queueStore.all<{ requestId: string; scope?: string }>();
+  for (const item of items) {
+    if (item.scope === undefined || item.scope === scope) await queueStore.delete(item.requestId);
+  }
+}
+
 export interface Cached<T> {
   at: string;
   value: T;
 }
 
+/** Save one host's copy of a read, as `cachedRead` would. */
+export async function saveCached<T>(scope: string, key: string, value: T): Promise<void> {
+  await kv.set(cacheKey(scope, key), { at: new Date().toISOString(), value } satisfies Cached<T>);
+}
+
 /** Read through the network, keeping a copy; when the bridge can't be reached, the last copy. */
 export async function cachedRead<T>(
+  scope: string,
   key: string,
   load: () => Promise<T>,
   isOffline: (error: unknown) => boolean,
 ): Promise<{ value: T; savedAt: string | null }> {
   try {
     const value = await load();
-    await kv.set(`cache:${key}`, { at: new Date().toISOString(), value } satisfies Cached<T>);
+    await saveCached(scope, key, value);
     return { value, savedAt: null };
   } catch (error) {
     if (!isOffline(error)) throw error;
-    const saved = await kv.get<Cached<T>>(`cache:${key}`);
+    const saved = await kv.get<Cached<T>>(cacheKey(scope, key));
     if (!saved) throw error;
     return { value: saved.value, savedAt: saved.at };
   }
