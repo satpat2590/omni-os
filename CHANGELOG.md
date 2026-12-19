@@ -4,6 +4,26 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.13 — 2026-12-19
+
+Covers everything merged since v0.0.12 (`35a6c97`). First release whose desktop apps update themselves; apps installed from earlier releases need one manual reinstall.
+
+### Omni Desktop and web app
+- Desktop app updates itself from signed GitHub releases: update banner, `latest.json` manifest, signing key in a tag-only `release` environment (#182)
+- `VERSION` is stamped into every web and desktop package, and CI fails on drift; installers now carry the release number, and the desktop version check works (#181)
+- Desktop sends every bridge request through the native client, so pairing works without CORS settings; clearer certificate hints when pairing fails (#179)
+- Offline check-ins and saved reads are kept per host, so switching hosts on desktop never sends one host's check-ins to another (#178)
+
+### Odin classifier and Soul Tree
+- Hierarchical and lexical scaling fixes, and BM25+ scale invariance, for larger Soul Trees (#176)
+- Tier 2: fix the train/eval mismatch and observer false abstains (#174), use a max-min safety margin in OOF logit-shift calibration (#173), fix `PyTorchEncoderTrainer` convergence and the Gardener ONNX gate (#172)
+
+### Gardener (Pi)
+- Interactive TUI startup menu, Atma target auto-detection and a custom green footer (#171)
+
+### Raga
+- Play, record and edit the Ensemble from the keyboard (#177)
+
 ## v0.0.12 — 2026-12-18
 
 Covers everything merged since v0.0.11 (`eb8ea22`).
