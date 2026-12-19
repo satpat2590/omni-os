@@ -107,7 +107,7 @@ def encoder_scorer(directory, node_ids):
 def candidate(tier, directory, nlp):
     from utils.classifiers.base import SoulTreeView
     from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
-    from utils.classifiers.dual_system import DualSystemClassifier
+    from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
     from utils.classifiers.eval import (evaluate, evaluate_trained_split, check_expansion_regression_gate,
                                         load_latest_trained_snapshot, trained_node_ids_from_snapshot)
     from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
@@ -124,7 +124,7 @@ def candidate(tier, directory, nlp):
         dataset = directory / "dev.json"
         dataset.write_text(json.dumps({"cases": dev}))
         options = (["--nlp-dir", str(nlp)] if tier == 1 else
-                   ["--epochs", "3", "--lr", "0.00002", "--export-onnx"])
+                   ["--epochs", "8", "--lr", "0.00003", "--batch-size", "32", "--export-onnx"])
         if tier == 2 and os.environ.get("GARDENER_ENCODER_MODEL"):
             options.extend(["--model-id", os.environ["GARDENER_ENCODER_MODEL"]])
         run("scripts/atma-train", "--backend", backend, "--dataset", dataset, "--split", "dev_cal",
@@ -141,7 +141,17 @@ def candidate(tier, directory, nlp):
             ids = metadata["node_ids"]
             if ids != [node.id for node in view.nodes]:
                 raise ValueError("Candidate label order differs from the tree")
-            model = ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids))
+            model = DualSystemClassifier(
+                system1=ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids), nlp_dir=nlp),
+                policy=DualSystemPolicy(
+                    auto_tag_threshold=0.50,
+                    secondary_threshold=0.50,
+                    secondary_min_ratio=0.85,
+                    margin_threshold=0.15,
+                    global_margin_threshold=0.15,
+                    sibling_backoff_enabled=False,
+                ),
+            )
     metrics = gate(evaluate(model, tree=view, cases=holdout), len(holdout))
     baseline = load_latest_trained_snapshot(SNAPS)
     regression = evaluate_trained_split(model, cases=dev + holdout, tree=view,

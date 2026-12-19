@@ -941,6 +941,8 @@ class ModernDiscriminativeClassifier:
         self._custom_encoder = encoder
         self._loaded_backend: Any = None
         self._loaded_retriever: Any = None
+        self._onnx_observer: Any = None
+        self._onnx_observer_checked = False
         self._hf_tree_cache: dict[str, dict[str, Any]] = {}
         self.gliclass_chunk_size = 24
         if name:
@@ -1069,6 +1071,27 @@ class ModernDiscriminativeClassifier:
         ranked.sort(key=lambda item: (-item[1], item[0].id))
         return ranked
 
+    def _check_onnx_observer(self, query_text: str) -> tuple[float, str | None]:
+        """Run optional local ONNX NLI observer check when ``nlp_dir`` has ``verifier.onnx``."""
+        if not self._onnx_observer_checked:
+            self._onnx_observer_checked = True
+            if (
+                self.nlp_dir is not None
+                and (self.nlp_dir / "verifier.onnx").is_file()
+                and (self.nlp_dir / "verifier.json").is_file()
+            ):
+                self._onnx_observer = ONNXCrossEncoder(self.nlp_dir, device=self.device_pref)
+        if self._onnx_observer is None:
+            return 0.0, None
+        obs_prob = float(
+            self._onnx_observer.predict_entailment(
+                [(query_text, "I am there to observe someone else's activity.")]
+            )[0]
+        )
+        if obs_prob >= self.observer_entailment_threshold:
+            return obs_prob, "observer_entailment"
+        return 0.0, None
+
     def _score_with_backend(
         self,
         query_text: str,
@@ -1076,6 +1099,9 @@ class ModernDiscriminativeClassifier:
         tree: SoulTreeView,
     ) -> tuple[dict[str, float], float, str | None]:
         if self._scorer_fn is not None:
+            obs_prob, obs_reason = self._check_onnx_observer(query_text)
+            if obs_reason is not None:
+                return ({node.id: 0.0 for node in candidates}, obs_prob, obs_reason)
             raw = self._scorer_fn(query_text, candidates)
             return (
                 {node.id: max(0.0, min(1.0, float(raw.get(node.id, 0.0)))) for node in candidates},
@@ -1084,6 +1110,9 @@ class ModernDiscriminativeClassifier:
             )
 
         if self.mode == "prototype_head":
+            obs_prob, obs_reason = self._check_onnx_observer(query_text)
+            if obs_reason is not None:
+                return ({node.id: 0.0 for node in candidates}, obs_prob, obs_reason)
             model = self._load_prototype_head()
             scores = model.predict_scores(query_text, tree=tree)
             allowed = {n.id for n in candidates}

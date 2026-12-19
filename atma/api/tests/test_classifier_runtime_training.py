@@ -387,3 +387,136 @@ def test_train_cli_and_script_invocation(tmp_path: Path, capsys: pytest.CaptureF
         check=True,
     )
     assert json.loads(proc.stdout)["device"]["kind"] == "cpu"
+
+
+def test_pytorch_encoder_trainer_multifacet_seed_and_onnx_export(tmp_path: Path) -> None:
+    """Offline end-to-end test of PyTorchEncoderTrainer multi-facet bank, excludes, and ONNX export."""
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    tokenizers = pytest.importorskip("tokenizers")
+    onnxruntime = pytest.importorskip("onnxruntime")
+
+    # Build a tiny offline local BERT backbone + fast WordLevel tokenizer (zero network access).
+    model_dir = tmp_path / "tiny-bert"
+    model_dir.mkdir()
+    vocab = {
+        "[PAD]": 0, "[UNK]": 1, "[CLS]": 2, "[SEP]": 3,
+        "walk": 4, "hike": 5, "trail": 6, "python": 7, "pytest": 8,
+        "sql": 9, "postgres": 10, "tax": 11, "return": 12, "buy": 13, "milk": 14,
+    }
+    tok_backend = tokenizers.Tokenizer(tokenizers.models.WordLevel(vocab=vocab, unk_token="[UNK]"))
+    tok_backend.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
+    tok_backend.post_processor = tokenizers.processors.TemplateProcessing(
+        single="[CLS] $A [SEP]",
+        special_tokens=[("[CLS]", 2), ("[SEP]", 3)],
+    )
+    fast_tok = transformers.PreTrainedTokenizerFast(
+        tokenizer_object=tok_backend,
+        unk_token="[UNK]",
+        pad_token="[PAD]",
+        cls_token="[CLS]",
+        sep_token="[SEP]",
+    )
+    fast_tok.save_pretrained(str(model_dir))
+    cfg_bert = transformers.BertConfig(
+        vocab_size=len(vocab),
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=32,
+        max_position_embeddings=64,
+    )
+    transformers.BertModel(cfg_bert).save_pretrained(str(model_dir))
+
+    tree = _mini_tree()
+    examples = [
+        TrainingExample(title="Write pytest tests in python", node_ids=("mental/cs/python",)),
+        TrainingExample(title="Tune postgres sql query", node_ids=("mental/cs/databases",)),
+        TrainingExample(title="Hike mountain trail", node_ids=("physical/movement/hiking",)),
+        TrainingExample(title="File tax return", node_ids=("financial/taxes",)),
+        TrainingExample(title="Buy milk", expect_abstain=True),
+    ]
+
+    out_dir = tmp_path / "pt-out"
+    trainer = PyTorchEncoderTrainer(base_model=str(model_dir))
+    result = trainer.train(
+        tree,
+        examples,
+        out_dir,
+        TrainingConfig(
+            device="cpu",
+            epochs=2,
+            batch_size=4,
+            learning_rate=1e-3,
+            calibrate_head=False,
+            export_onnx=True,
+        ),
+    )
+
+    assert result.manifest.backend_type == "pytorch_encoder"
+    assert result.manifest.matches_tree(tree)
+    assert result.manifest.node_ids == [n.id for n in tree.nodes]
+    assert result.metrics["num_examples"] == len(examples)
+    assert result.metrics["num_tree_seed_examples"] >= len(tree.nodes)
+    assert (out_dir / "model.pt").is_file()
+    assert (out_dir / "model.onnx").is_file()
+    assert (out_dir / "tokenizer" / "tokenizer.json").is_file()
+
+    # Verify exported ONNX runs cleanly with onnxruntime and emits finite (1, num_nodes) logits.
+    rt_tok = tokenizers.Tokenizer.from_file(str(out_dir / "tokenizer" / "tokenizer.json"))
+    rt_tok.enable_truncation(max_length=128)
+    enc = rt_tok.encode("Write pytest tests in python")
+    sess = onnxruntime.InferenceSession(str(out_dir / "model.onnx"), providers=["CPUExecutionProvider"])
+    (logits,) = sess.run(
+        ["logits"],
+        {
+            "input_ids": np.array([enc.ids], dtype=np.int64),
+            "attention_mask": np.array([enc.attention_mask], dtype=np.int64),
+        },
+    )
+    assert logits.shape == (1, len(tree.nodes))
+    assert np.isfinite(logits).all()
+    assert torch.load(out_dir / "model.pt", map_location="cpu", weights_only=False)["node_ids"] == [
+        n.id for n in tree.nodes
+    ]
+
+
+def test_dual_system_global_margin_threshold_blocks_cross_branch_coin_flip_only() -> None:
+    """global_margin_threshold abstains on cross-branch ties while preserving clear & 2-tag cases."""
+    from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
+    from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+
+    tree = _mini_tree()
+    policy = DualSystemPolicy(
+        auto_tag_threshold=0.50,
+        secondary_threshold=0.50,
+        secondary_min_ratio=0.85,
+        margin_threshold=0.15,
+        global_margin_threshold=0.15,
+        sibling_backoff_enabled=False,
+    )
+
+    # 1. Cross-branch borderline coin flip (python 0.56 vs taxes 0.48 -> gap 0.08 < 0.15) -> abstain
+    s1_tie = ModernDiscriminativeClassifier(
+        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.56, "financial/taxes": 0.48}
+    )
+    res_tie = DualSystemClassifier(system1=s1_tie, policy=policy).classify("ambiguous task", tree=tree)
+    assert res_tie.method == "needs_context"
+
+    # 2. Clear single-tag winner (python 0.72 vs taxes 0.30 -> gap 0.42 >= 0.15) -> auto-tag
+    s1_clear = ModernDiscriminativeClassifier(
+        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.72, "financial/taxes": 0.30}
+    )
+    res_clear = DualSystemClassifier(system1=s1_clear, policy=policy).classify("write python", tree=tree)
+    assert res_clear.method == "dual:system1"
+    assert res_clear.node_id == "mental/cs/python"
+
+    # 3. Genuine 2-tag multi-label (python 0.80 + taxes 0.74, both selected; next unrelated 0.10) -> keep both!
+    s1_multi = ModernDiscriminativeClassifier(
+        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.80, "financial/taxes": 0.74, "physical/movement/walking": 0.10}
+    )
+    res_multi = DualSystemClassifier(system1=s1_multi, policy=policy).classify("build python tax script", tree=tree)
+    assert res_multi.method == "dual:system1"
+    assert res_multi.node_id == "mental/cs/python"
+    assert len(res_multi.secondary) == 1
+    assert res_multi.secondary[0].node_id == "financial/taxes"
