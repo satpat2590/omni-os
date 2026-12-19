@@ -231,42 +231,37 @@ describe("Host Control, Raga & CommandPalette", () => {
   });
 
   it("renders RagaDomain listening summary and native launcher on Desktop", async () => {
-    const invoke = vi.fn(async (cmd: string) => {
+    const summary = {
+      available: true,
+      configured: true,
+      tracks_count: 420,
+      recent_plays: [
+        {
+          track_name: "Raag Yaman",
+          artist_name: "Studio Ensemble",
+          played_at: "2026-12-16T09:00:00Z",
+        },
+      ],
+      top_artists: [{ name: "Studio Ensemble", plays: 18 }],
+      last_synced_at: "2026-12-16T09:05:00Z",
+      desktop_bundle_id: "org.omnios.raga",
+    };
+    // On Desktop every bridge request goes through the shell's lan_fetch, never the webview's fetch.
+    const invoke = vi.fn(async (cmd: string, args?: { req?: { url: string } }) => {
       if (cmd === "check_domain_app") {
         return { installed: true, path: "/Applications/Raga.app", platform: "macos" };
       }
       if (cmd === "launch_domain_app") {
         return { launched: true, detail: "Opened Raga Studio" };
       }
+      if (cmd === "lan_fetch") {
+        const found = args?.req?.url.endsWith("/api/host/domains/raga/summary");
+        return { status: found ? 200 : 404, headers: {}, body: found ? JSON.stringify(summary) : "{}" };
+      }
       return null;
     });
     setPlatformForTest(createTauriPlatformBridge(invoke as never));
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => {
-        if (url.endsWith("/api/host/domains/raga/summary")) {
-          return new Response(
-            JSON.stringify({
-              available: true,
-              configured: true,
-              tracks_count: 420,
-              recent_plays: [
-                {
-                  track_name: "Raag Yaman",
-                  artist_name: "Studio Ensemble",
-                  played_at: "2026-12-16T09:00:00Z",
-                },
-              ],
-              top_artists: [{ name: "Studio Ensemble", plays: 18 }],
-              last_synced_at: "2026-12-16T09:05:00Z",
-              desktop_bundle_id: "org.omnios.raga",
-            }),
-          );
-        }
-        return new Response("{}", { status: 404 });
-      }),
-    );
+    vi.stubGlobal("fetch", vi.fn());
 
     const onFlash = vi.fn();
     render(<RagaDomain conn={VIEWER_CONN} onFlash={onFlash} />);
@@ -276,6 +271,7 @@ describe("Host Control, Raga & CommandPalette", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Open Raga Studio/i }));
     await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Opened Raga Studio"));
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("filters workspaces and Soul Tree leaves inside CommandPalette", async () => {

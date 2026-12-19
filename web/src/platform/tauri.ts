@@ -11,7 +11,6 @@ import {
   type PlatformBridge,
   sanitizeProfileId,
 } from "./bridge";
-import { browserFetchJson } from "./web";
 
 export type TauriInvokeFn = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -149,12 +148,10 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
 
     setActiveProfile: (profileId: string) => invoke<HostProfile[]>("profiles_set_active", { profileId }),
 
+    // Every request goes through the shell's native client, pinned or not. The webview's own fetch
+    // would be a cross-origin call from tauri://localhost (http://tauri.localhost on Windows), which
+    // a bridge refuses unless ATMA_CORS_ORIGINS lists it, and it can't use a pinned CA at all.
     async fetchJson(url: string, options: FetchJsonOptions = {}): Promise<FetchJsonResponse> {
-      const hasPinnedCa = Boolean(options.caFingerprint?.trim() || options.caPem?.trim());
-      if (!hasPinnedCa) {
-        return browserFetchJson(url, options);
-      }
-
       const method = options.method ?? "GET";
       const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
       const hasBody = options.body !== undefined;

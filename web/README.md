@@ -24,7 +24,7 @@ The same build is meant to be wrapped by a desktop and mobile shell (OMNI-117).
    `confirm` lets the app settle check-ins that wait for the owner. Leave it out for a device someone else holds.
 3. Open `/app/` on the device, enter the code, and install the app from the browser's menu (Add to Home Screen on iOS).
 
-If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already (see [the bridge README](../atma/mcp/README.md#rest)).
+If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already. The desktop app needs no entry: it sends its requests from the native shell, which also checks a pinned CA fingerprint when the profile has one (see [the bridge README](../atma/mcp/README.md#rest)).
 
 ## How it keeps your data
 

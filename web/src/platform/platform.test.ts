@@ -154,6 +154,17 @@ describe("PlatformBridge", () => {
       }),
     });
 
+    // An unpinned request goes through lan_fetch too: the webview's fetch would need CORS for its origin
+    vi.stubGlobal("fetch", vi.fn());
+    await desktop.fetchJson("http://127.0.0.1:8766/api/auth/status");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenLastCalledWith("lan_fetch", {
+      req: expect.not.objectContaining({ ca_fingerprint: expect.anything() }),
+    });
+    expect(invoke).toHaveBeenLastCalledWith("lan_fetch", {
+      req: expect.objectContaining({ url: "http://127.0.0.1:8766/api/auth/status", method: "GET" }),
+    });
+
     // Native domain app check & launch
     expect(await desktop.checkDomainApp("org.omnios.raga")).toEqual({
       installed: true,
