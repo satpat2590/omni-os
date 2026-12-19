@@ -132,6 +132,40 @@ def test_single_node_leaf_pillar_is_not_capped_below_multi_child_siblings():
     assert scores["mental/reading-and-research"] > scores["mental/languages"]
 
 
+def test_label_idf_not_diluted_by_descendant_hint_dumps():
+    """Growing unrelated sibling subtrees with generic verbs in local_hints must not crush a pillar's label match."""
+    scorer = LocalHybridScorer()
+    target = Choice(
+        id="mental/reading-and-research",
+        label="Reading and Research",
+        description="Reading books, classics, history, and research.",
+        examples=("Read a book", "Finish two chapters of a biography"),
+        child_names=("Literary Fiction", "History"),
+        local_hints=("Literary Fiction Read a classic novel", "History Read historical primary sources"),
+    )
+    siblings = [target]
+    for i in range(16):
+        siblings.append(
+            Choice(
+                id=f"mental/pillar-{i}",
+                label=f"Specialty Pillar {i}",
+                description=f"Domain {i} fundamentals and practice.",
+                examples=(f"Practice specialty {i} technique",),
+                child_names=(f"Subtopic {i}",),
+                local_hints=(f"Subtopic {i} Read a reference manual and chapter on specialty {i}",),
+            )
+        )
+    scores = scorer.score_choices(
+        "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky",
+        siblings,
+        context={"level": 1, "scope": "mental", "title": "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky"},
+    )
+    assert scores["mental/reading-and-research"] >= 0.35
+    assert scores["mental/reading-and-research"] > max(
+        v for k, v in scores.items() if k != "mental/reading-and-research"
+    )
+
+
 def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserved():
     tree = SoulTreeView.load_default()
     clf = HierarchicalClassifier("local", multi_root=True)

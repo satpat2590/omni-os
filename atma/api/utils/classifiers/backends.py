@@ -531,9 +531,12 @@ class LocalHybridScorer:
         title_content_tokens = set(tokenize(title, remove_stopwords=True))
 
         # Build per-choice token sets (direct vs descendant hints) and IDF across siblings.
+        # Track direct_doc_freq separately from descendant-inclusive doc_freq so growing
+        # descendant hint dumps never dilute the IDF of a node's own label/direct text.
         direct_sets: dict[str, set[str]] = {}
         hint_sets: dict[str, set[str]] = {}
         label_tokens_map: dict[str, set[str]] = {}
+        direct_doc_freq: dict[str, int] = {}
         doc_freq: dict[str, int] = {}
 
         for choice in choices:
@@ -552,6 +555,8 @@ class LocalHybridScorer:
             direct_sets[choice.id] = direct_toks
             hint_sets[choice.id] = hint_toks
 
+            for tok in direct_toks:
+                direct_doc_freq[tok] = direct_doc_freq.get(tok, 0) + 1
             combined_choice_toks = direct_toks | hint_toks
             for tok in combined_choice_toks:
                 doc_freq[tok] = doc_freq.get(tok, 0) + 1
@@ -594,11 +599,16 @@ class LocalHybridScorer:
             hint_hits = 0.0
             for tok, tw in task_weights.items():
                 idf = math.log((n_choices + 1.5) / (doc_freq.get(tok, 0) + 0.5)) + 0.35
+                label_idf = (
+                    math.log((n_choices + 1.5) / (direct_doc_freq.get(tok, 0) + 0.5)) + 0.35
+                    if tok in label_toks
+                    else idf
+                )
                 generic_scale = _GENERIC_ACTION_DISCOUNT if tok in _GENERIC_ACTION_STEMS else 1.0
                 if tok in label_toks:
-                    label_hits += tw * idf
+                    label_hits += tw * label_idf
                 if tok in direct_toks:
-                    direct_hits += tw * idf * (1.0 if tok in label_toks else generic_scale)
+                    direct_hits += tw * (label_idf if tok in label_toks else idf * generic_scale)
                 elif tok in hint_toks:
                     hint_hits += tw * idf * generic_scale
 
