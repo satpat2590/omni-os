@@ -164,3 +164,27 @@ Every Atma UAT rebuild is a release:
 3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
 
 `/.well-known/atma` reports the deployed `release` and `commit`.
+
+### Desktop updates
+
+Pushing the tag also builds the desktop installers (`.github/workflows/omni-desktop.yml`) and
+attaches them to the release, with each platform's signed update bundle and `latest.json`. An
+installed desktop app reads `latest.json` from the latest release when it opens and every six
+hours. When a newer signed build is out, the app offers to restart into it. It checks the
+signature against the public key built into the app, and that the signed version matches the
+manifest's, so a tampered manifest can't push an older build. The tag must match `VERSION`, or
+the build stops.
+
+One-time setup, by the repository owner (agents never hold the key):
+
+1. Generate a keypair: `npx @tauri-apps/cli@2 signer generate -w ~/.tauri/omni-updater.key`.
+   Keep the private key and its password somewhere safe: losing them means installed apps can
+   no longer update, and every user has to reinstall by hand.
+2. In the GitHub repository settings, add the secret `TAURI_SIGNING_PRIVATE_KEY` (the private
+   key file's contents) and, if you set one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Add the
+   variable `TAURI_UPDATER_PUBKEY` (the `.pub` file's contents).
+
+Without them a release still ships its installers, with a warning, and its apps don't update
+themselves. Pull request builds sign with a throwaway key made in CI, so they prove the
+pipeline without the real key and are never published. A local `scripts/omni-desktop build`
+has no updater. Update bundles exist for Apple-silicon macOS and 64-bit Windows.

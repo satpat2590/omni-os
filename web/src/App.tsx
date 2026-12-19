@@ -36,6 +36,7 @@ import {
 } from "./api/client";
 import { type HostCapabilities, type HostInstalledDomain, hostApi } from "./api/host";
 import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
+import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
 import { Complete } from "./screens/Complete";
 import { History } from "./screens/History";
@@ -114,6 +115,7 @@ function breadcrumbFor(view: View): { section: string; page: string } {
 
 export function App() {
   const [conn, setConn] = useState<Connection | null | undefined>(undefined);
+  const desktopUpdate = useDesktopUpdate();
   // The host on screen. A read that comes back after the owner switched host (a slow or timed-out
   // request to the old one) must not put the old host's tasks in front of the new one.
   const activeScopeRef = useRef<string | null>(null);
@@ -918,7 +920,7 @@ export function App() {
           }
         >
           {/* Status / Revoked / Flash Banners */}
-          {(!online || savedAt || revoked || flash) && (
+          {(!online || savedAt || revoked || flash || desktopUpdate.visible) && (
             <div
               className={
                 isTreeView
@@ -926,6 +928,8 @@ export function App() {
                   : "mx-auto flex w-full max-w-5xl flex-col gap-2 px-5 pt-4"
               }
             >
+              <UpdateBanner update={desktopUpdate} />
+
               {(!online || savedAt) && (
                 <p
                   className="sanctuary-glass pointer-events-auto flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs sm:text-sm"
