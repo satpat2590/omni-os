@@ -142,13 +142,12 @@ def candidate(tier, directory, nlp):
             if ids != [node.id for node in view.nodes]:
                 raise ValueError("Candidate label order differs from the tree")
             model = DualSystemClassifier(
-                system1=ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids), nlp_dir=nlp),
+                system1=ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids)),
                 policy=DualSystemPolicy(
                     auto_tag_threshold=0.50,
                     secondary_threshold=0.50,
                     secondary_min_ratio=0.85,
                     margin_threshold=0.15,
-                    global_margin_threshold=0.15,
                     sibling_backoff_enabled=False,
                 ),
             )
