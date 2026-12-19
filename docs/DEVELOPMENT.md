@@ -177,14 +177,22 @@ the build stops.
 
 One-time setup, by the repository owner (agents never hold the key):
 
-1. Generate a keypair: `npx @tauri-apps/cli@2 signer generate -w ~/.tauri/omni-updater.key`.
+1. Generate a keypair: `cd web && npx tauri signer generate -w ~/.tauri/omni-updater.key`.
    Keep the private key and its password somewhere safe: losing them means installed apps can
    no longer update, and every user has to reinstall by hand.
-2. In the GitHub repository settings, add the secret `TAURI_SIGNING_PRIVATE_KEY` (the private
-   key file's contents) and, if you set one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Add the
-   variable `TAURI_UPDATER_PUBKEY` (the `.pub` file's contents).
+2. In the repository's Settings → Environments, create an environment named `release`:
+   - Deployment branches and tags: **Selected**, with one tag rule `v*`. GitHub then refuses
+     the environment, and its secrets, to every branch and pull request, even one that edits the
+     workflow.
+   - Required reviewers: yourself, so each release waits for you to approve its build.
+   - Environment secret `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and, if
+     you set one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Environment variable
+     `TAURI_UPDATER_PUBKEY` (the `.pub` file's contents).
+   Never add the key as a repository secret: those reach any pull request from a branch here.
 
-Without them a release still ships its installers, with a warning, and its apps don't update
-themselves. Pull request builds sign with a throwaway key made in CI, so they prove the
-pipeline without the real key and are never published. A local `scripts/omni-desktop build`
-has no updater. Update bundles exist for Apple-silicon macOS and 64-bit Windows.
+Without the key a release still ships its installers, with a warning, but it has no
+`latest.json`. It still becomes the latest release, so installed apps find no update until the
+next signed one. Pull request builds sign with a throwaway key made in CI and point at an
+address that serves no updates, so they prove the pipeline without the real key and never offer
+an update. A local `scripts/omni-desktop build` has no updater. The Tauri CLI is pinned in
+`web/package.json`. Update bundles exist for Apple-silicon macOS and 64-bit Windows.

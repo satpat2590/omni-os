@@ -359,18 +359,26 @@ export function App() {
   if (conn === undefined) return null;
   if (conn === null || addingHostProfile) {
     return (
-      <Pair
-        suggested={addingHostProfile ? "" : suggestedBridge(window.location)}
-        onCancel={addingHostProfile ? () => setAddingHostProfile(false) : undefined}
-        onPaired={async (paired) => {
-          await saveConnection(paired);
-          await reloadProfiles();
-          setAddingHostProfile(false);
-          setRevoked(false);
-          setView({ name: "tree" });
-          setConn(paired);
-        }}
-      />
+      <>
+        {/* An app that can't pair may need exactly the update on offer, so show it here too. */}
+        {desktopUpdate.visible && (
+          <div className="fixed top-3 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 px-4">
+            <UpdateBanner update={desktopUpdate} />
+          </div>
+        )}
+        <Pair
+          suggested={addingHostProfile ? "" : suggestedBridge(window.location)}
+          onCancel={addingHostProfile ? () => setAddingHostProfile(false) : undefined}
+          onPaired={async (paired) => {
+            await saveConnection(paired);
+            await reloadProfiles();
+            setAddingHostProfile(false);
+            setRevoked(false);
+            setView({ name: "tree" });
+            setConn(paired);
+          }}
+        />
+      </>
     );
   }
 

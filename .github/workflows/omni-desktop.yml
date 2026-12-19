@@ -31,6 +31,10 @@ jobs:
             bundle: nsis
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # The signing key lives only in the "release" environment, whose policy (set by the owner in
+    # GitHub, not in this file) admits only v* tags and waits for the owner's approval. A branch
+    # that edits this workflow still can't read the key: GitHub refuses the environment to its ref.
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
     defaults:
       run:
         working-directory: web
@@ -63,10 +67,11 @@ jobs:
             exit 1
           fi
       # The updater needs signed bundles and a public key built into the app. A release tag signs
-      # with the owner's key (secret TAURI_SIGNING_PRIVATE_KEY, optional _PASSWORD, and the public
-      # half in variable TAURI_UPDATER_PUBKEY). Every other build signs with a throwaway key made
-      # here, so pull requests prove the signed-update pipeline without the real key; those
-      # builds are never published. A release without the key still ships, with the updater off.
+      # with the owner's key (the release environment's secret TAURI_SIGNING_PRIVATE_KEY, optional
+      # _PASSWORD, and the public half in its variable TAURI_UPDATER_PUBKEY). Every other build
+      # signs with a throwaway key made here and points at an address that serves no updates, so
+      # pull requests prove the signed-update pipeline without the real key and their builds never
+      # offer an update. A release without the key still ships, with the updater off.
       - name: Updater signing
         id: updater
         shell: bash
@@ -86,27 +91,29 @@ jobs:
             fi
             pub="$RELEASE_PUBKEY"
           else
-            npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
+            npx tauri signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
             pub="$(cat "$RUNNER_TEMP/throwaway.key.pub")"
             echo "throwaway_key=$RUNNER_TEMP/throwaway.key" >> "$GITHUB_OUTPUT"
           fi
           node -e '
-            const [pub, repo, out] = process.argv.slice(1);
-            const endpoint = `https://github.com/${repo}/releases/latest/download/latest.json`;
+            const [pub, repo, out, release] = process.argv.slice(1);
+            const endpoint = release === "true"
+              ? `https://github.com/${repo}/releases/latest/download/latest.json`
+              : `https://github.com/${repo}/releases/download/no-updates-for-test-builds/latest.json`;
             const updater = { pubkey: pub, endpoints: [endpoint], requireSignedVersion: true,
                               windows: { installMode: "passive" } };
             require("fs").writeFileSync(out, JSON.stringify({ bundle: { createUpdaterArtifacts: true },
                                                               plugins: { updater } }));
-          ' "$pub" "$REPO" "$conf"
+          ' "$pub" "$REPO" "$conf" "$IS_RELEASE"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
           echo "args=--config $conf" >> "$GITHUB_OUTPUT"
       - name: Package desktop bundle
-        run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundle }} ${{ steps.updater.outputs.args }}
+        run: npx tauri build --bundles ${{ matrix.bundle }} ${{ steps.updater.outputs.args }}
         env:
           RUSTUP_TOOLCHAIN: stable
-          # A path (the throwaway key) or the key itself (a release); unset when the updater is off.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || steps.updater.outputs.throwaway_key }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          # A path (the throwaway key) or the key itself (a release); empty when the updater is off.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.updater.outputs.enabled == 'true' && (startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || steps.updater.outputs.throwaway_key) || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater.outputs.enabled == 'true' && startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: Verify and archive macOS application
         if: runner.os == 'macOS'
         shell: bash
@@ -169,7 +176,7 @@ jobs:
           shopt -s nullglob
           signed=(release-artifacts/*/*.sig)
           if [ "${#signed[@]}" -eq 0 ]; then
-            echo "::warning::No signed update bundles: this release has no latest.json, so desktop apps won't see it."
+            echo "::warning::No signed update bundles: this release has no latest.json. It becomes the latest release, so installed desktop apps find no update until the next signed one."
             exit 0
           fi
           python3 scripts/updater_manifest.py --tag "$GITHUB_REF_NAME" --repo "$GH_REPO" \
