@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Connection, SkillTree } from "../api/client";
-import type { HostCapabilities, HostDomain } from "../api/host";
+import { CLIENT_VERSION, type HostCapabilities, type HostDomain } from "../api/host";
 import { CommandPalette } from "../components/CommandPalette";
 import { createTauriPlatformBridge, setPlatformForTest } from "../platform";
 import { HostClassifier } from "./HostClassifier";
@@ -113,7 +113,8 @@ describe("Host Control, Raga & CommandPalette", () => {
 
     expect(await screen.findByText("0.4.0")).toBeInTheDocument();
     expect(screen.getByText("$1.45")).toBeInTheDocument();
-    expect(screen.getByText(/recommends client version/i)).toBeInTheDocument();
+    // The web app is the host's own build, so it never asks to be updated.
+    expect(screen.queryByText(/recommends client version/i)).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /Register domain/i }));
     await userEvent.type(screen.getByLabelText("Slug"), "raga");
@@ -228,6 +229,52 @@ describe("Host Control, Raga & CommandPalette", () => {
     await userEvent.click(screen.getByRole("button", { name: /Hybrid/i }));
     await userEvent.click(screen.getByRole("button", { name: /Save settings/i }));
     await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved classifier settings (hybrid)."));
+  });
+
+  it("asks the desktop app to update when the host needs a newer one", async () => {
+    const invoke = vi.fn(async (cmd: string, args?: { req?: { url: string } }) => {
+      if (cmd !== "lan_fetch") return null;
+      const url = args?.req?.url ?? "";
+      const body = url.endsWith("/api/host/overview")
+        ? {
+            release: "0.4.0",
+            commit: "abc",
+            web_build: "abc",
+            web_stale: false,
+            domains_count: 0,
+            jobs_count: 0,
+            plugins_enabled: 0,
+            monthly_spend_usd: 0,
+            recent_failures: 0,
+            database_ok: true,
+            core_configured: true,
+          }
+        : url.endsWith("/api/host/domains")
+          ? []
+          : {};
+      return { status: 200, headers: {}, body: JSON.stringify(body) };
+    });
+    setPlatformForTest(createTauriPlatformBridge(invoke as never));
+    const caps: HostCapabilities = {
+      api_version: 1,
+      release: "0.4.0",
+      commit: "abc",
+      min_desktop_version: "99.0.0",
+      capabilities: ["atma", "host"],
+      installed_domains: [],
+    };
+    render(
+      <HostOverview
+        conn={OWNER_CONN}
+        capabilities={caps}
+        onNavigate={vi.fn()}
+        onDomainsChanged={vi.fn()}
+        onFlash={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText(/recommends client version/i)).toHaveTextContent(
+      `v99.0.0 or newer (running v${CLIENT_VERSION})`,
+    );
   });
 
   it("renders RagaDomain listening summary and native launcher on Desktop", async () => {

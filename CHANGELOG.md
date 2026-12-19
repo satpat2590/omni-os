@@ -2,7 +2,7 @@
 
 Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-**Rule:** every Atma UAT rebuild ships a release: bump `VERSION`, add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
+**Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
 ## v0.0.12 — 2026-12-18
 
