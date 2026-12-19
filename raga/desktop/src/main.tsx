@@ -44,6 +44,7 @@ import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
 import { Perform } from "./Perform";
 import { Ensemble, ensembleShortcuts } from "./Ensemble";
+import { Producer, producerShortcuts } from "./Producer";
 const pages = [
   "Listen",
   "Visualize",
@@ -72,6 +73,7 @@ function App() {
   const [lib, setLib] = useState<Library>({ tracks: [], folders: [] }),
     [folder, setFolder] = useState(-1),
     [id, setId] = useState(-1);
+  const [production, produce] = useSaved("raga.producer.open", false);
   const [page, setPage] = useState(0),
     [playing, setPlaying] = useState(false),
     [position, setPosition] = useState(0);
@@ -305,7 +307,8 @@ function App() {
       }
       if (
         e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLInputElement ||
+        (e.target instanceof HTMLInputElement &&
+          !(page === 7 && e.target.type === "range")) ||
         e.target instanceof HTMLSelectElement
       )
         return;
@@ -322,7 +325,8 @@ function App() {
       }
       if (overlay) return;
       if (/^[1-8]$/.test(k)) navigate(Number(k) - 1);
-      if (k === "f") full();
+      if (page === 7 && k === "p" && !e.repeat) produce(!production);
+      if (k === "f" && !(page === 7 && production)) full();
       if (k === "v" && page !== 7) navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
       if (k === " ") {
@@ -624,11 +628,21 @@ function App() {
           )}
         </main>
       ) : page === 7 ? (
-        <Ensemble
-          volume={volume}
-          setVolume={setVolume}
-          showHelp={() => setOverlay("Shortcuts")}
-        />
+        production ? (
+          <Producer
+            volume={volume}
+            setVolume={setVolume}
+            back={() => produce(false)}
+            help={() => setOverlay("Shortcuts")}
+          />
+        ) : (
+          <Ensemble
+            openProducer={() => produce(true)}
+            volume={volume}
+            setVolume={setVolume}
+            showHelp={() => setOverlay("Shortcuts")}
+          />
+        )
       ) : page === 6 ? (
         <Remote volume={volume} />
       ) : page === 5 ? (
@@ -773,7 +787,9 @@ function App() {
             ) : overlay === "Shortcuts" ? (
               Object.entries(
                 page === 7
-                  ? ensembleShortcuts
+                  ? production
+                    ? producerShortcuts
+                    : ensembleShortcuts
                   : {
                       Space: "Play or pause",
                       "J / K": "Browse tracks",

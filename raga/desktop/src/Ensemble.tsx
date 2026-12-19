@@ -26,6 +26,7 @@ const kit = [
 ] as const;
 
 export const ensembleShortcuts = {
+  P: "Open Producer",
   Space: "Play or stop",
   R: "Record or finish take",
   "A S D G H J K L": "Play selected part",
@@ -99,8 +100,10 @@ export function Ensemble({
   volume,
   setVolume,
   showHelp,
+  openProducer,
 }: {
   showHelp: () => void;
+  openProducer: () => void;
   volume: number;
   setVolume: (v: number) => void;
 }) {
@@ -349,6 +352,13 @@ export function Ensemble({
     <section className="ensemble" style={tint(part)}>
       <div className="enTop">
         <h1>Ensemble</h1>
+        <button
+          className="toProducer"
+          title="P · Piano, synths and drum machine"
+          onClick={openProducer}
+        >
+          Producer ↗
+        </button>
         <button
           className="enPlay"
           aria-keyshortcuts="Space"
