@@ -76,6 +76,14 @@ For precise edits, tap a sound above the grid and then an empty square on that i
 
 Raga keeps one draft on this device, including tempo and muted rows. Leaving Ensemble stops the audio and discards the undo history. **Save WAV** exports one cycle of the unmuted rows as normalized 44.1 kHz stereo, with a warm-up cycle for ringing tails. Choose a new filename. The volume slider changes monitoring only. To use a loop in the decks or the Lab, save it to a local music folder and refresh that folder in Listen.
 
+### Keyboard playing
+
+Press **Space** to play or stop and **R** to start or finish a take. Play the selected part with **A S D G H J K L** (the first four keys for percussion). Add drums with **Z X C V B N** without changing parts. In order these trigger thunder, frame drum, barrel drum, shaker, tambourine and cymbal. In Ensemble, **V** plays the shaker. Press **2** for Visualize.
+
+Use **↑ ↓** to choose a part and **← →** to move between steps. **Enter** toggles the focused step. For a phrase without live timing, hold **Shift** and play the selected part's keys. Each note replaces the current step and advances one square. While a slider has focus the arrows adjust that slider. Tab moves away from it.
+
+**M** mutes or unmutes the selected row. **− / +** change tempo. **Command / Ctrl + Z** undoes an edit and **Command / Ctrl + S** exports a WAV. **?** shows the Ensemble shortcuts and **Escape** closes them.
+
 ### Offline sounds
 
 The 32 mono one-shots in `raga/desktop/instruments/ensemble.pcm` were rendered from the six CC0 Fantasy Ensemble Synthesis Core packages. Their dedication is included in the instruments folder. No external code, accounts, MIDI devices or downloaded tracks are needed to play. The bank contains fixed articulations, with an eight-note harp, an eight-note D whistle and four strokes each for percussion, thunder drums, shaker and tambourine.
