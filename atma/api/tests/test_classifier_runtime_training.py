@@ -520,3 +520,49 @@ def test_dual_system_global_margin_threshold_blocks_cross_branch_coin_flip_only(
     assert res_multi.node_id == "mental/cs/python"
     assert len(res_multi.secondary) == 1
     assert res_multi.secondary[0].node_id == "financial/taxes"
+
+
+def test_select_oof_logit_shift_maximizes_min_safety_margin() -> None:
+    """OOF logit-shift selector centers safely between >=90% coverage and <=7% wrong gates."""
+    from utils.classifiers.training import _select_oof_logit_shift
+
+    # High-headroom curve: 0.75 hugs 90% cliff (cov=0.904, wrong=0.040 -> margin 0.004)
+    # while 1.375 centers cleanly (cov=0.936, wrong=0.044 -> min(0.036, 0.039) = 0.036).
+    high_headroom = [
+        (0.75, 0.904, 0.040, 0.893),
+        (1.00, 0.920, 0.042, 0.905),
+        (1.375, 0.936, 0.044, 0.916),
+        (1.875, 0.952, 0.064, 0.910),
+    ]
+    picked = _select_oof_logit_shift(high_headroom)
+    assert picked is not None
+    assert picked[0] == pytest.approx(1.375)
+
+    # Tighter curve: preserves balanced operating point rather than pushing near 7% wrong cliff.
+    tighter = [
+        (1.50, 0.910, 0.054, 0.890),
+        (1.625, 0.928, 0.048, 0.924),
+        (1.875, 0.940, 0.066, 0.912),
+    ]
+    picked2 = _select_oof_logit_shift(tighter)
+    assert picked2 is not None
+    assert picked2[0] == pytest.approx(1.625)
+
+    # Fallback when no candidate clears 90% coverage: picks highest safe coverage.
+    low_cov = [
+        (0.50, 0.84, 0.03, 0.82),
+        (1.00, 0.88, 0.05, 0.85),
+        (1.50, 0.92, 0.09, 0.86),
+    ]
+    picked3 = _select_oof_logit_shift(low_cov)
+    assert picked3 is not None
+    assert picked3[0] == pytest.approx(1.50)  # best_cov_floor (cov >= 0.90)
+
+    # Fallback when no candidate reaches 90% coverage at all: picks highest safe coverage.
+    all_low = [
+        (0.50, 0.84, 0.03, 0.82),
+        (1.00, 0.88, 0.05, 0.85),
+    ]
+    picked4 = _select_oof_logit_shift(all_low)
+    assert picked4 is not None
+    assert picked4[0] == pytest.approx(1.00)

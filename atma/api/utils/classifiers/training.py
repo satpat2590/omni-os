@@ -963,6 +963,52 @@ class PrototypeHeadTrainer:
 # ---------------------------------------------------------------------------
 
 
+def _select_oof_logit_shift(
+    candidates: Sequence[tuple[float, float, float, float]],
+    *,
+    min_coverage: float = 0.90,
+    max_wrong_rate: float = 0.07,
+    safe_wrong_cap: float = 0.068,
+) -> tuple[float, float, float, float] | None:
+    """Pick the ``dev_cal`` OOF logit shift maximizing the minimum safety margin to both gates.
+
+    Each candidate is ``(shift, coverage, wrong_rate, exact_accuracy)``. Among shifts meeting
+    both ``coverage >= min_coverage`` and ``wrong_rate <= safe_wrong_cap``, maximizes
+    ``min(coverage - min_coverage, 1.5 * (max_wrong_rate - wrong_rate))`` so calibration
+    centers the operating point between both release constraints instead of hugging either cliff.
+    """
+    best_target: tuple[float, float, float, float, float, float] | None = None
+    best_cov_floor: tuple[float, float, float, float] | None = None
+    best_safe: tuple[float, float, float, float] | None = None
+
+    for shift, cov, wrate, exact in candidates:
+        sval = float(shift)
+        if cov >= min_coverage and wrate <= safe_wrong_cap:
+            margin = min(cov - min_coverage, 1.5 * (max_wrong_rate - wrate))
+            rank_margin = (round(margin, 6), -wrate, exact, -sval, cov, sval)
+            if best_target is None or rank_margin > best_target:
+                best_target = rank_margin
+        if cov >= min_coverage:
+            rank_low_wrong = (-wrate, -sval, exact, cov)
+            if best_cov_floor is None or rank_low_wrong > best_cov_floor:
+                best_cov_floor = rank_low_wrong
+        if wrate <= safe_wrong_cap:
+            rank_hi_cov = (cov, exact, -wrate, -sval)
+            if best_safe is None or rank_hi_cov > best_safe:
+                best_safe = rank_hi_cov
+
+    if best_target is not None:
+        _, neg_w, exact, _, cov, sval = best_target
+        return sval, cov, -neg_w, exact
+    if best_cov_floor is not None:
+        neg_w, neg_s, exact, cov = best_cov_floor
+        return -neg_s, cov, -neg_w, exact
+    if best_safe is not None:
+        cov, exact, neg_w, neg_s = best_safe
+        return -neg_s, cov, -neg_w, exact
+    return None
+
+
 class PyTorchEncoderTrainer:
     """Hardware-agnostic PyTorch/HuggingFace multi-facet contrastive fine-tuner with ONNX export.
 
@@ -1397,9 +1443,7 @@ class PyTorchEncoderTrainer:
                         )[0].cpu().numpy()
                         oof_rows.append((ex, lg, ab_sig))
 
-            best_target: tuple[float, float, float, float] | None = None  # (-wrong, exact, -shift, cov)
-            best_cov_floor: tuple[float, float, float, float] | None = None  # (-wrong, exact, -shift, cov)
-            best_safe: tuple[float, float, float, float] | None = None  # (cov, exact, -wrong, -shift)
+            oof_candidates: list[tuple[float, float, float, float]] = []
             n_oof = len(oof_rows)
             for shift_val in np.linspace(-0.5, 3.0, 29):
                 answered = 0
@@ -1447,35 +1491,11 @@ class PyTorchEncoderTrainer:
                 cov = answered / max(n_oof, 1)
                 wrate = wrong / max(n_oof, 1)
                 eacc = exact_hits / max(classifiable, 1)
-                sval = float(shift_val)
-                # Prefer lowest wrong-answer rate and conservative (lower) shift once OOF coverage
-                # clears >= 90% (aligning with the >=90% coverage / <=7% wrong release contract).
-                rank_low_wrong = (-wrate, -sval, eacc, cov)
-                if cov >= 0.90 and wrate <= 0.068:
-                    if best_target is None or rank_low_wrong > best_target:
-                        best_target = rank_low_wrong
-                if cov >= 0.90:
-                    if best_cov_floor is None or rank_low_wrong > best_cov_floor:
-                        best_cov_floor = rank_low_wrong
-                rank_hi_cov = (cov, eacc, -wrate, -sval)
-                if wrate <= 0.068:
-                    if best_safe is None or rank_hi_cov > best_safe:
-                        best_safe = rank_hi_cov
+                oof_candidates.append((float(shift_val), cov, wrate, eacc))
 
-            if best_target is not None:
-                neg_w, neg_s, oof_exact, oof_cov = best_target
-                oof_wrong = -neg_w
-                cal_shift = -neg_s
-                cal_enabled = True
-            elif best_cov_floor is not None:
-                neg_w, neg_s, oof_exact, oof_cov = best_cov_floor
-                oof_wrong = -neg_w
-                cal_shift = -neg_s
-                cal_enabled = True
-            elif best_safe is not None:
-                oof_cov, oof_exact, neg_w, neg_s = best_safe
-                oof_wrong = -neg_w
-                cal_shift = -neg_s
+            picked = _select_oof_logit_shift(oof_candidates)
+            if picked is not None:
+                cal_shift, oof_cov, oof_wrong, oof_exact = picked
                 cal_enabled = True
 
         # 2. Train final encoder + multi-facet bank on all tree seeds + supplied dev_cal examples.
