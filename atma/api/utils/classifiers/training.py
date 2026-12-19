@@ -964,7 +964,12 @@ class PrototypeHeadTrainer:
 
 
 class PyTorchEncoderTrainer:
-    """Hardware-agnostic PyTorch/HuggingFace multi-label BCE fine-tuner with ONNX export.
+    """Hardware-agnostic PyTorch/HuggingFace multi-facet contrastive fine-tuner with ONNX export.
+
+    Combines a fine-tuned transformer encoder with an ONNX-native multi-facet Soul Tree
+    prototype bank (node documents, positive facets, and contrastive ``excludes`` penalties)
+    plus a prototype-anchored residual head and optional out-of-fold ``dev_cal`` logit-shift
+    calibration (zero holdout leakage).
 
     Runs identically across NVIDIA CUDA, AMD ROCm (via ``torch.cuda``), Apple Silicon MPS,
     and CPU. PyTorch and Transformers are imported lazily so base CI remains lightweight.
@@ -972,7 +977,7 @@ class PyTorchEncoderTrainer:
 
     backend_type = "pytorch_encoder"
 
-    def __init__(self, *, base_model: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
+    def __init__(self, *, base_model: str = "BAAI/bge-small-en-v1.5") -> None:
         self.base_model = base_model
 
     def train(
@@ -982,11 +987,12 @@ class PyTorchEncoderTrainer:
         output_dir: str | Path,
         config: TrainingConfig | None = None,
     ) -> TrainingResult:
-        cfg = config or TrainingConfig(epochs=3, learning_rate=2e-5, batch_size=16)
+        cfg = config or TrainingConfig(epochs=8, learning_rate=3e-5, batch_size=32)
         device = detect_compute_device(cfg.device)
         try:
             import torch  # type: ignore[import-not-found]
             import torch.nn as nn  # type: ignore[import-not-found]
+            import torch.nn.functional as F  # type: ignore[import-not-found]
             from transformers import AutoModel, AutoTokenizer  # type: ignore[import-not-found]
         except ImportError as exc:
             raise ImportError(
@@ -1004,75 +1010,491 @@ class PyTorchEncoderTrainer:
         nodes = list(tree.nodes)
         node_ids = [n.id for n in nodes]
         id_to_idx = {nid: idx for idx, nid in enumerate(node_ids)}
-        valid_examples = [ex for ex in examples if ex.text]
-        if not valid_examples:
+        num_classes = len(node_ids)
+        user_examples = [ex for ex in examples if ex.text]
+        if not user_examples:
             raise ValueError("PyTorchEncoderTrainer requires at least one labeled training example.")
+        if num_classes == 0:
+            raise ValueError("PyTorchEncoderTrainer requires a non-empty Soul Tree.")
 
         tokenizer = AutoTokenizer.from_pretrained(model_id)
-        backbone = AutoModel.from_pretrained(model_id)
-        hidden_size = int(backbone.config.hidden_size)
+
+        # Build Soul Tree node documents, multi-facet positive/negative banks, and seed examples.
+        node_docs: list[str] = []
+        node_pos_facets: list[list[str]] = []
+        node_neg_facets: list[list[str]] = []
+        seed_items: list[tuple[str, tuple[int, ...], bool, float]] = []
+        exclude_items: list[tuple[str, int]] = []
+        for idx, n in enumerate(nodes):
+            node_docs.append(build_node_document(n, tree)[0])
+            pf, nf = build_node_facets(n, tree)
+            node_pos_facets.append(pf)
+            node_neg_facets.append(nf)
+            seen_seed: set[str] = set()
+            for ex_text in n.examples:
+                s = str(ex_text).strip()
+                if s and s not in seen_seed:
+                    seen_seed.add(s)
+                    seed_items.append((s, (idx,), False, 1.0))
+            includes = getattr(n, "includes", None) or ()
+            if isinstance(includes, str):
+                includes = (includes,)
+            for inc in includes:
+                s = str(inc).strip()
+                if s and s not in seen_seed:
+                    seen_seed.add(s)
+                    seed_items.append((s, (idx,), False, 0.6))
+            if n.description and n.description.strip() not in seen_seed:
+                seen_seed.add(n.description.strip())
+                seed_items.append((f"{n.name}: {n.description.strip()}", (idx,), False, 0.5))
+            for neg in nf:
+                s = str(neg).strip()
+                if s:
+                    exclude_items.append((s, idx))
+
+        # Strict ancestor sets (excluding self) so exact-target ranking never penalizes ancestors
+        # while still separating parents from overly specific children when a parent is labeled.
+        anc_only_sets: list[set[int]] = []
+        for idx, n in enumerate(nodes):
+            ancs = {id_to_idx[a] for a in _ancestor_chain(n.id, tree) if a in id_to_idx}
+            ancs.discard(idx)
+            anc_only_sets.append(ancs)
+
+        def _encode_texts(enc_mod: Any, texts: Sequence[str], batch_size: int = 64) -> Any:
+            enc_mod.eval()
+            hidden = int(enc_mod.config.hidden_size)
+            if not texts:
+                return torch.zeros((0, hidden), dtype=torch.float32)
+            vecs: list[Any] = []
+            with torch.no_grad():
+                for start in range(0, len(texts), batch_size):
+                    batch = list(texts[start : start + batch_size])
+                    enc = tokenizer(
+                        batch, padding=True, truncation=True, max_length=128, return_tensors="pt"
+                    )
+                    out = enc_mod(
+                        input_ids=enc["input_ids"].to(torch_dev),
+                        attention_mask=enc["attention_mask"].to(torch_dev),
+                    )
+                    mask = enc["attention_mask"].to(torch_dev).unsqueeze(-1).float()
+                    pooled = (out.last_hidden_state * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-6)
+                    vecs.append(F.normalize(pooled, p=2, dim=-1).cpu())
+            return torch.cat(vecs, dim=0)
+
+        def _build_facet_bank(enc_mod: Any) -> tuple[Any, Any, Any, Any, Any]:
+            hidden = int(enc_mod.config.hidden_size)
+            doc_v = _encode_texts(enc_mod, node_docs)
+
+            max_k = max((len(pf) for pf in node_pos_facets), default=1)
+            all_pos: list[str] = []
+            pos_spans: list[tuple[int, int]] = []
+            for pf in node_pos_facets:
+                pos_spans.append((len(all_pos), len(all_pos) + len(pf)))
+                all_pos.extend(pf)
+            pos_v = _encode_texts(enc_mod, all_pos)
+            pos_t = torch.zeros((num_classes, max_k, hidden), dtype=torch.float32)
+            pos_mb = torch.full((num_classes, max_k), -2.0, dtype=torch.float32)
+            for idx, (st, en) in enumerate(pos_spans):
+                k = en - st
+                if k > 0:
+                    pos_t[idx, :k] = pos_v[st:en]
+                    pos_mb[idx, :k] = 0.0
+
+            max_j = max((len(nf) for nf in node_neg_facets), default=0)
+            if max_j > 0:
+                all_neg: list[str] = []
+                neg_spans: list[tuple[int, int]] = []
+                for nf in node_neg_facets:
+                    neg_spans.append((len(all_neg), len(all_neg) + len(nf)))
+                    all_neg.extend(nf)
+                neg_v = _encode_texts(enc_mod, all_neg)
+                neg_t = torch.zeros((num_classes, max_j, hidden), dtype=torch.float32)
+                neg_mb = torch.full((num_classes, max_j), -2.0, dtype=torch.float32)
+                for idx, (st, en) in enumerate(neg_spans):
+                    j = en - st
+                    if j > 0:
+                        neg_t[idx, :j] = neg_v[st:en]
+                        neg_mb[idx, :j] = 0.0
+            else:
+                neg_t = torch.zeros((num_classes, 1, hidden), dtype=torch.float32)
+                neg_mb = torch.full((num_classes, 1), -2.0, dtype=torch.float32)
+
+            return doc_v, pos_t, pos_mb, neg_t, neg_mb
 
         class MultiLabelSoulTreeNet(nn.Module):
-            def __init__(self, enc: Any, num_labels: int) -> None:
+            """ONNX-exportable encoder + multi-facet Soul Tree cosine bank + residual head."""
+
+            def __init__(
+                self,
+                enc: Any,
+                doc_v: Any,
+                pos_t: Any,
+                pos_mb: Any,
+                neg_t: Any,
+                neg_mb: Any,
+                *,
+                scale: float = 10.0,
+                init_thresh: float = 0.55,
+            ) -> None:
                 super().__init__()
                 self.encoder = enc
-                self.head = nn.Linear(hidden_size, num_labels)
+                n_nodes, k_pos, dim = pos_t.shape
+                j_neg = neg_t.shape[1]
+                self.num_nodes = int(n_nodes)
+                self.num_pos_k = int(k_pos)
+                self.num_neg_j = int(j_neg)
+                self.register_buffer("doc_protos_t", doc_v.T.contiguous())
+                self.register_buffer("pos_protos_t", pos_t.reshape(n_nodes * k_pos, dim).T.contiguous())
+                self.register_buffer("pos_mask_bias", pos_mb.unsqueeze(0))
+                self.register_buffer("neg_protos_t", neg_t.reshape(n_nodes * j_neg, dim).T.contiguous())
+                self.register_buffer("neg_mask_bias", neg_mb.unsqueeze(0))
+                self.residual = nn.Linear(dim, n_nodes)
+                nn.init.zeros_(self.residual.weight)
+                nn.init.zeros_(self.residual.bias)
+                self.scale = nn.Parameter(torch.tensor(float(scale), dtype=torch.float32))
+                self.threshold = nn.Parameter(torch.full((n_nodes,), float(init_thresh), dtype=torch.float32))
+
+            def refresh_bank(
+                self, doc_v: Any, pos_t: Any, pos_mb: Any, neg_t: Any, neg_mb: Any
+            ) -> None:
+                n_nodes, k_pos, dim = pos_t.shape
+                j_neg = neg_t.shape[1]
+                self.doc_protos_t.copy_(doc_v.T.contiguous().to(self.doc_protos_t.device))
+                self.pos_protos_t.copy_(pos_t.reshape(n_nodes * k_pos, dim).T.contiguous().to(self.pos_protos_t.device))
+                self.pos_mask_bias.copy_(pos_mb.unsqueeze(0).to(self.pos_mask_bias.device))
+                self.neg_protos_t.copy_(neg_t.reshape(n_nodes * j_neg, dim).T.contiguous().to(self.neg_protos_t.device))
+                self.neg_mask_bias.copy_(neg_mb.unsqueeze(0).to(self.neg_mask_bias.device))
 
             def forward(self, input_ids: Any, attention_mask: Any) -> Any:
                 out = self.encoder(input_ids=input_ids, attention_mask=attention_mask)
-                token_emb = out.last_hidden_state
                 mask = attention_mask.unsqueeze(-1).float()
-                pooled = (token_emb * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-6)
-                return self.head(pooled)
+                pooled = (out.last_hidden_state * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-6)
+                pooled = F.normalize(pooled, p=2, dim=-1)
 
-        net = MultiLabelSoulTreeNet(backbone, len(node_ids)).to(torch_dev)
-        optimizer = torch.optim.AdamW(
-            net.parameters(), lr=float(cfg.learning_rate), weight_decay=float(cfg.l2_reg)
-        )
-        criterion = nn.BCEWithLogitsLoss()
+                pos_sims = (
+                    torch.matmul(pooled, self.pos_protos_t).reshape(-1, self.num_nodes, self.num_pos_k)
+                    + self.pos_mask_bias
+                )
+                max_pos = pos_sims.max(dim=-1).values.clamp(min=0.0)
+                doc_sim = torch.matmul(pooled, self.doc_protos_t).clamp(min=0.0)
+                sim = 0.72 * max_pos + 0.28 * doc_sim
 
-        # Build parent-propagated multi-label targets.
-        targets = torch.zeros((len(valid_examples), len(node_ids)), dtype=torch.float32)
-        for row_idx, ex in enumerate(valid_examples):
-            if ex.expect_abstain:
-                continue
-            for nid in ex.node_ids:
-                for anc_id in _ancestor_chain(nid, tree):
-                    if anc_id in id_to_idx:
-                        targets[row_idx, id_to_idx[anc_id]] = 1.0
+                neg_sims = (
+                    torch.matmul(pooled, self.neg_protos_t).reshape(-1, self.num_nodes, self.num_neg_j)
+                    + self.neg_mask_bias
+                )
+                max_neg = neg_sims.max(dim=-1).values.clamp(min=0.0)
+                pen = 0.25 * max_neg * torch.sigmoid(20.0 * (max_neg - 0.90 * max_pos))
+                sim = (sim - pen).clamp(min=0.0)
+                return self.scale * (sim - self.threshold) + self.residual(pooled)
 
-        texts = [ex.text for ex in valid_examples]
-        net.train()
-        final_loss = 0.0
-        bs = max(1, int(cfg.batch_size))
-        for _ in range(max(1, int(cfg.epochs))):
-            epoch_loss = 0.0
-            steps = 0
-            for start in range(0, len(texts), bs):
-                batch_texts = texts[start : start + bs]
-                batch_y = targets[start : start + bs].to(torch_dev)
-                encoded = tokenizer(
-                    batch_texts,
+        def _user_examples_to_items(
+            exs: Sequence[TrainingExample],
+        ) -> list[tuple[str, tuple[int, ...], bool, float]]:
+            n_abstain = sum(1 for ex in exs if ex.expect_abstain)
+            pos_mass = sum(item[3] for item in seed_items) + 3.0 * (len(exs) - n_abstain)
+            abstain_w = (
+                max(4.0, min(18.0, 0.08 * pos_mass / n_abstain))
+                if n_abstain > 0
+                else 4.0
+            )
+            items: list[tuple[str, tuple[int, ...], bool, float]] = []
+            for ex in exs:
+                if ex.expect_abstain:
+                    items.append((ex.text, (), True, abstain_w))
+                else:
+                    idxs = tuple(id_to_idx[nid] for nid in ex.node_ids if nid in id_to_idx)
+                    if idxs:
+                        items.append((ex.text, idxs, False, 3.0))
+            return items
+
+        def _fit_net(
+            train_user_examples: Sequence[TrainingExample],
+            *,
+            num_epochs: int,
+            run_seed: int,
+        ) -> tuple[Any, float]:
+            torch.manual_seed(run_seed)
+            backbone = AutoModel.from_pretrained(model_id).to(torch_dev)
+            init_params = {k: v.detach().clone() for k, v in backbone.named_parameters()}
+            bank = _build_facet_bank(backbone)
+
+            # Derive initial cosine threshold dynamically from the backbone's own geometry.
+            doc_v = bank[0]
+            if num_classes > 1:
+                sim_mat = doc_v @ doc_v.T
+                off_diag = sim_mat[~torch.eye(num_classes, dtype=torch.bool)]
+                init_thresh = float(torch.quantile(off_diag, 0.96).clamp(0.35, 0.72))
+            else:
+                init_thresh = 0.50
+
+            model = MultiLabelSoulTreeNet(backbone, *bank, scale=10.0, init_thresh=init_thresh).to(torch_dev)
+            train_items = [*seed_items, *_user_examples_to_items(train_user_examples)]
+            n_tr = len(train_items)
+
+            pos_mask = torch.zeros((n_tr, num_classes), dtype=torch.bool)
+            neg_mask = torch.ones((n_tr, num_classes), dtype=torch.bool)
+            is_abs = torch.zeros((n_tr,), dtype=torch.bool)
+            sw = torch.zeros((n_tr,), dtype=torch.float32)
+            for ri, (_, pos_idxs, ab, weight) in enumerate(train_items):
+                sw[ri] = weight
+                if ab:
+                    is_abs[ri] = True
+                else:
+                    for pi in pos_idxs:
+                        pos_mask[ri, pi] = True
+                        neg_mask[ri, pi] = False
+                        for ai in anc_only_sets[pi]:
+                            neg_mask[ri, ai] = False
+
+            enc_tok = tokenizer(
+                [x[0] for x in train_items],
+                padding=True,
+                truncation=True,
+                max_length=128,
+                return_tensors="pt",
+            )
+            all_ids, all_mask = enc_tok["input_ids"], enc_tok["attention_mask"]
+
+            ex_ids = ex_mask = ex_cidx = None
+            if exclude_items:
+                ex_tok = tokenizer(
+                    [x[0] for x in exclude_items],
                     padding=True,
                     truncation=True,
-                    max_length=256,
+                    max_length=128,
                     return_tensors="pt",
                 )
-                input_ids = encoded["input_ids"].to(torch_dev)
-                attention_mask = encoded["attention_mask"].to(torch_dev)
-                optimizer.zero_grad()
-                logits = net(input_ids=input_ids, attention_mask=attention_mask)
-                loss = criterion(logits, batch_y)
-                loss.backward()
-                optimizer.step()
-                epoch_loss += float(loss.item())
-                steps += 1
-            final_loss = epoch_loss / max(steps, 1)
+                ex_ids, ex_mask = ex_tok["input_ids"], ex_tok["attention_mask"]
+                ex_cidx = torch.tensor([x[1] for x in exclude_items], dtype=torch.long)
 
-        # Save PyTorch weights + tokenizer.
+            enc_lr = float(cfg.learning_rate)
+            head_lr = max(enc_lr * 80.0, 2e-3)
+            optimizer = torch.optim.AdamW(
+                [
+                    {"params": model.encoder.parameters(), "lr": enc_lr, "weight_decay": float(cfg.l2_reg)},
+                    {
+                        "params": [model.residual.weight, model.residual.bias, model.threshold, model.scale],
+                        "lr": head_lr,
+                        "weight_decay": 0.05,
+                    },
+                ]
+            )
+            bs = max(1, int(cfg.batch_size))
+            total_epochs = max(1, int(num_epochs))
+            n_batches = max(1, (n_tr + bs - 1) // bs)
+            total_steps = total_epochs * n_batches
+            warmup = max(1, total_steps // 10)
+            scheduler = torch.optim.lr_scheduler.LambdaLR(
+                optimizer,
+                lambda s: (s + 1) / warmup
+                if s < warmup
+                else 0.05 + 0.95 * 0.5 * (1.0 + float(np.cos(np.pi * (s - warmup) / max(1, total_steps - warmup)))),
+            )
+            gen = torch.Generator().manual_seed(run_seed)
+            k_neg = min(12, num_classes)
+            anchor_w = 0.05
+            last_loss = 0.0
+            has_excludes = bool(exclude_items and ex_ids is not None and ex_mask is not None and ex_cidx is not None)
+            ex_bs = max(4, (len(exclude_items) + n_batches - 1) // n_batches) if has_excludes else 0
+
+            for ep in range(total_epochs):
+                if ep > 0 and ep % 2 == 0:
+                    bank = _build_facet_bank(model.encoder)
+                    model.refresh_bank(*bank)
+                model.train()
+                perm = torch.randperm(n_tr, generator=gen)
+                eperm = torch.randperm(len(exclude_items), generator=gen) if has_excludes else None
+                ep_loss = 0.0
+                steps = 0
+                for batch_i, start in enumerate(range(0, n_tr, bs)):
+                    bidx = perm[start : start + bs]
+                    b_ids = all_ids[bidx].to(torch_dev)
+                    b_mask = all_mask[bidx].to(torch_dev)
+                    b_pos = pos_mask[bidx].to(torch_dev)
+                    b_neg = neg_mask[bidx].to(torch_dev)
+                    b_abs = is_abs[bidx].to(torch_dev)
+                    b_w = sw[bidx].to(torch_dev)
+
+                    optimizer.zero_grad()
+                    logits = model(b_ids, b_mask)
+                    neg_only = logits.masked_fill(~b_neg, -1e4)
+                    hard_neg = torch.topk(neg_only, k=k_neg, dim=-1).values
+                    l_neg = F.binary_cross_entropy_with_logits(
+                        hard_neg, torch.zeros_like(hard_neg), reduction="none"
+                    ).mean(dim=-1)
+
+                    pos_f = b_pos.float()
+                    pos_cnt = pos_f.sum(dim=-1).clamp(min=1.0)
+                    l_pos_bce = (
+                        F.binary_cross_entropy_with_logits(
+                            logits, torch.ones_like(logits), reduction="none"
+                        )
+                        * pos_f
+                    ).sum(dim=-1) / pos_cnt
+                    neg_lse = torch.logsumexp(neg_only, dim=-1, keepdim=True)
+                    l_rank = (F.softplus(neg_lse - logits) * pos_f).sum(dim=-1) / pos_cnt
+
+                    per_ex = torch.where(b_abs, 2.5 * l_neg, l_pos_bce + 0.6 * l_rank + 1.2 * l_neg)
+                    loss = (per_ex * b_w).mean()
+                    if has_excludes and eperm is not None and ex_ids is not None and ex_mask is not None and ex_cidx is not None:
+                        est = (batch_i * ex_bs) % len(exclude_items)
+                        eidx = eperm[est : est + ex_bs]
+                        if len(eidx) > 0:
+                            elg = model(ex_ids[eidx].to(torch_dev), ex_mask[eidx].to(torch_dev))
+                            ci = ex_cidx[eidx].to(torch_dev)
+                            eloss = F.binary_cross_entropy_with_logits(
+                                elg[torch.arange(len(ci), device=torch_dev), ci],
+                                torch.zeros(len(ci), device=torch_dev),
+                            )
+                            loss = loss + 0.35 * eloss
+                    anchor = sum(
+                        ((p - init_params[k]) ** 2).mean() for k, p in model.encoder.named_parameters()
+                    )
+                    loss = loss + anchor_w * anchor
+                    loss.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    optimizer.step()
+                    scheduler.step()
+                    ep_loss += float(loss.item())
+                    steps += 1
+                last_loss = ep_loss / max(steps, 1)
+
+            bank = _build_facet_bank(model.encoder)
+            model.refresh_bank(*bank)
+            model.eval()
+            return model, last_loss
+
+        # 1. Optional out-of-fold logit-shift calibration strictly on supplied dev_cal examples
+        #    (zero holdout leakage!) so sigmoid(logits) >= 0.50 hits the precision/coverage sweet spot.
+        cal_shift = 0.0
+        cal_enabled = False
+        oof_cov: float | None = None
+        oof_wrong: float | None = None
+        oof_exact: float | None = None
+        if cfg.calibrate_head and len(user_examples) >= 20:
+            from .backends import detect_abstention_signal
+            from .flat_discriminative import select_multilabel_nodes
+
+            rng = np.random.default_rng(int(cfg.seed))
+            perm = rng.permutation(len(user_examples))
+            n_folds = min(5, max(2, len(user_examples) // 10))
+            cal_epochs = int(cfg.epochs)
+            oof_rows: list[tuple[TrainingExample, np.ndarray, bool]] = []
+            for fold in range(n_folds):
+                val_idx = set(perm[fold::n_folds].tolist())
+                tr_u = [user_examples[i] for i in range(len(user_examples)) if i not in val_idx]
+                va_u = [user_examples[i] for i in range(len(user_examples)) if i in val_idx]
+                fold_net, _ = _fit_net(tr_u, num_epochs=cal_epochs, run_seed=int(cfg.seed) + fold + 1)
+                with torch.no_grad():
+                    for ex in va_u:
+                        ab_sig = detect_abstention_signal(ex.title, ex.description) is not None
+                        enc = tokenizer(
+                            [ex.text], padding=True, truncation=True, max_length=128, return_tensors="pt"
+                        )
+                        lg = fold_net(
+                            enc["input_ids"].to(torch_dev), enc["attention_mask"].to(torch_dev)
+                        )[0].cpu().numpy()
+                        oof_rows.append((ex, lg, ab_sig))
+
+            best_target: tuple[float, float, float, float] | None = None  # (-wrong, exact, -shift, cov)
+            best_cov_floor: tuple[float, float, float, float] | None = None  # (-wrong, exact, -shift, cov)
+            best_safe: tuple[float, float, float, float] | None = None  # (cov, exact, -wrong, -shift)
+            n_oof = len(oof_rows)
+            for shift_val in np.linspace(-0.5, 3.0, 29):
+                answered = 0
+                wrong = 0
+                exact_hits = 0
+                classifiable = 0
+                for ex, raw_lg, ab_sig in oof_rows:
+                    if not ex.expect_abstain:
+                        classifiable += 1
+                    if ab_sig:
+                        sel = []
+                    else:
+                        probs = _sigmoid(raw_lg + float(shift_val))
+                        coh = enforce_hierarchy_coherence(
+                            {nid: float(v) for nid, v in zip(node_ids, probs)}, tree
+                        )
+                        sel = select_multilabel_nodes(
+                            coh,
+                            tree,
+                            primary_threshold=0.50,
+                            secondary_threshold=0.50,
+                            secondary_min_ratio=0.85,
+                            max_tags=2,
+                        )
+                        if sel:
+                            p_node, p_score = sel[0]
+                            sibs = [
+                                c for c in tree.children_of(p_node.category, p_node.parent)
+                                if c.id != p_node.id
+                            ]
+                            best_sib = max((float(coh.get(c.id, 0.0)) for c in sibs), default=0.0)
+                            sib_selected = any(s.id in {c.id for c in sibs} for s, _ in sel[1:])
+                            if not ((p_score - best_sib >= 0.15) or sib_selected):
+                                sel = []
+                    if sel:
+                        answered += 1
+                        if ex.expect_abstain:
+                            wrong += 1
+                        else:
+                            primary_id = sel[0][0].id
+                            if primary_id in ex.node_ids:
+                                exact_hits += 1
+                            else:
+                                wrong += 1
+                cov = answered / max(n_oof, 1)
+                wrate = wrong / max(n_oof, 1)
+                eacc = exact_hits / max(classifiable, 1)
+                sval = float(shift_val)
+                # Prefer lowest wrong-answer rate and conservative (lower) shift once OOF coverage
+                # clears >= 90% (aligning with the >=90% coverage / <=7% wrong release contract).
+                rank_low_wrong = (-wrate, -sval, eacc, cov)
+                if cov >= 0.90 and wrate <= 0.068:
+                    if best_target is None or rank_low_wrong > best_target:
+                        best_target = rank_low_wrong
+                if cov >= 0.90:
+                    if best_cov_floor is None or rank_low_wrong > best_cov_floor:
+                        best_cov_floor = rank_low_wrong
+                rank_hi_cov = (cov, eacc, -wrate, -sval)
+                if wrate <= 0.068:
+                    if best_safe is None or rank_hi_cov > best_safe:
+                        best_safe = rank_hi_cov
+
+            if best_target is not None:
+                neg_w, neg_s, oof_exact, oof_cov = best_target
+                oof_wrong = -neg_w
+                cal_shift = -neg_s
+                cal_enabled = True
+            elif best_cov_floor is not None:
+                neg_w, neg_s, oof_exact, oof_cov = best_cov_floor
+                oof_wrong = -neg_w
+                cal_shift = -neg_s
+                cal_enabled = True
+            elif best_safe is not None:
+                oof_cov, oof_exact, neg_w, neg_s = best_safe
+                oof_wrong = -neg_w
+                cal_shift = -neg_s
+                cal_enabled = True
+
+        # 2. Train final encoder + multi-facet bank on all tree seeds + supplied dev_cal examples.
+        net, final_loss = _fit_net(user_examples, num_epochs=int(cfg.epochs), run_seed=int(cfg.seed))
+        if cal_enabled and cal_shift != 0.0:
+            with torch.no_grad():
+                net.residual.bias.add_(float(cal_shift))
+
+        # 3. Save PyTorch weights + tokenizer.
         weights_path = out_dir / "model.pt"
         torch.save(
-            {"state_dict": net.state_dict(), "model_id": model_id, "node_ids": node_ids},
+            {
+                "state_dict": net.state_dict(),
+                "model_id": model_id,
+                "node_ids": node_ids,
+                "num_pos_k": net.num_pos_k,
+                "num_neg_j": net.num_neg_j,
+                "logit_shift": float(cal_shift),
+            },
             weights_path,
         )
         tokenizer.save_pretrained(str(out_dir / "tokenizer"))
@@ -1086,7 +1508,7 @@ class PyTorchEncoderTrainer:
             onnx_path = out_dir / "model.onnx"
             net.eval()
             sample = tokenizer(
-                [texts[0]], padding=True, truncation=True, max_length=128, return_tensors="pt"
+                [user_examples[0].text], padding=True, truncation=True, max_length=128, return_tensors="pt"
             )
             torch.onnx.export(
                 net.to("cpu"),
@@ -1099,15 +1521,26 @@ class PyTorchEncoderTrainer:
                     "attention_mask": {0: "batch", 1: "seq"},
                     "logits": {0: "batch"},
                 },
-                opset_version=14,
+                opset_version=18,
             )
             artifacts["onnx_model"] = str(onnx_path)
             onnx_status = f"exported:{onnx_path.name}"
 
         metrics = {
-            "num_examples": len(valid_examples),
-            "num_nodes": len(node_ids),
+            "num_examples": len(user_examples),
+            "num_tree_seed_examples": len(seed_items),
+            "num_nodes": num_classes,
             "train_bce_loss": round(final_loss, 5),
+            "calibration_enabled": cal_enabled,
+            "oof_coverage": round(oof_cov, 4) if oof_cov is not None else None,
+            "oof_wrong_answer_rate": round(oof_wrong, 4) if oof_wrong is not None else None,
+            "oof_exact_path_accuracy": round(oof_exact, 4) if oof_exact is not None else None,
+        }
+        calibration_params = {
+            "enabled": cal_enabled,
+            "logit_shift": round(float(cal_shift), 4),
+            "oof_coverage": metrics["oof_coverage"],
+            "oof_wrong_answer_rate": metrics["oof_wrong_answer_rate"],
         }
         manifest = ModelArtifactManifest(
             backend_type=self.backend_type,
@@ -1116,6 +1549,7 @@ class PyTorchEncoderTrainer:
             tree_name=tree.name,
             hardware_target=device.kind,
             node_ids=node_ids,
+            calibration_params=calibration_params,
             metrics=metrics,
             extra={"onnx_export_status": onnx_status, "torch_device": device.torch_device},
         )

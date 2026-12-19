@@ -54,6 +54,8 @@ class DualSystemPolicy:
     secondary_threshold: float = 0.62
     secondary_min_ratio: float = 0.80
     margin_threshold: float = 0.08
+    # Optional tree-wide margin against any unselected, unrelated competing branch.
+    global_margin_threshold: float = 0.0
     # Hierarchical parent backoff when two children of the same parent are ambiguous.
     sibling_backoff_enabled: bool = True
     sibling_sum_threshold: float = 0.72
@@ -874,6 +876,17 @@ class DualSystemClassifier:
             )
             sibling_selected = any(s.id in {c.id for c in siblings} for s, _ in selected[1:])
             margin_ok = (primary_score - best_sibling_score >= p.margin_threshold) or sibling_selected
+            if margin_ok and p.global_margin_threshold > 0.0:
+                sel_nodes = [s for s, _ in selected]
+                best_competing = max(
+                    (
+                        float(coherent_scores.get(n.id, 0.0))
+                        for n in tree.nodes
+                        if not any(_is_related(n, sn, tree) for sn in sel_nodes)
+                    ),
+                    default=0.0,
+                )
+                margin_ok = (primary_score - best_competing) >= p.global_margin_threshold
             if primary_score >= eff_auto_threshold and margin_ok:
                 has_clear_auto = True
 
