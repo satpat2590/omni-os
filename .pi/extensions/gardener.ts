@@ -377,6 +377,197 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
   ].join("\n");
 }
 
+export interface RootCounts {
+  physical: number;
+  mental: number;
+  financial: number;
+  social: number;
+}
+
+export function computeRootCounts(nodes: TreeNodeSummary[]): RootCounts {
+  const counts: RootCounts = { physical: 0, mental: 0, financial: 0, social: 0 };
+  for (const n of nodes) {
+    const cat = (n.category || n.id.split("/")[0] || "").trim().toLowerCase();
+    if (cat === "physical") counts.physical += 1;
+    else if (cat === "mental") counts.mental += 1;
+    else if (cat === "financial") counts.financial += 1;
+    else if (cat === "social" || cat === "spiritual") counts.social += 1;
+  }
+  return counts;
+}
+
+const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b_[^\x1b]*\x1b\\/g;
+const GRAPHEME_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("en", { granularity: "grapheme" })
+    : null;
+
+export function stripAnsi(input: string): string {
+  return input.replace(ANSI_RE, "");
+}
+
+function isWideCodePoint(cp: number): boolean {
+  return (
+    (cp >= 0x1100 && cp <= 0x115f) ||
+    cp === 0x2329 ||
+    cp === 0x232a ||
+    (cp >= 0x23e9 && cp <= 0x23fa) ||
+    (cp >= 0x2600 && cp <= 0x27bf) ||
+    (cp >= 0x2e80 && cp <= 0x303e) ||
+    (cp >= 0x3040 && cp <= 0xa4cf) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe10 && cp <= 0xfe19) ||
+    (cp >= 0xfe30 && cp <= 0xfe6f) ||
+    (cp >= 0xff00 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x1f000 && cp <= 0x1faff) ||
+    (cp >= 0x20000 && cp <= 0x3fffd)
+  );
+}
+
+function graphemeDisplayWidth(segment: string): number {
+  if (!segment) return 0;
+  if (segment.includes("\u200d") || segment.includes("\ufe0f")) return 2;
+  const cp = segment.codePointAt(0) ?? 0;
+  if (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f)) return 0;
+  if (
+    cp === 0xfe0e ||
+    cp === 0xfe0f ||
+    cp === 0x200d ||
+    (cp >= 0x0300 && cp <= 0x036f) ||
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x20d0 && cp <= 0x20ff)
+  ) {
+    return 0;
+  }
+  return isWideCodePoint(cp) ? 2 : 1;
+}
+
+function splitGraphemes(text: string): string[] {
+  if (GRAPHEME_SEGMENTER) {
+    const out: string[] = [];
+    for (const part of GRAPHEME_SEGMENTER.segment(text)) out.push(part.segment);
+    return out;
+  }
+  return Array.from(text);
+}
+
+export function visibleWidth(input: string): number {
+  const plain = stripAnsi(input);
+  let width = 0;
+  for (const seg of splitGraphemes(plain)) width += graphemeDisplayWidth(seg);
+  return width;
+}
+
+export function truncateToWidth(input: string, maxWidth: number, ellipsis = "…"): string {
+  const limit = Math.max(0, Math.floor(maxWidth));
+  if (limit === 0) return "";
+  if (visibleWidth(input) <= limit) return input;
+  const ellWidth = visibleWidth(ellipsis);
+  const target = limit > ellWidth ? limit - ellWidth : limit;
+  const tokenRe = /(\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b_[^\x1b]*\x1b\\)/g;
+  let out = "";
+  let used = 0;
+  let sawAnsi = false;
+  let lastIndex = 0;
+  let truncated = false;
+
+  for (const match of input.matchAll(tokenRe)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      const chunk = input.slice(lastIndex, idx);
+      for (const seg of splitGraphemes(chunk)) {
+        const w = graphemeDisplayWidth(seg);
+        if (used + w > target) {
+          truncated = true;
+          break;
+        }
+        out += seg;
+        used += w;
+      }
+      if (truncated) break;
+    }
+    out += match[0];
+    sawAnsi = true;
+    lastIndex = idx + match[0].length;
+  }
+
+  if (!truncated && lastIndex < input.length) {
+    for (const seg of splitGraphemes(input.slice(lastIndex))) {
+      const w = graphemeDisplayWidth(seg);
+      if (used + w > target) {
+        truncated = true;
+        break;
+      }
+      out += seg;
+      used += w;
+    }
+  }
+
+  if (truncated && limit > ellWidth) out += ellipsis;
+  if (sawAnsi) out += "\x1b[0m";
+  return out;
+}
+
+function padRightToWidth(input: string, targetWidth: number): string {
+  const fitted = truncateToWidth(input, targetWidth);
+  const pad = Math.max(0, targetWidth - visibleWidth(fitted));
+  return fitted + " ".repeat(pad);
+}
+
+export interface AtmaTargetInfo {
+  kind: "mock" | "prod" | "uat" | "local";
+  badge: "Mock" | "Prod" | "UAT" | "Local";
+  source: "mock" | "custom_cmd" | "atma-prod" | "omni-uat" | "atma-cli";
+  cliBin?: string;
+}
+
+export function detectActiveAtmaTarget(repoRoot: string): AtmaTargetInfo {
+  const mockFile = (process.env.OMNI_GARDENER_DHARMA_MOCK || "").trim();
+  if (mockFile) {
+    return { kind: "mock", badge: "Mock", source: "mock" };
+  }
+
+  const customCmd = (process.env.OMNI_GARDENER_DHARMA_CMD || "").trim();
+  if (customCmd) {
+    return { kind: "prod", badge: "Prod", source: "custom_cmd" };
+  }
+
+  const localAtma = path.join(repoRoot, "atma", "bin", "atma");
+  const uatCli = (process.env.OMNI_UAT_CLI || "").trim() || path.join(os.homedir(), "omni-uat", "uat-cli");
+  const hasUatCli = Boolean(uatCli) && fs.existsSync(uatCli);
+
+  const personalUser = (process.env.OMNI_PERSONAL_USER || "").trim();
+  let currentUser = "";
+  try {
+    currentUser = os.userInfo().username;
+  } catch {
+    currentUser = (process.env.USER || "").trim();
+  }
+  if (personalUser && currentUser && currentUser === personalUser) {
+    return { kind: "local", badge: "Local", source: "atma-cli", cliBin: localAtma };
+  }
+
+  const atmaDbUrl = (process.env.ATMA_DATABASE_URL || "").trim();
+  if (atmaDbUrl) {
+    const looksUat = /(?:^|[^a-z0-9])uat(?:$|[^a-z0-9])|[_-]uat\b|omni[-_]uat|test[-_]atma|pgdata.*5434|localhost:5434/i.test(atmaDbUrl);
+    if (!looksUat) {
+      return { kind: "prod", badge: "Prod", source: "atma-prod", cliBin: localAtma };
+    }
+    if (hasUatCli) {
+      return { kind: "uat", badge: "UAT", source: "omni-uat", cliBin: uatCli };
+    }
+    return { kind: "uat", badge: "UAT", source: "atma-cli", cliBin: localAtma };
+  }
+
+  if (hasUatCli) {
+    return { kind: "uat", badge: "UAT", source: "omni-uat", cliBin: uatCli };
+  }
+
+  return { kind: "local", badge: "Local", source: "atma-cli", cliBin: localAtma };
+}
+
 export interface DharmaTaskItem {
   id: string | number | null;
   title: string;
@@ -388,6 +579,7 @@ export interface DharmaTaskItem {
 
 export interface DharmaTasksResult {
   source: string;
+  target?: AtmaTargetInfo["badge"];
   total: number;
   returned: number;
   tasks: DharmaTaskItem[];
@@ -430,38 +622,48 @@ export function loadDharmaTasks(
   const includeSamples = Boolean(options.include_samples);
   const limit = Math.min(Math.max(Number(options.limit || 50), 1), 200);
 
-  let source = "none";
+  const target = detectActiveAtmaTarget(repoRoot);
+  const source = target.source;
   let rawList: Record<string, unknown>[] = [];
   const mockFile = (process.env.OMNI_GARDENER_DHARMA_MOCK || "").trim();
   const customCmd = (process.env.OMNI_GARDENER_DHARMA_CMD || "").trim();
 
   try {
-    if (mockFile) {
-      source = "mock";
+    if (target.source === "mock" && mockFile) {
       const parsed = JSON.parse(fs.readFileSync(mockFile, "utf-8"));
       rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
-    } else if (customCmd) {
-      source = "custom_cmd";
+    } else if (target.source === "custom_cmd" && customCmd) {
       const res = spawnSync("/bin/sh", ["-c", customCmd], { cwd: repoRoot, encoding: "utf-8", timeout: 30_000 });
       if (res.status !== 0) {
-        return { source, total: 0, returned: 0, tasks: [], error: (res.stderr || res.stdout || `exit=${res.status}`).trim().slice(0, 300) };
+        return {
+          source,
+          target: target.badge,
+          total: 0,
+          returned: 0,
+          tasks: [],
+          error: redactSecrets((res.stderr || res.stdout || `exit=${res.status}`).trim()).slice(0, 300),
+        };
       }
       const parsed = JSON.parse(res.stdout || "[]");
       rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
     } else {
-      const uatCli = path.join(os.homedir(), "omni-uat", "uat-cli");
-      const localAtma = path.join(repoRoot, "atma", "bin", "atma");
-      const cliBin = fs.existsSync(uatCli) ? uatCli : localAtma;
-      source = cliBin === uatCli ? "omni-uat" : "atma-cli";
+      const cliBin = target.cliBin || path.join(repoRoot, "atma", "bin", "atma");
       const res = spawnSync(cliBin, ["task", "list", "--all", "--json"], { cwd: repoRoot, encoding: "utf-8", timeout: 30_000 });
       if (res.status !== 0) {
-        return { source, total: 0, returned: 0, tasks: [], error: (res.stderr || res.stdout || `exit=${res.status}`).trim().slice(0, 300) };
+        return {
+          source,
+          target: target.badge,
+          total: 0,
+          returned: 0,
+          tasks: [],
+          error: redactSecrets((res.stderr || res.stdout || `exit=${res.status}`).trim()).slice(0, 300),
+        };
       }
       const parsed = JSON.parse(res.stdout || "[]");
       rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
     }
   } catch (err) {
-    return { source, total: 0, returned: 0, tasks: [], error: String(err).slice(0, 300) };
+    return { source, target: target.badge, total: 0, returned: 0, tasks: [], error: redactSecrets(String(err)).slice(0, 300) };
   }
 
   let normalized = rawList
@@ -477,27 +679,261 @@ export function loadDharmaTasks(
   else if (filter === "classified") normalized = normalized.filter((t) => !t.unclassified);
 
   const sliced = normalized.slice(0, limit);
-  return { source, total, returned: sliced.length, tasks: sliced };
+  return { source, target: target.badge, total, returned: sliced.length, tasks: sliced };
+}
+
+export interface GardenerHeaderInfo {
+  nodeCount: number;
+  roots?: RootCounts;
+  branch: string;
+  deltaTag: string;
+  auditState: string;
+  atmaTarget?: AtmaTargetInfo["badge"] | string;
+  dirtyCount?: number;
+}
+
+function styleAtmaBadge(theme: Pick<Theme, "fg">, target: string): string {
+  const label = `[${target || "Local"}]`;
+  if (target === "Prod") return theme.fg("warning", label);
+  if (target === "UAT") return theme.fg("success", label);
+  if (target === "Mock") return theme.fg("accent", label);
+  return theme.fg("muted", label);
+}
+
+function styleAuditState(theme: Pick<Theme, "fg">, state: string): string {
+  if (/PASS/i.test(state)) return theme.fg("success", state);
+  if (/FAIL/i.test(state)) return theme.fg("error", state);
+  return theme.fg("dim", state || "Unaudited");
 }
 
 export function buildGardenerHeaderLines(
   theme: Pick<Theme, "fg">,
-  info: { nodeCount: number; branch: string; deltaTag: string; auditState: string },
+  info: GardenerHeaderInfo,
+  width = 100,
 ): string[] {
+  const safeWidth = Math.max(40, Number.isFinite(width) && width > 0 ? Math.floor(width) : 100);
   const leaf = (s: string) => theme.fg("success", s);
   const bright = (s: string) => theme.fg("accent", s);
   const dim = (s: string) => theme.fg("muted", s);
   const subtle = (s: string) => theme.fg("dim", s);
+  const border = (s: string) => theme.fg("border", s);
 
+  const rootPart = info.roots
+    ? ` ${dim(`(P:${info.roots.physical} M:${info.roots.mental} F:${info.roots.financial} S:${info.roots.social})`)}`
+    : "";
+  const atmaLabel = info.atmaTarget || "Local";
+  const statsLine = `${leaf("🌿")} ${bright(`${info.nodeCount} nodes`)}${rootPart}  ${subtle("•")}  ${dim("Atma:")} ${styleAtmaBadge(theme, atmaLabel)}`;
+  const dirtyPart = typeof info.dirtyCount === "number" && info.dirtyCount > 0 ? ` ${subtle("•")} ${theme.fg("warning", `${info.dirtyCount} dirty`)}` : "";
+  const gitLine = `${subtle("⎇")} ${dim(info.branch || "detached")}  ${subtle("•")}  ${subtle(info.deltaTag || "no-snap")}  ${subtle("•")}  ${styleAuditState(theme, info.auditState)}${dirtyPart}`;
+  const hintLine = subtle("/menu actions • dharma_tasks • 'sync Odin' to ship • /gardener-header");
+
+  if (safeWidth < 72) {
+    const rule = border("─".repeat(Math.max(10, safeWidth - 2)));
+    return [
+      "",
+      truncateToWidth(` ${leaf("🌿")} ${bright("THE GARDENER")}  ${dim("Atma Soul Tree Curator")}`, safeWidth),
+      truncateToWidth(` ${statsLine}`, safeWidth),
+      truncateToWidth(` ${gitLine}`, safeWidth),
+      truncateToWidth(` ${hintLine}`, safeWidth),
+      truncateToWidth(` ${rule}`, safeWidth),
+      "",
+    ];
+  }
+
+  const rule = border("─".repeat(Math.min(safeWidth - 4, 86)));
   const canopy = [
-    `  ${leaf("      .oOOo.      ")}  ${bright("╔═╗╔═╗╦═╗╔╦╗╔═╗╔╗╔╔═╗╦═╗")}`,
-    `  ${leaf("    .oOOOOOOo.    ")}  ${bright("║ ╦╠═╣╠╦╝ ║║║╣ ║║║║╣ ╠╦╝")}`,
-    `  ${leaf("   oOOOOOOOOOOo   ")}  ${bright("╚═╝╩ ╩╩╚══╩╝╚═╝╝╚╝╚═╝╩╚═")}`,
-    `  ${leaf("    'oOOOOOOo'    ")}  ${dim("Atma Soul Tree Curator  •  Standalone Pi Agent")}`,
-    `  ${subtle("       ||||       ")}  ${subtle(`${info.nodeCount} nodes | ${info.branch || "detached"} | ${info.deltaTag} | ${info.auditState}`)}`,
-    `  ${leaf("  ~~~")}${subtle("_/____\\_")} ${leaf("~~~  ")}  ${subtle("Describe goals or call dharma_tasks • 'sync Odin' to ship • /gardener-header")}`,
+    `  ${leaf("     .d8888b.     ")}  ${bright("╔╦╗╦ ╦╔═╗  ╔═╗╔═╗╦═╗╔╦╗╔═╗╔╗╔╔═╗╦═╗")}`,
+    `  ${leaf("   .d88888888b.   ")}  ${bright(" ║ ╠═╣║╣   ║ ╦╠═╣╠╦╝ ║║║╣ ║║║║╣ ╠╦╝")}`,
+    `  ${leaf("  d88P'd88b'Y88b  ")}  ${bright(" ╩ ╩ ╩╚═╝  ╚═╝╩ ╩╩╚══╩╝╚═╝╝╚╝╚═╝╩╚═")}`,
+    `  ${leaf("   'Y88888888P'   ")}  ${dim("Atma Soul Tree Curator  •  Standalone Botanical Agent")}`,
+    `  ${subtle("      `\\||/'      ")}  ${statsLine}`,
+    `  ${subtle("       _||_       ")}  ${gitLine}`,
+    `  ${leaf(" ~~~~")}${subtle("/____\\")}${leaf("~~~~ ")}  ${hintLine}`,
+    `  ${rule}`,
   ];
-  return ["", ...canopy, ""];
+  return ["", ...canopy.map((line) => truncateToWidth(line, safeWidth)), ""];
+}
+
+export interface GardenerFooterInfo {
+  nodeCount: number;
+  atmaTarget: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  modelId: string;
+  branch: string;
+}
+
+function formatCompactTokens(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n < 1000) return `${Math.round(n)}`;
+  if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
+  return `${(n / 1_000_000).toFixed(2)}M`;
+}
+
+export function buildGardenerFooterLines(
+  theme: Pick<Theme, "fg">,
+  info: GardenerFooterInfo,
+  width = 100,
+): string[] {
+  const safeWidth = Math.max(30, Number.isFinite(width) && width > 0 ? Math.floor(width) : 100);
+  const sep = theme.fg("dim", " | ");
+  const left = [
+    theme.fg("success", "🌿 Gardener"),
+    theme.fg("accent", `${info.nodeCount} nodes`),
+    `${theme.fg("muted", "Atma:")} ${styleAtmaBadge(theme, info.atmaTarget || "Local")}`,
+    theme.fg(
+      "dim",
+      `↑${formatCompactTokens(info.inputTokens)} ↓${formatCompactTokens(info.outputTokens)} $${(info.costUsd || 0).toFixed(3)}`,
+    ),
+  ].join(sep);
+
+  const rawModelName = info.modelId || "no-model";
+  const branchSuffix = info.branch ? ` (${info.branch})` : "";
+  const buildRight = (m: string) => theme.fg("muted", m) + theme.fg("dim", branchSuffix);
+
+  let right = buildRight(rawModelName);
+  const leftW = visibleWidth(left);
+  let rightW = visibleWidth(right);
+  if (leftW + 2 + rightW > safeWidth && rawModelName.includes("/")) {
+    const shortModel = rawModelName.split("/").slice(-1)[0] || rawModelName;
+    right = buildRight(shortModel);
+    rightW = visibleWidth(right);
+  }
+  if (leftW + 2 + rightW <= safeWidth) {
+    const gap = " ".repeat(safeWidth - leftW - rightW);
+    return [truncateToWidth(left + gap + right, safeWidth)];
+  }
+  return [truncateToWidth(`${left}${sep}${right}`, safeWidth)];
+}
+
+export type GardenerMenuChoice = "chat" | "sweep" | "sandbox" | "sync" | "traces";
+
+export interface GardenerMenuItem {
+  id: GardenerMenuChoice;
+  label: string;
+  hint: string;
+}
+
+export const GARDENER_MENU_ITEMS: readonly GardenerMenuItem[] = [
+  {
+    id: "chat",
+    label: "🌿 Start gardening session (chat freely)",
+    hint: "Close menu and prompt The Gardener directly",
+  },
+  {
+    id: "sweep",
+    label: "🔍 Sweep active Atma / Dharma tasks",
+    hint: "Inspect active Dharma tasks & propose curation for unclassified or mis-tagged goals",
+  },
+  {
+    id: "sandbox",
+    label: "🧪 Run mock-Atma sandbox eval (gardener-lab)",
+    hint: "Run isolated sandbox or dry eval against simulated Dharma & show scorecard",
+  },
+  {
+    id: "sync",
+    label: "⚡ Sync & retrain Odin (audit + train + holdout gate + PR)",
+    hint: "Trigger 'sync Odin' workflow on your curated Soul Tree batch",
+  },
+  {
+    id: "traces",
+    label: "📊 View Gardener telemetry traces",
+    hint: "Display Gardener trace stats and latest session telemetry summary",
+  },
+];
+
+export function shouldShowStartupMenu(
+  ctx: { mode?: string } | null | undefined,
+  event?: { reason?: string } | null,
+): boolean {
+  if (!ctx || ctx.mode !== "tui") return false;
+  if (process.env.OMNI_GARDENER_NO_MENU === "1") return false;
+  if (event?.reason === "reload") return false;
+  return true;
+}
+
+export function createGardenerMenuComponent(
+  theme: Pick<Theme, "fg">,
+  info: GardenerHeaderInfo,
+  done: (choice: GardenerMenuChoice | null) => void,
+  keybindings?: { matches?: (data: string, id: string) => boolean },
+  tui?: { requestRender?: () => void },
+) {
+  let selected = 0;
+
+  return {
+    handleInput(data: string): void {
+      const matchKb = (id: string) => Boolean(keybindings?.matches?.(data, id));
+      if (matchKb("tui.select.cancel") || data === "\x1b" || data === "q" || data === "Q" || data === "\x03") {
+        done(null);
+        return;
+      }
+      if (matchKb("tui.select.confirm") || data === "\r" || data === "\n") {
+        done(GARDENER_MENU_ITEMS[selected]?.id ?? null);
+        return;
+      }
+      if (matchKb("tui.select.up") || data === "\x1b[A" || data === "k") {
+        selected = (selected - 1 + GARDENER_MENU_ITEMS.length) % GARDENER_MENU_ITEMS.length;
+        tui?.requestRender?.();
+        return;
+      }
+      if (matchKb("tui.select.down") || data === "\x1b[B" || data === "j") {
+        selected = (selected + 1) % GARDENER_MENU_ITEMS.length;
+        tui?.requestRender?.();
+        return;
+      }
+      if (/^[1-5]$/.test(data)) {
+        const idx = Number(data) - 1;
+        if (GARDENER_MENU_ITEMS[idx]) {
+          done(GARDENER_MENU_ITEMS[idx].id);
+        }
+      }
+    },
+    render(width: number): string[] {
+      const safeWidth = Math.max(44, Number.isFinite(width) && width > 0 ? Math.floor(width) : 84);
+      const boxWidth = Math.min(safeWidth, 86);
+      const innerWidth = Math.max(40, boxWidth - 2);
+      const border = (s: string) => theme.fg("borderAccent", s);
+      const muted = (s: string) => theme.fg("muted", s);
+      const dim = (s: string) => theme.fg("dim", s);
+      const accent = (s: string) => theme.fg("accent", s);
+      const leaf = (s: string) => theme.fg("success", s);
+
+      const title = " 🌿 THE GARDENER · QUICK START ";
+      const titleW = visibleWidth(title);
+      const topFill = Math.max(2, innerWidth - titleW - 2);
+      const topRule = border(`╭──`) + accent(title) + border(`${"─".repeat(topFill)}╮`);
+      const bottomRule = border(`╰${"─".repeat(innerWidth)}╯`);
+      const divider = border("│") + theme.fg("border", "─".repeat(innerWidth)) + border("│");
+      const row = (content: string) => border("│") + padRightToWidth(content, innerWidth) + border("│");
+
+      const rootsStr = info.roots
+        ? ` (P:${info.roots.physical} M:${info.roots.mental} F:${info.roots.financial} S:${info.roots.social})`
+        : "";
+      const statusSummary = ` ${leaf("Tree:")} ${accent(`${info.nodeCount} nodes`)}${muted(rootsStr)}  ${dim("•")}  ${muted("Atma:")} ${styleAtmaBadge(theme, info.atmaTarget || "Local")}`;
+
+      const lines: string[] = [topRule, row(statusSummary), divider];
+
+      for (let i = 0; i < GARDENER_MENU_ITEMS.length; i += 1) {
+        const item = GARDENER_MENU_ITEMS[i];
+        const isSel = i === selected;
+        const num = `${i + 1}.`;
+        const prefix = isSel ? leaf(" ▶ ") : "   ";
+        const labelText = isSel ? accent(`${num} ${item.label}`) : theme.fg("text", `${num} ${item.label}`);
+        lines.push(row(`${prefix}${labelText}`));
+      }
+
+      const activeHint = GARDENER_MENU_ITEMS[selected]?.hint || "";
+      lines.push(divider);
+      lines.push(row(` ${muted(activeHint)}`));
+      lines.push(row(` ${dim("↑↓/jk move • Enter or 1-5 select • Esc dismiss • /menu to reopen")}`));
+      lines.push(bottomRule);
+
+      return lines.map((l) => truncateToWidth(l, safeWidth));
+    },
+    invalidate() {},
+  };
 }
 
 export default function (pi: ExtensionAPI) {
@@ -768,24 +1204,39 @@ export default function (pi: ExtensionAPI) {
     auditState = "Unaudited";
   }
 
-  let headerInfo = { nodeCount: 0, branch: "", deltaTag: "no-snap", auditState: "Unaudited" };
+  let headerInfo: GardenerHeaderInfo = {
+    nodeCount: 0,
+    roots: { physical: 0, mental: 0, financial: 0, social: 0 },
+    branch: "",
+    deltaTag: "no-snap",
+    auditState: "Unaudited",
+    atmaTarget: "Local",
+    dirtyCount: 0,
+  };
 
-  function refreshStatus(ctx: { cwd: string; ui: { setStatus: (id: string, text: string) => void } }) {
+  function refreshStatus(ctx: { cwd: string; ui?: { setStatus?: (id: string, text: string) => void } }) {
     const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
     if (!repoRoot) return;
     invalidate(repoRoot);
     const nodes = parseSoulTreeSummary(path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml"));
+    const roots = computeRootCounts(nodes);
     const delta = computeSnapshotDelta(repoRoot, nodes);
     const dirty = gitDirtyFiles(repoRoot);
+    const target = detectActiveAtmaTarget(repoRoot);
     const dirtyTag = dirty.length > 0 ? `${dirty.length} dirty` : "clean";
     const deltaTag = delta ? `+${delta.added}/-${delta.removed} vs ${delta.snapshotName}` : "no-snap";
     headerInfo = {
       nodeCount: nodes.length,
+      roots,
       branch: currentGitBranch(repoRoot),
       deltaTag,
       auditState,
+      atmaTarget: target.badge,
+      dirtyCount: dirty.length,
     };
-    ctx.ui.setStatus("gardener", `Gardener | ${nodes.length} nodes | ${dirtyTag} | ${deltaTag} | ${auditState}`);
+    if (ctx.ui && typeof ctx.ui.setStatus === "function") {
+      ctx.ui.setStatus("gardener", `Gardener | ${nodes.length} nodes | Atma:${target.badge} | ${dirtyTag} | ${deltaTag} | ${auditState}`);
+    }
   }
 
   pi.on("tool_execution_start", async (event, ctx) => {
@@ -821,6 +1272,8 @@ export default function (pi: ExtensionAPI) {
   });
 
   let headerEnabled = true;
+  let menuOpen = false;
+  let startupMenuTimer: ReturnType<typeof setTimeout> | null = null;
 
   function applyGardenerHeader(ctx: { cwd: string; mode?: string; ui?: { setHeader?: (factory: unknown) => void } }) {
     if (ctx.mode !== "tui" || !ctx.ui?.setHeader) return;
@@ -829,11 +1282,270 @@ export default function (pi: ExtensionAPI) {
       return;
     }
     ctx.ui.setHeader((_tui: unknown, theme: Theme) => ({
-      render(_width: number): string[] {
-        return buildGardenerHeaderLines(theme, headerInfo);
+      render(width: number): string[] {
+        return buildGardenerHeaderLines(theme, headerInfo, width);
       },
       invalidate() {},
     }));
+  }
+
+  function applyGardenerFooter(ctx: {
+    cwd?: string;
+    mode?: string;
+    model?: { id?: string; provider?: string };
+    sessionManager?: { getBranch?: () => unknown[] };
+    ui?: { setFooter?: (factory: unknown) => void };
+  }) {
+    if (ctx.mode !== "tui" || !ctx.ui?.setFooter) return;
+    ctx.ui.setFooter((tui: { requestRender?: () => void } | null, theme: Theme, footerData?: { getGitBranch?: () => string | null; onBranchChange?: (cb: () => void) => () => void }) => {
+      const unsub = footerData?.onBranchChange?.(() => tui?.requestRender?.());
+      return {
+        dispose: typeof unsub === "function" ? unsub : () => {},
+        invalidate() {},
+        render(width: number): string[] {
+          let inputTokens = 0;
+          let outputTokens = 0;
+          let costUsd = 0;
+          let readFromSession = false;
+          try {
+            const entries = ctx.sessionManager?.getBranch?.();
+            if (Array.isArray(entries)) {
+              for (const entry of entries) {
+                const e = entry as {
+                  type?: string;
+                  message?: {
+                    role?: string;
+                    usage?: { input?: number; output?: number; cost?: number | { total?: number } };
+                  };
+                };
+                if (e?.type === "message" && e.message?.role === "assistant" && e.message.usage) {
+                  readFromSession = true;
+                  inputTokens += Number(e.message.usage.input || 0);
+                  outputTokens += Number(e.message.usage.output || 0);
+                  const c = e.message.usage.cost;
+                  costUsd += typeof c === "number" ? c : Number((c && typeof c === "object" ? c.total : 0) || 0);
+                }
+              }
+            }
+          } catch {
+            // Fall back to telemetry totals below.
+          }
+          if (!readFromSession && telemetryIndex) {
+            inputTokens = telemetryIndex.tokens.input || 0;
+            outputTokens = telemetryIndex.tokens.output || 0;
+            costUsd = telemetryIndex.cost_usd || 0;
+          }
+          const branch = footerData?.getGitBranch?.() || headerInfo.branch || "detached";
+          const modelId = ctx.model?.id || telemetryIndex?.model || "no-model";
+          return buildGardenerFooterLines(
+            theme,
+            {
+              nodeCount: headerInfo.nodeCount,
+              atmaTarget: String(headerInfo.atmaTarget || "Local"),
+              inputTokens,
+              outputTokens,
+              costUsd,
+              modelId,
+              branch,
+            },
+            width,
+          );
+        },
+      };
+    });
+  }
+
+  function displayGardenerCard(
+    ctx: { ui?: { notify?: (msg: string, level?: "info" | "warning" | "error") => void } },
+    customType: string,
+    title: string,
+    body: string,
+    level: "info" | "warning" | "error" = "info",
+  ) {
+    const safeBody = redactSecrets(body).trim();
+    if (typeof pi.sendMessage === "function") {
+      try {
+        pi.sendMessage(
+          {
+            customType,
+            content: `${title}\n${safeBody}`,
+            display: true,
+          },
+          { triggerTurn: false },
+        );
+      } catch {
+        // Fallback to notify below if sendMessage is unsupported in a host/mock.
+      }
+    }
+    const firstLine = safeBody.split(/\r?\n/).find((l) => l.trim()) || title;
+    ctx.ui?.notify?.(`${title}: ${firstLine.slice(0, 120)}`, level);
+  }
+
+  async function runSandboxEvalAction(
+    repoRoot: string,
+    ctx: {
+      ui?: {
+        select?: (title: string, options: string[]) => Promise<string | undefined>;
+        notify?: (msg: string, level?: "info" | "warning" | "error") => void;
+        setWorkingMessage?: (msg?: string) => void;
+      };
+    },
+  ) {
+    const labScriptsDir = path.join(os.homedir(), "gardener-lab", "scripts");
+    const sandboxScript = path.join(labScriptsDir, "run_sandbox_eval.py");
+    const dryScript = path.join(labScriptsDir, "run_evals.py");
+
+    if (!fs.existsSync(sandboxScript) && !fs.existsSync(dryScript)) {
+      ctx.ui?.notify?.("gardener-lab eval scripts not found under ~/gardener-lab/scripts/.", "warning");
+      return;
+    }
+
+    let mode: "dry" | "sandbox" = fs.existsSync(sandboxScript) ? "sandbox" : "dry";
+    if (typeof ctx.ui?.select === "function" && fs.existsSync(sandboxScript) && fs.existsSync(dryScript)) {
+      const picked = await ctx.ui.select("🧪 gardener-lab Eval Mode:", [
+        "⚡ Dry eval ($0.00 deterministic: extensions, scope fence, traces)",
+        "🧪 Full mock-Atma sandbox eval (isolated Dharma + Soul Tree curation)",
+      ]);
+      if (!picked) return;
+      mode = picked.startsWith("⚡") ? "dry" : "sandbox";
+    }
+
+    const args =
+      mode === "dry"
+        ? [dryScript, "--gardener-repo", repoRoot, "--mode", "dry"]
+        : [sandboxScript, "--gardener-repo", repoRoot];
+    const label = mode === "dry" ? "gardener-lab dry eval" : "gardener-lab mock-Atma sandbox eval";
+
+    ctx.ui?.notify?.(`Running ${label}...`, "info");
+    ctx.ui?.setWorkingMessage?.(`Running ${label}...`);
+    try {
+      const { stdout, stderr } = await run("python3", args, {
+        cwd: repoRoot,
+        timeout: 300_000,
+        maxBuffer: 8 * 1024 * 1024,
+      });
+      const combined = [stdout, stderr].filter(Boolean).join("\n").trim();
+      const summaryLines = combined
+        .split(/\r?\n/)
+        .filter((l) => l.trim().length > 0)
+        .slice(0, 35)
+        .join("\n");
+      displayGardenerCard(ctx, "gardener-sandbox-eval", `🧪 ${label} — PASS`, summaryLines || "Completed with exit code 0.", "info");
+    } catch (err) {
+      const e = err as Error & { stdout?: string; stderr?: string };
+      const output = [e.stdout, e.stderr, e.message].filter(Boolean).join("\n").trim();
+      const tail = output.split(/\r?\n/).slice(-25).join("\n");
+      displayGardenerCard(ctx, "gardener-sandbox-eval", `🧪 ${label} — Finished with issues`, tail, "warning");
+    } finally {
+      ctx.ui?.setWorkingMessage?.();
+    }
+  }
+
+  async function runTracesAction(
+    repoRoot: string,
+    ctx: {
+      ui?: {
+        notify?: (msg: string, level?: "info" | "warning" | "error") => void;
+      };
+    },
+  ) {
+    const gardenerHome = (process.env.OMNI_GARDENER_HOME || "").trim() || repoRoot;
+    const traceScript = path.join(gardenerHome, "scripts", "gardener_trace.py");
+    if (!fs.existsSync(traceScript)) {
+      ctx.ui?.notify?.("gardener_trace.py not found.", "warning");
+      return;
+    }
+    const baseArgs = [traceScript, "--telemetry-dir", resolveTelemetryDir()];
+    const sections: string[] = [];
+    for (const sub of ["stats", "latest"]) {
+      try {
+        const { stdout } = await run("python3", [...baseArgs, sub], {
+          cwd: repoRoot,
+          timeout: 15_000,
+          maxBuffer: 1024 * 1024,
+        });
+        if (stdout.trim()) sections.push(`── ${sub} ──\n${stdout.trim()}`);
+      } catch (err) {
+        const e = err as Error & { stdout?: string; stderr?: string };
+        const detail = (e.stdout || e.stderr || e.message || "").trim();
+        sections.push(`── ${sub} ──\n${detail || "No traces yet."}`);
+      }
+    }
+    displayGardenerCard(ctx, "gardener-traces", "📊 Gardener Telemetry Traces", sections.join("\n\n") || "No traces recorded yet.", "info");
+  }
+
+  async function openGardenerMenu(ctx: {
+    cwd?: string;
+    mode?: string;
+    ui?: {
+      custom?: <T>(factory: (tui: unknown, theme: Theme, keybindings: unknown, done: (v: T) => void) => unknown) => Promise<T>;
+      select?: (title: string, options: string[]) => Promise<string | undefined>;
+      notify?: (msg: string, level?: "info" | "warning" | "error") => void;
+      setWorkingMessage?: (msg?: string) => void;
+      setStatus?: (id: string, text: string) => void;
+    };
+  }) {
+    if (menuOpen) return;
+    menuOpen = true;
+    try {
+      const repoRoot = findRepoRoot(ctx.cwd || process.cwd()) || process.cwd();
+      refreshStatus({ cwd: repoRoot, ui: ctx.ui });
+
+      let choice: GardenerMenuChoice | null = null;
+      if (typeof ctx.ui?.custom === "function") {
+        choice = await ctx.ui.custom<GardenerMenuChoice | null>((tui, theme, keybindings, done) =>
+          createGardenerMenuComponent(
+            theme,
+            headerInfo,
+            done,
+            keybindings as { matches?: (data: string, id: string) => boolean },
+            tui as { requestRender?: () => void },
+          ),
+        );
+      } else if (typeof ctx.ui?.select === "function") {
+        const picked = await ctx.ui.select(
+          `🌿 The Gardener (${headerInfo.nodeCount} nodes | Atma: ${headerInfo.atmaTarget || "Local"})`,
+          GARDENER_MENU_ITEMS.map((i) => i.label),
+        );
+        choice = GARDENER_MENU_ITEMS.find((i) => i.label === picked)?.id ?? null;
+      }
+
+      if (!choice || choice === "chat") {
+        ctx.ui?.notify?.("🌿 Ready to garden — describe goals or run /menu anytime.", "info");
+        return;
+      }
+
+      if (choice === "sweep") {
+        const target = detectActiveAtmaTarget(repoRoot);
+        const prompt = `Sweep active Atma / Dharma tasks (auto-detected target: ${target.badge}, source: ${target.source}). Call \`dharma_tasks\` with filter="all" (highlighting unclassified tasks first), check existing Soul Tree coverage with \`soul_tree_inspect\` and \`soul_tree_probe\`, and propose a concise Soul Tree curation plan for any unclassified or mis-tagged goals before editing.`;
+        if (typeof pi.sendUserMessage === "function") {
+          pi.sendUserMessage(prompt);
+        } else {
+          ctx.ui?.notify?.(`Sweep target ready: ${target.badge} (${target.source})`, "info");
+        }
+        return;
+      }
+
+      if (choice === "sandbox") {
+        await runSandboxEvalAction(repoRoot, ctx);
+        return;
+      }
+
+      if (choice === "sync") {
+        if (typeof pi.sendUserMessage === "function") {
+          pi.sendUserMessage("sync Odin");
+        } else {
+          ctx.ui?.notify?.("Run 'sync Odin' to audit, train, gate, and open a PR.", "info");
+        }
+        return;
+      }
+
+      if (choice === "traces") {
+        await runTracesAction(repoRoot, ctx);
+      }
+    } finally {
+      menuOpen = false;
+    }
   }
 
   if (typeof pi.registerCommand === "function") {
@@ -845,12 +1557,37 @@ export default function (pi: ExtensionAPI) {
         ctx.ui.notify(headerEnabled ? "Gardener header enabled" : "Default Pi header restored", "info");
       },
     });
+    pi.registerCommand("menu", {
+      description: "Open The Gardener interactive startup menu",
+      handler: async (_args, ctx) => {
+        await openGardenerMenu(ctx);
+      },
+    });
   }
 
   pi.on("session_start", async (event, ctx) => {
     ensureTelemetrySession(ctx, event?.reason || "startup", event?.reason === "new" || event?.reason === "fork");
     refreshStatus(ctx);
     applyGardenerHeader(ctx);
+    applyGardenerFooter(ctx);
+    if (ctx.mode === "tui") {
+      ctx.ui?.setTitle?.("🌿 The Gardener — Atma Soul Tree");
+    }
+    if (shouldShowStartupMenu(ctx, event)) {
+      if (startupMenuTimer) clearTimeout(startupMenuTimer);
+      startupMenuTimer = setTimeout(() => {
+        startupMenuTimer = null;
+        void openGardenerMenu(ctx);
+      }, 80);
+      startupMenuTimer.unref?.();
+    }
+  });
+
+  pi.on("session_shutdown", async () => {
+    if (startupMenuTimer) {
+      clearTimeout(startupMenuTimer);
+      startupMenuTimer = null;
+    }
   });
 
   pi.on("turn_end", async (event, ctx) => {

@@ -479,7 +479,9 @@ const pi = {{
 }};
 mod.default(pi);
 let headerFactory = null;
+let footerFactory = null;
 let statusText = "";
+let titleText = "";
 const ctx = {{
   cwd: {json.dumps(str(REPO_ROOT))},
   mode: "tui",
@@ -487,30 +489,328 @@ const ctx = {{
   ui: {{
     setStatus(_id, text) {{ statusText = text; }},
     setHeader(factory) {{ headerFactory = factory; }},
+    setFooter(factory) {{ footerFactory = factory; }},
+    setTitle(text) {{ titleText = text; }},
     notify() {{}},
   }},
   sessionManager: {{
     getSessionId: () => "sess-tui-header",
     getSessionFile: () => "/tmp/fake-tui.jsonl",
+    getBranch: () => [
+      {{
+        type: "message",
+        message: {{
+          role: "assistant",
+          usage: {{ input: 1500, output: 250, cost: {{ total: 0.012 }} }},
+        }},
+      }},
+    ],
   }},
 }};
 for (const fn of handlers.get("session_start") || []) {{
   await fn({{ type: "session_start", reason: "startup" }}, ctx);
 }}
 const fakeTheme = {{ fg: (_role, text) => text }};
-const rendered = headerFactory ? headerFactory(null, fakeTheme).render(100) : null;
-console.log(JSON.stringify({{ hasCommand: commands.has("gardener-header"), statusText, rendered }}));
+const renderedHeader80 = headerFactory ? headerFactory(null, fakeTheme).render(80) : null;
+const renderedHeader120 = headerFactory ? headerFactory(null, fakeTheme).render(120) : null;
+const footerComponent = footerFactory ? footerFactory(null, fakeTheme, {{ getGitBranch: () => "agent/pi/gardener-soul-tree", onBranchChange: () => () => {{}} }}) : null;
+const renderedFooter = footerComponent ? footerComponent.render(120) : null;
+console.log(JSON.stringify({{
+  hasHeaderCommand: commands.has("gardener-header"),
+  hasMenuCommand: commands.has("menu"),
+  statusText,
+  titleText,
+  renderedHeader80,
+  renderedHeader120,
+  renderedFooter,
+  maxHeader80Width: renderedHeader80 ? Math.max(...renderedHeader80.map(l => mod.visibleWidth(l))) : 999,
+  maxFooterWidth: renderedFooter ? Math.max(...renderedFooter.map(l => mod.visibleWidth(l))) : 999,
+}}));
 """,
         env_overrides={
             "OMNI_GARDENER": "1",
             "OMNI_SCOPE": "gardener",
+            "OMNI_GARDENER_NO_MENU": "1",
             "OMNI_GARDENER_TELEMETRY_DIR": str(telem_dir),
             "OMNI_GARDENER_BRANCH": "agent/pi/gardener-soul-tree",
         },
     )
-    assert out["hasCommand"] is True
+    assert out["hasHeaderCommand"] is True
+    assert out["hasMenuCommand"] is True
     assert "Gardener |" in out["statusText"]
-    assert isinstance(out["rendered"], list) and len(out["rendered"]) >= 6
-    joined = "\n".join(out["rendered"])
+    assert "The Gardener" in out["titleText"]
+    assert isinstance(out["renderedHeader120"], list) and len(out["renderedHeader120"]) >= 6
+    assert out["maxHeader80Width"] <= 80
+    assert out["maxFooterWidth"] <= 120
+    joined = "\n".join(out["renderedHeader120"])
     assert "Atma Soul Tree Curator" in joined
     assert "nodes" in joined
+    assert "Atma:" in joined
+    assert isinstance(out["renderedFooter"], list) and len(out["renderedFooter"]) == 1
+    footer_line = out["renderedFooter"][0]
+    assert "🌿 Gardener" in footer_line
+    assert "↑1.5k ↓250 $0.012" in footer_line
+    assert "deepseek-v4.1-flash-1214" in footer_line
+    assert "(agent/pi/gardener-soul-tree)" in footer_line
+
+
+def test_gardener_header_and_footer_fit_all_terminal_widths():
+    out = _run_gardener_node_ts(
+        """
+const fakeTheme = { fg: (_role, text) => `\\x1b[32m${text}\\x1b[0m` };
+const headerInfo = {
+  nodeCount: 250,
+  roots: { physical: 60, mental: 95, financial: 55, social: 40 },
+  branch: "agent/pi/gardener-soul-tree-super-long-branch-name",
+  deltaTag: "+83/-0 vs wave2-retrain",
+  auditState: "Audited: PASS",
+  atmaTarget: "Prod",
+  dirtyCount: 2,
+};
+const footerInfo = {
+  nodeCount: 250,
+  atmaTarget: "Prod",
+  inputTokens: 12400,
+  outputTokens: 3200,
+  costUsd: 0.045,
+  modelId: "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  branch: "agent/pi/gardener-soul-tree",
+};
+const widths = [60, 80, 120, 160];
+const results = widths.map((w) => {
+  const hLines = mod.buildGardenerHeaderLines(fakeTheme, headerInfo, w);
+  const fLines = mod.buildGardenerFooterLines(fakeTheme, footerInfo, w);
+  return {
+    width: w,
+    headerMax: Math.max(...hLines.map((l) => mod.visibleWidth(l))),
+    footerMax: Math.max(...fLines.map((l) => mod.visibleWidth(l))),
+    headerPlain: mod.stripAnsi(hLines.join("\\n")),
+    footerPlain: mod.stripAnsi(fLines.join("\\n")),
+  };
+});
+console.log(JSON.stringify({ results }));
+""",
+    )
+    for row in out["results"]:
+        w = row["width"]
+        assert row["headerMax"] <= w, f"header overflow at width {w}: {row['headerMax']}"
+        assert row["footerMax"] <= w, f"footer overflow at width {w}: {row['footerMax']}"
+        assert "250 nodes" in row["headerPlain"]
+        assert "Atma: [Prod]" in row["headerPlain"]
+        assert "🌿 Gardener" in row["footerPlain"]
+        if w >= 80:
+            assert "P:60 M:95 F:55 S:40" in row["headerPlain"]
+            assert "↑12.4k ↓3.2k $0.045" in row["footerPlain"]
+
+
+def test_gardener_detect_active_atma_target_variants(tmp_path):
+    mock_file = tmp_path / "mock.json"
+    mock_file.write_text("[]", encoding="utf-8")
+    fake_uat = tmp_path / "uat-cli"
+    fake_uat.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_uat.chmod(0o755)
+    missing_uat = tmp_path / "no-such-uat-cli"
+
+    def probe(env_overrides: dict[str, str]):
+        base_env = {
+            "OMNI_GARDENER_DHARMA_MOCK": "",
+            "OMNI_GARDENER_DHARMA_CMD": "",
+            "ATMA_DATABASE_URL": "",
+            "OMNI_UAT_CLI": str(missing_uat),
+            "OMNI_PERSONAL_USER": "",
+        }
+        base_env.update(env_overrides)
+        return _run_gardener_node_ts(
+            f"console.log(JSON.stringify(mod.detectActiveAtmaTarget({json.dumps(str(REPO_ROOT))})));",
+            env_overrides=base_env,
+        )
+
+    assert probe({"OMNI_GARDENER_DHARMA_MOCK": str(mock_file)})["badge"] == "Mock"
+    assert probe({"OMNI_GARDENER_DHARMA_CMD": "echo '[]'"})["badge"] == "Prod"
+    assert probe({"ATMA_DATABASE_URL": "postgresql://prod.example.invalid/atma"}) == {
+        "kind": "prod",
+        "badge": "Prod",
+        "source": "atma-prod",
+        "cliBin": str(REPO_ROOT / "atma" / "bin" / "atma"),
+    }
+    assert probe({"OMNI_UAT_CLI": str(fake_uat)})["badge"] == "UAT"
+    assert probe({"OMNI_UAT_CLI": str(fake_uat)})["source"] == "omni-uat"
+    assert probe({"ATMA_DATABASE_URL": "postgresql://localhost:5434/omni_uat", "OMNI_UAT_CLI": str(fake_uat)})["badge"] == "UAT"
+    assert probe({})["badge"] == "Local"
+    assert probe({})["source"] == "atma-cli"
+
+    current_user = subprocess.check_output(["whoami"], text=True).strip()
+    assert probe({
+        "ATMA_DATABASE_URL": "postgresql://prod.example.invalid/atma",
+        "OMNI_PERSONAL_USER": current_user,
+    })["badge"] == "Local"
+
+
+def test_gardener_startup_menu_component_and_command_actions(tmp_path):
+    telem_dir = tmp_path / "traces"
+    out = _run_gardener_node_ts(
+        f"""
+const handlers = new Map();
+const commands = new Map();
+const userMessages = [];
+const customMessages = [];
+const notifications = [];
+const pi = {{
+  on(event, fn) {{
+    if (!handlers.has(event)) handlers.set(event, []);
+    handlers.get(event).push(fn);
+  }},
+  registerTool() {{}},
+  registerCommand(name, def) {{ commands.set(name, def); }},
+  sendUserMessage(msg) {{ userMessages.push(msg); }},
+  sendMessage(msg) {{ customMessages.push(msg); }},
+}};
+mod.default(pi);
+
+// 1. Verify shouldShowStartupMenu gating rules
+const gateTui = mod.shouldShowStartupMenu({{ mode: "tui" }}, {{ reason: "startup" }});
+const gatePrint = mod.shouldShowStartupMenu({{ mode: "print" }}, {{ reason: "startup" }});
+const gateReload = mod.shouldShowStartupMenu({{ mode: "tui" }}, {{ reason: "reload" }});
+
+// 2. Verify menu component rendering, navigation, and keyboard shortcuts
+const fakeTheme = {{ fg: (_role, text) => text }};
+const info = {{
+  nodeCount: 167,
+  roots: {{ physical: 31, mental: 94, financial: 27, social: 15 }},
+  branch: "agent/pi/gardener-soul-tree",
+  deltaTag: "+30/-0 vs wave1-stem",
+  auditState: "Unaudited",
+  atmaTarget: "UAT",
+}};
+let chosenNav = null;
+const comp = mod.createGardenerMenuComponent(fakeTheme, info, (c) => {{ chosenNav = c; }});
+const lines80 = comp.render(80);
+const maxMenuWidth = Math.max(...lines80.map((l) => mod.visibleWidth(l)));
+comp.handleInput("\\x1b[B"); // move down to item 2 (sweep)
+comp.handleInput("\\r");      // confirm
+
+let chosenKey4 = null;
+const comp2 = mod.createGardenerMenuComponent(fakeTheme, info, (c) => {{ chosenKey4 = c; }});
+comp2.handleInput("4");
+
+let chosenEsc = "sentinel";
+const comp3 = mod.createGardenerMenuComponent(fakeTheme, info, (c) => {{ chosenEsc = c; }});
+comp3.handleInput("\\x1b");
+
+// 3. Invoke /menu command with synthetic choices: sweep, sync, traces
+const menuCmd = commands.get("menu");
+for (const simulated of ["sweep", "sync", "traces"]) {{
+  const ctx = {{
+    cwd: {json.dumps(str(REPO_ROOT))},
+    mode: "tui",
+    ui: {{
+      custom: async () => simulated,
+      setStatus() {{}},
+      notify(msg, lvl) {{ notifications.push({{ msg, lvl }}); }},
+    }},
+  }};
+  await menuCmd.handler("", ctx);
+}}
+
+// 4. Verify session_start opens startup menu asynchronously in TUI mode (and not in headless)
+let tuiCustomCalled = 0;
+let headlessCustomCalled = 0;
+for (const fn of handlers.get("session_start") || []) {{
+  await fn({{ type: "session_start", reason: "startup" }}, {{
+    cwd: {json.dumps(str(REPO_ROOT))},
+    mode: "print",
+    ui: {{ setStatus() {{}}, custom: async () => {{ headlessCustomCalled += 1; return null; }} }},
+    sessionManager: {{ getSessionId: () => "headless-1", getSessionFile: () => "/tmp/h.jsonl" }},
+  }});
+  await fn({{ type: "session_start", reason: "startup" }}, {{
+    cwd: {json.dumps(str(REPO_ROOT))},
+    mode: "tui",
+    ui: {{
+      setStatus() {{}},
+      setHeader() {{}},
+      setFooter() {{}},
+      setTitle() {{}},
+      notify() {{}},
+      custom: async () => {{ tuiCustomCalled += 1; return "chat"; }},
+    }},
+    sessionManager: {{ getSessionId: () => "tui-1", getSessionFile: () => "/tmp/t.jsonl" }},
+  }});
+}}
+await new Promise((r) => setTimeout(r, 150));
+
+console.log(JSON.stringify({{
+  gateTui,
+  gatePrint,
+  gateReload,
+  maxMenuWidth,
+  menuJoined: lines80.join("\\n"),
+  chosenNav,
+  chosenKey4,
+  chosenEsc,
+  userMessages,
+  customMessages,
+  notifications,
+  tuiCustomCalled,
+  headlessCustomCalled,
+}}));
+""",
+        env_overrides={
+            "OMNI_GARDENER": "1",
+            "OMNI_SCOPE": "gardener",
+            "OMNI_GARDENER_HOME": str(REPO_ROOT),
+            "OMNI_GARDENER_NO_MENU": "0",
+            "OMNI_GARDENER_TELEMETRY_DIR": str(telem_dir),
+        },
+    )
+    assert out["gateTui"] is True
+    assert out["gatePrint"] is False
+    assert out["gateReload"] is False
+    assert out["maxMenuWidth"] <= 80
+    assert "THE GARDENER · QUICK START" in out["menuJoined"]
+    assert "P:31 M:94 F:27 S:15" in out["menuJoined"]
+    assert "Atma: [UAT]" in out["menuJoined"]
+    assert out["chosenNav"] == "sweep"
+    assert out["chosenKey4"] == "sync"
+    assert out["chosenEsc"] is None
+    assert len(out["userMessages"]) == 2
+    assert "dharma_tasks" in out["userMessages"][0]
+    assert out["userMessages"][1] == "sync Odin"
+    assert any(m["customType"] == "gardener-traces" for m in out["customMessages"])
+    assert out["headlessCustomCalled"] == 0
+    assert out["tuiCustomCalled"] == 1
+
+
+def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
+    base = tmp_path / "base"
+    tree = tmp_path / "wt"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(base)], check=True)
+    subprocess.run(["git", "-C", str(base), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(base), "config", "user.email", "test@example.invalid"], check=True)
+    (base / "atma" / "soul_tree").mkdir(parents=True)
+    (base / "atma" / "soul_tree" / "omni_soul_tree.yaml").write_text("version: 2\nnodes: []\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(base), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(base), "commit", "-q", "-m", "init"], check=True)
+
+    fake_pi = tmp_path / "fake-pi"
+    fake_pi.write_text('#!/bin/sh\nprintf "NO_MENU=%s\\n" "${OMNI_GARDENER_NO_MENU:-}"\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+    fake_pi.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k != "OMNI_GARDENER_NO_MENU"}
+    env.update(
+        OMNI_DEV_ROOT=str(base),
+        OMNI_GARDENER_WORKTREE=str(tree),
+        OMNI_HOST_ENV=str(tmp_path / "missing"),
+        PI_BIN=str(fake_pi),
+    )
+
+    normal = subprocess.run([str(GARDENER_SCRIPT)], env=env, capture_output=True, text=True, check=False)
+    assert normal.returncode == 0, normal.stderr
+    assert "NO_MENU=" in normal.stdout.splitlines()
+
+    no_menu = subprocess.run([str(GARDENER_SCRIPT), "--no-menu"], env=env, capture_output=True, text=True, check=False)
+    assert no_menu.returncode == 0, no_menu.stderr
+    assert "NO_MENU=1" in no_menu.stdout.splitlines()
+    assert "--no-menu" not in no_menu.stdout.splitlines()
+
+    headless = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
+    assert headless.returncode == 0, headless.stderr
+    assert "NO_MENU=1" in headless.stdout.splitlines()
