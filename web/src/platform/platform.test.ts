@@ -181,6 +181,19 @@ describe("PlatformBridge", () => {
     expect(secrets.size).toBe(0);
   });
 
+  it("never updates the web app itself, and asks the desktop shell's updater", async () => {
+    const web = createWebPlatformBridge();
+    expect(await web.checkForUpdate()).toMatchObject({ configured: false, available: null });
+    await expect(web.installUpdate()).rejects.toThrow("updates when its host deploys");
+
+    const status = { configured: true, current_version: "0.0.12", available: null };
+    const invoke = vi.fn(async (cmd: string) => (cmd === "updater_check" ? status : undefined));
+    const desktop = createTauriPlatformBridge(invoke as never);
+    expect(await desktop.checkForUpdate()).toEqual(status);
+    await desktop.installUpdate();
+    expect(invoke.mock.calls.map(([cmd]) => cmd)).toEqual(["updater_check", "updater_install"]);
+  });
+
   it("forgets only the unpaired host's offline data on desktop", async () => {
     await clearAll();
     const home: HostProfile = {

@@ -10,6 +10,7 @@ import {
   type LaunchResult,
   type PlatformBridge,
   sanitizeProfileId,
+  type UpdateStatus,
 } from "./bridge";
 
 export type TauriInvokeFn = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -188,5 +189,9 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
 
     launchDomainApp: (bundleId: string, hostUrl?: string) =>
       invoke<LaunchResult>("launch_domain_app", hostUrl ? { bundleId, hostUrl } : { bundleId }),
+
+    checkForUpdate: () => invoke<UpdateStatus>("updater_check"),
+
+    installUpdate: () => invoke<void>("updater_install"),
   };
 }

@@ -164,3 +164,35 @@ Every Atma UAT rebuild is a release:
 3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
 
 `/.well-known/atma` reports the deployed `release` and `commit`.
+
+### Desktop updates
+
+Pushing the tag also builds the desktop installers (`.github/workflows/omni-desktop.yml`) and
+attaches them to the release, with each platform's signed update bundle and `latest.json`. An
+installed desktop app reads `latest.json` from the latest release when it opens and every six
+hours. When a newer signed build is out, the app offers to restart into it. It checks the
+signature against the public key built into the app, and that the signed version matches the
+manifest's, so a tampered manifest can't push an older build. The tag must match `VERSION`, or
+the build stops.
+
+One-time setup, by the repository owner (agents never hold the key):
+
+1. Generate a keypair: `cd web && npx tauri signer generate -w ~/.tauri/omni-updater.key`.
+   Keep the private key and its password somewhere safe: losing them means installed apps can
+   no longer update, and every user has to reinstall by hand.
+2. In the repository's Settings → Environments, create an environment named `release`:
+   - Deployment branches and tags: **Selected**, with one tag rule `v*`. GitHub then refuses
+     the environment, and its secrets, to every branch and pull request, even one that edits the
+     workflow.
+   - Required reviewers: yourself, so each release waits for you to approve its build.
+   - Environment secret `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and, if
+     you set one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Environment variable
+     `TAURI_UPDATER_PUBKEY` (the `.pub` file's contents).
+   Never add the key as a repository secret: those reach any pull request from a branch here.
+
+Without the key a release still ships its installers, with a warning, but it has no
+`latest.json`. It still becomes the latest release, so installed apps find no update until the
+next signed one. Pull request builds sign with a throwaway key made in CI and point at an
+address that serves no updates, so they prove the pipeline without the real key and never offer
+an update. A local `scripts/omni-desktop build` has no updater. The Tauri CLI is pinned in
+`web/package.json`. Update bundles exist for Apple-silicon macOS and 64-bit Windows.
