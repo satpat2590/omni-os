@@ -172,7 +172,7 @@ jobs:
         run: python3 scripts/hygiene.py
       - name: Every test file is on a CI suite
         run: python3 scripts/check_test_layout.py
-      - name: Every app package carries VERSION
+      - name: The web app and desktop shell carry VERSION
         run: python3 scripts/version_sync.py --check
 
   traceability:

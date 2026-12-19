@@ -1,4 +1,4 @@
-"""Keep every app package's version equal to VERSION, the one release number.
+"""Keep the web app's and the desktop shell's package versions equal to VERSION, the release number.
 
     python3 scripts/version_sync.py --check   # CI: fail if any package disagrees with VERSION
     python3 scripts/version_sync.py --write   # release step: stamp VERSION into every package
@@ -6,7 +6,8 @@
 The web app, the desktop shell and its installers take their version from these files: npm from
 web/package.json (and its lockfile), Tauri's bundles and installer names from tauri.conf.json, and
 the shell's user agent from Cargo.toml (and its lockfile). Edits are textual, so each file keeps
-its own formatting. Runs on the system python3 (3.9), like the other release scripts.
+its own formatting and line endings. Raga's desktop app and engine version themselves. Runs on
+the system python3 (3.9), like the other release scripts.
 """
 import argparse
 import re
@@ -23,8 +24,14 @@ TARGETS = [
     ("web/package-lock.json", r'(\n    "":\s*\{[^{}]*?"version":\s*")([^"]*)'),
     ("web/src-tauri/tauri.conf.json", r'(\A\{\s*\n(?:  [^\n]*\n)*?  "version":\s*")([^"]*)'),
     ("web/src-tauri/Cargo.toml", r'(\[package\][^\[]*?\nversion\s*=\s*")([^"]*)'),
-    ("web/src-tauri/Cargo.lock", r'(\nname = "omni-desktop"\nversion = ")([^"]*)'),
+    ("web/src-tauri/Cargo.lock", r'(\nname = "omni-desktop"\r?\nversion = ")([^"]*)'),
 ]
+
+
+def _read(path):
+    """The file as it is on disk: no newline translation, so CRLF files stay CRLF."""
+    with open(path, newline="") as handle:
+        return handle.read()
 
 
 def release(root=ROOT):
@@ -39,7 +46,7 @@ def found(root=ROOT):
     """Each target's (path, version found), in TARGETS order. A target that can't be found fails."""
     out = []
     for rel, pattern in TARGETS:
-        match = re.search(pattern, (root / rel).read_text())
+        match = re.search(pattern, _read(root / rel))
         if not match:
             raise SystemExit(f"{rel}: could not find its version field")
         out.append((rel, match.group(2)))
@@ -58,30 +65,31 @@ def write(root=ROOT):
     changed = []
     for rel, pattern in TARGETS:
         path = root / rel
-        text = path.read_text()
+        text = _read(path)
         new, count = re.subn(pattern, lambda m: m.group(1) + want, text, count=1)
         if count != 1:
             raise SystemExit(f"{rel}: could not find its version field")
         if new != text:
-            path.write_text(new)
+            with open(path, "w", newline="") as handle:
+                handle.write(new)
             if rel not in changed:
                 changed.append(rel)
     return changed
 
 
-def main(argv=None):
+def main(argv=None, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="fail if any package disagrees with VERSION")
     mode.add_argument("--write", action="store_true", help="stamp VERSION into every package")
     args = parser.parse_args(argv)
-    want = release()
+    want = release(root)
     if args.write:
-        changed = write()
+        changed = write(root)
         print(f"version_sync: {want} written to {', '.join(changed)}" if changed
               else f"version_sync: every package already at {want}")
         return 0
-    wrong = check()
+    wrong = check(root)
     if wrong:
         for rel, have in wrong:
             print(f"version_sync: {rel} has {have}, VERSION has {want}", file=sys.stderr)

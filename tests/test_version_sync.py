@@ -1,4 +1,4 @@
-"""scripts/version_sync.py: every app package carries VERSION, the one release number."""
+"""scripts/version_sync.py: the web app and the desktop shell carry VERSION, the release number."""
 import shutil
 import sys
 from pathlib import Path
@@ -51,6 +51,31 @@ def test_write_leaves_other_versions_alone(tree):
     after = (tree / "web/package-lock.json").read_text()
     assert after.count('"version": "7.8.9"') == 2
     assert after.count('"version":') - 2 == dependency_versions
+
+
+def test_keeps_crlf_line_endings_and_changes_only_the_version_lines(tree):
+    for rel in FILES:
+        path = tree / rel
+        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    before = {rel: (tree / rel).read_bytes() for rel in FILES}
+    (tree / "VERSION").write_text("7.8.9\n")
+
+    version_sync.write(tree)
+
+    old = version_sync.release(ROOT).encode()
+    for rel in FILES:
+        after = (tree / rel).read_bytes()
+        assert b"\r\n" in after and b"\n" not in after.replace(b"\r\n", b""), rel
+        assert after.replace(b'"7.8.9"', b'"' + old + b'"') == before[rel], rel
+    assert version_sync.check(tree) == []
+
+
+def test_check_exits_1_on_drift_and_0_once_written(tree, capsys):
+    (tree / "VERSION").write_text("7.8.9\n")
+    assert version_sync.main(["--check"], root=tree) == 1
+    assert "web/package.json has" in capsys.readouterr().err
+    assert version_sync.main(["--write"], root=tree) == 0
+    assert version_sync.main(["--check"], root=tree) == 0
 
 
 def test_refuses_a_version_that_is_not_semver(tree):
