@@ -4,6 +4,7 @@
 # Usage:
 #   gardener                          # open/resume persistent interactive Gardener session
 #   gardener --new                    # start a fresh Gardener session
+#   gardener --no-menu                # launch interactive TUI without the startup menu
 #   gardener -p "..."                 # one-shot headless Gardener prompt
 #   gardener --worktree PATH          # override worktree path (default: ~/omni-worktrees/gardener)
 #   gardener --branch NAME            # override branch name (default: agent/pi/gardener-soul-tree)
@@ -31,12 +32,17 @@ WORKTREE="${OMNI_GARDENER_WORKTREE:-$WORKTREES_DIR/gardener}"
 BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
 
 NEW_SESSION=0
+NO_MENU=0
 PASSTHROUGH=()
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --new)
             NEW_SESSION=1
+            shift
+            ;;
+        --no-menu)
+            NO_MENU=1
             shift
             ;;
         --worktree)
@@ -197,11 +203,19 @@ for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
     esac
 done
 
+if [ "$NO_MENU" -eq 1 ] || [ "$IS_PRINT" -eq 1 ]; then
+    export OMNI_GARDENER_NO_MENU="1"
+fi
+
 PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
 
 THEME_FILE="$EXT/../themes/gardener.json"
 if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_THEME_FLAG" -eq 0 ] && [ -r "$THEME_FILE" ]; then
-    PI_ARGS+=(--theme "$THEME_FILE" --use-theme gardener)
+    if [ -r "$WORKTREE/.pi/themes/gardener.json" ] && [ "$THEME_FILE" -ef "$WORKTREE/.pi/themes/gardener.json" ]; then
+        PI_ARGS+=(--use-theme gardener)
+    else
+        PI_ARGS+=(--theme "$THEME_FILE" --use-theme gardener)
+    fi
 fi
 
 if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
