@@ -50,7 +50,7 @@ import { SoulTree, type SoulTreePulse } from "./screens/SoulTree";
 import { TaskForm } from "./screens/TaskForm";
 import { Today } from "./screens/Today";
 import { forgetDevice, loadConnection, saveConnection, suggestedBridge } from "./store/connection";
-import { cachedRead, kv } from "./store/db";
+import { cachedRead, hostScope, saveCached } from "./store/db";
 import { type CheckInResult, pending, type QueuedCheckIn, replay } from "./store/queue";
 import { creditOf } from "./tasks";
 import { computeAtmaAura } from "./theme/domains";
@@ -114,6 +114,11 @@ function breadcrumbFor(view: View): { section: string; page: string } {
 
 export function App() {
   const [conn, setConn] = useState<Connection | null | undefined>(undefined);
+  // The host on screen. A read that comes back after the owner switched host (a slow or timed-out
+  // request to the old one) must not put the old host's tasks in front of the new one.
+  const activeScopeRef = useRef<string | null>(null);
+  activeScopeRef.current = conn ? hostScope(conn) : null;
+  const isActive = useCallback((c: Connection) => activeScopeRef.current === hostScope(c), []);
   const [addingHostProfile, setAddingHostProfile] = useState(false);
   const [profiles, setProfiles] = useState<HostProfile[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -200,37 +205,52 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [conn]);
 
-  const fetchSkillTree = useCallback(async (c: Connection, activeCredit: CreditFilter) => {
-    try {
-      if (activeCredit === "all") {
-        const read = await cachedRead("skillTree", () => api.getSkillTree(c, "all"), isOffline);
-        setSkillTree(read.value);
-      } else {
-        const nextTree = await api.getSkillTree(c, activeCredit);
-        setSkillTree(nextTree);
+  const fetchSkillTree = useCallback(
+    async (c: Connection, activeCredit: CreditFilter) => {
+      try {
+        if (activeCredit === "all") {
+          const read = await cachedRead(
+            hostScope(c),
+            "skillTree",
+            () => api.getSkillTree(c, "all"),
+            isOffline,
+          );
+          if (isActive(c)) setSkillTree(read.value);
+        } else {
+          const nextTree = await api.getSkillTree(c, activeCredit);
+          if (isActive(c)) setSkillTree(nextTree);
+        }
+      } catch {
+        // Optional on older bridges or offline without cache
       }
-    } catch {
-      // Optional on older bridges or offline without cache
-    }
-  }, []);
+    },
+    [isActive],
+  );
 
-  const fetchHostCaps = useCallback(async (c: Connection) => {
-    try {
-      const caps = await hostApi.getCapabilities(c);
-      setHostCaps(caps);
-    } catch {
-      // Degrade cleanly offline or on older bridges
-    }
-  }, []);
+  const fetchHostCaps = useCallback(
+    async (c: Connection) => {
+      try {
+        const caps = await hostApi.getCapabilities(c);
+        if (isActive(c)) setHostCaps(caps);
+      } catch {
+        // Degrade cleanly offline or on older bridges
+      }
+    },
+    [isActive],
+  );
 
   const refresh = useCallback(
     async (c: Connection, activeCredit: CreditFilter = creditRef.current) => {
-      setQueued(await pending());
+      const queuedNow = await pending(c);
+      if (!isActive(c)) return;
+      setQueued(queuedNow);
       try {
-        const read = await cachedRead("tasks", () => api.listTasks(c), isOffline);
+        const read = await cachedRead(hostScope(c), "tasks", () => api.listTasks(c), isOffline);
+        if (!isActive(c)) return;
         setTasks(read.value);
         setSavedAt(read.savedAt);
       } catch (error) {
+        if (!isActive(c)) return;
         if (error instanceof ApiError && error.status === 401) return setRevoked(true);
         setFlash(
           error instanceof Offline
@@ -240,16 +260,23 @@ export function App() {
         setTasks((current) => current ?? []);
       }
       try {
-        const read = await cachedRead("completions", () => api.listCompletions(c, PAGE_SIZE, 0), isOffline);
+        const read = await cachedRead(
+          hostScope(c),
+          "completions",
+          () => api.listCompletions(c, PAGE_SIZE, 0),
+          isOffline,
+        );
+        if (!isActive(c)) return;
         setCompletions(read.value);
         setHasMoreCompletions(read.value.length >= PAGE_SIZE);
       } catch (error) {
+        if (!isActive(c)) return;
         if (!(error instanceof Offline)) setFlash((error as Error).message);
         setCompletions((current) => current ?? []);
       }
       await Promise.all([fetchSkillTree(c, activeCredit), fetchHostCaps(c)]);
     },
-    [fetchHostCaps, fetchSkillTree],
+    [fetchHostCaps, fetchSkillTree, isActive],
   );
 
   const sync = useCallback(
@@ -275,7 +302,7 @@ export function App() {
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
     const timer = window.setInterval(() => {
-      pending().then((items) => {
+      pending(conn).then((items) => {
         if (items.length) sync(conn);
       });
     }, 30000);
@@ -378,7 +405,10 @@ export function App() {
         setCompletions(null);
         setSkillTree(null);
         setHostCaps(null);
+        setQueued([]);
+        setSavedAt(null);
         setRevoked(false);
+        activeScopeRef.current = hostScope(next);
         setConn(next);
         setFlash(`Switched host to ${next.label || next.bridge}.`);
       }
@@ -445,7 +475,7 @@ export function App() {
     if (!Array.isArray(completions)) return;
     const next = completions.map((c) => (c.id === updated.id ? updated : c));
     setCompletions(next);
-    await kv.set("cache:completions", { at: new Date().toISOString(), value: next });
+    if (conn) await saveCached(hostScope(conn), "completions", next);
     setFlash(`Confirmed “${updated.task_title}”.`);
     if (conn) void fetchSkillTree(conn, creditRef.current);
   }

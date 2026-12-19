@@ -1,5 +1,5 @@
 import type { Connection, Permission } from "../api/client";
-import { clearAll } from "../store/db";
+import { clearScope, hostScope } from "../store/db";
 import {
   type DomainAppStatus,
   defaultProfileLabel,
@@ -124,16 +124,27 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
       const active = profiles.find((p) => p.is_active) ?? profiles[0];
       if (active) {
         await invoke<void>("keychain_delete_secret", { profileId: active.id }).catch(() => {});
-        await invoke<HostProfile[]>("profiles_delete", { profileId: active.id });
+        const remaining = await invoke<HostProfile[]>("profiles_delete", { profileId: active.id });
+        // Only this host's offline copy and unsent check-ins: the other hosts keep theirs.
+        if (!remaining.some((p) => hostScope(p) === hostScope(active))) {
+          await clearScope(hostScope(active)).catch(() => {});
+        }
       }
-      await clearAll().catch(() => {});
     },
 
     listProfiles: () => invoke<HostProfile[]>("profiles_list"),
 
     upsertProfile: (profile: HostProfile) => invoke<HostProfile[]>("profiles_upsert", { profile }),
 
-    deleteProfile: (profileId: string) => invoke<HostProfile[]>("profiles_delete", { profileId }),
+    async deleteProfile(profileId: string): Promise<HostProfile[]> {
+      const removed = (await invoke<HostProfile[]>("profiles_list")).find((p) => p.id === profileId);
+      const remaining = await invoke<HostProfile[]>("profiles_delete", { profileId });
+      // Another profile on the same bridge and user shares the data, so keep it for that one.
+      if (removed && !remaining.some((p) => hostScope(p) === hostScope(removed))) {
+        await clearScope(hostScope(removed)).catch(() => {});
+      }
+      return remaining;
+    },
 
     setActiveProfile: (profileId: string) => invoke<HostProfile[]>("profiles_set_active", { profileId }),
 
