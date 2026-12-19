@@ -24,6 +24,7 @@ import {
   isVersionBelow,
 } from "../api/host";
 import type { StudioRoute } from "../components/CommandPalette";
+import { platform } from "../platform";
 
 interface Props {
   conn: Connection;
@@ -110,8 +111,11 @@ export function HostOverview({ conn, capabilities, onNavigate, onDomainsChanged,
     }
   }
 
+  // Only the desktop app ships its own copy of the UI: the web app is always the host's own build.
   const updateRequired = Boolean(
-    capabilities?.min_desktop_version && isVersionBelow(CLIENT_VERSION, capabilities.min_desktop_version),
+    platform.runtime === "desktop" &&
+      capabilities?.min_desktop_version &&
+      isVersionBelow(CLIENT_VERSION, capabilities.min_desktop_version),
   );
 
   const hostUnsupported = overview === null && !error;

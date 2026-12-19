@@ -56,6 +56,8 @@ function omniBuildMeta(): Plugin {
 // base "./": the same build runs at the bridge's /app/, on any other origin, and inside a Tauri shell.
 export default defineConfig({
   base: "./",
+  // The release this build belongs to: the desktop shell reports it to the host's version check.
+  define: { __OMNI_VERSION__: JSON.stringify(releaseVersion() || "0.0.0") },
   plugins: [tailwindcss(), react(), omniBuildMeta()],
   build: { outDir: "dist", sourcemap: false, target: "es2022" },
   test: {

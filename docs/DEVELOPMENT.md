@@ -155,7 +155,11 @@ jobs:
 
 Every Atma UAT rebuild is a release:
 
-1. Bump `VERSION` (semver; minor for a new feature, patch otherwise).
+1. Bump `VERSION` (semver; minor for a new feature, patch otherwise), then run
+   `python3 scripts/version_sync.py --write`. It stamps the number into the web app's and the
+   desktop shell's package files (`package.json`, its lockfile, `tauri.conf.json`, `Cargo.toml`, its
+   lockfile), so the desktop installers carry it too. CI fails a pull request whose packages
+   disagree with `VERSION`.
 2. Add a `## vX.Y.Z — YYYY-MM-DD` section to `CHANGELOG.md`, grouped by feature, one line per PR.
 3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
 
