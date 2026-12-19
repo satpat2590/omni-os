@@ -43,7 +43,7 @@ import {
 import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
 import { Perform } from "./Perform";
-import { Ensemble } from "./Ensemble";
+import { Ensemble, ensembleShortcuts } from "./Ensemble";
 const pages = [
   "Listen",
   "Visualize",
@@ -323,7 +323,7 @@ function App() {
       if (overlay) return;
       if (/^[1-8]$/.test(k)) navigate(Number(k) - 1);
       if (k === "f") full();
-      if (k === "v") navigate(page === 1 ? 0 : 1);
+      if (k === "v" && page !== 7) navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
       if (k === " ") {
         e.preventDefault();
@@ -624,7 +624,11 @@ function App() {
           )}
         </main>
       ) : page === 7 ? (
-        <Ensemble volume={volume} setVolume={setVolume} />
+        <Ensemble
+          volume={volume}
+          setVolume={setVolume}
+          showHelp={() => setOverlay("Shortcuts")}
+        />
       ) : page === 6 ? (
         <Remote volume={volume} />
       ) : page === 5 ? (
@@ -751,7 +755,11 @@ function App() {
           >
             <h2>
               {overlay}
-              <button onClick={() => setOverlay("")}>
+              <button
+                autoFocus={page === 7}
+                aria-label="Close dialog"
+                onClick={() => setOverlay("")}
+              >
                 <X />
               </button>
             </h2>
@@ -763,18 +771,22 @@ function App() {
                 </button>
               ))
             ) : overlay === "Shortcuts" ? (
-              Object.entries({
-                Space: "Play or pause",
-                "J / K": "Browse tracks",
-                Enter: "Play selection",
-                Q: "Queue selection",
-                "/": "Search",
-                L: "Repeat",
-                F: "Fullscreen",
-                V: "Immersive view",
-                "1–8": "Workspaces",
-                "⌘ / Ctrl + K": "Commands",
-              }).map(([k, v]) => (
+              Object.entries(
+                page === 7
+                  ? ensembleShortcuts
+                  : {
+                      Space: "Play or pause",
+                      "J / K": "Browse tracks",
+                      Enter: "Play selection",
+                      Q: "Queue selection",
+                      "/": "Search",
+                      L: "Repeat",
+                      F: "Fullscreen",
+                      V: "Immersive view",
+                      "1–8": "Workspaces",
+                      "⌘ / Ctrl + K": "Commands",
+                    },
+              ).map(([k, v]) => (
                 <p key={k}>
                   {v}
                   <kbd>{k}</kbd>
