@@ -1,8 +1,8 @@
 {
   "version": 2,
   "name": "atma-real-phrasing",
-  "review_status": "draft: expanded for Soul Tree v2 Wave 1 (STEM & Core Academics + Strength pull/core) with stratified dev_cal/holdout splits; pending human review before treating as gold",
-  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree v2 Wave 1 hierarchy. Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples so exact-match fast paths do not inflate scores.",
+  "review_status": "draft: expanded for Soul Tree v3 Expansion Wave (+80 nodes across all 4 roots; 167 -> 247 nodes) with stratified dev_cal/holdout splits; pending human review before treating as gold",
+  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree hierarchy including the v3 expansion wave (+80 nodes across social, financial, physical, and mental). Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples so exact-match fast paths do not inflate scores.",
   "cases": [
     {
       "id": "lang-kana-rows",
@@ -405,7 +405,8 @@
       "expected_category": "physical",
       "expected_path": [
         "Sports and Athletics",
-        "Martial Arts and Climbing"
+        "Martial Arts and Climbing",
+        "Bouldering"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -417,7 +418,8 @@
       "expected_category": "physical",
       "expected_path": [
         "Sports and Athletics",
-        "Martial Arts and Climbing"
+        "Martial Arts and Climbing",
+        "Brazilian Jiu-Jitsu"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -1239,7 +1241,8 @@
       "description": "",
       "expected_category": "mental",
       "expected_path": [
-        "Languages"
+        "Languages",
+        "German"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -1967,7 +1970,8 @@
       "description": "",
       "expected_category": "social",
       "expected_path": [
-        "Friendships"
+        "Friendships",
+        "Group Outings and Shared Hobbies"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -1978,7 +1982,8 @@
       "description": "",
       "expected_category": "social",
       "expected_path": [
-        "Romantic and Partner"
+        "Romantic and Partner",
+        "Date Nights and Quality Time"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -1989,7 +1994,8 @@
       "description": "",
       "expected_category": "social",
       "expected_path": [
-        "Romantic and Partner"
+        "Romantic and Partner",
+        "Date Nights and Quality Time"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -2000,7 +2006,8 @@
       "description": "",
       "expected_category": "social",
       "expected_path": [
-        "Community and Volunteering"
+        "Community and Volunteering",
+        "Neighborhood and Mutual Aid"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -4139,6 +4146,1988 @@
       "expected_path": [
         "Learning",
         "Exam and Certification Prep"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-conv-openers",
+      "title": "rehearse three curious icebreakers before tonight's mixer",
+      "description": "everyday social dialogue practice",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Conversational Skill"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-conv-flow",
+      "title": "work on keeping casual small talk lively without awkward lulls",
+      "description": "conversational warmth and transitions",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Conversational Skill"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-xcult-etiquette",
+      "title": "read up on Japanese hospitality customs before visiting Tokyo colleagues",
+      "description": "intercultural social norms",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Cross-Cultural Communication"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-xcult-context",
+      "title": "adjust directness in team check-ins for a multicultural working group",
+      "description": "high-context vs low-context communication",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Cross-Cultural Communication"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-persuade-framing",
+      "title": "outline ethos and counterarguments for a committee proposal",
+      "description": "persuasive argument structure",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Persuasion and Rhetoric"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-persuade-rhetoric",
+      "title": "study classical rhetorical framing to win consensus on a tough initiative",
+      "description": "persuasion craft",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Persuasion and Rhetoric"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-listen-reflect",
+      "title": "focus on mirroring emotions without jumping straight into fixes",
+      "description": "attentive empathetic listening",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Active Listening"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-listen-silence",
+      "title": "hold space patiently and restate what my friend meant before replying",
+      "description": "reflective listening habit",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Active Listening"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-bound-decline",
+      "title": "write a kind clear message declining an extra committee role",
+      "description": "saying no without over-apologizing",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Boundary Setting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-bound-limits",
+      "title": "communicate quiet weekend hours firmly to an insistent relative",
+      "description": "personal boundary enforcement",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Boundary Setting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-fb-deliver",
+      "title": "structure candid constructive critique notes for a teammate's presentation",
+      "description": "actionable peer feedback",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Giving and Receiving Feedback"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-fb-receive",
+      "title": "invite honest blind-spot feedback from peers and thank them calmly",
+      "description": "non-defensive feedback reception",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Giving and Receiving Feedback"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-alum-chapter",
+      "title": "RSVP to the local college alumni chapter autumn reception",
+      "description": "university alumni community",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Alumni and Cohort Communities"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-alum-cohort",
+      "title": "share a hiring lead inside our accelerator fellowship alumni group",
+      "description": "cohort network engagement",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Alumni and Cohort Communities"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-stake-qbr",
+      "title": "prepare an executive sponsor alignment briefing before Q3 kickoff",
+      "description": "key stakeholder trust management",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Client and Stakeholder Relations"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-stake-rapport",
+      "title": "schedule a proactive partner check-in to surface concerns early",
+      "description": "long-term client relationship care",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Client and Stakeholder Relations"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-intro-double",
+      "title": "send two double-opt-in emails connecting an engineer with a design lead",
+      "description": "thoughtful warm introduction",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Warm Introductions and Referrals"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-intro-refer",
+      "title": "submit a strong written referral backing a former teammate's application",
+      "description": "professional referral endorsement",
+      "expected_category": "social",
+      "expected_path": [
+        "Professional Network",
+        "Warm Introductions and Referrals"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-env-cleanup",
+      "title": "sign up for Sunday morning creek-bed litter removal with park stewards",
+      "description": "local ecosystem conservation volunteering",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Environmental Stewardship"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-env-trees",
+      "title": "spend Saturday planting native shrubs at the watershed restoration site",
+      "description": "habitat restoration workday",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Environmental Stewardship"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-fund-drive",
+      "title": "collect canned goods and winter blankets for the community charity drive",
+      "description": "grassroots charitable donation drive",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Fundraising and Charity Drives"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-fund-campaign",
+      "title": "email friends to support a 5K charity fundraiser for youth libraries",
+      "description": "peer-to-peer nonprofit fundraising",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Fundraising and Charity Drives"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-mut-meal",
+      "title": "sign up for Tuesday dinner delivery on a neighbor's postpartum meal train",
+      "description": "block-level mutual aid support",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Neighborhood and Mutual Aid"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-mut-shovel",
+      "title": "clear snow from an elderly neighbor's walkway and lend a ladder",
+      "description": "reciprocal neighborhood care",
+      "expected_category": "social",
+      "expected_path": [
+        "Community and Volunteering",
+        "Neighborhood and Mutual Aid"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-elder-appt",
+      "title": "drive mom to her ophthalmology consultation and organize follow-up instructions",
+      "description": "elder parent medical caregiving",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Aging Parent Caregiving"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-elder-safety",
+      "title": "coordinate home-health aide visits and safety rails for dad's stairs",
+      "description": "senior parent care logistics",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Aging Parent Caregiving"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-trad-recipes",
+      "title": "collect aunt's festival dishes into a bound family cookbook",
+      "description": "intergenerational family keepsake",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Family Traditions and Rituals"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-trad-holiday",
+      "title": "organize our annual Thanksgiving storytelling and gratitude toast",
+      "description": "recurring family holiday ritual",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Family Traditions and Rituals"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-newf-coffee",
+      "title": "text a new running-club acquaintance to grab coffee this weekend",
+      "description": "turning an acquaintance into a friend",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships",
+        "Making New Friends"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-newf-club",
+      "title": "show up regularly at the local ceramics social night to meet peers",
+      "description": "building new friendships in a new neighborhood",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships",
+        "Making New Friends"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-grp-trivia",
+      "title": "poll our friend group chat to book a Saturday bowling and pizza night",
+      "description": "group friend hangout planning",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships",
+        "Group Outings and Shared Hobbies"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-grp-games",
+      "title": "set up snacks and tabletop games for eight friends coming over Friday",
+      "description": "hosted friend circle game night",
+      "expected_category": "social",
+      "expected_path": [
+        "Friendships",
+        "Group Outings and Shared Hobbies"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-date-dinner",
+      "title": "book a jazz club table for our Friday night couples date",
+      "description": "dedicated romantic quality time",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner",
+        "Date Nights and Quality Time"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-date-anniv",
+      "title": "plan a surprise sunset picnic to celebrate our wedding anniversary",
+      "description": "romantic milestone celebration",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner",
+        "Date Nights and Quality Time"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "soc-align-retreat",
+      "title": "map out our three-year city, housing, and travel vision together as a couple",
+      "description": "partner long-term goals alignment",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner",
+        "Shared Life and Goals Alignment"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "soc-align-chores",
+      "title": "sit down with my spouse to divide weekly family responsibilities fairly",
+      "description": "shared partnership life coordination",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner",
+        "Shared Life and Goals Alignment"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-ins-audit",
+      "title": "review all household insurance policies and deductibles in one spreadsheet",
+      "description": "annual risk coverage check",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-ins-bundle",
+      "title": "get bundled insurance quotes from two independent brokers to spot gaps",
+      "description": "cross-policy risk protection review",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-hlth-open",
+      "title": "pick between silver PPO and HDHP health plan before open enrollment closes",
+      "description": "medical insurance benefits election",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Health Insurance Navigation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-hlth-hsa",
+      "title": "check out-of-pocket max and verify dermatologist network coverage",
+      "description": "health plan network and HSA check",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Health Insurance Navigation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-life-term",
+      "title": "shop 25-year term life policies to protect the family mortgage",
+      "description": "dependent income replacement coverage",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Life Insurance Planning"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-life-benef",
+      "title": "update life insurance beneficiary percentages after our baby was born",
+      "description": "life policy administration",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Life Insurance Planning"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-prop-auto",
+      "title": "re-quote car insurance collision coverage and renters policy for renewal",
+      "description": "vehicle and home policy shopping",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Property and Auto Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-prop-home",
+      "title": "film a room-by-room home belongings video for homeowners coverage records",
+      "description": "property insurance inventory",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Property and Auto Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-disab-ownocc",
+      "title": "compare own-occupation long-term disability quotes from two mutual insurers",
+      "description": "paycheck protection planning",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Disability Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-disab-gap",
+      "title": "calculate monthly income gap if relying solely on employer disability benefits",
+      "description": "disability benefit coverage check",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Disability Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-umb-quote",
+      "title": "add a $2M excess personal liability umbrella policy over home and auto",
+      "description": "net worth lawsuit protection",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Umbrella and Liability Coverage"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-umb-limits",
+      "title": "raise underlying auto bodily injury limits to meet umbrella policy rules",
+      "description": "umbrella liability coordination",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Umbrella and Liability Coverage"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-bizins-eo",
+      "title": "bind a $1M errors-and-omissions policy required for a new consulting contract",
+      "description": "commercial professional liability",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Business and Professional Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-bizins-coi",
+      "title": "issue a certificate of commercial general liability insurance for our studio landlord",
+      "description": "business insurance compliance",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Business and Professional Insurance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-claim-file",
+      "title": "upload hail-damage roof contractor bids to the insurer claims portal",
+      "description": "insurance claim submission",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Insurance Claims and Appeals"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-claim-appeal",
+      "title": "contest a wrongly denied physical therapy insurance reimbursement with doctor notes",
+      "description": "insurance denial appeal",
+      "expected_category": "financial",
+      "expected_path": [
+        "Insurance and Risk",
+        "Insurance Claims and Appeals"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-ent-validate",
+      "title": "interview eight potential customers to test demand for a weekend bakery",
+      "description": "early startup venture validation",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-ent-plan",
+      "title": "sketch a ninety-day startup launch roadmap and monthly cash burn budget",
+      "description": "founder business planning",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-form-llc",
+      "title": "register our consulting LLC with the secretary of state and get an EIN",
+      "description": "legal entity setup",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Business Formation and Registration"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-form-corp",
+      "title": "file Delaware C-Corp charter paperwork and designate a registered agent",
+      "description": "startup incorporation filing",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Business Formation and Registration"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-price-tiers",
+      "title": "build a SaaS tier pricing model comparing LTV-to-CAC and gross margins",
+      "description": "product monetization economics",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Pricing and Unit Economics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-price-margin",
+      "title": "recalculate per-order contribution margin after shipping rates increased",
+      "description": "unit economics sensitivity check",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Pricing and Unit Economics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-sales-crm",
+      "title": "clean up Q4 CRM pipeline opportunities and schedule follow-up demos",
+      "description": "B2B sales pipeline management",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Sales Pipeline and Closing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-sales-close",
+      "title": "run a final pricing objection call to close an enterprise annual deal",
+      "description": "commercial sales closing",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Sales Pipeline and Closing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-vc-deck",
+      "title": "tighten seed fundraising slides and upload metrics to the investor data room",
+      "description": "startup equity fundraising",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Venture Fundraising and Pitching"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-vc-safe",
+      "title": "review YC post-money SAFE terms before our partner pitch meeting",
+      "description": "angel and VC round negotiation",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Venture Fundraising and Pitching"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-cap-vest",
+      "title": "finalize founder stock vesting cliffs and file 83(b) paperwork on time",
+      "description": "founder equity structuring",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Co-Founder Equity and Cap Tables"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-cap-model",
+      "title": "simulate Series A option pool shuffle and dilution on our cap table",
+      "description": "startup equity dilution modeling",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Co-Founder Equity and Cap Tables"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-ops-sop",
+      "title": "write opening and closing shift SOPs and run biweekly shop payroll",
+      "description": "small business operational workflows",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Small Business Operations"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-ops-inv",
+      "title": "follow up on unpaid client invoices and check warehouse stock counts",
+      "description": "daily business operations and billing",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Small Business Operations"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-ecom-funnel",
+      "title": "test a simplified Shopify checkout and abandoned-cart email flow",
+      "description": "online store conversion optimization",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "E-Commerce and Digital Revenue"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-ecom-digital",
+      "title": "publish a paid Notion template storefront and review marketplace ad ROAS",
+      "description": "digital product online sales",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "E-Commerce and Digital Revenue"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-grant-sbir",
+      "title": "write the narrative and budget for an NSF SBIR Phase I innovation grant",
+      "description": "non-dilutive startup grant application",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Grants and Non-Dilutive Funding"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-grant-city",
+      "title": "submit milestone progress reports for our city small-business economic grant",
+      "description": "grant compliance and funding",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Grants and Non-Dilutive Funding"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "fin-proc-saas",
+      "title": "negotiate a 20% discount on our annual SaaS renewal with the account rep",
+      "description": "vendor contract cost reduction",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Procurement and Vendor Negotiation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "fin-proc-rfp",
+      "title": "evaluate three contract manufacturer bids on lead time and Net-45 terms",
+      "description": "supplier sourcing and RFP comparison",
+      "expected_category": "financial",
+      "expected_path": [
+        "Entrepreneurship and Business",
+        "Procurement and Vendor Negotiation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-out-plan",
+      "title": "check backcountry snowpack, weather windows, and wilderness permit rules",
+      "description": "multi-day wilderness expedition prep",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-out-kit",
+      "title": "test satellite beacon batteries and emergency bivy gear before expedition",
+      "description": "backcountry self-reliance readiness",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-bp-shake",
+      "title": "load tent, quilt, and stove for an overnight backcountry shakedown trek",
+      "description": "multi-day pack hiking",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Backpacking and Thru-Hiking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-bp-resupply",
+      "title": "mail dehydrated trail food resupply boxes for a ten-day thru-hike",
+      "description": "long-trail backpacking logistics",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Backpacking and Thru-Hiking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-camp-tarp",
+      "title": "pitch a ridge-line rain tarp using trucker's hitch and bowline knots",
+      "description": "outdoor shelter and knot craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Camping and Bushcraft"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-camp-water",
+      "title": "gravity-filter creek water and prime the camp stove for dinner",
+      "description": "backcountry campcraft skills",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Camping and Bushcraft"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-mtn-arrest",
+      "title": "rehearse snow-slope self-arrest and crampon French technique drills",
+      "description": "alpine snow and ice mountaineering",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Mountaineering and Alpinism"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-mtn-glacier",
+      "title": "practice roped glacier travel spacing and crevasse pulley rescue systems",
+      "description": "glacier ascent technical safety",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Mountaineering and Alpinism"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-ori-compass",
+      "title": "shoot magnetic compass bearings off a USGS contour map in the woods",
+      "description": "map and compass wilderness navigation",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Orienteering and Trail Navigation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-ori-course",
+      "title": "run a timed control-flag orienteering course across wooded hills",
+      "description": "off-trail terrain reading",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Orienteering and Trail Navigation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-fish-fly",
+      "title": "practice double-haul fly-rod casting accuracy and tie fresh leaders",
+      "description": "fly fishing technique",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Fishing and Angling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-fish-river",
+      "title": "spend dawn wading river riffles practicing catch-and-release trout angling",
+      "description": "stream reading and fishing craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Fishing and Angling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-cul-knives",
+      "title": "sharpen carbon-steel chef knives on a 1000-grit whetstone and practice fine dicing",
+      "description": "deliberate culinary knife craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-cul-sauce",
+      "title": "reduce veal stock and whisk a silky pan-sauce emulsion from scratch",
+      "description": "classical gastronomy technique",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-bread-levain",
+      "title": "feed sourdough starter, stretch-and-fold high-hydration dough, and cold proof",
+      "description": "artisan naturally leavened bread",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Bread and Sourdough"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-bread-boule",
+      "title": "slash and steam-bake a crusty whole-wheat hearth loaf in cast iron",
+      "description": "sourdough baking craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Bread and Sourdough"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-pastry-lam",
+      "title": "fold chilled butter sheets into dough for flaky handmade croissants",
+      "description": "patisserie lamination craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Baking and Pastry"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-pastry-tart",
+      "title": "make lemon curd filling and torched meringue inside a crisp pastry tart",
+      "description": "fine dessert pastry technique",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Baking and Pastry"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-cof-dial",
+      "title": "adjust espresso grind fineness to pull a balanced 36-gram double shot",
+      "description": "barista espresso extraction",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Coffee and Espresso Craft"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-cof-pour",
+      "title": "brew a bloomed gooseneck V60 pour-over and practice latte microfoam",
+      "description": "specialty coffee brewing craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Coffee and Espresso Craft"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-ferm-kimchi",
+      "title": "salt napa cabbage and jar spiced homemade kimchi for counter fermentation",
+      "description": "lacto-fermentation food craft",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Fermentation and Pickling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-ferm-komb",
+      "title": "brew sweet tea for a fresh kombucha SCOBY batch and bottle ginger flavor",
+      "description": "live-culture beverage fermentation",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Fermentation and Pickling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-box-bag",
+      "title": "wrap hands and drill five rounds of jab-cross-slip combos on the heavy bag",
+      "description": "stand-up boxing striking workout",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Boxing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-box-mitts",
+      "title": "hit focus mitts with a trainer working counter left hooks and ring footwork",
+      "description": "boxing pad work and defense",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Boxing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-bjj-gi",
+      "title": "attend evening gi grappling class drilling closed-guard sweeps and armbars",
+      "description": "BJJ ground grappling practice",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Brazilian Jiu-Jitsu"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-bjj-roll",
+      "title": "spar six live no-gi open-mat rounds working side-control escapes",
+      "description": "jiu-jitsu positional rolling",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Brazilian Jiu-Jitsu"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-bould-proj",
+      "title": "work toe-hook crux beta on a V4 cave boulder problem at the climbing gym",
+      "description": "unroped bouldering session",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Bouldering"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-bould-hang",
+      "title": "do half-crimp hangboard intervals and MoonBoard limit boulders",
+      "description": "bouldering finger strength and problems",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Bouldering"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-trad-lead",
+      "title": "clip quickdraws on three outdoor bolted 5.10 sport pitches with a belayer",
+      "description": "roped lead sport climbing",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Sport and Trad Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-trad-gear",
+      "title": "practice placing spring-loaded cams and equalizing a trad cliff anchor",
+      "description": "traditional roped climbing systems",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Sport and Trad Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-prehab-shld",
+      "title": "do resistance-band rotator cuff drills and scapular push-ups for shoulder resilience",
+      "description": "proactive joint injury prevention",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Injury Prevention and Prehab"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-prehab-knee",
+      "title": "complete Nordic hamstring lowers and eccentric calf raises for tendon prehab",
+      "description": "overuse injury prevention routine",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Injury Prevention and Prehab"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-sauna-fin",
+      "title": "sit through two twenty-minute cedar dry sauna rounds with cool rinses",
+      "description": "deliberate heat therapy recovery",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Sauna and Heat Therapy"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-sauna-accl",
+      "title": "do a post-workout steam room heat-acclimation session and rehydrate",
+      "description": "thermal sauna recovery block",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sleep and Recovery",
+        "Sauna and Heat Therapy"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "phys-spnut-gel",
+      "title": "practice taking isotonic carb gels every 30 minutes on a marathon long run",
+      "description": "endurance race-day fueling",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Sports and Performance Nutrition"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "phys-spnut-carb",
+      "title": "map out pre-race carbohydrate loading meals and post-session glycogen shakes",
+      "description": "athletic performance fueling strategy",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Sports and Performance Nutrition"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-craft-bench",
+      "title": "plan cut tolerances and test finishes for a weekend workshop fabrication",
+      "description": "tactile making and shop craft",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-craft-proto",
+      "title": "build a custom workshop jig and leather tool roll at the makerspace",
+      "description": "hands-on maker project",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-wood-join",
+      "title": "chisel hand-cut dovetails and plane maple panels for a keepsake box",
+      "description": "fine woodworking joinery",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Woodworking and Carpentry"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-wood-glue",
+      "title": "mill rough cherry lumber and clamp a mortise-and-tenon coffee table frame",
+      "description": "furniture carpentry craft",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Woodworking and Carpentry"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-cad-encl",
+      "title": "design a parametric mounting bracket in Onshape and slice it for PETG",
+      "description": "CAD modeling and 3D printing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "3D Printing and CAD Modeling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-cad-calib",
+      "title": "tune FDM printer bed leveling and clearance tolerances for interlocking gears",
+      "description": "3D print fabrication calibration",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "3D Printing and CAD Modeling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-sew-hem",
+      "title": "pin and hem wool dress slacks and adjust jacket sleeve length on the sewing machine",
+      "description": "garment tailoring alterations",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Sewing and Tailoring"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-sew-pat",
+      "title": "cut linen fabric along the grainline and sew French seams on a shirt pattern",
+      "description": "garment construction craft",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Sewing and Tailoring"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-rep-drywall",
+      "title": "patch a wall hole with joint tape, skim-coat drywall mud, and sand flush",
+      "description": "skilled DIY home repair craft",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Home Repair and Restoration Craft"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-rep-faucet",
+      "title": "swap out a dripping bathroom faucet valve and re-caulk the ceramic vanity",
+      "description": "residential plumbing and restoration craft",
+      "expected_category": "mental",
+      "expected_path": [
+        "Crafts and Making",
+        "Home Repair and Restoration Craft"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-art-comp",
+      "title": "do three small value-composition thumbnails analyzing museum master lighting",
+      "description": "fine art visual craft study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-art-color",
+      "title": "practice mixing warm and cool color harmonies from a limited studio palette",
+      "description": "visual art color theory study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-draw-fig",
+      "title": "sketch twenty timed charcoal gesture poses to loosen up figure proportions",
+      "description": "observational figure drawing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Drawing and Sketching"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-draw-persp",
+      "title": "draw an urban alley in ink practicing three-point perspective and cross-hatching",
+      "description": "constructive sketching practice",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Drawing and Sketching"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-paint-wc",
+      "title": "paint a coastal sunset using wet-on-wet watercolor washes on cotton paper",
+      "description": "traditional watercolor painting",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Painting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-paint-oil",
+      "title": "block in an oil still-life of ceramic pitchers and citrus on gessoed panel",
+      "description": "oil brushwork and glazing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Painting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-dig-char",
+      "title": "render a fantasy character concept sheet with rim lighting in Procreate",
+      "description": "tablet digital illustration",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Digital Illustration"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-dig-env",
+      "title": "paint an atmospheric sci-fi city keyframe on a pen display in Clip Studio",
+      "description": "digital concept art rendering",
+      "expected_category": "mental",
+      "expected_path": [
+        "Arts and Visual Craft",
+        "Digital Illustration"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-des-crit",
+      "title": "run a studio design critique comparing visual hierarchy and functional tradeoffs",
+      "description": "human-centered design discipline",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-des-sys",
+      "title": "define cross-platform spacing scales and design-system philosophy principles",
+      "description": "design craft and synthesis",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-ux-figma",
+      "title": "wireframe an accessible settings screen in Figma and test keyboard focus order",
+      "description": "UI/UX interface design",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "UI and UX Design"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-ux-test",
+      "title": "conduct moderated usability interviews on our clickable mobile signup prototype",
+      "description": "UX research and interaction design",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "UI and UX Design"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-gd-poster",
+      "title": "lay out a Swiss-grid jazz festival poster testing display serif pairings",
+      "description": "graphic layout and typography",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Graphic Design"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-gd-brand",
+      "title": "finalize vector brand mark lockups and CMYK print bleeds for packaging",
+      "description": "visual identity and print design",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Graphic Design"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-pf-story",
+      "title": "storyboard shot framing and three-point lighting setups for a short documentary",
+      "description": "lens-based visual storytelling",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-pf-zine",
+      "title": "sequence twenty-four documentary prints into a cohesive visual photo zine",
+      "description": "photographic curation and narrative",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-photo-exp",
+      "title": "practice manual aperture and shutter-speed balancing during a dusk photo walk",
+      "description": "camera exposure fundamentals",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film",
+        "Photography Fundamentals"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-photo-raw",
+      "title": "process street-photography RAW negatives in Lightroom checking highlight histograms",
+      "description": "still photography RAW editing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film",
+        "Photography Fundamentals"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-vid-cut",
+      "title": "trim a travel reel timeline using J-cuts and sync ambient stereo audio tracks",
+      "description": "nonlinear video editing",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film",
+        "Video Editing and Color Grading"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-vid-grade",
+      "title": "color-grade 10-bit Log interviews in DaVinci Resolve matching vectorscope skin tones",
+      "description": "motion color grading workflow",
+      "expected_category": "mental",
+      "expected_path": [
+        "Photography and Film",
+        "Video Editing and Color Grading"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-ling-ipa",
+      "title": "practice IPA phonetic transcription and analyze vowel formant spectrograms",
+      "description": "phonetics and linguistics study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Linguistics and Phonetics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-ling-syn",
+      "title": "diagram syntactic phrase trees and compare historical Indo-European consonant shifts",
+      "description": "structural and historical linguistics",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Linguistics and Phonetics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-zh-tones",
+      "title": "shadow Mandarin four-tone pairs and drill forty Hanzi radical cards",
+      "description": "Mandarin pronunciation and characters",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Mandarin Chinese"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-zh-conv",
+      "title": "do a 30-minute Mandarin speaking lesson reviewing HSK-4 dialogue grammar",
+      "description": "Mandarin Chinese fluency practice",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Mandarin Chinese"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-de-cases",
+      "title": "drill German dative prepositions and der-die-das noun gender flashcards",
+      "description": "German grammar case practice",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "German"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-de-listen",
+      "title": "listen to a German current-events podcast and write a summary using weil clauses",
+      "description": "German listening and grammar fluency",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "German"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-socsci-meth",
+      "title": "compare survey sampling bias and field ethnography designs for social research",
+      "description": "empirical social science methodology",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-socsci-inst",
+      "title": "study demographic migration statistics and institutional trust papers",
+      "description": "interdisciplinary social science study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-psych-cog",
+      "title": "review working-memory experiments and dual-process cognition journal articles",
+      "description": "scientific cognitive psychology",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Psychology"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-psych-dev",
+      "title": "study Big Five psychometric validity and developmental attachment meta-analyses",
+      "description": "empirical psychology frameworks",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Psychology"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-socio-net",
+      "title": "read sociology papers on weak-tie social networks and urban stratification",
+      "description": "sociological theory and networks",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Sociology"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-socio-bourd",
+      "title": "take notes on Bourdieu's cultural capital and Weber's institutional bureaucracy",
+      "description": "classical and modern sociology",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Sociology"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-poli-elec",
+      "title": "compare proportional representation and first-past-the-post coalition incentives",
+      "description": "comparative political science",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Political Science"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-poli-ir",
+      "title": "study international relations realism versus institutionalism in trade diplomacy",
+      "description": "geopolitics and governance theory",
+      "expected_category": "mental",
+      "expected_path": [
+        "Social Sciences",
+        "Political Science"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-law-brief",
+      "title": "write IRAC case briefs and compare canons of statutory interpretation",
+      "description": "legal reasoning and jurisprudence",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-law-memo",
+      "title": "draft an objective legal research memo tracing appellate civil-procedure precedent",
+      "description": "legal research and writing study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-conlaw-scrut",
+      "title": "review strict scrutiny versus rational-basis equal protection court opinions",
+      "description": "constitutional rights jurisprudence",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Constitutional Law"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-conlaw-sep",
+      "title": "study separation-of-powers limits on executive agencies and Commerce Clause scope",
+      "description": "constitutional structure doctrine",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Constitutional Law"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-cont-ucc",
+      "title": "compare common-law contract formation against UCC Article 2 implied warranties",
+      "description": "commercial contract law doctrine",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Contract and Commercial Law"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-cont-rem",
+      "title": "work through indemnity, force majeure, and expectation-damages contract hypotheticals",
+      "description": "contract clauses and remedies study",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Contract and Commercial Law"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "mnt-ip-fair",
+      "title": "analyze four-factor copyright fair-use cases and GPLv3 versus Apache licensing",
+      "description": "copyright and software IP law",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Intellectual Property Law"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "mnt-ip-pat",
+      "title": "study patent non-obviousness prior-art rules and trademark confusion factors",
+      "description": "patent and trademark legal doctrine",
+      "expected_category": "mental",
+      "expected_path": [
+        "Law and Legal Studies",
+        "Intellectual Property Law"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "m-lang-korean-study",
+      "title": "practice Hangul reading and beginner Korean conversational phrases",
+      "description": "studying a language without a dedicated child node",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "m-lang-polyglot-meet",
+      "title": "attend a multilingual exchange table switching between Italian and Arabic",
+      "description": "general multi-language immersion",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "p-mac-muaythai",
+      "title": "train Muay Thai pad combinations and clinch knee drills at the gym",
+      "description": "combat martial art without dedicated child node",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "p-mac-judo",
+      "title": "practice judo breakfalls and hip throws during evening dojo randori",
+      "description": "martial arts training",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "s-rom-appreciation",
+      "title": "leave a thoughtful handwritten appreciation note in my spouse's travel bag",
+      "description": "everyday romantic care and partnership warmth",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "s-rom-checkin",
+      "title": "do a gentle Sunday evening relationship emotional check-in with my partner",
+      "description": "general partnership nurturing",
+      "expected_category": "social",
+      "expected_path": [
+        "Romantic and Partner"
       ],
       "expect_abstain": false,
       "split": "holdout"
