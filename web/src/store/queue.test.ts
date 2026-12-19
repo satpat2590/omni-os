@@ -166,6 +166,40 @@ describe("check-in queue", () => {
     const [adopted] = await pending(conn);
     expect(adopted?.scope).toBe(hostScope(conn));
     expect(await pending({ bridge: "https://other.local" })).toEqual([]);
+
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        urls.push(String(url));
+        return new Response(JSON.stringify({ message: "ok", task_id: 7, points_earned: 0 }));
+      }),
+    );
+    expect(await replay({ ...conn, bridge: "https://other.local" })).toEqual({
+      sent: 0,
+      refused: [],
+      remaining: 0,
+    });
+    expect(await replay(conn)).toEqual({ sent: 1, refused: [], remaining: 0 });
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("https://b.local/");
+  });
+
+  it("adopts each unscoped check-in once, even when two readers adopt at the same time", async () => {
+    await queueStore.put({
+      requestId: "app:race",
+      taskId: 7,
+      taskTitle: "Run 5k",
+      notes: "",
+      queuedAt: "",
+      attempts: 0,
+    });
+    const [first, second] = await Promise.all([pending(conn), pending(conn)]);
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    await queueStore.delete("app:race");
+    await pending(conn);
+    expect(await queueStore.all()).toEqual([]);
   });
 
   it("scopes by bridge and user, not by pairing", async () => {

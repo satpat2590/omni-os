@@ -2,7 +2,7 @@
 // saved first, so a retry — after a lost connection, a closed tab or a crash — reuses the same id
 // and the bridge returns the original receipt instead of counting it twice.
 import { ApiError, api, type CompletionReceipt, type Connection, newRequestId, Offline } from "../api/client";
-import { hostScope, queueStore } from "./db";
+import { adoptUnscoped, hostScope, queueStore } from "./db";
 
 export interface QueuedCheckIn {
   requestId: string;
@@ -68,16 +68,8 @@ export async function checkIn(
 /** This host's check-ins waiting to be sent, oldest first. Another host's are left where they are. */
 export async function pending(conn: Pick<Connection, "bridge" | "username">): Promise<QueuedCheckIn[]> {
   const scope = hostScope(conn);
-  const mine: QueuedCheckIn[] = [];
-  for (const item of await queueStore.all<QueuedCheckIn>()) {
-    if (item.scope === undefined) {
-      const adopted = { ...item, scope };
-      await queueStore.put(adopted);
-      mine.push(adopted);
-    } else if (item.scope === scope) {
-      mine.push(item);
-    }
-  }
+  await adoptUnscoped(scope);
+  const mine = (await queueStore.all<QueuedCheckIn>()).filter((item) => item.scope === scope);
   return mine.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
 }
 

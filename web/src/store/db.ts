@@ -79,6 +79,28 @@ function cacheKey(scope: string, key: string): string {
   return `cache:${scope}:${key}`;
 }
 
+/**
+ * Give every check-in queued before check-ins carried a scope to `scope`, in one transaction, so
+ * two readers adopting at once can't write back an item a replay has just sent and deleted.
+ */
+export async function adoptUnscoped(scope: string): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QUEUE, "readwrite");
+    const req = tx.objectStore(QUEUE).openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const item = cursor.value as { scope?: string };
+      if (item.scope === undefined) cursor.update({ ...item, scope });
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 /** A copy saved before copies were kept per host: `cache:<name>`, with no scope. */
 const LEGACY_CACHE_KEY = /^cache:[^:]+$/;
 

@@ -30,7 +30,7 @@ If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on 
 
 - The credential lives in this browser's IndexedDB only. It is sent as a bearer header to the bridge and never put in a URL, web storage, a cookie or a log. Settings → Unpair removes it, with the saved copy and anything unsent.
 - Reads are saved, so the app opens and shows the last copy offline. The service worker caches only the app's own files, never the API.
-- The saved copy and the queue are kept per host (its bridge address and user). The desktop app, which can hold several hosts, shows each host only its own copy and sends each host only its own check-ins. Unpairing one host there forgets only that host's copy and queue.
+- The saved copy and the queue are kept per host (its bridge address and user). The desktop app, which can hold several hosts, shows each host only its own copy and sends each host only its own check-ins. Unpairing one host there forgets only that host's copy and queue. Pairing a host with a code and later signing in to it with a password counts as a different user, so send or settle any queued check-ins before switching how you sign in.
 - A check-in gets a request id before it is sent and is queued first. Offline, or when the bridge fails, it stays queued and is sent when the device is back online, with the same id, so the bridge records it once. A check-in the bridge refuses (an archived task, a missing permission) is dropped and reported.
 
 ## Credit states

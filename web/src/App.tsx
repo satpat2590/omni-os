@@ -114,6 +114,11 @@ function breadcrumbFor(view: View): { section: string; page: string } {
 
 export function App() {
   const [conn, setConn] = useState<Connection | null | undefined>(undefined);
+  // The host on screen. A read that comes back after the owner switched host (a slow or timed-out
+  // request to the old one) must not put the old host's tasks in front of the new one.
+  const activeScopeRef = useRef<string | null>(null);
+  activeScopeRef.current = conn ? hostScope(conn) : null;
+  const isActive = useCallback((c: Connection) => activeScopeRef.current === hostScope(c), []);
   const [addingHostProfile, setAddingHostProfile] = useState(false);
   const [profiles, setProfiles] = useState<HostProfile[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -200,37 +205,52 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [conn]);
 
-  const fetchSkillTree = useCallback(async (c: Connection, activeCredit: CreditFilter) => {
-    try {
-      if (activeCredit === "all") {
-        const read = await cachedRead(hostScope(c), "skillTree", () => api.getSkillTree(c, "all"), isOffline);
-        setSkillTree(read.value);
-      } else {
-        const nextTree = await api.getSkillTree(c, activeCredit);
-        setSkillTree(nextTree);
+  const fetchSkillTree = useCallback(
+    async (c: Connection, activeCredit: CreditFilter) => {
+      try {
+        if (activeCredit === "all") {
+          const read = await cachedRead(
+            hostScope(c),
+            "skillTree",
+            () => api.getSkillTree(c, "all"),
+            isOffline,
+          );
+          if (isActive(c)) setSkillTree(read.value);
+        } else {
+          const nextTree = await api.getSkillTree(c, activeCredit);
+          if (isActive(c)) setSkillTree(nextTree);
+        }
+      } catch {
+        // Optional on older bridges or offline without cache
       }
-    } catch {
-      // Optional on older bridges or offline without cache
-    }
-  }, []);
+    },
+    [isActive],
+  );
 
-  const fetchHostCaps = useCallback(async (c: Connection) => {
-    try {
-      const caps = await hostApi.getCapabilities(c);
-      setHostCaps(caps);
-    } catch {
-      // Degrade cleanly offline or on older bridges
-    }
-  }, []);
+  const fetchHostCaps = useCallback(
+    async (c: Connection) => {
+      try {
+        const caps = await hostApi.getCapabilities(c);
+        if (isActive(c)) setHostCaps(caps);
+      } catch {
+        // Degrade cleanly offline or on older bridges
+      }
+    },
+    [isActive],
+  );
 
   const refresh = useCallback(
     async (c: Connection, activeCredit: CreditFilter = creditRef.current) => {
-      setQueued(await pending(c));
+      const queuedNow = await pending(c);
+      if (!isActive(c)) return;
+      setQueued(queuedNow);
       try {
         const read = await cachedRead(hostScope(c), "tasks", () => api.listTasks(c), isOffline);
+        if (!isActive(c)) return;
         setTasks(read.value);
         setSavedAt(read.savedAt);
       } catch (error) {
+        if (!isActive(c)) return;
         if (error instanceof ApiError && error.status === 401) return setRevoked(true);
         setFlash(
           error instanceof Offline
@@ -246,15 +266,17 @@ export function App() {
           () => api.listCompletions(c, PAGE_SIZE, 0),
           isOffline,
         );
+        if (!isActive(c)) return;
         setCompletions(read.value);
         setHasMoreCompletions(read.value.length >= PAGE_SIZE);
       } catch (error) {
+        if (!isActive(c)) return;
         if (!(error instanceof Offline)) setFlash((error as Error).message);
         setCompletions((current) => current ?? []);
       }
       await Promise.all([fetchSkillTree(c, activeCredit), fetchHostCaps(c)]);
     },
-    [fetchHostCaps, fetchSkillTree],
+    [fetchHostCaps, fetchSkillTree, isActive],
   );
 
   const sync = useCallback(
@@ -386,6 +408,7 @@ export function App() {
         setQueued([]);
         setSavedAt(null);
         setRevoked(false);
+        activeScopeRef.current = hostScope(next);
         setConn(next);
         setFlash(`Switched host to ${next.label || next.bridge}.`);
       }
