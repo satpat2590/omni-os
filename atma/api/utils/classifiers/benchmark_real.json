@@ -14642,8 +14642,8 @@
       "description": "",
       "expected_category": "mental",
       "expected_path": [
-        "Humanities",
-        "Theater and Performing Arts Studies"
+        "Performing Arts",
+        "Acting and Scene Work"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -14654,8 +14654,8 @@
       "description": "",
       "expected_category": "mental",
       "expected_path": [
-        "Humanities",
-        "Theater and Performing Arts Studies"
+        "Performing Arts",
+        "Acting and Scene Work"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -22141,7 +22141,8 @@
       "expected_category": "financial",
       "expected_path": [
         "Investing",
-        "Fundamental Equity Research"
+        "Equities and Index Funds",
+        "Individual Stock Selection"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -22153,7 +22154,8 @@
       "expected_category": "financial",
       "expected_path": [
         "Investing",
-        "Fundamental Equity Research"
+        "Equities and Index Funds",
+        "Individual Stock Selection"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -22165,7 +22167,7 @@
       "expected_category": "financial",
       "expected_path": [
         "Investing",
-        "Investment Risk Management"
+        "Asset Allocation and Rebalancing"
       ],
       "expect_abstain": false,
       "split": "dev_cal"
@@ -22177,7 +22179,7 @@
       "expected_category": "financial",
       "expected_path": [
         "Investing",
-        "Investment Risk Management"
+        "Asset Allocation and Rebalancing"
       ],
       "expect_abstain": false,
       "split": "holdout"
@@ -24777,6 +24779,1352 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-d",
+      "title": "figure out what kind of pet to get",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-h",
+      "title": "get the house ready for a new pet",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-dog-training-and-behavior-d",
+      "title": "get the dog to stop barking at the door",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Dog Training and Behavior"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-dog-training-and-behavior-h",
+      "title": "puppy kindergarten class saturday",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Dog Training and Behavior"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-cat-care-and-enrichment-d",
+      "title": "play with my cat twice a day",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Cat Care and Enrichment"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-cat-care-and-enrichment-h",
+      "title": "help the kitten settle in",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Cat Care and Enrichment"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-aquariums-and-terrariums-d",
+      "title": "water change on the 20 gallon",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Aquariums and Terrariums"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-aquariums-and-terrariums-h",
+      "title": "build a vivarium for a crested gecko",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Aquariums and Terrariums"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-pet-health-and-grooming-d",
+      "title": "vet appointment for the cat",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Pet Health and Grooming"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-pets-and-animal-care-pet-health-and-grooming-h",
+      "title": "brush the dog's teeth",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Pets and Animal Care",
+        "Pet Health and Grooming"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-d",
+      "title": "get comfortable with cars in general",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-h",
+      "title": "read up on how to look after a vehicle",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-learning-to-drive-d",
+      "title": "behind the wheel lesson at 4",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Learning to Drive"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-learning-to-drive-h",
+      "title": "get my driver's license",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Learning to Drive"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-motorcycle-riding-d",
+      "title": "motorcycle license course weekend",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Motorcycle Riding"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-motorcycle-riding-h",
+      "title": "low speed drills on the motorbike",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Motorcycle Riding"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-car-maintenance-and-repair-d",
+      "title": "figure out why the car is squeaking",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Car Maintenance and Repair"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-car-maintenance-and-repair-h",
+      "title": "learn to swap spark plugs",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Car Maintenance and Repair"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-bicycle-maintenance-d",
+      "title": "tune up my bike",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Bicycle Maintenance"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-bicycle-maintenance-h",
+      "title": "bike repair workshop at the co-op",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Bicycle Maintenance"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-pilot-training-d",
+      "title": "flight lesson this weekend",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Pilot Training"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-pilot-training-h",
+      "title": "study for the FAA pilot written",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Pilot Training"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-drone-piloting-d",
+      "title": "fpv drone practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Drone Piloting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-driving-and-vehicles-drone-piloting-h",
+      "title": "part 107 study session",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Driving and Vehicles",
+        "Drone Piloting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-performing-arts-d",
+      "title": "tech rehearsal for our show",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-performing-arts-h",
+      "title": "join a local theater group",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-performing-arts-acting-and-scene-work-d",
+      "title": "run lines for the play",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Acting and Scene Work"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-performing-arts-acting-and-scene-work-h",
+      "title": "on camera acting workshop",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Acting and Scene Work"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-performing-arts-improv-d",
+      "title": "improv jam tonight",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Improv"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-performing-arts-improv-h",
+      "title": "improv 101 at the comedy theater",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Improv"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-performing-arts-stand-up-comedy-d",
+      "title": "work on punchlines",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Stand-Up Comedy"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-performing-arts-stand-up-comedy-h",
+      "title": "comedy open mic on tuesday",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Stand-Up Comedy"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-performing-arts-voice-acting-and-narration-d",
+      "title": "voice over audition",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Voice Acting and Narration"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-performing-arts-voice-acting-and-narration-h",
+      "title": "character voice practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Performing Arts",
+        "Voice Acting and Narration"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-d",
+      "title": "get better with computers",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-h",
+      "title": "learn a new productivity app",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-spreadsheets-and-excel-d",
+      "title": "excel formulas practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Spreadsheets and Excel"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-spreadsheets-and-excel-h",
+      "title": "google sheets course module 3",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Spreadsheets and Excel"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-touch-typing-d",
+      "title": "typing practice 15 min",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Touch Typing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-touch-typing-h",
+      "title": "hit 70 wpm on monkeytype",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Touch Typing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-ai-assistants-and-prompting-d",
+      "title": "prompt engineering practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "AI Assistants and Prompting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-ai-assistants-and-prompting-h",
+      "title": "figure out how to use ai at my job",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "AI Assistants and Prompting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-no-code-tools-and-automation-d",
+      "title": "automate my weekly report with zapier",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "No-Code Tools and Automation"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-no-code-tools-and-automation-h",
+      "title": "build a notion dashboard",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "No-Code Tools and Automation"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-digital-skills-personal-security-and-backups-d",
+      "title": "move all my passwords to 1password",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Personal Security and Backups"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-digital-skills-personal-security-and-backups-h",
+      "title": "back up my laptop",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Digital Skills",
+        "Personal Security and Backups"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-computer-science-artificial-intelligence-llm-applications-and-agents-d",
+      "title": "add retrieval to my chatbot",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Artificial Intelligence",
+        "LLM Applications and Agents"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-computer-science-artificial-intelligence-llm-applications-and-agents-h",
+      "title": "write an agent that can call my api",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Artificial Intelligence",
+        "LLM Applications and Agents"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-computer-science-artificial-intelligence-language-model-training-and-tuning-d",
+      "title": "run llama locally",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Artificial Intelligence",
+        "Language Model Training and Tuning"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-computer-science-artificial-intelligence-language-model-training-and-tuning-h",
+      "title": "lora fine tune on my own data",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Artificial Intelligence",
+        "Language Model Training and Tuning"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-quitting-smoking-and-nicotine-d",
+      "title": "day 12 without cigarettes",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Quitting Smoking and Nicotine"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-quitting-smoking-and-nicotine-h",
+      "title": "cut down on nicotine pouches",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Quitting Smoking and Nicotine"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-alcohol-reduction-and-sobriety-d",
+      "title": "no drinking this week",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Alcohol Reduction and Sobriety"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-alcohol-reduction-and-sobriety-h",
+      "title": "90 days sober check in",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Alcohol Reduction and Sobriety"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-medication-and-chronic-conditions-d",
+      "title": "take thyroid pill at 7am",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medication and Chronic Conditions"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-medication-and-chronic-conditions-h",
+      "title": "keep a flare up diary for my arthritis",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Medication and Chronic Conditions"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-d",
+      "title": "look into switching birth control",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-h",
+      "title": "deal with menopause hot flashes",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-cycle-and-fertility-tracking-d",
+      "title": "log period symptoms",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health",
+        "Cycle and Fertility Tracking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-cycle-and-fertility-tracking-h",
+      "title": "track ovulation, trying for a baby",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health",
+        "Cycle and Fertility Tracking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-pregnancy-and-postpartum-d",
+      "title": "prenatal appointment friday",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health",
+        "Pregnancy and Postpartum"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-preventive-health-reproductive-and-pregnancy-health-pregnancy-and-postpartum-h",
+      "title": "third trimester stretches",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Preventive Health",
+        "Reproductive and Pregnancy Health",
+        "Pregnancy and Postpartum"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-nutrition-weight-management-d",
+      "title": "lose the holiday weight",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Weight Management"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-nutrition-weight-management-h",
+      "title": "slow cut to 170 lbs",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Nutrition",
+        "Weight Management"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-outdoor-and-adventure-birdwatching-d",
+      "title": "birding walk at the marsh",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Birdwatching"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-outdoor-and-adventure-birdwatching-h",
+      "title": "learn to tell sparrows apart",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Outdoor and Adventure",
+        "Birdwatching"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-sports-and-athletics-self-defense-d",
+      "title": "krav maga intro",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Self-Defense"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-sports-and-athletics-self-defense-h",
+      "title": "women's self defense workshop",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Sports and Athletics",
+        "Self-Defense"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-culinary-arts-wine-and-beer-tasting-d",
+      "title": "blind wine tasting with friends",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Wine and Beer Tasting"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-culinary-arts-wine-and-beer-tasting-h",
+      "title": "learn french wine regions",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Wine and Beer Tasting"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-physical-culinary-arts-cocktails-and-mixology-d",
+      "title": "perfect my old fashioned",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Cocktails and Mixology"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-physical-culinary-arts-cocktails-and-mixology-h",
+      "title": "bartending class",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Culinary Arts",
+        "Cocktails and Mixology"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-therapy-and-counseling-d",
+      "title": "therapy at 2pm",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Therapy and Counseling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-therapy-and-counseling-h",
+      "title": "first session with new counselor",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Therapy and Counseling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-anxiety-and-mood-tools-d",
+      "title": "challenge my anxious thoughts",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Anxiety and Mood Tools"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-anxiety-and-mood-tools-h",
+      "title": "exposure step: make a phone call",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Anxiety and Mood Tools"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-prayer-and-devotional-practice-d",
+      "title": "morning devotional",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Prayer and Devotional Practice"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-mindfulness-and-focus-prayer-and-devotional-practice-h",
+      "title": "read a chapter of the quran each night",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mindfulness and Focus",
+        "Prayer and Devotional Practice"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-design-personal-style-and-wardrobe-d",
+      "title": "figure out my style",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Personal Style and Wardrobe"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-design-personal-style-and-wardrobe-h",
+      "title": "pick outfits for work trips",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Personal Style and Wardrobe"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-design-makeup-and-hair-styling-d",
+      "title": "eyeshadow tutorial",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Makeup and Hair Styling"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-design-makeup-and-hair-styling-h",
+      "title": "learn to curl my hair",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Design",
+        "Makeup and Hair Styling"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-computer-science-hardware-and-electronics-amateur-radio-d",
+      "title": "ham radio exam prep",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Hardware and Electronics",
+        "Amateur Radio"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-computer-science-hardware-and-electronics-amateur-radio-h",
+      "title": "morse code practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Computer Science",
+        "Hardware and Electronics",
+        "Amateur Radio"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-english-d",
+      "title": "toefl practice test",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "English"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-english-h",
+      "title": "improve my english accent",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "English"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-urdu-d",
+      "title": "urdu lesson with tutor",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Urdu"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-urdu-h",
+      "title": "learn to read urdu",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Urdu"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-tamil-d",
+      "title": "tamil script practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Tamil"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-tamil-h",
+      "title": "speak more tamil at home",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Tamil"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-telugu-d",
+      "title": "telugu vocab review",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Telugu"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-telugu-h",
+      "title": "telugu class",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Telugu"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-punjabi-d",
+      "title": "read gurmukhi for 10 min",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Punjabi"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-punjabi-h",
+      "title": "punjabi speaking practice",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Punjabi"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-marathi-d",
+      "title": "marathi lesson 5",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Marathi"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-marathi-h",
+      "title": "learn basic marathi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Marathi"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-gujarati-d",
+      "title": "gujarati alphabet drill",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Gujarati"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-gujarati-h",
+      "title": "talk to nani in gujarati",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Gujarati"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-tagalog-d",
+      "title": "tagalog flashcards",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Tagalog"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-tagalog-h",
+      "title": "learn filipino phrases",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Tagalog"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-czech-and-slovak-d",
+      "title": "czech lesson",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Czech and Slovak"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-czech-and-slovak-h",
+      "title": "slovak podcast for beginners",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Czech and Slovak"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-romanian-d",
+      "title": "romanian duolingo",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Romanian"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-romanian-h",
+      "title": "practice romanian with my partner",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Romanian"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-hungarian-d",
+      "title": "hungarian class tonight",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hungarian"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-hungarian-h",
+      "title": "learn some hungarian",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hungarian"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-finnish-and-estonian-d",
+      "title": "finnish grammar exercises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Finnish and Estonian"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-finnish-and-estonian-h",
+      "title": "estonian vocab",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Finnish and Estonian"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-mental-languages-celtic-languages-d",
+      "title": "irish gaelic lesson",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Celtic Languages"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g311-mental-languages-celtic-languages-h",
+      "title": "welsh on duolingo",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Celtic Languages"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g311-theater-studies-d",
+      "title": "essay on greek tragedy staging",
+      "split": "dev_cal",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Humanities",
+        "Theater and Performing Arts Studies"
+      ],
+      "expect_abstain": false
+    },
+    {
+      "id": "g311-theater-studies-h",
+      "title": "theater history lecture",
+      "split": "holdout",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Humanities",
+        "Theater and Performing Arts Studies"
+      ],
+      "expect_abstain": false
     }
   ]
 }
