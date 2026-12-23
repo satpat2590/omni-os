@@ -24,6 +24,106 @@ root_descriptions:
       mentorship, and interpersonal communication.
     outcome: I intend to connect with people, contribute to community, or strengthen communication.
 nodes:
+  - id: physical/culinary-arts
+    name: Culinary Arts
+    category: physical
+    parent: null
+    description: 'Deliberate hands-on culinary craftsmanship: classical cooking technique, knife skills, sauces, baking, fermentation,
+      and specialty beverage craft.'
+    outcome: I intend to develop skilled, expressive culinary technique in the kitchen.
+    includes:
+      - Mastering heat control, emulsions, knife cuts, regional recipes, and plating craft
+      - Intentional gastronomy study and technique practice beyond routine fueling
+    excludes:
+      - Routine weekday meal prepping and macro-balanced grocery fueling (use physical/nutrition/cooking-and-meal-prep)
+      - Tracking calories, protein grams, or supplements (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Practice consistent brunoise and julienne knife cuts with a sharpened chef's knife
+      - Build a classic French mother sauce emulsion without breaking the butter
+      - Learn pan-searing fond deglazing technique for a restaurant-style reduction
+      - Whetstone-sharpen kitchen knives at a steady fifteen-degree bevel angle
+      - Experiment with balancing acid, salt, fat, and aromatic spices in a new dish
+    governance: null
+  - id: physical/culinary-arts/baking-and-pastry
+    name: Baking and Pastry
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Precision pastry and dessert craft: laminated doughs, choux pastry, tarts, custards, meringues, tempering
+      chocolate, and patisserie technique.'
+    outcome: I intend to master fine pastry techniques, delicate textures, and oven precision.
+    includes:
+      - Laminating butter layers for croissants, puff pastry, galettes, and flaky pie crusts
+      - Tempering couverture chocolate, whipping Swiss meringue, and setting smooth custards
+    excludes:
+      - Wild-yeast hearth loaves and sourdough fermentation (use physical/culinary-arts/bread-and-sourdough)
+      - Everyday weeknight healthy cooking (use physical/nutrition/cooking-and-meal-prep)
+    examples:
+      - Laminate cold butter turns for handmade flaky croissant dough
+      - Pipe uniform choux pastry shells and fill with vanilla bean diplomat cream
+      - Temper dark couverture chocolate to a glossy snap for bonbon shells
+      - Blind-bake a crisp pate sucree tart shell without slumping edges
+      - Whip glossy Italian meringue peaks to top a citrus curd tart
+    governance: null
+  - id: physical/culinary-arts/bread-and-sourdough
+    name: Bread and Sourdough
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Artisan yeast and naturally leavened breadmaking: sourdough starter care, baker''s percentages, coil folds,
+      cold proofing, and steam baking.'
+    outcome: I intend to bake crusty, open-crumb artisan breads with repeatable fermentation control.
+    includes:
+      - Maintaining wild sourdough levain, hydration math, autolyse, and gluten shaping
+      - Scoring boules, Dutch-oven steam baking, and reading crumb structure
+    excludes:
+      - Cakes, laminated croissants, tarts, and sweet custards (use physical/culinary-arts/baking-and-pastry)
+      - Vegetable lacto-fermentation or kombucha (use physical/culinary-arts/fermentation-and-pickling)
+    examples:
+      - Refresh rye-fed sourdough starter at a 1:5:5 ratio for weekend baking
+      - Mix a seventy-eight percent hydration country boule and perform four coil folds
+      - Shape tight batards into rice-floured bannetons for an overnight cold proof
+      - Score an ear pattern with a curved lame and bake in a preheated Dutch oven
+      - Evaluate oven spring and crumb fermentation notes in a baking log
+    governance: null
+  - id: physical/culinary-arts/coffee-and-espresso-craft
+    name: Coffee and Espresso Craft
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Specialty coffee brewing and barista craft: pour-over extraction ratios, espresso grind dial-in, milk microfoam
+      texturing, and cupping.'
+    outcome: I intend to brew balanced, aromatic specialty coffee and espresso with precision.
+    includes:
+      - Dialing in burr grind size, brew temperature, yield ratios, and shot extraction times
+      - V60/Chemex pour-over blooming, latte art microfoam steaming, and sensory cupping
+    excludes:
+      - General daily water and electrolyte hydration tracking (use physical/nutrition/macros-and-hydration)
+      - Pastry baking or breadmaking (use physical/culinary-arts/baking-and-pastry)
+    examples:
+      - Dial in burr grinder settings for a 1:2 espresso shot in twenty-eight seconds
+      - Brew a washed Ethiopian single-origin pour-over using a 1:16 V60 recipe
+      - Practice steaming silky milk microfoam and pouring a symmetrical rosetta
+      - Run a blind two-bean sensory cupping to identify acidity and sweetness notes
+      - Backflush the espresso group head and clean burrs for consistent extraction
+    governance: null
+  - id: physical/culinary-arts/fermentation-and-pickling
+    name: Fermentation and Pickling
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Live-culture vegetable and beverage fermentation: lacto-fermented kimchi, sauerkraut, brine pickles, kombucha,
+      kefir, and koji miso.'
+    outcome: I intend to craft flavorful, safe live-culture ferments and bright pickled preserves.
+    includes:
+      - Salt-percentage lacto-fermentation brines, anaerobic weights, and pH monitoring
+      - Culturing kombucha SCOBYs, hot-sauce mashes, quick pickles, and koji ferments
+    excludes:
+      - Sourdough bread starters and hearth loaves (use physical/culinary-arts/bread-and-sourdough)
+      - Daily dietary macro or calorie logging (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Pack a two-percent salt brine jar of shredded cabbage for crisp sauerkraut
+      - Prepare napa cabbage kimchi paste with Korean chili flakes, ginger, and radish
+      - Bottle second-ferment kombucha with crushed blackberries for natural carbonation
+      - Ferment roasted habanero and garlic mash for homemade aged hot sauce
+      - Check brine pH and burp airlock lids on lacto-fermented dill cucumbers
+    governance: null
   - id: physical/endurance
     name: Endurance
     category: physical
@@ -293,6 +393,148 @@ nodes:
       - Mix electrolytes before summer training
       - Hit one hundred fifty grams of daily protein
     governance: null
+  - id: physical/nutrition/sports-and-performance-nutrition
+    name: Sports and Performance Nutrition
+    category: physical
+    parent: physical/nutrition
+    description: 'Targeted athletic fueling around workouts and races: pre-session carbohydrates, intra-workout gels/electrolytes,
+      carb loading, and glycogen recovery.'
+    outcome: I intend to fuel workouts and endurance events precisely for peak energy and recovery.
+    includes:
+      - Testing race-day gels, carb-per-hour gut training, and pre-workout meal timing
+      - Post-session carbohydrate-plus-protein recovery shakes and multi-day carb loading
+    excludes:
+      - Everyday general calorie or protein tracking unrelated to training timing (use physical/nutrition/macros-and-hydration)
+      - Artisan baking, fermentation, or gastronomy craft (use physical/culinary-arts)
+    examples:
+      - Test sixty grams of carbohydrates per hour with gels during a long tempo run
+      - Plan a two-day glycogen carb-loading menu ahead of a half-marathon race
+      - Mix a fast-digesting post-lift carbohydrate and whey recovery shake
+      - Dial in pre-workout oatmeal timing two hours before morning intervals
+      - Calculate sweat-rate sodium replacement targets for hot-weather cycling
+    tag_dependencies:
+      - physical/endurance
+    governance: null
+  - id: physical/outdoor-and-adventure
+    name: Outdoor and Adventure
+    category: physical
+    parent: null
+    description: Wilderness travel, self-reliant backcountry skills, alpine ascent, navigation, and multi-day outdoor expedition
+      craft.
+    outcome: I intend to build confident, self-reliant wilderness travel and outdoor expedition skills.
+    includes:
+      - Backcountry trip logistics, wilderness safety planning, and multi-discipline outdoor craft
+      - Weather window evaluation, remote gear systems, and Leave No Trace expedition habits
+    excludes:
+      - Short local park day hikes for casual exercise (use physical/movement/hiking)
+      - Indoor gym strength or cardio conditioning (use physical/strength-training or physical/endurance)
+    examples:
+      - Pack and weigh expedition gear for a three-day wilderness trip
+      - Check backcountry avalanche, weather, and permit windows ahead of an alpine weekend
+      - Review Leave No Trace camp-ethics guidelines for fragile mountain basins
+      - Inspect satellite messenger, headlamp, and emergency bivy kit before heading out
+      - Plan water-source resupply waypoints along a remote forest route
+    governance: null
+  - id: physical/outdoor-and-adventure/backpacking-and-thru-hiking
+    name: Backpacking and Thru-Hiking
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Multi-day overnight wilderness trekking with full pack systems, ultralight load balancing, camp routines,
+      and long-trail mileage.
+    outcome: I intend to hike multi-day backcountry routes comfortably and sustainably with a pack.
+    includes:
+      - Overnight backpack shakedowns, multi-day trail mileage, and resupply box planning
+      - Dialing in sleeping systems, bear-canister packing, and long-trail pacing
+    excludes:
+      - Single-day unloaded park walks or day hikes (use physical/movement/hiking)
+      - Technical glacier rope travel with crampons and ice axes (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Dial in a sub-twelve-pound base weight pack list for a four-day trek
+      - Complete an overnight shakedown hike with a loaded sixty-liter pack
+      - Plan trailhead food resupply drops for a two-week thru-hike section
+      - Pack a bear canister with five days of calorie-dense trail rations
+      - Practice efficient dusk camp setup and dawn pack breakdown on a ridge
+    governance: null
+  - id: physical/outdoor-and-adventure/camping-and-bushcraft
+    name: Camping and Bushcraft
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'Hands-on campcraft skills: tarp and tent shelter pitching, practical knots, camp stove/fire safety, water
+      filtration, and outdoor self-reliance.'
+    outcome: I intend to master practical campcraft, shelter building, and backcountry living skills.
+    includes:
+      - Tying bowline, taut-line hitch, and trucker's hitch knots for storm-worthy shelters
+      - Backcountry water purification, stove maintenance, and safe campfire management
+    excludes:
+      - High-mileage overnight distance trekking (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+      - Map-and-compass bearing navigation (use physical/outdoor-and-adventure/orienteering-and-trail-navigation)
+    examples:
+      - Practice rigging a storm-proof A-frame tarp with taut-line hitches
+      - Test a hollow-fiber backcountry water filter and backflush kit at camp
+      - Drill five essential camp knots including bowline and clove hitch
+      - Practice building a low-impact fire lay and full cold-out dousing
+      - Service a liquid-fuel camp stove and pack spare o-rings before a trip
+    governance: null
+  - id: physical/outdoor-and-adventure/fishing-and-angling
+    name: Fishing and Angling
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'Freshwater and saltwater angling craft: fly-casting mechanics, reading river seams, leader knots, fly tying,
+      and ethical catch-and-release.'
+    outcome: I intend to refine casting technique, water reading, and responsible angling craft.
+    includes:
+      - Fly-rod roll casts, double-haul timing, spinning rig accuracy, and reading currents
+      - Tying clinch/blood knots, matching insect hatches, and gentle fish handling
+    excludes:
+      - Swimming or rowing endurance workouts (use physical/endurance/swimming-and-rowing)
+      - General campsite setup without angling (use physical/outdoor-and-adventure/camping-and-bushcraft)
+    examples:
+      - Practice crisp ten-to-two fly-casting loops on a grassy field
+      - Tie improved clinch and surgeon's knots onto fluorocarbon tippet leaders
+      - Wade a trout stream reading riffles, seams, and undercut bank currents
+      - Tie six dry-fly patterns at the vise before a weekend river trip
+      - Organize tackle box lures and check state freshwater fishing regulations
+    governance: null
+  - id: physical/outdoor-and-adventure/mountaineering-and-alpinism
+    name: Mountaineering and Alpinism
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'High-altitude snow, ice, and glacier ascents: crampon footwork, ice-axe self-arrest, glacier rope teams,
+      and crevasse rescue systems.'
+    outcome: I intend to move safely and capably across snow, glacier, and alpine summit terrain.
+    includes:
+      - Ice-axe self-arrest drills, French-technique cramponing, and roped glacier travel
+      - Crevasse haul systems (3:1 Z-drag), snow anchors, and altitude acclimatization
+    excludes:
+      - Non-technical trail backpacking without snow or ice gear (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+      - Indoor gym bouldering or crag rock climbing (use physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing)
+    examples:
+      - Practice ice-axe self-arrest slides on a safe moderate snow slope
+      - Drill a 3:1 Z-drag crevasse rescue haul system with a climbing partner
+      - Fit twelve-point steel crampons cleanly onto mountaineering boots
+      - Rehearse roped glacier team spacing and snow-picket anchor placement
+      - Review altitude acclimatization schedules before a glaciated peak climb
+    governance: null
+  - id: physical/outdoor-and-adventure/orienteering-and-trail-navigation
+    name: Orienteering and Trail Navigation
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Reading topographic contour maps, shooting magnetic compass bearings, triangulating position, and navigating
+      off-trail routes.
+    outcome: I intend to navigate unfamiliar terrain accurately with map, compass, and terrain reading.
+    includes:
+      - Topographic contour interpretation, magnetic declination adjustment, and bearing marches
+      - Timed orienteering courses, pace counting, and handheld GPS/GPX verification
+    excludes:
+      - Camp shelter setup and outdoor knot tying (use physical/outdoor-and-adventure/camping-and-bushcraft)
+      - Road running workouts on marked urban paths (use physical/endurance/running)
+    examples:
+      - Complete an intermediate park orienteering course using map and compass only
+      - Practice triangulating position from three visible ridgeline peaks on a topo map
+      - Adjust baseplate compass declination and walk a true-north bearing
+      - Measure personal hundred-meter pace count over sloped forest terrain
+      - Plot saddle, spur, and drainage contour features before an off-trail loop
+    governance: null
   - id: physical/preventive-health
     name: Preventive Health
     category: physical
@@ -369,6 +611,28 @@ nodes:
       - Schedule an unhurried restoration afternoon
       - Balance weekly training load with recovery
     governance: null
+  - id: physical/sleep-and-recovery/injury-prevention-and-prehab
+    name: Injury Prevention and Prehab
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Proactive joint-resilience and tendon-loading drills targeting shoulders, knees, hips, and ankles to prevent
+      overuse injuries before they occur.
+    outcome: I intend to fortify vulnerable joints and tendons to stay resilient and injury-free.
+    includes:
+      - Rotator-cuff external rotations, Nordic hamstring eccentrics, and Copenhagen adductors
+      - Tibialis raises, scapular stability, and progressive tendon-capacity prehab circuits
+    excludes:
+      - Post-injury medical physical therapy prescribed after a tear (use physical/sleep-and-recovery/rest-and-rehab)
+      - Passive full-body flexibility stretching or yoga (use physical/movement/mobility-and-stretching)
+    examples:
+      - Complete banded rotator-cuff external rotations and face pulls for shoulder prehab
+      - Perform eccentric calf drops and tibialis raises to bullet-proof Achilles tendons
+      - Run a fifteen-minute knee-stability circuit with split squats and terminal knee extensions
+      - Do Copenhagen adductor planks and banded clamshells for hip durability
+      - Log wrist and elbow tendon-glide prehab drills before heavy pressing days
+    tag_dependencies:
+      - physical/movement/mobility-and-stretching
+    governance: null
   - id: physical/sleep-and-recovery/rest-and-rehab
     name: Rest and Rehab
     category: physical
@@ -387,6 +651,26 @@ nodes:
       - Foam roll calves and upper back after long mileage
       - Attend sports physiotherapy evaluation for ankle sprain
       - Ice inflamed elbow and do eccentric rehab reps
+    governance: null
+  - id: physical/sleep-and-recovery/sauna-and-heat-therapy
+    name: Sauna and Heat Therapy
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Deliberate dry sauna, infrared sauna, steam room, and contrast heat-exposure sessions for cardiovascular
+      relaxation, heat acclimation, and recovery.
+    outcome: I intend to use deliberate heat exposure safely to support circulation and recovery.
+    includes:
+      - Timed Finnish dry sauna rounds, steam sessions, and post-workout heat acclimation
+      - Paired cool-down rests and electrolyte replenishment around thermal sessions
+    excludes:
+      - Bedtime wind-down and circadian sleep schedules (use physical/sleep-and-recovery/sleep-hygiene)
+      - Active cardio intervals or gym lifting (use physical/endurance)
+    examples:
+      - Complete two fifteen-minute dry Finnish sauna rounds at 185 degrees Fahrenheit
+      - Alternate sauna heat exposure with cool shower rests for contrast recovery
+      - Schedule a post-long-run steam room session for summer heat acclimation
+      - Hydrate with electrolytes after a twenty-minute infrared sauna recovery block
+      - Track heart-rate cooldown between three relaxed sauna intervals
     governance: null
   - id: physical/sleep-and-recovery/sleep-hygiene
     name: Sleep Hygiene
@@ -437,17 +721,99 @@ nodes:
     description: Combat sport sparring, martial arts technique, indoor bouldering, and rock climbing.
     outcome: I intend to train martial arts or go climbing.
     includes:
-      - Boxing heavy-bag rounds, Muay Thai, Brazilian jiu-jitsu rolling, judo, and karate
-      - Indoor bouldering problems, top-rope climbing, lead climbing, and hangboard grip drills
+      - General martial arts cross-training such as Muay Thai, judo, karate, taekwondo, or MMA
+      - Multi-discipline climbing or combat gym sessions spanning multiple sub-disciplines
     excludes:
       - Ball, field, and racket games (use physical/sports-and-athletics/team-and-racket-sports)
       - Hiking mountain trails without technical climbing (use physical/movement/hiking)
+      - Dedicated boxing, Brazilian jiu-jitsu, bouldering, or roped sport/trad climbing sessions (use the dedicated child
+        nodes)
     examples:
-      - Indoor bouldering session at the climbing wall
-      - Brazilian jiu-jitsu sparring and guard drills
-      - Boxing heavy-bag combinations and footwork
-      - Top-rope lead climbing at the crag
       - Muay Thai pad work and clinching class
+      - Practice judo breakfalls and throwing mechanics on the dojo mat
+      - Karate kata sequence and timing drills
+      - Mixed climbing and martial arts conditioning session
+      - Taekwondo kicking combinations and footwork sparring
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/bouldering
+    name: Bouldering
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Unroped short-wall rock climbing over crash pads emphasizing finger strength, body tension, heel hooks, dynamic
+      moves, and sequence beta.
+    outcome: I intend to solve harder bouldering problems with stronger fingers and cleaner body tension.
+    includes:
+      - Indoor bouldering gym circuits, outdoor crash-pad projecting, and MoonBoard sessions
+      - Hangboard finger-strength conditioning, footwork precision, and crux beta reading
+    excludes:
+      - Roped top-rope, lead sport, or trad multipitch climbing (use physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing)
+      - Combat sports like boxing or grappling (use physical/sports-and-athletics/martial-arts-and-climbing/boxing)
+    examples:
+      - Project a steep V5 overhang boulder problem working out the heel-hook beta
+      - Run a quiet-feet technical slab bouldering warmup across twelve problems
+      - Complete a structured 20mm edge hangboard repeaters session for crimp strength
+      - Spot a partner and stack crash pads at an outdoor granite boulder field
+      - Attempt three benchmark Kilter Board problems focusing on core tension
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/boxing
+    name: Boxing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Stand-up punching combat craft: boxing stance, footwork pivots, jab-cross-hook combinations, heavy-bag rounds,
+      pad work, and defensive slips.'
+    outcome: I intend to sharpen boxing footwork, crisp striking combinations, and defensive head movement.
+    includes:
+      - Shadowboxing rounds, heavy-bag intervals, focus-mitt combinations, and light sparring
+      - Slip-and-counter defense, guard discipline, and ring-cutting footwork drills
+    excludes:
+      - Ground grappling, guard passes, and joint submissions (use physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu)
+      - Rock climbing or bouldering sessions (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+    examples:
+      - Complete six three-minute heavy-bag rounds drilling jab-cross-lead-hook combos
+      - Work slip-roll defensive head movement with a coach on focus mitts
+      - Shadowbox three rounds focusing strictly on balanced pivots and high guard
+      - Practice double-end bag rhythm and hand-eye timing between conditioning rounds
+      - Spar four controlled technical rounds emphasizing distance and jab feints
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu
+    name: Brazilian Jiu-Jitsu
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Gi and no-gi ground grappling martial art: guard retention, sweeps, positional passes, pin escapes, submission
+      mechanics, and live rolling.'
+    outcome: I intend to develop composed leverage, positional control, and grappling fluency on the mat.
+    includes:
+      - Drilling guard passes, side-control escapes, sweeps, chokes, and joint locks
+      - Positional sparring and live gi or no-gi open-mat rolling rounds
+    excludes:
+      - Stand-up boxing punches and heavy-bag rounds (use physical/sports-and-athletics/martial-arts-and-climbing/boxing)
+      - Wall climbing or bouldering (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+    examples:
+      - Drill hip-escape mount exits and scissor sweeps during evening gi class
+      - Roll five five-minute no-gi sparring rounds focusing on guard retention
+      - Practice knee-cut guard passing sequences with a drilling partner
+      - Review back-control hand-fighting details before open-mat rounds
+      - Work underhook half-guard entries and sweep timing from bottom position
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing
+    name: Sport and Trad Climbing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Roped climbing on bolted sport routes and traditional gear-protected cliffs: lead belaying, clipping quickdraws,
+      cam placement, and multipitch anchors.'
+    outcome: I intend to climb roped sport and trad routes with solid rope systems and endurance.
+    includes:
+      - Lead clipping practice, dynamic lead belaying, cleaning anchors, and rappelling
+      - Placing cams and nuts, building equalized trad anchors, and route endurance
+    excludes:
+      - Short unroped bouldering over crash pads (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+      - Glacier snow and crampon mountaineering (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Lead four 5.10 bolted sport routes at the crag practicing smooth quickdraw clips
+      - Practice building equalized three-piece trad gear anchors at ground level
+      - Take controlled practice lead falls with a partner to refine soft belay catches
+      - Run endurance laps on a fifty-foot top-rope wall to build forearm stamina
+      - Rehearse multipitch belay transitions and backup-knot rappels before a cliff trip
     governance: null
   - id: physical/sports-and-athletics/team-and-racket-sports
     name: Team and Racket Sports
@@ -628,6 +994,87 @@ nodes:
       - Heavy barbell back squat working sets
       - Front squats with paused bottom position
       - Goblet and Bulgarian split squat leg day
+    governance: null
+  - id: mental/arts-and-visual-craft
+    name: Arts and Visual Craft
+    category: mental
+    parent: null
+    description: 'Fine visual arts practice: observational drawing, painting, illustration, composition, color theory, printmaking,
+      and visual craft.'
+    outcome: I intend to cultivate expressive visual literacy and fine-art studio technique.
+    includes:
+      - Color-harmony studies, value thumbnails, museum master copies, and studio art practice
+      - Developing observational eye, visual storytelling, and personal artistic voice
+    excludes:
+      - Commercial brand logos, layout typography, or product UI (use mental/design)
+      - Camera exposure, photo retouching, or video editing (use mental/photography-and-film)
+      - Functional woodworking or garment sewing (use mental/crafts-and-making)
+    examples:
+      - Paint three small value-and-color thumbnail studies from a still-life setup
+      - Visit a fine-art museum gallery to analyze master brushwork and composition
+      - Practice mixing muted earth neutrals on a limited primary color wheel
+      - Critique weekly sketchbook spreads for silhouette clarity and focal contrast
+      - Study chiaroscuro lighting planes across draped fabric sculptures
+    governance: null
+  - id: mental/arts-and-visual-craft/digital-illustration
+    name: Digital Illustration
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Creating artwork on drawing tablets and illustration software: concept art, character design, editorial
+      illustration, brush dynamics, and layer lighting.'
+    outcome: I intend to produce polished digital illustrations with strong storytelling and lighting.
+    includes:
+      - Character turnaround sheets, environment concept painting, and Procreate/Clip Studio workflows
+      - Custom digital brush rendering, multiply/overlay lighting passes, and vector artwork
+    excludes:
+      - Physical oil, watercolor, or gouache canvas painting (use mental/arts-and-visual-craft/painting)
+      - Interactive app wireframes and usability flows (use mental/design/ui-and-ux-design)
+    examples:
+      - Paint an environment concept keyframe on a pen display with atmospheric fog
+      - Render a character turnaround sheet with clean lineart and flat color layers
+      - Create a stylized editorial spot illustration in Procreate using textured brushes
+      - Practice dramatic rim-lighting passes using multiply and color-dodge blend modes
+      - Build a cohesive digital color-script strip for a short visual story
+    governance: null
+  - id: mental/arts-and-visual-craft/drawing-and-sketching
+    name: Drawing and Sketching
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Observational and constructive drawing in graphite, charcoal, or ink: gesture, anatomy, contour, shading,
+      and linear perspective.'
+    outcome: I intend to draw form, proportion, gesture, and perspective with confident line control.
+    includes:
+      - Timed figure gesture drills, portrait proportions, urban pen-and-ink sketching, and hatching
+      - Two- and three-point architectural perspective and tonal charcoal studies
+    excludes:
+      - Wet-medium brush painting in oil, acrylic, or watercolor (use mental/arts-and-visual-craft/painting)
+      - Tablet stylus raster or vector painting (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Complete thirty two-minute charcoal gesture poses from figure reference
+      - Draw a street-corner storefront in fountain pen using two-point perspective
+      - Practice cross-hatching tonal gradients on a graphite sphere and cylinder study
+      - Sketch portrait facial planes using the Loomis head construction method
+      - Fill four pocket sketchbook pages with observational ink drawings at a cafe
+    governance: null
+  - id: mental/arts-and-visual-craft/painting
+    name: Painting
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Traditional pigment-and-brush painting across watercolor, gouache, acrylic, and oil: glazing, wet-on-wet
+      washes, alla prima, and plein air.'
+    outcome: I intend to express light, color temperature, and atmosphere through traditional painting.
+    includes:
+      - Oil alla prima studies, transparent watercolor washes, opaque gouache, and acrylic layering
+      - Plein-air landscape painting, canvas priming, and edge-control brushwork
+    excludes:
+      - Dry graphite, charcoal, or pen line drawing (use mental/arts-and-visual-craft/drawing-and-sketching)
+      - Digital tablet brushes in Procreate or Photoshop (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Paint an outdoor plein-air gouache landscape study during golden hour
+      - Practice wet-on-wet watercolor sky washes and controlled dry-brush foliage
+      - Block in an alla prima oil still-life using a four-color Zorn palette
+      - Layer translucent acrylic glazes to deepen shadow warmth on canvas
+      - Prime linen panels with gesso and experiment with palette-knife textures
     governance: null
   - id: mental/chemistry
     name: Chemistry
@@ -1219,6 +1666,169 @@ nodes:
       - Diagnose undefined behavior and use-after-free leaks with Valgrind and AddressSanitizer
       - Compare C++ move semantics and unique_ptr ownership against Rust affine move types
     governance: null
+  - id: mental/crafts-and-making
+    name: Crafts and Making
+    category: mental
+    parent: null
+    description: Hands-on tactile fabrication, workshop craft, textile making, digital fabrication, and skilled physical restoration.
+    outcome: I intend to design and fabricate durable physical objects with hands-on craft skill.
+    includes:
+      - Workshop tool mastery, material selection, prototyping jigs, and maker builds
+      - Cross-disciplinary physical crafting spanning wood, textiles, fabrication, and repair
+    excludes:
+      - Fine-art drawing, painting, or visual illustration (use mental/arts-and-visual-craft)
+      - Electronic circuit design or embedded microcontrollers (use mental/computer-science/hardware-and-electronics)
+      - Routine household chores like cleaning or dishes (out of scope)
+    examples:
+      - Sketch cut lists and material tolerances for a weekend workshop build
+      - Organize hand planes, calipers, and chisels at a home maker workbench
+      - Test leather and brass fastener prototypes for a custom carry pouch
+      - Compare epoxy, polyurethane, and beeswax finishes on scrap test pieces
+      - Document step-by-step build notes from a collaborative makerspace project
+    governance: null
+  - id: mental/crafts-and-making/3d-printing-and-cad-modeling
+    name: 3D Printing and CAD Modeling
+    category: mental
+    parent: mental/crafts-and-making
+    description: Parametric 3D CAD design, tolerance engineering, FDM/resin slicing calibration, and functional rapid prototyping.
+    outcome: I intend to model accurate parametric parts and fabricate clean 3D prints.
+    includes:
+      - Designing parametric brackets, enclosures, and assemblies in Fusion, Onshape, or FreeCAD
+      - Calibrating slicer layer height, bed adhesion, PETG/PLA profiles, and print tolerances
+    excludes:
+      - PCB soldering and firmware debugging (use mental/computer-science/hardware-and-electronics)
+      - Traditional lumber woodworking (use mental/crafts-and-making/woodworking-and-carpentry)
+    examples:
+      - Model a parametric snap-fit sensor enclosure in Fusion 360 with 0.2mm clearance
+      - Calibrate pressure advance and flow ratio for a new matte PETG filament spool
+      - Iterate a custom desk cable-routing clip after testing tolerances with calipers
+      - Slice a multi-part mechanical gear print with tree supports and brim adhesion
+      - Inspect resin print exposure times and post-cure miniature enclosure parts
+    tag_dependencies:
+      - mental/computer-science/hardware-and-electronics
+    governance: null
+  - id: mental/crafts-and-making/home-repair-and-restoration-craft
+    name: Home Repair and Restoration Craft
+    category: mental
+    parent: mental/crafts-and-making
+    description: 'Deliberate DIY home trade skills and restoration craft: drywall patching, tile setting, basic plumbing/fixture
+      installs, and antique restoration.'
+    outcome: I intend to diagnose and execute skilled home repairs and restoration projects safely.
+    includes:
+      - Replacing faucets, patching drywall seamlessly, regrouting tile, and wiring light switches
+      - Refinishing vintage hardware, restoring sash windows, and learning residential trade craft
+    excludes:
+      - Routine household chores like cleaning, laundry, or mowing (out of scope)
+      - Fine furniture joinery from rough lumber (use mental/crafts-and-making/woodworking-and-carpentry)
+    examples:
+      - Replace a leaking kitchen sink cartridge and test compression shutoff valves
+      - Tape, feather-mud, and sand a seamless drywall patch before priming
+      - Wire a grounded dimmer switch after verifying zero voltage with a multimeter
+      - Regrout cracked bathroom tile seams and apply silicone perimeter caulk
+      - Strip old paint and restore brass hinges on a vintage wooden interior door
+    governance: null
+  - id: mental/crafts-and-making/sewing-and-tailoring
+    name: Sewing and Tailoring
+    category: mental
+    parent: mental/crafts-and-making
+    description: Garment construction, pattern drafting, sewing-machine mastery, textile alterations, mending craft, and custom
+      tailoring.
+    outcome: I intend to sew, fit, and tailor well-constructed garments and textile goods.
+    includes:
+      - Reading sewing patterns, cutting fabric grainlines, french seams, and zipper insertion
+      - Hemming trousers, adjusting garment dart fit, and visible sashiko textile mending
+    excludes:
+      - Woodworking or structural house repair (use mental/crafts-and-making/woodworking-and-carpentry)
+      - Digital graphic or UI layout design (use mental/design/graphic-design)
+    examples:
+      - Draft a muslin bodice mockup to adjust shoulder seam and dart placement
+      - Install an invisible back zipper cleanly on a linen summer dress
+      - Tailor wool trousers by taking in the waist and blind-stitching the hem
+      - Reinforce worn denim knees using decorative Japanese sashiko stitching
+      - Calibrate sewing-machine bobbin tension and practice even French seams
+    governance: null
+  - id: mental/crafts-and-making/woodworking-and-carpentry
+    name: Woodworking and Carpentry
+    category: mental
+    parent: mental/crafts-and-making
+    description: 'Hand-tool and machine woodworking: joinery, furniture building, woodturning, cabinetmaking, finishing, and
+      safe shop craft.'
+    outcome: I intend to build accurate, heirloom-quality wooden pieces through sound joinery.
+    includes:
+      - Cutting dovetails, mortise-and-tenon joints, milling lumber, and furniture glue-ups
+      - Sharpening chisels, tuning hand planes, and applying oil or lacquer wood finishes
+    excludes:
+      - General plumbing, electrical, or drywall home maintenance (use mental/crafts-and-making/home-repair-and-restoration-craft)
+      - 3D-printed plastic CAD models (use mental/crafts-and-making/3d-printing-and-cad-modeling)
+    examples:
+      - Lay out and hand-cut through-dovetail joints on walnut box sides
+      - Joint and plane rough-sawn white oak boards flat for a dining tabletop
+      - Set up a table-saw crosscut sled to verify dead-square ninety-degree cuts
+      - Glue up mortise-and-tenon legs for a sturdy workbench stool
+      - Sand through 220 grit and rub tung oil onto a finished bookshelf
+    governance: null
+  - id: mental/design
+    name: Design
+    category: mental
+    parent: null
+    description: 'Human-centered design disciplines: visual communication, interaction design, design systems, spatial/product
+      thinking, and critique.'
+    outcome: I intend to solve functional and aesthetic problems through deliberate design thinking.
+    includes:
+      - Design critiques, design-system principles, prototyping, and visual hierarchy craft
+      - Cross-cutting product, brand, spatial, and information design practice
+    excludes:
+      - Pure fine-art painting or drawing without functional brief (use mental/arts-and-visual-craft)
+      - Implementing HTML/CSS/React frontend code (use mental/computer-science/software-engineering/frontend-and-ui)
+    examples:
+      - Run a structured design critique evaluating hierarchy and usability tradeoffs
+      - Audit spacing tokens and grid rhythm across a cross-platform design system
+      - Study Dieter Rams' principles of functional industrial product design
+      - Synthesize user pain points into three divergent concept prototypes
+      - Build a reference moodboard exploring editorial grid systems and visual tone
+    governance: null
+  - id: mental/design/graphic-design
+    name: Graphic Design
+    category: mental
+    parent: mental/design
+    description: Visual communication layout, editorial typography, posters, brand identity marks, packaging systems, and
+      print production craft.
+    outcome: I intend to communicate ideas crisply through balanced typography, grids, and visual layout.
+    includes:
+      - Swiss grid layouts, font pairing, logo marks, book covers, and CMYK print prepress
+      - Poster composition, packaging dielines, and brand identity style guides
+    excludes:
+      - Interactive software screens and usability testing (use mental/design/ui-and-ux-design)
+      - Freehand character art or concept painting (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Design a minimalist concert poster using a six-column Swiss typographic grid
+      - Explore serif and sans-serif font pairings for an editorial magazine spread
+      - Construct vector brand monogram variations and test legibility at small sizes
+      - Prepare CMYK bleed marks and dieline layers for a coffee-bag print proof
+      - Assemble a concise visual identity guide specifying color swatches and type scale
+    governance: null
+  - id: mental/design/ui-and-ux-design
+    name: UI and UX Design
+    category: mental
+    parent: mental/design
+    description: User experience research, information architecture, interactive Figma wireframes, usability testing, and
+      accessible interface design.
+    outcome: I intend to craft intuitive, accessible digital interfaces backed by real user insight.
+    includes:
+      - User journey maps, interactive Figma prototypes, usability testing, and WCAG accessibility
+      - Component libraries, micro-interaction specs, and onboarding flow optimization
+    excludes:
+      - Writing React, CSS, or Swift frontend implementation code (use mental/computer-science/software-engineering/frontend-and-ui)
+      - Print posters, packaging, and static brand collateral (use mental/design/graphic-design)
+    examples:
+      - Prototype a mobile onboarding flow in Figma with interactive smart-animate states
+      - Run five moderated usability test sessions to uncover checkout friction
+      - Audit color contrast ratios and keyboard focus states against WCAG AA rules
+      - Map out end-to-end user journey pain points before wireframing new screens
+      - Build reusable auto-layout Figma component variants for a design system
+    tag_dependencies:
+      - mental/computer-science/software-engineering/frontend-and-ui
+    governance: null
   - id: mental/earth-and-astronomy
     name: Earth and Astronomy
     category: mental
@@ -1311,18 +1921,18 @@ nodes:
     description: Acquiring and practicing spoken and written human languages across vocabulary, grammar, and immersion.
     outcome: I intend to study or practice human languages.
     includes:
-      - Multi-language study comparing two languages or studying a language without a dedicated child (e.g., German, Mandarin,
-        Korean)
-      - General polyglot immersion, linguistics, or language-exchange planning
+      - Multi-language study comparing two languages or studying a language without a dedicated child (e.g., Korean, Arabic,
+        Italian)
+      - General polyglot immersion or multilingual exchange planning
     excludes:
       - Programming languages like Python or JavaScript (use mental/computer-science/*)
-      - French, Spanish, or Japanese study (use the dedicated child nodes)
+      - French, Spanish, Japanese, German, Mandarin Chinese, or linguistics study (use the dedicated child nodes)
     examples:
       - Practice a language
       - Practice French and Spanish
       - Attend a polyglot language exchange meetup
-      - Drill German noun cases with spaced repetition
-      - Study Mandarin tones and pinyin pronunciation
+      - Drill Korean Hangul syllables and polite speech endings
+      - Study beginner Arabic script and everyday greetings
     governance: null
   - id: mental/languages/french
     name: French
@@ -1342,6 +1952,26 @@ nodes:
       - Read a short novel chapter in French
       - Listen to a slow French news broadcast
       - Drill nasal vowel French pronunciation aloud
+    governance: null
+  - id: mental/languages/german
+    name: German
+    category: mental
+    parent: mental/languages
+    description: German grammatical cases, noun genders, separable verbs, reading, listening comprehension, and spoken conversational
+      fluency.
+    outcome: I intend to read, understand, and speak German accurately with confident grammar.
+    includes:
+      - Nominative/accusative/dative/genitive case drills, der/die/das articles, and word order
+      - German podcasts, graded readers, Goethe exam practice, and conversation sessions
+    excludes:
+      - French, Spanish, or Mandarin language study (use sibling language nodes)
+      - General cross-linguistic phonetics theory (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Drill German dative versus accusative prepositions with adjective endings
+      - Listen to a fifteen-minute slow German news podcast and summarize key points
+      - Practice subordinate-clause verb-final word order in written German paragraphs
+      - Hold a twenty-five-minute German conversation exchange about everyday routines
+      - Review thirty German nouns together with their gender articles and plural forms
     governance: null
   - id: mental/languages/japanese
     name: Japanese
@@ -1765,6 +2395,46 @@ nodes:
           kind: recommended
       curriculum_refs:
         - ja.writing.sentences
+  - id: mental/languages/linguistics-and-phonetics
+    name: Linguistics and Phonetics
+    category: mental
+    parent: mental/languages
+    description: 'Scientific study of human language structure: IPA phonetics, phonology, morphology, syntax, semantics, and
+      historical language evolution.'
+    outcome: I intend to understand how human languages work structurally, phonetically, and historically.
+    includes:
+      - IPA phonetic transcription, articulatory phonology, syntax trees, and typology
+      - Studying etymology, comparative historical linguistics, and sociolinguistic variation
+    excludes:
+      - Practicing vocabulary or conversation in one target language (use mental/languages/spanish, mandarin-chinese, or german)
+      - Writing essays or persuasive prose (use mental/writing)
+    examples:
+      - Transcribe twenty spoken English words into International Phonetic Alphabet symbols
+      - Draw constituent syntax phrase-structure trees for ambiguous clauses
+      - Compare ergative-absolutive versus nominative-accusative alignment across languages
+      - Study Grimm's Law sound shifts tracing Proto-Indo-European consonant changes
+      - Analyze spectrogram formant frequencies for high versus low vowel articulation
+    governance: null
+  - id: mental/languages/mandarin-chinese
+    name: Mandarin Chinese
+    category: mental
+    parent: mental/languages
+    description: Mandarin Chinese tones, Pinyin pronunciation, Hanzi characters, grammar structures, listening comprehension,
+      and conversational fluency.
+    outcome: I intend to build accurate Mandarin tonal pronunciation, character literacy, and fluency.
+    includes:
+      - Tone-pair shadowing drills, Hanzi radical flashcards, and HSK reading/listening practice
+      - Mandarin tutor conversations, measure words, and aspect particle usage
+    excludes:
+      - Japanese kanji or kana study (use mental/languages/japanese/*)
+      - Spanish, French, or German language learning (use sibling language nodes)
+    examples:
+      - Drill all twenty Mandarin tone-pair combinations with native audio shadowing
+      - Review fifty Hanzi character flashcards grouped by semantic radicals
+      - Complete a thirty-minute conversational Mandarin tutor session on travel topics
+      - Read a graded HSK-4 Mandarin short story aloud checking tonal accuracy
+      - Practice Mandarin measure words and aspect particles le, guo, and zhe
+    governance: null
   - id: mental/languages/spanish
     name: Spanish
     category: mental
@@ -1783,6 +2453,87 @@ nodes:
       - Drill Spanish preterite versus imperfect tenses
       - Read a newspaper column in Spanish
       - Expand everyday Spanish travel vocabulary
+    governance: null
+  - id: mental/law-and-legal-studies
+    name: Law and Legal Studies
+    category: mental
+    parent: null
+    description: Systematic study of legal doctrine, statutory interpretation, case briefing, regulatory frameworks, and jurisprudence.
+    outcome: I intend to read statutes, cases, and legal arguments with disciplined analytical rigor.
+    includes:
+      - IRAC case briefing, statutory interpretation canons, legal research, and precedent analysis
+      - Jurisprudence, civil procedure basics, and legal-writing analytical drills
+    excludes:
+      - Tax return filing or IRS compliance paperwork (use financial/taxes-and-compliance)
+      - Comparative electoral systems or legislative politics (use mental/social-sciences/political-science)
+    examples:
+      - Brief three appellate court opinions using the issue-rule-application-conclusion format
+      - Compare textualist and purposive canons of statutory interpretation
+      - Trace precedent citations across a landmark civil-procedure line of cases
+      - Outline the stages of discovery, summary judgment, and appellate review
+      - Practice writing a concise objective legal memorandum analyzing a hypothetical dispute
+    governance: null
+  - id: mental/law-and-legal-studies/constitutional-law
+    name: Constitutional Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Separation of powers, federalism, judicial review, equal protection, due process, and fundamental constitutional
+      rights doctrine.
+    outcome: I intend to master constitutional structure, judicial review, and rights jurisprudence.
+    includes:
+      - Commerce Clause limits, executive-legislative balance, and tiered scrutiny standards
+      - Free speech, due process, equal protection, and landmark supreme court doctrine
+    excludes:
+      - Private commercial agreements and breach remedies (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Electoral campaigning and political party systems (use mental/social-sciences/political-science)
+    examples:
+      - Outline strict, intermediate, and rational-basis scrutiny tests under equal protection
+      - Compare enumerated federal Commerce Clause holdings across landmark court eras
+      - Brief First Amendment prior-restraint and content-neutrality doctrine cases
+      - Analyze separation-of-powers limits on executive agency rulemaking authority
+      - Contrast procedural versus substantive due process frameworks in constitutional study
+    governance: null
+  - id: mental/law-and-legal-studies/contract-and-commercial-law
+    name: Contract and Commercial Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: 'Private agreement doctrine: offer, acceptance, consideration, UCC sales rules, warranties, indemnification,
+      breach, and expectation remedies.'
+    outcome: I intend to analyze contract clauses, commercial obligations, and breach remedies rigorously.
+    includes:
+      - Contract formation elements, parol evidence rule, unconscionability, and UCC Article 2
+      - Limitation-of-liability, indemnity, force majeure, and liquidated-damages clauses
+    excludes:
+      - Filing LLC formation forms with the state (use financial/entrepreneurship-and-business/business-formation-and-registration)
+      - Patent, copyright, or trademark infringement doctrine (use mental/law-and-legal-studies/intellectual-property-law)
+    examples:
+      - Analyze consideration, promissory estoppel, and mirror-image acceptance rules
+      - Compare common-law service contracts against UCC Article 2 goods warranties
+      - Study how limitation-of-liability and mutual indemnification clauses allocate risk
+      - Calculate expectation versus reliance damages in a sample breach-of-contract problem
+      - Review statute-of-frauds writing requirements and parol evidence exceptions
+    tag_dependencies:
+      - financial/entrepreneurship-and-business/business-formation-and-registration
+    governance: null
+  - id: mental/law-and-legal-studies/intellectual-property-law
+    name: Intellectual Property Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: 'Legal protection of inventions, creative works, and brand identifiers: patents, copyright fair use, trademarks,
+      trade secrets, and open-source licenses.'
+    outcome: I intend to understand IP rights, licensing boundaries, and fair-use legal doctrine.
+    includes:
+      - Patent novelty/non-obviousness, copyright four-factor fair use, and trademark distinctiveness
+      - Trade-secret NDA protections and copyleft versus permissive open-source software licenses
+    excludes:
+      - General commercial sales contracts (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Designing brand logos visually (use mental/design/graphic-design)
+    examples:
+      - Apply the four-factor copyright fair-use test to transformative commentary cases
+      - Compare MIT, Apache-2.0, and GPLv3 open-source license patent and copyleft clauses
+      - Study utility-patent novelty, prior-art, and non-obviousness examination standards
+      - Evaluate trademark likelihood-of-confusion factors across competing brand names
+      - Review legal requirements for keeping proprietary algorithms protected as trade secrets
     governance: null
   - id: mental/learning
     name: Learning
@@ -2189,6 +2940,65 @@ nodes:
       - Check third-position shifting intonation on violin
       - Play through a Bach solo violin partita movement
       - Work on Kreutzer etude number two on violin
+    governance: null
+  - id: mental/photography-and-film
+    name: Photography and Film
+    category: mental
+    parent: null
+    description: Lens-based visual storytelling across still photography, cinematography, lighting, sound, and nonlinear post-production.
+    outcome: I intend to capture and craft evocative stories through still images and motion pictures.
+    includes:
+      - Visual shot lists, storyboarding, lighting setups, and lens-based storytelling projects
+      - Studying cinematography framing, documentary pacing, and photographic portfolios
+    excludes:
+      - Hand-drawn illustration or traditional painting (use mental/arts-and-visual-craft)
+      - Graphic layout posters or UI screens (use mental/design)
+    examples:
+      - Storyboard key camera angles and lighting mood for a three-minute short film
+      - Curate a cohesive twenty-image photographic zine sequence with pacing arcs
+      - Analyze classic film scenes for blocking, depth of field, and cut rhythm
+      - Test three-point studio key, fill, and rim lighting ratios on a subject
+      - Plan golden-hour location scouting notes for an outdoor documentary shoot
+    governance: null
+  - id: mental/photography-and-film/photography-fundamentals
+    name: Photography Fundamentals
+    category: mental
+    parent: mental/photography-and-film
+    description: 'Still camera mastery: manual exposure triangle (aperture, shutter, ISO), focal lengths, framing composition,
+      natural light, and RAW editing.'
+    outcome: I intend to control exposure, focus, and light intentionally to make compelling photographs.
+    includes:
+      - Manual-mode shooting drills, lens focal-length framing, street/portrait/landscape shoots
+      - Histogram metering, RAW tone-curve development in Lightroom, and print proofing
+    excludes:
+      - Motion-picture timeline cuts and video color grading (use mental/photography-and-film/video-editing-and-color-grading)
+      - Drawing or painting still lifes by hand (use mental/arts-and-visual-craft)
+    examples:
+      - Shoot a roll-style thirty-six-frame manual exposure walk with a 35mm prime lens
+      - Practice freezing fast motion with high shutter speeds versus panning blur
+      - Cull and develop a batch of landscape RAW files adjusting tone curves in Lightroom
+      - Study window-light portrait ratios using a simple collapsible reflector
+      - Read camera histograms in harsh noon light to protect highlight detail
+    governance: null
+  - id: mental/photography-and-film/video-editing-and-color-grading
+    name: Video Editing and Color Grading
+    category: mental
+    parent: mental/photography-and-film
+    description: Nonlinear motion editing, narrative assembly cuts, J/L audio transitions, DaVinci/Premiere color grading,
+      scopes, and export mastering.
+    outcome: I intend to assemble rhythmic video edits with cinematic color balance and clean sound.
+    includes:
+      - Rough-cut pacing, multicam syncing, sound-level mixing, and kinetic cut rhythm
+      - Log-to-Rec.709 color transforms, waveform scopes, skin-tone matching, and LUT grading
+    excludes:
+      - Still-photo camera exposure drills (use mental/photography-and-film/photography-fundamentals)
+      - Music composition or instrumental practice (use mental/music)
+    examples:
+      - Assemble a tight two-minute documentary rough cut using J- and L-cut audio overlaps
+      - Grade 10-bit Log footage in DaVinci Resolve balancing waveform scopes and skin tones
+      - Sync dual-system lavalier audio tracks and duck background music under dialogue
+      - Tighten montage pacing by trimming reaction frames on the beat
+      - Export clean ProRes master and H.265 web deliverables with loudness normalization
     governance: null
   - id: mental/reading-and-research
     name: Reading and Research
@@ -2731,6 +3541,90 @@ nodes:
       - Apply Snell's law to calculate the critical angle for total internal reflection in flint glass
       - Derive the canonical partition function for a two-state paramagnetic spin lattice
     governance: null
+  - id: mental/social-sciences
+    name: Social Sciences
+    category: mental
+    parent: null
+    description: Empirical and theoretical study of human behavior, social institutions, governance, demography, and cultural
+      dynamics.
+    outcome: I intend to understand human societies, behavior, and institutions through rigorous social science.
+    includes:
+      - Qualitative and quantitative social research methods, ethnography, and institutional analysis
+      - Cross-disciplinary study spanning psychology, sociology, political systems, and public policy
+    excludes:
+      - Economic markets, econometrics, or GDP modeling (use mental/science/economics-and-decision-science)
+      - Statutory legal doctrine and court cases (use mental/law-and-legal-studies)
+      - Casual non-academic self-help reading (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Compare survey sampling bias and ethnography methods in a social research seminar
+      - Analyze census migration patterns and urban demographic shifts across regions
+      - Review institutional theory readings explaining how public norms evolve
+      - Critique causality claims in a longitudinal social-policy evaluation paper
+      - Synthesize interdisciplinary findings on civic trust across democracies
+    governance: null
+  - id: mental/social-sciences/political-science
+    name: Political Science
+    category: mental
+    parent: mental/social-sciences
+    description: Study of comparative government, electoral systems, legislative institutions, international relations, and
+      political behavior.
+    outcome: I intend to understand how political institutions, elections, and global diplomacy function.
+    includes:
+      - Parliamentary versus presidential systems, proportional representation, and coalition dynamics
+      - Public policy analysis, geopolitical security studies, and voter turnout behavior
+    excludes:
+      - Court precedent and constitutional legal doctrine (use mental/law-and-legal-studies/constitutional-law)
+      - Macroeconomic monetary policy and inflation models (use mental/science/economics-and-decision-science/macroeconomics)
+    examples:
+      - Compare proportional representation versus single-member district electoral incentives
+      - Analyze legislative committee veto points in parliamentary and presidential governments
+      - Study realist and liberal institutionalist frameworks in international relations
+      - Examine historical voter turnout shifts across municipal and national elections
+      - Review public policy cost-benefit evaluations for municipal transit reforms
+    governance: null
+  - id: mental/social-sciences/psychology
+    name: Psychology
+    category: mental
+    parent: mental/social-sciences
+    description: Scientific study of human cognition, memory, emotion, lifespan development, personality psychometrics, and
+      experimental behavioral psychology.
+    outcome: I intend to study the scientific mechanisms of mind, emotion, development, and behavior.
+    includes:
+      - Cognitive memory models, developmental attachment theory, social psychology, and psychometrics
+      - Reading peer-reviewed psychology experiments and clinical framework literature
+    excludes:
+      - Personal daily meditation or stress journaling (use mental/mindfulness-and-focus)
+      - Cellular neural anatomy and synaptic electrophysiology (use mental/science/biology-and-neuroscience/neuroscience)
+      - Popular self-help books without empirical methodology (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Study working-memory capacity models and dual-process cognitive psychology experiments
+      - Compare Big Five personality factor validity and psychometric reliability metrics
+      - Review developmental attachment stages and longitudinal childhood outcomes research
+      - Analyze classic social-psychology experiments on conformity and attribution bias
+      - Read a meta-analysis comparing cognitive-behavioral clinical intervention efficacy
+    tag_dependencies:
+      - mental/science/biology-and-neuroscience/neuroscience
+    governance: null
+  - id: mental/social-sciences/sociology
+    name: Sociology
+    category: mental
+    parent: mental/social-sciences
+    description: Study of social stratification, community networks, cultural norms, organizations, urban sociology, and collective
+      social change.
+    outcome: I intend to analyze how social structures, networks, and norms shape collective human life.
+    includes:
+      - Social mobility, weak-tie network theory, institutional norms, and demographic inequality
+      - Classical and contemporary sociological theory (Durkheim, Weber, Bourdieu, Granovetter)
+    excludes:
+      - Individual cognitive experiments or clinical psychopathology (use mental/social-sciences/psychology)
+      - Electoral voting mechanics and legislative institutions (use mental/social-sciences/political-science)
+    examples:
+      - Read Mark Granovetter's theory on the strength of weak ties in social networks
+      - Examine intergenerational social mobility data across metropolitan cohorts
+      - Compare Max Weber's bureaucracy model with modern organizational culture studies
+      - Study Pierre Bourdieu's concepts of cultural capital and social stratification
+      - Analyze how neighborhood third places foster local civic cohesion
+    governance: null
   - id: mental/writing
     name: Writing
     category: mental
@@ -3080,6 +3974,210 @@ nodes:
       - Allocate bonus cash to eliminate revolving card debt
       - Calculate interest saved from biweekly mortgage payments
     governance: null
+  - id: financial/entrepreneurship-and-business
+    name: Entrepreneurship and Business
+    category: financial
+    parent: null
+    description: Building, operating, monetizing, and scaling independent businesses, startups, and commercial ventures from
+      validation to execution.
+    outcome: I intend to build and run a sustainable, revenue-generating business venture.
+    includes:
+      - Customer discovery interviews, business model design, and launch roadmaps
+      - Cross-cutting founder decisions spanning revenue, operations, and venture growth
+    excludes:
+      - W-2 employee salary negotiation or job applications (use financial/income-and-career)
+      - GAAP financial statements, corporate auditing, or M&A valuation exams (use financial/accounting-and-corporate-finance)
+    examples:
+      - Draft a one-page lean business model canvas for a new venture idea
+      - Run ten structured customer discovery interviews to validate willingness to pay
+      - Review monthly startup runway, burn rate, and top growth bottlenecks
+      - Map out a ninety-day launch checklist for an independent service business
+      - Evaluate franchise versus bootstrapped startup tradeoffs for a side venture
+    governance: null
+  - id: financial/entrepreneurship-and-business/business-formation-and-registration
+    name: Business Formation and Registration
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Choosing legal entity structures (LLC, C-Corp, S-Corp), filing incorporation documents, obtaining an EIN,
+      and maintaining state compliance.
+    outcome: I intend to form and register my business entity cleanly and compliantly.
+    includes:
+      - Entity selection, articles of incorporation/organization, EIN, and registered agent setup
+      - Business bank accounts, local permits, DBA filings, and annual state reports
+    excludes:
+      - Academic study of corporate or contract law doctrine (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Co-founder stock vesting and cap table dilution (use financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables)
+    examples:
+      - File articles of organization for a single-member LLC with the state
+      - Apply for a federal employer identification number and open a business checking account
+      - Compare Delaware C-Corp versus LLC tradeoffs with a startup CPA
+      - Submit an annual state business registration renewal and franchise fee
+      - Register a local municipal business license and doing-business-as name
+    governance: null
+  - id: financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables
+    name: Co-Founder Equity and Cap Tables
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Structuring founder equity splits, vesting schedules, 83(b) elections, employee option pools, and cap-table
+      dilution scenarios.
+    outcome: I intend to manage startup equity ownership and cap tables fairly and accurately.
+    includes:
+      - Four-year vesting cliffs, 83(b) tax filings, advisor shares, and option pool sizing
+      - Modeling dilution waterfalls across SAFEs, convertible notes, and priced rounds
+    excludes:
+      - Retail stock-market brokerage investing (use financial/investing/equities-and-index-funds)
+      - Negotiating an employee job offer at an existing firm (use financial/income-and-career)
+    examples:
+      - Model cap-table dilution after expanding the employee option pool to fifteen percent
+      - Draft a co-founder equity split and four-year vesting schedule agreement
+      - Submit an IRS 83(b) election within thirty days of restricted stock grant
+      - Review 409A valuation strike price paperwork before issuing employee options
+      - Audit advisor equity cliff terms in the company cap-table platform
+    tag_dependencies:
+      - financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a
+    governance: null
+  - id: financial/entrepreneurship-and-business/e-commerce-and-digital-revenue
+    name: E-Commerce and Digital Revenue
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Building online storefronts, digital products, checkout conversion funnels, marketplace listings, and subscription
+      monetization.
+    outcome: I intend to grow reliable online revenue through effective storefronts and digital channels.
+    includes:
+      - Online store checkout optimization, product listings, fulfillment shipping, and digital downloads
+      - Conversion rate experiments, email cart recovery, and subscription retention flows
+    excludes:
+      - Writing frontend web code or React components (use mental/computer-science/software-engineering/frontend-and-ui)
+      - High-touch B2B outbound sales calls (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+    examples:
+      - Optimize product page copy and checkout flow to reduce cart abandonment
+      - Set up an automated welcome email sequence for digital course buyers
+      - Configure third-party logistics fulfillment rates for an online storefront
+      - Analyze return-on-ad-spend across search and marketplace product listings
+      - Launch a paid digital template bundle with tiered licensing options
+    governance: null
+  - id: financial/entrepreneurship-and-business/grants-and-non-dilutive-funding
+    name: Grants and Non-Dilutive Funding
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Identifying and applying for SBIR/STTR innovation grants, foundation awards, municipal business grants, and
+      R&D credits without giving up equity.
+    outcome: I intend to secure non-dilutive grant capital to fund research and venture milestones.
+    includes:
+      - Researching eligibility, writing grant narratives, and preparing line-item grant budgets
+      - Managing milestone reporting and compliance for awarded non-dilutive funds
+    excludes:
+      - Dilutive angel or VC equity rounds (use financial/entrepreneurship-and-business/venture-fundraising-and-pitching)
+      - Community charity drives for external nonprofits (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Draft the technical commercialization plan for an SBIR Phase I grant
+      - Build a compliant line-item budget justification for a municipal innovation grant
+      - Screen federal and state small-business grant deadlines for Q2 applications
+      - Compile quarterly progress deliverables required by a foundation grant officer
+      - Gather letters of support from research partners for a non-dilutive fellowship
+    governance: null
+  - id: financial/entrepreneurship-and-business/pricing-and-unit-economics
+    name: Pricing and Unit Economics
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Designing pricing tiers, packaging, gross margin models, CAC/LTV payback ratios, and contribution-margin
+      analysis.
+    outcome: I intend to price products profitably with healthy, repeatable unit economics.
+    includes:
+      - Value-based pricing experiments, tier packaging, and discount guardrails
+      - Modeling customer acquisition cost, lifetime value, churn impact, and gross margin
+    excludes:
+      - Corporate three-statement accounting or GAAP reporting (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Sales call prospecting and deal closing tactics (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+    examples:
+      - Model gross margin and CAC payback period across three subscription tiers
+      - Test willingness-to-pay pricing brackets with prospective B2B buyers
+      - Audit per-unit fulfillment and payment processing costs for a physical product
+      - Redesign annual-plan discount structure to improve upfront cash collection
+      - Calculate break-even customer volume after adding a new usage-based add-on
+    tag_dependencies:
+      - mental/science/economics-and-decision-science/microeconomics
+    governance: null
+  - id: financial/entrepreneurship-and-business/procurement-and-vendor-negotiation
+    name: Procurement and Vendor Negotiation
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Sourcing suppliers, comparing vendor RFPs, negotiating SaaS or manufacturing contracts, and controlling external
+      spend.
+    outcome: I intend to source dependable vendors and negotiate favorable purchasing terms.
+    includes:
+      - Running multi-vendor RFPs, auditing SaaS renewals, and negotiating volume discounts
+      - Reviewing SLA commitments, payment terms (Net-30/60), and supplier lead times
+    excludes:
+      - Selling your own product to customers (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Personal household bill payments (use financial/bills-and-obligations)
+    examples:
+      - Compare three packaging manufacturer quotes and negotiate lower unit MOQs
+      - Renegotiate an annual cloud software contract before auto-renewal
+      - Draft a concise vendor RFP scoring rubric covering quality, SLA, and cost
+      - Negotiate Net-60 payment terms with a primary wholesale materials supplier
+      - Audit unused software seats across company tools to trim recurring vendor spend
+    governance: null
+  - id: financial/entrepreneurship-and-business/sales-pipeline-and-closing
+    name: Sales Pipeline and Closing
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Running commercial B2B or B2C sales motions: lead qualification, product demos, objection handling, CRM
+      hygiene, and contract closing.'
+    outcome: I intend to convert qualified prospects into paying customers reliably.
+    includes:
+      - Discovery calls, solution demos, proposal follow-ups, and commercial deal closing
+      - Managing CRM pipeline stages, conversion rates, and outbound sales outreach
+    excludes:
+      - Long-term non-sales partner stewardship (use social/professional-network/client-and-stakeholder-relations)
+      - Negotiating supplier or vendor purchase costs (use financial/entrepreneurship-and-business/procurement-and-vendor-negotiation)
+    examples:
+      - Qualify twelve inbound leads and update CRM deal stages for the week
+      - Prepare a tailored product demo script addressing buyer security questions
+      - Follow up on three pending commercial proposals before quarter-end
+      - Review lost-deal notes to sharpen objection responses on pricing calls
+      - Send a redlined order form and close a new annual B2B subscription
+    governance: null
+  - id: financial/entrepreneurship-and-business/small-business-operations
+    name: Small Business Operations
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Running day-to-day small business execution: SOPs, payroll administration, inventory control, invoicing,
+      and service delivery workflows.'
+    outcome: I intend to run reliable, repeatable operations for my small business.
+    includes:
+      - Standard operating procedures, client invoicing, bookkeeping hygiene, and payroll runs
+      - Scheduling staff shifts, inventory reordering, and operational process checklists
+    excludes:
+      - Online storefront funnels and digital ad attribution (use financial/entrepreneurship-and-business/e-commerce-and-digital-revenue)
+      - Entity formation and initial state registration (use financial/entrepreneurship-and-business/business-formation-and-registration)
+    examples:
+      - Document step-by-step client onboarding SOPs for a boutique studio
+      - Reconcile monthly contractor invoices and run biweekly small-business payroll
+      - Audit shop floor inventory counts and set automatic reorder thresholds
+      - Send overdue client invoice reminders and update accounts receivable aging
+      - Streamline weekly appointment scheduling and fulfillment handoff checklists
+    governance: null
+  - id: financial/entrepreneurship-and-business/venture-fundraising-and-pitching
+    name: Venture Fundraising and Pitching
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Raising equity capital from angel investors and venture funds: pitch decks, data rooms, investor pipelines,
+      and term sheet negotiation.'
+    outcome: I intend to prepare compelling fundraising materials and close investor rounds thoughtfully.
+    includes:
+      - Building seed/Series A pitch decks, diligence data rooms, and investor target lists
+      - Evaluating SAFE notes, priced-round term sheets, and investor updates
+    excludes:
+      - Non-dilutive government or foundation grants (use financial/entrepreneurship-and-business/grants-and-non-dilutive-funding)
+      - Charitable nonprofit fundraising drives (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Refine a twelve-slide seed pitch deck narrative and traction metrics
+      - Organize financials and cohort retention charts inside an investor data room
+      - Compare post-money SAFE valuation caps across two angel commitments
+      - Rehearse tough investor Q&A on market size and competitive moat
+      - Send a crisp quarterly progress update to existing seed backers
+    governance: null
   - id: financial/estate-planning
     name: Estate Planning
     category: financial
@@ -3177,6 +4275,166 @@ nodes:
       - Log billable freelance hours for October payout
       - Recalculate hourly consulting rate for renewals
       - Reconcile independent contractor bookkeeping ledger
+    governance: null
+  - id: financial/insurance-and-risk
+    name: Insurance and Risk
+    category: financial
+    parent: null
+    description: Evaluating personal and business insurance coverage, deductibles, policy renewals, risk transfer, and coverage
+      gaps.
+    outcome: I intend to protect my household and assets against catastrophic financial risk.
+    includes:
+      - Annual multi-policy insurance audits, coverage gap reviews, and deductible comparisons
+      - Comparing insurance carriers, bundling quotes, and coordinating risk protection
+    excludes:
+      - Market hedging with options or futures contracts (use financial/investing/derivatives-and-risk-management)
+      - Cash emergency savings buffers (use financial/saving-and-emergency-fund)
+      - Wills, trusts, and inheritance documents (use financial/estate-planning)
+    examples:
+      - Conduct an annual audit of all household insurance policies and coverage limits
+      - Compare multi-policy renewal quotes across three insurance brokers
+      - Review deductible tradeoffs against our cash reserve capacity
+      - Create a binder summarizing active policy numbers and agent contacts
+      - Identify underinsured risks across health, home, and income protection
+    governance: null
+  - id: financial/insurance-and-risk/business-and-professional-insurance
+    name: Business and Professional Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Securing commercial general liability, errors and omissions (E&O), cyber liability, D&O, and workers' compensation
+      for businesses and consultants.
+    outcome: I intend to protect my company or consulting practice with compliant commercial insurance.
+    includes:
+      - Professional liability (E&O), commercial general liability, cyber, and D&O quotes
+      - Generating certificates of insurance (COIs) required by enterprise client contracts
+    excludes:
+      - Personal household umbrella or auto insurance (use financial/insurance-and-risk/umbrella-and-liability-coverage)
+      - Registering an LLC or corporate entity (use financial/entrepreneurship-and-business/business-formation-and-registration)
+    examples:
+      - Obtain a professional errors-and-omissions insurance quote for a consulting LLC
+      - Request a certificate of insurance naming an enterprise client as additional insured
+      - Compare cyber liability coverage limits for a SaaS startup
+      - Review directors-and-officers insurance terms ahead of a seed board seat
+      - Verify workers' compensation policy requirements before hiring the first employee
+    governance: null
+  - id: financial/insurance-and-risk/disability-insurance
+    name: Disability Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Protecting earning capacity against illness or injury through short-term, long-term, and own-occupation disability
+      coverage.
+    outcome: I intend to protect my household paycheck against disabling illness or injury.
+    includes:
+      - Evaluating own-occupation definitions, elimination periods, and benefit ratios
+      - Comparing employer group disability benefits against supplemental individual policies
+    excludes:
+      - Death-benefit coverage for surviving dependents (use financial/insurance-and-risk/life-insurance-planning)
+      - Routine medical plan networks and co-pays (use financial/insurance-and-risk/health-insurance-navigation)
+    examples:
+      - Review own-occupation versus any-occupation wording in a disability policy
+      - Check employer long-term disability benefit caps and taxability rules
+      - Compare 90-day versus 180-day elimination periods for income protection
+      - Price an individual supplemental disability policy with a cost-of-living rider
+      - Verify short-term disability coverage rules before a planned medical leave
+    governance: null
+  - id: financial/insurance-and-risk/health-insurance-navigation
+    name: Health Insurance Navigation
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Choosing medical, dental, and vision plans during open enrollment, comparing HDHP/PPO networks, and managing
+      HSA/FSA benefits.
+    outcome: I intend to choose cost-effective health coverage and navigate medical benefits smoothly.
+    includes:
+      - Open enrollment comparison of premiums, deductibles, out-of-pocket maximums, and networks
+      - Checking specialist in-network status, pre-authorizations, and HSA or FSA elections
+    excludes:
+      - Booking actual doctor or dental checkups (use physical/preventive-health/medical-and-dental)
+      - Appealing a denied insurance claim payout (use financial/insurance-and-risk/insurance-claims-and-appeals)
+    examples:
+      - Compare PPO versus high-deductible HSA medical plans during open enrollment
+      - Verify whether a specialist clinic is in-network before scheduling care
+      - Calculate annual FSA election amounts based on expected medical expenses
+      - Review an explanation of benefits statement against a clinic invoice
+      - Check prescription formulary tiers across two competing health plans
+    governance: null
+  - id: financial/insurance-and-risk/insurance-claims-and-appeals
+    name: Insurance Claims and Appeals
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Filing documented insurance claims, working with adjusters, contesting underpaid settlements, and appealing
+      wrongful coverage denials.
+    outcome: I intend to navigate insurance claims and appeals methodically to secure fair payouts.
+    includes:
+      - Gathering incident photos, receipts, and medical necessity letters for claim filings
+      - Escalating denied claims, requesting itemized reviews, and negotiating with adjusters
+    excludes:
+      - Shopping for new policies during open enrollment (use financial/insurance-and-risk/health-insurance-navigation)
+      - Everyday utility or medical bill autopay (use financial/bills-and-obligations)
+    examples:
+      - Assemble repair estimates and photos to submit a storm-damage claim
+      - Write a formal internal appeal letter for a denied medical procedure claim
+      - Walk a property adjuster through water-damage documentation room by room
+      - Track claim reimbursement timelines and follow up with the carrier case number
+      - Request an independent external review after a second-level claim denial
+    governance: null
+  - id: financial/insurance-and-risk/life-insurance-planning
+    name: Life Insurance Planning
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Calculating income-replacement needs for dependents, comparing term versus permanent life policies, and updating
+      beneficiaries.
+    outcome: I intend to safeguard dependents financially with appropriate life insurance coverage.
+    includes:
+      - Sizing 20-year or 30-year term life death benefits for mortgage and family needs
+      - Completing underwriting exams and reviewing beneficiary designations
+    excludes:
+      - Replacing your own income while alive after injury or illness (use financial/insurance-and-risk/disability-insurance)
+      - Drafting wills, living trusts, or power of attorney (use financial/estate-planning)
+    examples:
+      - Calculate term life coverage needed to cover mortgage and college costs
+      - Compare 20-year versus 30-year level term life policy quotes
+      - Schedule a paramedical underwriting exam for a new life policy
+      - Audit primary and contingent beneficiaries on all life insurance contracts
+      - Evaluate whether an employer supplemental life rider is worth keeping
+    governance: null
+  - id: financial/insurance-and-risk/property-and-auto-insurance
+    name: Property and Auto Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Insuring homes, rental apartments, vehicles, and valuables against fire, flood, theft, and collision losses.
+    outcome: I intend to insure residential property, vehicles, and belongings accurately.
+    includes:
+      - Homeowners, renters, flood, earthquake, and comprehensive auto policy comparisons
+      - Updating replacement-cost dwelling limits and home inventory documentation
+    excludes:
+      - Excess personal liability protection above base limits (use financial/insurance-and-risk/umbrella-and-liability-coverage)
+      - Filing or disputing an active damage claim (use financial/insurance-and-risk/insurance-claims-and-appeals)
+    examples:
+      - Compare homeowners dwelling replacement-cost estimates after a renovation
+      - Shop auto collision and comprehensive deductibles before policy renewal
+      - Document serial numbers and photos for a renters home inventory list
+      - Check whether separate flood or earthquake riders are needed for our zip code
+      - Add a scheduled personal property rider for a musical instrument
+    governance: null
+  - id: financial/insurance-and-risk/umbrella-and-liability-coverage
+    name: Umbrella and Liability Coverage
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Securing excess personal umbrella liability insurance above underlying home and auto limits to shield net
+      worth from major lawsuits.
+    outcome: I intend to shield household net worth from severe personal liability judgments.
+    includes:
+      - Sizing $1M-$5M personal umbrella liability limits relative to net worth
+      - Aligning underlying auto and homeowner bodily-injury minimums with umbrella rules
+    excludes:
+      - Base physical damage coverage for house or car repairs (use financial/insurance-and-risk/property-and-auto-insurance)
+      - Commercial errors-and-omissions or company policies (use financial/insurance-and-risk/business-and-professional-insurance)
+    examples:
+      - Price a two-million-dollar personal umbrella liability policy
+      - Verify underlying auto liability minimums required by an umbrella carrier
+      - Assess personal liability exposure from hosting guests or owning rental units
+      - Confirm uninsured motorist excess coverage options under an umbrella policy
+      - Update personal umbrella limits as household investment net worth grows
     governance: null
   - id: financial/investing
     name: Investing
@@ -3414,6 +4672,47 @@ nodes:
       - Refine vocal clarity and pacing during meetings
       - Review notes from a communication leadership workshop
     governance: null
+  - id: social/communication-and-mentorship/conversational-skill
+    name: Conversational Skill
+    category: social
+    parent: social/communication-and-mentorship
+    description: Opening conversations, asking curious follow-up questions, sustaining engaging small talk, and navigating
+      everyday social dialogue.
+    outcome: I intend to build ease, warmth, and depth in everyday conversations.
+    includes:
+      - Conversation starters, open-ended questions, and keeping casual dialogue flowing
+      - Graceful topic transitions, humor timing, and mingling comfortably at gatherings
+    excludes:
+      - Formal stage speeches or slide decks (use social/communication-and-mentorship/public-speaking)
+      - Resolving heated disputes or setting firm personal limits (use social/communication-and-mentorship/interpersonal-and-conflict)
+      - Networking specifically for job leads or referrals (use social/professional-network)
+    examples:
+      - Practice asking thoughtful open-ended follow-up questions at a dinner party
+      - Work on smoothly joining a small group conversation without interrupting
+      - Prepare three light curiosity prompts for casual hallway chats
+      - Notice and reduce filler words during relaxed social banter
+      - Practice graceful ways to exit a conversation warmly
+    governance: null
+  - id: social/communication-and-mentorship/cross-cultural-communication
+    name: Cross-Cultural Communication
+    category: social
+    parent: social/communication-and-mentorship
+    description: Navigating high- and low-context cultural norms, international etiquette, directness differences, and global
+      collaboration styles.
+    outcome: I intend to communicate respectfully and effectively across cultural boundaries.
+    includes:
+      - Adapting direct versus indirect feedback styles for multicultural groups
+      - Learning regional greeting customs, hosting etiquette, and intercultural norms
+    excludes:
+      - Studying foreign vocabulary or grammar rules (use mental/languages/*)
+      - Everyday casual small talk within a familiar cultural setting (use social/communication-and-mentorship/conversational-skill)
+    examples:
+      - Study high-context versus low-context meeting norms before an overseas trip
+      - Review business card exchange and bowing customs for international hosts
+      - Adapt team feedback phrasing for colleagues from indirect-communication cultures
+      - Compare cultural expectations around punctuality and hospitality traditions
+      - Prepare culturally mindful holiday greetings for a distributed global team
+    governance: null
   - id: social/communication-and-mentorship/interpersonal-and-conflict
     name: Interpersonal and Conflict
     category: social
@@ -3426,12 +4725,73 @@ nodes:
     excludes:
       - Stage presentations and speeches (use public-speaking)
       - Date nights with a romantic partner (use social/romantic-and-partner)
+      - Dedicated active listening, boundary setting, or structured peer feedback practice (use the dedicated child nodes)
     examples:
       - Have a calm conversation with roommate about quiet hours
       - Practice active listening without interrupting during feedback
       - Prepare respectful boundary language for a tricky discussion
       - De-escalate misunderstanding with a project collaborator
       - Apply nonviolent communication framing to a tense issue
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/active-listening
+    name: Active Listening
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Giving undivided attention, paraphrasing emotions accurately, suspending premature advice, and validating
+      another person's perspective.
+    outcome: I intend to listen deeply so others feel genuinely heard and understood.
+    includes:
+      - Reflective paraphrasing, summarizing key concerns, and checking comprehension
+      - Holding silent space without jumping to problem-solving or interrupting
+    excludes:
+      - Saying no or enforcing personal limits (use social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting)
+      - Delivering structured performance critique (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+    examples:
+      - Practice reflective paraphrasing during a one-on-one conversation
+      - Pause five seconds before responding so the speaker finishes their thought
+      - Ask whether someone wants empathy or advice before offering solutions
+      - Take mental notes of emotional cues while listening without multitasking
+      - Summarize a colleague's concern back to them to confirm understanding
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting
+    name: Boundary Setting
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Declining requests clearly, protecting personal time and emotional bandwidth, and communicating firm limits
+      calmly without guilt.
+    outcome: I intend to set and uphold healthy interpersonal boundaries respectfully.
+    includes:
+      - Saying no cleanly without over-explaining or apologizing excessively
+      - Clarifying availability, scope limits, and respectful behavior expectations
+    excludes:
+      - Reflective listening without asserting limits (use social/communication-and-mentorship/interpersonal-and-conflict/active-listening)
+      - Constructive skill or work critique (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+    examples:
+      - Draft a polite firm refusal for an overcommitted weekend favor
+      - Clarify after-hours messaging limits with a demanding collaborator
+      - Practice saying no cleanly without inventing elaborate excuses
+      - Set respectful visitation timing expectations with relatives before holidays
+      - Rehearse holding a personal limit calmly when someone pushes back
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback
+    name: Giving and Receiving Feedback
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Delivering specific, actionable, compassionate critique and receiving candid evaluation non-defensively to
+      grow.
+    outcome: I intend to exchange candid, constructive feedback with poise and care.
+    includes:
+      - Structuring behavior-impact-request critiques for peers and collaborators
+      - Soliciting honest blind-spot feedback and thanking critics without defensiveness
+    excludes:
+      - Long-term career guidance for a junior mentee (use social/communication-and-mentorship/mentoring-and-coaching)
+      - Protecting personal availability limits (use social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting)
+    examples:
+      - Prepare specific situation-behavior-impact notes before a peer critique
+      - Ask a trusted teammate for one blind spot to improve this quarter
+      - Practice responding to sharp criticism with curiosity instead of defensiveness
+      - Balance concrete praise and one clear growth suggestion in a review
+      - Follow up after delivering tough feedback to support next steps
     governance: null
   - id: social/communication-and-mentorship/mentoring-and-coaching
     name: Mentoring and Coaching
@@ -3451,6 +4811,27 @@ nodes:
       - Give portfolio feedback to a university student mentee
       - Coach a newer colleague on leading design reviews
       - Prepare constructive growth check-in notes for a direct report
+    governance: null
+  - id: social/communication-and-mentorship/persuasion-and-rhetoric
+    name: Persuasion and Rhetoric
+    category: social
+    parent: social/communication-and-mentorship
+    description: Structuring compelling arguments, framing proposals around audience incentives, and applying classical rhetorical
+      craft ethically.
+    outcome: I intend to persuade audiences ethically with clear logic and compelling framing.
+    includes:
+      - Framing proposals, anticipating counterarguments, and structuring ethos-pathos-logos appeals
+      - Rhetorical devices, consensus-building pitches, and persuasive advocacy in discussions
+    excludes:
+      - Stage posture, microphone technique, or slide delivery mechanics (use social/communication-and-mentorship/public-speaking)
+      - Commercial sales pipeline tracking or closing revenue deals (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Written essay drafting or editorial copyediting (use mental/writing/*)
+    examples:
+      - Map out stakeholder objections and counterarguments for a policy proposal
+      - Study Aristotle's rhetorical appeals to sharpen a persuasive pitch
+      - Reframe a project pitch around the decision-maker's top priorities
+      - Practice steel-manning an opposing viewpoint before presenting a rebuttal
+      - Analyze classic speeches for persuasive cadence and framing patterns
     governance: null
   - id: social/communication-and-mentorship/public-speaking
     name: Public Speaking
@@ -3509,6 +4890,65 @@ nodes:
       - Register to serve as a local election poll worker
       - Meet with the neighborhood book club chapter
     governance: null
+  - id: social/community-and-volunteering/environmental-stewardship
+    name: Environmental Stewardship
+    category: social
+    parent: social/community-and-volunteering
+    description: 'Hands-on local conservation service: park cleanups, native tree planting, watershed restoration, and habitat
+      stewardship days.'
+    outcome: I intend to care for shared local ecosystems through community conservation service.
+    includes:
+      - Riverbank trash cleanups, invasive species removal, and community tree planting
+      - Trail maintenance workdays and local urban-park conservation crews
+    excludes:
+      - Studying atmospheric or climate science theory (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Recreational backcountry hiking without conservation service (use physical/movement/hiking)
+    examples:
+      - Join a Saturday shoreline plastic cleanup crew at the local bay
+      - Plant native saplings with the municipal urban forestry volunteers
+      - Pull invasive ivy along the creek trail with a land trust group
+      - Help build erosion-control water bars during a trail stewardship workday
+      - Sort compost and recycling stations at a neighborhood sustainability fair
+    governance: null
+  - id: social/community-and-volunteering/fundraising-and-charity-drives
+    name: Fundraising and Charity Drives
+    category: social
+    parent: social/community-and-volunteering
+    description: Organizing donation campaigns, charity drives, benefit events, and grassroots fundraising for nonprofit causes.
+    outcome: I intend to mobilize community resources and donations for worthy charitable causes.
+    includes:
+      - Coordinating winter coat, toy, blood, or school-supply charity drives
+      - Peer-to-peer nonprofit fundraising campaigns and benefit event outreach
+    excludes:
+      - Personal household budgeting or tax deduction tracking (use financial/taxes-and-compliance)
+      - Raising venture capital or business grants (use financial/entrepreneurship-and-business/venture-fundraising-and-pitching)
+    examples:
+      - Organize a winter coat collection drive for the local family shelter
+      - Launch a peer-to-peer fundraising page for a community literacy charity
+      - Coordinate raffle sponsors for a neighborhood school benefit night
+      - Pack donated school backpacks during an autumn charity assembly
+      - Send personalized donor thank-you letters after a nonprofit campaign
+    governance: null
+  - id: social/community-and-volunteering/neighborhood-and-mutual-aid
+    name: Neighborhood and Mutual Aid
+    category: social
+    parent: social/community-and-volunteering
+    description: 'Practical everyday solidarity with nearby neighbors: tool lending, meal trains, block check-ins, and mutual-aid
+      networks.'
+    outcome: I intend to build resilient, reciprocal support on my block and in my neighborhood.
+    includes:
+      - Organizing meal trains for recovering neighbors, snow shoveling, and tool libraries
+      - Block association welcome kits, neighborhood emergency check-ins, and mutual aid
+    excludes:
+      - Formal town-hall hearings or municipal policy boards (use social/community-and-volunteering/civic-and-local-groups)
+      - Caring for your own aging parents or relatives (use social/family/aging-parent-caregiving)
+    examples:
+      - Drop off a homemade casserole for a neighbor recovering from surgery
+      - Help set up a shared tool-lending spreadsheet for our residential block
+      - Check on elderly neighbors during a severe winter power outage
+      - Coordinate a weekend block stoop swap for kids' clothes and books
+      - Welcome newly moved-in neighbors with a local transit and park guide
+    governance: null
   - id: social/community-and-volunteering/volunteering-and-service
     name: Volunteering and Service
     category: social
@@ -3547,6 +4987,26 @@ nodes:
       - Video chat with grandparents on Sunday afternoon
       - Coordinate holiday travel visit home to family
     governance: null
+  - id: social/family/aging-parent-caregiving
+    name: Aging Parent Caregiving
+    category: social
+    parent: social/family
+    description: Supporting elderly parents or older relatives with medical appointments, home safety, mobility logistics,
+      and compassionate elder care.
+    outcome: I intend to care for aging parents with dignity, coordination, and steadiness.
+    includes:
+      - Coordinating elder medical visits, medication organizers, and home accessibility checks
+      - Sharing caregiving shifts with siblings and supporting senior independence
+    excludes:
+      - Raising children or kids' schooling (use social/family/parenting)
+      - Legal wills, trusts, or beneficiary paperwork (use financial/estate-planning)
+    examples:
+      - Accompany an aging parent to their cardiology follow-up and take notes
+      - Install hallway grab bars and brighter nightlights at a parent's house
+      - Organize a shared sibling calendar for weekly elder care check-ins
+      - Review a parent's weekly pill organizer and pharmacy refill schedule
+      - Research local senior transportation options for routine errands
+    governance: null
   - id: social/family/extended-family
     name: Extended Family
     category: social
@@ -3565,6 +5025,26 @@ nodes:
       - Organize a family reunion
       - Check in on an elderly aunt
       - Catch up with a sibling over video call
+    governance: null
+  - id: social/family/family-traditions-and-rituals
+    name: Family Traditions and Rituals
+    category: social
+    parent: social/family
+    description: Creating and preserving meaningful family holiday rituals, Sunday dinners, annual celebrations, and intergenerational
+      keepsakes.
+    outcome: I intend to nurture shared family traditions that anchor belonging across generations.
+    includes:
+      - Planning annual holiday rituals, milestone birthdays, and recurring Sunday family meals
+      - Recording family recipes, photo albums, and cherished seasonal customs
+    excludes:
+      - Day-to-day child homework or discipline routines (use social/family/parenting)
+      - Elder medical caregiving logistics (use social/family/aging-parent-caregiving)
+    examples:
+      - Host the monthly Sunday afternoon multigenerational family dinner
+      - Compile grandmother's handwritten holiday recipes into a family keepsake book
+      - Plan the annual autumn apple-picking ritual with the whole family
+      - Record audio stories of older relatives recounting childhood memories
+      - Curate a yearly printed photo album celebrating family milestones
     governance: null
   - id: social/family/parenting
     name: Parenting
@@ -3597,12 +5077,54 @@ nodes:
     excludes:
       - Relatives and family gatherings (use social/family) or romantic date nights (use social/romantic-and-partner)
       - Career coffee chats with industry peers (use social/professional-network/peer-outreach)
+      - Meeting brand-new acquaintances or planning large group hobby outings (use making-new-friends or group-outings-and-shared-hobbies)
     examples:
       - Catch up with a friend
       - Host Friday board-game night for close friends
       - Grab dinner with old college roommates
       - Text a hometown buddy I have not seen lately
       - Write a thoughtful birthday card for my best friend
+    governance: null
+  - id: social/friendships/group-outings-and-shared-hobbies
+    name: Group Outings and Shared Hobbies
+    category: social
+    parent: social/friendships
+    description: Planning board-game nights, group hikes, potlucks, trivia evenings, and recurring hobby hangouts with circles
+      of friends.
+    outcome: I intend to strengthen friendships through joyful shared activities and group outings.
+    includes:
+      - Hosting game nights, group dinners, weekend cabin trips, and trivia teams
+      - Coordinating shared recreational outings across a circle of friends
+    excludes:
+      - Meeting brand-new acquaintances to start friendships (use social/friendships/making-new-friends)
+      - Solo athletic training sessions (use physical/sports-and-athletics or physical/endurance)
+    examples:
+      - Host a Friday night strategy board-game gathering with six friends
+      - Coordinate a weekend group camping cabin trip and shared grocery list
+      - Organize a neighborhood pub trivia team outing for Thursday evening
+      - Plan a Saturday picnic and frisbee afternoon at the botanical park
+      - Set up a monthly rotating supper club with close college friends
+    governance: null
+  - id: social/friendships/making-new-friends
+    name: Making New Friends
+    category: social
+    parent: social/friendships
+    description: Intentionally meeting compatible new people, turning friendly acquaintances into real friendships, and showing
+      up consistently in social spaces.
+    outcome: I intend to cultivate genuine new friendships with openness and initiative.
+    includes:
+      - Joining recurring hobby circles to meet peers and initiating first coffee hangouts
+      - Following up warmly with new acquaintances to build real camaraderie
+    excludes:
+      - Career-focused networking for job opportunities (use social/professional-network)
+      - Romantic dating and courtship (use social/romantic-and-partner)
+      - Recurring outings with an already-established friend circle (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Invite a friendly acquaintance from climbing class for post-session tacos
+      - Attend a third consecutive neighborhood book club meeting to build familiarity
+      - Follow up with someone I clicked with at a friend's birthday gathering
+      - Say yes to a casual newcomer potluck after moving to a new city
+      - Suggest a low-pressure weekend park walk to get to know a new neighbor
     governance: null
   - id: social/professional-network
     name: Professional Network
@@ -3622,6 +5144,48 @@ nodes:
       - Make a warm email introduction between two peers
       - Audit professional community memberships for the year
       - Maintain quarterly touchpoints with key industry allies
+    governance: null
+  - id: social/professional-network/alumni-and-cohort-communities
+    name: Alumni and Cohort Communities
+    category: social
+    parent: social/professional-network
+    description: Staying active in university alumni chapters, fellowship cohorts, accelerator groups, and former-colleague
+      networks.
+    outcome: I intend to stay connected with alumni and cohort peers across career stages.
+    includes:
+      - Participating in alumni chapters, bootcamp cohorts, and fellowship reunions
+      - Contributing updates and peer help inside former-employer alumni groups
+    excludes:
+      - General industry conferences with strangers (use social/professional-network/events-and-meetups)
+      - Local neighborhood or civic clubs outside career/education cohorts (use social/community-and-volunteering/civic-and-local-groups)
+    examples:
+      - Attend the regional university alumni mixer downtown
+      - Post a career milestone update in the fellowship cohort forum
+      - Reconnect with three classmates from the graduate program directory
+      - Volunteer to organize an annual former-team alumni reunion dinner
+      - Answer a younger alumnus's career transition question in the chapter Slack
+    governance: null
+  - id: social/professional-network/client-and-stakeholder-relations
+    name: Client and Stakeholder Relations
+    category: social
+    parent: social/professional-network
+    description: Building durable trust with external clients, executive sponsors, and partner organizations through proactive
+      alignment and reliability.
+    outcome: I intend to cultivate trusted, resilient relationships with clients and key stakeholders.
+    includes:
+      - Quarterly partner check-ins, executive alignment briefings, and managing expectations
+      - Maintaining long-term client rapport and navigating cross-org stakeholder interests
+    excludes:
+      - Prospecting cold leads or closing pipeline revenue deals (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Casual peer coffee chats outside formal partner roles (use social/professional-network/peer-outreach)
+    examples:
+      - Hold a quarterly relationship health check-in with an anchor client
+      - Align project expectations with cross-departmental executive sponsors early
+      - Send a proactive milestone update before a partner has to ask
+      - Map key stakeholder priorities ahead of a joint organizational launch
+      - Debrief a completed engagement with a client to strengthen long-term trust
+    tag_dependencies:
+      - social/communication-and-mentorship/persuasion-and-rhetoric
     governance: null
   - id: social/professional-network/events-and-meetups
     name: Events and Meetups
@@ -3661,6 +5225,26 @@ nodes:
       - Reach out to an alum working in climate tech
       - Catch up over lunch with a past teammate
     governance: null
+  - id: social/professional-network/warm-introductions-and-referrals
+    name: Warm Introductions and Referrals
+    category: social
+    parent: social/professional-network
+    description: Making thoughtful double-opt-in introductions, writing strong endorsement referrals, and connecting complementary
+      people in your network.
+    outcome: I intend to connect people thoughtfully through generous introductions and referrals.
+    includes:
+      - Writing double-opt-in intro emails and tailored referral endorsements
+      - Matching job candidates, founders, or collaborators with helpful contacts
+    excludes:
+      - One-on-one catch-up outreach for yourself (use social/professional-network/peer-outreach)
+      - Attending large networking panels or mixers (use social/professional-network/events-and-meetups)
+    examples:
+      - Request double opt-in before introducing a founder to a domain advisor
+      - Write a detailed referral endorsement for a former colleague's role
+      - Draft a crisp forwardable blurb to make an introduction effortless
+      - Connect two peers solving complementary problems in different industries
+      - Follow up with a thank-you note after a warm referral lands an interview
+    governance: null
   - id: social/romantic-and-partner
     name: Romantic and Partner
     category: social
@@ -3673,10 +5257,51 @@ nodes:
     excludes:
       - Extended family visits (use social/family) or friend hangouts (use social/friendships)
       - Resolving roommate or workplace disputes (use social/communication-and-mentorship/interpersonal-and-conflict)
+      - Specific planned date nights or long-term couple life-goal retreats (use date-nights-and-quality-time or shared-life-and-goals-alignment)
     examples:
       - Plan a Friday evening date night with my partner
       - Book restaurant for our anniversary celebration
       - Do a weekly relationship check-in over Sunday coffee
       - Plan a surprise weekend coastal getaway together
       - Write a heartfelt anniversary letter to my spouse
+    governance: null
+  - id: social/romantic-and-partner/date-nights-and-quality-time
+    name: Date Nights and Quality Time
+    category: social
+    parent: social/romantic-and-partner
+    description: Protecting intentional one-on-one time with a romantic partner through thoughtful date nights, anniversaries,
+      and distraction-free connection.
+    outcome: I intend to keep romance and presence alive through dedicated partner quality time.
+    includes:
+      - Planning weekly date nights, anniversary surprises, and phone-free evenings together
+      - Curating playful shared experiences that celebrate a romantic partnership
+    excludes:
+      - Long-term joint housing, career, or life-roadmap planning (use social/romantic-and-partner/shared-life-and-goals-alignment)
+      - Group hangouts with broader friend circles (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Plan a surprise anniversary dinner and twilight walk by the waterfront
+      - Book concert tickets and a babysitter for a monthly date night
+      - Cook a special three-course meal together with phones left in another room
+      - Create a jar of creative low-cost weekend date ideas for the season
+      - Reserve a quiet weekend bed-and-breakfast getaway for two
+    governance: null
+  - id: social/romantic-and-partner/shared-life-and-goals-alignment
+    name: Shared Life and Goals Alignment
+    category: social
+    parent: social/romantic-and-partner
+    description: 'Aligning with a life partner on major shared decisions: long-term dreams, living arrangements, values, and
+      household division of labor.'
+    outcome: I intend to build a cohesive shared future with my partner through honest alignment.
+    includes:
+      - Annual couple vision retreats, relocation tradeoffs, and shared family-values talks
+      - Rebalancing household responsibilities and long-horizon relationship milestones together
+    excludes:
+      - Romantic evenings and recreational dates (use social/romantic-and-partner/date-nights-and-quality-time)
+      - Detailed spreadsheet budgeting or investment allocation mechanics (use financial/budgeting-and-cashflow)
+    examples:
+      - Hold an annual couple retreat to align on five-year life priorities
+      - Discuss relocation tradeoffs and career timing honestly with my partner
+      - Rebalance recurring household responsibilities fairly during a Sunday check-in
+      - Talk through shared values around family size, travel, and lifestyle pace
+      - Review major upcoming year-ahead milestones together over morning coffee
     governance: null

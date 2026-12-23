@@ -2368,7 +2368,7 @@
       },
       "patch": {
         "operationId": "updateHostClassifier",
-        "summary": "Update non-secret classifier settings for this host (owner-only)",
+        "summary": "Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)",
         "responses": {
           "200": {
             "description": "OK",
@@ -2869,7 +2869,7 @@
       },
       "HostClassifierUpdate": {
         "additionalProperties": false,
-        "description": "Body of ``PATCH /api/host/classifier`` (non-secret settings only).",
+        "description": "Body of ``PATCH /api/host/classifier`` (settings plus optional write-only API key).",
         "properties": {
           "mode": {
             "anyOf": [
@@ -2915,6 +2915,19 @@
             "default": null,
             "title": "Endpoint"
           },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          },
           "max_calls_per_pass": {
             "anyOf": [
               {
@@ -2940,6 +2953,31 @@
             ],
             "default": null,
             "title": "Share Growth Context"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Api Key"
+          },
+          "clear_api_key": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Clear Api Key"
           }
         },
         "title": "HostClassifierUpdate",
@@ -6360,6 +6398,7 @@
           "mode",
           "provider",
           "endpoint",
+          "model",
           "max_calls_per_pass",
           "share_growth_context",
           "api_key_configured"
@@ -6378,6 +6417,9 @@
             "type": "string"
           },
           "endpoint": {
+            "type": "string"
+          },
+          "model": {
             "type": "string"
           },
           "max_calls_per_pass": {

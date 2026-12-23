@@ -25,6 +25,7 @@ import getpass
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
@@ -1218,8 +1219,143 @@ class Board:
             return card
         return self._run(go)
 
+    def reconcile_merged(self, merged_prs, *, dry_run: bool = False, force: bool = False) -> dict:
+        """Move open cards whose linked pull request is merged to done.
+
+        ``merged_prs`` may contain PR URLs, #numbers, or numbers for this repository.
+        Compare-and-set protects each write; a held card is refused unless ``force`` is
+        given, and the forced move is recorded in the card's history. Re-running is a
+        no-op once the cards are done.
+        """
+        try:
+            repo = load_pointer()["repo"]
+        except BoardError:
+            repo = None
+        wanted = {pr_ref(item, repo) for item in merged_prs}
+        me = None if dry_run else self._actor_name()
+
+        def go(cur):
+            cur.execute(
+                "select * from board.cards where status = any(%s) and pr_url is not null order by id",
+                (list(OPEN),),
+            )
+            planned, moved = [], []
+            for row in cur.fetchall():
+                card = dict(row)
+                key = parse_pr_url(card.get("pr_url"))
+                if key is None or key not in wanted:
+                    continue
+                entry = {
+                    "id": card["id"],
+                    "title": card["title"],
+                    "from": card["status"],
+                    "to": "done",
+                    "assignee": card["assignee"],
+                    "pr_url": card["pr_url"],
+                    "pr": key[1],
+                }
+                planned.append(entry)
+                if dry_run:
+                    continue
+                if card["assignee"] and card["assignee"] != me and not force:
+                    raise BoardError(
+                        f"OMNI-{card['id']} is held by {card['assignee']}; pass --force to move "
+                        "merged cards held by another agent"
+                    )
+                forced = bool(card["assignee"] and card["assignee"] != me)
+                note = f"Merged PR #{key[1]}: {card['pr_url']}"
+                updated = self._write_card(
+                    cur, card["id"], card["version"],
+                    "status = 'done', assignee = null, claimed_at = null",
+                    (),
+                    "and status = %s",
+                    (card["status"],),
+                )
+                if updated is None:
+                    raise self._conflict(card["id"])
+                self._event(cur, card["id"], "moved", {
+                    "from": card["status"],
+                    "to": "done",
+                    "note": note,
+                    "forced": forced,
+                    "pr_url": card["pr_url"],
+                })
+                entry["forced"] = forced
+                entry["note"] = note
+                moved.append(entry)
+            return {
+                "dry_run": dry_run,
+                "matched": len(planned),
+                "moved": planned if dry_run else moved,
+            }
+
+        return self._run(go)
+
 
 # ---------------------------------------------------------------- command line (`omni board ...`)
+
+_GITHUB_PR = re.compile(r"github\.com/([^/\s]+)/([^/\s?#]+)/pull/(\d+)", re.I)
+
+
+def parse_pr_url(value: Optional[str]) -> Optional[tuple[str, int]]:
+    """Return (owner/repo lowercased, number) for a GitHub pull request URL, else None."""
+    match = _GITHUB_PR.search(value or "")
+    if not match:
+        return None
+    return f"{match.group(1)}/{match.group(2)}".lower(), int(match.group(3))
+
+
+def pr_ref(value, default_repo: Optional[str] = None) -> tuple[str, int]:
+    """Normalize a PR URL, #number, or number into (owner/repo, number).
+
+    Bare numbers refer to the configured board repository, so a link to another
+    project's pull request can never mark a card done by accident.
+    """
+    if isinstance(value, tuple) and len(value) == 2:
+        return str(value[0]).lower(), int(value[1])
+    text = str(value).strip()
+    parsed = parse_pr_url(text)
+    if parsed:
+        return parsed
+    number = text[1:] if text.startswith("#") else text
+    if number.isdigit() and default_repo:
+        return default_repo.lower(), int(number)
+    raise BoardError(f"not a pull request: {value}")
+
+
+def merged_pr_keys_from_github(urls, *, runner=None) -> set[tuple[str, int]]:
+    """Ask GitHub (through `gh pr view`) which linked pull requests are merged."""
+    runner = runner or subprocess.run
+    merged: set[tuple[str, int]] = set()
+    for url in sorted(set(urls)):
+        key = parse_pr_url(url)
+        if key is None:
+            continue
+        try:
+            result = runner(
+                ["gh", "pr", "view", url, "--json", "number,url,state,mergedAt"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        except FileNotFoundError:
+            raise BoardError(
+                "GitHub CLI (gh) is not installed; pass --merged-pr URL for each merged PR"
+            ) from None
+        except subprocess.TimeoutExpired:
+            raise BoardError(f"timed out checking GitHub pull request {url}") from None
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip().splitlines()
+            reason = detail[0] if detail else f"exit {result.returncode}"
+            raise BoardError(f"could not check pull request {url}: {reason}")
+        try:
+            state = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            raise BoardError(f"could not parse gh output for {url}") from None
+        if state.get("state") == "MERGED" or state.get("mergedAt") or state.get("merged_at"):
+            merged.add(key)
+    return merged
+
 
 def add_arguments(p: argparse.ArgumentParser) -> None:
     common = argparse.ArgumentParser(add_help=False)
@@ -1311,6 +1447,13 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
                     help="filter runnable cards by label (repeatable)")
     st = sub.add_parser("status", aliases=["coord"], help="multi-tier coordination status (active, waiters, next)")
     st.add_argument("--scope", choices=SCOPES)
+    sy = sub.add_parser("sync", aliases=["sync-merged", "reconcile"],
+                        help="move cards whose linked PRs are merged to done")
+    sy.add_argument("--dry-run", action="store_true", help="show what would move without writing")
+    sy.add_argument("--force", action="store_true",
+                    help="move cards claimed by another agent (recorded in history)")
+    sy.add_argument("--merged-pr", action="append", dest="merged_prs", default=None, metavar="URL|NUMBER",
+                    help="treat this PR as merged instead of checking GitHub (repeatable)")
 
 
 def _line(c: dict) -> str:
@@ -1465,6 +1608,31 @@ def run(opts, board: Optional[Board] = None) -> int:
                 print(json.dumps(report, default=str, indent=2))
             else:
                 print(_render_status_text(report))
+            return 0
+        elif c in ("sync", "sync-merged", "reconcile"):
+            if opts.merged_prs:
+                repo = load_pointer()["repo"]
+                merged = {pr_ref(value, repo) for value in opts.merged_prs}
+            else:
+                urls = sorted({
+                    card["pr_url"] for card in board.list(OPEN)
+                    if card.get("pr_url") and parse_pr_url(card["pr_url"])
+                })
+                merged = merged_pr_keys_from_github(urls)
+            report = board.reconcile_merged(merged, dry_run=opts.dry_run, force=opts.force)
+            if opts.json:
+                print(json.dumps(report, default=str, indent=2))
+            else:
+                verb = "would move" if opts.dry_run else "moved"
+                for item in report["moved"]:
+                    forced = " (forced)" if item.get("forced") else ""
+                    print(f"{verb} OMNI-{item['id']} {item['from']} -> done (PR #{item['pr']}){forced}")
+                if not report["moved"]:
+                    print("no open cards linked to merged pull requests")
+                elif opts.dry_run:
+                    print(f"{report['matched']} card(s) would move to done")
+                else:
+                    print(f"{report['matched']} card(s) moved to done")
             return 0
         else:
             raise BoardError(f"unknown board command {c}")

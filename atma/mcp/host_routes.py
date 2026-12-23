@@ -56,16 +56,24 @@ _CLASSIFIER_DEFAULT: dict[str, Any] = {
     "mode": "local",
     "provider": "local",
     "endpoint": "https://openrouter.ai/api/v1",
+    "model": "",
     "max_calls_per_pass": 10,
     "share_growth_context": False,
 }
 
 _LEGACY_MODE_TO_API: dict[str, str] = {
     "offline": "local",
-    "compatible": "api",
+    "compatible": "hybrid",
     "static": "static",
     "local": "local",
     "hybrid": "hybrid",
+    "api": "api",
+}
+
+_API_MODE_TO_LEGACY: dict[str, str] = {
+    "static": "static",
+    "local": "offline",
+    "hybrid": "compatible",
     "api": "api",
 }
 
@@ -90,14 +98,17 @@ class HostDomainCreate(BaseModel):
 
 
 class HostClassifierUpdate(BaseModel):
-    """Body of ``PATCH /api/host/classifier`` (non-secret settings only)."""
+    """Body of ``PATCH /api/host/classifier`` (settings plus optional write-only API key)."""
 
     model_config = ConfigDict(extra="forbid")
     mode: ClassifierMode | None = None
     provider: Annotated[str, Field(max_length=64)] | None = None
     endpoint: Annotated[str, Field(max_length=500)] | None = None
+    model: Annotated[str, Field(max_length=200)] | None = None
     max_calls_per_pass: Annotated[int, Field(ge=1, le=100)] | None = None
     share_growth_context: bool | None = None
+    api_key: Annotated[str, Field(max_length=4096)] | None = None
+    clear_api_key: bool | None = None
 
 
 def _nullable(schema: dict[str, Any]) -> dict[str, Any]:
@@ -273,6 +284,7 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "mode",
             "provider",
             "endpoint",
+            "model",
             "max_calls_per_pass",
             "share_growth_context",
             "api_key_configured",
@@ -281,6 +293,7 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "mode": {"type": "string", "enum": ["static", "local", "hybrid", "api"]},
             "provider": {"type": "string"},
             "endpoint": {"type": "string"},
+            "model": {"type": "string"},
             "max_calls_per_pass": {"type": "integer", "minimum": 1, "maximum": 100},
             "share_growth_context": {"type": "boolean"},
             "api_key_configured": {"type": "boolean"},
@@ -726,6 +739,7 @@ def _public_classifier_config(raw: Mapping[str, Any], env: Mapping[str, str]) ->
     mode = _LEGACY_MODE_TO_API.get(raw_mode, "local")
     provider = str(raw.get("provider") or ("local" if mode in ("static", "local") else "openrouter")).strip()
     endpoint = str(raw.get("endpoint") if raw.get("endpoint") is not None else _CLASSIFIER_DEFAULT["endpoint"]).strip()
+    model = str(raw.get("model") or "").strip()
     raw_limit = raw.get("max_calls_per_pass", raw.get("limit", _CLASSIFIER_DEFAULT["max_calls_per_pass"]))
     try:
         max_calls = int(raw_limit)
@@ -733,15 +747,13 @@ def _public_classifier_config(raw: Mapping[str, Any], env: Mapping[str, str]) ->
         max_calls = int(_CLASSIFIER_DEFAULT["max_calls_per_pass"])
     max_calls = max(1, min(100, max_calls))
     share_ctx = bool(raw.get("share_growth_context", raw.get("shareContext", False)))
-    api_key_configured = bool(
-        str(raw.get("key") or "").strip()
-        or str(env.get("OMNI_AI_KEY") or "").strip()
-        or str(env.get("OPENROUTER_API_KEY") or "").strip()
-    )
+    # scripts/classifier.py passes only the file's key to the provider; environment keys are not a fallback.
+    api_key_configured = bool(str(raw.get("key") or "").strip())
     return {
         "mode": mode,
         "provider": provider,
         "endpoint": endpoint,
+        "model": model,
         "max_calls_per_pass": max_calls,
         "share_growth_context": share_ctx,
         "api_key_configured": api_key_configured,
@@ -1182,36 +1194,75 @@ def patch_host_classifier(
 
     raw = _read_classifier_raw(env)
     current = _public_classifier_config(raw, env)
+    fields = body.model_fields_set
 
-    mode = body.mode if "mode" in body.model_fields_set and body.mode is not None else current["mode"]
-    provider = (
-        body.provider.strip()
-        if "provider" in body.model_fields_set and body.provider is not None
-        else current["provider"]
-    )
-    if "endpoint" in body.model_fields_set and body.endpoint is not None:
+    mode = body.mode if "mode" in fields and body.mode is not None else current["mode"]
+    if "provider" in fields and body.provider is not None:
+        provider = body.provider.strip()
+        if not provider:
+            raise ValueError("Enter a classifier provider.")
+    else:
+        provider = current["provider"]
+    if "endpoint" in fields and body.endpoint is not None:
         endpoint = _validate_endpoint(body.endpoint)
     else:
         endpoint = current["endpoint"]
+    model = (
+        body.model.strip()
+        if "model" in fields and body.model is not None
+        else current["model"]
+    )
     max_calls = (
         body.max_calls_per_pass
-        if "max_calls_per_pass" in body.model_fields_set and body.max_calls_per_pass is not None
+        if "max_calls_per_pass" in fields and body.max_calls_per_pass is not None
         else current["max_calls_per_pass"]
     )
-    share_ctx = (
-        body.share_growth_context
-        if "share_growth_context" in body.model_fields_set and body.share_growth_context is not None
-        else current["share_growth_context"]
-    )
+
+    destination_changed = endpoint != current["endpoint"] or provider != current["provider"]
+    if destination_changed:
+        # A key or sharing permission belongs to the destination that was approved, not the new one.
+        share_ctx = False
+    else:
+        share_ctx = (
+            body.share_growth_context
+            if "share_growth_context" in fields and body.share_growth_context is not None
+            else current["share_growth_context"]
+        )
+
+    api_key_supplied = "api_key" in fields and body.api_key is not None
+    clear_api_key = bool(body.clear_api_key) if "clear_api_key" in fields else False
+    if api_key_supplied and clear_api_key:
+        raise ValueError("Provide either api_key or clear_api_key, not both.")
+    new_key = body.api_key.strip() if api_key_supplied else None
+    if api_key_supplied and not new_key:
+        raise ValueError("API key cannot be empty; use clear_api_key to remove it.")
+
+    legacy_mode = _API_MODE_TO_LEGACY[mode]
+    if legacy_mode in ("compatible", "api") and not model:
+        raise ValueError("Enter the model ID for Hybrid or API mode.")
+
+    if destination_changed:
+        key = new_key or ""
+    elif clear_api_key:
+        key = ""
+    elif api_key_supplied:
+        key = new_key or ""
+    else:
+        key = str(raw.get("key") or "").strip()
 
     updated_raw = dict(raw)
-    updated_raw["mode"] = mode
+    updated_raw["mode"] = legacy_mode
     updated_raw["provider"] = provider
     updated_raw["endpoint"] = endpoint
+    updated_raw["model"] = model
     updated_raw["max_calls_per_pass"] = int(max_calls)
     updated_raw["limit"] = int(max_calls)
     updated_raw["share_growth_context"] = bool(share_ctx)
     updated_raw["shareContext"] = bool(share_ctx)
+    if key:
+        updated_raw["key"] = key
+    else:
+        updated_raw.pop("key", None)
 
     _atomic_write_text(_classifier_config_path(env), json.dumps(updated_raw, indent=2, sort_keys=True) + "\n", mode=0o600)
     return _public_classifier_config(updated_raw, env)
@@ -1326,7 +1377,7 @@ def host_openapi_paths(operation_fn, json_fn, body_fn, query_fn) -> dict[str, An
             ),
             "patch": operation_fn(
                 "updateHostClassifier",
-                "Update non-secret classifier settings for this host (owner-only)",
+                "Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)",
                 "manage,confirm",
                 json_fn(_ref("HostClassifierConfig")),
                 body=body_fn("HostClassifierUpdate"),

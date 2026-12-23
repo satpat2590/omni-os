@@ -22,7 +22,8 @@ pub async fn ensemble_save(app: tauri::AppHandle, request: Request<'_>) -> Resul
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("Expected stereo audio".into());
     };
-    if bytes.is_empty() || bytes.len() > 44100 * 4 * 7 || !bytes.len().is_multiple_of(4) {
+    // Eight bars at the slowest Producer tempo (70 BPM) last just under 28 seconds.
+    if bytes.is_empty() || bytes.len() > 44100 * 4 * 28 || !bytes.len().is_multiple_of(4) {
         return Err("Invalid loop length".into());
     }
     let Some(file) = app

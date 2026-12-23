@@ -10,9 +10,13 @@ interface Props {
 
 const MODES: Array<{ value: ClassifierMode; label: string; desc: string }> = [
   { value: "static", label: "Static", desc: "Zero-cost deterministic rules and lexical matching only." },
-  { value: "local", label: "Local", desc: "On-device or LAN model endpoint with no external API calls." },
-  { value: "hybrid", label: "Hybrid", desc: "Local fast path with fallback to configured provider." },
-  { value: "api", label: "API", desc: "Remote LLM classifier using host-configured secret." },
+  { value: "local", label: "Local", desc: "On-device local model with no external API calls." },
+  { value: "hybrid", label: "Hybrid", desc: "Local fast path with fallback to the configured provider." },
+  {
+    value: "api",
+    label: "API",
+    desc: "Remote LLM classifier using the configured provider endpoint and secret.",
+  },
 ];
 
 export function HostClassifier({ conn, onFlash }: Props) {
@@ -22,8 +26,11 @@ export function HostClassifier({ conn, onFlash }: Props) {
   const [mode, setMode] = useState<ClassifierMode>("static");
   const [provider, setProvider] = useState("");
   const [endpoint, setEndpoint] = useState("");
+  const [model, setModel] = useState("");
   const [maxCalls, setMaxCalls] = useState("10");
   const [shareGrowthContext, setShareGrowthContext] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [clearApiKey, setClearApiKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +43,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
         setMode(cfg.mode);
         setProvider(cfg.provider ?? "");
         setEndpoint(cfg.endpoint ?? "");
+        setModel(cfg.model ?? "");
         setMaxCalls(String(cfg.max_calls_per_pass ?? 10));
         setShareGrowthContext(Boolean(cfg.share_growth_context));
       }
@@ -54,14 +62,26 @@ export function HostClassifier({ conn, onFlash }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const updated = await hostApi.updateClassifier(conn, {
+      const input: Parameters<typeof hostApi.updateClassifier>[1] = {
         mode,
         provider: provider.trim(),
         endpoint: endpoint.trim(),
+        model: model.trim(),
         max_calls_per_pass: Math.max(1, Math.min(100, Number.parseInt(maxCalls, 10) || 1)),
         share_growth_context: shareGrowthContext,
-      });
+      };
+      if (apiKey.trim()) input.api_key = apiKey.trim();
+      else if (clearApiKey) input.clear_api_key = true;
+      const updated = await hostApi.updateClassifier(conn, input);
       setConfig(updated);
+      setMode(updated.mode);
+      setProvider(updated.provider);
+      setEndpoint(updated.endpoint);
+      setModel(updated.model);
+      setMaxCalls(String(updated.max_calls_per_pass));
+      setShareGrowthContext(updated.share_growth_context);
+      setApiKey("");
+      setClearApiKey(false);
       onFlash(`Saved classifier settings (${updated.mode}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update classifier settings.");
@@ -181,7 +201,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
                 className="sanctuary-input font-mono text-xs"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
-                placeholder="ollama / anthropic / openai"
+                placeholder="openrouter / anthropic / openai"
                 disabled={!isOwner || saving}
               />
             </label>
@@ -211,11 +231,70 @@ export function HostClassifier({ conn, onFlash }: Props) {
                 className="sanctuary-input font-mono text-xs"
                 value={endpoint}
                 onChange={(e) => setEndpoint(e.target.value)}
-                placeholder="http://127.0.0.1:11434"
+                placeholder="https://openrouter.ai/api/v1"
                 disabled={!isOwner || saving}
               />
             </label>
+
+            <label
+              className="block space-y-1.5 text-xs font-medium sm:col-span-2"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              <span>Model ID</span>
+              <input
+                className="sanctuary-input font-mono text-xs"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder="Required for Hybrid and API modes"
+                disabled={!isOwner || saving}
+              />
+            </label>
+
+            <label
+              className="block space-y-1.5 text-xs font-medium sm:col-span-2"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              <span>API key</span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                className="sanctuary-input font-mono text-xs"
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  if (e.target.value) setClearApiKey(false);
+                }}
+                placeholder={
+                  config?.api_key_configured ? "Replace saved API key" : "API key (optional for local models)"
+                }
+                disabled={!isOwner || saving}
+              />
+            </label>
+
+            {isOwner && config?.api_key_configured && (
+              <label
+                className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--lime)]"
+                  checked={clearApiKey}
+                  onChange={(e) => {
+                    setClearApiKey(e.target.checked);
+                    if (e.target.checked) setApiKey("");
+                  }}
+                  disabled={Boolean(apiKey.trim()) || saving}
+                />
+                Remove saved API key
+              </label>
+            )}
           </div>
+
+          <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+            Changing the provider or endpoint clears the saved API key and growth-context sharing. Save again
+            to configure credentials or opt in at the new destination.
+          </p>
 
           {/* Growth context opt-in */}
           <label
@@ -245,8 +324,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
             style={{ borderColor: "var(--border-subtle)" }}
           >
             <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
-              API keys are managed strictly on the Omni Host environment and are never exposed or entered in
-              clients.
+              Saved API keys are write-only: they are sent once and never returned to clients.
             </p>
             {isOwner && (
               <button type="submit" className="sanctuary-btn-primary text-xs" disabled={saving}>
