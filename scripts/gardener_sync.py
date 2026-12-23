@@ -260,7 +260,8 @@ def release(card, reviewed):
     # The bakeoff coverage test evaluates the incumbent. candidate() applies its gate to the new model.
     run(sys.executable, "-m", "pytest", "-q", "-k", "not test_neural_coarse_dual_real_benchmark_coverage",
         "atma/api/tests/test_dual_system_bakeoff.py", "atma/api/tests/test_classifier_runtime_training.py",
-        "atma/api/tests/test_classifier_eval.py",
+        "atma/api/tests/test_classifier_eval.py", "atma/api/tests/test_odin_flat_fusion.py",
+        "atma/api/tests/test_soul_tree_import.py",
         *[p for p in paths if p.startswith("atma/api/tests/") and Path(p).is_file()])
     store = Path(git("rev-parse", "--absolute-git-dir")) / "gardener-candidates"
     store.mkdir(exist_ok=True)

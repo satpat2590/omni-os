@@ -13,7 +13,7 @@ Use the matching cross-harness skill (available in `.agents/skills/` and symlink
 | Task / Trigger | Skill | Primary Command(s) |
 |---|---|---|
 | Probe a sample task across live instant + Odin + semantic backends, diagnose a mis-tag, or file a triage card | `soul-tree-probe` | `atma/bin/atma soul-tree probe "<title>" [--description "..."] [--expected <node_id\|abstain>] [--create-card] [--json]` |
-| Add, split, merge, move, rename, or sharpen Soul Tree nodes, rubrics, examples, and stratified benchmarks | `soul-tree-curate` | `atma/bin/atma soul-tree add\|move\|rename\|remove ...`, `atma/bin/atma soul-tree validate --json` |
+| Add, split, merge, move, rename, or sharpen Soul Tree nodes, rubrics, examples, and stratified benchmarks | `soul-tree-curate` | `atma/bin/atma soul-tree add\|move\|rename\|remove\|import ...`, `atma/bin/atma soul-tree validate --json` |
 | Run independent structural, lexical, dense semantic collision, drift tier, expand-check, and hygiene verification | `soul-tree-audit` | `atma/bin/atma soul-tree audit --strict --semantic --json`, `atma/bin/atma soul-tree drift --against v2-baseline --json`, `atma/bin/atma soul-tree expand-check --against v2-baseline --json` |
 | Execute Tier 0/1/2 classifier refresh, Platt calibration, full encoder retrain, holdout gate, and trained snapshot | `soul-tree-retrain` | `atma/bin/atma soul-tree drift --against v2-baseline --json`, `scripts/atma-train`, `scripts/atma-classify`, `atma/bin/atma soul-tree snapshot --mark-trained` |
 | General Soul Tree schema v2 reference, Soul Tree Packs (`ATMA_SOUL_TREE_PACK`), diff/sync, and CLI reference | `atma-soul-tree` | `atma/bin/atma soul-tree show\|diff\|sync ...` |
@@ -100,6 +100,7 @@ atma/bin/atma soul-tree board release <id> --note "<reason>"
 - **Example quality:** every node must have `>= 5` diverse, realistic, non-duplicate `examples` (zero global duplicates, zero within-node near-duplicates `>= 0.75` token Jaccard).
 - **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` naming nearby colliding siblings or cross-branch neighbors.
 - **Dense semantic deduplication (`--semantic`):** embeds **positive node docs only** (`excludes` omitted). Resolve sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) by sharpening boundaries, merging duplicates, or cross-linking distinct concepts via `tag_dependencies`.
+- **Second homes (`also_in`):** a node that truly develops two roots names the node in the other root (yoga is physical, and `also_in` mental mindfulness). Every task on it or under it is linked to both without asking, so use it only when nearly every such task belongs to both; at most one is used per task.
 - **Stratified benchmark anti-leakage (`expand-check`):** every newly added or moved/renamed node requires `>= 2` realistic benchmark cases in `atma/api/utils/classifiers/benchmark_real.json`, stratified across `"split": "dev_cal"` (`>= 1`) and `"split": "holdout"` (`>= 1`), with **zero** copied example-title leakage (exempting `real-*` owner tasks) and zero broken paths.
 
 ## Scope Boundaries, Drift Tiers & Verification

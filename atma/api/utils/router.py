@@ -54,6 +54,8 @@ from typing import Any
 
 DEFAULT_MIN_CONFIDENCE = 0.65
 SUGGESTION_MIN_SCORE = 0.25
+# The right node is in the top three far more often than it is first, so an unsure route offers three.
+MAX_SUGGESTIONS = 3
 # What a task is routed with unless configured otherwise. Gardener gates this same backend.
 DEFAULT_BACKEND = "flat_fusion"
 
@@ -649,7 +651,7 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     if not paths and result.method == "needs_context":
         # Surface borderline top candidates as non-auto-tagged 1-tap UI suggestions
         # while keeping method="needs_context" so Route.confident stays strictly False.
-        cands = _borderline_suggestions(result, tree, root_hint=root_hint, limit=2)
+        cands = _borderline_suggestions(result, tree, root_hint=root_hint, limit=MAX_SUGGESTIONS)
         if cands:
             paths = [cands[0]]
             suggested_secondary = cands[1:]
@@ -690,6 +692,12 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
             paths = [paths[0], {"category": home.category, "path": list(home.path), "node_id": home.id,
                                 "confidence": paths[0]["confidence"], "source": "also_in"}]
             suggested_secondary = [p for p in (*rest, *suggested_secondary) if p["node_id"] != home.id]
+
+    if paths and result.confidence < gate:
+        shown = {p["node_id"] for p in (*paths, *suggested_secondary)}
+        more = _borderline_suggestions(result, tree, root_hint=root_hint, limit=MAX_SUGGESTIONS)
+        suggested_secondary += [c for c in more if c["node_id"] not in shown]
+        suggested_secondary = suggested_secondary[: MAX_SUGGESTIONS - len(paths)]
 
     return Route(
         classifier=getattr(classifier, "name", type(classifier).__name__),

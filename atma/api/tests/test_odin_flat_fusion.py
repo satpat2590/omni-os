@@ -169,3 +169,32 @@ def test_shipped_tree_declares_yoga_as_mental_too():
     shipped = SoulTreeView.load_default(None)
     for style in ("", "/vinyasa-and-power-yoga", "/ashtanga-and-alignment-yoga"):
         assert [n.category for n in shipped.second_homes("physical/movement/yoga" + style)] == ["mental"]
+
+
+def test_an_unsure_route_offers_up_to_three_nodes(routed):
+    routed.policy = FusionPolicy(bias=0.3, score=0.0, gap=0.0, close_gap=0.0)
+    route = router.route("chess sprint breath flow", errands=False)
+    assert not route.confident and len(route.paths) == 1
+    ids = [p["node_id"] for p in (*route.paths, *route.suggested_secondary)]
+    assert len(ids) == len(set(ids)) == router.MAX_SUGGESTIONS
+
+
+def test_fingerprint_follows_second_homes_and_the_decider(tree, monkeypatch):
+    """Waiting and automatic tasks are routed again when either could change the answer."""
+    from dataclasses import replace
+
+    from utils.classifiers.identity import compute_content_hash, model_identity
+
+    single = SoulTreeView(name="t", roots=tree.roots, nodes=[replace(n, also_in=()) for n in tree.nodes])
+    assert compute_content_hash(single) != compute_content_hash(tree)
+    monkeypatch.delenv("ATMA_CLASSIFIER_BACKEND", raising=False)
+    monkeypatch.delenv("ATMA_DECIDER_URL", raising=False)
+    before = model_identity()["model_hash"]
+    monkeypatch.setenv("ATMA_DECIDER_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("ATMA_DECIDER_MODEL", "m")
+    assert model_identity()["model_hash"] != before
+
+
+@pytest.mark.parametrize("title", ["Book it", "Sort that out", "Do this"])
+def test_an_unnamed_thing_waits_for_context(tree, title):
+    assert FlatFusionClassifier(policy=ALWAYS).classify(title, tree=tree).method == "needs_context"

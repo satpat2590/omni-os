@@ -72,7 +72,7 @@ def test_probe_crime_and_punishment_is_db_free_and_preserves_router_cache(monkey
         report = probe_task(
             CRIME_AND_PUNISHMENT,
             expected="mental/reading-and-research",
-            backends=["instant", "local", "coarse_to_fine", "dual_system", "semantic"],
+            backends=["instant", "flat_fusion", "local", "coarse_to_fine", "dual_system", "semantic"],
             nlp_dir=tmp_path,  # empty dir -> graceful semantic unavailable
         )
     finally:

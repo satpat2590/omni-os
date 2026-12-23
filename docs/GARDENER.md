@@ -18,7 +18,7 @@ The release tool runs classifier tests and selects the minimum drift tier.
 
 | Tier | Candidate | Pack version |
 | --- | --- | --- |
-| 0 | Re-embed with the existing local encoder and verifier | Patch |
+| 0 | Re-embed with the existing local encoder, using the backend Atma ships as its default | Patch |
 | 1 | Train and calibrate a prototype head | Minor |
 | 2 | Train a PyTorch encoder and score its exported ONNX logits | Minor |
 
@@ -35,6 +35,17 @@ and production deployment remain separate. A failed push or PR creation can be
 retried by saying **sync Odin** with the same card and clean release commit.
 Reconcile a diverged branch before the next batch. Keep the worktree until artifacts
 have been retained for deployment.
+
+## Adding many nodes at once
+
+`atma soul-tree import batch.yaml` adds a file of nodes with their benchmark cases, whole or not
+at all. It validates, audits and expand-checks the result first and lists every problem the batch
+would introduce; `--dry-run` stops there. The file has two lists: `nodes` (the fields of the tree
+file; the ID is the parent's ID plus the name) and `cases` (`id`, `title`, `node`, `split`).
+
+After a large batch, refit the confidence with `scripts/fit_flat_fusion.py` (dev_cal only), then
+check `--report`. Tasks that were routed automatically or are still waiting are routed again by the
+daily pass when the tree, its text or the model changes.
 
 ## Local setup
 

@@ -42,6 +42,7 @@ def compute_content_hash(tree: SoulTreeView) -> str:
                 "examples": list(node.examples),
                 "includes": list(node.includes),
                 "excludes": list(node.excludes),
+                **({"also_in": list(node.also_in)} if node.also_in else {}),
             }
             for node in sorted(tree.nodes, key=lambda item: item.id)
         ],
@@ -98,6 +99,9 @@ def model_identity() -> dict[str, Any]:
         "manifest_tree_hash": str(manifest_data.get("tree_hash") or ""),
         "files": files,
     }
+    decider = os.environ.get("ATMA_DECIDER_MODEL", "").strip()
+    if backend == router.DEFAULT_BACKEND and decider and os.environ.get("ATMA_DECIDER_URL", "").strip():
+        payload["decider"] = decider  # another model settling close calls can route tasks differently
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {
         "model_id": model_id,

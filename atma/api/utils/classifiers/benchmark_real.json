@@ -1,8 +1,8 @@
 {
   "version": 2,
   "name": "atma-real-phrasing",
-  "review_status": "draft: expanded for Soul Tree v3 Expansion Wave (+80 nodes across all 4 roots; 167 -> 247 nodes) with stratified dev_cal/holdout splits; pending human review before treating as gold",
-  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree hierarchy including the v3 expansion wave (+80 nodes across social, financial, physical, and mental). Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples so exact-match fast paths do not inflate scores.",
+  "review_status": "draft: two generated cases (one dev_cal, one holdout) for each of the 999 nodes added or kept since the v3 wave; pending human review before treating as gold",
+  "notes": "Realistic terse task phrasings and Dokim opt-out exam/problem items covering the complete Soul Tree hierarchy including the v3 expansion wave and the OMNI-308 growth to 999 nodes (case ids g308-*). Stratified 50/50 across dev_cal and holdout splits. Titles avoid copying Soul Tree examples so exact-match fast paths do not inflate scores.",
   "cases": [
     {
       "id": "lang-kana-rows",
