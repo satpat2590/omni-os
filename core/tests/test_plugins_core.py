@@ -732,8 +732,11 @@ def test_registry_domain_consumer_receives_jsonl_and_gates_the_cursor(omni_db_ur
         assert "OMNI_PLUGIN_SOMETHING_REFRESH_TOKEN" not in env
         assert set(env) <= set(plugins_mod.CONSUMER_BASE_ENV) | {"MUSIC_DATABASE_URL"}
         assert {r.external_id for r in records_from_jsonl(piped)} == {"workout:900", "cycle:900"}
-        # Atma is not listed, so core never runs Atma's ingest or Dokim for this plugin.
-        assert all("/fake/atma" not in a[0][0] for a in invoked)
+        # Atma is not listed, so it gets the plugin's status and never a record.
+        to_atma = [a for a in invoked if "/fake/atma" in a[0][0]]
+        assert len(to_atma) == 1
+        assert to_atma[0][0][1:3] == ["plugin", "health-report"] and to_atma[0][1] is None
+        assert to_atma[0][0][to_atma[0][0].index("--sync-status") + 1] == "failed"
 
         state["fail"] = False
         res2 = mgr.sync("mock_domain")
@@ -741,6 +744,19 @@ def test_registry_domain_consumer_receives_jsonl_and_gates_the_cursor(omni_db_ur
         assert res2["consumers"]["music"]["ingest"]["returncode"] == 0
         assert mgr.get_config("mock_domain").cursor == {"last_sync_at": "2026-04-10T14:00:00Z"}
         assert mgr.list_sync_runs("mock_domain", limit=1)[0]["consumer_results"]["music"]["ingest"]["returncode"] == 0
+        report = invoked[-1][0]
+        assert report[1:3] == ["plugin", "health-report"] and invoked[-1][1] is None
+        assert report[report.index("--status") + 1] == "ok" and report[report.index("--sync-status") + 1] == "ok"
+        assert "--streams" in report and "--poll-schedule" in report
+
+        # A tick on which nothing was due does not start another process for the app's status.
+        cursor = mgr.get_config("mock_domain").cursor
+        monkeypatch.setattr(p, "pull", lambda config, env, *, since=None, cursor=None: SyncResult(
+            "mock_domain", True, records=[], next_cursor=dict(config.cursor), counts={"workouts": 0}))
+        before = len(invoked)
+        assert mgr.sync("mock_domain")["ok"] is True
+        assert all("/fake/atma" not in a[0][0] for a in invoked[before:])
+        assert mgr.get_config("mock_domain").cursor == cursor
     finally:
         unregister_plugin("mock_domain")
 

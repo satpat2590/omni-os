@@ -86,8 +86,12 @@ def test_foreground_polling_honors_interval_quota_and_disable():
 
 
 def test_spotify_core_sink_retention_and_no_atma_handoff(omni_db_url):
-    manager = runtime.PluginManager(omni_db_url, env={PREFIX+"ACCESS_TOKEN": "test-access"},
-                                   command_runner=lambda *args: pytest.fail("Spotify must not call Atma"))
+    def runner(argv, input_text, *_):
+        # Atma may learn that Spotify works. It never gets a record, and Dokim never runs.
+        if argv[1:3] != ["plugin", "health-report"] or input_text is not None:
+            pytest.fail("Spotify must not hand records to Atma")
+        return runtime.CommandResult(0, "", "")
+    manager = runtime.PluginManager(omni_db_url, env={PREFIX+"ACCESS_TOKEN": "test-access"}, command_runner=runner)
     now = datetime.now(timezone.utc)
     def transport(method, url, headers, timeout):
         return 200, {"items": [{"played_at": now.isoformat(), "track": {"id": "track", "name": "Track"}}], "next": None}

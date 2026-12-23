@@ -24,7 +24,15 @@ function healthLabel(status: string | null | undefined): string {
   if (status === "auth_expired") return "Reconnect needed";
   if (status === "rate_limited") return "Rate limited";
   if (status === "unreachable") return "Unreachable";
+  if (status === "not_configured") return "Not connected";
+  if (status === "error" || status === "degraded") return "Needs attention";
   return status;
+}
+
+function when(value: string | null | undefined): string | null {
+  const at = value ? new Date(value) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  return at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 function healthStyle(status: string | null | undefined): React.CSSProperties {
@@ -42,7 +50,7 @@ function healthStyle(status: string | null | undefined): React.CSSProperties {
       color: "var(--accent-amber)",
     };
   }
-  if (status === "unreachable" || status === "error") {
+  if (status === "unreachable" || status === "error" || status === "degraded") {
     return {
       background: "var(--accent-rose-soft)",
       borderColor: "color-mix(in srgb, var(--accent-rose) 45%, transparent)",
@@ -149,6 +157,10 @@ function PluginCard({
     }
   };
 
+  // Omni core polls these, with its own streams and schedule. Atma can only show them.
+  const managedByOmni = plugin.managed_by === "omni";
+  const locked = !canManage || busy || managedByOmni;
+  const lastSync = when(plugin.last_sync_at);
   const authConfigured = Boolean((plugin.auth as { configured?: boolean } | undefined)?.configured);
   const scheduleOptions = REFRESH_PERIODS.some((p) => p.value === schedule)
     ? REFRESH_PERIODS
@@ -187,7 +199,7 @@ function PluginCard({
               ? "sanctuary-btn-primary px-3.5 py-1.5 text-xs"
               : "sanctuary-btn-ghost px-3.5 py-1.5 text-xs"
           }
-          disabled={!canManage || busy}
+          disabled={locked}
           onClick={toggleEnabled}
           aria-pressed={plugin.enabled}
         >
@@ -218,10 +230,31 @@ function PluginCard({
         <dd style={{ color: "var(--ink-secondary)" }}>
           {authConfigured ? "Configured on host" : "Not configured on host"}
         </dd>
+        {lastSync && (
+          <>
+            <dt className="font-medium" style={{ color: "var(--ink-muted)" }}>
+              Last sync
+            </dt>
+            <dd style={{ color: "var(--ink-secondary)" }}>
+              {lastSync}
+              {plugin.last_sync_status === "failed" ? " (failed)" : ""}
+            </dd>
+          </>
+        )}
+        {managedByOmni && (
+          <>
+            <dt className="font-medium" style={{ color: "var(--ink-muted)" }}>
+              Managed by
+            </dt>
+            <dd style={{ color: "var(--ink-secondary)" }}>
+              Omni, on your host. Change it there with <code>omni plugin</code>.
+            </dd>
+          </>
+        )}
       </dl>
 
       <fieldset
-        disabled={!canManage || busy}
+        disabled={locked}
         className="space-y-2 rounded-xl p-3.5"
         style={{
           background: "var(--surface-2)",
@@ -268,7 +301,7 @@ function PluginCard({
             className="sanctuary-input text-sm"
             aria-label={`${plugin.display_name} refresh period`}
             value={schedule}
-            disabled={!canManage || busy}
+            disabled={locked}
             onChange={(e) => setSchedule(e.target.value)}
           >
             {scheduleOptions.map((opt) => (
@@ -283,7 +316,7 @@ function PluginCard({
           <button
             type="button"
             className="sanctuary-btn-primary px-3.5 py-1.5 text-xs"
-            disabled={!canManage || busy}
+            disabled={locked}
             onClick={saveSettings}
           >
             <Save className="h-3.5 w-3.5" />

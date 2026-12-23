@@ -4,6 +4,28 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.14 — 2026-12-22
+
+Covers everything merged since v0.0.13 (`ade960c`).
+
+### Atma web app, bridge and desktop
+- Desktop `lan_fetch` and CA bootstrap responses are streamed with size caps (16 MiB and 64 KiB), so oversized responses are aborted instead of buffered in full (#162)
+- Classifier API key and growth-context consent are cleared when the endpoint or provider changes; Studio gains write-only key rotation/removal and model ID, and accepts the legacy `local`/`hybrid` mode names (#161)
+- Read-only Dharma classification audit (`atma soul-tree dharma-audit`) and stale Odin detection: classification snapshots record tree and model fingerprints, and automatic routes are revisited when they change (#164)
+
+### Board
+- `omni board sync` moves open cards linked to merged pull requests to `done`, with `--dry-run`, `--merged-pr` and `--force` (#163)
+
+### Soul Tree and Odin
+- Soul Tree v3 expansion, 167 -> 247 nodes across all four roots; stratified benchmark grows to 500 cases (#175)
+- Odin Tier 2 retrain snapshot `pack-1.1.0` (holdout gate passed: 92.00% coverage, 3.60% wrong); candidate model artifacts stay local, no production activation (#175)
+
+### Raga
+- Ensemble Producer view: keyboard-first piano, synths and a drum machine, with song mode chaining up to eight bars for stereo WAV export (#180)
+
+### Docs
+- README rebuilt for end users, with a new logo and screenshots; agent role files consolidated and stale docs updated (#184)
+
 ## v0.0.13 — 2026-12-19
 
 Covers everything merged since v0.0.12 (`35a6c97`). First release whose desktop apps update themselves; apps installed from earlier releases need one manual reinstall.

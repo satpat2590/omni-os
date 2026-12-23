@@ -685,8 +685,15 @@ class PluginManager:
         status: str,
         detail: Optional[str],
         checked_at: Optional[datetime] = None,
+        *,
+        sync_status: Optional[str] = None,
+        config: Optional[PluginConfig] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Best-effort propagation of plugin health status to Atma via ``atma plugin health-report``."""
+        """Best-effort propagation of plugin health status to Atma via ``atma plugin health-report``.
+
+        With ``sync_status``, Atma's app also shows the plugin as connected and managed by Omni. Only
+        the status goes to Atma, never a record: that needs the ``atma`` consumer.
+        """
         cmd = [
             str(self._atma_bin),
             "plugin",
@@ -702,6 +709,13 @@ class PluginManager:
             cmd.extend(["--detail", detail[:500]])
         if checked_at is not None:
             cmd.extend(["--checked-at", _sdk().format_utc(checked_at)])
+        if sync_status is not None:
+            cmd.extend(["--sync-status", sync_status])
+        if config is not None:
+            if config.streams:
+                cmd.extend(["--streams", ",".join(config.streams)])
+            if config.poll_schedule:
+                cmd.extend(["--poll-schedule", config.poll_schedule])
         try:
             res = self._command_runner(cmd, None, self._repo_root, 30)
             return {"returncode": res.returncode, "stdout": res.stdout[:200], "stderr": res.stderr[:200]}
@@ -1040,8 +1054,10 @@ class PluginManager:
                     "  blocked_reason = %s where plugin_id = %s",
                     (wait_s, err_msg[:500], plugin_id),
                 )
-            if "atma" in config.consumers and manifest.atma_compat.compatible:
-                self._propagate_atma_health(plugin_id, h_status, h_detail, h_checked_at)
+            if not dry_run:
+                self._propagate_atma_health(
+                    plugin_id, h_status, h_detail, h_checked_at, sync_status="failed", config=config
+                )
             if sync_run_id is not None:
                 self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
                 self._query(
@@ -1199,12 +1215,24 @@ class PluginManager:
                 "where plugin_id = %s and %s > cursor_version",
                 (json.dumps(pull_res.next_cursor, sort_keys=True), sync_run_id, now_ts, plugin_id, sync_run_id),
             )
+            # The atma consumer already updates its own status. Tell the app about the others, but
+            # only when the poll moved: a scheduler tick with no stream due proves nothing new.
+            if "atma" not in config.consumers and (
+                pull_res.records or dict(pull_res.next_cursor or {}) != dict(config.cursor or {})
+            ):
+                self._propagate_atma_health(
+                    plugin_id, "ok", "sync succeeded", now_ts, sync_status="ok", config=config
+                )
         else:
             self._query(
                 "update plugins.configs set last_sync_status = 'failed', "
                 "last_sync_at = now(), updated_at = now() where plugin_id = %s",
                 (plugin_id,),
             )
+            if "atma" not in config.consumers:
+                self._propagate_atma_health(
+                    plugin_id, "error", consumer_err, sync_status="failed", config=config
+                )
 
         if core_ledger is not None and core_run_id is not None:
             core_ledger.finish(

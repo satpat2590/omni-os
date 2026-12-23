@@ -845,3 +845,63 @@ def test_unconfigured_plugin_is_skipped_and_a_real_pull_error_fails(clean_plugin
     finally:
         unregister_plugin("mock_bare")
         unregister_plugin("mock_ready")
+
+
+# ---------------------------------------------------------------- status shown in the app (OMNI-307)
+
+def _set_sync(**cols):
+    from utils.db import db
+    sets = ", ".join(f"{k} = %s" for k in cols)
+    db.query(f"UPDATE public.plugin_configs SET {sets} WHERE plugin_id = 'mock_whoop'", tuple(cols.values()))
+
+
+def test_a_good_sync_clears_an_old_bad_health_reading(clean_plugins, mock_wearable):
+    env = {"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "tok"}
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    assert plugins.check_plugin_health("mock_whoop", env={})["status"] == "auth_missing"
+    assert plugins.sync_plugin("mock_whoop", env=env)["ok"] is True
+    assert plugins.read_plugin_health("mock_whoop")["status"] == "ok"
+
+
+def test_a_process_without_credentials_reports_what_the_sync_job_proved(clean_plugins, mock_wearable):
+    """The bridge has no plugin credentials, so its check must not call a syncing plugin disconnected."""
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    plugins.sync_plugin("mock_whoop", env={"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "tok"})
+
+    checked = plugins.check_plugin_health("mock_whoop", env={})
+    assert checked["ok"] is True and checked["status"] == "ok"
+    listed = {p["plugin_id"]: p for p in plugins.list_plugin_configs(env={})}["mock_whoop"]
+    assert listed["auth"]["configured"] is True and listed["last_health_status"] == "ok"
+
+    # A sync job that stopped is not healthy, and neither is one that fails.
+    _set_sync(last_sync_at=datetime.now(timezone.utc) - timedelta(days=5))
+    stale = plugins.check_plugin_health("mock_whoop", env={})
+    assert stale["ok"] is False and "no sync since" in stale["detail"]
+    _set_sync(last_sync_status="failed", last_sync_error="HTTP 401", last_health_status="auth_expired")
+    failed = plugins.check_plugin_health("mock_whoop", env={})
+    assert failed["status"] == "auth_expired" and failed["detail"] == "HTTP 401"
+
+    # The sync job itself found no credentials: that is a real disconnect.
+    _set_sync(last_sync_status="not_configured")
+    assert plugins.check_plugin_health("mock_whoop", env={})["status"] == "auth_missing"
+
+
+def test_a_plugin_polled_by_omni_shows_as_connected(clean_plugins, mock_wearable):
+    now = datetime.now(timezone.utc)
+    plugins.report_plugin_health("mock_whoop", status="ok", detail="sync succeeded", checked_at=now,
+                                 sync_status="ok", streams=["workouts"], poll_schedule="every 30m")
+    listed = {p["plugin_id"]: p for p in plugins.list_plugin_configs(env={})}["mock_whoop"]
+    assert listed["enabled"] is True and listed["managed_by"] == "omni"
+    assert listed["streams"] == ["workouts"] and listed["poll_schedule"] == "every 30m"
+    assert listed["last_sync_status"] == "ok" and listed["auth"]["configured"] is True
+    # Atma leaves the polling to Omni.
+    assert plugins.sync_plugin("mock_whoop", env={"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "t"}).get("skipped") is True
+    with pytest.raises(ValueError, match="sync_status"):
+        plugins.report_plugin_health("mock_whoop", status="ok", sync_status="maybe")
+
+
+def test_omni_does_not_take_over_a_plugin_atma_polls(clean_plugins, mock_wearable):
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    plugins.report_plugin_health("mock_whoop", status="ok", sync_status="ok", streams=["cycles"])
+    cfg = plugins.get_plugin_config("mock_whoop")
+    assert cfg["managed_by"] == "atma" and set(cfg["streams"]) == {"workouts", "cycles"}
