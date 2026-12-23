@@ -132,7 +132,9 @@ def test_build_rows_excludes_the_benchmark_prefers_trusted_sources_and_splits_st
     assert stats["excluded"] == 1 and stats["skipped"] == 1 and len(stats["errors"]) == 1
     # The owner's label for the same text wins over the teacher's.
     gas = [r for r in rows if r["case_id"] == "f1"]
-    assert gas and _gold(gas[-1]) == {"financial/budgeting-and-cashflow": 1.0} and gas[0]["weight"] == 3.0
+    assert _gold(gas[1]) == {"financial/budgeting-and-cashflow": 1.0} and gas[0]["weight"] == 3.0
+    # The branch has children now, so the last question is whether to go deeper: the label says no.
+    assert _gold(gas[2]) == {"abstain": 1.0} and len(gas) == 3
     assert not [r for r in rows if r["case_id"] in ("t1", "t2")]
     assert split_of({"title": "A b", "description": ""}, 0.5) == split_of({"title": "a  B"}, 0.5)
 
@@ -241,7 +243,7 @@ def test_distill_cli_builds_rows_and_requests(tmp_path):
     res = subprocess.run([str(script), "build", "--teacher", str(cases), "--out", str(out)],
                          capture_output=True, text=True, env=env)
     assert res.returncode == 0, res.stderr
-    assert json.loads(res.stdout)["rows"] == 2
+    assert json.loads(res.stdout)["rows"] == 3  # root, branch, and "stop at this branch"
     req = tmp_path / "req.jsonl"
     subprocess.run([str(script), "teacher-prompts", "--out", str(req)], check=True, capture_output=True, env=env)
     assert len(req.read_text().splitlines()) == SoulTreeView.load_default().total_nodes

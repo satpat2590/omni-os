@@ -91,6 +91,9 @@ def assisted(row, hint, complete, choices, profile=None):
     return Selection(root, path, source)
 
 
+NEURAL_BACKENDS = ("flat_fusion", "flat-fusion", "dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
+
+
 def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=None, share_context=False):
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
@@ -120,7 +123,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     # Revisit pending tasks, or any automatic task whose policy, tree, model, title or description
     # changed. Hierarchical/provider routes are compared by tree/model fingerprint (not the whole
     # policy) so a model string or catalog revision change does not re-call the LLM provider.
-    revisit_nlp = semantic is not None or router_sig in ("dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
+    revisit_nlp = semantic is not None or (router.enabled() and router._backend() in NEURAL_BACKENDS)
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR

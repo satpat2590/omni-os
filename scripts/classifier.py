@@ -133,7 +133,7 @@ def run(manual):
         write(REPORT,status)
         try:
             semantic = None
-            # Daily offline/compatible runs now use Odin (dual-system + omni_soul_tree.yaml)
+            # Daily offline/compatible runs now use Odin (the router's default backend + omni_soul_tree.yaml)
             # via router.route. Legacy SemanticClassifier only runs when explicitly requested
             # (ATMA_DAILY_LEGACY_SEMANTIC=1) or when hierarchical routing is disabled (catalog).
             use_legacy_semantic = (

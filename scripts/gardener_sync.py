@@ -104,9 +104,16 @@ def encoder_scorer(directory, node_ids):
     return score
 
 
+def production_model(nlp):
+    """The backend Atma routes with by default, so a tier 0 gate measures what people will get."""
+    from utils import router
+    from utils.classifiers.base import get_classifier
+
+    return get_classifier(router.DEFAULT_BACKEND, nlp_dir=nlp)
+
+
 def candidate(tier, directory, nlp):
     from utils.classifiers.base import SoulTreeView
-    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
     from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
     from utils.classifiers.eval import (evaluate, evaluate_trained_split, check_expansion_regression_gate,
                                         load_latest_trained_snapshot, trained_node_ids_from_snapshot)
@@ -117,7 +124,7 @@ def candidate(tier, directory, nlp):
     dev, holdout = split_cases(json.loads(BENCH.read_text())["cases"])
     manifest = directory / "manifest.json"
     if tier == 0:
-        model = DualSystemClassifier(system1=CoarseToFineGraphClassifier(nlp_dir=nlp))
+        model = production_model(nlp)
         metadata = {"backend_type": "reembed_only", "tree_hash": compute_tree_hash(view)}
     else:
         backend = {1: "prototype_head", 2: "pytorch_encoder"}[tier]
@@ -253,7 +260,8 @@ def release(card, reviewed):
     # The bakeoff coverage test evaluates the incumbent. candidate() applies its gate to the new model.
     run(sys.executable, "-m", "pytest", "-q", "-k", "not test_neural_coarse_dual_real_benchmark_coverage",
         "atma/api/tests/test_dual_system_bakeoff.py", "atma/api/tests/test_classifier_runtime_training.py",
-        "atma/api/tests/test_classifier_eval.py",
+        "atma/api/tests/test_classifier_eval.py", "atma/api/tests/test_odin_flat_fusion.py",
+        "atma/api/tests/test_soul_tree_import.py",
         *[p for p in paths if p.startswith("atma/api/tests/") and Path(p).is_file()])
     store = Path(git("rev-parse", "--absolute-git-dir")) / "gardener-candidates"
     store.mkdir(exist_ok=True)

@@ -9,7 +9,7 @@ You are the read-only **Triager** role in the 4-role non-self-grading Soul Tree 
 
 ## Ownership
 - Run DB-free live probes across all available classification paths:
-  `atma/bin/atma soul-tree probe "<title>" [--description "..."] [--hint <root>] [--expected <node_id|abstain>] [--backends instant,local,coarse_to_fine,dual_system,semantic] [--create-card] [--ready] [--json]`
+  `atma/bin/atma soul-tree probe "<title>" [--description "..."] [--hint <root>] [--expected <node_id|abstain>] [--backends instant,flat_fusion,local,coarse_to_fine,dual_system,semantic] [--create-card] [--ready] [--json]`
 - Inspect matched Soul Tree node rubrics, overlapping tokens, competing neighbors, auto-tag gate status, and the structured root-cause verdict:
   - `correct`: report per-backend scores, gate status, predicted path, and rubric alignment.
   - `missing_soul_tree_node`: check `atma/bin/atma soul-tree board list --json` for duplicates, file a card (`--kind missing-node` or `--create-card`), and route to `soul-tree-curator`.

@@ -7,6 +7,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
@@ -290,9 +291,13 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
 
 def load_yaml_document(path: str | Path) -> dict[str, Any]:
     """Load a YAML mapping from disk using PyYAML when installed, else stdlib fallback."""
-    raw = Path(path).read_text(encoding="utf-8")
+    return _parse_yaml_document(Path(path).read_text(encoding="utf-8"), path)
+
+
+def _parse_yaml_document(raw: str, path: str | Path) -> dict[str, Any]:
     if _yaml is not None:
-        parsed = _yaml.safe_load(raw)
+        # libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
+        parsed = _yaml.load(raw, Loader=getattr(_yaml, "CSafeLoader", _yaml.SafeLoader))
     else:
         parsed = _fallback_parse_soul_tree_yaml(raw)
     if not isinstance(parsed, dict):
@@ -315,6 +320,8 @@ class TreeNode:
     includes: tuple[str, ...] = ()
     excludes: tuple[str, ...] = ()
     governance: Any = None
+    # Nodes in other roots that a task here also belongs to (Yoga: physical, and mental).
+    also_in: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -489,6 +496,18 @@ class SoulTreeView:
     def get_node(self, node_id: str) -> TreeNode | None:
         return self._by_id.get(node_id)
 
+    def second_homes(self, node_id: str) -> list[TreeNode]:
+        """Nodes in other roots a task on this node also belongs to.
+
+        Read from the node's ``also_in``, or from its nearest ancestor that has one, so declaring
+        Yoga covers every style of yoga under it.
+        """
+        node = self._by_id.get(node_id)
+        while node is not None and not node.also_in:
+            node = self._by_id.get(node.parent) if node.parent else None
+        found = [self._by_id.get(other) for other in node.also_in] if node is not None else []
+        return [home for home in found if home is not None]
+
     def children_of(self, category: str, parent_id: str | None = None) -> list[TreeNode]:
         return list(self._children.get((category, parent_id), ()))
 
@@ -538,7 +557,13 @@ class SoulTreeView:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "SoulTreeView":
-        doc = load_yaml_document(path)
+        """The view of a tree file. Reused while the file's text is unchanged: a view is immutable."""
+        return cls._from_text(Path(path).read_text(encoding="utf-8"), str(path), _yaml is not None)
+
+    @classmethod
+    @lru_cache(maxsize=8)
+    def _from_text(cls, raw: str, path: str, _has_yaml: bool) -> "SoulTreeView":
+        doc = _parse_yaml_document(raw, path)
         version = int(doc.get("version", 1))
         name = str(doc.get("name") or Path(path).stem)
         raw_roots = doc.get("roots")
@@ -618,6 +643,7 @@ class SoulTreeView:
                     includes=includes,
                     excludes=excludes,
                     governance=entry.get("governance"),
+                    also_in=_parse_str_tuple(entry.get("also_in")),
                 )
             )
 
@@ -734,6 +760,11 @@ _REGISTRY: dict[str, tuple[ClassifierFactory, str]] = {}
 # Lazy built-in backend aliases resolved on demand in get_classifier() so optional
 # or heavier classifier modules are never imported until actually requested.
 _LAZY_BACKENDS: dict[str, tuple[str, str, str]] = {
+    "flat_fusion": (
+        ".flat_fusion",
+        "FlatFusionClassifier",
+        "Default. Scores every node at once; an optional local model settles close calls.",
+    ),
     "onnx_flat": (
         ".flat_discriminative",
         "ONNXFlatMultiLabelClassifier",

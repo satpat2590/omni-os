@@ -13,6 +13,7 @@ import pytest
 
 from utils import daily, governance, router
 from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
+from utils.classifiers.flat_fusion import FlatFusionClassifier
 from utils.classifiers.dual_system import DualSystemClassifier
 from utils.classifiers.hierarchical import HierarchicalClassifier
 from utils.classifiers.memory import DynamicKNNMemory, HashingTextEncoder
@@ -53,43 +54,47 @@ def clean_router_env(monkeypatch: pytest.MonkeyPatch):
 # ---------------------------------------------------------------------------
 
 
-def test_router_defaults_to_dual_system_with_onnx_and_falls_back_to_local(
+def test_router_defaults_to_flat_fusion_with_and_without_onnx(
     clean_router_env, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Explicitly disable ONNX -> falls back cleanly to fixed 'local'
-    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
-    assert router._backend() == "local"
-    clf_local, _ = router._load()
-    assert isinstance(clf_local, HierarchicalClassifier)
+    import utils.classifiers.flat_fusion as flat_mod
 
-    # Point ATMA_CLASSIFIER_NLP_DIR at a directory with encoder.onnx -> defaults to Odin 'dual-system'
+    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
+    plain, _ = router._load()
+    assert router._backend() == "flat_fusion" and isinstance(plain, FlatFusionClassifier)
+    assert isinstance(plain.encoder, HashingTextEncoder) and plain.policy is flat_mod.HASHING_POLICY
+    assert isinstance(plain.memory, DynamicKNNMemory) and plain.decider is None
+
     fake_nlp = tmp_path / "nlp"
     fake_nlp.mkdir()
-    (fake_nlp / "encoder.onnx").write_bytes(b"placeholder")
-    cache_dir = tmp_path / "cache"
-
-    # Stub ONNXTextEncoder/ONNXCrossEncoder inside coarse_to_fine so this test runs anywhere without assets
-    import utils.classifiers.coarse_to_fine as c2f_mod
-
-    monkeypatch.setattr(c2f_mod, "ONNXTextEncoder", lambda *a, **kw: HashingTextEncoder(dim=128))
-    monkeypatch.setattr(c2f_mod, "ONNXCrossEncoder", lambda *a, **kw: None)
-
+    for name in ("encoder.onnx", "tokenizer.json"):
+        (fake_nlp / name).write_bytes(b"placeholder")
+    loaded = []
+    monkeypatch.setattr(flat_mod, "ONNXTextEncoder", lambda path: loaded.append(str(path)) or object())
+    monkeypatch.setattr(router, "_load_feedback_memory", lambda encoder, tree: None)
     monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", str(fake_nlp))
-    monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(cache_dir))
+    monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("ATMA_DECIDER_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("ATMA_DECIDER_MODEL", "m")
     router.reset()
+    neural, _ = router._load()
+    assert loaded == [str(fake_nlp)] and neural.policy is flat_mod.DEFAULT_POLICY
+    assert neural.cache_dir == str(tmp_path / "cache") and neural.decider.model == "m"
 
-    assert router._backend() == "dual-system"
-    clf_dual, _ = router._load()
-    assert isinstance(clf_dual, DualSystemClassifier)
-    assert isinstance(clf_dual.system1, CoarseToFineGraphClassifier)
-    assert clf_dual.system1.cache_dir == cache_dir
-    assert isinstance(clf_dual.memory, DynamicKNNMemory)
+    # A remote decider address is refused and routing carries on without it.
+    monkeypatch.setenv("ATMA_DECIDER_URL", "https://example.com/v1")
+    router.reset()
+    assert router._load()[0].decider is None
 
-    # Explicit ATMA_CLASSIFIER_BACKEND override always wins
+    # An explicit backend always wins.
+    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
     monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "local")
     router.reset()
-    clf_override, _ = router._load()
-    assert isinstance(clf_override, HierarchicalClassifier)
+    assert isinstance(router._load()[0], HierarchicalClassifier)
+    monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "dual-system")
+    router.reset()
+    dual, _ = router._load()
+    assert isinstance(dual, DualSystemClassifier) and isinstance(dual.system1, CoarseToFineGraphClassifier)
 
 
 def test_route_confident_is_false_for_needs_context_with_borderline_suggestions() -> None:
@@ -309,20 +314,19 @@ def test_real_onnx_live_preview_crime_and_punishment_algorithms_and_ood(
     monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "CPUExecutionProvider")
     router.reset()
 
-    assert router._backend() == "dual-system"
+    assert router._backend() == "flat_fusion"
 
-    # First call builds & persists index.npz
+    # First call builds & persists the index
     p_cp = governance.preview(
         "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky",
         resolve_tags=False,
     )
-    assert (cache_dir / "index.npz").is_file()
+    assert list(cache_dir.glob("flat-*.npy"))
+    # Search alone reads "crime and punishment" as criminology, so it must stay a suggestion,
+    # with the novel among the chips. The optional decider settles close calls like this one.
     assert p_cp["auto"] is False
-    assert p_cp["method"] == "needs_context"
-    assert p_cp["suggestions"]
-    # The reading subtree now has a Literary Fiction leaf for classic novels.
-    assert p_cp["suggestions"][0]["label"] == "Mental → Reading and Research → Literary Fiction"
-    assert "Mathematics" not in p_cp["suggestions"][0]["label"]
+    assert any(s["label"].startswith("Mental → Reading and Research → Literary Fiction") for s in p_cp["suggestions"])
+    assert not any("Mathematics" in s["label"] for s in p_cp["suggestions"])
 
     # Warm preview latency & accuracy on Algorithms reading
     t0 = time.perf_counter()
@@ -332,7 +336,7 @@ def test_real_onnx_live_preview_crime_and_punishment_algorithms_and_ood(
     )
     algo_ms = (time.perf_counter() - t0) * 1000.0
     assert p_algo["auto"] is True
-    assert p_algo["suggestions"][0]["label"] == "Mental → Computer Science → Algorithms"
+    assert p_algo["suggestions"][0]["label"].startswith("Mental → Computer Science → Algorithms")
     assert algo_ms < 200.0
 
     # OOD household chores stay pending with zero spurious suggestion chips

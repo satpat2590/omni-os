@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 import utils.semantic as sem
+from utils.classifiers.eval import gold_slots
+from utils.classifiers.flat_fusion import FlatFusionClassifier
 from utils.classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView
 from utils.classifiers.backends import (
     _CONCEPT_SYNONYMS,
@@ -177,7 +179,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
     )
     assert "Mathematics" not in r_title.path
     assert all("Mathematics" not in s.path for s in r_title.secondary)
-    assert r_title.method == "needs_context" or r_title.path == ["Reading and Research"]
+    assert r_title.method == "needs_context" or r_title.path[0] == "Reading and Research"
 
     # 2. Short description "Read book": must NOT route to Mathematics or clear gate wrongly.
     r_short = clf.classify(
@@ -187,7 +189,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
     )
     assert "Mathematics" not in r_short.path
     assert all("Mathematics" not in s.path for s in r_short.secondary)
-    assert r_short.method == "needs_context" or r_short.path == ["Reading and Research"]
+    assert r_short.method == "needs_context" or r_short.path[0] == "Reading and Research"
 
     # 3. Literary description: routes cleanly to Reading and Research.
     r_lit = clf.classify(
@@ -206,7 +208,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
         tree=tree,
     )
     assert r_hint.category == "mental"
-    assert r_hint.path == ["Reading and Research"]
+    assert r_hint.path[:1] == ["Reading and Research"]
 
     # 5. Domain-specific reading MUST still route to Computer Science -> Algorithms.
     r_algo = clf.classify(
@@ -214,7 +216,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
         tree=tree,
     )
     assert r_algo.category == "mental"
-    assert r_algo.path == ["Computer Science", "Algorithms"]
+    assert r_algo.path[:2] == ["Computer Science", "Algorithms"]
     assert r_algo.confidence >= 0.65
     assert r_algo.secondary == ()
 
@@ -429,24 +431,22 @@ def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch
 # 6. Holdout auto-tag precision regression gate on benchmark_real.json
 # ---------------------------------------------------------------------------
 
-def test_hier_local_holdout_auto_tag_precision_meets_target():
+def test_default_backend_holdout_auto_tag_precision_meets_target_without_a_model():
+    """What an install with no model links on its own must be right at least 80% of the time.
+
+    A tag under the expected node counts as right: cases written before a node had children name
+    the node, and its more specific child is a better answer.
+    """
     tree = SoulTreeView.load_default()
-    cases = [c for c in load_benchmark(REAL_BENCHMARK_PATH) if c.get("split") == "holdout"]
-    assert len(cases) >= 100
-
-    clf = HierarchicalClassifier("local", multi_root=True)
-    report = evaluate(clf, tree=tree, cases=cases)
-
-    gated = [
-        c
-        for c in report["cases"]
-        if c["method"] != "needs_context" and c["predicted_path"] and c["confidence"] >= 0.65
-    ]
-    assert len(gated) >= 50, f"Unexpectedly low coverage @ 0.65: {len(gated)}/{len(cases)}"
-
-    strict_prec = sum(1 for c in gated if c["strict_exact_ok"] is True) / len(gated)
-    assert strict_prec >= 0.75, (
-        f"hier:local holdout auto-tag strict precision @ 0.65 regressed: "
-        f"{strict_prec:.3f} ({len(gated)} gated)"
-    )
-    assert report["exact_path_accuracy"] >= 0.75
+    cases = [c for c in load_benchmark(REAL_BENCHMARK_PATH) if c.get("split") == "holdout" and not c.get("expect_abstain")]
+    assert len(cases) >= 900
+    clf = FlatFusionClassifier()
+    gated = []
+    for case in cases:
+        result = clf.classify(case["title"], case.get("description") or "", tree=tree)
+        if result.path and result.confidence >= 0.65:
+            gated.append(any(result.category == cat and tuple(result.path[: len(path)]) == tuple(path)
+                             for slot in gold_slots(case) for cat, path in slot))
+    assert len(gated) >= 0.40 * len(cases), f"Unexpectedly low coverage @ 0.65: {len(gated)}/{len(cases)}"
+    precision = sum(gated) / len(gated)
+    assert precision >= 0.80, f"auto-tag precision @ 0.65 regressed: {precision:.3f} ({len(gated)} gated)"

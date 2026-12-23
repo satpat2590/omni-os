@@ -289,6 +289,13 @@ def _run_semantic_audit(
     positive_docs = [node_positive_doc(node) for node in ordered]
     raw_embeddings = active_encoder.encode(positive_docs)
     vectors = _l2_normalize_rows(raw_embeddings)
+    try:
+        import numpy as np
+
+        matrix = np.asarray(vectors, dtype=float)
+        similarity = (matrix @ matrix.T).tolist()
+    except (ImportError, ValueError):  # no numpy, or an encoder whose vectors differ in length
+        similarity = None
 
     semantic_warnings: list[AuditFinding] = []
     sibling_pairs: list[dict[str, Any]] = []
@@ -303,7 +310,7 @@ def _run_semantic_audit(
             b = ordered[j]
             if _is_ancestor(a.id, b.id):
                 continue
-            sim = _dense_cosine(vec_a, vectors[j])
+            sim = similarity[i][j] if similarity is not None else _dense_cosine(vec_a, vectors[j])
             pair_info = {
                 "node_a": a.id,
                 "node_b": b.id,
@@ -539,18 +546,25 @@ def audit_tree(
                 global_examples[norm] = node.id
             example_records.append((node.id, ex, toks))
 
-    # Cross-node near-duplicate example check
+    # Cross-node near-duplicate example check. Only pairs that share a word can be near-duplicates,
+    # so a word index stands in for comparing every pair (5,000 examples make 12 million pairs).
+    records_by_token: dict[str, list[int]] = {}
+    for idx, (_, _, toks) in enumerate(example_records):
+        if len(toks) >= 2:
+            for tok in toks:
+                records_by_token.setdefault(tok, []).append(idx)
     for i in range(len(example_records)):
         nid_a, ex_a, toks_a = example_records[i]
         if len(toks_a) < 2:
             continue
-        for j in range(i + 1, len(example_records)):
+        shared = Counter(j for tok in toks_a for j in records_by_token[tok] if j > i)
+        for j in range(i + 1, len(example_records)) if cross_dup_jaccard_threshold <= 0 else sorted(shared):
             nid_b, ex_b, toks_b = example_records[j]
             if nid_a == nid_b or len(toks_b) < 2:
                 continue
-            if _normalize_whitespace(ex_a) == _normalize_whitespace(ex_b):
+            sim = shared[j] / (len(toks_a) + len(toks_b) - shared[j])
+            if sim >= 1.0 and _normalize_whitespace(ex_a) == _normalize_whitespace(ex_b):
                 continue  # already reported as exact duplicate
-            sim = _jaccard(toks_a, toks_b)
             if sim >= cross_dup_jaccard_threshold:
                 warnings.append(
                     AuditFinding(
@@ -613,8 +627,12 @@ def audit_tree(
     cross_branch_pairs: list[dict[str, Any]] = []
     for i in range(len(ordered)):
         a = ordered[i]
+        toks_a = token_sets[a.id]
         for j in range(i + 1, len(ordered)):
             b = ordered[j]
+            toks_b = token_sets[b.id]
+            if toks_a and toks_b and toks_a.isdisjoint(toks_b):
+                continue  # no shared token: both overlaps are zero
             if _is_ancestor(a.id, b.id):
                 continue
             cos = _cosine(vectors[a.id], vectors[b.id])

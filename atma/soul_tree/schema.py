@@ -16,6 +16,9 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
 import yaml
 
+# libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
 PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
 # Pack format 2 adds identity: tree_id, version, owner, schema_version (and optional license and
@@ -80,6 +83,8 @@ class SoulNode:
     excludes: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
     tag_dependencies: list[str] = field(default_factory=list)
+    # Homes in other roots that a task here also belongs to (Yoga: physical, and mental).
+    also_in: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -97,6 +102,8 @@ class SoulNode:
         payload["examples"] = list(self.examples)
         if self.tag_dependencies:
             payload["tag_dependencies"] = list(self.tag_dependencies)
+        if self.also_in:
+            payload["also_in"] = list(self.also_in)
         payload["governance"] = self.governance
         return payload
 
@@ -136,6 +143,10 @@ class SoulNode:
         else:
             raise ValueError(f"Node {raw.get('id')!r} tag_dependencies must be a list.")
 
+        also_raw = raw.get("also_in")
+        if also_raw is not None and not isinstance(also_raw, list):
+            raise ValueError(f"Node {raw.get('id')!r} also_in must be a list.")
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -147,6 +158,7 @@ class SoulNode:
             excludes=excludes,
             examples=examples,
             tag_dependencies=tag_dependencies,
+            also_in=[str(item) for item in also_raw or ()],
             governance=raw.get("governance"),
         )
 
@@ -162,6 +174,7 @@ class SoulNode:
             excludes=list(self.excludes),
             examples=list(self.examples),
             tag_dependencies=list(self.tag_dependencies),
+            also_in=list(self.also_in),
             governance=deepcopy(self.governance) if isinstance(self.governance, dict) else self.governance,
         )
 
@@ -486,7 +499,7 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
     target = resolve_tree_path(path)
     try:
         with target.open("r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh)
+            data = yaml.load(fh, Loader=SAFE_LOADER)
     except yaml.YAMLError as exc:
         raise ValueError(f"Invalid YAML in {target}: {exc}") from exc
     if not isinstance(data, Mapping):
@@ -724,6 +737,14 @@ def validate_tree(tree: SoulTree) -> list[str]:
                 errors.append(f"Node {node.id!r} tag_dependencies cannot reference itself.")
             elif dep not in nodes_by_id:
                 errors.append(f"Node {node.id!r} tag_dependencies references unknown node {dep!r}.")
+        if len(set(node.also_in)) != len(node.also_in):
+            errors.append(f"Node {node.id!r} also_in contains duplicate entries.")
+        for other in node.also_in:
+            home = nodes_by_id.get(other)
+            if home is None:
+                errors.append(f"Node {node.id!r} also_in references unknown node {other!r}.")
+            elif home.category == node.category:
+                errors.append(f"Node {node.id!r} also_in {other!r} is in the same root; it must name another root.")
 
     # Typed governance validation and prerequisite DAG acyclicity
     prereq_edges: dict[str, list[str]] = {}
@@ -1054,6 +1075,8 @@ def _rewrite_tag_dependencies(tree: SoulTree, id_map: Mapping[str, str]) -> None
     for node in tree.nodes:
         if node.tag_dependencies:
             node.tag_dependencies = [id_map.get(dep, dep) for dep in node.tag_dependencies]
+        if node.also_in:
+            node.also_in = [id_map.get(other, other) for other in node.also_in]
 
 
 def _prune_tag_dependencies(tree: SoulTree, drop_ids: set[str]) -> None:
@@ -1063,6 +1086,8 @@ def _prune_tag_dependencies(tree: SoulTree, drop_ids: set[str]) -> None:
     for node in tree.nodes:
         if node.tag_dependencies:
             node.tag_dependencies = [dep for dep in node.tag_dependencies if dep not in drop_ids]
+        if node.also_in:
+            node.also_in = [other for other in node.also_in if other not in drop_ids]
 
 
 def _prune_governance_prereqs(tree: SoulTree, drop_ids: set[str]) -> None:

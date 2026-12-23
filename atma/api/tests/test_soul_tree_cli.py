@@ -438,7 +438,7 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
     # Add a node
     add_node(
         new_tree,
-        name="Calligraphy",
+        name="Letter Journaling",
         category="mental",
         parent="mental/writing",
         description="Handwriting and brush calligraphy practice.",
@@ -446,24 +446,24 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
         examples=["Practice calligraphy"],
     )
     # Remove a leaf
-    new_tree = remove_node(new_tree, "social/family/parenting")
+    new_tree = remove_node(new_tree, "social/family/co-parenting-coordination")
     # Move a leaf under another parent in the same category
     new_tree = move_node(new_tree, "mental/languages/japanese/grammar", "mental/languages")
     # Modify a node's description and includes rubric
-    piano = new_tree.get("mental/music/piano")
+    piano = new_tree.get("mental/music/djing-and-live-electronic-sets")
     assert piano is not None
     piano.description = "Updated piano practice description."
     piano.includes.append("Jazz chord voicings")
 
     diff = diff_trees(old_tree, new_tree)
-    assert [n["id"] for n in diff["added"]] == ["mental/writing/calligraphy"]
-    assert [n["id"] for n in diff["removed"]] == ["social/family/parenting"]
+    assert [n["id"] for n in diff["added"]] == ["mental/writing/letter-journaling"]
+    assert [n["id"] for n in diff["removed"]] == ["social/family/co-parenting-coordination"]
     assert any(
         m["old_id"] == "mental/languages/japanese/grammar" and m["new_id"] == "mental/languages/grammar"
         for m in diff["moved"]
     )
     assert any(
-        m["id"] == "mental/music/piano" and "description" in m["changes"] and "includes" in m["changes"]
+        m["id"] == "mental/music/djing-and-live-electronic-sets" and "description" in m["changes"] and "includes" in m["changes"]
         for m in diff["modified"]
     )
     # Moving grammar also rewrites governance.prerequisites on japanese, reading, and writing.

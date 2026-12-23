@@ -1,0 +1,273 @@
+"""Flat fusion: score every Soul Tree node at once, and ask a decision model only about close calls.
+
+The staged search in ``coarse_to_fine`` keeps the best few top-level areas and ranks inside them. With
+about 60 areas and 1,000 nodes the right area is often not among them, and nothing later can bring it
+back. Scoring 1,000 nodes is one small matrix product, so this backend prunes nothing. A node's score adds:
+
+* how close the task is to the node's description, and to its closest examples or includes
+  (70% the closest, 30% the next, so one stray example counts for less);
+* a light keyword score (BM25), for names an encoder does not know.
+
+The confidence is a logistic fit on the ``dev_cal`` benchmark split; refit it with
+``scripts/fit_flat_fusion.py`` after a large tree change.
+
+A decision model (``decider.py``) is optional. Measured on ``dev_cal``, a small local model settles close
+calls better than the scores do and gets clear cases wrong more often, so it is asked only when the two best
+unrelated nodes are nearly tied. If it is not configured, slow or down, the scores decide.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import os
+import re
+import tempfile
+from collections import Counter
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any, Sequence
+
+import numpy as np
+
+from .backends import detect_abstention_signal
+from .base import ClassificationResult, DrillStep, SoulTreeView, TreeNode, register_classifier
+from .coarse_to_fine import compute_encoder_id
+from .flat_discriminative import ONNXTextEncoder
+from .memory import HashingTextEncoder
+
+METHOD = "flat_fusion"
+INDEX_VERSION = 1
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+
+@dataclass(frozen=True)
+class FusionPolicy:
+    keyword_weight: float = 0.2
+    # Logistic confidence: bias + score * top + gap * (top - best unrelated node).
+    bias: float = -3.258
+    score: float = 5.432
+    gap: float = 9.204
+    # Below this the result is a suggestion, not an answer.
+    answer_threshold: float = 0.5
+    # Ask the decision model when the gap is under this.
+    close_gap: float = 0.05
+    decider_candidates: int = 8
+    # Confidence of an answer the decision model picked, by whether the scores ranked it first.
+    decider_agrees: float = 0.85
+    decider_differs: float = 0.56
+    memory_min_similarity: float = 0.9
+
+
+# Fitted by scripts/fit_flat_fusion.py: with the neural encoder, and with none installed
+# (hashed words, which carry less meaning, so keywords count for more).
+DEFAULT_POLICY = FusionPolicy()
+HASHING_POLICY = FusionPolicy(keyword_weight=1.0, bias=-4.865, score=4.62, gap=3.553)
+
+
+def _words(text: str) -> list[str]:
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in _WORD_RE.findall(text.lower())]
+
+
+def _unit(rows: Any) -> np.ndarray:
+    matrix = np.asarray(rows, dtype=np.float32)
+    return matrix / np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-12)
+
+
+def related(a: str, b: str) -> bool:
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
+def _has_encoder(nlp_dir: str | Path | None) -> bool:
+    return bool(nlp_dir) and all((Path(nlp_dir) / name).is_file() for name in ("encoder.onnx", "tokenizer.json"))
+
+
+class FlatIndex:
+    """Vectors and keyword weights for every node of one tree."""
+
+    def __init__(self, tree: SoulTreeView, encoder: Any, cache_dir: str | Path | None = None) -> None:
+        self.nodes: list[TreeNode] = sorted(tree.nodes, key=lambda n: n.id)
+        docs = [f"{' > '.join(n.path)}: {n.description} {n.outcome}" for n in self.nodes]
+        lines = [(i, text) for i, n in enumerate(self.nodes) for text in (*n.examples, *n.includes)]
+        texts = docs + [text for _, text in lines]
+        vectors = self._vectors(texts, encoder, cache_dir)
+        self.docs, self.lines = vectors[: len(docs)], vectors[len(docs):]
+        # Lines are grouped by node, so each node's lines are one slice.
+        counts = Counter(i for i, _ in lines)
+        self.width = max(counts.values(), default=1)
+        self.slot = np.full((len(self.nodes), self.width), -1, dtype=np.int64)
+        filled: Counter[int] = Counter()
+        for row, (i, _) in enumerate(lines):
+            self.slot[i, filled[i]] = row
+            filled[i] += 1
+        self._keywords()
+
+    @staticmethod
+    def _vectors(texts: Sequence[str], encoder: Any, cache_dir: str | Path | None) -> np.ndarray:
+        path = None
+        if cache_dir:
+            digest = hashlib.sha256("\x00".join([str(INDEX_VERSION), compute_encoder_id(encoder), *texts]).encode())
+            path = Path(cache_dir) / f"flat-{digest.hexdigest()[:24]}.npy"
+            try:
+                cached = np.load(path, allow_pickle=False)
+                if cached.shape[0] == len(texts):
+                    return cached
+            except (OSError, ValueError):
+                pass
+        vectors = _unit(encoder.encode(list(texts)))
+        if path is not None:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+                with os.fdopen(fd, "wb") as handle:
+                    np.save(handle, vectors)
+                os.replace(tmp, path)
+            except OSError:
+                pass  # a read-only cache only costs time
+        return vectors
+
+    def _keywords(self) -> None:
+        bags = [Counter(_words(" ".join((*n.path, n.description, *n.includes, *n.examples)))) for n in self.nodes]
+        lengths = np.array([sum(b.values()) for b in bags], dtype=np.float32)
+        mean = float(lengths.mean()) if len(lengths) else 1.0
+        found: dict[str, list[tuple[int, int]]] = {}
+        for i, bag in enumerate(bags):
+            for word, count in bag.items():
+                found.setdefault(word, []).append((i, count))
+        self.postings: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for word, hits in found.items():
+            rows = np.array([i for i, _ in hits])
+            tf = np.array([c for _, c in hits], dtype=np.float32)
+            idf = math.log(1 + (len(bags) - len(hits) + 0.5) / (len(hits) + 0.5))
+            self.postings[word] = (rows, idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * lengths[rows] / mean)))
+
+    def scores(self, vector: np.ndarray, text: str, keyword_weight: float) -> np.ndarray:
+        by_line = np.append(self.lines @ vector, -np.inf)  # slot -1 reads the padding
+        best = -np.sort(-by_line[self.slot], axis=1)[:, :2]
+        second = np.where(np.isfinite(best[:, -1]), best[:, -1], best[:, 0])
+        closest = np.where(np.isfinite(best[:, 0]), 0.7 * best[:, 0] + 0.3 * second, 0.0)
+        keywords = np.zeros(len(self.nodes), dtype=np.float32)
+        for word in set(_words(text)):
+            if word in self.postings:
+                rows, weights = self.postings[word]
+                keywords[rows] += weights
+        return 0.5 * (self.docs @ vector) + 0.5 * closest + keyword_weight * keywords / (keywords.max() + 4.0)
+
+
+class FlatFusionClassifier:
+    name = METHOD
+
+    def __init__(
+        self,
+        *,
+        nlp_dir: str | Path | None = None,
+        cache_dir: str | Path | None = None,
+        encoder: Any = None,
+        policy: FusionPolicy | None = None,
+        memory: Any = None,
+        decider: Any = None,
+    ) -> None:
+        self.encoder = encoder or (ONNXTextEncoder(nlp_dir) if _has_encoder(nlp_dir) else HashingTextEncoder())
+        self.cache_dir = cache_dir
+        self.policy = policy or (HASHING_POLICY if isinstance(self.encoder, HashingTextEncoder) else DEFAULT_POLICY)
+        self.memory = memory
+        self.decider = decider
+        self._index: tuple[SoulTreeView, FlatIndex] | None = None
+
+    def index(self, tree: SoulTreeView) -> FlatIndex:
+        if self._index is None or self._index[0] is not tree:
+            self._index = (tree, FlatIndex(tree, self.encoder, self.cache_dir))
+        return self._index[1]
+
+    def confidence(self, top: float, gap: float) -> float:
+        p = self.policy
+        return 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, p.bias + p.score * top + p.gap * gap))))
+
+    def rank(self, title: str, description: str, tree: SoulTreeView, hint: str | None = None,
+             ) -> tuple[list[tuple[TreeNode, float]], float]:
+        """The best 20 nodes with their scores, and the lead of the first over the best unrelated one."""
+        index = self.index(tree)
+        text = f"{title}. {description}" if description else title
+        scores = index.scores(_unit(self.encoder.encode([text]))[0], text, self.policy.keyword_weight)
+        order = [i for i in np.argsort(-scores, kind="stable") if hint is None or index.nodes[i].category == hint]
+        ranked = [(index.nodes[i], float(scores[i])) for i in order[:20]]
+        if not ranked:
+            return [], 0.0
+        top = ranked[0]
+        rival = next((s for n, s in ranked[1:] if not related(n.id, top[0].id)), None)
+        return ranked, top[1] - (rival if rival is not None else ranked[-1][1])
+
+    def classify(self, title: str, description: str = "", hint: str | None = None,
+                 tree: SoulTreeView | None = None, **_: Any) -> ClassificationResult:
+        tree = tree or SoulTreeView.load_default()
+        title, description = (title or "").strip(), (description or "").strip()
+        reason = "empty_title" if not title else detect_abstention_signal(title, description)
+        if reason:
+            return self._result(tree, None, 0.0, "needs_context", {}, reason)
+
+        remembered = self._remembered(title, description, tree, hint)
+        if remembered is not None:
+            return remembered
+        exact = tree.exact_activity_match(title, hint)
+        if exact is not None:
+            return self._result(tree, exact, 0.98, f"{METHOD}:example", {exact.id: 0.98}, None)
+
+        ranked, gap = self.rank(title, description, tree, hint)
+        if not ranked:
+            return self._result(tree, None, 0.0, "needs_context", {}, "no_candidates")
+        best, top = ranked[0]
+        # The trace carries confidences, not raw scores: suggestions are filtered on them.
+        shown = {n.id: round(self.confidence(s, gap if n is best else 0.0), 4) for n, s in ranked[:12]}
+        confidence = self.confidence(top, gap)
+
+        if self.decider is not None and gap < self.policy.close_gap:
+            options = [n for n, _ in ranked[: self.policy.decider_candidates]]
+            choice = self.decider.choose(title, description, options)
+            if choice == 0:
+                return self._result(tree, None, min(confidence, 0.49), "needs_context", shown, "decider_none", len(ranked))
+            if choice is not None:
+                picked = options[choice - 1]
+                value = self.policy.decider_agrees if picked is best else self.policy.decider_differs
+                return self._result(tree, picked, value, f"{METHOD}:decider", {**shown, picked.id: value}, None,
+                                    len(ranked))
+        if confidence < self.policy.answer_threshold:
+            return self._result(tree, None, confidence, "needs_context", shown, "low_confidence", len(ranked))
+        return self._result(tree, best, confidence, METHOD, shown, None, len(ranked))
+
+    def _remembered(self, title: str, description: str, tree: SoulTreeView, hint: str | None,
+                    ) -> ClassificationResult | None:
+        """The owner's own correction for a task worded almost the same."""
+        if self.memory is None:
+            return None
+        found = self.memory.query(title, description, tree=tree, k=1, min_similarity=self.policy.memory_min_similarity)
+        if not found.nearest_examples:
+            return None
+        match = found.nearest_examples[0]
+        if match.entry.expect_abstain:
+            return self._result(tree, None, 0.0, "needs_context", {}, "remembered_abstain")
+        nodes = [n for n in (tree.get_node(i) for i in match.node_ids) if n is not None]
+        if not nodes or (hint and nodes[0].category != hint):
+            return None
+        value = round(min(0.98, match.similarity), 4)
+        return self._result(tree, nodes[0], value, f"{METHOD}:memory", {n.id: value for n in nodes}, None,
+                            extra=nodes[1:2])
+
+    @staticmethod
+    def _result(tree: SoulTreeView, node: TreeNode | None, confidence: float, method: str, scores: dict[str, float],
+                reason: str | None, evaluated: int = 0, extra: Sequence[TreeNode] = ()) -> ClassificationResult:
+        def tag(n: TreeNode, steps: list[DrillStep]) -> ClassificationResult:
+            return ClassificationResult(category=n.category, path=list(n.path), node_id=n.id,
+                                        confidence=round(confidence, 4), method=method, trace=steps,
+                                        candidates_evaluated=evaluated, tree_name=tree.name)
+
+        trace = [DrillStep(level=0, scope="flat_multilabel", candidates_count=len(tree.nodes),
+                           chosen=node.id if node else None, score=round(confidence, 4), scores=scores,
+                           reason=reason or method)]
+        if node is None:
+            return ClassificationResult(category="unclassified", path=[], node_id=None, confidence=round(confidence, 4),
+                                        method=method, trace=trace, abstain_reason=reason,
+                                        candidates_evaluated=evaluated, tree_name=tree.name)
+        return replace(tag(node, trace), secondary=tuple(tag(n, []) for n in extra))
+
+
+register_classifier(METHOD, FlatFusionClassifier,
+                    description="Scores every node at once; an optional local model settles close calls.")

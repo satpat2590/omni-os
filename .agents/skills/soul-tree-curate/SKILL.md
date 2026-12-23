@@ -17,6 +17,7 @@ Follow this procedure when adding or refining Soul Tree domains without imposing
    - Keep `max_depth <= 3` below root (`root/L1/L2/L3`).
    - Never create a 1-child degenerate chain: add `>= 2` sibling children or fold single children into their parent.
    - If a concept overlaps an existing branch across roots/subtrees, decide whether to sharpen boundaries, merge, or keep distinct and cross-link via `tag_dependencies`.
+   - If nearly every task on a node develops two roots, give it a second home with `also_in: [<node id in another root>]`; tasks are then linked to both.
 3. **Author high-signal node metadata:**
    - Clear `description` and first-person `outcome` hypothesis.
    - Contrastive `includes` (2–3 concrete scope items) and `excludes` (2–3 boundary statements naming nearest sibling or cross-branch node IDs).
@@ -25,6 +26,8 @@ Follow this procedure when adding or refining Soul Tree domains without imposing
    ```bash
    atma/bin/atma soul-tree add "<Name>" --category <root> --parent <parent_id> ...
    atma/bin/atma soul-tree validate --json
+   # Many nodes with their benchmark cases, whole or not at all:
+   atma/bin/atma soul-tree import batch.yaml --dry-run
    ```
    - Never edit `atma/soul_tree/AGENTS.md`, root `AGENTS.md`, `CLAUDE.md`, or `atma/api/utils/classifiers/*.py` under `OMNI_SCOPE=soul-tree`.
 5. **Update stratified benchmarks without leakage & re-probe triaged tasks:**

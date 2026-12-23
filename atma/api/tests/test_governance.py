@@ -187,7 +187,6 @@ def test_existing_catalog_id_reused(owner,clean_db):
 
 
 @pytest.mark.parametrize("title,description", [
-    ("Cancel the gym membership", None),
     ("Meet my sister at the gym to reconnect", None),
     ("Don't practice Hiragana Alphabet", None),
     ("Book it", None),
@@ -199,6 +198,12 @@ def test_incidental_words_do_not_assign_tags(owner, clean_db, title, description
     assert task["classification"]["method"] == "pending"
     assert task["category"] == "unclassified"
     assert not clean_db.query("select id from tags")
+
+
+def test_cancelling_a_gym_membership_is_money_not_exercise(owner, clean_db):
+    task = owner.post("/api/tasks", json={"title": "Cancel the gym membership"}).json()
+    assert task["category"] == "financial"
+    assert task["classification"]["path"][-1] == "Subscription and Cost Audits"
 
 
 def test_unclear_intent_waits_for_context_then_routes_once(owner, clean_db):
@@ -234,7 +239,7 @@ def test_missing_evidence_source_keeps_task_pending(owner, clean_db):
 def test_revisits_legacy_incidental_match(owner, clean_db):
     from utils.daily import run
     task = owner.post("/api/tasks", json={"title":"Going to the gym"}).json()
-    title = "Cancel my gym membership"
+    title = "Meet my sister at the gym to reconnect"
     clean_db.query("""update tasks set title=%s,
         classification=classification || jsonb_build_object('catalog_revision',2,'input_title',%s::text)
         where id=%s""", (title, title, task["id"]))

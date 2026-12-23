@@ -8,22 +8,25 @@ one (or a ``needs_context`` route with borderline top candidates) is kept on the
 a ``suggestion`` and the task stays ``pending`` for the daily pass, a stronger backend,
 or 1-tap owner confirmation.
 
-When local ONNX assets are present (via ``ATMA_CLASSIFIER_NLP_DIR`` or auto-discovered
-``.omni-local/nlp``), the default backend automatically selects Odin's
-``dual-system`` (``CoarseToFineGraphClassifier`` with disk-persisted ``GraphSubtreeIndex``
-+ ``DynamicKNNMemory`` fed from ``classification_feedback`` + bundled ``dev_cal`` Platt
-calibration), falling back cleanly to the offline ``local`` backend when ONNX assets
-are absent.
+The default backend is ``flat_fusion``: every node is scored at once, with the owner's corrections
+(``DynamicKNNMemory`` fed from ``classification_feedback``) taking precedence and an optional local
+decision model settling close calls. It uses the ONNX encoder when present (``ATMA_CLASSIFIER_NLP_DIR``
+or auto-discovered ``.omni-local/nlp``) and hashed words and keywords when not.
+
+A node can name second homes in other roots (``also_in`` in the Soul Tree). A task on such a node is
+linked to both: yoga is physical, and mental.
 
 Configuration (environment, neutral defaults):
     ATMA_CLASSIFIER                 ``hierarchical`` (default) or ``catalog`` (activity catalog only, no model)
-    ATMA_CLASSIFIER_BACKEND         auto (``dual-system`` when ONNX present, else ``local``),
-                                    or explicit ``local``, ``dual-system``, ``coarse_to_fine``,
+    ATMA_CLASSIFIER_BACKEND         ``flat_fusion`` (default),
+                                    or explicit ``local``, ``flat_fusion``, ``dual-system``, ``coarse_to_fine``,
                                     ``onnx_flat``, ``decision``, ``llm``, ``hosted``, ``module:Class``
     ATMA_CLASSIFIER_NLP_DIR         ONNX encoder/verifier directory (``""`` disables auto-discovery)
     ATMA_CLASSIFIER_INDEX_CACHE_DIR disk cache directory for persisted ``GraphSubtreeIndex``
     ATMA_AUTOTAG_MIN_CONFIDENCE     link tags at or above this confidence (default 0.65)
     ATMA_CLASSIFIER_MULTI_ROOT      ``1`` (default) lets a task carry tags in two roots
+    ATMA_DECIDER_URL, ATMA_DECIDER_MODEL  optional local model asked only about close calls
+                                    (``classifiers/decider.py``; loopback addresses only)
     ATMA_SOUL_TREE_PATH             the Soul Tree YAML (see ``SoulTreeView.load_default``)
     ATMA_ERRANDS                    ``1`` (default) files non-growth tasks as Dharma errands;
                                     ``0`` restores the old behaviour (they wait as needs_context)
@@ -51,6 +54,10 @@ from typing import Any
 
 DEFAULT_MIN_CONFIDENCE = 0.65
 SUGGESTION_MIN_SCORE = 0.25
+# The right node is in the top three far more often than it is first, so an unsure route offers three.
+MAX_SUGGESTIONS = 3
+# What a task is routed with unless configured otherwise. Gardener gates this same backend.
+DEFAULT_BACKEND = "flat_fusion"
 
 _NON_SUGGESTABLE_ABSTAIN_REASONS: frozenset[str] = frozenset(
     {
@@ -113,9 +120,7 @@ def _backend() -> str:
     explicit = os.environ.get("ATMA_CLASSIFIER_BACKEND", "").strip()
     if explicit:
         return explicit
-    if _has_onnx_assets(nlp_dir()):
-        return "dual-system"
-    return "local"
+    return DEFAULT_BACKEND
 
 
 def _calibration_matches_backend(cal_scorer: str, backend: str) -> bool:
@@ -277,6 +282,22 @@ def _build_dual_system(tree: Any, ndir: str, cdir: str, cal: Any) -> tuple[Any, 
     return classifier, memory
 
 
+def _build_flat_fusion(tree: Any, ndir: str, cdir: str) -> tuple[Any, Any]:
+    """Construct the default backend with the owner's corrections and the optional decider."""
+    from .classifiers.decider import LocalDecider
+    from .classifiers.flat_fusion import FlatFusionClassifier
+
+    try:
+        decider = LocalDecider.from_env()
+    except ValueError as exc:  # a bad address turns the decider off, never routing
+        print(f"[WARN] {exc}")
+        decider = None
+    classifier = FlatFusionClassifier(nlp_dir=ndir or None, cache_dir=cdir or None, decider=decider)
+    memory = _load_feedback_memory(classifier.encoder, tree)
+    classifier.memory = memory
+    return classifier, memory
+
+
 def _load():
     """The configured classifier and Soul Tree, built once per configuration."""
     cal = calibration()
@@ -296,6 +317,8 @@ def _load():
 
         if backend in ("dual-system", "dual_system"):
             classifier, memory = _build_dual_system(tree, ndir, cdir, cal)
+        elif backend in ("flat_fusion", "flat-fusion"):
+            classifier, memory = _build_flat_fusion(tree, ndir, cdir)
         elif backend in ("coarse_to_fine", "coarse-to-fine", "graph_filter", "graph-filter"):
             classifier = CoarseToFineGraphClassifier(
                 nlp_dir=ndir or None,
@@ -628,7 +651,7 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     if not paths and result.method == "needs_context":
         # Surface borderline top candidates as non-auto-tagged 1-tap UI suggestions
         # while keeping method="needs_context" so Route.confident stays strictly False.
-        cands = _borderline_suggestions(result, tree, root_hint=root_hint, limit=2)
+        cands = _borderline_suggestions(result, tree, root_hint=root_hint, limit=MAX_SUGGESTIONS)
         if cands:
             paths = [cands[0]]
             suggested_secondary = cands[1:]
@@ -658,6 +681,23 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
             else:
                 suggested_secondary.append(item)
         paths = [primary, *kept_secondary]
+
+    # A second home is written in the tree by a person, so it needs no score of its own: it is as sure
+    # as the primary. It takes the one spare place before a guessed second tag does.
+    if paths and _settings()[3]:
+        homes = [h for h in tree.second_homes(paths[0]["node_id"]) if h.category != paths[0]["category"]]
+        if homes:
+            home = homes[0]
+            rest = [p for p in paths[1:] if p["node_id"] != home.id]
+            paths = [paths[0], {"category": home.category, "path": list(home.path), "node_id": home.id,
+                                "confidence": paths[0]["confidence"], "source": "also_in"}]
+            suggested_secondary = [p for p in (*rest, *suggested_secondary) if p["node_id"] != home.id]
+
+    if paths and result.confidence < gate:
+        shown = {p["node_id"] for p in (*paths, *suggested_secondary)}
+        more = _borderline_suggestions(result, tree, root_hint=root_hint, limit=MAX_SUGGESTIONS)
+        suggested_secondary += [c for c in more if c["node_id"] not in shown]
+        suggested_secondary = suggested_secondary[: MAX_SUGGESTIONS - len(paths)]
 
     return Route(
         classifier=getattr(classifier, "name", type(classifier).__name__),

@@ -26,7 +26,7 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 | Suite | Command | Needs |
 |---|---|---|
 | core (registry, runner, ledger, launchd, **board**) | `(cd core && OMNI_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | Postgres for the board tests (skip without it) |
-| Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without) |
+| Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without); add `-n auto --dist loadfile` to run on every core, as CI does |
 | classify, lib, root tests | `PYTHONPATH=.:lib/src $PY -m pytest -q classify/tests lib/tests tests` | nothing |
 | Raga domain | `PYTHONPATH=. OMNI_TEST_SERVER_URL=... $PY -m pytest -q raga/tests` | Postgres (skips without it) |
 | SDLC tools | `OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_branch.sh && OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_merge_lane.sh` | git |
