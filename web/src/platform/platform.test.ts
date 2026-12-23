@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "../api/client";
+import { cachedRead, clearAll, hostScope, queueStore } from "../store/db";
 import {
   createTauriPlatformBridge,
   createWebPlatformBridge,
@@ -153,6 +154,17 @@ describe("PlatformBridge", () => {
       }),
     });
 
+    // An unpinned request goes through lan_fetch too: the webview's fetch would need CORS for its origin
+    vi.stubGlobal("fetch", vi.fn());
+    await desktop.fetchJson("http://127.0.0.1:8766/api/auth/status");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenLastCalledWith("lan_fetch", {
+      req: expect.not.objectContaining({ ca_fingerprint: expect.anything() }),
+    });
+    expect(invoke).toHaveBeenLastCalledWith("lan_fetch", {
+      req: expect.objectContaining({ url: "http://127.0.0.1:8766/api/auth/status", method: "GET" }),
+    });
+
     // Native domain app check & launch
     expect(await desktop.checkDomainApp("org.omnios.raga")).toEqual({
       installed: true,
@@ -167,5 +179,106 @@ describe("PlatformBridge", () => {
     await desktop.forgetConnection();
     expect(await desktop.loadConnection()).toBeUndefined();
     expect(secrets.size).toBe(0);
+  });
+
+  it("never updates the web app itself, and asks the desktop shell's updater", async () => {
+    const web = createWebPlatformBridge();
+    expect(await web.checkForUpdate()).toMatchObject({ configured: false, available: null });
+    await expect(web.installUpdate()).rejects.toThrow("updates when its host deploys");
+
+    const status = { configured: true, current_version: "0.0.12", available: null };
+    const invoke = vi.fn(async (cmd: string) => (cmd === "updater_check" ? status : undefined));
+    const desktop = createTauriPlatformBridge(invoke as never);
+    expect(await desktop.checkForUpdate()).toEqual(status);
+    await desktop.installUpdate();
+    expect(invoke.mock.calls.map(([cmd]) => cmd)).toEqual(["updater_check", "updater_install"]);
+  });
+
+  it("forgets only the unpaired host's offline data on desktop", async () => {
+    await clearAll();
+    const home: HostProfile = {
+      id: "home",
+      label: "Home",
+      bridge: "https://home.local:8766",
+      username: "owner",
+      permissions: ["read"],
+      is_active: true,
+    };
+    const lab: HostProfile = {
+      ...home,
+      id: "lab",
+      label: "Lab",
+      bridge: "https://lab.local:8766",
+      is_active: false,
+    };
+    let profiles = [home, lab];
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === "profiles_list") return profiles;
+      if (cmd === "keychain_delete_secret") return undefined;
+      if (cmd === "profiles_delete") {
+        profiles = profiles.filter((p) => p.id !== args?.profileId);
+        return profiles;
+      }
+      throw new Error(`Unexpected command: ${cmd}`);
+    });
+    const offline = () => true;
+    for (const p of [home, lab]) {
+      await cachedRead(hostScope(p), "tasks", async () => [p.label], offline);
+      await queueStore.put({
+        requestId: `app:${p.id}`,
+        scope: hostScope(p),
+        taskId: 1,
+        queuedAt: "",
+        attempts: 0,
+      });
+    }
+
+    await createTauriPlatformBridge(invoke as never).forgetConnection();
+
+    const fail = () => Promise.reject(new Error("offline"));
+    await expect(cachedRead(hostScope(home), "tasks", fail, offline)).rejects.toThrow("offline");
+    expect((await cachedRead(hostScope(lab), "tasks", fail, offline)).value).toEqual(["Lab"]);
+    expect((await queueStore.all<{ requestId: string }>()).map((i) => i.requestId)).toEqual(["app:lab"]);
+    await clearAll();
+  });
+
+  it("removing a desktop profile keeps data that another profile on the same host still uses", async () => {
+    await clearAll();
+    const home: HostProfile = {
+      id: "home",
+      label: "Home",
+      bridge: "https://home.local:8766",
+      username: "owner",
+      permissions: ["read"],
+      is_active: true,
+    };
+    const twin: HostProfile = { ...home, id: "home-2", label: "Home again", is_active: false };
+    const lab: HostProfile = { ...home, id: "lab", bridge: "https://lab.local:8766", is_active: false };
+    let profiles = [home, twin, lab];
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === "profiles_list") return profiles;
+      if (cmd === "profiles_delete") {
+        profiles = profiles.filter((p) => p.id !== args?.profileId);
+        return profiles;
+      }
+      throw new Error(`Unexpected command: ${cmd}`);
+    });
+    const desktop = createTauriPlatformBridge(invoke as never);
+    for (const p of [home, lab]) {
+      await queueStore.put({
+        requestId: `app:${p.id}`,
+        scope: hostScope(p),
+        taskId: 1,
+        queuedAt: "",
+        attempts: 0,
+      });
+    }
+    const ids = async () => (await queueStore.all<{ requestId: string }>()).map((i) => i.requestId).sort();
+
+    await desktop.deleteProfile("home-2");
+    expect(await ids()).toEqual(["app:home", "app:lab"]);
+    await desktop.deleteProfile("lab");
+    expect(await ids()).toEqual(["app:home"]);
+    await clearAll();
   });
 });

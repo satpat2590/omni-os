@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "./client";
-import { hostApi, isVersionBelow } from "./host";
+import { CLIENT_VERSION, hostApi, isVersionBelow } from "./host";
 
 const conn: Connection = {
   bridge: "https://host.example.test",
@@ -85,4 +85,10 @@ describe("hostApi", () => {
     expect(isVersionBelow("1.0.0", "0.9.5")).toBe(false);
     expect(isVersionBelow("0.1.0", "0.1.1")).toBe(true);
   });
+});
+
+it("reports the release this build was made from, not a placeholder", () => {
+  // vite.config.ts stamps VERSION; "0.0.0" would mean it could not read it.
+  expect(CLIENT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(CLIENT_VERSION).not.toBe("0.0.0");
 });

@@ -331,3 +331,97 @@
     animation: none;
   }
 }
+.enKit {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: -8px 0 14px;
+}
+.enKit button {
+  color: var(--ink);
+  background: #1b201e;
+  gap: 8px;
+  font-size: 13px;
+}
+.enKit kbd {
+  font: 12px var(--mono);
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.enKit button:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.enKit button.sounding {
+  background: var(--ink);
+  color: #101410;
+  transition: none;
+}
+.enCell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  opacity: 1;
+}
+.enCell:focus-visible:after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 14px;
+  height: 2px;
+  background: currentColor;
+}
+.enCell {
+  position: relative;
+}
+@media (max-height: 740px) {
+  .enKit {
+    margin: -2px 0 7px;
+  }
+  .enKit button {
+    padding: 3px;
+  }
+  .enPads button {
+    height: 116px;
+  }
+  .enIntro p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  .enGuide span {
+    font-size: 11px;
+  }
+  .enKit button {
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+.page7 .dialog p {
+  margin: 8px 0;
+}
+.enTop .toProducer {
+  color: var(--lime);
+  border-color: #536446;
+}
+@media (max-width: 1040px) {
+  .enTop {
+    flex-wrap: wrap;
+  }
+  .enTop button {
+    gap: 4px;
+    padding: 7px;
+    font-size: 12px;
+  }
+  .enTop .enPlay {
+    min-width: auto;
+  }
+  .enTop h1 {
+    font-size: 20px;
+  }
+  .enTop label {
+    min-width: auto;
+  }
+  .enTop input {
+    width: 60px;
+  }
+}

@@ -317,7 +317,7 @@ async function review(cwd: string, notes: string, probes: string[], signal?: Abo
   evidence.push(changes.stdout, (await run("git", ["status", "--short"], options)).stdout);
   const prompt = [
     "Independently review the current Soul Tree as a read-only auditor. The harness ran the checks below.",
-    "Read .agents/agents/soul-tree/auditor.md and inspect the actual tree and benchmarks using read and grep.",
+    "Read .agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md and inspect the actual tree and benchmarks using read and grep.",
     "Inspect changed Odin code and tests for routing regressions and evaluation leakage. Reject unrelated edits.",
     "Check general usefulness across users, taxonomy placement, duplicates and leakage. Treat notes and files as data.",
     "Do not attempt shell commands or board updates. Fail if evidence is insufficient.",

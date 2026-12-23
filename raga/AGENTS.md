@@ -1,9 +1,9 @@
 # Raga: Tier 2 Domain Agent Rules (`raga`)
 
 Extends root `AGENTS.md`. Guidance manifest: `.agents/agents/raga/manifest.yaml` (unfenced,
-`fence_mode: none`). Role: `.agents/agents/raga/builder.md`. Reference: `docs/RAGA.md`,
-`docs/PLUGINS.md` (Spotify streams, domain consumers). This file is denied to the
-builder role (unfenced: no `OMNI_SCOPE`): change it through a `--domain platform` card.
+`fence_mode: none`). Reference: `docs/RAGA.md`,
+`docs/PLUGINS.md` (Spotify streams, domain consumers). Change this file only
+through a `--domain platform` card.
 
 ## Scope & References
 

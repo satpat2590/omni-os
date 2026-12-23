@@ -16,6 +16,33 @@ import "./ensemble.css";
 
 const storage = "raga.ensemble.v1",
   keys = "asdghjkl";
+const kit = [
+  ["z", 3, 1, "Thunder"],
+  ["x", 2, 2, "Frame"],
+  ["c", 2, 3, "Barrel"],
+  ["v", 4, 1, "Shaker"],
+  ["b", 5, 3, "Tambourine"],
+  ["n", 2, 4, "Cymbal"],
+] as const;
+
+export const ensembleShortcuts = {
+  P: "Open Producer",
+  Space: "Play or stop",
+  R: "Record or finish take",
+  "A S D G H J K L": "Play selected part",
+  "Z X C V B N": "Play percussion",
+  "↑ ↓": "Change instrument",
+  "← →": "Move through steps",
+  Enter: "Toggle focused step",
+  "Shift + note": "Write and advance",
+  M: "Mute selected part",
+  "− / +": "Adjust tempo",
+  "⌘ / Ctrl + Z": "Undo",
+  "⌘ / Ctrl + S": "Save WAV",
+  "1–8": "Workspaces",
+  Esc: "Close help",
+};
+
 function restore(): Loop {
   try {
     const x = JSON.parse(localStorage.getItem(storage) ?? "null");
@@ -72,7 +99,11 @@ function Art({ part, k }: { part: number; k: number }) {
 export function Ensemble({
   volume,
   setVolume,
+  showHelp,
+  openProducer,
 }: {
+  showHelp: () => void;
+  openProducer: () => void;
   volume: number;
   setVolume: (v: number) => void;
 }) {
@@ -91,7 +122,9 @@ export function Ensemble({
     group = useRef(""),
     history = useRef<Loop[]>([]),
     audio = useRef<Session | null>(null),
-    timer = useRef(0);
+    timer = useRef(0),
+    cells = useRef<(HTMLButtonElement | null)[]>([]),
+    [column, point] = useState(0);
   const active = parts[part],
     note = picked[part];
   function stop() {
@@ -175,18 +208,40 @@ export function Ensemble({
     light(i + "-" + n);
     timer.current = window.setTimeout(() => light(""), 185);
   }
-  function strike(n: number) {
+  function move(i: number, j: number) {
+    choose(i);
+    cells.current[i * 16 + ((j + 16) % 16)]?.focus();
+  }
+  function toggleRecord() {
+    if (!ready || (!playing && !start())) return;
+    group.current = "";
+    record(!recording);
+  }
+  function mute(i: number) {
+    const before = current.current;
+    change({
+      ...before,
+      muted: before.muted.map((m, k) => (k === i ? !m : m)),
+    });
+  }
+  function strike(n: number, i = part, write = false) {
     if (!ready) return;
-    select((xs) => xs.map((old, i) => (i === part ? n : old)));
-    hear(part, n);
-    if (recording && audio.current) {
-      const j = audio.current.position(part);
-      const next = put(current.current, part, j, n);
-      next.muted = next.muted.map((v, i) => (i === part ? false : v));
-      change(next, true, "take");
+    select((xs) => xs.map((old, index) => (index === i ? n : old)));
+    hear(i, n);
+    const j = write
+      ? column
+      : recording
+        ? audio.current?.position(i)
+        : undefined;
+    if (j !== undefined) {
+      const next = put(current.current, i, j, n);
+      next.muted = next.muted.map((v, index) => (index === i ? false : v));
+      change(next, true, write ? "" : "take");
+      if (write) move(i, j + 1);
     }
   }
   function edit(i: number, j: number) {
+    point(j);
     choose(i);
     const n = current.current.rows[i][j] ? 0 : picked[i];
     change(put(current.current, i, j, n));
@@ -195,28 +250,85 @@ export function Ensemble({
   useEffect(() => {
     function press(e: KeyboardEvent) {
       if (
-        e.repeat ||
-        document.querySelector('[role="dialog"]') ||
+        e.defaultPrevented ||
+        e.isComposing ||
         e.altKey ||
-        (e.target instanceof HTMLInputElement && e.target.type !== "range")
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest("textarea,select,input:not([type=range])"))
       )
         return;
       const k = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey) {
-        if (k === "z" && !e.shiftKey) {
+        if (!e.shiftKey && (k === "z" || k === "s")) {
           e.preventDefault();
-          undo();
+          if (e.repeat) return;
+          if (k === "z") undo();
+          else if (ready && audible && !busy) void save();
         }
         return;
       }
-      if (k === " " && !(e.target instanceof HTMLButtonElement)) {
+      if (k.startsWith("arrow")) {
+        if (target instanceof HTMLInputElement) return;
         e.preventDefault();
-        if (ready) playing ? stop() : start();
+        const row = part + (k === "arrowup" ? -1 : k === "arrowdown" ? 1 : 0);
+        move(
+          (row + parts.length) % parts.length,
+          column + (k === "arrowleft" ? -1 : k === "arrowright" ? 1 : 0),
+        );
+        return;
+      }
+      if (k === "-" || k === "=" || k === "+") {
+        e.preventDefault();
+        const before = current.current;
+        const bpm = Math.min(
+          160,
+          Math.max(70, before.bpm + (k === "-" ? -1 : 1)),
+        );
+        if (bpm !== before.bpm) change({ ...before, bpm }, true, "tempo");
+        return;
+      }
+      if (k === " ") {
+        if (
+          target instanceof HTMLButtonElement &&
+          !target.closest(".ensemble,nav .active")
+        )
+          return;
+        e.preventDefault();
+        if (!e.repeat && ready) playing ? stop() : start();
+        return;
+      }
+      if (
+        k === "enter" &&
+        e.repeat &&
+        target instanceof Element &&
+        target.closest(".enCell")
+      )
+        e.preventDefault();
+      if (e.repeat || k.length !== 1) return;
+      if (k === "?") {
+        e.preventDefault();
+        showHelp();
+        return;
+      }
+      if (k === "r") {
+        toggleRecord();
+        return;
+      }
+      if (k === "m") {
+        mute(part);
         return;
       }
       const idx = keys.indexOf(k);
-      if (k.length === 1 && idx >= 0 && idx < active.labels.length)
-        strike(idx + 1);
+      if (idx >= 0 && idx < active.labels.length)
+        strike(idx + 1, part, e.shiftKey);
+      const pad = kit.find(([key]) => key === k);
+      if (pad) strike(pad[2], pad[1]);
     }
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
@@ -241,7 +353,15 @@ export function Ensemble({
       <div className="enTop">
         <h1>Ensemble</h1>
         <button
+          className="toProducer"
+          title="P · Piano, synths and drum machine"
+          onClick={openProducer}
+        >
+          Producer ↗
+        </button>
+        <button
           className="enPlay"
+          aria-keyshortcuts="Space"
           disabled={!ready}
           onClick={playing ? stop : start}
         >
@@ -261,11 +381,8 @@ export function Ensemble({
           className="enRec"
           disabled={!ready}
           aria-pressed={recording}
-          onClick={() => {
-            if (!playing && !start()) return;
-            group.current = "";
-            record(!recording);
-          }}
+          onClick={toggleRecord}
+          aria-keyshortcuts="r"
         >
           <Circle />
           {recording ? "Finish take" : "Record"}
@@ -347,9 +464,28 @@ export function Ensemble({
           ))}
         </div>
       </div>
+      <div className="enKit" aria-label="Percussion keys" role="group">
+        {kit.map(([key, i, n, name]) => (
+          <button
+            key={key}
+            style={tint(i)}
+            disabled={!ready}
+            aria-label={"Play " + name}
+            aria-keyshortcuts={key}
+            className={flash === i + "-" + n ? "sounding" : ""}
+            onClick={() => strike(n, i)}
+          >
+            <kbd>{key.toUpperCase()}</kbd>
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="enGuide">
         <strong>{recording ? "● Recording" : "Two-bar loop"}</strong>
-        <span>Choose a part, then tap a square to add or remove a hit.</span>
+        <span>Space · play　 R · record　 ↑↓ · part　 ←→ · step</span>
+        <button onClick={showHelp} aria-label="Ensemble shortcuts">
+          ? Keys
+        </button>
         <button onClick={() => change(starter())}>
           <RotateCcw />
           Starter
@@ -385,12 +521,7 @@ export function Ensemble({
           <button
             className="enMute"
             aria-label={(loop.muted[i] ? "Unmute " : "Mute ") + p.name}
-            onClick={() =>
-              change({
-                ...loop,
-                muted: loop.muted.map((m, k) => (k === i ? !m : m)),
-              })
-            }
+            onClick={() => mute(i)}
           >
             {loop.muted[i] ? <VolumeX /> : <Volume2 />}
           </button>
@@ -404,6 +535,14 @@ export function Ensemble({
           {loop.rows[i].map((n, j) => (
             <button
               key={j}
+              ref={(el) => {
+                cells.current[i * 16 + j] = el;
+              }}
+              tabIndex={i === part && j === column ? 0 : -1}
+              onFocus={() => {
+                point(j);
+                choose(i);
+              }}
               aria-label={
                 p.name + " step " + (j + 1) + (n ? " " + p.labels[n - 1] : "")
               }

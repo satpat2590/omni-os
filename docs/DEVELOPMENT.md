@@ -42,7 +42,7 @@ Base ships `*.example.*`. Loaders use the real file when it exists.
 
 Instance-only tests live in files base does not have, for example
 `core/tests/test_instance_registry.py`. A base commit that deletes instance files is merged
-with `git merge -s ours`. Atma is the only domain on `main`.
+with `git merge -s ours`. Atma and Raga are the domains on `main`.
 
 ## Testing on the forgery
 
@@ -113,6 +113,8 @@ Production and UAT are not connected to the board. Do not set `OMNI_BOARD_URL` o
 
 Card writes compare-and-set on `board.cards.version`. On `board conflict: OMNI-<id> changed; retry`, re-read the card and retry. Comments are append-only. Keep one pull request per card, and end commits with `Card: OMNI-<id>` and `Agent: <name>`.
 
+`omni board sync` reconciles the board with GitHub: it moves open cards whose linked `pr_url` is merged to `done`, releases the claim, and records the merge in the card's history. `--dry-run` previews, `--merged-pr URL_OR_NUMBER` supplies the merged set without calling GitHub, and `--force` is required to move a stale card held by another agent (and is recorded).
+
 The board is copied into git only when a person explicitly asks. That sync is planned: it will open a pull request with the board's state. The command does not exist yet.
 
 **Board access.** One owner role owns the `board` schema, and only it changes it. Every dev account
@@ -155,8 +157,44 @@ jobs:
 
 Every Atma UAT rebuild is a release:
 
-1. Bump `VERSION` (semver; minor for a new feature, patch otherwise).
+1. Bump `VERSION` (semver; minor for a new feature, patch otherwise), then run
+   `python3 scripts/version_sync.py --write`. It stamps the number into the web app's and the
+   desktop shell's package files (`package.json`, its lockfile, `tauri.conf.json`, `Cargo.toml`, its
+   lockfile), so the desktop installers carry it too. CI fails a pull request whose packages
+   disagree with `VERSION`.
 2. Add a `## vX.Y.Z — YYYY-MM-DD` section to `CHANGELOG.md`, grouped by feature, one line per PR.
 3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
 
 `/.well-known/atma` reports the deployed `release` and `commit`.
+
+### Desktop updates
+
+Pushing the tag also builds the desktop installers (`.github/workflows/omni-desktop.yml`) and
+attaches them to the release, with each platform's signed update bundle and `latest.json`. An
+installed desktop app reads `latest.json` from the latest release when it opens and every six
+hours. When a newer signed build is out, the app offers to restart into it. It checks the
+signature against the public key built into the app, and that the signed version matches the
+manifest's, so a tampered manifest can't push an older build. The tag must match `VERSION`, or
+the build stops.
+
+One-time setup, by the repository owner (agents never hold the key):
+
+1. Generate a keypair: `cd web && npx tauri signer generate -w ~/.tauri/omni-updater.key`.
+   Keep the private key and its password somewhere safe: losing them means installed apps can
+   no longer update, and every user has to reinstall by hand.
+2. In the repository's Settings → Environments, create an environment named `release`:
+   - Deployment branches and tags: **Selected**, with one tag rule `v*`. GitHub then refuses
+     the environment, and its secrets, to every branch and pull request, even one that edits the
+     workflow.
+   - Required reviewers: yourself, so each release waits for you to approve its build.
+   - Environment secret `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and, if
+     you set one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Environment variable
+     `TAURI_UPDATER_PUBKEY` (the `.pub` file's contents).
+   Never add the key as a repository secret: those reach any pull request from a branch here.
+
+Without the key a release still ships its installers, with a warning, but it has no
+`latest.json`. It still becomes the latest release, so installed apps find no update until the
+next signed one. Pull request builds sign with a throwaway key made in CI and point at an
+address that serves no updates, so they prove the pipeline without the real key and never offer
+an update. A local `scripts/omni-desktop build` has no updater. The Tauri CLI is pinned in
+`web/package.json`. Update bundles exist for Apple-silicon macOS and 64-bit Windows.

@@ -25,6 +25,31 @@ function hostSummary(bridge: string): string {
   }
 }
 
+/** True for an https bridge on another machine: one that may use its own certificate. */
+function isRemoteHttps(bridge: string): boolean {
+  try {
+    const url = new URL(normalizeBridge(bridge));
+    return url.protocol === "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** What to say when the bridge can't be reached, with the one thing most likely to fix it here. */
+export function offlineMessage(bridge: string, desktop: boolean, pinned: boolean): string {
+  const host = hostSummary(bridge);
+  if (!desktop) {
+    return `Can't reach ${host}. Check the address. If the bridge uses its own certificate, install its CA on this device first.`;
+  }
+  if (pinned) {
+    return `Can't reach ${host}, or its certificate doesn't match the pinned CA fingerprint. Check the address and the fingerprint.`;
+  }
+  if (isRemoteHttps(bridge)) {
+    return `Can't reach ${host}. Check the address. If the bridge uses its own certificate, paste its CA fingerprint below (atma_agent.py invite shows it).`;
+  }
+  return `Can't reach ${host}. Check that the bridge is running and the address is right.`;
+}
+
 function OmniEmblem() {
   return (
     <div
@@ -135,6 +160,14 @@ export function Pair({
         }
       : undefined;
 
+  function showFailure(failure: unknown) {
+    if (!(failure instanceof Offline)) return setError((failure as Error).message);
+    const pinned = Boolean(caFingerprint.trim());
+    setError(offlineMessage(bridge, isDesktop, pinned));
+    // The fix is usually the CA pin, so open the field that takes it.
+    if (supportsPinnedCa && !pinned && isRemoteHttps(bridge)) setShowDesktopAdvanced(true);
+  }
+
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -142,11 +175,7 @@ export function Pair({
     try {
       onPaired(await login(bridge, username, password, deviceLabel(), connectOptions));
     } catch (failure) {
-      setError(
-        failure instanceof Offline
-          ? "Can't reach the bridge. Check the server address and try again."
-          : (failure as Error).message,
-      );
+      showFailure(failure);
     } finally {
       setBusy(false);
     }
@@ -159,11 +188,7 @@ export function Pair({
     try {
       onPaired(await pair(bridge, code, connectOptions));
     } catch (failure) {
-      setError(
-        failure instanceof Offline
-          ? "Can't reach the bridge. Check the address. If the bridge uses its own certificate, install its CA on this device first (or pin its SHA-256 fingerprint on Desktop)."
-          : (failure as Error).message,
-      );
+      showFailure(failure);
     } finally {
       setBusy(false);
     }
