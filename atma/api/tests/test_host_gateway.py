@@ -486,17 +486,20 @@ async def test_classifier_config_updates_and_never_exposes_api_key(clean_db, bri
         data = res.json()
         _conforms(doc, "HostClassifierConfig", data)
         assert data["mode"] == "local"
+        assert data["model"] == ""
         assert data["max_calls_per_pass"] == 15
         assert data["share_growth_context"] is False
         assert data["api_key_configured"] is True
 
-        # Update non-secret settings; hidden key on disk stays intact and is never returned.
+        # Changing the destination clears the old key and growth-context consent, even if
+        # the caller tries to enable sharing in the same request.
         patched = await http.patch(
             "/api/host/classifier",
             json={
                 "mode": "hybrid",
                 "provider": "openrouter",
                 "endpoint": "https://api.example.test/v1/",
+                "model": "example-model",
                 "max_calls_per_pass": 25,
                 "share_growth_context": True,
             },
@@ -510,31 +513,123 @@ async def test_classifier_config_updates_and_never_exposes_api_key(clean_db, bri
             "mode": "hybrid",
             "provider": "openrouter",
             "endpoint": "https://api.example.test/v1",
+            "model": "example-model",
             "max_calls_per_pass": 25,
-            "share_growth_context": True,
-            "api_key_configured": True,
+            "share_growth_context": False,
+            "api_key_configured": False,
         }
-        # Confirm hidden key was preserved on disk.
         on_disk = json.loads(cfg_path.read_text(encoding="utf-8"))
-        assert on_disk["key"] == secret_marker
+        assert "key" not in on_disk
+        assert on_disk["mode"] == "compatible"
+        assert on_disk["model"] == "example-model"
         assert on_disk["limit"] == 25
+        assert on_disk["shareContext"] is False
+
+        # Same destination: rotate the key and opt in without losing either.
+        rotated_marker = "rotated-classifier-token-must-never-leak"
+        patched = await http.patch(
+            "/api/host/classifier",
+            json={
+                "provider": "openrouter",
+                "endpoint": "https://api.example.test/v1",
+                "share_growth_context": True,
+                "api_key": f"  {rotated_marker}  ",
+            },
+            headers=_auth(owner),
+        )
+        assert patched.status_code == 200, patched.text
+        assert rotated_marker not in patched.text
+        updated = patched.json()
+        _conforms(doc, "HostClassifierConfig", updated)
+        assert updated["share_growth_context"] is True
+        assert updated["api_key_configured"] is True
+        on_disk = json.loads(cfg_path.read_text(encoding="utf-8"))
+        assert on_disk["key"] == rotated_marker
         assert on_disk["shareContext"] is True
 
-        # Loopback HTTP endpoint is allowed.
+        # Same destination: unrelated updates preserve the key and consent.
+        patched = await http.patch(
+            "/api/host/classifier",
+            json={"mode": "api", "model": "other-model", "max_calls_per_pass": 30},
+            headers=_auth(owner),
+        )
+        assert patched.status_code == 200, patched.text
+        updated = patched.json()
+        assert updated["mode"] == "api"
+        assert updated["model"] == "other-model"
+        assert updated["share_growth_context"] is True
+        assert updated["api_key_configured"] is True
+        assert json.loads(cfg_path.read_text(encoding="utf-8"))["key"] == rotated_marker
+
+        # Explicit removal works without changing the destination.
+        patched = await http.patch(
+            "/api/host/classifier",
+            json={"clear_api_key": True, "share_growth_context": False},
+            headers=_auth(owner),
+        )
+        assert patched.status_code == 200, patched.text
+        updated = patched.json()
+        assert updated["api_key_configured"] is False
+        assert updated["share_growth_context"] is False
+        assert "key" not in json.loads(cfg_path.read_text(encoding="utf-8"))
+
+        # A provider change is also a destination change and clears the key and consent.
+        assert (
+            await http.patch(
+                "/api/host/classifier",
+                json={"api_key": "provider-bound-key", "share_growth_context": True},
+                headers=_auth(owner),
+            )
+        ).status_code == 200
+        patched = await http.patch(
+            "/api/host/classifier",
+            json={"provider": "openai", "share_growth_context": True},
+            headers=_auth(owner),
+        )
+        assert patched.status_code == 200, patched.text
+        updated = patched.json()
+        assert updated["provider"] == "openai"
+        assert updated["api_key_configured"] is False
+        assert updated["share_growth_context"] is False
+
+        # Switching back to local does not require a model, and loopback HTTP is allowed.
         local_ep = await http.patch(
             "/api/host/classifier",
             json={"mode": "local", "endpoint": "http://127.0.0.1:11434/v1"},
             headers=_auth(owner),
         )
-        assert local_ep.status_code == 200
+        assert local_ep.status_code == 200, local_ep.text
         assert local_ep.json()["endpoint"] == "http://127.0.0.1:11434/v1"
+        assert local_ep.json()["mode"] == "local"
 
         # Validation failures.
         assert (await http.patch("/api/host/classifier", json={}, headers=_auth(owner))).status_code == 400
         assert (await http.patch("/api/host/classifier", json={"mode": "invalid"}, headers=_auth(owner))).status_code == 422
         assert (await http.patch("/api/host/classifier", json={"max_calls_per_pass": 0}, headers=_auth(owner))).status_code == 422
         assert (await http.patch("/api/host/classifier", json={"max_calls_per_pass": 101}, headers=_auth(owner))).status_code == 422
-        assert (await http.patch("/api/host/classifier", json={"api_key": "nope"}, headers=_auth(owner))).status_code == 422
+        assert (await http.patch("/api/host/classifier", json={"forgetKey": True}, headers=_auth(owner))).status_code == 422
+        assert (await http.patch("/api/host/classifier", json={"api_key": "   "}, headers=_auth(owner))).status_code == 400
+        assert (
+            await http.patch(
+                "/api/host/classifier",
+                json={"api_key": "new", "clear_api_key": True},
+                headers=_auth(owner),
+            )
+        ).status_code == 400
+        assert (
+            await http.patch(
+                "/api/host/classifier",
+                json={"mode": "hybrid", "model": "   "},
+                headers=_auth(owner),
+            )
+        ).status_code == 400
+        assert (
+            await http.patch(
+                "/api/host/classifier",
+                json={"provider": "   "},
+                headers=_auth(owner),
+            )
+        ).status_code == 400
         assert (await http.patch("/api/host/classifier", json={"endpoint": "http://remote.example.test/v1"}, headers=_auth(owner))).status_code == 400
 
 
