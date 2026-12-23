@@ -112,6 +112,35 @@ describe("Plugins screen", () => {
     });
   });
 
+  it("shows a plugin that Omni polls as connected, with its settings locked", async () => {
+    const managed = {
+      ...WHOOP_PLUGIN,
+      enabled: true,
+      managed_by: "omni",
+      auth: { configured: true },
+      last_health_status: "ok",
+      last_health_detail: "sync succeeded",
+      last_sync_status: "ok",
+      last_sync_at: "2026-12-22T12:00:00Z",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/api/plugins")
+          ? new Response(JSON.stringify([managed]), { status: 200 })
+          : new Response(JSON.stringify([WHOOP_CONTRACT]), { status: 200 }),
+      ),
+    );
+    render(<Plugins conn={CONN} canManage={true} onFlash={vi.fn()} />);
+    await screen.findByText("WHOOP");
+    expect(screen.getByTestId("health-badge-whoop")).toHaveTextContent("Healthy");
+    expect(screen.getByText("Last sync")).toBeInTheDocument();
+    expect(screen.getByText(/Omni, on your host/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enabled" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check health" })).toBeEnabled();
+  });
+
   it("shows read-only banner and disables controls when !canManage", async () => {
     vi.stubGlobal(
       "fetch",

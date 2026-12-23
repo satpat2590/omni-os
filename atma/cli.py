@@ -1546,6 +1546,9 @@ def _cmd_plugin_health_report(args: argparse.Namespace) -> int:
         checked_at=args.checked_at,
         owner_id=_owner_id(),
         managed_by=args.managed_by,
+        sync_status=args.sync_status,
+        streams=[s for s in (args.streams or "").split(",") if s] or None,
+        poll_schedule=args.poll_schedule,
     )
     if args.json:
         _emit_json(result)
@@ -2380,6 +2383,10 @@ def build_parser() -> argparse.ArgumentParser:
     pl_hrep.add_argument("--detail", default=None, help="Human-readable health detail.")
     pl_hrep.add_argument("--checked-at", default=None, help="ISO-8601 UTC check timestamp.")
     pl_hrep.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="Polling owner (default: omni).")
+    pl_hrep.add_argument("--sync-status", choices=["ok", "failed"], default=None,
+                         help="Result of the sender's own sync; marks the plugin as enabled and managed by the sender.")
+    pl_hrep.add_argument("--streams", default=None, help="Comma-separated streams the sender polls.")
+    pl_hrep.add_argument("--poll-schedule", default=None, help="The sender's schedule, e.g. 'every 30m'.")
     pl_hrep.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_hrep.set_defaults(func=_cmd_plugin_health_report)
 
