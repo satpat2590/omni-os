@@ -2,7 +2,69 @@
 
 Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-**Rule:** every Atma UAT rebuild ships a release: bump `VERSION`, add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
+**Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
+
+## v0.0.13 — 2026-12-19
+
+Covers everything merged since v0.0.12 (`35a6c97`). First release whose desktop apps update themselves; apps installed from earlier releases need one manual reinstall.
+
+### Omni Desktop and web app
+- Desktop app updates itself from signed GitHub releases: update banner, `latest.json` manifest, signing key in a tag-only `release` environment (#182)
+- `VERSION` is stamped into every web and desktop package, and CI fails on drift; installers now carry the release number, and the desktop version check works (#181)
+- Desktop sends every bridge request through the native client, so pairing works without CORS settings; clearer certificate hints when pairing fails (#179)
+- Offline check-ins and saved reads are kept per host, so switching hosts on desktop never sends one host's check-ins to another (#178)
+
+### Odin classifier and Soul Tree
+- Hierarchical and lexical scaling fixes, and BM25+ scale invariance, for larger Soul Trees (#176)
+- Tier 2: fix the train/eval mismatch and observer false abstains (#174), use a max-min safety margin in OOF logit-shift calibration (#173), fix `PyTorchEncoderTrainer` convergence and the Gardener ONNX gate (#172)
+
+### Gardener (Pi)
+- Interactive TUI startup menu, Atma target auto-detection and a custom green footer (#171)
+
+### Raga
+- Play, record and edit the Ensemble from the keyboard (#177)
+
+## v0.0.12 — 2026-12-18
+
+Covers everything merged since v0.0.11 (`eb8ea22`).
+
+### Gardener (Pi)
+- Fix Gardener TUI startup crash (`currentGitBranch` ReferenceError) and cache header info in `refreshStatus` so `render()` performs zero per-frame disk or git I/O (#168)
+
+### Raga
+- Raga Ensemble: play, edit and record a two-bar groove with a bundled CC0 sound bank and native WAV export (#169)
+
+## v0.0.11 — 2026-12-17
+
+Covers everything merged since v0.0.10 (`84ec894`).
+
+### Atma web app and bridge
+- Bridge web sign-in with scrypt passwords, revocable sessions, owner and viewer accounts, and a connections list; migration 026 (#143)
+- `/api/skill-tree` gains node ids, recency, active-task counts and drill-down endpoints (#144)
+- Legacy `static/mindmap.html` and `mindmap.py` retired in favor of the Atma web app at `/app/` (#150)
+- Atma UI overhaul: Twilight Sanctuary design and living organic Soul Tree (#151)
+- Unified Omni Host Gateway API under `/api/host/*` (#157)
+- Omni Studio UI redesign: Raga-aligned design system, Domain Rail, Host Control and PlatformBridge (#158)
+- Omni Desktop app: Tauri 2 shell for Mac and Windows (#159)
+
+### Board
+- Bridge, MCP board tools and core CLI use one repository board via `OMNI_BOARD_URL`, with compare-and-set card writes (#139, fixes #136)
+
+### Gardener (Pi)
+- Structured, secret-redacted telemetry and `gardener trace`; scope fence guardrails and retrain routing fixes (#142)
+- Green Gardener Pi theme, ASCII header and read-only `dharma_tasks` tool (#165)
+
+### Raga
+- Desktop listening room and local audio engine (#145); desktop tests registered in CI (#146)
+- Authenticated Raga host library, streaming and project revisions; migration 002 (#147)
+- Scoped foreground Spotify Connect actions in the provider (#148)
+- Glass Garden rendered with a deterministic sampler and synth (#149), editable in Sound Lab and Studio (#154)
+- Five audio-reactive scenes with per-scene controls (#152)
+- Launch Raga from Omni and package the three desktop targets (#153)
+- One Raga installation kept across local Mac builds (#160)
+- Two local decks, live rhythm coding and Mixxx crate export (#156)
+- Pairing with private Raga hosts; Spotify links open externally (#155)
+- Local DJ bridges for djay (MIDI) and VirtualDJ (loopback), partner app launchers, and Bloom glass keys in Perform (#166)
 
 ## v0.0.10 — 2026-12-15
 

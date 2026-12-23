@@ -314,8 +314,11 @@ class BM25SparseIndex:
 
         # Compute query-normalized saturation scale so a single high-IDF domain match
         # yields a calibrated [0, 1] sparse score, while action-only hits stay capped low.
+        # Scale against log(N + 1) relative to the baseline tree scale so BM25+ scores stay
+        # invariant as the Soul Tree grows from ~167 to 5,000+ nodes.
         hits: list[SparseHit] = []
         n_q_content = max(len(q_content_tokens), 1)
+        idf_scale = max(1.0, math.log(self.num_nodes + 1.0) / math.log(168.0))
         for doc_idx, bm25_val in raw_scores.items():
             c_hits = content_hits.get(doc_idx, 0)
             has_content = c_hits > 0
@@ -327,7 +330,7 @@ class BM25SparseIndex:
                     bm25_val *= 1.30
 
             # Smooth saturation into [0, 1]
-            norm_score = 1.0 - math.exp(-0.14 * bm25_val)
+            norm_score = 1.0 - math.exp(-0.14 * (bm25_val / idf_scale))
             if has_any_content_in_query and not has_content:
                 # Query contained real content/entity tokens (e.g. "Crime", "Punishment",
                 # "Dostoevsky") yet this candidate ONLY matched generic action words

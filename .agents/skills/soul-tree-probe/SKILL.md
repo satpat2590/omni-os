@@ -5,7 +5,7 @@ description: Probe a sample task across live instant capture, Odin classifiers, 
 
 # Probing & Triaging Atma Soul Tree Classification
 
-Follow this DB-free, read-only triage loop whenever a user submits a sample task to test tagging or reports a mis-tag (see `atma/soul_tree/AGENTS.md` and `.agents/agents/soul-tree/triager.md`):
+Follow this DB-free, read-only triage loop whenever a user submits a sample task to test tagging or reports a mis-tag (see `atma/soul_tree/AGENTS.md` and `.agents/plugins/omni-soul-tree/agents/soul-tree-triager.md`):
 
 1. **Run the live multi-backend probe (`probe` / `triage`):**
    ```bash

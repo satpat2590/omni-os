@@ -1,0 +1,160 @@
+.engines button[aria-pressed="true"] {
+  background: #314328;
+  color: var(--lime);
+  border-color: #76944f;
+}
+.perform .modeHint {
+  margin: 8px 0 18px;
+}
+.bridge .instructions {
+  margin: 14px 0;
+  min-height: 62px;
+}
+.instructions label {
+  margin-top: 6px;
+  color: var(--fg);
+}
+.instructions input[type="checkbox"] {
+  flex: none;
+}
+.bridge input[type="number"] {
+  background: #151a14;
+  border: 1px solid #454b41;
+  padding: 7px;
+  color: inherit;
+  width: 85px;
+}
+.remoteDeck,
+.bloom {
+  padding: 20px;
+  border: 1px solid #38403a;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #202620, #101311);
+}
+.remoteDeck strong {
+  font-size: 22px;
+}
+.dials,
+.actions,
+.notes,
+.tones {
+  display: grid;
+  gap: 8px;
+}
+.dials {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 22px 0;
+}
+.dials label {
+  display: grid;
+  text-align: center;
+  gap: 6px;
+  grid-template-columns: 100%;
+}
+.dials input {
+  width: 100%;
+}
+.dial {
+  width: min(5vw, 66px);
+  aspect-ratio: 1;
+  border: 2px solid #080a09;
+  justify-self: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #262c27 51%, #0b0e0b 53% 61%, transparent 63%),
+    conic-gradient(
+      from 225deg,
+      var(--lime) calc(var(--angle) + 135deg),
+      #364034 0 270deg,
+      transparent 0
+    );
+  box-shadow: 0 5px 8px #0006;
+  transform: none;
+}
+.dial:after {
+  content: "";
+  display: block;
+  height: 26%;
+  width: 2px;
+  margin: 13% auto;
+  background: var(--lime);
+  transform-origin: 50% 142%;
+  transform: rotate(var(--angle));
+}
+.actions {
+  grid-template-columns: repeat(3, 1fr);
+}
+.actions span,
+.notes span {
+  display: block;
+  margin-top: 5px;
+}
+.actions button:first-child {
+  color: var(--lime);
+  border-color: currentColor;
+}
+.bloom {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24% 1fr;
+  gap: 22px;
+  margin-top: 10px;
+  background: radial-gradient(ellipse at 10% 60%, #24362c, #101613 60%);
+}
+.bloom svg {
+  width: 100%;
+  max-height: 224px;
+  fill: none;
+  stroke-width: 0.65;
+  stroke-opacity: 0.65;
+}
+.bloom g {
+  animation: chord 0.7s ease-out;
+}
+@keyframes chord {
+  from {
+    transform: rotate(-20deg) scale(0.73);
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bloom g {
+    animation: none;
+  }
+}
+.tones {
+  grid-template-columns: 1fr 1fr;
+  margin: 14px 0;
+  gap: 24px;
+}
+.notes {
+  grid-template-columns: repeat(8, 1fr);
+}
+.notes button {
+  height: 86px;
+  border-bottom: 4px solid #496153;
+  background: linear-gradient(#333f38, #1b211c);
+}
+.notes button.hit span {
+  color: #283427;
+}
+@media (max-width: 1000px) {
+  .bridge .console {
+    grid-template-columns: 1fr;
+  }
+  .bridge .blend {
+    width: 92%;
+    grid-row: 2;
+  }
+  .bloom {
+    padding: 12px;
+    gap: 10px;
+    grid-template-columns: 18% 1fr;
+  }
+  .notes {
+    gap: 3px;
+  }
+  .dials {
+    margin: 10px 0;
+  }
+}
