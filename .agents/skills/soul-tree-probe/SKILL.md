@@ -13,7 +13,7 @@ Follow this DB-free, read-only triage loop whenever a user submits a sample task
      [--description "..."] \
      [--hint <root>] \
      [--expected <node_id|abstain>] \
-     [--backends instant,local,coarse_to_fine,dual_system,semantic] \
+     [--backends instant,flat_fusion,local,coarse_to_fine,dual_system,semantic] \
      [--file <path/to/tree_or_pack>] \
      [--nlp-dir <path/to/onnx_dir>] \
      [--create-card] [--ready] [--json]
@@ -25,7 +25,7 @@ Follow this DB-free, read-only triage loop whenever a user submits a sample task
    For batch runs, ad-hoc sample task lists (`{"title", "expected"}` or unlabeled `{"title"}`), or curated benchmarks (session-cached tree, NLP dir, catalog, and classifiers):
    ```bash
    atma/bin/atma soul-tree probe-suite <benchmark_or_tasks.json> \
-     [--backends instant,local,coarse_to_fine,dual_system,semantic] \
+     [--backends instant,flat_fusion,local,coarse_to_fine,dual_system,semantic] \
      [--bucket <broad_l1|mid_l2|granular_l3|ood_abstain|unlabeled|case_bucket>] \
      [--min-closeness <0.0..1.0>] \
      [--format text|markdown|json] [--json] \

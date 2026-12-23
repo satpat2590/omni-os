@@ -41,7 +41,7 @@ Whenever a user reports a wrong tag, tests a new task phrasing, or wants to insp
      [--description "..."] \
      [--hint <root>] \
      [--expected <node_id|abstain>] \
-     [--backends instant,local,coarse_to_fine,dual_system,semantic] \
+     [--backends instant,flat_fusion,local,coarse_to_fine,dual_system,semantic] \
      [--create-card] [--ready] [--json]
    ```
    (`atma/bin/atma soul-tree triage` is an alias for `probe`.)

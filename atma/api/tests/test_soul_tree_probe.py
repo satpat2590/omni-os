@@ -91,7 +91,7 @@ def test_probe_crime_and_punishment_is_db_free_and_preserves_router_cache(monkey
     assert report["tree"]["name"] == "omni-soul-tree"
     assert report["tree"]["node_count"] >= 137
     assert report["primary_backend"] == "instant"
-    assert set(report["backends"]) == {"instant", "local", "coarse_to_fine", "dual_system", "semantic"}
+    assert set(report["backends"]) == {"instant", "flat_fusion", "local", "coarse_to_fine", "dual_system", "semantic"}
 
     # Instant and local ran cleanly without Postgres; semantic reported unavailable gracefully.
     instant = report["backends"]["instant"]

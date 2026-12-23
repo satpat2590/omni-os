@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from functools import lru_cache
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
@@ -311,6 +312,7 @@ _CONCEPT_SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 
+@lru_cache(maxsize=65536)  # a benchmark run asks for the same few thousand words millions of times
 def stem_token(token: str) -> str:
     """Lightweight deterministic English stemmer (safe for unicode/CJK tokens)."""
     t = token.casefold()
@@ -350,7 +352,12 @@ _GENERIC_ACTION_STEMS: frozenset[str] = frozenset(stem_token(w) for w in _GENERI
 
 
 def stemmed_tokens(text: str) -> list[str]:
-    return [stem_token(tok) for tok in tokenize(text, remove_stopwords=True)]
+    return list(_stemmed(text or ""))
+
+
+@lru_cache(maxsize=32768)  # every task is compared with the same node texts
+def _stemmed(text: str) -> tuple[str, ...]:
+    return tuple(stem_token(tok) for tok in tokenize(text, remove_stopwords=True))
 
 
 def bigrams(tokens: Sequence[str]) -> set[tuple[str, str]]:
@@ -381,6 +388,9 @@ def expand_tokens_with_synonyms(tokens: Sequence[str]) -> dict[str, float]:
     return weights
 
 
+_UNNAMED_OBJECT_RE = re.compile(r"\b(?:it|this|that|these|those|them)\b", re.I)
+
+
 def detect_abstention_signal(title: str, description: str = "") -> str | None:
     """Detect negation, observer-only phrasing, or purely vague tasks."""
     title_s = (title or "").strip()
@@ -401,6 +411,9 @@ def detect_abstention_signal(title: str, description: str = "") -> str | None:
     meaningful = tokenize(combined, remove_stopwords=True)
     if not meaningful:
         return "no_content_tokens"
+    # "Book it", "Sort that out": the thing itself was never named.
+    if not desc_s and len(meaningful) == 1 and _UNNAMED_OBJECT_RE.search(title_s):
+        return "vague_task"
 
     return None
 

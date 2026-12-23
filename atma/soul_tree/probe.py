@@ -35,6 +35,7 @@ from .schema import DEFAULT_TREE_PATH, SoulNode, SoulTree, load_tree, resolve_tr
 
 DEFAULT_PROBE_BACKENDS: tuple[str, ...] = (
     "instant",
+    "flat_fusion",
     "local",
     "coarse_to_fine",
     "dual_system",

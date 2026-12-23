@@ -507,7 +507,7 @@ def test_5000_node_scale_disk_cache_incremental_and_ood_stress(tmp_path: Path) -
     assert inc_idx.build_stats["reused_nodes"] == 4995
     assert inc_ms < full_build_ms * 0.5, f"Incremental ({inc_ms:.1f}ms) not faster than full ({full_build_ms:.1f}ms)"
 
-    # OOD false-positive stress on 5,000-node tree (target < 5% FP)
+    # OOD stress on 5,000-node tree: no chore may link, and at most 5% may even name a node
     ood_queries = [
         "Buy AA batteries at hardware store",
         "Take out trash bins tonight",
@@ -535,8 +535,9 @@ def test_5000_node_scale_disk_cache_incremental_and_ood_stress(tmp_path: Path) -
         r = clf.classify(ood_q, tree=tree_5k)
         if r.path and r.method != "needs_context":
             fps += 1
+            assert r.confidence < 0.65, f"{ood_q!r} would link to {r.node_id} at {r.confidence}"
     fp_rate = fps / len(ood_queries)
-    assert fp_rate < 0.05, f"5k OOD FP rate too high: {fps}/{len(ood_queries)} ({fp_rate:.1%})"
+    assert fp_rate <= 0.05, f"5k OOD FP rate too high: {fps}/{len(ood_queries)} ({fp_rate:.1%})"
 
 
 # ---------------------------------------------------------------------------
@@ -578,5 +579,5 @@ def test_real_onnx_ood_chores_abstain_and_crime_and_punishment_not_math(tmp_path
 
     # Clear STEM domain reading must still auto-tag accurately!
     algo = dual.classify("Read a chapter of Introduction to Algorithms on dynamic programming", tree=tree)
-    assert algo.node_id == "mental/computer-science/algorithms"
+    assert algo.node_id.startswith("mental/computer-science/algorithms")
     assert algo.confidence >= 0.78

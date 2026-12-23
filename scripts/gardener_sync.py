@@ -104,9 +104,16 @@ def encoder_scorer(directory, node_ids):
     return score
 
 
+def production_model(nlp):
+    """The backend Atma routes with by default, so a tier 0 gate measures what people will get."""
+    from utils import router
+    from utils.classifiers.base import get_classifier
+
+    return get_classifier(router.DEFAULT_BACKEND, nlp_dir=nlp)
+
+
 def candidate(tier, directory, nlp):
     from utils.classifiers.base import SoulTreeView
-    from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
     from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
     from utils.classifiers.eval import (evaluate, evaluate_trained_split, check_expansion_regression_gate,
                                         load_latest_trained_snapshot, trained_node_ids_from_snapshot)
@@ -117,7 +124,7 @@ def candidate(tier, directory, nlp):
     dev, holdout = split_cases(json.loads(BENCH.read_text())["cases"])
     manifest = directory / "manifest.json"
     if tier == 0:
-        model = DualSystemClassifier(system1=CoarseToFineGraphClassifier(nlp_dir=nlp))
+        model = production_model(nlp)
         metadata = {"backend_type": "reembed_only", "tree_hash": compute_tree_hash(view)}
     else:
         backend = {1: "prototype_head", 2: "pytorch_encoder"}[tier]

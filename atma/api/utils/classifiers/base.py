@@ -315,6 +315,8 @@ class TreeNode:
     includes: tuple[str, ...] = ()
     excludes: tuple[str, ...] = ()
     governance: Any = None
+    # Nodes in other roots that a task here also belongs to (Yoga: physical, and mental).
+    also_in: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -489,6 +491,18 @@ class SoulTreeView:
     def get_node(self, node_id: str) -> TreeNode | None:
         return self._by_id.get(node_id)
 
+    def second_homes(self, node_id: str) -> list[TreeNode]:
+        """Nodes in other roots a task on this node also belongs to.
+
+        Read from the node's ``also_in``, or from its nearest ancestor that has one, so declaring
+        Yoga covers every style of yoga under it.
+        """
+        node = self._by_id.get(node_id)
+        while node is not None and not node.also_in:
+            node = self._by_id.get(node.parent) if node.parent else None
+        found = [self._by_id.get(other) for other in node.also_in] if node is not None else []
+        return [home for home in found if home is not None]
+
     def children_of(self, category: str, parent_id: str | None = None) -> list[TreeNode]:
         return list(self._children.get((category, parent_id), ()))
 
@@ -618,6 +632,7 @@ class SoulTreeView:
                     includes=includes,
                     excludes=excludes,
                     governance=entry.get("governance"),
+                    also_in=_parse_str_tuple(entry.get("also_in")),
                 )
             )
 
@@ -734,6 +749,11 @@ _REGISTRY: dict[str, tuple[ClassifierFactory, str]] = {}
 # Lazy built-in backend aliases resolved on demand in get_classifier() so optional
 # or heavier classifier modules are never imported until actually requested.
 _LAZY_BACKENDS: dict[str, tuple[str, str, str]] = {
+    "flat_fusion": (
+        ".flat_fusion",
+        "FlatFusionClassifier",
+        "Default. Scores every node at once; an optional local model settles close calls.",
+    ),
     "onnx_flat": (
         ".flat_discriminative",
         "ONNXFlatMultiLabelClassifier",
