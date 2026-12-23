@@ -32,6 +32,8 @@ core/bin/omni-board comment 12 "core: 138 passed; api: 105 passed"
 core/bin/omni-board link 12 --pr https://github.com/satpat2590/omni-os/pull/7
 core/bin/omni-board move 12 review
 core/bin/omni-board release 12 --note "stopping: blocked on a decision, see comment"
+core/bin/omni-board sync --dry-run                 # preview cards whose linked PRs are merged
+core/bin/omni-board sync --force                   # move them to done (including stale claims)
 scripts/omni-dispatch delegate 12 --harness antigravity --review-tier auto
 scripts/omni-dispatch plan 12 --json             # build structured card brief & launch plan (auto-profiles soul-tree cards)
 ```
@@ -52,6 +54,16 @@ privileges are missing.
 - **`board not configured`**: `OMNI_BOARD_URL` is unset. Do not point the command at an instance database.
 - **`board identity mismatch`**: this URL is a different board. Stop. Do not run `migrate`.
 - Copying the board into git is planned, and only when a person asks. It will open a pull request with the board's state. That command does not exist yet. Do not invent it.
+
+## Reconciling merged pull requests
+
+`omni board sync` checks the `pr_url` on every open card with `gh pr view`, and moves a card to
+`done` when its pull request is merged, releasing the claim and recording the merged PR in the
+card's history. It is repeatable: cards already `done` are ignored. Run `sync --dry-run` first.
+A merged card held by another agent is refused unless you pass `--force`, which is recorded; use
+that for stale claims. `--merged-pr URL_OR_NUMBER` (repeatable) supplies the merged set directly
+and skips the GitHub lookup, which is useful when offline or for a card whose PR was not linked.
+Bare PR numbers refer to the repository in `config/board.yaml`.
 
 ## What the statuses mean
 
