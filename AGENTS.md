@@ -3,15 +3,17 @@
 This file is the contract for every agent that changes this repository: Claude Code, Codex,
 OpenCode, Pi, or anything else. `CLAUDE.md` imports it. Read it before changing anything.
 
-Omni OS is Omni's self-hostable platform for personal growth: it runs a person's Atma and the
-domains that automate parts of their life. Today it installs on the owner's Mac. **Atma** (`atma/`)
-is its growth core and the one built-in domain, organized around three pillars: **Dharma** (personal task manager, routines,
-schedules, and completions), **Soul Tree** (swappable hierarchical taxonomy of subjects & skills,
-curation tooling, and classification pipeline), and **Dokim** (governance rules, verification,
-testing, and validated point awarding). **Core** (`core/`) is the platform: the job registry, the
-runner, the run ledger, and the development board. The full map is in
-`.agents/skills/omni-architecture/SKILL.md`; what Omni OS is, and how Atma and domains fit
-together, is in `docs/OMNI-OS.md`.
+Omni OS is a self-hostable platform for personal growth. It runs a person's Atma and the domains
+that automate parts of their life. The host installs on a Mac; the web and desktop apps connect to it.
+
+| Part | Path | What it is |
+|---|---|---|
+| **Atma** | `atma/` | The growth core: **Dharma** (tasks, routines, completions), the **Soul Tree** (skills taxonomy and its Odin classifiers) and **Dokim** (verification and points) |
+| **Core** | `core/` | The platform: job registry, runner, run ledger, development board |
+| **Omni app** | `web/` | One frontend for the browser and the Tauri desktop app |
+| **Raga** | `raga/` | The music and listening domain |
+
+What Omni OS is: `docs/OMNI-OS.md`. The full component map: `.agents/skills/omni-architecture/SKILL.md`.
 
 ## Where you are decides what you may do
 
@@ -118,37 +120,40 @@ short: the Atma API and the board need a **local** Postgres (`ATMA_TEST_SERVER_U
 
 | Skill | Use it when |
 |---|---|
-| `omni-board` | Reading or updating the board: finding work, claiming, handing off. |
 | `omni-change` | Making any change, start to finish. |
+| `omni-board` | Finding work, claiming, handing off. |
 | `omni-test` | Choosing and running the right tests. |
-| `omni-review` | Reviewing a branch or a pull request, yours or someone else's. |
-| `omni-architecture` | You need to know how a part works, or where something belongs. |
-| `omni-migrations` | You're changing a database schema. |
-| `omni-release` | Opening or merging base PRs on GitHub from the production forgery, or deploying merged `main` to production with the owner's OK. |
-| `atma-soul-tree` | You need the Soul Tree schema v2, Soul Tree Pack, or general `atma soul-tree` CLI reference. |
-| `soul-tree-probe` | You're probing how live capture + Odin classifiers tag a task, diagnosing mis-tags, or triaging onto the Soul Tree board. |
-| `soul-tree-curate` | You're adding, splitting, merging, moving, or refining nodes, rubrics, examples, and stratified benchmarks in Atma's Soul Tree. |
-| `soul-tree-audit` | You're running independent strict validation, dense semantic audit, drift tiering, `expand-check`, and hygiene checks. |
-| `soul-tree-retrain` | You're executing Tier 0/1/2 classifier refreshes, calibration, full retraining, or trained baseline snapshots after Soul Tree drift. |
+| `omni-review` | Reviewing a branch or pull request, yours or someone else's. |
+| `omni-architecture` | Finding how a part works, or where something belongs. |
+| `omni-migrations` | Changing a database schema. |
+| `omni-release` | Merging base PRs, or deploying merged `main` with the owner's OK. |
+| `atma-soul-tree` | Soul Tree schema, packs and CLI reference. |
+| `soul-tree-probe` | Diagnosing how a task is tagged. |
+| `soul-tree-curate` | Editing nodes, rubrics, examples and benchmarks. |
+| `soul-tree-audit` | Independently verifying a Soul Tree change. |
+| `soul-tree-retrain` | Refreshing or retraining classifiers after drift. |
 
-For any work inside `atma/soul_tree/`, read the folder-local rules in `atma/soul_tree/AGENTS.md` (and `.agents/agents/soul-tree/manifest.yaml`) before editing.
+## Domains and scope
 
-## Three-Tier Agentic Hierarchy & Scope Fence
+Each domain has local rules (read them before editing there) and a manifest at
+`.agents/agents/<domain>/manifest.yaml`.
 
-| Tier | Domain | Local Rules | Manifest | Fence |
-|---|---|---|---|---|
-| Tier 1 | `platform` (alias `omni`) | `core/AGENTS.md` | `.agents/agents/platform/manifest.yaml` | Unfenced (`fence_mode: none`) |
-| Tier 2 | `atma` (template: `docs/DOMAIN-AGENT-TEMPLATE.md`) | `atma/AGENTS.md` | `.agents/agents/atma/manifest.yaml` | Unfenced (`fence_mode: none`) |
-| Tier 2 | `raga` (music and listening; `docs/RAGA.md`) | `raga/AGENTS.md` | `.agents/agents/raga/manifest.yaml` | Unfenced (`fence_mode: none`) |
-| Tier 3 | `soul-tree` | `atma/soul_tree/AGENTS.md` | `.agents/agents/soul-tree/manifest.yaml` | `deny_only` (blocks `odin` + governance/secrets) |
-| Tier 3 | `odin` | `atma/soul_tree/AGENTS.md` | `.agents/agents/odin/manifest.yaml` | `deny_only` (blocks `soul-tree` + governance/secrets) |
+| Domain | Local rules | Fence |
+|---|---|---|
+| `platform` (alias `omni`) | `core/AGENTS.md` | None |
+| `atma` | `atma/AGENTS.md` | None |
+| `raga` | `raga/AGENTS.md` | None |
+| `soul-tree` | `atma/soul_tree/AGENTS.md` | Can't edit `odin` files, governance or secrets |
+| `odin` | `atma/soul_tree/AGENTS.md` | Can't edit `soul-tree` files, governance or secrets |
 
-**Pi Gardener exception.** The standalone `gardener` launcher sets `OMNI_SCOPE=gardener`.
-Pi may edit both Soul Tree content and related Odin classifier code with regression tests.
-The allowlist in `.agents/agents/gardener/manifest.yaml` applies. See [Gardener](docs/GARDENER.md).
-The owner reviews and merges release PRs.
-
-**Scope fence behavior for standard domain agents:** Only `soul-tree` and `odin` are fenced (mutually against each other); `atma` and `platform` are unfenced and never auto-set `OMNI_SCOPE`. An unknown, stale, or non-fenced `OMNI_SCOPE` fails closed in `scripts/hooks/pre-commit` — clear it with `unset OMNI_SCOPE` (or `OMNI_ALLOW_OUT_OF_SCOPE=1` for cross-cutting commits). File separate `--domain <slug>` cards instead of editing outside your tier.
+- For work outside your domain, file a `--domain <slug>` card instead of editing.
+- Only `soul-tree` and `odin` set `OMNI_SCOPE`. An unknown or stale value fails closed in
+  `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
+  `OMNI_ALLOW_OUT_OF_SCOPE=1`.
+- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which may edit both the Soul Tree and related
+  Odin code within `.agents/agents/gardener/manifest.yaml`. The owner reviews and merges its release
+  PRs. See [Gardener](docs/GARDENER.md).
+- New domains follow `docs/DOMAIN-AGENT-TEMPLATE.md`.
 
 ## This machine
 
