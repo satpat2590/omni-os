@@ -258,6 +258,7 @@ class HierarchicalClassifier:
         description: str,
         *,
         allow_split: bool,
+        allow_tie_probe: bool = True,
         used_backend: str,
         parent_score: float | None = None,
     ) -> tuple[list[_BranchCandidate], list[DrillStep], int, str | None, str]:
@@ -439,6 +440,7 @@ class HierarchicalClassifier:
                     title,
                     description,
                     allow_split=False,
+                    allow_tie_probe=False,
                     used_backend=used_backend,
                     parent_score=eff_a,
                 )
@@ -452,6 +454,7 @@ class HierarchicalClassifier:
                     title,
                     description,
                     allow_split=False,
+                    allow_tie_probe=False,
                     used_backend=used_backend,
                     parent_score=eff_b,
                 )
@@ -534,8 +537,95 @@ class HierarchicalClassifier:
                     )
                 return [], steps, evaluated, stop_a or stop_b, used_backend
 
-            # Stop at parent when two siblings tie tightly (ambiguous child choice).
+            # When two internal sibling branches tie tightly, probe one level deeper (bounded
+            # once per branch) before giving up: large multi-child pillars often tie on coarse
+            # descendant hints even when one branch has a decisive child match.
             if len(ranked) > 1 and (best_score - second_score) < self.tie_margin:
+                if (
+                    allow_tie_probe
+                    and second_id is not None
+                    and (
+                        bool(tree.children_of(root, best_id))
+                        or bool(tree.children_of(root, second_id))
+                    )
+                ):
+                    first_node = tree.get_node(best_id)
+                    second_node = tree.get_node(second_id)
+                    cands_a, steps_a, eval_a, stop_a, backend_a = self._drill_subtree(
+                        tree,
+                        root,
+                        first_node,
+                        level + 1,
+                        (),
+                        task_text,
+                        title,
+                        description,
+                        allow_split=False,
+                        allow_tie_probe=False,
+                        used_backend=used_backend,
+                        parent_score=best_score,
+                    )
+                    cands_b, steps_b, eval_b, stop_b, backend_b = self._drill_subtree(
+                        tree,
+                        root,
+                        second_node,
+                        level + 1,
+                        (),
+                        task_text,
+                        title,
+                        description,
+                        allow_split=False,
+                        allow_tie_probe=False,
+                        used_backend=used_backend,
+                        parent_score=second_score,
+                    )
+                    evaluated += eval_a + eval_b
+                    cand_a = cands_a[0] if cands_a else None
+                    cand_b = cands_b[0] if cands_b else None
+                    conf_a = (
+                        _aggregate_path_confidence((best_score, *cand_a.step_probs))
+                        if cand_a is not None
+                        else 0.0
+                    )
+                    conf_b = (
+                        _aggregate_path_confidence((second_score, *cand_b.step_probs))
+                        if cand_b is not None
+                        else 0.0
+                    )
+                    winner: tuple[str, float, _BranchCandidate, list[DrillStep], str | None, str] | None = None
+                    if cand_a is not None and (cand_b is None or (conf_a - conf_b) >= self.tie_margin):
+                        winner = (best_id, best_score, cand_a, steps_a, stop_a, backend_a)
+                    elif cand_b is not None and (cand_a is None or (conf_b - conf_a) >= self.tie_margin):
+                        winner = (second_id, second_score, cand_b, steps_b, stop_b, backend_b)
+                    if winner is not None:
+                        win_id, win_score, win_cand, win_steps, win_stop, win_backend = winner
+                        steps.append(
+                            DrillStep(
+                                level=level,
+                                scope=scope,
+                                candidates_count=len(child_choices),
+                                chosen=win_id,
+                                score=win_score,
+                                scores=step_scores,
+                                reason="disambiguated_tie",
+                            )
+                        )
+                        steps.extend(win_steps)
+                        return (
+                            [
+                                _BranchCandidate(
+                                    root=root,
+                                    node=win_cand.node,
+                                    step_probs=(*step_probs, win_score, *win_cand.step_probs),
+                                    backend=win_backend,
+                                )
+                            ],
+                            steps,
+                            evaluated,
+                            win_stop,
+                            win_backend,
+                        )
+
                 reason = "ambiguous_children_tie"
                 steps.append(
                     DrillStep(

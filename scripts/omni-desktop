@@ -17,6 +17,11 @@ Commands:
 EOF
 }
 
+# The Tauri CLI is pinned in web/package.json; install it with the rest of web/ when it's missing.
+ensure_cli() {
+  [ -x node_modules/.bin/tauri ] || npm ci --no-audit --no-fund
+}
+
 cmd="${1:-}"
 if [ -z "$cmd" ]; then
   usage >&2
@@ -27,11 +32,13 @@ shift
 case "$cmd" in
   dev)
     cd "$WEB_DIR"
-    exec npx --yes @tauri-apps/cli@2 dev "$@"
+    ensure_cli
+    exec npx tauri dev "$@"
     ;;
   build)
     cd "$WEB_DIR"
-    exec npx --yes @tauri-apps/cli@2 build "$@"
+    ensure_cli
+    exec npx tauri build "$@"
     ;;
   test)
     exec cargo test --manifest-path "$TAURI_MANIFEST" --locked "$@"

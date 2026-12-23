@@ -1,0 +1,36 @@
+# Omni documentation
+
+New here? Start with the [project README](../README.md), then the [user guide](USER-GUIDE.md).
+
+## Using Omni
+
+| Page | What it covers |
+|---|---|
+| [User guide](USER-GUIDE.md) | Tasks, classification, the command line, updating, uninstalling |
+| [What Omni OS is](OMNI-OS.md) | How Atma, domains and the platform fit together |
+| [Omni Desktop](OMNI-DESKTOP.md) | The Mac and Windows app: hosts, certificates, builds |
+| [Web app](../web/README.md) | Pairing a browser or phone, offline use |
+| [Raga](RAGA.md) | Music and listening: [desktop](RAGA-DESKTOP.md), [host](RAGA-HOST.md), [performing](RAGA-PERFORM.md) |
+| [WHOOP](WHOOP-INTEGRATION.md) and [Spotify](SPOTIFY-REMOTE.md) | Connecting outside services |
+
+## How it works
+
+| Page | What it covers |
+|---|---|
+| [Product requirements](PRODUCT.md) | What the base does today |
+| [Data model](DATA-MODEL.md) | Records and how they relate |
+| [Classifiers](ATMA-CLASSIFIERS.md) | How tasks reach the Soul Tree ([score calibration](DUAL-SYSTEM-GATING.md), [baseline](benchmarks/classifier-baseline-2026-12-05.md)) |
+| [Soul Tree packages](../atma/soul_tree/PACKAGES.md) | Sharing and swapping trees |
+| [Dokim](DOKIM-ARCHITECTURE.md) | Verifying check-ins ([Japanese learning](DOKIM-JAPANESE-LEARNING.md)) |
+| [Accountability](ATMA-ACCOUNTABILITY.md) | Reminders and prompts |
+| [Plugins](PLUGINS.md) | Provider connections and their [data model](PLUGIN-DATA-MODEL.md) |
+
+## Building Omni
+
+| Page | What it covers |
+|---|---|
+| [Development](DEVELOPMENT.md) | Setup, the board, tests, releases |
+| [Agent rules](../AGENTS.md) | The contract for coding agents |
+| [Adding a domain](DOMAIN-AGENT-TEMPLATE.md) | Template for a new domain |
+| [Gardener](GARDENER.md) | The Soul Tree curation agent |
+| [Home lab](LAB.md) | Testing installs across machines |

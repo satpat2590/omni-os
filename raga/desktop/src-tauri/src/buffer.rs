@@ -17,6 +17,8 @@ struct Chunk {
     len: usize,
 }
 pub struct Buffered {
+    // Position counts decoded interleaved samples only. Ignore underrun silence.
+    pub position: Arc<std::sync::atomic::AtomicU64>,
     pub failed: Arc<AtomicBool>,
     silence: u16,
     queue: Receiver<Chunk>,
@@ -79,6 +81,7 @@ impl Buffered {
         });
         Self {
             failed,
+            position: Arc::default(),
             silence: 0,
             queue,
             seek,
@@ -119,6 +122,7 @@ impl Iterator for Buffered {
         }
         let value = self.block.samples[self.index];
         self.index += 1;
+        self.position.fetch_add(1, Ordering::Relaxed);
         Some(value)
     }
 }
@@ -143,6 +147,10 @@ impl Source for Buffered {
                 underlying_source: "decoder unavailable",
             })?;
         self.generation = next;
+        self.position.store(
+            (time.as_secs_f64() * self.rate as f64 * self.channels as f64).round() as u64,
+            Ordering::Relaxed,
+        );
         self.silence = 0;
         self.block.len = 0;
         Ok(())
@@ -159,6 +167,8 @@ mod tests {
             [vec![1.; 1024], vec![2.; 1024]].concat(),
         ));
         source.try_seek(Duration::from_secs(1)).unwrap();
+        let position = source.position.clone();
+        assert_eq!(position.load(Ordering::Relaxed), 1024);
         let mut count = 0;
         let start = std::time::Instant::now();
         for sample in source {
@@ -168,6 +178,7 @@ mod tests {
                 count += 1
             }
         }
+        assert_eq!(position.load(Ordering::Relaxed), 2048);
         assert_eq!(count, 1024)
     }
 

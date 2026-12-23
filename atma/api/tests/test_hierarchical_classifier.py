@@ -1175,3 +1175,63 @@ def test_two_tag_widened_probing_conditional_confidence_and_same_root_multi_tag(
     }
     assert same_root.confidence > 0.90
     assert same_root.secondary[0].confidence > 0.90
+
+
+def test_internal_l1_tie_disambiguated_by_child_probe_without_dropping_winning_root():
+    """Tight L1 ties between internal pillars probe one level deeper instead of dropping the winning root."""
+    tree = SoulTreeView.from_catalog()
+
+    class L1TieDisambiguationScorer:
+        name = "stub"
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                return {"physical": 0.65, "mental": 0.45, "financial": 0.05, "social": 0.05}
+            if scope == "physical":
+                # Tight L1 tie (< 0.06 tie_margin) between two internal branches.
+                return {
+                    c.id: (0.64 if c.id == "physical/movement" else 0.61 if c.id == "physical/strength-training" else 0.05)
+                    for c in choices
+                }
+            if scope == "physical/movement":
+                return {c.id: (0.82 if c.id == "physical/movement/walking" else 0.05) for c in choices}
+            if scope == "physical/strength-training":
+                return {c.id: 0.12 for c in choices}
+            if scope == "mental":
+                return {c.id: (0.52 if c.id == "mental/computer-science" else 0.05) for c in choices}
+            return {c.id: 0.05 for c in choices}
+
+    res = HierarchicalClassifier(L1TieDisambiguationScorer(), enable_catalog_fastpath=False).classify(
+        "Take a stroll around the neighborhood",
+        tree=tree,
+    )
+    assert res.category == "physical"
+    assert res.path == ["Movement", "Walking"]
+    assert any(s.reason == "disambiguated_tie" for s in res.trace)
+
+    # When both tied L1 branches remain equally strong deeper down, it still falls back to ambiguous_children_tie.
+    class TrulyTiedScorer:
+        name = "stub"
+
+        def score_choices(self, task_text, choices, *, context=None):
+            scope = (context or {}).get("scope")
+            if scope == "roots":
+                return {"physical": 0.70, "mental": 0.05, "financial": 0.05, "social": 0.05}
+            if scope == "physical":
+                return {
+                    c.id: (0.65 if c.id == "physical/movement" else 0.63 if c.id == "physical/strength-training" else 0.05)
+                    for c in choices
+                }
+            if scope == "physical/movement":
+                return {c.id: (0.72 if c.id == "physical/movement/walking" else 0.05) for c in choices}
+            if scope == "physical/strength-training":
+                return {c.id: (0.72 if c.id == "physical/strength-training/deadlifts" else 0.05) for c in choices}
+            return {c.id: 0.05 for c in choices}
+
+    tied = HierarchicalClassifier(TrulyTiedScorer(), enable_catalog_fastpath=False).classify(
+        "Ambiguous dual physical prompt",
+        tree=tree,
+    )
+    assert tied.method == "needs_context"
+    assert tied.abstain_reason == "ambiguous_children_tie"

@@ -1,7 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod bridge;
 mod buffer;
 mod catalog;
 mod demo;
+mod ensemble;
+mod perform;
+mod remote;
 mod studio;
 use base64::Engine;
 use catalog::{resolve, Store};
@@ -119,7 +123,7 @@ fn start_source(
     ticket: Option<usize>,
 ) -> Result<(), String> {
     use std::sync::atomic::Ordering::SeqCst;
-    let mut guard = output.lock().unwrap();
+    let guard = output.lock().unwrap();
     if let Some(ticket) = ticket {
         if studio::GENERATION.load(SeqCst) != ticket {
             return Ok(());
@@ -127,6 +131,14 @@ fn start_source(
     } else {
         studio::GENERATION.fetch_add(1, SeqCst);
     }
+    play_source(guard, id, volume, source)
+}
+fn play_source(
+    mut guard: std::sync::MutexGuard<'_, Option<Player>>,
+    id: i64,
+    volume: f32,
+    source: impl Source + Send + 'static,
+) -> Result<(), String> {
     let stream = if let Some(old) = guard.take() {
         old.sink.stop();
         old._stream
@@ -262,8 +274,28 @@ fn main() {
             Ok(())
         })
         .manage(Output::default())
+        .manage(perform::Stage::default())
         .invoke_handler(tauri::generate_handler![
+            remote::spotify_open,
+            remote::remote,
+            remote::remote_ticket,
+            remote::remote_play,
+            remote::remote_stop,
+            bridge::bridge_ports,
+            bridge::bridge_connect,
+            bridge::bridge_send,
+            bridge::bridge_status,
+            bridge::open_dj,
+            perform::deck,
+            perform::mix,
+            perform::midi,
+            perform::strike,
+            perform::chime,
+            perform::crate_export,
+            perform::reset_stage,
+            perform::live,
             studio::studio,
+            ensemble::ensemble_save,
             studio::studio_default,
             studio::studio_stop,
             studio::studio_ticket,
