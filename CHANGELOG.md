@@ -4,6 +4,20 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.15 — 2026-12-23
+
+Covers everything merged since v0.0.14 (`e53cea8`).
+
+### Plugins
+- The app shows the real plugin status: a good sync records `ok`, a bridge health check without credentials no longer overwrites a working plugin, a sync older than 48 hours is an error, and Omni core reports the status of plugins it polls (e.g. Spotify) to Atma. The Plugins screen shows the last sync and locks settings of Omni-managed plugins (#185, OMNI-307)
+
+### Soul Tree and Odin
+- Soul Tree grows from 247 to 999 nodes, with 1,504 new benchmark cases; `atma soul-tree import` adds a batch of nodes and cases whole or not at all (#188, OMNI-308)
+- Flat fusion is the default classifier backend (`ATMA_CLASSIFIER_BACKEND` overrides it): fewer automatic links, about half as many wrong links. Optional local decision model for close calls, off by default (#188, OMNI-308)
+- Two homes: a node can name a second home in another root (`also_in`, set on 11 nodes), and its tasks are linked to both; stored routes are refreshed when second homes or the decision model change (#188, OMNI-308)
+- The tree loads about 8x faster and is cached while unchanged; Atma API tests run in parallel in CI (#188, OMNI-308)
+- Known gap: the 752 new nodes do not yet meet the release gate (66.8% linked, 9.7% wrong), and no trained pack or snapshot ships with them (#188, OMNI-308)
+
 ## v0.0.14 — 2026-12-22
 
 Covers everything merged since v0.0.13 (`ade960c`).
