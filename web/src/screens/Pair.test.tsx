@@ -1,10 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { createTauriPlatformBridge, setPlatformForTest } from "../platform";
 import { suggestedBridge } from "../store/connection";
-import { Pair, SignIn } from "./Pair";
+import { offlineMessage, Pair, SignIn } from "./Pair";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  setPlatformForTest(null);
+  vi.unstubAllGlobals();
+});
 
 it("exports SignIn as an alias for Pair", () => {
   expect(SignIn).toBe(Pair);
@@ -111,4 +115,27 @@ it("suggests the bridge that served the app", () => {
   );
   expect(suggestedBridge({ origin: "http://localhost:5173", pathname: "/", protocol: "http:" })).toBe("");
   expect(suggestedBridge({ origin: "tauri://localhost", pathname: "/app/", protocol: "tauri:" })).toBe("");
+});
+
+it("says what most likely fixes an unreachable bridge", () => {
+  expect(offlineMessage("bridge.local:8766", false, false)).toContain("install its CA on this device");
+  expect(offlineMessage("bridge.local:8766", true, false)).toContain("paste its CA fingerprint below");
+  expect(offlineMessage("bridge.local:8766", true, true)).toContain(
+    "doesn't match the pinned CA fingerprint",
+  );
+  expect(offlineMessage("http://127.0.0.1:8766", true, false)).toContain("Check that the bridge is running");
+});
+
+it("opens the CA pin field on Desktop when an unpinned https bridge can't be reached", async () => {
+  const invoke = vi.fn(async (cmd: string) => {
+    if (cmd === "lan_fetch") throw "Host request failed: invalid peer certificate: UnknownIssuer";
+    return null;
+  });
+  setPlatformForTest(createTauriPlatformBridge(invoke as never));
+  render(<Pair suggested="https://bridge.local:8766" onPaired={() => {}} />);
+  expect(screen.queryByPlaceholderText("SHA256:AA:BB:CC:...")).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Pairing code"), "abcde-fghjk");
+  await userEvent.click(screen.getByRole("button", { name: "Pair this device" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("paste its CA fingerprint below");
+  expect(screen.getByPlaceholderText("SHA256:AA:BB:CC:...")).toBeInTheDocument();
 });

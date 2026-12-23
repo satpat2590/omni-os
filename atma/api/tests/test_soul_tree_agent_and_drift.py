@@ -53,7 +53,7 @@ from utils.classifiers.base import SoulTreeView  # noqa: E402
 from utils.classifiers.runtime import ModelArtifactManifest, compute_tree_hash  # noqa: E402
 
 PLUGIN_DIR = REPO_ROOT / ".agents" / "plugins" / "omni-soul-tree"
-MIRROR_DIR = REPO_ROOT / ".agents" / "agents" / "soul-tree"
+SCOPE_DIR = REPO_ROOT / ".agents" / "agents" / "soul-tree"
 PRE_COMMIT_HOOK = REPO_ROOT / "scripts" / "hooks" / "pre-commit"
 
 
@@ -192,10 +192,8 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
         assert (PLUGIN_DIR / "agents" / agent_name).is_file()
     for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
         assert (PLUGIN_DIR / "skills" / skill_name / "SKILL.md").is_file()
-    for mirror_file in ("manifest.yaml", "triager.md", "curator.md", "auditor.md", "trainer.md"):
-        assert (MIRROR_DIR / mirror_file).is_file()
 
-    manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((SCOPE_DIR / "manifest.yaml").read_text(encoding="utf-8"))
     assert manifest["scope"] == "soul-tree"
     assert manifest["hygiene_invariants"]["global_node_cap"] is None
     assert "atma/soul_tree/**" in manifest["allowed_globs"]
@@ -204,8 +202,7 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
     assert manifest["drift_policy"] == "atma/soul_tree/drift_policy.yaml"
     assert set(manifest["roles"]) >= {"triager", "curator", "auditor", "trainer"}
     triager_role = manifest["roles"]["triager"]
-    assert triager_role["file"] == ".agents/agents/soul-tree/triager.md"
-    assert triager_role["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-triager.md"
+    assert triager_role["file"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-triager.md"
     assert triager_role["can_edit_tree"] is False
     assert triager_role["can_approve_audit"] is False
     assert triager_role["can_promote_model"] is False
@@ -243,10 +240,8 @@ def test_folder_agents_cross_harness_skill_parity_and_triager_contract(monkeypat
     claude_md = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "@AGENTS.md" in claude_md
     assert "atma/soul_tree/AGENTS.md" in claude_md
-    for skill in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
-        assert skill in claude_md
 
-    # Byte-for-byte parity between cross-harness .agents/skills, .claude/skills, and plugin skills
+    # One copy of each skill: .claude/skills and the plugin link to .agents/skills
     cross_skills_dir = REPO_ROOT / ".agents" / "skills"
     claude_skills_dir = REPO_ROOT / ".claude" / "skills"
     for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
@@ -265,13 +260,10 @@ def test_folder_agents_cross_harness_skill_parity_and_triager_contract(monkeypat
 
     # Triager role contract checks
     plugin_triager = (PLUGIN_DIR / "agents" / "soul-tree-triager.md").read_text(encoding="utf-8")
-    mirror_triager = (MIRROR_DIR / "triager.md").read_text(encoding="utf-8")
     assert plugin_triager.lstrip().startswith("---")
     assert "name: soul-tree-triager" in plugin_triager
     assert "atma/bin/atma soul-tree probe" in plugin_triager
     assert "atma/bin/atma soul-tree board" in plugin_triager
-    assert "atma/bin/atma soul-tree probe" in mirror_triager
-    assert "atma/bin/atma soul-tree board" in mirror_triager
 
     # Governance hardening: guard_scope.py blocks edits to atma/soul_tree/AGENTS.md under OMNI_SCOPE=soul-tree
     guard = _load_module("guard_scope_agents_check", PLUGIN_DIR / "hooks" / "guard_scope.py")
@@ -358,7 +350,7 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path, m
     repo.mkdir()
     subprocess.run(["git", "init", "-b", "agent/antigravity/omni-44-soul-tree-test"], cwd=repo, check=True, capture_output=True)
     (repo / ".agents" / "agents" / "soul-tree").mkdir(parents=True)
-    shutil.copy2(MIRROR_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
+    shutil.copy2(SCOPE_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
 
     def call_guard(tool: str, args: dict):
         return guard.evaluate_pre_tool_use(
@@ -1039,7 +1031,7 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     subprocess.run(["git", "config", "user.name", "Test Bot"], cwd=repo, check=True)
 
     (repo / ".agents" / "agents" / "soul-tree").mkdir(parents=True)
-    shutil.copy2(MIRROR_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
+    shutil.copy2(SCOPE_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
     (repo / "atma").mkdir()
     (repo / "atma" / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy2(REPO_ROOT / "atma" / "cli.py", repo / "atma" / "cli.py")
@@ -1095,11 +1087,10 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
 
 def test_tester_role_contract():
     """OMNI-63: the soul-tree-tester role exists, is read-only, files cards, and bans hardcoding."""
-    manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((SCOPE_DIR / "manifest.yaml").read_text(encoding="utf-8"))
     assert "tester" in manifest["roles"]
     tester = manifest["roles"]["tester"]
-    assert tester["file"] == ".agents/agents/soul-tree/tester.md"
-    assert tester["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-tester.md"
+    assert tester["file"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-tester.md"
     assert tester["can_edit_tree"] is False
     assert tester["can_approve_audit"] is False
     assert tester["can_promote_model"] is False
@@ -1112,9 +1103,7 @@ def test_tester_role_contract():
     assert "atma-classify eval" in plugin or "scripts/atma-classify eval" in plugin
     assert "hardcode" in plugin.lower()
 
-    mirror = (MIRROR_DIR / "tester.md").read_text(encoding="utf-8")
-    assert "NEVER" in mirror
-    assert "hardcode" in mirror.lower()
+    assert "NEVER" in plugin
 
 
 def test_governance_only_edits_stay_tier_0_and_do_not_bump_rubric_churn():

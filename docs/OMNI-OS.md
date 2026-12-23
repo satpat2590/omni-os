@@ -39,7 +39,7 @@ Omni OS runs on hardware the person controls: their own computer, a spare machin
 
 | Piece | On `main` | Still to build |
 |---|---|---|
-| Dharma | Tasks, routines and errands; the Mac app, `atma` CLI, and the MCP and REST bridge with scoped, revocable grants; an installable web app (`web/`) | Native desktop and mobile shells for the web app in `web/` (OMNI-117) |
+| Dharma | Tasks, routines and errands; the Mac app, `atma` CLI, and the MCP and REST bridge with scoped, revocable grants; an installable web app and a Mac and Windows desktop app (`web/`) | Native mobile shells |
 | Soul Tree and Odin | A versioned YAML tree under four roots, synced into each installation's database; curation and audit tooling; local classifiers and an optional distilled decision model on the same machine | — |
 | Dokim | Completion attribution, an evidence store and an append-only assessment ledger (migrations 009–011) | Evidence ingestion, graders, and credit derived from verdicts |
 | Domains | The core registry, runner and run ledger; domains and automations in Omni.app; the development board | Containerized and cloud installs (Linux is unverified) |

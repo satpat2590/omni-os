@@ -27,7 +27,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.requests import Request
 
 ROOT = Path(__file__).resolve().parents[2]
-MIN_DESKTOP_VERSION = "0.1.0"
+# The oldest desktop app this bridge's API still serves. Desktop builds carry VERSION (scripts/version_sync.py);
+# builds before 0.0.12 were all labelled 0.1.0 and are not compared reliably.
+MIN_DESKTOP_VERSION = "0.0.12"
 HOST_API_VERSION = 1
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")

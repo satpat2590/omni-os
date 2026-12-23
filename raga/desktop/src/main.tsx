@@ -40,9 +40,20 @@ import {
   visible,
   nextId,
 } from "./library";
+import { Remote, Spotify } from "./Remote";
 import { Studio } from "./Studio";
-import { Preview } from "./Preview";
-const pages = ["Listen", "Visualize", "Lab", "Studio", "Perform", "Spotify"];
+import { Perform } from "./Perform";
+import { Ensemble, ensembleShortcuts } from "./Ensemble";
+const pages = [
+  "Listen",
+  "Visualize",
+  "Lab",
+  "Studio",
+  "Perform",
+  "Spotify",
+  "Host",
+  "Ensemble",
+];
 function useSaved<T>(key: string, initial: T) {
   const [v, set] = useState<T>(
     () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
@@ -254,16 +265,12 @@ function App() {
     if (starting.current && i >= 2) return;
     setPage(i);
     setOverlay("");
-    if ((i === 2 || i === 3) && loaded.current !== null) {
+    if (i >= 2 && loaded.current !== null) {
       loaded.current = null;
       setPlaying(false);
       setPosition(0);
       control("stop").catch(fail);
     }
-    if (i === 5 && playing)
-      control("pause")
-        .then(() => setPlaying(false))
-        .catch(fail);
   }
   function choose(i: number) {
     setFolder(i);
@@ -297,6 +304,7 @@ function App() {
         return;
       }
       if (
+        e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement
       )
@@ -313,9 +321,9 @@ function App() {
         return;
       }
       if (overlay) return;
-      if (/^[1-6]$/.test(k)) navigate(Number(k) - 1);
+      if (/^[1-8]$/.test(k)) navigate(Number(k) - 1);
       if (k === "f") full();
-      if (k === "v") navigate(page === 1 ? 0 : 1);
+      if (k === "v" && page !== 7) navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
       if (k === " ") {
         e.preventDefault();
@@ -615,10 +623,20 @@ function App() {
             </section>
           )}
         </main>
+      ) : page === 7 ? (
+        <Ensemble
+          volume={volume}
+          setVolume={setVolume}
+          showHelp={() => setOverlay("Shortcuts")}
+        />
+      ) : page === 6 ? (
+        <Remote volume={volume} />
+      ) : page === 5 ? (
+        <Spotify />
       ) : page === 2 || page === 3 ? (
         <Studio lab={page === 2} volume={volume} library={lib.tracks} />
-      ) : page >= 2 ? (
-        <Preview page={page} />
+      ) : page === 4 ? (
+        <Perform tracks={lib.tracks} volume={volume} />
       ) : (
         <div className="loading">Opening your library…</div>
       )}
@@ -737,7 +755,11 @@ function App() {
           >
             <h2>
               {overlay}
-              <button onClick={() => setOverlay("")}>
+              <button
+                autoFocus={page === 7}
+                aria-label="Close dialog"
+                onClick={() => setOverlay("")}
+              >
                 <X />
               </button>
             </h2>
@@ -749,18 +771,22 @@ function App() {
                 </button>
               ))
             ) : overlay === "Shortcuts" ? (
-              Object.entries({
-                Space: "Play or pause",
-                "J / K": "Browse tracks",
-                Enter: "Play selection",
-                Q: "Queue selection",
-                "/": "Search",
-                L: "Repeat",
-                F: "Fullscreen",
-                V: "Immersive view",
-                "1–6": "Workspaces",
-                "⌘ / Ctrl + K": "Commands",
-              }).map(([k, v]) => (
+              Object.entries(
+                page === 7
+                  ? ensembleShortcuts
+                  : {
+                      Space: "Play or pause",
+                      "J / K": "Browse tracks",
+                      Enter: "Play selection",
+                      Q: "Queue selection",
+                      "/": "Search",
+                      L: "Repeat",
+                      F: "Fullscreen",
+                      V: "Immersive view",
+                      "1–8": "Workspaces",
+                      "⌘ / Ctrl + K": "Commands",
+                    },
+              ).map(([k, v]) => (
                 <p key={k}>
                   {v}
                   <kbd>{k}</kbd>

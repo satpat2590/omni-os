@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
+  <title id="t">Omni</title>
+  <desc id="d">The Omni wordmark. The O is a lime ring with a four-branched Soul Tree growing inside it.</desc>
+  <defs>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity=".42"/>
+      <stop offset=".55" stop-color="#34d399" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#101110" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="7"/></filter>
+    <path id="leaf" d="M0 13C-11 3-10-11 0-22 10-11 11 3 0 13Z"/>
+  </defs>
+  <rect width="1280" height="400" rx="28" fill="#101110"/>
+  <g transform="translate(15)">
+  <circle cx="330" cy="222" r="230" fill="url(#aura)"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#47665a" stroke-width="5">
+      <path d="M330 268Q312 282 288 284"/><path d="M330 268Q348 282 372 284"/><path d="M330 268V290"/>
+    </g>
+    <g stroke-width="7">
+      <path d="M330 266C328 222 300 214 271 196" stroke="#38bdf8"/>
+      <path d="M330 266C329 220 316 190 309 152" stroke="#34d399"/>
+      <path d="M330 266C332 220 344 192 353 154" stroke="#fb923c"/>
+      <path d="M330 266C334 226 362 216 390 200" stroke="#facc15"/>
+    </g>
+    <circle cx="330" cy="200" r="118" stroke="#c8fa84" stroke-width="22"/>
+  </g>
+  <g filter="url(#glow)" opacity=".85">
+    <use href="#leaf" transform="translate(268 192) rotate(-58)" fill="#38bdf8"/>
+    <use href="#leaf" transform="translate(307 146) rotate(-12)" fill="#34d399"/>
+    <use href="#leaf" transform="translate(355 148) rotate(14)" fill="#fb923c"/>
+    <use href="#leaf" transform="translate(393 196) rotate(58)" fill="#facc15"/>
+    <circle cx="330" cy="266" r="14" fill="#c8fa84"/>
+  </g>
+  <use href="#leaf" transform="translate(268 192) rotate(-58)" fill="#7dd3fc"/>
+  <use href="#leaf" transform="translate(307 146) rotate(-12)" fill="#6ee7b7"/>
+  <use href="#leaf" transform="translate(355 148) rotate(14)" fill="#fdba74"/>
+  <use href="#leaf" transform="translate(393 196) rotate(58)" fill="#fde047"/>
+  <circle cx="330" cy="266" r="11" fill="#c8fa84"/>
+  <path fill="#f1f2eb" d="M516 82H548L624 196 700 82H732V318H704V130L624 250 544 130V318H516ZM788 82H818L936 262V82H964V318H934L816 138V318H788ZM1020 82H1048V318H1020Z"/>
+  </g>
+</svg>

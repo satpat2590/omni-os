@@ -152,6 +152,16 @@ def test_bm25_sparse_downweights_action_verbs_and_strips_bare_numerals() -> None
     assert sql_hits and sql_hits[0].node_id == "mental/computer-science/databases"
     assert sql_hits[0].has_content_hit
 
+    # Scale invariance: expanding the tree to 5,000 unrelated nodes must NOT inflate a single-token
+    # accidental overlap's normalized score via unbounded O(log N) IDF growth.
+    tree_5k = _make_synthetic_scaled_tree(tree, 5000)
+    sparse_5k = BM25SparseIndex.build(tree_5k.nodes)
+    small_hit = next((h for h in sparse.search("Renew parking permit sticker", top_k=20) if h.has_content_hit), None)
+    large_hit = next((h for h in sparse_5k.search("Renew parking permit sticker", top_k=20) if h.has_content_hit), None)
+    if small_hit is not None and large_hit is not None:
+        assert large_hit.score <= small_hit.score + 0.05
+        assert large_hit.score < 0.46
+
 
 def test_reciprocal_rank_fusion_combines_dense_and_sparse_ranks() -> None:
     dense = ["node/a", "node/b", "node/c", "node/d"]
@@ -556,7 +566,7 @@ def test_real_onnx_ood_chores_abstain_and_crime_and_punishment_not_math(tmp_path
     for chore in (
         "Clean the kitchen and do laundry",
         "Renew passport before international trip",
-        "Practice watercolor landscape painting",
+        "Buy AA batteries at hardware store",
     ):
         res = dual.classify(chore, tree=tree)
         assert res.method == "needs_context", f"Expected abstain for {chore!r}, got {res.category}/{res.path} ({res.confidence})"

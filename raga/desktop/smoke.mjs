@@ -28,6 +28,30 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "ensemble_save") {
+          window.bounce = {
+            size: args.byteLength,
+            nonzero: args.some((x) => x !== 0),
+          };
+          return "Loop saved as WAV";
+        }
+        if (cmd === "remote") {
+          if (args.action === "health")
+            return {
+              origin: "https://music.example",
+              changes: { projects: 1, library: 1 },
+            };
+          if (args.action === "library")
+            return {
+              tracks: [
+                { name: "Remote demo", size: 800, id: "fixture", roots: [] },
+              ],
+              folders: [],
+            };
+          if (args.action === "projects") return [];
+          if (args.action === "save") throw Error("Revision conflict");
+        }
+        if (cmd === "spotify_open") window.opened = args.link;
         if (cmd === "studio_default")
           return {
             name: "Glass Garden",
@@ -61,6 +85,27 @@ try {
           window.lastRender = args;
           return args.ticket === null ? "WAV saved" : "";
         }
+        if (cmd === "reset_stage") return 1;
+        if (cmd === "bridge_ports") return [["virtual", "Raga"]];
+        if (cmd === "bridge_connect") window.bridge = args;
+        if (cmd === "bridge_send") {
+          if (window.unplug) throw new Error("Disconnected device");
+          window.gesture = args.gesture;
+        }
+        if (cmd === "bridge_status") return [true, 124.5];
+        if (cmd === "chime") window.note = args.note;
+        if (cmd === "open_dj") window.opened = args.app;
+        if (cmd === "mix")
+          return [
+            [0, !!window.deckRunning],
+            [0, false],
+          ];
+        if (cmd === "deck" && args.action === "play") window.deckRunning = true;
+        if (cmd === "crate_export") {
+          window.crate = args.ids;
+          return true;
+        }
+        if (cmd === "live") window.code = args.code;
         if (cmd === "library") return { tracks, folders: [] };
         if (cmd === "details")
           return [
@@ -94,6 +139,100 @@ try {
   });
   await p.goto("http://localhost:1420");
   p.setDefaultTimeout(5500);
+  const button = (name) => p.getByRole("button", { name, exact: true });
+  await button("Ensemble").click();
+  await button("Play loop").waitFor();
+  await button("Play loop").hover();
+  await p.mouse.move(2, 2);
+  await p.screenshot({ path: "/tmp/ensemble.png" });
+  await button("Play loop").click();
+  await p.locator(".enBeats .now").waitFor();
+  await button("Stop").click();
+  await button("Clear").click();
+  assert.ok(await button("Save WAV").isDisabled());
+  // Start with focus on Clear: Space must run the transport, not clear again.
+  const key = (k) => p.keyboard.press(k);
+  await key("Space");
+  await button("Stop").waitFor();
+  await key("Space");
+  await key("Shift+a");
+  await key("Shift+g");
+  await button("Harp step 1 D3").waitFor();
+  await button("Harp step 2 A3").waitFor();
+  await key("ArrowDown");
+  assert.equal(
+    await p.locator(":focus").getAttribute("aria-label"),
+    "Tin whistle step 3",
+  );
+  await key("Enter");
+  await button("Tin whistle step 3 D5").waitFor();
+  await key("m");
+  await button("Unmute Tin whistle").waitFor();
+  await key("=");
+  assert.equal(await p.getByLabel("Tempo").inputValue(), "117");
+  await key("-");
+  await key("Shift+Slash");
+  await p.getByText("Write and advance").waitFor();
+  await key("r");
+  assert.ok(await button("Record").isVisible());
+  await key("Escape");
+  await key("ArrowUp");
+  await key("r");
+  await key("v");
+  await key("j");
+  await key("r");
+  await key("Space");
+  assert.equal(await p.locator(".enRow.chosen .enName").textContent(), "Harp");
+  assert.equal(
+    await p
+      .locator(".enRow")
+      .filter({ has: button("Shaker") })
+      .locator(".enCell[aria-pressed=true]")
+      .count(),
+    1,
+  );
+  await key("Control+s");
+  await p.getByText("Loop saved as WAV").waitFor();
+  await key("Control+z");
+  assert.equal(
+    await p
+      .locator(".enRow")
+      .filter({ has: button("Shaker") })
+      .locator(".enCell[aria-pressed=true]")
+      .count(),
+    0,
+  );
+  await button("Clear").click();
+  await button("Harp F4").click();
+  await button("Harp step 1").click();
+  await button("Harp step 1 F4").waitFor();
+  await button("Mute Harp").click();
+  assert.ok(await button("Save WAV").isDisabled());
+  await button("Undo").click();
+  await button("Tin whistle").click();
+  await button("Record").click();
+  await p.keyboard.press("g");
+  await p.locator(".enRow.chosen .enCell[aria-pressed=true]").waitFor();
+  await p.keyboard.press("j");
+  await button("Finish take").click();
+  await button("Stop").click();
+  await button("Save WAV").click();
+  await p.getByText("Loop saved as WAV").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.bounce), {
+    size: 4 * Math.round((44100 * 480) / 116),
+    nonzero: true,
+  });
+  await button("Undo").click();
+  assert.equal(
+    await p.locator(".enRow.chosen .enCell[aria-pressed=true]").count(),
+    0,
+  );
+  await button("Starter").click();
+  await button("Undo").click();
+  await button("Listen").click();
+  await button("Ensemble").click();
+  await button("Harp step 1 F4").waitFor();
+  await button("Listen").click();
   await p.getByTitle("Play", { exact: true }).click();
   await p.getByText("NOW PLAYING").waitFor();
   await p.waitForTimeout(500);
@@ -202,8 +341,85 @@ try {
   );
   await p.locator(".scope i").first().waitFor();
   await p.screenshot({ path: "/tmp/raga-lab.png" });
+  await p.getByRole("button", { name: "Perform", exact: true }).click();
+  await p.getByText("Play A", { exact: true }).click();
+  await p.getByText("Pause A", { exact: true }).waitFor();
+  await p.getByText("+ Crate").first().click();
+  await p.getByText("Export M3U8").click();
+  assert.deepEqual(await p.evaluate(() => window.crate), [-1]);
+  await p.getByText("Run loop").click();
+  await p.getByText("Apply", { exact: true }).waitFor();
+  assert.match(await p.evaluate(() => window.code), /kick/);
+  await p.screenshot({ path: "/tmp/raga-perform.png" });
+  await p.getByText("Stop loop").click();
+  await p.getByText("Live Studio", { exact: true }).click();
+  await p.locator(".notes button").first().click();
+  await p.waitForFunction(() => window.note === 0);
+  await p.keyboard.press("k");
+  await p.waitForFunction(() => window.note === 6);
+  await p.screenshot({ path: "/tmp/raga-bloom.png" });
+  await p.getByLabel("Live pattern").fill("glass");
+  await p.keyboard.press("a");
+  assert.equal(await p.evaluate(() => window.note), 6);
+  await p.getByText("djay MIDI", { exact: true }).click();
+  const connect = p.getByRole("button", { name: "Connect", exact: true });
+  assert.ok(await connect.isDisabled());
+  await p.getByLabel(/using local files/).check();
+  await connect.click();
+  await p.getByText("Hot cue 1").last().click();
+  assert.deepEqual(await p.evaluate(() => window.gesture), {
+    side: 1,
+    control: "cue",
+    value: 127,
+  });
+  assert.equal(
+    await p.evaluate(() => window.bridge.destination.port),
+    "virtual",
+  );
+  await p.getByLabel("External crossfader").press("End");
+  await p.waitForFunction(
+    () => window.gesture.control === "cross" && window.gesture.value === 127,
+  );
+  await p.screenshot({ path: "/tmp/raga-bridge.png" });
+  await p.getByText("VirtualDJ", { exact: true }).click();
+  assert.ok(await connect.isDisabled());
+  await p.getByLabel(/using local files/).check();
+  await connect.click();
+  await p
+    .getByText(/124.5 BPM/)
+    .first()
+    .waitFor();
+  assert.equal(await p.evaluate(() => window.bridge.destination.port), 8080);
+  await p.evaluate(() => (window.unplug = true));
+  await p.getByText("Play / Pause").first().click();
+  await p.getByText(/Disconnected device/).waitFor();
+  assert.ok(await connect.isDisabled());
+  await p.getByText("Raga Native", { exact: true }).click();
+  assert.equal(await p.getByLabel("Live pattern").inputValue(), "glassa");
+  assert.ok(await p.getByText("Export M3U8").isEnabled());
   await p.getByRole("button", { name: "Spotify", exact: true }).click();
   assert.equal(await p.locator("canvas").count(), 0);
+  await p.getByText("Open rekordbox ↗").click();
+  assert.equal(await p.evaluate(() => window.opened), "rekordbox");
+  await p
+    .getByLabel("Spotify track")
+    .fill("spotify:track:0000000000000000000000");
+  await p.getByText("Open Spotify ↗").click();
+  await p.getByText(/Opened Spotify/).waitFor();
+  assert.equal(
+    await p.evaluate(() => window.opened),
+    "spotify:track:0000000000000000000000",
+  );
+  await p.getByRole("button", { name: "Host", exact: true }).click();
+  await p.getByText("Reconnect saved device").click();
+  await p.getByText(/Remote demo/).waitFor();
+  await p.getByPlaceholder("Title").fill("Glass session");
+  await p.getByText("Save revision").click();
+  await p.getByText(/Revision conflict/).waitFor();
+  assert.equal(await p.getByPlaceholder("Title").inputValue(), "Glass session");
+  await p.getByText("Discard draft").click();
+  await p.getByText("Disconnect", { exact: true }).click();
+  await p.getByText("Pair a device").waitFor();
   await p.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
