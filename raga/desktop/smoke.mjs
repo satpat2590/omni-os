@@ -150,6 +150,59 @@ try {
   await button("Stop").click();
   await button("Clear").click();
   assert.ok(await button("Save WAV").isDisabled());
+  // Start with focus on Clear: Space must run the transport, not clear again.
+  const key = (k) => p.keyboard.press(k);
+  await key("Space");
+  await button("Stop").waitFor();
+  await key("Space");
+  await key("Shift+a");
+  await key("Shift+g");
+  await button("Harp step 1 D3").waitFor();
+  await button("Harp step 2 A3").waitFor();
+  await key("ArrowDown");
+  assert.equal(
+    await p.locator(":focus").getAttribute("aria-label"),
+    "Tin whistle step 3",
+  );
+  await key("Enter");
+  await button("Tin whistle step 3 D5").waitFor();
+  await key("m");
+  await button("Unmute Tin whistle").waitFor();
+  await key("=");
+  assert.equal(await p.getByLabel("Tempo").inputValue(), "117");
+  await key("-");
+  await key("Shift+Slash");
+  await p.getByText("Write and advance").waitFor();
+  await key("r");
+  assert.ok(await button("Record").isVisible());
+  await key("Escape");
+  await key("ArrowUp");
+  await key("r");
+  await key("v");
+  await key("j");
+  await key("r");
+  await key("Space");
+  assert.equal(await p.locator(".enRow.chosen .enName").textContent(), "Harp");
+  assert.equal(
+    await p
+      .locator(".enRow")
+      .filter({ has: button("Shaker") })
+      .locator(".enCell[aria-pressed=true]")
+      .count(),
+    1,
+  );
+  await key("Control+s");
+  await p.getByText("Loop saved as WAV").waitFor();
+  await key("Control+z");
+  assert.equal(
+    await p
+      .locator(".enRow")
+      .filter({ has: button("Shaker") })
+      .locator(".enCell[aria-pressed=true]")
+      .count(),
+    0,
+  );
+  await button("Clear").click();
   await button("Harp F4").click();
   await button("Harp step 1").click();
   await button("Harp step 1 F4").waitFor();

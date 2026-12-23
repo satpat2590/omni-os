@@ -137,7 +137,7 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 
 `GET /api/openapi.json` is the OpenAPI 3.1 description of all of the above, plus pairing and discovery. It needs no credential, so a web or desktop client can generate its types from a running bridge; discovery links it as `openapi_url`.
 
-**Browser clients.** A web app or a Tauri webview calls from its own origin, so the bridge answers CORS. Loopback origins on any port (`http://localhost:5173`, `http://127.0.0.1:1420`) are allowed for development. Anything else must be listed in `ATMA_CORS_ORIGINS`, comma-separated exact origins such as `https://app.example.test,tauri://localhost`; wildcards and paths are refused at startup. CORS only lets a page read the answers: every request still needs its bearer credential, and the bridge sets no cookies.
+**Browser clients.** A web app served from another origin calls cross-origin, so the bridge answers CORS. Loopback origins on any port (`http://localhost:5173`, `http://127.0.0.1:1420`) are allowed for development. Anything else must be listed in `ATMA_CORS_ORIGINS`, comma-separated exact origins such as `https://app.example.test`; wildcards and paths are refused at startup. The Omni desktop app needs no entry: it sends every request from its native shell, not from its webview, so CORS does not apply to it. A Tauri build that does call from its webview would list `tauri://localhost` (macOS, Linux) or `http://tauri.localhost` (Windows). CORS only lets a page read the answers: every request still needs its bearer credential, and the bridge sets no cookies.
 
 ```powershell
 $h = @{ Authorization = "Bearer CREDENTIAL" }

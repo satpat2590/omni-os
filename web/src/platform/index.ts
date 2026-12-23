@@ -10,6 +10,7 @@ export type {
   LaunchResult,
   PlatformBridge,
   PlatformCapabilities,
+  UpdateStatus,
 } from "./bridge";
 export { defaultProfileLabel, deriveProfileId, sanitizeProfileId } from "./bridge";
 export { createTauriPlatformBridge, isTauriRuntime } from "./tauri";
