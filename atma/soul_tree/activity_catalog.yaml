@@ -25,7 +25,7 @@
 #     under an older revision.
 #   - `atma/bin/atma soul-tree validate` must pass: every node id must exist in the tree.
 version: 1
-revision: 5
+revision: 6
 name: omni-activity-catalog
 entries:
   # --- physical ---------------------------------------------------------------------------------
@@ -479,3 +479,36 @@ entries:
   - phrase: Get a haircut
     aliases: [haircut]
     kind: errand
+  # --- everyday additions ----------------------------------------------------------------------
+  - phrase: Go to therapy
+    aliases: [therapy session, therapy appointment, see my therapist, talk to my therapist, counseling session]
+    nodes: [mental/mindfulness-and-focus/therapy-and-counseling]
+    kind: routine
+  - phrase: Do dry January
+    aliases: [dry january, sober october]
+    nodes: [physical/preventive-health/alcohol-reduction-and-sobriety]
+    kind: routine
+  - phrase: Take my medication
+    aliases: [take medication, take my meds, take my medicine, take my pills]
+    nodes: [physical/preventive-health/medication-and-chronic-conditions]
+    kind: routine
+  - phrase: Take a driving lesson
+    aliases: [driving lesson, driving lessons, driving practice, practice driving]
+    nodes: [mental/driving-and-vehicles/learning-to-drive]
+    kind: task
+  - phrase: Train the dog
+    aliases: [dog training, train my dog, obedience training, puppy training, puppy class]
+    nodes: [mental/pets-and-animal-care/dog-training-and-behavior]
+    kind: routine
+  - phrase: Go birdwatching
+    aliases: [birdwatching, birding, go birding]
+    nodes: [physical/outdoor-and-adventure/birdwatching]
+    kind: routine
+  - phrase: Practice typing
+    aliases: [typing practice, touch typing, practice touch typing]
+    nodes: [mental/digital-skills/touch-typing]
+    kind: routine
+  - phrase: Say my prayers
+    aliases: [pray, morning prayer, evening prayer, daily prayer, daily devotional, say prayers]
+    nodes: [mental/mindfulness-and-focus/prayer-and-devotional-practice]
+    kind: routine
