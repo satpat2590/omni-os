@@ -509,6 +509,33 @@ def _cmd_tree_points(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tree_dharma_audit(args: argparse.Namespace) -> int:
+    """Read-only audit of active Dharma growth tasks against the current tree and Odin."""
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.dharma_audit import aggregate, audit, write_report
+
+    result = audit(limit=args.limit, since=args.since)
+    report = write_report(result, args.report)
+    payload = aggregate(result, report)
+    if args.json:
+        _emit_json(payload)
+        return 0
+    counts = payload["counts"]
+    print(
+        f"Dharma audit: {payload['total_scanned']} active growth tasks; "
+        f"{counts['untagged']} untagged, {counts['stale']} stale, "
+        f"{counts['unresolved']} unresolved, {counts['manual_conflict']} manual conflicts"
+    )
+    for cluster in payload["clusters"][:10]:
+        print(
+            f"  {cluster['count']:>4}  {cluster['bucket']:<18} "
+            f"{cluster['current_path']} -> {cluster['fresh']}"
+        )
+    print(f"Detailed local report: {report}")
+    return 0
+
+
 def _cmd_tree_probe_suite(args: argparse.Namespace) -> int:
     if args.min_closeness is not None and not (0.0 <= float(args.min_closeness) <= 1.0):
         print(
@@ -2169,6 +2196,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Credit filter for effective points (default: all).")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_points)
+
+    p = tree_sub.add_parser(
+        "dharma-audit",
+        help="Read-only audit of active Dharma tasks against the current Soul Tree and Odin.",
+    )
+    p.add_argument("--limit", type=int, default=500, help="Maximum tasks to scan (default: 500, max: 5000).")
+    p.add_argument("--since", default=None, help="Only scan tasks created within this window, e.g. 90d, 4w or 12h.")
+    p.add_argument("--report", default=None, help="Detailed local report path (default: ~/.local/state/omni/dharma-audit/latest.json).")
+    p.add_argument("--json", action="store_true", help="Emit aggregate JSON without task text.")
+    p.set_defaults(func=_cmd_tree_dharma_audit)
 
     p = tree_sub.add_parser(
         "probe",

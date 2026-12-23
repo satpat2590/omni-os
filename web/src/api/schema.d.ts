@@ -1054,7 +1054,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update non-secret classifier settings for this host (owner-only)
+         * Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)
          * @description Needs the `manage,confirm` permission.
          */
         patch: operations["updateHostClassifier"];
@@ -1282,7 +1282,7 @@ export interface components {
         };
         /**
          * HostClassifierUpdate
-         * @description Body of ``PATCH /api/host/classifier`` (non-secret settings only).
+         * @description Body of ``PATCH /api/host/classifier`` (settings plus optional write-only API key).
          */
         HostClassifierUpdate: {
             /**
@@ -1301,6 +1301,11 @@ export interface components {
              */
             endpoint?: string | null;
             /**
+             * Model
+             * @default null
+             */
+            model?: string | null;
+            /**
              * Max Calls Per Pass
              * @default null
              */
@@ -1310,6 +1315,16 @@ export interface components {
              * @default null
              */
             share_growth_context?: boolean | null;
+            /**
+             * Api Key
+             * @default null
+             */
+            api_key?: string | null;
+            /**
+             * Clear Api Key
+             * @default null
+             */
+            clear_api_key?: boolean | null;
         };
         /**
          * HostDomainCreate
@@ -2211,6 +2226,7 @@ export interface components {
             mode: "static" | "local" | "hybrid" | "api";
             provider: string;
             endpoint: string;
+            model: string;
             max_calls_per_pass: number;
             share_growth_context: boolean;
             api_key_configured: boolean;

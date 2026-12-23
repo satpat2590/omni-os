@@ -399,3 +399,29 @@
 .page7 .dialog p {
   margin: 8px 0;
 }
+.enTop .toProducer {
+  color: var(--lime);
+  border-color: #536446;
+}
+@media (max-width: 1040px) {
+  .enTop {
+    flex-wrap: wrap;
+  }
+  .enTop button {
+    gap: 4px;
+    padding: 7px;
+    font-size: 12px;
+  }
+  .enTop .enPlay {
+    min-width: auto;
+  }
+  .enTop h1 {
+    font-size: 20px;
+  }
+  .enTop label {
+    min-width: auto;
+  }
+  .enTop input {
+    width: 60px;
+  }
+}

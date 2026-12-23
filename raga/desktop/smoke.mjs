@@ -232,6 +232,71 @@ try {
   await button("Listen").click();
   await button("Ensemble").click();
   await button("Harp step 1 F4").waitFor();
+  await key("p");
+  await button("Play pattern").waitFor();
+  await key("o");
+  await key("Control+s");
+  await p.getByText("Loop saved as WAV").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.bounce), {
+    size: 4 * Math.round((44100 * 4 * 240) / 112),
+    nonzero: true,
+  });
+  await button("Play song").click();
+  await p.locator(".clip[aria-pressed=true]").waitFor();
+  assert.ok(await button("Record").isDisabled());
+  await key("Space");
+  await button("Pattern A").click();
+  await button("Clear A").click();
+  await key("Shift+a");
+  await key("ArrowLeft");
+  await key("Shift+ArrowRight");
+  assert.equal(await p.locator(".prStep.tail").count(), 2);
+  await button("Clear A").click();
+  await key("r");
+  await p.keyboard.down("a");
+  await p.keyboard.down("f");
+  await p.keyboard.down("g");
+  await key("z");
+  await p.waitForTimeout(300);
+  for (const k of ["a", "f", "g"]) await p.keyboard.up(k);
+  await key("r");
+  await key("Space");
+  assert.equal(await p.locator(".prStep[aria-pressed=true]").count(), 3);
+  assert.ok((await p.locator(".prStep.tail").count()) >= 3);
+  await button("Drum kit").click();
+  assert.equal(await p.locator(".prStep[aria-pressed=true]").count(), 1);
+  await button("Switch drum sound").click();
+  await button("Copy to B").click();
+  await button("Snare step 5").click();
+  await key("Shift+Comma");
+  await button("Pedal hat step 5").waitFor();
+  assert.equal(
+    await button("Pedal hat step 5").getAttribute("aria-pressed"),
+    "true",
+  );
+  await key("q");
+  await p.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "G4 step 6",
+  );
+  await key("ArrowUp");
+  await key("ArrowUp");
+  for (let i = 0; i < 4; i++) await key("q");
+  await p.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("aria-label") === "Pedal hat step 6",
+  );
+  await button("Pattern A").click();
+  assert.equal(
+    await button("Snare step 5").getAttribute("aria-pressed"),
+    "false",
+  );
+  await key("q");
+  await button("Grand piano").waitFor();
+  await key("p");
+  await button("Harp step 1 F4").waitFor();
+  await key("p");
+  assert.equal(await p.locator(".prStep[aria-pressed=true]").count(), 3);
+  await key("p");
   await button("Listen").click();
   await p.getByTitle("Play", { exact: true }).click();
   await p.getByText("NOW PLAYING").waitFor();
