@@ -63,6 +63,10 @@ def _file_identity(path: Path) -> dict[str, Any]:
     return {"name": path.name, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
 
 
+# Raise when a routing rule changes the answer for tasks already stored, so the daily pass routes them again.
+ROUTING_RULES = 2
+
+
 def model_identity() -> dict[str, Any]:
     """A stable, non-secret identity for the active local classifier artifact."""
     from utils import router
@@ -102,6 +106,8 @@ def model_identity() -> dict[str, Any]:
     decider = os.environ.get("ATMA_DECIDER_MODEL", "").strip()
     if backend == router.DEFAULT_BACKEND and decider and os.environ.get("ATMA_DECIDER_URL", "").strip():
         payload["decider"] = decider  # another model settling close calls can route tasks differently
+    if backend == router.DEFAULT_BACKEND:
+        payload["rules"] = ROUTING_RULES
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {
         "model_id": model_id,

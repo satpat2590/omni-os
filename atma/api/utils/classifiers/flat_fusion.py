@@ -29,7 +29,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from .backends import detect_abstention_signal
+from .backends import detect_abstention_signal, is_quitting_goal, quitting_object
 from .base import ClassificationResult, DrillStep, SoulTreeView, TreeNode, register_classifier
 from .coarse_to_fine import compute_encoder_id
 from .flat_discriminative import ONNXTextEncoder
@@ -38,6 +38,8 @@ from .memory import HashingTextEncoder
 METHOD = "flat_fusion"
 INDEX_VERSION = 1
 _WORD_RE = re.compile(r"[a-z0-9]+")
+# Said by a node that is itself about ending or cutting down on something.
+_ABOUT_QUITTING_RE = re.compile(r"\b(?:quit|quitting|stop(?![\s-]motion)|stopping|sober|sobriety|cut(?:ting)? (?:back|down|out))\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,10 @@ def _unit(rows: Any) -> np.ndarray:
 
 def related(a: str, b: str) -> bool:
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
+def about_quitting(node: TreeNode) -> bool:
+    return bool(_ABOUT_QUITTING_RE.search(" . ".join((node.name, node.description, *node.includes))))
 
 
 def _has_encoder(nlp_dir: str | Path | None) -> bool:
@@ -200,7 +206,7 @@ class FlatFusionClassifier:
                  tree: SoulTreeView | None = None, **_: Any) -> ClassificationResult:
         tree = tree or SoulTreeView.load_default()
         title, description = (title or "").strip(), (description or "").strip()
-        reason = "empty_title" if not title else detect_abstention_signal(title, description)
+        reason = "empty_title" if not title else detect_abstention_signal(title, description, allow_quitting=True)
         if reason:
             return self._result(tree, None, 0.0, "needs_context", {}, reason)
 
@@ -218,6 +224,13 @@ class FlatFusionClassifier:
         # The trace carries confidences, not raw scores: suggestions are filtered on them.
         shown = {n.id: round(self.confidence(s, gap if n is best else 0.0), 4) for n, s in ranked[:12]}
         confidence = self.confidence(top, gap)
+        # "Quit piano" matches piano well and must not count as doing it: only ever a suggestion.
+        # The node must be about ending this very thing: "quit my job" also resembles "quit smoking".
+        quitting = is_quitting_goal(title)
+        ends = {n.id for n, _ in self.rank(quitting_object(title), "", tree, hint)[0][:5]
+                if about_quitting(n)} if quitting else set()
+        if quitting:
+            shown = {i: v if i in ends else min(v, 0.49) for i, v in shown.items()}
 
         if self.decider is not None and gap < self.policy.close_gap:
             options = [n for n, _ in ranked[: self.policy.decider_candidates]]
@@ -227,8 +240,13 @@ class FlatFusionClassifier:
             if choice is not None:
                 picked = options[choice - 1]
                 value = self.policy.decider_agrees if picked is best else self.policy.decider_differs
+                if quitting and picked.id not in ends:
+                    return self._result(tree, None, min(value, 0.49), "needs_context", shown, "low_confidence",
+                                        len(ranked))
                 return self._result(tree, picked, value, f"{METHOD}:decider", {**shown, picked.id: value}, None,
                                     len(ranked))
+        if quitting and best.id not in ends:
+            confidence = min(confidence, 0.49)
         if confidence < self.policy.answer_threshold:
             return self._result(tree, None, confidence, "needs_context", shown, "low_confidence", len(ranked))
         return self._result(tree, best, confidence, METHOD, shown, None, len(ranked))
@@ -242,6 +260,8 @@ class FlatFusionClassifier:
         if not found.nearest_examples:
             return None
         match = found.nearest_examples[0]
+        if is_quitting_goal(title) != is_quitting_goal(match.entry.title):
+            return None  # "piano lessons" says nothing about "quit piano lessons"
         if match.entry.expect_abstain:
             return self._result(tree, None, 0.0, "needs_context", {}, "remembered_abstain")
         nodes = [n for n in (tree.get_node(i) for i in match.node_ids) if n is not None]

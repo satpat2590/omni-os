@@ -78,10 +78,16 @@ _STOPWORDS: frozenset[str] = frozenset(
     }
 )
 
-_NEGATION_RE = re.compile(
-    r"^\s*(?:don['’]?t|do\s+not|never|stop|avoid|skip|quit)\b",
+# Declining an activity: "don't practice", "skip the gym", "never eat out".
+_DECLINE_RE = re.compile(r"^\s*(?:don['’]?t|do\s+not|never|skip)\b", re.IGNORECASE)
+# "Never miss a workout", "don't forget to call", "stop skipping breakfast": a yes, said twice as a no.
+_DOUBLE_NEGATIVE_RE = re.compile(
+    r"^\s*(?:(?:don['’]?t|do\s+not|never)\s+(?:forget|miss|skip|neglect)|"
+    r"(?:stop|avoid|quit)\s+(?:forgetting|missing|skipping|neglecting|postponing|putting\s+off))\b",
     re.IGNORECASE,
 )
+# "Quit smoking", "stop slouching": a goal, but not a "stop by the bank".
+_QUIT_RE = re.compile(r"^\s*(?:stop(?!\s+(?:by|at|in|off|for|over)\b)|avoid|quit|give\s+up)\b", re.IGNORECASE)
 
 _OBSERVER_VERB_RE = re.compile(
     r"\b(?:watch(?:ed|ing)?|spectat(?:e|ed|ing)|observ(?:e|ed|ing)|"
@@ -337,14 +343,19 @@ def stem_token(token: str) -> str:
     return t
 
 
+_TESTAMENT_RE = re.compile(r"\b(?:a|my|our|your|the|living)\s+will\b(?=\s*(?:$|[.,;:!?]|and\b|or\b|with\b))")
+
+
 def tokenize(text: str, *, remove_stopwords: bool = True) -> list[str]:
-    raw = re.findall(r"[^\W_]+", (text or "").casefold())
+    folded = (text or "").casefold()
+    raw = re.findall(r"[^\W_]+", folded)
+    testament = bool(_TESTAMENT_RE.search(folded))  # "make a will", not "I will call"
     if not remove_stopwords:
         return raw
     return [
         tok
         for tok in raw
-        if tok not in _STOPWORDS and not _BARE_NUMERAL_RE.match(tok)
+        if (tok not in _STOPWORDS or (testament and tok == "will")) and not _BARE_NUMERAL_RE.match(tok)
     ]
 
 
@@ -391,14 +402,32 @@ def expand_tokens_with_synonyms(tokens: Sequence[str]) -> dict[str, float]:
 _UNNAMED_OBJECT_RE = re.compile(r"\b(?:it|this|that|these|those|them)\b", re.I)
 
 
-def detect_abstention_signal(title: str, description: str = "") -> str | None:
-    """Detect negation, observer-only phrasing, or purely vague tasks."""
+def is_quitting_goal(title: str) -> bool:
+    """The task is to end something ("quit smoking"), so the activity it names is not being done."""
+    return bool(_QUIT_RE.search(title or "")) and not _DOUBLE_NEGATIVE_RE.search(title or "")
+
+
+def quitting_object(title: str) -> str:
+    """What a quitting goal ends: "smoking" in "quit smoking"."""
+    return _QUIT_RE.sub("", title or "", count=1).strip()
+
+
+def detect_abstention_signal(title: str, description: str = "", *, allow_quitting: bool = False) -> str | None:
+    """Detect negation, observer-only phrasing, or purely vague tasks.
+
+    ``allow_quitting``: the caller tells "quit smoking" from "quit piano" itself (``is_quitting_goal``).
+    Without it a quitting goal counts as negated, because naming an activity would credit it.
+    """
     title_s = (title or "").strip()
     desc_s = (description or "").strip()
     combined = f"{title_s}. {desc_s}" if desc_s else title_s
 
-    if _NEGATION_RE.search(title_s) or (desc_s and _NEGATION_RE.search(desc_s)):
-        return "negated_intent"
+    for text in filter(None, (title_s, desc_s)):
+        if _DOUBLE_NEGATIVE_RE.search(text):
+            continue
+        # A description that says "quit" contradicts its title, so only a title may be a quitting goal.
+        if _DECLINE_RE.search(text) or (_QUIT_RE.search(text) and not (allow_quitting and text is title_s)):
+            return "negated_intent"
 
     # Observer-only phrasing: watching/photographing/driving someone else's activity.
     if _OBSERVER_VERB_RE.search(combined) and _OTHER_PERSON_RE.search(combined):
