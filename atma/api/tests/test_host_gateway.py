@@ -162,7 +162,7 @@ async def test_graceful_degradation_when_core_and_raga_unconfigured(clean_db, br
         caps = (await http.get("/api/host/capabilities", headers=_auth(viewer))).json()
         _conforms(doc, "HostCapabilities", caps)
         assert caps["api_version"] == 1
-        assert caps["min_desktop_version"] == "0.1.0"
+        assert caps["min_desktop_version"] == "0.0.12"
         assert "atma" in caps["capabilities"]
         assert [d["slug"] for d in caps["installed_domains"]] == ["atma"]
         assert caps["installed_domains"][0]["builtin"] is True

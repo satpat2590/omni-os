@@ -14,7 +14,7 @@ Omni OS runs personal growth automations on hardware the user controls. Atma sup
 
 ## Platform boundary
 
-Core owns the job registry, runner and run ledger. Atma owns tasks, tags, evidence and points. They ship in one repository and version together. The runner invokes the domain's command and receives an exit status. Atma owns the interpretation of its data. A future paid Atma suite needs a separate product and licensing decision.
+Core owns the job registry, runner and run ledger. Atma owns tasks, tags, evidence and points. They ship in one repository and version together. The runner invokes the domain's command and receives an exit status. Atma owns the interpretation of its data.
 
 ### Atma's three-pillar architecture
 

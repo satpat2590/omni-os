@@ -1,6 +1,7 @@
 import { ApiError, type Connection, requestBridge } from "./client";
 
-export const CLIENT_VERSION = "0.1.0";
+/** This app's release, stamped from VERSION at build time (see vite.config.ts). */
+export const CLIENT_VERSION: string = __OMNI_VERSION__;
 
 export interface HostInstalledDomain {
   slug: string;

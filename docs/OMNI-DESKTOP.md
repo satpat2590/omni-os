@@ -10,7 +10,7 @@ Omni Desktop wraps the unified `web/` frontend in a cross-platform Tauri 2 shell
 
 ## Local development and builds
 
-Use the helper script at `scripts/omni-desktop` (or invoke `@tauri-apps/cli@2` directly inside `web/`):
+Use the helper script at `scripts/omni-desktop` (or `npx tauri` inside `web/`, after `npm ci`; the CLI is pinned in `web/package.json`):
 
 ```bash
 # Install frontend dependencies once

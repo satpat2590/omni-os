@@ -60,36 +60,31 @@ hygiene_invariants:
 
 roles:
   triager:
-    file: .agents/agents/soul-tree/triager.md
-    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-triager.md
+    file: .agents/plugins/omni-soul-tree/agents/soul-tree-triager.md
     can_edit_tree: false
     can_approve_audit: false
     can_promote_model: false
     can_file_cards: true
   curator:
-    file: .agents/agents/soul-tree/curator.md
-    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-curator.md
+    file: .agents/plugins/omni-soul-tree/agents/soul-tree-curator.md
     can_edit_tree: true
     can_approve_audit: false
     can_promote_model: false
     can_file_cards: true
   auditor:
-    file: .agents/agents/soul-tree/auditor.md
-    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md
+    file: .agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md
     can_edit_tree: false
     can_approve_audit: true
     can_promote_model: false
     can_file_cards: true
   trainer:
-    file: .agents/agents/soul-tree/trainer.md
-    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md
+    file: .agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md
     can_edit_tree: false
     can_approve_audit: false
     can_promote_model: true
     can_file_cards: true
   tester:
-    file: .agents/agents/soul-tree/tester.md
-    plugin_agent: .agents/plugins/omni-soul-tree/agents/soul-tree-tester.md
+    file: .agents/plugins/omni-soul-tree/agents/soul-tree-tester.md
     can_edit_tree: false
     can_approve_audit: false
     can_promote_model: false
