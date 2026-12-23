@@ -9,6 +9,7 @@ import {
   type HostProfile,
   type LaunchResult,
   type PlatformBridge,
+  type UpdateStatus,
 } from "./bridge";
 
 const CONNECTION_KEY = "connection";
@@ -117,6 +118,15 @@ export function createWebPlatformBridge(): PlatformBridge {
         launched: false,
         detail: "Native desktop apps can only be launched from Omni Desktop.",
       };
+    },
+
+    // The web app is the host's own build: it updates when the host deploys.
+    async checkForUpdate(): Promise<UpdateStatus> {
+      return { configured: false, current_version: __OMNI_VERSION__, available: null };
+    },
+
+    async installUpdate(): Promise<void> {
+      throw new Error("The web app updates when its host deploys.");
     },
   };
 }

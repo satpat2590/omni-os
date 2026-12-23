@@ -24,6 +24,13 @@ export interface LaunchResult {
   detail: string | null;
 }
 
+/** What the desktop updater found. `configured` is false where the build can't update itself. */
+export interface UpdateStatus {
+  configured: boolean;
+  current_version: string;
+  available: { version: string; notes: string | null; date: string | null } | null;
+}
+
 export interface PlatformCapabilities {
   keychain: boolean;
   multiHost: boolean;
@@ -64,6 +71,11 @@ export interface PlatformBridge {
 
   checkDomainApp(bundleId: string): Promise<DomainAppStatus>;
   launchDomainApp(bundleId: string, hostUrl?: string): Promise<LaunchResult>;
+
+  /** Ask the release endpoint for a newer signed build. Downloads nothing. */
+  checkForUpdate(): Promise<UpdateStatus>;
+  /** Download, verify and install the newer build, then restart into it. */
+  installUpdate(): Promise<void>;
 }
 
 /** Build a safe Tauri keychain/profile id: 1..64 chars of [a-zA-Z0-9_-]. */

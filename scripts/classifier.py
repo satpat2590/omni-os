@@ -16,6 +16,7 @@ REPORT = STATE / "classification-report.json"
 DEFAULT = {"mode":"offline","endpoint":"https://openrouter.ai/api/v1","model":"","limit":10,"daily":True,
            "currentState":"","idealState":"","shareContext":False}
 LABEL = "dev.omni.atma-classifier"
+MODE_ALIASES = {"local":"offline","hybrid":"compatible"}
 
 
 def write(path, data):
@@ -24,8 +25,15 @@ def write(path, data):
     os.replace(f.name,path)
 
 
+def normalize_mode(value):
+    mode = str(value or "offline").strip().lower()
+    return MODE_ALIASES.get(mode, mode)
+
+
 def config():
-    return DEFAULT | (json.loads(CONFIG.read_text()) if CONFIG.exists() else {})
+    cfg = DEFAULT | (json.loads(CONFIG.read_text()) if CONFIG.exists() else {})
+    cfg["mode"] = normalize_mode(cfg.get("mode"))
+    return cfg
 
 
 def public():
@@ -40,7 +48,9 @@ def public():
 def configure(data):
     from omnikit.providers import endpoint_url
     old = config()
-    cfg = {k:data.get(k, old[k]) for k in DEFAULT}
+    stored = json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+    cfg = dict(stored)
+    cfg.update({k: data.get(k, old[k]) for k in DEFAULT})
     for key in ("currentState", "idealState"):
         if not isinstance(cfg[key], str) or len(cfg[key]) > 1000:
             raise ValueError("Use up to 1,000 characters for each growth context field.")
@@ -49,17 +59,31 @@ def configure(data):
         raise ValueError("Invalid sharing preference")
     cfg["endpoint"] = cfg["endpoint"].strip().rstrip("/")
     cfg["model"] = cfg["model"].strip()
+    cfg["mode"] = normalize_mode(cfg["mode"])
     if cfg["mode"] not in ("offline","static","compatible","api") or type(cfg["limit"]) is not int or not 1<=cfg["limit"]<=100:
         raise ValueError("Select a supported mode and a limit between 1 and 100.")
     endpoint_url(cfg["endpoint"])
     if cfg["mode"] in ("compatible", "api") and not cfg["model"]:
         raise ValueError("Enter the model ID.")
-    if cfg["endpoint"] != old["endpoint"]:
+    provider_changed = False
+    if "provider" in data and data["provider"] is not None:
+        provider = str(data["provider"]).strip()
+        provider_changed = provider != str(stored.get("provider") or "").strip()
+        cfg["provider"] = provider
+    destination_changed = cfg["endpoint"] != old["endpoint"] or provider_changed
+    if destination_changed:
         cfg["shareContext"] = False
-    if data.get("key"):
-        cfg["key"] = data["key"].strip()
-    elif old["endpoint"]==cfg["endpoint"] and not data.get("forgetKey"):
-        cfg["key"] = old.get("key","")
+    elif type(cfg["shareContext"]) is not bool:
+        cfg["shareContext"] = False
+    cfg["share_growth_context"] = bool(cfg["shareContext"])
+    cfg["max_calls_per_pass"] = int(cfg["limit"])
+    supplied_key = data.get("key")
+    if isinstance(supplied_key, str) and supplied_key.strip():
+        cfg["key"] = supplied_key.strip()
+    elif not destination_changed and not data.get("forgetKey") and stored.get("key"):
+        cfg["key"] = str(stored["key"])
+    else:
+        cfg.pop("key", None)
     write(CONFIG,cfg)
 
 

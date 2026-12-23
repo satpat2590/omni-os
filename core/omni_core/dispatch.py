@@ -319,7 +319,7 @@ def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None)
     if canonical == "soul-tree":
         drift_policy = manifest.get("drift_policy") or "atma/soul_tree/drift_policy.yaml"
         lines.extend([
-            "- Role contracts: `.agents/agents/soul-tree/{triager,curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+            "- Role contracts: `.agents/plugins/omni-soul-tree/agents/soul-tree-{tester,triager,curator,auditor,trainer}.md`.",
             "- Live probe & Soul Tree board commands: `atma/bin/atma soul-tree probe \"<title>\" --json` (alias `triage`) and `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>`.",
             "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
             f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
