@@ -705,7 +705,7 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
     assert any("expand-check --against v2-baseline" in cmd for cmd in t1_eval["recommended_commands"])
 
     # Tier 1 also handles rename detection cleanly
-    renamed_tree = rename_node(base_tree, "mental/mathematics/calculus", "Differential and Integral Calculus")
+    renamed_tree = rename_node(base_tree, "mental/mathematics/topology", "Topology and Shape")
     ren_diff = diff_snapshots(base_snap, build_snapshot(renamed_tree, tag="ren"))
     assert len(ren_diff["moved_or_renamed"]) == 1
     assert ren_diff["moved_or_renamed"][0]["kind"] == "renamed"
@@ -739,9 +739,9 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
     assert "Tier 2" in render_drift_report(t2_l1_eval)
 
     # Tier 2 via node removal
-    t2_rem = remove_node(base_tree, "physical/strength-training/push-ups")
+    t2_rem = remove_node(base_tree, "mental/mathematics/topology")
     t2_rem_diff = diff_snapshots(base_snap, build_snapshot(t2_rem, tag="t2-rem"))
-    assert t2_rem_diff["removed"] == ["physical/strength-training/push-ups"]
+    assert t2_rem_diff["removed"] == ["mental/mathematics/topology"]
     assert evaluate_drift(t2_rem_diff, policy=policy)["tier"] == 2
 
     # save_snapshot with --mark-trained --manifest verifies tree_hash match

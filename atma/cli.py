@@ -335,6 +335,31 @@ def _cmd_tree_expand_check(args: argparse.Namespace) -> int:
     return 0 if report["passed"] else 1
 
 
+def _cmd_tree_import(args: argparse.Namespace) -> int:
+    from atma.soul_tree.drift import DEFAULT_BENCHMARK_REAL_PATH
+    from atma.soul_tree.importer import import_batch, load_batch, write_batch
+
+    path = resolve_tree_path(args.file)
+    bench_path = Path(args.benchmark).expanduser() if args.benchmark else DEFAULT_BENCHMARK_REAL_PATH
+    benchmark = json.loads(bench_path.read_text(encoding="utf-8"))
+    tree, benchmark, report = import_batch(
+        load_tree(path), load_batch(args.batch), benchmark, semantic=args.semantic, nlp_dir=args.nlp_dir
+    )
+    report.update(file=str(path), benchmark=str(bench_path), dry_run=args.dry_run)
+    report["written"] = bool(report["ok"] and not args.dry_run)
+    if report["written"]:
+        write_batch(tree, path, benchmark, bench_path)
+    if args.json:
+        _emit_json(report)
+    else:
+        for item in report["problems"]:
+            print(f"  [{item['code']}] {item['message']}")
+        verdict = "Imported" if report["written"] else "Would import" if report["ok"] else "Refused, nothing written:"
+        print(f"{verdict} {len(report['added'])} nodes and {report['cases_added']} benchmark cases "
+              f"({report['total_nodes']} nodes in total, {len(report['problems'])} problems)")
+    return 0 if report["ok"] else 1
+
+
 def _cmd_tree_add(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
@@ -2096,6 +2121,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_add)
 
+    p = tree_sub.add_parser("import", help="Add a batch of nodes and their benchmark cases, all or nothing.")
+    p.add_argument("batch", help="YAML or JSON file with `nodes` and `cases`.")
+    p.add_argument("--dry-run", action="store_true", help="Run every check and write nothing.")
+    p.add_argument("--no-semantic", dest="semantic", action="store_false", help="Skip the embedding collision check.")
+    p.add_argument("--nlp-dir", default=None, help="Directory with encoder.onnx and tokenizer.json.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--benchmark", default=None, help="Path to benchmark JSON (default: benchmark_real.json).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_import)
+
     p = tree_sub.add_parser("move", help="Move a node (and its subtree) under a new parent.")
     p.add_argument("node_id", help="ID of the node to move.")
     p.add_argument("--parent", required=True, help="Destination parent node ID, or 'root' for top-level.")
@@ -2178,7 +2213,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run a curated benchmark through Odin backends and triage every failing case onto the Soul Tree board.",
     )
     p.add_argument("benchmark", help="Path to a benchmark JSON (list or {'cases': [...]}).")
-    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,local,coarse_to_fine,dual_system,semantic).")
+    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,coarse_to_fine,dual_system,semantic).")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--create-card", action="store_true", help="File a deduplicated Soul Tree board card for every failing case.")

@@ -111,6 +111,8 @@ def _node_full_hash(node: SoulNode, path_names: list[str]) -> str:
             "excludes": list(node.excludes),
             "examples": list(node.examples),
             "governance": node.governance,
+            # Only when set, so snapshots taken before the field existed still match.
+            **({"also_in": list(node.also_in)} if node.also_in else {}),
         }
     )
 
@@ -644,6 +646,7 @@ def expand_check(
     *,
     baseline_snapshot: Mapping[str, Any],
     benchmark_path: Optional[Union[str, Path]] = None,
+    benchmark_cases: Optional[Sequence[Mapping[str, Any]]] = None,
     min_cases_per_node: int = 2,
     required_splits: Sequence[str] = ("dev_cal", "holdout"),
 ) -> dict[str, Any]:
@@ -662,7 +665,7 @@ def expand_check(
     )
 
     bench_path = Path(benchmark_path).expanduser() if benchmark_path is not None else DEFAULT_BENCHMARK_REAL_PATH
-    cases = _load_benchmark_cases(bench_path)
+    cases = [dict(c) for c in benchmark_cases] if benchmark_cases is not None else _load_benchmark_cases(bench_path)
 
     # Map canonical (category, path_tuple) -> node_id
     path_to_id: dict[tuple[str, tuple[str, ...]], str] = {}
