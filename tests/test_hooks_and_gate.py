@@ -1011,11 +1011,10 @@ def test_pre_commit_mutual_fence_and_fail_closed_unknown_scope(tmp_path: Path):
 
 def test_atma_role_docs_state_unfenced_domain_and_not_omni_scope():
     assert domain_ops.get_domain_scope("atma", repo_root=ROOT)["fence_mode"] == "none"
-    for role_file in ("builder.md", "dokim-architect.md"):
-        text = (ROOT / ".agents" / "agents" / "atma" / role_file).read_text(encoding="utf-8")
-        assert "domain=atma" in text, role_file
-        assert "OMNI_SCOPE=atma" not in text, role_file
-        assert "leave `OMNI_SCOPE` unset" in text, role_file
+    text = (ROOT / "atma" / "AGENTS.md").read_text(encoding="utf-8")
+    assert "domain=atma" in text
+    assert "OMNI_SCOPE=atma" not in text
+    assert "leave `OMNI_SCOPE` unset" in text
 
 
 def test_pre_push_runs_soul_tree_expand_check_and_supports_opt_out(tmp_path: Path):

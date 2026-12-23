@@ -31,32 +31,11 @@ All other files (including `AGENTS.md`, `CLAUDE.md`, `atma/soul_tree/AGENTS.md`,
 - Track all Soul Tree work on the unified board under `--domain soul-tree` via `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>` (check `board list --json` first to avoid duplicates).
 - Route `missing_soul_tree_node` and `rubric_or_example_overlap` to `soul-tree-curator`, `calibration_or_threshold` to `soul-tree-trainer`, and `classifier_issue` to a separate Odin classifier card targeting `atma/api/utils/classifiers/*.py` (never edited inside `OMNI_SCOPE=soul-tree`).
 
-## 4. Unbounded-Scale Local Neighborhood Hygiene (NO Global Node Cap)
+## 4. Hygiene, Benchmarks & Drift
 
-- **NEVER enforce an artificial global node count cap (NO 300-node cap!).** Omni's Soul Tree is designed to expand across the full universe of human skills and subjects.
-- Keep the graph clean at arbitrary scale via **local neighborhood hygiene and cross-branch duplicate detection**:
-  - **Max depth <= 3** below root (`root/L1/L2/L3`); zero L4 chains.
-  - **Zero 1-child degenerate chains:** every internal parent must have >= 2 distinct children (fold 1-child leaves into their parent or expand cleanly with >= 2 siblings).
-  - **Example quality:** >= 5 diverse, realistic, non-duplicate examples per node (zero global duplicates, zero within-node near-duplicates >= 0.75 token Jaccard).
-  - **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` naming nearby colliding siblings or cross-branch neighbors.
-  - **Lexical & dense semantic deduplication:** run `atma/bin/atma soul-tree audit --strict --semantic`. Positive node docs are embedded WITHOUT `excludes`. Resolve sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) by sharpening boundaries, merging duplicates, or cross-linking related skills via `tag_dependencies`.
+Follow "Unbounded-Scale Hygiene Invariants" and "Scope Boundaries, Drift Tiers & Verification" in `atma/soul_tree/AGENTS.md`, with thresholds from `manifest.yaml` and tiers from `atma/soul_tree/drift_policy.yaml`. There is **NO global node cap (NO 300-node cap)**: keep neighborhoods clean instead.
 
-## 5. Benchmark Split Anti-Leakage & Expand-Check
-
-- Every newly added or moved/renamed node must have **>= 2 realistic benchmark cases** in `atma/api/utils/classifiers/benchmark_real.json`, stratified across BOTH `"split": "dev_cal"` (>= 1) and `"split": "holdout"` (>= 1).
-- **Zero copied example-title leakage:** non-`real-*` benchmark titles must never copy any Soul Tree node's `examples` verbatim.
-- **Zero broken paths:** every non-abstain benchmark case's `expected_path`, `accepted_paths`, and `expected_paths` must resolve to existing nodes.
-- Verify with `atma/bin/atma soul-tree expand-check --against v2-baseline --json`.
-
-## 6. Three-Tier Drift Retraining Policy (`atma/soul_tree/drift_policy.yaml`)
-
-Run `atma/bin/atma soul-tree drift --against v2-baseline --json` after every change:
-
-- **Tier 0 (`tier_0_reembed`):** minor rubric/description/example edits only -> zero-retrain instant re-embed (`validate`, `audit --strict --semantic`, `eval`).
-- **Tier 1 (`tier_1_prototype_refresh`):** moderate leaf/branch additions, limited renames/moves, or rubric churn -> `expand-check`, `scripts/atma-train --backend prototype_head`, Platt calibration refresh (`scripts/atma-classify calibrate`), and eval.
-- **Tier 2 (`tier_2_full_retrain`):** any node removal, new L1 top-level subtree, or high structural/content churn (`>= 10%` structural or `>= 20%` content) -> `expand-check`, full encoder retrain (`scripts/atma-train --backend pytorch_encoder --device auto ... --export-onnx`), holdout promotion gate, and `atma/bin/atma soul-tree snapshot --tag <tag> --mark-trained --manifest <manifest>`.
-
-## 7. Non-Self-Grading 4-Role Separation & Commit Trailers
+## 5. Non-Self-Grading 4-Role Separation & Commit Trailers
 
 - Separate triage, authorship, independent verification, and model promotion across the four specialized roles (`soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`). A curator must never self-approve audits or promote trained artifacts, and a triager never edits YAML directly.
 - End every commit message with required trailers (`Card: OMNI-<id>` and `Agent: <OMNI_AGENT>`) and verify via `python3 scripts/check_trailers.py origin/main..HEAD`.

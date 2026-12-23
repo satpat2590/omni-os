@@ -42,7 +42,7 @@ Base ships `*.example.*`. Loaders use the real file when it exists.
 
 Instance-only tests live in files base does not have, for example
 `core/tests/test_instance_registry.py`. A base commit that deletes instance files is merged
-with `git merge -s ours`. Atma is the only domain on `main`.
+with `git merge -s ours`. Atma and Raga are the domains on `main`.
 
 ## Testing on the forgery
 

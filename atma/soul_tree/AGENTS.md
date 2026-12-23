@@ -8,7 +8,7 @@ This file governs every coding agent working inside `atma/soul_tree/` (Codex, Cl
 
 ## Skill Routing Table
 
-Use the matching cross-harness skill (available in `.agents/skills/` and symlinked into `.claude/skills/`, with parity in `.agents/plugins/omni-soul-tree/skills/`):
+Use the matching cross-harness skill (available in `.agents/skills/` and symlinked into `.claude/skills/`, linked into `.agents/plugins/omni-soul-tree/skills/`):
 
 | Task / Trigger | Skill | Primary Command(s) |
 |---|---|---|
@@ -19,16 +19,17 @@ Use the matching cross-harness skill (available in `.agents/skills/` and symlink
 | General Soul Tree schema v2 reference, Soul Tree Packs (`ATMA_SOUL_TREE_PACK`), diff/sync, and CLI reference | `atma-soul-tree` | `atma/bin/atma soul-tree show\|diff\|sync ...` |
 | Cross-domain Kanban board operations, dependencies, delegation, and PR linking | `omni-board` | `core/bin/omni-board list\|claim\|comment\|depend ...` |
 
-## 4-Role Non-Self-Grading Split
+## Non-Self-Grading Role Split
 
 Authorship, triage, independent audit, and model promotion are strictly separated. No role may self-approve its own edits or bypass an independent audit:
 
-| Role | Mirror Contract | Plugin Subagent | Edit Tree | File Cards | Approve Audit | Promote Model |
-|---|---|---|---|---|---|---|
-| `triager` | `.agents/agents/soul-tree/triager.md` | `soul-tree-triager` | No | Yes | No | No |
-| `curator` | `.agents/agents/soul-tree/curator.md` | `soul-tree-curator` | Yes | Yes | No | No |
-| `auditor` | `.agents/agents/soul-tree/auditor.md` | `soul-tree-auditor` | No | Yes | Yes | No |
-| `trainer` | `.agents/agents/soul-tree/trainer.md` | `soul-tree-trainer` | No | Yes | No | Yes |
+| Role | Contract | Edit Tree | File Cards | Approve Audit | Promote Model |
+|---|---|---|---|---|---|
+| `triager` | `.agents/plugins/omni-soul-tree/agents/soul-tree-triager.md` | No | Yes | No | No |
+| `curator` | `.agents/plugins/omni-soul-tree/agents/soul-tree-curator.md` | Yes | Yes | No | No |
+| `auditor` | `.agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md` | No | Yes | Yes | No |
+| `trainer` | `.agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md` | No | Yes | No | Yes |
+| `tester` | `.agents/plugins/omni-soul-tree/agents/soul-tree-tester.md` | No | Yes | No | No |
 
 ## Live Probe & Triage Loop
 

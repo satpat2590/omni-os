@@ -1,6 +1,6 @@
 # Atma: Tier 2 Domain Agent Rules (`atma`)
 
-Extends root `AGENTS.md`. Covers **Dharma**, **Dokim**, and **Soul Tree integration**. Guidance manifest: `.agents/agents/atma/manifest.yaml` (unfenced, `fence_mode: none`). Roles: `.agents/agents/atma/builder.md`, `.agents/agents/atma/dokim-architect.md`. Refs: `docs/OMNI-OS.md`, `docs/DOKIM-ARCHITECTURE.md`, `docs/DATA-MODEL.md`, `docs/PRODUCT.md`.
+Extends root `AGENTS.md`. Covers **Dharma**, **Dokim**, and **Soul Tree integration**. Guidance manifest: `.agents/agents/atma/manifest.yaml` (`domain=atma`, unfenced: leave `OMNI_SCOPE` unset). Refs: `docs/OMNI-OS.md`, `docs/DOKIM-ARCHITECTURE.md`, `docs/DATA-MODEL.md`, `docs/PRODUCT.md`.
 
 ## Non-Negotiable Thesis Invariants
 
@@ -9,6 +9,11 @@ Extends root `AGENTS.md`. Covers **Dharma**, **Dokim**, and **Soul Tree integrat
 3. **Deterministic "book credit once" Dokim:** Corroboration upgrades `credit_state` to `verified` without double-awarding points; auto-complete uses `complete_task_record(..., source="verifier")`.
 4. **Privacy-first local classification:** Always runs locally; remote models are opt-in.
 5. **No engagement bait:** No infinite feeds, guilt streaks, or pressure loops.
+
+## Dokim Rules
+
+- Discover providers from `public.plugin_configs` (`enabled AND dokim_registered`) and built-in verifiers; never add a second provider table.
+- Keep rules declarative, deterministic and testable offline (`docs/DOKIM-ARCHITECTURE.md`), with no LLM calls in deterministic checks.
 
 ## Innovation Mandate
 
