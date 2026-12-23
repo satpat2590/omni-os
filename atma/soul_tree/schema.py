@@ -16,6 +16,9 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
 import yaml
 
+# libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
 PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
 # Pack format 2 adds identity: tree_id, version, owner, schema_version (and optional license and
@@ -496,7 +499,7 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
     target = resolve_tree_path(path)
     try:
         with target.open("r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh)
+            data = yaml.load(fh, Loader=SAFE_LOADER)
     except yaml.YAMLError as exc:
         raise ValueError(f"Invalid YAML in {target}: {exc}") from exc
     if not isinstance(data, Mapping):

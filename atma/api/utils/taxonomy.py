@@ -343,7 +343,7 @@ def load_document(path: str | Path) -> Any:
     import yaml
 
     with Path(path).open("r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        return yaml.load(fh, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
 
 
 # ---------------------------------------------------------------------------

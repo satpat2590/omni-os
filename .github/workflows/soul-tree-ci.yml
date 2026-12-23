@@ -126,4 +126,4 @@ jobs:
           if [ -f atma/api/tests/test_soul_tree_probe.py ]; then
             tests+=(tests/test_soul_tree_probe.py)
           fi
-          cd atma/api && .venv/bin/python -m pytest -q "${tests[@]}"
+          cd atma/api && .venv/bin/python -m pytest -q -n auto --dist loadfile "${tests[@]}"

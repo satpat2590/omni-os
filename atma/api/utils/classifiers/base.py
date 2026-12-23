@@ -7,6 +7,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
@@ -290,9 +291,13 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
 
 def load_yaml_document(path: str | Path) -> dict[str, Any]:
     """Load a YAML mapping from disk using PyYAML when installed, else stdlib fallback."""
-    raw = Path(path).read_text(encoding="utf-8")
+    return _parse_yaml_document(Path(path).read_text(encoding="utf-8"), path)
+
+
+def _parse_yaml_document(raw: str, path: str | Path) -> dict[str, Any]:
     if _yaml is not None:
-        parsed = _yaml.safe_load(raw)
+        # libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
+        parsed = _yaml.load(raw, Loader=getattr(_yaml, "CSafeLoader", _yaml.SafeLoader))
     else:
         parsed = _fallback_parse_soul_tree_yaml(raw)
     if not isinstance(parsed, dict):
@@ -552,7 +557,13 @@ class SoulTreeView:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "SoulTreeView":
-        doc = load_yaml_document(path)
+        """The view of a tree file. Reused while the file's text is unchanged: a view is immutable."""
+        return cls._from_text(Path(path).read_text(encoding="utf-8"), str(path), _yaml is not None)
+
+    @classmethod
+    @lru_cache(maxsize=8)
+    def _from_text(cls, raw: str, path: str, _has_yaml: bool) -> "SoulTreeView":
+        doc = _parse_yaml_document(raw, path)
         version = int(doc.get("version", 1))
         name = str(doc.get("name") or Path(path).stem)
         raw_roots = doc.get("roots")

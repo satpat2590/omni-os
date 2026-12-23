@@ -60,8 +60,12 @@ def compute_structure_hash(tree: SoulTree) -> str:
 
 def render_canonical_yaml(tree: SoulTree) -> str:
     """Render deterministic canonical YAML identical to ``save_tree``."""
+    return _render_yaml(tree.to_dict())
+
+
+def _render_yaml(payload: dict[str, Any]) -> str:
     return yaml.dump(
-        tree.to_dict(),
+        payload,
         Dumper=_IndentedSafeDumper,
         sort_keys=False,
         allow_unicode=True,
@@ -70,9 +74,21 @@ def render_canonical_yaml(tree: SoulTree) -> str:
     )
 
 
+_content_hashes: dict[str, str] = {}
+
+
 def compute_content_hash(tree: SoulTree) -> str:
     """Compute canonical YAML SHA-256 covering structure, descriptions, rubrics, and examples."""
-    return hashlib.sha256(render_canonical_yaml(tree).encode("utf-8")).hexdigest()
+    payload = tree.to_dict()
+    # Rendering a large tree takes seconds, so the hash is remembered per exact content.
+    key = hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()
+    known = _content_hashes.get(key)
+    if known is None:
+        known = hashlib.sha256(_render_yaml(payload).encode("utf-8")).hexdigest()
+        if len(_content_hashes) >= 64:
+            _content_hashes.clear()
+        _content_hashes[key] = known
+    return known
 
 
 def _node_rubric_hash(node: SoulNode) -> str:

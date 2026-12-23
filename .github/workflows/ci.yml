@@ -67,7 +67,8 @@ jobs:
           assert callable(safe_connect_reason)
           '
       - name: Atma API
-        run: cd atma/api && .venv/bin/python -m pytest -q
+        # One worker per core; each worker makes its own databases, and a file stays on one worker.
+        run: cd atma/api && .venv/bin/python -m pytest -q -n auto --dist loadfile --durations=10
       - name: classify, lib, hygiene and root tests
         run: PYTHONPATH=.:lib/src core/.venv/bin/python -m pytest -q classify/tests lib/tests tests
       - name: Raga domain

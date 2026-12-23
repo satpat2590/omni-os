@@ -627,8 +627,12 @@ def audit_tree(
     cross_branch_pairs: list[dict[str, Any]] = []
     for i in range(len(ordered)):
         a = ordered[i]
+        toks_a = token_sets[a.id]
         for j in range(i + 1, len(ordered)):
             b = ordered[j]
+            toks_b = token_sets[b.id]
+            if toks_a and toks_b and toks_a.isdisjoint(toks_b):
+                continue  # no shared token: both overlaps are zero
             if _is_ancestor(a.id, b.id):
                 continue
             cos = _cosine(vectors[a.id], vectors[b.id])

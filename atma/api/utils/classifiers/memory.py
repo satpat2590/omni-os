@@ -13,6 +13,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
@@ -44,6 +45,11 @@ class TextEncoder(Protocol):
         ...
 
 
+@lru_cache(maxsize=1 << 16)
+def _feature_value(feature: str) -> int:
+    return int.from_bytes(hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest(), "little")
+
+
 class HashingTextEncoder:
     """Zero-dependency deterministic feature-hashing encoder (word + char n-grams).
 
@@ -58,8 +64,7 @@ class HashingTextEncoder:
         self.char_ngram_range = char_ngram_range
 
     def _hash_feature(self, feature: str) -> tuple[int, float]:
-        digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
-        val = int.from_bytes(digest, "little")
+        val = _feature_value(feature)
         idx = val % self.dim
         sign = 1.0 if ((val >> 63) & 1) == 0 else -1.0
         return idx, sign
