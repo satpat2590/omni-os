@@ -972,11 +972,15 @@ def test_soul_tree_pack_resolution_and_backwards_compatibility(tmp_path, monkeyp
 def test_committed_latest_snapshot_is_a_pointer():
     latest = DEFAULT_SNAPSHOTS_DIR / "latest.json"
     pointer = json.loads(latest.read_text(encoding="utf-8"))
-    assert pointer == {"snapshot": "v2-wave2-reading.json"}
+    assert list(pointer.keys()) == ["snapshot"]
+    target_name = pointer["snapshot"]
+    assert isinstance(target_name, str) and target_name.endswith(".json")
+    target_path = DEFAULT_SNAPSHOTS_DIR / target_name
+    assert target_path.is_file()
     loaded = load_snapshot("latest")
-    direct = load_snapshot(DEFAULT_SNAPSHOTS_DIR / "v2-wave2-reading.json")
+    direct = load_snapshot(target_path)
     assert loaded["structure_hash"] == direct["structure_hash"]
-    assert loaded["tag"] == "v2-wave2-reading"
+    assert loaded["tag"] == direct["tag"]
     assert "nodes" in loaded and "nodes" not in pointer
 
 
