@@ -300,6 +300,13 @@ of many hours) must be left alone, not retried every schedule tick. A failed `pu
 The Spotify provider reports the `Retry-After` of a 429 on every stream, including the history reader.
 Other providers opt in by setting `retry_after_s` on a failed `SyncResult`.
 
+**Status in the app.** The app reads the status Atma has stored. A good sync records `ok`. The bridge
+usually has no plugin credentials, so its "Check health" reports what the last sync proved instead of
+`auth_missing`; a sync older than 48 hours counts as an error. When Omni core polls a plugin without
+the `atma` consumer (Spotify for Raga, say), it sends Atma the status, streams and schedule with
+`atma plugin health-report --sync-status`, and never a record. The app shows that plugin as managed by
+Omni, with its settings locked.
+
 **Not configured.** An enabled plugin with no credentials (`health_check` status `auth_missing`,
 for example Google Drive on a machine that was never connected) is not a sync failure.
 `atma plugin sync` and `omni plugin sync` store plugin health as `not_configured`, log

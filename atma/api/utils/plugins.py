@@ -16,7 +16,7 @@ import importlib
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -24,6 +24,10 @@ from utils.db import Database, db as default_db
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGED_BY_VALUES = ("atma", "omni")
+
+# A sync older than this no longer proves that the plugin works. The slowest schedule the app offers
+# is once a day, so this allows one missed run.
+SYNC_FRESH_FOR = timedelta(hours=48)
 
 
 def _sdk():
@@ -325,7 +329,7 @@ def list_plugin_configs(
                 "kind": manifest.auth.kind,
                 "env_vars": list(manifest.auth.env_vars),
                 "optional_env_vars": list(manifest.auth.optional_env_vars),
-                "configured": len(missing_env) == 0,
+                "configured": len(missing_env) == 0 or _synced_elsewhere(saved),
                 "missing_env_vars": missing_env,
             },
             "atma_compat": manifest.atma_compat.to_dict(),
@@ -561,6 +565,37 @@ def auth_plugin(
     return run_interactive_oauth2_flow(plugin_id, _env_map(env), **kwargs)
 
 
+def _synced_elsewhere(row: Optional[Mapping[str, Any]]) -> bool:
+    """True when another process holds this plugin's credentials and has synced it.
+
+    The sync job and the bridge are separate processes. Only the sync job loads ``plugins.env``, so
+    "no credentials here" says nothing about a plugin that job is syncing. A sync that itself found
+    no credentials records ``not_configured`` and does not count.
+    """
+    return bool(row and row.get("last_sync_at") and row.get("last_sync_status") in ("ok", "failed"))
+
+
+def _health_from_sync(row: Mapping[str, Any]):
+    """The health a plugin's last sync proves, for a process that cannot check it live."""
+    sdk = _sdk()
+    synced = sdk.ensure_utc(row["last_sync_at"])
+    if row["last_sync_status"] == "failed":
+        stored = row.get("last_health_status")
+        status = stored if stored in sdk.HEALTH_STATUSES and stored != "ok" else "error"
+        if sdk.is_unconfigured_health(status):
+            status = "error"
+        return sdk.HealthResult(
+            ok=False, status=status, checked_at=synced,
+            detail=str(row.get("last_sync_error") or "the last sync failed")[:500],
+        )
+    if datetime.now(timezone.utc) - synced > SYNC_FRESH_FOR:
+        return sdk.HealthResult(
+            ok=False, status="error", checked_at=synced,
+            detail=f"no sync since {sdk.format_utc(synced)}; check the sync job",
+        )
+    return sdk.HealthResult(ok=True, status="ok", checked_at=synced, detail="sync succeeded")
+
+
 def _stored_health(plugin_id: str, row: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     """Map a ``plugin_configs`` row onto the health snapshot shape. No I/O."""
     status = row.get("last_health_status") if row else None
@@ -681,13 +716,19 @@ def check_plugin_health(
     env: Optional[Mapping[str, str]] = None,
     database: Optional[Database] = None,
 ) -> Dict[str, Any]:
-    """Run ``plugin.health_check()`` and persist the non-secret snapshot in ``public.plugin_configs``."""
+    """Run ``plugin.health_check()`` and persist the non-secret snapshot in ``public.plugin_configs``.
+
+    The bridge usually has no plugin credentials. When this process cannot check a plugin that the
+    sync job is running, the answer comes from the last sync instead of a false ``auth_missing``.
+    """
     conn = _db(database)
     plugin = _resolve_plugin(plugin_id)
     manifest = plugin.manifest()
     existing = _load_row(conn, owner_id, manifest.id)
     cfg = _build_sdk_config(plugin, existing)
     result = plugin.health_check(cfg, _env_map(env))
+    if _sdk().is_unconfigured_health(result.status) and _synced_elsewhere(existing):
+        result = _health_from_sync(existing)
 
     if existing is None:
         _upsert_row(
@@ -720,9 +761,19 @@ def report_plugin_health(
     checked_at: Optional[Any] = None,
     owner_id: int = 1,
     managed_by: str = "omni",
+    sync_status: Optional[str] = None,
+    streams: Optional[Sequence[str]] = None,
+    poll_schedule: Optional[str] = None,
     database: Optional[Database] = None,
 ) -> Dict[str, Any]:
-    """Persist a propagated plugin health snapshot (e.g. from Omni Core) into ``public.plugin_configs``."""
+    """Persist a propagated plugin health snapshot (e.g. from Omni Core) into ``public.plugin_configs``.
+
+    ``sync_status`` (``ok`` or ``failed``) says that the sender polls this plugin itself. The row then
+    shows it as enabled and managed by the sender, with the sender's streams and schedule, even when
+    its records never come to Atma. A plugin that Atma is polling keeps its own settings.
+    """
+    if sync_status is not None and sync_status not in ("ok", "failed"):
+        raise ValueError("sync_status must be 'ok' or 'failed'")
     sdk = _sdk()
     conn = _db(database)
     plugin = _resolve_plugin(plugin_id)
@@ -754,6 +805,24 @@ def report_plugin_health(
         "WHERE owner_id = %s AND plugin_id = %s",
         (clean_status, detail, ts, int(owner_id), manifest.id),
     )
+    atma_polls = bool(existing and existing["enabled"] and existing["managed_by"] == "atma")
+    if sync_status is not None and not (atma_polls and eff_managed_by == "omni"):
+        conn.query(
+            "UPDATE public.plugin_configs SET enabled = TRUE, managed_by = %s, "
+            "  streams = COALESCE(%s, streams), poll_schedule = COALESCE(%s, poll_schedule), "
+            "  last_sync_status = %s, last_sync_at = %s, last_sync_error = %s "
+            "WHERE owner_id = %s AND plugin_id = %s",
+            (
+                eff_managed_by,
+                list(streams) if streams else None,
+                poll_schedule or None,
+                sync_status,
+                ts,
+                None if sync_status == "ok" else detail,
+                int(owner_id),
+                manifest.id,
+            ),
+        )
     return {
         "ok": clean_status == "ok",
         "plugin_id": manifest.id,
@@ -942,7 +1011,8 @@ def sync_plugin(
     conn.query(
         "UPDATE public.plugin_configs SET "
         "  cursor = %s::jsonb, cursor_version = %s, last_sync_status = 'ok', last_sync_at = NOW(), "
-        "  last_sync_error = NULL, updated_at = NOW() "
+        "  last_sync_error = NULL, last_health_status = 'ok', last_health_detail = 'sync succeeded', "
+        "  last_health_at = NOW(), updated_at = NOW() "
         "WHERE owner_id = %s AND plugin_id = %s AND %s > cursor_version",
         (json.dumps(next_cursor, sort_keys=True), int(sync_run_id), int(owner_id), manifest.id, int(sync_run_id)),
     )
