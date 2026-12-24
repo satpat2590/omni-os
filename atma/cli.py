@@ -2253,7 +2253,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run a curated benchmark through Odin backends and triage every failing case onto the Soul Tree board.",
     )
     p.add_argument("benchmark", help="Path to a benchmark JSON (list or {'cases': [...]}).")
-    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,coarse_to_fine,dual_system,semantic).")
+    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,semantic).")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--create-card", action="store_true", help="File a deduplicated Soul Tree board card for every failing case.")

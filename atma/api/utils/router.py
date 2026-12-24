@@ -19,10 +19,9 @@ linked to both: yoga is physical, and mental.
 Configuration (environment, neutral defaults):
     ATMA_CLASSIFIER                 ``hierarchical`` (default) or ``catalog`` (activity catalog only, no model)
     ATMA_CLASSIFIER_BACKEND         ``flat_fusion`` (default),
-                                    or explicit ``local``, ``flat_fusion``, ``dual-system``, ``coarse_to_fine``,
-                                    ``onnx_flat``, ``decision``, ``llm``, ``hosted``, ``module:Class``
+                                    or explicit ``local``, ``onnx_flat``, ``decision``, ``llm``, ``hosted``, ``module:Class``
     ATMA_CLASSIFIER_NLP_DIR         ONNX encoder/verifier directory (``""`` disables auto-discovery)
-    ATMA_CLASSIFIER_INDEX_CACHE_DIR disk cache directory for persisted ``GraphSubtreeIndex``
+    ATMA_CLASSIFIER_INDEX_CACHE_DIR disk cache directory for the node vectors
     ATMA_AUTOTAG_MIN_CONFIDENCE     link tags at or above this confidence (default 0.65)
     ATMA_CLASSIFIER_MULTI_ROOT      ``1`` (default) lets a task carry tags in two roots
     ATMA_DECIDER_URL, ATMA_DECIDER_MODEL  optional local model asked only about close calls
@@ -58,6 +57,9 @@ SUGGESTION_MIN_SCORE = 0.25
 MAX_SUGGESTIONS = 3
 # What a task is routed with unless configured otherwise. Gardener gates this same backend.
 DEFAULT_BACKEND = "flat_fusion"
+# Removed in OMNI-313. An install still configured for one of these gets the default instead.
+RETIRED_BACKENDS = frozenset({"dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine",
+                              "graph_filter", "graph-filter"})
 
 _NON_SUGGESTABLE_ABSTAIN_REASONS: frozenset[str] = frozenset(
     {
@@ -102,7 +104,7 @@ def nlp_dir() -> str:
 
 
 def index_cache_dir() -> str:
-    """Disk cache directory for ``GraphSubtreeIndex`` persistence, or '' when disabled."""
+    """Disk cache directory for the node vectors, or '' when disabled."""
     raw = os.environ.get("ATMA_CLASSIFIER_INDEX_CACHE_DIR")
     if raw is not None:
         return raw.strip()
@@ -118,31 +120,9 @@ def enabled() -> bool:
 
 def _backend() -> str:
     explicit = os.environ.get("ATMA_CLASSIFIER_BACKEND", "").strip()
-    if explicit:
+    if explicit and explicit.lower() not in RETIRED_BACKENDS:
         return explicit
     return DEFAULT_BACKEND
-
-
-def _calibration_matches_backend(cal_scorer: str, backend: str) -> bool:
-    cs = (cal_scorer or "").strip().lower()
-    bk = (backend or "").strip().lower()
-    if cs == bk:
-        return True
-    if bk in ("dual-system", "dual_system") and cs in (
-        "dual-system",
-        "dual_system",
-        "coarse_to_fine",
-        "coarse-to-fine",
-        "coarse_to_fine:onnx",
-    ):
-        return True
-    if bk in ("coarse_to_fine", "coarse-to-fine", "graph_filter", "graph-filter") and cs in (
-        "coarse_to_fine",
-        "coarse-to-fine",
-        "coarse_to_fine:onnx",
-    ):
-        return True
-    return False
 
 
 def calibration():
@@ -167,7 +147,7 @@ def calibration():
             except (ValueError, KeyError, TypeError) as exc:
                 print(f"[WARN] classifier calibration unreadable ({path}): {exc}")
                 cal = None
-            if cal is not None and not _calibration_matches_backend(cal.scorer, key[2]):
+            if cal is not None and (cal.scorer or "").strip().lower() != key[2].lower():
                 print(f"[WARN] classifier calibration is for {cal.scorer!r}, backend is {key[2]!r}: ignored")
                 cal = None
             _calibration_cache.clear()
@@ -262,26 +242,6 @@ def _load_feedback_memory(encoder: Any, tree: Any) -> Any:
     return DynamicKNNMemory(store=store, encoder=encoder)
 
 
-def _build_dual_system(tree: Any, ndir: str, cdir: str, cal: Any) -> tuple[Any, Any]:
-    """Construct Odin ``DualSystemClassifier`` with persisted ``CoarseToFineGraphClassifier`` + kNN."""
-    from .classifiers.coarse_to_fine import CoarseToFineGraphClassifier
-    from .classifiers.dual_system import DualSystemClassifier
-
-    s1 = CoarseToFineGraphClassifier(
-        nlp_dir=ndir or None,
-        cache_dir=cdir or None,
-    )
-    s1._ensure_models()
-    memory = _load_feedback_memory(s1._bi_encoder, tree)
-    classifier = DualSystemClassifier(
-        system1=s1,
-        memory=memory,
-        calibration=cal,
-        auto_calibration=True,
-    )
-    return classifier, memory
-
-
 def _build_flat_fusion(tree: Any, ndir: str, cdir: str) -> tuple[Any, Any]:
     """Construct the default backend with the owner's corrections and the optional decider."""
     from .classifiers.decider import LocalDecider
@@ -307,23 +267,17 @@ def _load():
             return _cache[key]
         from .classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView, get_classifier
         from .classifiers.calibration import CalibratedClassifier
-        from .classifiers.coarse_to_fine import CoarseToFineGraphClassifier
-        from .classifiers.dual_system import DualSystemClassifier
 
         backend, ndir, cdir, multi_root, tree_path, _ = key
+        wanted = os.environ.get("ATMA_CLASSIFIER_BACKEND", "").strip()
+        if wanted.lower() in RETIRED_BACKENDS:
+            print(f"[WARN] classifier backend {wanted!r} was removed: using {backend!r}")
         tree = SoulTreeView.load_default(tree_path or None)
         local_kwargs = {"nlp_dir": ndir} if ndir else {}
         memory = None
 
-        if backend in ("dual-system", "dual_system"):
-            classifier, memory = _build_dual_system(tree, ndir, cdir, cal)
-        elif backend in ("flat_fusion", "flat-fusion"):
+        if backend in ("flat_fusion", "flat-fusion"):
             classifier, memory = _build_flat_fusion(tree, ndir, cdir)
-        elif backend in ("coarse_to_fine", "coarse-to-fine", "graph_filter", "graph-filter"):
-            classifier = CoarseToFineGraphClassifier(
-                nlp_dir=ndir or None,
-                cache_dir=cdir or None,
-            )
         elif backend == "local":
             classifier = HierarchicalClassifier("local", multi_root=multi_root, **local_kwargs)
         elif backend in ("decision", "llm"):
@@ -344,7 +298,7 @@ def _load():
             if classifier is None:
                 classifier = get_classifier(backend)
 
-        if cal is not None and not isinstance(classifier, DualSystemClassifier):
+        if cal is not None:
             # Remaps only results this backend's scorer produced; a fallback keeps its own scale.
             classifier = CalibratedClassifier(classifier, cal)
         _cache.clear()
@@ -380,7 +334,7 @@ def _encoder_of(classifier: Any) -> Any:
         enc = getattr(obj, "_bi_encoder", None)
         if enc is not None and hasattr(enc, "encode"):
             return enc
-        stack.extend(getattr(obj, name, None) for name in ("system1", "inner", "classifier", "base"))
+        stack.extend(getattr(obj, name, None) for name in ("inner", "classifier", "base"))
     return None
 
 
@@ -483,6 +437,22 @@ def _notify_memory_feedback(
             continue
 
 
+def _top_candidates(result: Any, tree: Any, *, limit: int) -> list[dict[str, Any]]:
+    """The best nodes of a whole-tree ranking, read from the classifier's trace."""
+    scores: dict[str, float] = {}
+    for step in reversed(result.trace):
+        if step.scope == "flat_multilabel" and step.scores:
+            scores = dict(step.scores)
+            break
+    out: list[dict[str, Any]] = []
+    for node_id, score in sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]:
+        node = tree.get_node(node_id)
+        if node is not None:
+            out.append({"node_id": node.id, "category": node.category, "path": list(node.path),
+                        "score": round(float(score), 4)})
+    return out
+
+
 def _borderline_suggestions(
     result: Any,
     tree: Any,
@@ -493,9 +463,7 @@ def _borderline_suggestions(
     """Extract non-redundant 1-tap UI suggestion paths from a ``needs_context`` result."""
     if result.abstain_reason in _NON_SUGGESTABLE_ABSTAIN_REASONS:
         return []
-    from .classifiers.dual_system import top_candidates_from_result
-
-    raw_cands = top_candidates_from_result(result, tree, limit=6)
+    raw_cands = _top_candidates(result, tree, limit=6)
     if not raw_cands:
         return []
 

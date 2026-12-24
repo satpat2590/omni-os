@@ -240,35 +240,6 @@ def build_node_hypotheses(node: TreeNode, nearest_facet: str = "") -> tuple[str,
     return tuple(dict.fromkeys(hyps))
 
 
-def build_concise_node_hypotheses(
-    node: TreeNode,
-    nearest_facet: str = "",
-) -> tuple[tuple[bool, str], ...]:
-    """Build at most 2 concise NLI hypotheses for fast conditional reranking.
-
-    Returns ``((use_actor_premise, hypothesis), ...)``:
-    1. Actor-intent hypothesis (``node.outcome``) paired with ``"My task is to ..."``
-       so first-person intent aligns grammatically with DeBERTa NLI.
-    2. Concise topic/facet hypothesis paired with raw ``query_text``.
-    """
-    out: list[tuple[bool, str]] = []
-    outcome = (node.outcome or "").strip()
-    if outcome:
-        out.append((True, outcome))
-    else:
-        out.append((True, f"I intend to work on {node.name}."))
-
-    if node.description:
-        topic_hyp = f"This is about {node.name}: {node.description}"
-    elif nearest_facet:
-        topic_hyp = f"This involves {nearest_facet}."
-    else:
-        topic_hyp = f"This is about {' / '.join(node.path)}."
-    if topic_hyp != out[0][1]:
-        out.append((False, topic_hyp))
-    return tuple(out[:2])
-
-
 # ---------------------------------------------------------------------------
 # Shared Scoring Result
 # ---------------------------------------------------------------------------

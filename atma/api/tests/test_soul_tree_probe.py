@@ -72,7 +72,7 @@ def test_probe_crime_and_punishment_is_db_free_and_preserves_router_cache(monkey
         report = probe_task(
             CRIME_AND_PUNISHMENT,
             expected="mental/reading-and-research",
-            backends=["instant", "flat_fusion", "local", "coarse_to_fine", "dual_system", "semantic"],
+            backends=["instant", "flat_fusion", "local", "semantic"],
             nlp_dir=tmp_path,  # empty dir -> graceful semantic unavailable
         )
     finally:
@@ -91,7 +91,7 @@ def test_probe_crime_and_punishment_is_db_free_and_preserves_router_cache(monkey
     assert report["tree"]["name"] == "omni-soul-tree"
     assert report["tree"]["node_count"] >= 137
     assert report["primary_backend"] == "instant"
-    assert set(report["backends"]) == {"instant", "flat_fusion", "local", "coarse_to_fine", "dual_system", "semantic"}
+    assert set(report["backends"]) == {"instant", "flat_fusion", "local", "semantic"}
 
     # Instant and local ran cleanly without Postgres; semantic reported unavailable gracefully.
     instant = report["backends"]["instant"]

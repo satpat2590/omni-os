@@ -1,6 +1,6 @@
 """Flat fusion: score every Soul Tree node at once, and ask a decision model only about close calls.
 
-The staged search in ``coarse_to_fine`` keeps the best few top-level areas and ranks inside them. With
+A staged search keeps the best few top-level areas and ranks inside them. With
 about 60 areas and 1,000 nodes the right area is often not among them, and nothing later can bring it
 back. Scoring 1,000 nodes is one small matrix product, so this backend prunes nothing. A node's score adds:
 
@@ -31,7 +31,6 @@ import numpy as np
 
 from .backends import detect_abstention_signal, is_quitting_goal, quitting_object
 from .base import ClassificationResult, DrillStep, SoulTreeView, TreeNode, register_classifier
-from .coarse_to_fine import compute_encoder_id
 from .flat_discriminative import ONNXTextEncoder
 from .memory import HashingTextEncoder
 
@@ -40,6 +39,31 @@ INDEX_VERSION = 1
 _WORD_RE = re.compile(r"[a-z0-9]+")
 # Said by a node that is itself about ending or cutting down on something.
 _ABOUT_QUITTING_RE = re.compile(r"\b(?:quit|quitting|stop(?![\s-]motion)|stopping|sober|sobriety|cut(?:ting)? (?:back|down|out))\b", re.I)
+
+
+def compute_encoder_id(encoder: Any) -> str:
+    """Compute a fast deterministic identifier for an encoder to key disk caches."""
+    if encoder is None:
+        return "none"
+    if isinstance(encoder, ONNXTextEncoder):
+        weights = encoder.nlp_dir / "encoder.onnx"
+        try:
+            st = weights.stat()
+            h = hashlib.sha256()
+            h.update(str(st.st_size).encode("ascii"))
+            with weights.open("rb") as fh:
+                h.update(fh.read(65536))
+                if st.st_size > 65536:
+                    fh.seek(max(0, st.st_size - 65536))
+                    h.update(fh.read(65536))
+            return f"onnx:{h.hexdigest()[:16]}"
+        except OSError:
+            return f"onnx:{encoder.nlp_dir}"
+    if isinstance(encoder, HashingTextEncoder):
+        return f"hashing:d={encoder.dim}:ng={encoder.char_ngram_range[0]}-{encoder.char_ngram_range[1]}"
+    mod = getattr(type(encoder), "__module__", "")
+    qual = getattr(type(encoder), "__qualname__", type(encoder).__name__)
+    return f"custom:{mod}.{qual}"
 
 
 @dataclass(frozen=True)

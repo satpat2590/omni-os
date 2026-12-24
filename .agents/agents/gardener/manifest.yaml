@@ -13,7 +13,6 @@ allowed_globs:
   - "atma/api/tests/test_soul_tree_*.py"
   - "atma/api/tests/test_*classifier*.py"
   - "atma/api/tests/test_odin*.py"
-  - "atma/api/tests/test_dual_system*.py"
   - "classify/**/*.py"
 denied_globs:
   - "**/AGENTS.md"

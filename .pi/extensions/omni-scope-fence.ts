@@ -46,10 +46,8 @@ const DEFAULT_RULES: Record<string, { fenceMode: string; allowed: string[]; deni
       "scripts/nlp_assets.py",
       "atma/api/tests/test_*classifier*.py",
       "atma/api/tests/test_odin*.py",
-      "atma/api/tests/test_semantic*.py",
       "atma/api/tests/test_distill*.py",
       "docs/ATMA-CLASSIFIERS.md",
-      "docs/DUAL-SYSTEM-GATING.md",
       "docs/benchmarks/**",
     ],
     denied: [

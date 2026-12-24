@@ -210,13 +210,12 @@ def serve_preview_daemon(*, socket_path=None, idle_seconds=PREVIEW_DAEMON_IDLE_S
         sys.path.insert(0, str(ROOT / "atma/api"))
         from utils import governance, router
 
-        # Pre-warm classifier + persisted GraphSubtreeIndex once before accepting requests.
+        # Pre-warm classifier + the node vectors once before accepting requests.
         if router.enabled():
             try:
                 clf, tree_view = router._load()
-                s1 = getattr(clf, "system1", clf)
-                if hasattr(s1, "get_index"):
-                    s1.get_index(tree_view)
+                if hasattr(clf, "index"):
+                    clf.index(tree_view)
             except Exception:
                 pass
 

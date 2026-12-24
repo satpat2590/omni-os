@@ -2,7 +2,7 @@
 
 Runs a sample task (title + optional description + optional root hint) through:
 1. Live instant/capture routing (`taxonomy.lookup` + `router.route`, honoring auto-tag gate)
-2. Registered Odin / hierarchical / dual-system classifiers (`get_classifier(...)`)
+2. Registered Odin classifiers (`get_classifier(...)`)
 3. Optional local ONNX dense semantic retrieval against Soul Tree positive node docs
 
 Strictly read-only: never writes to Postgres, never mutates `router._cache`,
@@ -37,8 +37,6 @@ DEFAULT_PROBE_BACKENDS: tuple[str, ...] = (
     "instant",
     "flat_fusion",
     "local",
-    "coarse_to_fine",
-    "dual_system",
     "semantic",
 )
 

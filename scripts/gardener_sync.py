@@ -114,7 +114,6 @@ def production_model(nlp):
 
 def candidate(tier, directory, nlp):
     from utils.classifiers.base import SoulTreeView
-    from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
     from utils.classifiers.eval import (evaluate, evaluate_trained_split, check_expansion_regression_gate,
                                         load_latest_trained_snapshot, trained_node_ids_from_snapshot)
     from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
@@ -148,16 +147,8 @@ def candidate(tier, directory, nlp):
             ids = metadata["node_ids"]
             if ids != [node.id for node in view.nodes]:
                 raise ValueError("Candidate label order differs from the tree")
-            model = DualSystemClassifier(
-                system1=ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids)),
-                policy=DualSystemPolicy(
-                    auto_tag_threshold=0.50,
-                    secondary_threshold=0.50,
-                    secondary_min_ratio=0.85,
-                    margin_threshold=0.15,
-                    sibling_backoff_enabled=False,
-                ),
-            )
+            # The candidate is gated on its own scores (0.50 to answer, two tags at 85% of the first).
+            model = ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids))
     metrics = gate(evaluate(model, tree=view, cases=holdout), len(holdout))
     baseline = load_latest_trained_snapshot(SNAPS)
     regression = evaluate_trained_split(model, cases=dev + holdout, tree=view,
@@ -257,9 +248,9 @@ def release(card, reviewed):
     nlp = Path(os.environ.get("ATMA_NLP_DIR") or os.environ.get("ATMA_TEST_NLP_DIR")
                or Path.home() / ".cache/atma-bakeoff-nlp")
     os.environ["ATMA_TEST_NLP_DIR"] = str(nlp)
-    # The bakeoff coverage test evaluates the incumbent. candidate() applies its gate to the new model.
-    run(sys.executable, "-m", "pytest", "-q", "-k", "not test_neural_coarse_dual_real_benchmark_coverage",
-        "atma/api/tests/test_dual_system_bakeoff.py", "atma/api/tests/test_classifier_runtime_training.py",
+    # The coverage test evaluates the incumbent. candidate() applies its gate to the new model.
+    run(sys.executable, "-m", "pytest", "-q", "-k", "not test_live_backend_real_benchmark_coverage",
+        "atma/api/tests/test_classifier_gates.py", "atma/api/tests/test_classifier_runtime_training.py",
         "atma/api/tests/test_classifier_eval.py", "atma/api/tests/test_odin_flat_fusion.py",
         "atma/api/tests/test_soul_tree_import.py",
         *[p for p in paths if p.startswith("atma/api/tests/") and Path(p).is_file()])

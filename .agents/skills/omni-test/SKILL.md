@@ -65,8 +65,8 @@ manual smoke script and is exempt from the layout check.
 
 ### Real-benchmark quality gate: expansion vs. retrain
 
-- **During Soul Tree expansion (pre-retrain):** `test_neural_coarse_dual_real_benchmark_coverage`
-  (`atma/api/tests/test_dual_system_bakeoff.py`) enforces a **regression gate on trained nodes
+- **During Soul Tree expansion (pre-retrain):** `test_live_backend_real_benchmark_coverage`
+  (`atma/api/tests/test_classifier_gates.py`) enforces a **regression gate on trained nodes
   only**. It partitions `benchmark_real.json` against the latest trained snapshot in
   `atma/soul_tree/snapshots/` (or the snapshot matching `ATMA_TEST_NLP_DIR/manifest.json` when
   present) and enforces the `<= 7%` wrong-answer rate and coverage thresholds only on expected

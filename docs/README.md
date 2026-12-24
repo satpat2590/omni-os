@@ -19,7 +19,7 @@ New here? Start with the [project README](../README.md), then the [user guide](U
 |---|---|
 | [Product requirements](PRODUCT.md) | What the base does today |
 | [Data model](DATA-MODEL.md) | Records and how they relate |
-| [Classifiers](ATMA-CLASSIFIERS.md) | How tasks reach the Soul Tree ([score calibration](DUAL-SYSTEM-GATING.md), [baseline](benchmarks/classifier-baseline-2026-12-05.md)) |
+| [Classifiers](ATMA-CLASSIFIERS.md) | How tasks reach the Soul Tree ([baseline](benchmarks/classifier-baseline-2026-12-05.md)) |
 | [Soul Tree packages](../atma/soul_tree/PACKAGES.md) | Sharing and swapping trees |
 | [Dokim](DOKIM-ARCHITECTURE.md) | Verifying check-ins ([Japanese learning](DOKIM-JAPANESE-LEARNING.md)) |
 | [Accountability](ATMA-ACCOUNTABILITY.md) | Reminders and prompts |

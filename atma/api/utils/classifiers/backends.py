@@ -466,9 +466,9 @@ class LocalHybridScorer:
         if not self.nlp_dir or not (self.nlp_dir / "encoder.onnx").is_file():
             return None
         try:
-            from utils.semantic import SemanticClassifier
+            from .flat_discriminative import ONNXTextEncoder
 
-            self._encoder = SemanticClassifier(self.nlp_dir)
+            self._encoder = ONNXTextEncoder(self.nlp_dir)
         except Exception:
             self._encoder = None
         return self._encoder

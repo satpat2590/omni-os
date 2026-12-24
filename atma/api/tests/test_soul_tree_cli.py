@@ -1226,7 +1226,6 @@ def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
 def test_wrapper_scripts_resolve_venv_via_git_common_dir(tmp_path):
     wrappers = {
         "atma-train": "utils.classifiers.training",
-        "atma-bakeoff": "utils.classifiers.bakeoff",
         "atma-distill": "utils.classifiers.distill",
         "atma-classify": "utils.classifiers.cli",
     }
