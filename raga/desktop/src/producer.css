@@ -283,6 +283,7 @@
   opacity: 1;
 }
 .prStatus {
+  flex-wrap: wrap;
   justify-content: space-between;
   padding-bottom: 8px;
 }
@@ -377,5 +378,115 @@
 @media (max-width: 1000px) {
   .prHints small {
     font-size: 10px;
+  }
+}
+.timeline {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+.timeline > button {
+  flex-shrink: 0;
+}
+.songBars {
+  flex: 1;
+}
+.songBars .clip {
+  min-width: 34px;
+}
+.producer .voiceBtn {
+  border-color: #669577;
+  color: #bde4c7;
+}
+.voiceTake {
+  width: min(490px, 90vw);
+  background: #171e1a;
+  border: 1px solid #47584c;
+  color: var(--fg);
+  border-radius: 16px;
+  padding: 24px;
+}
+.voiceTake::backdrop {
+  background: #070b09b8;
+  backdrop-filter: blur(5px);
+}
+.voiceTake p {
+  color: #c2cbc3;
+  line-height: 1.55;
+}
+.voiceTake .prLine {
+  justify-content: space-between;
+}
+.voiceTake output {
+  display: block;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.voiceTake .actionsTake {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.takeView {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #0e1410;
+  min-height: 112px;
+  margin: 18px 0 10px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.takeView b {
+  font: 24px var(--mono);
+  color: var(--tone);
+  min-width: 60px;
+}
+.takeView span {
+  color: #a8b7ab;
+  margin: 0;
+}
+.takeView meter {
+  width: 42%;
+}
+.takeBars {
+  display: flex;
+  width: 100%;
+  height: 112px;
+}
+.takeBars div {
+  flex: 1;
+  position: relative;
+  background: repeating-linear-gradient(
+    90deg,
+    #233429 0 1px,
+    transparent 1px 25%
+  );
+}
+.takeBars small {
+  padding-left: 5px;
+}
+.takeBars i {
+  position: absolute;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--tone);
+  border-right: 1px solid #172319;
+}
+@media (max-width: 960px) {
+  .prTransport h1 {
+    display: none;
+  }
+  .prTransport {
+    justify-content: space-between;
+  }
+  .prEditor .prLine strong {
+    font-size: 13px;
+  }
+  .prArrange .prLine {
+    gap: 4px;
   }
 }

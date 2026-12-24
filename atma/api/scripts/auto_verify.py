@@ -211,7 +211,7 @@ def run(client, on_date, dry_run=False, record=None):
             continue
 
         quality = quality if quality is not None else 3
-        points = main_module.routines.POINTS if routine else main_module.calculate_points(task, quality, False)
+        points = None  # known once recorded: it depends on the path level and streak at that moment
         status = "would_complete" if dry_run else "completed"
 
         if not dry_run:

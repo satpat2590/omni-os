@@ -2,7 +2,7 @@
 
 Choose Perform to start a private session. Select a local track on each deck, press Play A and Play B, and move the crossfader. Center gives equal power. Set cue remembers the current file position until you reload the deck. The return button seeks back to it. Rate changes speed and pitch together. Leave Perform to stop both decks, the loop and MIDI input.
 
-Use **+ Crate** on either side to collect tracks in order. Press a title to remove it. **Export M3U8** writes a new UTF-8 playlist for Mixxx containing absolute paths. Keep it private and keep the audio files in place. The crate lasts for this session.
+Use **+ Crate** on either side to collect tracks in order. Press a title to remove it. **Export M3U8** writes a new UTF-8 playlist containing absolute paths. Keep it private and keep the audio files in place. The crate lasts for this session.
 
 ## Live patterns
 
@@ -19,52 +19,11 @@ The instruments are kick, clap, hat, glass, rim, rain, bass and keys. A dot rest
 
 Scan inputs to choose a MIDI controller. Notes 36 through 41 on any channel trigger the six percussion and texture pads with velocity. A zero-velocity note is ignored. Scan again to disconnect and refresh the list.
 
-## Free companion tools
-
-| Use | Suggested tool | How it fits |
-| --- | --- | --- |
-| DJing | [Mixxx](https://mixxx.org/) | Import a crate for beat grids, controller mappings and cue monitoring. |
-| Live coding | [Strudel](https://strudel.cc/) | Explore longer generative patterns in a separate browser session. |
-| Sound design | [Surge XT](https://github.com/surge-synthesizer/surge) | Record an original synth phrase to WAV, then add its folder in Listen. |
-| Production | [LMMS](https://github.com/LMMS/lmms) | Arrange exported loops with additional instruments in a full song editor. |
-| Visualization | [projectM](https://github.com/projectM-visualizer/projectm) | Explore MilkDrop-style presets separately with authorized local audio. |
-
-These are independent programs. Raga uses original notation and audio code. It does not bundle their runtimes, sample libraries or presets. Review the [Strudel license guidance](https://warm.strudel.cc/technical-manual/project-start/) before integrating its AGPL code, and check the [projectM licensing notes](https://github.com/projectM-visualizer/projectm#license) separately for the library and presets. Use material you own or have permission to sample.
-
 ## Live Studio
 
 Choose **Perform → Live Studio**. Run the pattern and try A, G, K, J on the keyboard, or click the glass keys. Bloom plays D minor pentatonic notes from D4 to G5. Light adds a bright partial and Space adds stereo echoes. Editing the pattern temporarily takes the keyboard away from Bloom. The flower responds to the last note and the two sound settings.
 
-Raga Native and Live Studio share playback. Switching to an external controller stops the local decks, loops and pads. The crate and draft pattern survive until you leave Perform. Disconnecting a controller leaves playback in the other app running.
-
-## Mix Spotify tracks in an official DJ app
-
-In **Spotify**, choose **Open djay**, **Open rekordbox** or **Open VirtualDJ**. On macOS this opens the installed application if available. Otherwise the button opens its official website. Sign in to Spotify Premium in the partner app, load two songs there and use its mixer. No track links, credentials, audio or deck state are transferred by these buttons. See [Spotify's supported software and restrictions](https://support.spotify.com/us/article/dj-integration/) for availability, online use and private, non-commercial playback. [djay](https://www.algoriddim.com/spotify) offers a free starting point with Premium.
-
-## Control local files in a separate DJ app
-
-Use only tracks you have permission to mix. The checkbox confirms your choice. Raga cannot inspect the file source in another application. Disconnect before loading any streaming music. Neither bridge receives audio or automatically loads a track. Knobs display outgoing values, so start with the listening volume low to avoid sudden changes.
-
-### djay MIDI
-
-On macOS, choose **Perform → djay MIDI → Raga · virtual controller**, confirm local files and connect. In djay Pro select Raga as the MIDI source and use [MIDI Learn](https://help.algoriddim.com/user-manual/djay-pro-mac/hardware/midi-mapping/mapping) to bind each control. Save the mapping there. Other platforms require an existing MIDI output routed into the DJ application. MIDI is one-way. An open output does not establish whether the other application is listening.
-
-| Control | MIDI message |
-| --- | --- |
-| Deck A, deck B | Channels 1 and 2 respectively |
-| Play/pause, hot cue 1, sync, four-beat loop, exit loop, FX 1 | Notes 36–41, press followed by release |
-| Level, low, mid, high, filter | CC 16–20, values 0–127 |
-| Crossfader | Channel 1, CC 21, center 64 |
-
-### VirtualDJ
-
-Install [Network Control](https://virtualdj.com/wiki/NetworkControlPlugin) in VirtualDJ Pro 2023 or later. In the Master effect settings choose a port from 1024 to 65535. Restrict plugin access to this machine and use authentication. In **Perform → VirtualDJ**, enter that port, confirm local files and connect. Raga uses only 127.0.0.1 and displays each deck's play state and BPM. The plugin's own network exposure depends on its configuration and firewall.
-
-For an authenticated plugin, supply RAGA_VDJ_TOKEN and matching RAGA_VDJ_PORT through the private environment loaded by omni-svc for the desktop process. Leave both unset for a plugin without authentication. The token has no default. Raga sends it in the Authorization header only to that port. No external account credentials are needed.
-
-### Check a setup
-
-With two short local tracks and the output turned down, start A, change B's filter and center the crossfader. Confirm the matching controls move in the DJ app. For VirtualDJ compare BPM, then disable the plugin and verify that Raga disconnects. On macOS a terminal in a working CoreMIDI session can test a temporary source and receiver with `cargo test --locked virtual_source_sends_real_midi -- --ignored` in `raga/desktop/src-tauri`.
+Raga Native and Live Studio share playback. The crate and draft pattern survive until you leave Perform.
 
 ## Ensemble
 
@@ -92,14 +51,22 @@ For maintainers who have the original sources, run `node /path/to/raga/desktop/i
 
 ## Producer
 
-Press **8** for Ensemble, then **P** to switch between Ensemble and Producer. Raga remembers which one you last used. Each has its own local draft. Switching stops playback. No controller, external synth or account is required.
+Producer opens on launch. Press **6** for Producer or **8** for Ensemble. **P** switches between them. Each has its own local draft. Switching stops playback.
 
-**Start with a song.** Choose Song and press Space to hear the four-bar starter. Listen for the change when the pad enters on the second bar. Stop, choose Pattern A and select Grand piano. Tap **A, E and G** together for a C minor chord. Hold the keys for a longer note. Use **Q** to cycle through piano, plucked synth, warm pad, sub bass and the drum machine. Tone sets the brightness of the next notes on the selected melodic channel. The level sliders affect individual parts in the mix. The volume slider affects monitoring only.
+**Choose a sound.** Start with the blank piano roll or load Starter. Pick one of four melodic channels and change its instrument above the roll. Each channel can play grand piano, Prism synth, warm pad, sub bass, harp, tin whistle, electric piano, drawbar organ, strings or marimba. Changing the instrument affects that channel across the song. Tone controls brightness, the sliders on the left set the mix and Volume sets your listening level.
+
+**Sing a part.** Stop playback, select a melodic channel and a starting pattern, then choose **Voice to notes → Start microphone**. Hum or sing one steady pitch at a time near the default microphone. Watch the note and input level. Choose **Finish take** within 15 seconds. The detector works locally, discards raw audio, trims leading silence and snaps notes to the current tempo and swing. It expects one melody in the C2–C6 range. Chords, beatboxing, room noise and background playback can give unreliable results.
+
+Choose a sound and **Preview** the take. **Retake** starts over. **Add** layers the notes onto up to four consecutive patterns, stopping at P. A matching pitch and step takes the new length. Select Replace to clear only that channel across the indicated patterns first. Undo reverses the take and the instrument change together. Reusing a pattern in the song repeats every edit to it.
 
 **Make a beat.** Press **Z X C V B N M ,** to play the kick, snare, closed hat, open hat, clap, tom, crash and pedal hat, even when a melodic channel is selected. Room kit uses sampled drums. Club kit layers in synthesized drum bodies and shapes the transients. Select Drum kit to edit all eight rows. Try kick on steps 1, 5, 9 and 13, snare on 5 and 13, and closed hats on 3, 7, 11 and 15. Turn up Swing to delay alternate sixteenths. Stop playback before changing tempo or swing.
 
 **Record or write.** Press R in Pattern mode, play a phrase, then press R to finish. A pattern lasts one bar with 16 steps. Different pitches can share a step. A new strike at the same pitch and step replaces the previous note. Use the arrow keys and Enter to toggle a cell, or hold Shift and play a note to write and advance. On melodic channels, use the bracket keys to shift octaves, minus and plus to set new note lengths, and Shift with the left or right arrow on the start of a note to resize it. Accent applies to new notes. Undo restores the previous take or edit while the view is open.
 
-**Arrange and save.** Select one of four reusable patterns with L or Shift + L. Copy overwrites the next pattern, wrapping from D to A. Click a song bar to cycle its pattern, append the current pattern with the plus button or remove the last bar with minus. The song holds one to eight bars. Changes to a pattern affect every occurrence. O switches between Pattern and Song when stopped. Command or Ctrl + S exports the selected mode as a normalized stereo WAV. Save to a new file in a local playlist and refresh Listen to use the audio in the decks. The project format is internal to Raga.
+**Arrange a song.** L and Shift + L move between patterns. Add patterns up to P. Copy overwrites the next pattern and wraps to A. On the Song row, append the selected pattern with plus, click a bar to cycle its pattern or use minus to remove the last bar. A song can contain 1–64 bars. Press O to switch modes. Space loops the selected pattern or plays the song once.
 
-The [instrument bank notes](../raga/desktop/instruments/PRODUCER.md) document the CC0 recordings and processing. The three synth voices and additional electronic percussion are generated locally with Web Audio.
+**Keep an editable copy.** Raga autosaves the current draft locally. Use **Save project as…** to keep a separate `.raga` file with the notes, instruments, mix and arrangement. Choose a fresh filename each time. Copy the file to another computer running this version and select **Open project**. Opening replaces the draft and can be undone until you leave Producer. Pairing with Omni does not automatically synchronize drafts.
+
+**Export audio.** Command or Ctrl + S saves a normalized stereo WAV. Pattern export loops seamlessly with a warm-up pass. Song export starts from silence and allows the last notes to decay. Save to a new file in a local playlist and refresh Listen to use the audio in the decks.
+
+The [instrument bank notes](../raga/desktop/instruments/PRODUCER.md) document the piano and drum recordings. Harp and whistle use the Ensemble bank above. Other voices use Web Audio.

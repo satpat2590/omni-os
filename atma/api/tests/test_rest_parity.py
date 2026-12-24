@@ -33,6 +33,7 @@ TWINS = {
     "atma_list_external_actions": ("GET", "/api/external-actions"),
     "atma_list_plugins": ("GET", "/api/plugins"),
     "atma_list_plugin_records": ("GET", "/api/plugins/{plugin_id}/records"),
+    "atma_list_exams": ("GET", "/api/exams"),
     "atma_list_dokim_providers": ("GET", "/api/dokim/providers"),
     "atma_list_assessments": ("GET", "/api/completions/{completion_id}/assessments"),
     "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),

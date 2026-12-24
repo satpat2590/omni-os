@@ -465,7 +465,7 @@ async def test_bridge_rest_mcp_attribution_verdict_and_openapi_conformance(clean
         detail = r_node.json()
         assert detail["kind"] == "tag"
         assert detail["tag_id"] == parent_id
-        assert detail["points"] == 30  # excludes other owner's 99
+        assert detail["points"] == 10  # excludes other owner's 99
         assert detail["active_tasks"] == []  # one-off archived on completion; other owner excluded
         assert len(detail["recent_completions"]) == 1
         rec = detail["recent_completions"][0]
@@ -485,7 +485,7 @@ async def test_bridge_rest_mcp_attribution_verdict_and_openapi_conformance(clean
         )
         assert r_cat.status_code == 200, r_cat.text
         cat_detail = r_cat.json()
-        assert cat_detail["points"] == 30
+        assert cat_detail["points"] == 10
         assert cat_detail["recent_completions"][0]["verdict"] == "accepted"
         assert cat_detail["recent_completions"][0]["credit_state"] == "self_verified"
         assert cat_detail["recent_completions"][0]["connection_name"] == "grok-bot"

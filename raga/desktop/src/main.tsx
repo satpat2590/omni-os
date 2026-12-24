@@ -40,7 +40,7 @@ import {
   visible,
   nextId,
 } from "./library";
-import { Remote, Spotify } from "./Remote";
+import { Remote } from "./Remote";
 import { Studio } from "./Studio";
 import { Perform } from "./Perform";
 import { Ensemble, ensembleShortcuts } from "./Ensemble";
@@ -51,15 +51,34 @@ const pages = [
   "Lab",
   "Studio",
   "Perform",
-  "Spotify",
-  "Host",
+  "Producer",
+  "Omni",
   "Ensemble",
 ];
-function useSaved<T>(key: string, initial: T) {
-  const [v, set] = useState<T>(
-    () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
-  );
-  useEffect(() => localStorage.setItem(key, JSON.stringify(v)), [key, v]);
+function useSaved<T>(
+  key: string,
+  initial: T,
+  valid: (value: T) => boolean = (v) => typeof v === typeof initial,
+) {
+  const [v, set] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (parsed !== null && valid(parsed)) return parsed;
+      }
+    } catch {
+      /* A damaged preference should not prevent startup. */
+    }
+    return initial;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch {
+      /* Preferences can still be used in memory when storage is full. */
+    }
+  }, [key, v]);
   return [v, set] as const;
 }
 function Art({ id }: { id: number }) {
@@ -73,16 +92,26 @@ function App() {
   const [lib, setLib] = useState<Library>({ tracks: [], folders: [] }),
     [folder, setFolder] = useState(-1),
     [id, setId] = useState(-1);
-  const [production, produce] = useSaved("raga.producer.open", false);
-  const [page, setPage] = useState(0),
+
+  const [page, setPage] = useState(5),
     [playing, setPlaying] = useState(false),
     [position, setPosition] = useState(0);
+  const production = page === 5,
+    composing = production || page === 7;
   const [queue, setQueue] = useState<number[]>([]),
     [order, setOrder] = useState<number[]>([]),
     [repeat, setRepeat] = useState(false),
     [random, setRandom] = useState(false);
-  const [favorites, setFavorites] = useSaved<number[]>("favorites", []),
-    [volume, setVolume] = useSaved("volume", 0.65);
+  const [favorites, setFavorites] = useSaved<number[]>(
+      "favorites",
+      [],
+      (v) => Array.isArray(v) && v.every(Number.isSafeInteger),
+    ),
+    [volume, setVolume] = useSaved(
+      "volume",
+      0.65,
+      (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+    );
   const [q, setQ] = useState(""),
     [sort, setSort] = useState("default"),
     [cursor, setCursor] = useState(0);
@@ -91,10 +120,21 @@ function App() {
     [busy, setBusy] = useState(false);
   const [details, setDetails] = useState<[number[], string | null]>([[], null]),
     [art, setArt] = useState(false);
-  const [scene, setScene] = useSaved<Scene>("scene", "Liquid Ink");
+  const [scene, setScene] = useSaved<Scene>("scene", "Liquid Ink", (v) =>
+    names.includes(v),
+  );
   const [presets, setPresets] = useSaved<Partial<Record<Scene, Preset>>>(
     "presets",
     {},
+    (v) =>
+      typeof v === "object" &&
+      !Array.isArray(v) &&
+      Object.values(v).every(
+        (p) =>
+          p &&
+          typeof p.warm === "boolean" &&
+          [p.speed, p.level, p.intensity, p.feedback].every(Number.isFinite),
+      ),
   );
   const preset = presets[scene] ?? defaults;
   const trace = useRef<number[]>([]);
@@ -298,6 +338,7 @@ function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         setOverlay("");
         setQ("");
@@ -308,7 +349,7 @@ function App() {
       if (
         e.target instanceof HTMLTextAreaElement ||
         (e.target instanceof HTMLInputElement &&
-          !(page === 7 && e.target.type === "range")) ||
+          !(composing && e.target.type === "range")) ||
         e.target instanceof HTMLSelectElement
       )
         return;
@@ -325,9 +366,9 @@ function App() {
       }
       if (overlay) return;
       if (/^[1-8]$/.test(k)) navigate(Number(k) - 1);
-      if (page === 7 && k === "p" && !e.repeat) produce(!production);
-      if (k === "f" && !(page === 7 && production)) full();
-      if (k === "v" && page !== 7) navigate(page === 1 ? 0 : 1);
+      if (composing && k === "p" && !e.repeat) navigate(production ? 7 : 5);
+      if (k === "f" && !production) full();
+      if (k === "v" && !composing) navigate(page === 1 ? 0 : 1);
       if (page >= 2) return;
       if (k === " ") {
         e.preventDefault();
@@ -627,17 +668,16 @@ function App() {
             </section>
           )}
         </main>
-      ) : page === 7 ? (
+      ) : composing ? (
         production ? (
           <Producer
             volume={volume}
             setVolume={setVolume}
-            back={() => produce(false)}
             help={() => setOverlay("Shortcuts")}
           />
         ) : (
           <Ensemble
-            openProducer={() => produce(true)}
+            openProducer={() => navigate(5)}
             volume={volume}
             setVolume={setVolume}
             showHelp={() => setOverlay("Shortcuts")}
@@ -645,8 +685,6 @@ function App() {
         )
       ) : page === 6 ? (
         <Remote volume={volume} />
-      ) : page === 5 ? (
-        <Spotify />
       ) : page === 2 || page === 3 ? (
         <Studio lab={page === 2} volume={volume} library={lib.tracks} />
       ) : page === 4 ? (
@@ -770,7 +808,7 @@ function App() {
             <h2>
               {overlay}
               <button
-                autoFocus={page === 7}
+                autoFocus={composing}
                 aria-label="Close dialog"
                 onClick={() => setOverlay("")}
               >
@@ -786,7 +824,7 @@ function App() {
               ))
             ) : overlay === "Shortcuts" ? (
               Object.entries(
-                page === 7
+                composing
                   ? production
                     ? producerShortcuts
                     : ensembleShortcuts

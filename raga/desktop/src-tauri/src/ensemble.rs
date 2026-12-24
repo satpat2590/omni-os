@@ -22,9 +22,9 @@ pub async fn ensemble_save(app: tauri::AppHandle, request: Request<'_>) -> Resul
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("Expected stereo audio".into());
     };
-    // Eight bars at the slowest Producer tempo (70 BPM) last just under 28 seconds.
-    if bytes.is_empty() || bytes.len() > 44100 * 4 * 28 || !bytes.len().is_multiple_of(4) {
-        return Err("Invalid loop length".into());
+    // 64 bars at 70 BPM plus a final held note and its release.
+    if bytes.is_empty() || bytes.len() > 44100 * 4 * 225 || !bytes.len().is_multiple_of(4) {
+        return Err("Invalid audio length".into());
     }
     let Some(file) = app
         .dialog()
@@ -38,7 +38,7 @@ pub async fn ensemble_save(app: tauri::AppHandle, request: Request<'_>) -> Resul
     let path = file.into_path().map_err(|e| e.to_string())?;
     let out = File::create_new(path).map_err(|e| format!("Choose a new filename. {e}"))?;
     write_loop(std::io::BufWriter::new(out), bytes)?;
-    Ok("Loop saved as WAV".into())
+    Ok("Saved as WAV".into())
 }
 
 #[test]
@@ -52,4 +52,50 @@ fn stereo_loop_round_trip() {
         r.samples::<i16>().map(Result::unwrap).collect::<Vec<_>>(),
         [1, -1, -32768, 32767]
     );
+}
+
+// Files are user-selected. Project data never contains paths or captured audio.
+const MAX_PROJECT: u64 = 6 * 1024 * 1024;
+#[tauri::command]
+pub async fn producer_project(
+    app: tauri::AppHandle,
+    data: Option<String>,
+) -> Result<Option<String>, String> {
+    use std::io::{Read, Write};
+    let picker = app.dialog().file().add_filter("Raga project", &["raga"]);
+    if let Some(score) = data {
+        if score.len() as u64 > MAX_PROJECT {
+            return Err("Project too large.".into());
+        }
+        let Some(file) = picker.set_file_name("Song.raga").blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = file
+            .into_path()
+            .map_err(|_| "Unsupported path")?
+            .with_extension("raga");
+        File::create_new(path)
+            .and_then(|mut f| f.write_all(score.as_bytes()))
+            .map_err(|_| "Could not save project. Choose a new filename.")?;
+        return Ok(Some("Project saved".into()));
+    }
+    let Some(file) = picker.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|_| "Unsupported path")?;
+    if !path.is_file()
+        || !path
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("raga"))
+    {
+        return Err("Choose a .raga project.".into());
+    }
+    let mut text = String::new();
+    File::open(path)
+        .and_then(|f| f.take(MAX_PROJECT + 1).read_to_string(&mut text))
+        .map_err(|_| "Cannot read this project.")?;
+    if text.len() as u64 > MAX_PROJECT {
+        return Err("Project too large.".into());
+    }
+    Ok(Some(text))
 }

@@ -4,7 +4,7 @@ Atma is the growth core of Omni OS. You live as usual and enter what you do. Atm
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
 - **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`).
-- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). Opt-Out Exams are future work.
+- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). [Level exams](exams/README.md) test how good you are at a language and prove study; Opt-Out Exams that award points are future work.
 
 It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
 
@@ -91,7 +91,22 @@ that gate. Refit after every retrain: a calibration belongs to one model.
 
 Choose **New task** to set the activity, outcome, tag and schedule together. Automatic tagging considers the activity and outcome. Choosing a tree path yourself takes precedence over classification. In **Edit task**, keep the current tags, select a replacement or switch back to automatic classification.
 
-For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. Each accepted routine check-in earns 10 points. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **Soul Tree** uses the current tree for rollups.
+For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. See [Points](#points) for what a check-in earns. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **Soul Tree** uses the current tree for rollups.
+
+## Points
+
+A check-in earns **10 × path level × streak**, rounded, and at least 1.
+
+| Part | How it grows |
+|---|---|
+| Path level | A path is a skill: the second level of the Soul Tree, such as Languages → Japanese, with everything under it. Level 2 takes 5 days of practice, level 3 takes 15, level 4 takes 30, up to level 10 at 225. Each level adds 20%. Levels never drop. A task on a broad area only, such as Movement, stays at level 1. |
+| Streak | Each week you keep a routine adds 10%, up to double. A missed week takes one step back. A weekly routine is kept by meeting its target, a daily one by checking in on 6 of 7 days. |
+| Quality | One-off tasks only: 4 or 5 adds 20%; 1 or 2 takes 20% off. A routine pays for showing up. |
+| Late | A task finished after its due date earns half. |
+
+Errands earn nothing. The award and its parts are stored with the check-in (`check_in.award`) and never
+recalculated. Whether the points are verified is Dokim's decision. The numbers live in
+`api/utils/points.py`.
 
 ## Structure
 

@@ -1,0 +1,547 @@
+# Japanese level exams. Original questions, written for Atma; see atma/exams/README.md for the format.
+# In every `a:` list the right answer comes first; the app shuffles them.
+version: 1
+revision: 1
+id: japanese
+name: Japanese
+language: ja
+speech: ja-JP
+node: mental/languages/japanese
+note: >-
+  N5 and N4 here mean about that difficulty. This is not the JLPT and doesn't predict a JLPT result.
+pass: {overall: 80, skill: 60}
+
+skills:
+  - {id: hiragana, name: Hiragana, strand: script, node: mental/languages/japanese/hiragana}
+  - {id: katakana, name: Katakana, strand: script, node: mental/languages/japanese/katakana}
+  - {id: vocabulary, name: Vocabulary, strand: vocabulary, node: mental/languages/japanese/vocabulary}
+  - {id: grammar, name: Grammar, strand: grammar, node: mental/languages/japanese/grammar}
+  - {id: kanji, name: Kanji, strand: script, node: mental/languages/japanese/kanji}
+  - {id: reading, name: Reading and punctuation, strand: reading, node: mental/languages/japanese/reading}
+  - {id: listening, name: Listening, strand: listening, node: mental/languages/japanese/listening}
+  # Judging speech or an essay needs a rubric and a judge, so these are shown as untested, never as passed.
+  - {id: speaking, name: Speaking and pronunciation, strand: speaking, node: mental/languages/japanese/speaking, tested: false}
+  - {id: writing, name: Writing, strand: writing, node: mental/languages/japanese/writing, tested: false}
+
+levels:
+  - id: kana
+    name: Kana
+    description: Read hiragana and katakana, including voiced and combined sounds.
+    draw: {hiragana: 10, katakana: 10}
+  - id: starter
+    name: First steps
+    description: Everyday words, basic particles, punctuation and short spoken sentences, all in kana.
+    draw: {vocabulary: 8, grammar: 5, reading: 5, listening: 5}
+  - id: n5
+    name: About JLPT N5
+    description: Basic kanji, past and te-forms, short notes and simple everyday speech.
+    draw: {vocabulary: 8, kanji: 6, grammar: 6, reading: 5, listening: 5}
+  - id: n4
+    name: About JLPT N4
+    description: Passive, causative and conditional forms, longer passages and everyday conversation.
+    draw: {vocabulary: 8, kanji: 6, grammar: 6, reading: 5, listening: 5}
+
+bank:
+  kana:
+    hiragana:
+      - instruction: Type how this is read, in Roman letters.
+        symbols: >-
+          あ a, い i, う u, え e, お o, か ka, き ki, く ku, け ke, こ ko, さ sa, し shi/si, す su, せ se, そ so,
+          た ta, ち chi/ti, つ tsu/tu, て te, と to, な na, に ni, ぬ nu, ね ne, の no, は ha, ひ hi, ふ fu/hu, へ he, ほ ho,
+          ま ma, み mi, む mu, め me, も mo, や ya, ゆ yu, よ yo, ら ra, り ri, る ru, れ re, ろ ro, わ wa, を o/wo, ん n/nn,
+          が ga, ぎ gi, ぐ gu, げ ge, ご go, ざ za, じ ji/zi, ず zu, ぜ ze, ぞ zo, だ da, ぢ ji/di, づ zu/du, で de, ど do,
+          ば ba, び bi, ぶ bu, べ be, ぼ bo, ぱ pa, ぴ pi, ぷ pu, ぺ pe, ぽ po,
+          きゃ kya, きゅ kyu, きょ kyo, しゃ sha/sya, しゅ shu/syu, しょ sho/syo, ちゃ cha/tya, ちゅ chu/tyu, ちょ cho/tyo,
+          にゃ nya, にゅ nyu, にょ nyo, ひゃ hya, ひゅ hyu, ひょ hyo, みゃ mya, みゅ myu, みょ myo, りゃ rya, りゅ ryu, りょ ryo,
+          ぎゃ gya, ぎゅ gyu, ぎょ gyo, じゃ ja/zya/jya, じゅ ju/zyu/jyu, じょ jo/zyo/jyo, びゃ bya, びゅ byu, びょ byo, ぴゃ pya, ぴゅ pyu, ぴょ pyo
+    katakana:
+      - instruction: Type how this is read, in Roman letters.
+        symbols: >-
+          ア a, イ i, ウ u, エ e, オ o, カ ka, キ ki, ク ku, ケ ke, コ ko, サ sa, シ shi/si, ス su, セ se, ソ so,
+          タ ta, チ chi/ti, ツ tsu/tu, テ te, ト to, ナ na, ニ ni, ヌ nu, ネ ne, ノ no, ハ ha, ヒ hi, フ fu/hu, ヘ he, ホ ho,
+          マ ma, ミ mi, ム mu, メ me, モ mo, ヤ ya, ユ yu, ヨ yo, ラ ra, リ ri, ル ru, レ re, ロ ro, ワ wa, ヲ o/wo, ン n/nn,
+          ガ ga, ギ gi, グ gu, ゲ ge, ゴ go, ザ za, ジ ji/zi, ズ zu, ゼ ze, ゾ zo, ダ da, ヂ ji/di, ヅ zu/du, デ de, ド do,
+          バ ba, ビ bi, ブ bu, ベ be, ボ bo, パ pa, ピ pi, プ pu, ペ pe, ポ po,
+          キャ kya, キュ kyu, キョ kyo, シャ sha/sya, シュ shu/syu, ショ sho/syo, チャ cha/tya, チュ chu/tyu, チョ cho/tyo,
+          ニャ nya, ニュ nyu, ニョ nyo, ヒャ hya, ヒュ hyu, ヒョ hyo, ミャ mya, ミュ myu, ミョ myo, リャ rya, リュ ryu, リョ ryo,
+          ギャ gya, ギュ gyu, ギョ gyo, ジャ ja/zya/jya, ジュ ju/zyu/jyu, ジョ jo/zyo/jyo, ビャ bya, ビュ byu, ビョ byo, ピャ pya, ピュ pyu, ピョ pyo
+
+  starter:
+    vocabulary:
+      - ask: [meaning, recall]
+        words:
+          - みず | water
+          - おちゃ | tea
+          - さかな | fish
+          - にく | meat
+          - くるま | car
+          - でんしゃ | train
+          - えき | station
+          - がっこう | school
+          - せんせい | teacher
+          - がくせい | student
+          - ともだち | friend
+          - いぬ | dog
+          - ねこ | cat
+          - ほん | book
+          - いえ | house
+          - へや | room
+          - でんわ | telephone
+          - かさ | umbrella
+          - くつ | shoes
+      - ask: [meaning, recall]
+        words:
+          - たべる | to eat
+          - のむ | to drink
+          - いく | to go
+          - くる | to come
+          - みる | to see, to watch
+          - きく | to listen, to ask
+          - よむ | to read
+          - かく | to write
+          - はなす | to speak
+          - かう | to buy
+          - ねる | to sleep
+          - おきる | to wake up
+      - ask: [meaning, recall]
+        words:
+          - おおきい | big
+          - ちいさい | small
+          - たかい | expensive, tall
+          - やすい | cheap
+          - あつい | hot
+          - さむい | cold (weather)
+          - あたらしい | new
+          - ふるい | old (things)
+          - おもしろい | interesting
+          - おいしい | delicious
+      - ask: [meaning, recall]
+        words:
+          - おはようございます | good morning
+          - こんにちは | hello
+          - こんばんは | good evening
+          - ありがとうございます | thank you
+          - すみません | excuse me
+          - おやすみなさい | good night
+          - いただきます | said just before eating
+          - さようなら | goodbye
+      - ask: [meaning, recall]
+        words:
+          - さん | three
+          - ご | five
+          - なな | seven
+          - はち | eight
+          - じゅう | ten
+          - ひゃく | one hundred
+          - せん | one thousand
+
+    grammar:
+      - instruction: Fill the gap.
+        choices:
+          - {q: わたし＿がくせいです。, en: I am a student., a: [は, を, に, で]}
+          - {q: みず＿のみます。, en: I drink water., a: [を, に, で, へ]}
+          - {q: これ＿わたしのほんです。, en: This is my book., a: [は, を, に, で]}
+          - {q: がっこう＿いきます。, en: I go to school., a: [に, を, が, の]}
+          - {q: としょかん＿べんきょうします。, en: I study at the library., a: [で, に, を, へ]}
+          - {q: ともだち＿えいがをみます。, en: I watch a film with a friend., a: [と, を, に, へ]}
+          - {q: せんせい＿ほん, en: the teacher's book, a: [の, を, に, で]}
+          - {q: あなたはがくせいです＿。, en: Are you a student?, a: [か, は, を, に]}
+          - {q: ねこ＿います。, en: There is a cat., a: [が, を, で, へ]}
+          - {q: つくえのうえにほんが＿。, en: There is a book on the desk., a: [あります, います, いきます, のみます]}
+          - {q: にわにいぬが＿。, en: There is a dog in the garden., a: [います, あります, です, ききます]}
+          - {q: わたしはがくせい＿。, en: I am not a student., a: [ではありません, くないです, ません, ありません]}
+          - {q: コーヒーを＿。, en: I don't drink coffee., a: [のみません, のみます, のみました, のんで]}
+          - {q: きのう、テレビを＿。, en: I watched television yesterday., a: [みました, みます, みません, みて]}
+          - {q: ＿はなんですか。, en: What is this? (You are holding it.), a: [これ, それ, あれ, どれ]}
+          - {q: あのひとは＿ですか。, en: Who is that person?, a: [だれ, どこ, いつ, いくら]}
+          - {q: トイレは＿ですか。, en: Where is the toilet?, a: [どこ, だれ, いつ, いくら]}
+          - {q: これは＿ですか。, en: How much does this cost?, a: [いくら, だれ, どこ, いつ]}
+
+    reading:
+      - instruction: Answer the question.
+        target: false
+        choices:
+          - {q: Which mark ends a Japanese sentence?, a: [。, 、, ・, ー], choices_target: true}
+          - {q: "Which mark separates parts of a sentence, as a comma does?", a: [、, 。, ・, ー], choices_target: true}
+          - {q: Which marks go around spoken words?, a: [「 」, （ ）, 。 。, ・ ・], choices_target: true}
+          - {q: "In きって, what does the small っ do?", a: [Doubles the consonant after it, Lengthens the vowel before it, Marks a question, "Adds the syllable tsu"]}
+          - {q: "In コーヒー, what does ー do?", a: [Lengthens the vowel before it, Doubles the consonant after it, Marks a pause, Joins two words]}
+          - {q: "How is しゃ, with a small ゃ, read?", a: ["As one sound, sha", "As two sounds, shi-ya", "As shi, with a silent ya", "As a long shii"]}
+          - {q: Where does ordinary Japanese text put spaces between words?, a: [It normally doesn't, After every word, After every particle, Before every verb]}
+      - passages:
+          - text: わたしのなまえはケンです。アメリカからきました。
+            questions:
+              - {q: Where is Ken from?, a: [America, Japan, China, France]}
+          - text: でぐち
+            questions:
+              - {q: What does this sign mark?, a: [An exit, An entrance, A toilet, A lift]}
+          - text: いりぐち
+            questions:
+              - {q: What does this sign mark?, a: [An entrance, An exit, A car park, A telephone]}
+          - text: きょうはげつようびです。
+            questions:
+              - {q: What day is tomorrow?, a: [Tuesday, Monday, Wednesday, Sunday]}
+          - text: このりんごはひゃくえんです。
+            questions:
+              - {q: How much is the apple?, a: [100 yen, 10 yen, 500 yen, "1,000 yen"]}
+          - text: ねこがにひき、いぬがいっぴきいます。
+            questions:
+              - {q: How many animals are there in all?, a: [Three, Two, One, Four]}
+          - text: みせはごぜんくじからです。
+            questions:
+              - {q: When does the shop open?, a: [9 a.m., 9 p.m., 7 a.m., 6 p.m.]}
+
+    listening:
+      - audio:
+          - {say: おはようございます。, q: When would you hear this?, a: [In the morning, At bedtime, Before a meal, When someone leaves for good]}
+          - {say: みずをください。, q: What does the speaker want?, a: [Water, Tea, Coffee, Fish]}
+          - {say: えきはどこですか。, q: What is the speaker looking for?, a: [The station, The school, The toilet, A hotel]}
+          - {say: わたしはまいあさパンをたべます。, q: What does the speaker eat every morning?, a: [Bread, Rice, Fish, Eggs]}
+          - {say: いま、さんじです。, q: What time is it?, a: ["3:00", "4:00", "8:00", "10:00"]}
+          - {say: にわに、ねこがいます。, q: What is in the garden?, a: [A cat, A dog, A bird, A car]}
+          - {say: これは、ごひゃくえんです。, q: How much is it?, a: [500 yen, 300 yen, 800 yen, "5,000 yen"]}
+          - {say: あした、ともだちとえいがをみます。, q: What will the speaker do tomorrow?, a: [Watch a film with a friend, Eat with a friend, Read a book alone, Watch a film alone]}
+          - {say: すみません、もういちどおねがいします。, q: What is the speaker asking for?, a: [To hear it again, To pay, To go home, To sit down]}
+          - {say: でんしゃでがっこうにいきます。, q: How does the speaker get to school?, a: [By train, By bus, By car, On foot]}
+          - {say: きのうは、とてもさむかったです。, q: What was the weather like yesterday?, a: [Cold, Hot, Rainy, Windy]}
+          - {say: わたしのいもうとは、がくせいです。, q: Who is a student?, a: [The speaker's younger sister, The speaker's older sister, The speaker's younger brother, The speaker]}
+
+  n5:
+    vocabulary:
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 天気 | てんき | weather
+          - 時間 | じかん | time
+          - 仕事 | しごと | work, job
+          - 家族 | かぞく | family
+          - 朝ご飯 | あさごはん | breakfast
+          - 図書館 | としょかん | library
+          - 病院 | びょういん | hospital
+          - 郵便局 | ゆうびんきょく | post office
+          - 銀行 | ぎんこう | bank
+          - 切符 | きっぷ | ticket
+          - 辞書 | じしょ | dictionary
+          - 写真 | しゃしん | photograph
+          - 野菜 | やさい | vegetables
+          - 果物 | くだもの | fruit
+          - 飛行機 | ひこうき | airplane
+          - 自転車 | じてんしゃ | bicycle
+          - 誕生日 | たんじょうび | birthday
+          - 宿題 | しゅくだい | homework
+          - 兄弟 | きょうだい | brothers and sisters
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 入る | はいる | to enter
+          - 出る | でる | to go out
+          - 会う | あう | to meet
+          - 待つ | まつ | to wait
+          - 教える | おしえる | to teach
+          - 習う | ならう | to learn
+          - 貸す | かす | to lend
+          - 借りる | かりる | to borrow
+          - 始まる | はじまる | to begin
+          - 終わる | おわる | to end
+          - 歩く | あるく | to walk
+          - 泳ぐ | およぐ | to swim
+          - 洗う | あらう | to wash
+          - 忘れる | わすれる | to forget
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 忙しい | いそがしい | busy
+          - 楽しい | たのしい | fun
+          - 難しい | むずかしい | difficult
+          - 近い | ちかい | near
+          - 遠い | とおい | far
+          - 静か | しずか | quiet
+          - 有名 | ゆうめい | famous
+          - 便利 | べんり | convenient
+          - 暗い | くらい | dark
+          - 明るい | あかるい | bright
+          - 重い | おもい | heavy
+          - 軽い | かるい | light (weight)
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 昨日 | きのう | yesterday
+          - 明日 | あした | tomorrow
+          - 毎日 | まいにち | every day
+          - 今週 | こんしゅう | this week
+          - 来週 | らいしゅう | next week
+          - 先月 | せんげつ | last month
+          - 去年 | きょねん | last year
+          - 今年 | ことし | this year
+          - 夕方 | ゆうがた | early evening
+
+    kanji:
+      - ask: [reading, meaning]
+        words:
+          - 山 | やま | mountain
+          - 川 | かわ | river
+          - 木 | き | tree
+          - 水 | みず | water
+          - 人 | ひと | person
+          - 男 | おとこ | man
+          - 女 | おんな | woman
+          - 車 | くるま | car
+          - 駅 | えき | station
+          - 雨 | あめ | rain
+          - 花 | はな | flower
+          - 魚 | さかな | fish
+          - 国 | くに | country
+      - ask: [reading, meaning]
+        words:
+          - 学校 | がっこう | school
+          - 先生 | せんせい | teacher
+          - 学生 | がくせい | student
+          - 電車 | でんしゃ | train
+          - 名前 | なまえ | name
+          - 新聞 | しんぶん | newspaper
+          - 電話 | でんわ | telephone
+          - 時間 | じかん | time
+      - ask: [reading, meaning]
+        words:
+          - 東 | ひがし | east
+          - 西 | にし | west
+          - 南 | みなみ | south
+          - 北 | きた | north
+          - 右 | みぎ | right (side)
+          - 左 | ひだり | left (side)
+          - 外 | そと | outside
+          - 中 | なか | inside
+          - 上 | うえ | above
+          - 下 | した | below
+      - instruction: How is this read?
+        choices:
+          - {q: 三日, en: the third of the month, a: [みっか, さんか, みつか, さんひ]}
+          - {q: 一人, en: one person, a: [ひとり, いちり, ひとつ, いっひと]}
+          - {q: 二十日, en: the twentieth of the month, a: [はつか, にじゅうか, ふつか, にとおか]}
+          - {q: 四月, en: April, a: [しがつ, よんがつ, よがつ, しげつ]}
+          - {q: 九時, en: nine o'clock, a: [くじ, きゅうじ, ここのじ, くうじ]}
+          - {q: 半分, en: half, a: [はんぶん, はんふん, はんぷん, なかぶん]}
+
+    grammar:
+      - instruction: Fill the gap.
+        choices:
+          - {q: 日本＿行ったことがあります。, en: I have been to Japan., a: [に, を, で, が]}
+          - {q: 昨日はとても＿です。, en: It was very hot yesterday., a: [暑かった, 暑いだった, 暑く, 暑くて]}
+          - {q: この部屋は＿ないです。, en: This room isn't big., a: [大きく, 大きい, 大きな, 大きくて]}
+          - {q: ここに名前を＿ください。, en: Please write your name here., a: [書いて, 書く, 書き, 書いた]}
+          - {q: ここで写真を＿いけません。, en: You must not take photographs here., a: [とっては, とるは, とりは, とっても]}
+          - {q: 今、本を＿います。, en: I am reading a book now., a: [読んで, 読みて, 読む, 読って]}
+          - {q: 日本語を＿たいです。, en: I want to study Japanese., a: [勉強し, 勉強する, 勉強して, 勉強した]}
+          - {q: いっしょに昼ご飯を＿ませんか。, en: Won't you have lunch with me?, a: [食べ, 食べる, 食べて, 食べた]}
+          - {q: 東京は大阪＿大きいです。, en: Tokyo is bigger than Osaka., a: [より, から, まで, しか]}
+          - {q: 昼ご飯を食べた＿、散歩しました。, en: "After eating lunch, I went for a walk.", a: [あとで, まえに, ながら, から]}
+          - {q: 寝る＿、歯をみがきます。, en: I brush my teeth before I go to bed., a: [まえに, あとで, ながら, から]}
+          - {q: 雨が降っています＿、出かけません。, en: "It's raining, so I'm not going out.", a: [から, けど, まで, より]}
+          - {q: 九時＿五時まで働きます。, en: I work from nine until five., a: [から, まで, より, へ]}
+          - {q: りんごを三＿ください。, en: "Three apples, please.", a: [つ, 本, 枚, 人]}
+          - {q: 紙を二＿ください。, en: "Two sheets of paper, please.", a: [枚, 本, 冊, 匹]}
+          - {q: あの人は親切＿、おもしろいです。, en: That person is kind and interesting., a: [で, くて, と, て]}
+          - {q: もう宿題を＿か。, en: Have you done your homework already?, a: [しました, しましょう, しません, して]}
+          - {q: ここに座っても＿。, en: May I sit here?, a: [いいですか, ありますか, なりますか, ほしいですか]}
+
+    reading:
+      - passages:
+          - text: 私は毎朝六時に起きます。パンを食べて、七時半に家を出ます。学校まで電車で三十分かかります。
+            questions:
+              - {q: What time does the writer leave home?, a: ["7:30", "6:00", "7:00", "8:30"]}
+              - {q: How long is the train journey?, a: [30 minutes, 10 minutes, 60 minutes, 90 minutes]}
+          - text: 田中さんへ。今日は病気なので、会社を休みます。会議は明日の午後にしてください。山本
+            questions:
+              - {q: Why isn't Yamamoto at work?, a: [Yamamoto is ill, Yamamoto is travelling, The trains stopped, It is a holiday]}
+              - {q: What should Tanaka do?, a: [Move the meeting to tomorrow afternoon, Hold the meeting today, Cancel the meeting for good, Call a doctor]}
+          - text: このレストランは安くておいしいです。でも、日曜日はとてもこんでいます。月曜日は休みです。
+            questions:
+              - {q: When is the restaurant closed?, a: [On Mondays, On Sundays, On Saturdays, It never closes]}
+              - {q: What is it like on Sundays?, a: [Very crowded, Very quiet, More expensive, Closed]}
+          - text: 先週、友だちと京都へ行きました。お寺を見たり、写真をとったりしました。天気はよくなかったですが、とても楽しかったです。
+            questions:
+              - {q: How was the weather?, a: [Not good, Very good, Hot, The writer doesn't say]}
+              - {q: What did they do in Kyoto?, a: [Saw temples and took photographs, Went shopping, Stayed in because of rain, Visited family]}
+          - text: 図書館のお知らせ。本は二週間借りることができます。図書館の中で食べないでください。水は飲んでもいいです。
+            questions:
+              - {q: How long can you borrow a book?, a: [Two weeks, Two days, One week, Two months]}
+              - {q: What may you do inside?, a: [Drink water, Eat lunch, Drink nothing at all, Eat small snacks]}
+          - text: 妹は高校生です。私より背が高いです。バスケットボールが好きで、毎日練習しています。
+            questions:
+              - {q: Who is taller?, a: [The younger sister, The writer, They are the same height, The text doesn't say]}
+              - {q: What does the sister do every day?, a: [Practises basketball, Watches basketball, Studies at the library, Goes running]}
+
+    listening:
+      - audio:
+          - {say: 明日は雨ですから、かさを持って行ってください。, q: What should you take tomorrow?, a: [An umbrella, A coat, A book, A lunch]}
+          - {say: 郵便局は、あの銀行のとなりです。, q: Where is the post office?, a: [Next to the bank, Behind the station, In front of the school, Inside the bank]}
+          - {say: パーティーは、土曜日の七時からです。, q: When is the party?, a: [Saturday at 7, Sunday at 7, Saturday at 1, Friday at 7]}
+          - {say: コーヒーより、お茶のほうが好きです。, q: What does the speaker prefer?, a: [Tea, Coffee, Both equally, Neither]}
+          - {say: 子どものとき、犬が好きではありませんでした。でも、今は大好きです。, q: How does the speaker feel about dogs now?, a: [Loves them, Is afraid of them, Dislikes them, Has never seen one]}
+          - {say: ケーキを二つと、コーヒーを一つください。, q: What is ordered?, a: [Two cakes and one coffee, One cake and two coffees, Two cakes and two coffees, One cake and one coffee]}
+          - {say: 電車が来ませんでしたから、タクシーで来ました。, q: How did the speaker come?, a: [By taxi, By train, By bus, On foot]}
+          - {say: ここでは、写真をとらないでください。, q: What must you not do?, a: [Take photographs, Eat, Sit down, Speak]}
+          - {say: 次の角を、右に曲がってください。, q: Which way should you go?, a: [Right at the next corner, Left at the next corner, Straight on, Right at the second corner]}
+          - {say: 昨日は、五時間しか寝ませんでした。, q: What does the speaker say about last night?, a: [They slept only five hours, They went to bed at five, They slept very well, They didn't sleep at all]}
+          - {say: 姉は、病院で働いています。, q: What do we learn about the speaker's older sister?, a: [She works at a hospital, She is ill, She studies at a school, She works at a bank]}
+          - {say: 授業は九時に始まって、十時半に終わります。, q: When does the class end?, a: ["10:30", "9:00", "10:00", "9:30"]}
+
+  n4:
+    vocabulary:
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 経験 | けいけん | experience
+          - 約束 | やくそく | promise, appointment
+          - 準備 | じゅんび | preparation
+          - 説明 | せつめい | explanation
+          - 予定 | よてい | plan, schedule
+          - 意見 | いけん | opinion
+          - 理由 | りゆう | reason
+          - 習慣 | しゅうかん | habit, custom
+          - 文化 | ぶんか | culture
+          - 社会 | しゃかい | society
+          - 事故 | じこ | accident
+          - 地震 | じしん | earthquake
+          - 台風 | たいふう | typhoon
+          - 受付 | うけつけ | reception desk
+          - 値段 | ねだん | price
+          - 忘れ物 | わすれもの | something left behind
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 決める | きめる | to decide
+          - 比べる | くらべる | to compare
+          - 続ける | つづける | to continue
+          - 調べる | しらべる | to look up, to investigate
+          - 集める | あつめる | to collect
+          - 運ぶ | はこぶ | to carry
+          - 壊れる | こわれる | to break
+          - 直す | なおす | to fix
+          - 捨てる | すてる | to throw away
+          - 拾う | ひろう | to pick up
+          - 育てる | そだてる | to raise, to bring up
+          - 間に合う | まにあう | to be in time
+          - 引っ越す | ひっこす | to move house
+          - 慣れる | なれる | to get used to
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 必要 | ひつよう | necessary
+          - 複雑 | ふくざつ | complicated
+          - 安全 | あんぜん | safe
+          - 危険 | きけん | dangerous
+          - 残念 | ざんねん | disappointing
+          - 恥ずかしい | はずかしい | embarrassing
+          - 寂しい | さびしい | lonely
+          - 優しい | やさしい | kind, gentle
+          - 厳しい | きびしい | strict
+          - 珍しい | めずらしい | rare, unusual
+          - 正しい | ただしい | correct
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - 急に | きゅうに | suddenly
+          - 特に | とくに | especially
+          - 最近 | さいきん | recently
+          - 必ず | かならず | without fail
+          - 全然 | ぜんぜん | not at all
+          - 例えば | たとえば | for example
+          - もちろん | of course
+          - やっと | at last
+          - だいたい | roughly
+
+    kanji:
+      - ask: [reading, meaning]
+        words:
+          - 世界 | せかい | world
+          - 教室 | きょうしつ | classroom
+          - 医者 | いしゃ | doctor
+          - 旅行 | りょこう | trip
+          - 映画 | えいが | film
+          - 音楽 | おんがく | music
+          - 台所 | だいどころ | kitchen
+          - 質問 | しつもん | question
+          - 試験 | しけん | exam
+          - 研究 | けんきゅう | research
+          - 工場 | こうじょう | factory
+          - 自由 | じゆう | freedom
+          - 注意 | ちゅうい | caution
+          - 特別 | とくべつ | special
+          - 夕食 | ゆうしょく | evening meal
+          - 出発 | しゅっぱつ | departure
+          - 運転 | うんてん | driving
+          - 洋服 | ようふく | clothes
+      - instruction: How is this read?
+        choices:
+          - {q: 今朝, en: this morning, a: [けさ, いまあさ, こんあさ, きょうあさ]}
+          - {q: 上手, en: skilful, a: [じょうず, じょうて, うえて, じょうしゅ]}
+          - {q: 大人, en: an adult, a: [おとな, おおひと, おどな, だいひと]}
+          - {q: 時計, en: a clock, a: [とけい, じけい, ときけい, どけい]}
+          - {q: 部屋, en: a room, a: [へや, ぶや, べや, ぶおく]}
+          - {q: 建物, en: a building, a: [たてもの, けんぶつ, たちもの, たてもつ]}
+
+    grammar:
+      - instruction: Fill the gap.
+        choices:
+          - {q: 雨が＿、試合は中止です。, en: "If it rains, the match is off.", a: [降ったら, 降っても, 降るのに, 降りながら]}
+          - {q: 日本語が話せる＿なりました。, en: I have become able to speak Japanese., a: [ように, そうに, ために, らしく]}
+          - {q: 薬を＿ほうがいいです。, en: You had better take some medicine., a: [飲んだ, 飲み, 飲んで, 飲もう]}
+          - {q: 明日は早く起き＿なりません。, en: I have to get up early tomorrow., a: [なければ, なくても, ないで, なかったら]}
+          - {q: 私は先生に＿。, en: I was praised by the teacher., a: [ほめられました, ほめました, ほめさせました, ほめてあげました]}
+          - {q: 母は弟に部屋を＿。, en: My mother made my brother clean his room., a: [掃除させました, 掃除されました, 掃除できました, 掃除してあげました]}
+          - {q: 友だちが宿題を手伝って＿。, en: My friend helped me with my homework., a: [くれました, あげました, もらいました, やりました]}
+          - {q: この漢字の読み方を教えて＿ませんか。, en: Could you please teach me how to read this kanji?, a: [いただけ, さしあげ, あげ, やり]}
+          - {q: 空が暗いです。雨が＿そうです。, en: The sky is dark. It looks about to rain., a: [降り, 降る, 降った, 降って]}
+          - {q: ニュースによると、明日は寒くなる＿です。, en: "According to the news, it will get cold tomorrow.", a: [そう, つもり, ところ, まま]}
+          - {q: 音楽を聞き＿勉強します。, en: I study while listening to music., a: [ながら, まま, ために, あいだ]}
+          - {q: 来年、留学する＿です。, en: I intend to study abroad next year., a: [つもり, ところ, ばかり, まま]}
+          - {q: 窓を開けた＿、寝てしまいました。, en: I fell asleep with the window open., a: [まま, ながら, ばかり, ほど]}
+          - {q: 先週日本へ来た＿です。, en: I only just came to Japan last week., a: [ばかり, まま, つもり, ほど]}
+          - {q: この本は＿やすいです。, en: This book is easy to read., a: [読み, 読む, 読んで, 読んだ]}
+          - {q: お客さんが来る前に、部屋を掃除して＿。, en: "I cleaned the room in advance, before the guests came.", a: [おきました, しまいました, みました, いました]}
+          - {q: 日本語で手紙を書いて＿。, en: I tried writing a letter in Japanese (to see how it went)., a: [みました, おきました, しまいました, いました]}
+          - {q: たくさん勉強した＿、試験に落ちました。, en: "Even though I studied a lot, I failed the exam.", a: [のに, ので, から, ために]}
+          - {q: 彼が来る＿どうか、わかりません。, en: I don't know whether he will come., a: [か, が, と, の]}
+
+    reading:
+      - passages:
+          - text: 来月から駅前の駐車場が使えなくなります。新しい建物を作るためです。車で来る人は、市役所の後ろの駐車場を利用してください。
+            questions:
+              - {q: Why will the car park close?, a: [A new building will go up there, It is too small, Few people use it, The station is moving]}
+              - {q: Where should drivers park?, a: [Behind the city hall, In front of the station, Under the new building, Beside the park]}
+          - text: 私は子どものころ、野菜が大きらいでした。しかし、祖母の畑で一緒に野菜を育ててから、食べられるようになりました。自分で育てた野菜は、店の野菜よりおいしいと思います。
+            questions:
+              - {q: What changed the writer's mind about vegetables?, a: [Growing them with their grandmother, A doctor's advice, A cooking class, Working in a shop]}
+              - {q: What does the writer think now?, a: [Home-grown vegetables taste better, Shop vegetables taste better, All vegetables taste the same, Vegetables are too expensive]}
+          - text: リーさん、昨日は引っ越しを手伝ってくれてありがとうございました。お礼に、今度の週末、晩ご飯をごちそうしたいです。都合のいい日を教えてください。佐藤
+            questions:
+              - {q: What did Lee do yesterday?, a: [Helped Sato move house, Cooked dinner for Sato, Moved to a new house, Lent Sato a car]}
+              - {q: What should Lee tell Sato?, a: [Which day suits them, What food they like, Their new address, How much they are owed]}
+          - text: 最近、紙の本ではなく、電話で本を読む人が増えています。軽くて便利ですが、目が疲れるという人もいます。私は寝る前には紙の本を読むようにしています。
+            questions:
+              - {q: What problem with reading on a phone is mentioned?, a: [It tires the eyes, It is heavy, It costs too much, The battery runs out]}
+              - {q: What does the writer do before going to bed?, a: [Reads a paper book, Reads on a phone, Puts the books away, Rests their eyes]}
+          - text: この薬は、一日に三回、食事のあとに飲んでください。飲んだあと、眠くなることがあるので、車を運転しないでください。
+            questions:
+              - {q: When should you take this medicine?, a: [After each meal, Before each meal, Only at bedtime, When you feel sleepy]}
+              - {q: Why shouldn't you drive?, a: [You may get sleepy, You may feel sick, Your eyes may hurt, You will have a fever]}
+          - text: 会議は二時からの予定でしたが、部長の飛行機が遅れているため、三時半からになりました。場所は変わりません。資料は会議の前に読んでおいてください。
+            questions:
+              - {q: What has changed?, a: [The time of the meeting, The place of the meeting, The topic of the meeting, The day of the meeting]}
+              - {q: What should people do before the meeting?, a: [Read the materials, Copy the materials, Phone the manager, Go to the airport]}
+
+    listening:
+      - audio:
+          - {say: 電車が遅れているので、少し遅くなります。先に始めていてください。, q: What does the speaker ask?, a: [That you start without them, That you wait for them, That you come and get them, That you cancel]}
+          - {say: この服、もう少し大きいのはありますか。, q: What does the speaker want?, a: [A bigger size, A smaller size, Another colour, A lower price]}
+          - {say: 田中さんは熱があるそうです。だから、今日は来ません。, q: Why isn't Tanaka coming?, a: [Tanaka has a fever, Tanaka is busy, It is too hot, Tanaka missed the train]}
+          - {say: 食べすぎて、おなかが痛くなってしまいました。, q: What is wrong?, a: [The speaker ate too much, The speaker is hungry, The food was cold, The speaker skipped a meal]}
+          - {say: 忘れないように、手帳に書いておきます。, q: Why is the speaker writing it down?, a: [So as not to forget it, To show a friend, To practise writing, Because they were told to]}
+          - {say: もし明日晴れたら、海へ行くつもりです。, q: When will the speaker go to the sea?, a: ["Tomorrow, if it is sunny", "Tomorrow, whatever the weather", They went yesterday, "Next week, if it is sunny"]}
+          - {say: パスポートをなくしてしまったんですが、どうしたらいいですか。, q: What is the problem?, a: [The speaker lost their passport, The passport has expired, The speaker missed a flight, The speaker left a bag at home]}
+          - {say: 日本の生活にはもう慣れましたが、漢字はまだ難しいです。, q: What is still hard for the speaker?, a: [Kanji, Life in Japan, Japanese food, Speaking]}
+          - {say: このボタンを押すと、お湯が出ます。, q: What does the button do?, a: [Hot water comes out, The door opens, The light goes off, Cold air comes out]}
+          - {say: 父に、もっと早く帰るように言われました。, q: What did the father say?, a: [To come home earlier, To leave home earlier, To get up earlier, To come home later]}
+          - {say: 駅に着いたら、電話してください。迎えに行きます。, q: What will the speaker do after the call?, a: [Come to pick you up, Meet you at home, Buy the tickets, Call you back]}
+          - {say: 昨日見た映画は、思ったほどおもしろくなかったです。, q: What did the speaker think of the film?, a: [Less interesting than expected, More interesting than expected, Too long, Too frightening]}

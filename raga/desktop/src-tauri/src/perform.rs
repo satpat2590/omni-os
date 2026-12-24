@@ -18,7 +18,6 @@ fn sink_time(seconds: f64, speed: f32) -> Result<Duration, String> {
 }
 #[derive(Default)]
 pub struct Rig {
-    bridge: Option<bridge::Bridge>,
     epoch: usize,
     device: Option<Device>,
     decks: [Option<Channel>; 2],
@@ -36,22 +35,8 @@ impl Rig {
         }
         Ok(&self.device.as_ref().unwrap().mixer)
     }
-    pub fn attach(&mut self, epoch: usize, bridge: bridge::Bridge) -> Result<(), String> {
-        self.check(epoch)?;
-        if self.device.is_some() || self.midi.is_some() {
-            return Err("Close the local session first".into());
-        }
-        self.bridge = Some(bridge);
-        Ok(())
-    }
-    pub fn bridge(&mut self, epoch: usize) -> Result<&mut bridge::Bridge, String> {
-        self.bridge
-            .as_mut()
-            .filter(|_| self.epoch == epoch)
-            .ok_or_else(|| "Controller disconnected".into())
-    }
     fn check(&self, epoch: usize) -> Result<(), String> {
-        if self.epoch != epoch || self.bridge.is_some() {
+        if self.epoch != epoch {
             return Err("Performance closed".into());
         }
         Ok(())
