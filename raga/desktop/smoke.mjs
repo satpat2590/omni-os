@@ -362,6 +362,54 @@ try {
     .waitFor()
     .catch(() => assert.fail("selection"));
   await p.getByRole("button", { name: "Studio", exact: true }).click();
+  // A shared chord tone should remain one hit, with its original velocity.
+  const session = () =>
+    p.evaluate(() => JSON.parse(localStorage.getItem("raga.studio.v1")));
+  const patternNumber = p.getByLabel("Pattern", { exact: true });
+  await button("Duplicate").click();
+  await button("Piano roll").click();
+  await p.getByTitle("E4 1", { exact: true }).click();
+  await p.getByLabel("velocity", { exact: true }).press("End");
+  await p.getByLabel("Chord").selectOption("Major");
+  await p.getByTitle("C4 1", { exact: true }).click();
+  const hits = (await session()).project.patterns[1].hits;
+  assert.deepEqual(
+    hits.map((h) => h.note),
+    [64, 60, 67],
+  );
+  assert.equal(hits[0].velocity, 1);
+  await p.getByLabel("Track", { exact: true }).selectOption("1");
+  assert.equal(await p.getByLabel("MIDI", { exact: true }).count(), 0);
+  await p.getByLabel("velocity", { exact: true }).press("Home");
+  assert.deepEqual((await session()).project.patterns[1].hits, hits);
+  await p.getByTitle("Undo", { exact: true }).click();
+  assert.equal(await patternNumber.inputValue(), "1");
+  assert.equal((await session()).project.patterns[1].hits.length, 1);
+  await p.getByTitle("Redo", { exact: true }).click();
+  assert.equal(await patternNumber.inputValue(), "1");
+  assert.deepEqual((await session()).project.patterns[1].hits, hits);
+  await p.getByLabel("Track", { exact: true }).selectOption("0");
+  await p.getByTitle("C4 1", { exact: true }).click({ button: "right" });
+  await p.getByLabel("MIDI", { exact: true }).waitFor();
+  await button("Lab").click();
+  await p.getByLabel("Source", { exact: true }).waitFor();
+  await button("Studio").click();
+  await p.getByText("NEW NOTES", { exact: true }).waitFor();
+  await button("Save snapshot").click();
+  await button("Original").click();
+  await button("Replace").click();
+  await button("Load").click();
+  await button("Replace").click();
+  assert.deepEqual((await session()).project.patterns[1].hits, hits);
+  await p.evaluate(() => localStorage.setItem("raga.studio.v1.saved", "{"));
+  await button("Load").click();
+  await button("Replace").click();
+  await p.getByText(/Could not read the snapshot/).waitFor();
+  assert.deepEqual((await session()).project.patterns[1].hits, hits);
+  await button("Original").click();
+  await button("Replace").click();
+  await button("Listen").click();
+  await button("Studio").click();
   await p.getByTitle("Kick 2").click();
   assert.equal(await p.getByTitle("Kick 2").getAttribute("class"), "hit");
   await p.getByTitle("Undo").click();
@@ -493,6 +541,22 @@ try {
   });
   await p.reload();
   await p.locator(".stage>.art").waitFor();
+  // A broken draft must leave navigation and the recoverable original data intact.
+  await p.evaluate(() => {
+    localStorage.setItem("volume", "{");
+    localStorage.setItem("favorites", "{}");
+    localStorage.setItem("raga.studio.v1", '{"project":{}}');
+  });
+  await p.reload();
+  await button("Listen").click();
+  await p.getByTitle("Favorite", { exact: true }).click();
+  await button("Studio").click();
+  await p.getByText(/Could not read the Studio draft/).waitFor();
+  assert.deepEqual(await session(), { project: {} });
+  await p.getByTitle("Kick 2").click();
+  assert.equal((await session()).project.patterns[0].hits.length, 1);
+  await p.getByTitle("Undo", { exact: true }).click();
+  assert.equal((await session()).project.patterns[0].hits.length, 0);
   assert.deepEqual(errors, []);
   console.log("Listening room smoke passed");
 } finally {
