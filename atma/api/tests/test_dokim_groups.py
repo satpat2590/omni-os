@@ -111,7 +111,7 @@ def test_every_strength_endurance_and_japanese_node_has_its_cluster_group():
         elif node.startswith("mental/languages"):
             assert (group.id, group.rule) == ("languages", None), node
         elif not node.startswith("physical/"):
-            assert group is None or group.id.startswith("cfa-") or group.id in ("money-actions", "beyond-cfa"), node
+            assert group is None or group.id.startswith(("cfa-", "music-")) or group.id in ("money-actions", "beyond-cfa"), node
 
 
 def test_no_shipped_rule_names_a_provider_or_checks_a_task_in():

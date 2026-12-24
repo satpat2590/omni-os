@@ -1,0 +1,391 @@
+# Music theory level exams. Original questions, written for Atma; see atma/exams/README.md for the format.
+# In every `a:` list the right answer comes first; the app shuffles them.
+version: 1
+revision: 1
+id: music-theory
+name: Music Theory
+language: en
+node: mental/music/music-theory
+note: >-
+  Original practice questions written for Atma; no expert has reviewed them. A pass shows exam knowledge of
+  notation, harmony and rhythm or form, not playing, singing, producing, ear training or writing songs.
+pass: {overall: 80, skill: 60}
+
+skills:
+  - {id: notation, name: Notation, strand: knowledge, node: mental/music/music-theory}
+  - {id: harmony, name: Harmony and chord progressions, strand: knowledge, node: mental/music/music-theory/harmony-and-chord-progressions}
+  - {id: rhythm-form, name: Rhythm and form, strand: knowledge, node: mental/music/music-theory/counterpoint-rhythm-and-form}
+
+levels:
+  - id: foundations
+    name: Foundations
+    description: Read basic staff notation, name simple chords and count bars, for a complete beginner.
+    draw: {notation: 7, harmony: 7, rhythm-form: 7}
+  - id: songwriter
+    name: Songwriter
+    description: Spell and analyse chords, progressions, meters and song forms well enough to write songs.
+    draw: {notation: 7, harmony: 7, rhythm-form: 7}
+
+bank:
+  foundations:
+    notation:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "Which pitch is on the second line from the bottom of the treble staff?"
+            a: ["G", "B", "D", "E"]
+            why: "In treble clef the lines from bottom to top are E, G, B, D and F."
+          - q: "Which pitch is on the second line from the bottom of the bass staff?"
+            a: ["B", "D", "F", "G"]
+            why: "In bass clef the lines from bottom to top are G, B, D, F and A."
+          - q: "Which note sits on the first ledger line below the treble staff?"
+            a: ["C4 (middle C)", "E4", "G4", "A3"]
+            why: "Middle C is one ledger line below the treble staff and one above the bass staff."
+          - q: "A half note lasts as long as how many quarter notes?"
+            a: ["2", "1", "4", "3"]
+            why: "A half note has half the duration of a whole note, or two quarter notes."
+          - q: "A dotted half note lasts as long as how many quarter notes?"
+            a: ["3", "2", "4", "6"]
+            why: "The dot adds half the note's value, so a half note plus a quarter note equals three quarter notes."
+          - q: "In 4/4 time, how many quarter-note beats are in one full bar?"
+            a: ["4", "2", "3", "8"]
+            why: "The lower 4 names the quarter note as the beat and the upper 4 gives four beats per bar."
+          - q: "In 3/4 time, how many quarter-note beats are in one full bar?"
+            a: ["3", "4", "2", "6"]
+            why: "The upper number gives three quarter-note beats per bar."
+          - q: "How many eighth notes fill one full bar of 6/8 time?"
+            a: ["6", "3", "4", "12"]
+            why: "The upper 6 gives six eighth-note units in a full 6/8 bar."
+          - q: "A sharp raises a note by how many semitones?"
+            a: ["1", "2", "0", "3"]
+            why: "A sharp moves a pitch up one semitone, the smallest step on a standard piano keyboard."
+          - q: "A double sharp raises a note by how many semitones?"
+            a: ["2", "1", "3", "0"]
+            why: "A double sharp is two semitones above the natural note."
+          - q: "A note has a sharp earlier in the bar, and then the same pitch appears with a natural sign. What does the natural sign mean?"
+            a: ["Play the unsharpened pitch", "Play the sharpened pitch again", "Play one semitone below the natural note", "Play two semitones above the sharp note"]
+            why: "A natural sign cancels an earlier sharp or flat for that note."
+          - q: "Which sharp appears first in a key signature?"
+            a: ["F-sharp", "C-sharp", "G-sharp", "E-sharp"]
+            why: "The order of sharps in key signatures is F, C, G, D, A, E and B."
+          - q: "Which flat appears first in a key signature?"
+            a: ["B-flat", "E-flat", "A-flat", "F-flat"]
+            why: "The order of flats in key signatures is B, E, A, D, G, C and F."
+          - q: "A key signature with one sharp names which major key?"
+            a: ["G major", "D major", "C major", "F major"]
+            why: "One sharp, F-sharp, is the key signature of G major; its relative minor is E minor."
+          - q: "A key signature with two flats names which major key?"
+            a: ["B-flat major", "E-flat major", "F major", "A-flat major"]
+            why: "Two flats, B-flat and E-flat, belong to B-flat major and its relative minor G minor."
+          - q: "In fixed-do solfege, which syllable names the note G?"
+            a: ["sol", "do", "mi", "si"]
+            why: "Fixed-do names C as do, D as re, E as mi, F as fa, G as sol, A as la and B as si."
+          - q: "From C up to E is which interval?"
+            a: ["Major third", "Minor third", "Perfect fourth", "Major second"]
+            why: "C to E spans four semitones, a major third."
+          - q: "How many semitones are in a perfect fifth?"
+            a: ["7", "6", "8", "5"]
+            why: "A perfect fifth spans seven semitones, as from C up to G."
+
+    harmony:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "Which three notes make up a C major triad?"
+            a: ["C, E, G", "C, E-flat, G", "C, F, A", "C, D, G"]
+            why: "A major triad has a major third and a perfect fifth above the root, so C, E and G."
+          - q: "Which three notes make up an A minor triad?"
+            a: ["A, C, E", "A, C-sharp, E", "A, D, F", "A, B, E"]
+            why: "A minor triad has a minor third and a perfect fifth above A, which are C and E."
+          - q: "How many semitones are in a major third?"
+            a: ["4", "3", "5", "7"]
+            why: "A major third spans four semitones, as from C up to E."
+          - q: "How many semitones are in a minor third?"
+            a: ["3", "4", "2", "5"]
+            why: "A minor third spans three semitones, as from C up to E-flat."
+          - q: "In C major, the triad built on the second scale degree is which chord?"
+            a: ["D minor", "D major", "D diminished", "D augmented"]
+            why: "The second degree of C major is D, and the notes D, F and A form D minor."
+          - q: "In C major, the triad built on the fifth scale degree is which chord?"
+            a: ["G major", "G minor", "G diminished", "G augmented"]
+            why: "The fifth degree of C major is G, and the notes G, B and D form G major."
+          - q: "In C major, which chord is the dominant?"
+            a: ["G major", "F major", "E minor", "A minor"]
+            why: "The dominant is the chord built on the fifth scale degree, G in the key of C major."
+          - q: "In G major, which chord is the tonic?"
+            a: ["G major", "D major", "C major", "E minor"]
+            why: "The tonic is the chord built on the key's own first degree, which is G in G major."
+          - q: "In C major, the progression C-F-G-C uses which Roman numerals?"
+            a: ["I-IV-V-I", "I-V-IV-I", "I-ii-V-I", "I-IV-vi-I"]
+            why: "In C major, C is I, F is IV and G is V."
+          - q: "In G major, which chord is the subdominant (IV)?"
+            a: ["C major", "D major", "A minor", "E minor"]
+            why: "In G major the fourth degree is C, so the IV chord is C major."
+          - q: "Which chord is the relative minor of C major?"
+            a: ["A minor", "E minor", "G minor", "D minor"]
+            why: "The relative minor of a major key is built on its sixth degree, which is A in C major."
+          - q: "Which notes spell an F major triad?"
+            a: ["F, A, C", "F, A-flat, C", "F, G, C", "F, B-flat, C"]
+            why: "F major has a major third A and a perfect fifth C above the root F."
+          - q: "Which notes spell a G dominant seventh chord (G7)?"
+            a: ["G, B, D, F", "G, B, D, F-sharp", "G, B-flat, D, F", "G, B, D, A"]
+            why: "A dominant seventh chord adds a minor seventh above the root, so G7 is G, B, D and F."
+          - q: "In C major, the triad built on the seventh scale degree is which chord?"
+            a: ["B diminished", "B minor", "B major", "B augmented"]
+            why: "The seventh degree of C major is B, and the notes B, D and F form a diminished triad."
+          - q: "How many different note names does a major scale use before the octave repeats?"
+            a: ["7", "5", "6", "8"]
+            why: "A major scale has seven scale degrees before the octave repeats the first note's name."
+          - q: "From C up to F is which interval?"
+            a: ["Perfect fourth", "Perfect fifth", "Major third", "Minor sixth"]
+            why: "C up to F spans five semitones, a perfect fourth."
+          - q: "In C major, the progression I-vi-IV-V uses which chords?"
+            a: ["C-Am-F-G", "C-Em-F-G", "C-Dm-F-G", "C-Am-Dm-G"]
+            why: "In C major, I is C, vi is A minor, IV is F and V is G."
+          - q: "In C major, the progression C-G-Am-F uses which Roman numerals?"
+            a: ["I-V-vi-IV", "I-IV-vi-V", "I-V-ii-IV", "I-iii-vi-IV"]
+            why: "In C major, C is I, G is V, A minor is vi and F is IV."
+
+    rhythm-form:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A whole note lasts as long as how many half notes?"
+            a: ["2", "1", "4", "8"]
+            why: "A whole note equals two half notes, just as a half note equals two quarter notes."
+          - q: "In 4/4 time, how many quarter-note beats are in two full bars?"
+            a: ["8", "4", "16", "2"]
+            calc: "4 * 2"
+            why: "Two bars of four quarter-note beats each make eight beats."
+          - q: "In 3/4 time, how many quarter-note beats are in four full bars?"
+            a: ["12", "7", "8", "16"]
+            calc: "3 * 4"
+            why: "Four bars of three quarter-note beats each make twelve beats."
+          - q: "One full bar of 4/4 contains how many eighth notes?"
+            a: ["8", "4", "16", "2"]
+            why: "Two eighth notes fill each quarter-note beat, and four beats make eight eighth notes."
+          - q: "A quarter note, an eighth note and two sixteenth notes together last how many sixteenth notes?"
+            a: ["8", "6", "10", "4"]
+            calc: "4 + 2 + 2"
+            why: "A quarter note is four sixteenths, an eighth is two and each sixteenth is one, for eight in total."
+          - q: "A half note tied to a quarter note lasts how many quarter-note beats?"
+            a: ["3", "2", "4", "5"]
+            calc: "2 + 1"
+            why: "A tie joins their durations without a new attack, so two plus one gives three beats."
+          - q: "How many quarter-note beats does a half rest last in 4/4 time?"
+            a: ["2", "1", "4", "8"]
+            why: "A half rest lasts as long as a half note, which is two quarter-note beats."
+          - q: "What does a tie between two notes of the same pitch mean?"
+            a: ["Hold them as one continuous sound", "Play them short and detached", "Play the second note louder", "Rest for their combined length"]
+            why: "A tie joins two same-pitched notes into one held sound lasting their total value."
+          - q: "What does a rest sign tell a player to do?"
+            a: ["Stay silent for its written duration", "Hold the previous note longer", "Repeat the previous bar", "Change the tempo"]
+            why: "A rest marks a period of silence equal to its written note value."
+          - q: "A basic 12-bar blues in C is built from which three chords?"
+            a: ["C, F and G", "C, D minor and A minor", "C, E minor and B diminished", "F, B-flat and D minor"]
+            why: "The basic form uses I, IV and V, often played as seventh chords: C, F and G in the key of C."
+          - q: "A 32-bar AABA song has how many bars in each A section?"
+            a: ["8", "4", "16", "32"]
+            why: "Three A sections of eight bars plus a B section of eight bars total 32 in the common AABA form."
+          - q: "Verse-chorus form typically alternates which two kinds of section?"
+            a: ["Verses and a repeated chorus", "A theme and twelve variations", "A fugue subject and a countersubject", "Two developments and a recapitulation"]
+            why: "The chorus returns with the same hook while each verse usually carries new words."
+          - q: "What is a pickup (anacrusis)?"
+            a: ["Notes before the first full bar", "A loud accent on beat one", "A rest at the end of every phrase", "A repeat of the final bar"]
+            why: "An anacrusis is an unstressed beginning that leads into the first complete measure."
+          - q: "In 4/4 time, the first beat of a bar is normally:"
+            a: ["The strongest beat", "The weakest beat", "Silent and unaccented", "Half as long as beat two"]
+            why: "The first beat of a 4/4 bar carries the main accent of the metric pattern."
+          - q: "A repeat sign with two dots tells the player to:"
+            a: ["Repeat back to the matching sign or the start", "Skip the next bar entirely", "Play the bar twice as fast", "Stop after playing the bar once"]
+            why: "The dots mark the start or end of a passage that is played again."
+          - q: "Which of these tempo markings asks for the slowest speed?"
+            a: ["Adagio", "Allegro", "Presto", "Vivace"]
+            why: "Adagio means slow, while allegro, vivace and presto ask for faster speeds."
+          - q: "A musical phrase is best described as:"
+            a: ["A musical idea felt as one unit", "A single note", "A whole piece with several movements", "A change of key inside one bar"]
+            why: "A phrase is a short musical unit, often shaped like a sentence and ending with a cadence."
+          - q: "In cut time (2/2), how many half-note beats are in one full bar?"
+            a: ["2", "4", "3", "6"]
+            why: "The upper 2 gives two beats per bar, and the lower 2 makes each beat a half note."
+
+  songwriter:
+    notation:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A key signature with three sharps names which major key?"
+            a: ["A major", "E major", "D major", "F-sharp major"]
+            why: "The sharps are F-sharp, C-sharp and G-sharp, which make A major."
+          - q: "A key signature with three flats names which major key?"
+            a: ["E-flat major", "B-flat major", "A-flat major", "F major"]
+            why: "The flats are B-flat, E-flat and A-flat, which make E-flat major."
+          - q: "Which minor key shares the key signature of C major?"
+            a: ["A minor", "E minor", "D minor", "G minor"]
+            why: "A minor is the relative minor of C major, so both have no sharps or flats."
+          - q: "Which minor key shares the key signature of G major?"
+            a: ["E minor", "B minor", "A minor", "D minor"]
+            why: "E minor is the relative minor of G major, so both have one sharp, F-sharp."
+          - q: "In treble clef, the note on the top line is which pitch?"
+            a: ["F5", "E5", "G5", "D5"]
+            why: "The treble staff lines from bottom to top are E4, G4, B4, D5 and F5."
+          - q: "In bass clef, the note on the top line is which pitch?"
+            a: ["A3", "F3", "G3", "B3"]
+            why: "The bass staff lines from bottom to top are G2, B2, D3, F3 and A3."
+          - q: "A dot after a note adds how much of the note's original value?"
+            a: ["One half", "One quarter", "Its whole value", "One eighth"]
+            why: "A dot adds half of the note's value, so a dotted half note equals three quarter notes."
+          - q: "A key signature with four sharps names which major key?"
+            a: ["E major", "A major", "B major", "C-sharp major"]
+            why: "The sharps are F-sharp, C-sharp, G-sharp and D-sharp, which make E major."
+          - q: "In the key of D major, which two notes does the key signature sharpen?"
+            a: ["F-sharp and C-sharp", "C-sharp and G-sharp", "F-sharp and G-sharp", "G-sharp and D-sharp"]
+            why: "D major has two sharps, F-sharp and C-sharp."
+          - q: "From C up to A is which interval?"
+            a: ["Major sixth", "Minor sixth", "Perfect fifth", "Octave"]
+            why: "C up to A spans nine semitones, a major sixth."
+          - q: "From E up to B is which interval?"
+            a: ["Perfect fifth", "Perfect fourth", "Major sixth", "Tritone"]
+            why: "E to B spans seven semitones, a perfect fifth."
+          - q: "How many semitones are in a perfect fourth?"
+            a: ["5", "7", "4", "6"]
+            why: "A perfect fourth spans five semitones, as from C to F."
+          - q: "How many semitones are in a major sixth?"
+            a: ["9", "8", "7", "10"]
+            why: "A major sixth spans nine semitones, as from C up to A."
+          - q: "Which note is enharmonically equivalent to F-sharp?"
+            a: ["G-flat", "G-sharp", "E-flat", "F-flat"]
+            why: "F-sharp and G-flat sound the same on a standard piano keyboard and are spelled differently."
+          - q: "Which notes make up a B-flat major scale?"
+            a: ["B-flat, C, D, E-flat, F, G, A", "B-flat, C, D, E, F, G, A", "B-flat, C, D, E-flat, F, G, A-flat", "B-flat, C-sharp, D, E-flat, F, G, A"]
+            why: "B-flat major has two flats, B-flat and E-flat, so its A is natural."
+          - q: "A double flat lowers a note by how many semitones?"
+            a: ["2", "1", "3", "0"]
+            why: "A double flat is two semitones below the natural note."
+          - q: "A half note tied to a dotted quarter note lasts how many eighth notes?"
+            a: ["7", "6", "8", "5"]
+            calc: "4 + 3"
+            why: "A half note is four eighth notes and a dotted quarter is three, so the tie lasts seven eighth notes."
+          - q: "A crescendo marking asks the player to:"
+            a: ["Get gradually louder", "Get gradually softer", "Play faster and faster", "Hold the note longer"]
+            why: "Crescendo means a gradual increase in loudness over the marked passage."
+
+    harmony:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "In C major, the ii-V-I progression is which chords?"
+            a: ["Dm-G-C", "D-G-C", "Dm-F-C", "Em-G-C"]
+            why: "In C major ii is D minor, V is G major and I is C major."
+          - q: "In G major, the ii-V-I progression is which chords?"
+            a: ["Am-D-G", "Am-C-G", "Bm-D-G", "Am-D-Em"]
+            why: "In G major ii is A minor, V is D major and I is G major."
+          - q: "In C major, which chord is the secondary dominant of D minor?"
+            a: ["A major", "D major", "G major", "F major"]
+            why: "The dominant of D minor is A major, so in C major it is written V/ii."
+          - q: "In C major, a D7 chord is the secondary dominant of which chord?"
+            a: ["G major", "D minor", "A minor", "F major"]
+            why: "D7 is V7 of G, so it resolves most naturally to G major."
+          - q: "How many semitones are between the root and the minor seventh of a dominant seventh chord?"
+            a: ["10", "11", "9", "12"]
+            why: "A dominant seventh chord has a major third and minor seventh, which is ten semitones above the root."
+          - q: "Which four notes spell a D minor seventh chord (Dm7)?"
+            a: ["D, F, A, C", "D, F-sharp, A, C", "D, F, A, C-sharp", "D, F, A-flat, C"]
+            why: "A minor seventh chord adds a minor seventh to a minor triad: D, F, A and C."
+          - q: "Which four notes spell a C dominant seventh chord (C7)?"
+            a: ["C, E, G, B-flat", "C, E, G, B", "C, E-flat, G, B-flat", "C, E, G, A"]
+            why: "C7 has a major triad, C, E and G, plus the minor seventh B-flat."
+          - q: "A cadence moving from V to I in root position is called:"
+            a: ["Authentic cadence", "Plagal cadence", "Half cadence", "Deceptive cadence"]
+            why: "V to I is an authentic cadence, the strongest close, especially in root position."
+          - q: "A cadence moving from IV to I is called:"
+            a: ["Plagal cadence", "Authentic cadence", "Half cadence", "Deceptive cadence"]
+            why: "IV to I is a plagal cadence, sometimes called the amen cadence."
+          - q: "A cadence moving from V to vi in a major key is called:"
+            a: ["Deceptive cadence", "Half cadence", "Plagal cadence", "Authentic cadence"]
+            why: "V to vi avoids the expected tonic and is a deceptive cadence."
+          - q: "A cadence that ends on the dominant chord (V) is called:"
+            a: ["Half cadence", "Authentic cadence", "Plagal cadence", "Deceptive cadence"]
+            why: "A half cadence pauses on V and sounds unfinished."
+          - q: "Which chord is borrowed from C minor into the key of C major?"
+            a: ["F minor", "F major", "A minor", "G major"]
+            why: "F minor, the iv chord of C minor, is a common modal-interchange borrowing into C major."
+          - q: "In A harmonic minor, which chord is the dominant?"
+            a: ["E major", "E minor", "D minor", "G major"]
+            why: "Harmonic minor raises the leading note, so the dominant of A minor is E major with G-sharp."
+          - q: "A triad in first inversion has which chord member in the bass?"
+            a: ["The third", "The root", "The fifth", "The seventh"]
+            why: "First inversion puts the third of a triad in the lowest voice."
+          - q: "A seventh chord in second inversion has which chord member in the bass?"
+            a: ["The fifth", "The root", "The third", "The seventh"]
+            why: "Second inversion places the fifth in the bass, below the other chord tones."
+          - q: "On the circle of fifths, moving one step clockwise from C major gives which key?"
+            a: ["G major", "F major", "D major", "A major"]
+            why: "Clockwise on the circle of fifths moves up a perfect fifth, from C to G."
+          - q: "In G major, the progression I-V-vi-IV uses which chords?"
+            a: ["G-D-Em-C", "G-C-Em-D", "G-D-C-Em", "G-Bm-Em-C"]
+            why: "In G major I is G, V is D, vi is E minor and IV is C."
+          - q: "A sus4 chord replaces which chord member with the fourth?"
+            a: ["The third", "The root", "The fifth", "The seventh"]
+            why: "In a suspended fourth chord the fourth takes the place of the third, leaving the root and fifth."
+
+    rhythm-form:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "In 6/8 time, the usual main beat grouping is:"
+            a: ["Two dotted-quarter beats per bar", "Three quarter-note beats per bar", "Six quarter-note beats per bar", "Four eighth-note beats per bar"]
+            why: "6/8 is a compound duple meter, usually felt as two groups of three eighth notes."
+          - q: "How many eighth notes are in one dotted-quarter beat?"
+            a: ["3", "2", "4", "6"]
+            why: "A dotted quarter note lasts a quarter plus an eighth, which is three eighth notes."
+          - q: "In 5/4 time, how many quarter-note beats are in a full bar?"
+            a: ["5", "4", "6", "10"]
+            why: "The upper 5 gives five quarter-note beats per bar."
+          - q: "In 7/8 time, how many eighth notes fill one bar?"
+            a: ["7", "8", "6", "14"]
+            why: "The upper 7 gives seven eighth-note units in each bar."
+          - q: "A 7/8 bar is grouped 2+2+3. How many eighth notes are in the longest group?"
+            a: ["3", "2", "7", "4"]
+            why: "The groups contain two, two and three eighth notes, so the longest has three."
+          - q: "A 3:2 polyrhythm means:"
+            a: ["Three equal notes in the time of two", "Three players against two players", "Three silent beats then two sounded beats", "A change from 3/4 to 2/4 meter"]
+            why: "The first number is the layer of three notes played evenly against the layer of two."
+          - q: "Syncopation usually means:"
+            a: ["Stressing a weak beat or the offbeat", "Playing every note exactly on the beat", "Keeping strict time with no accents", "Ending a phrase on the tonic"]
+            why: "Syncopation shifts emphasis away from the expected strong beats."
+          - q: "A motif is:"
+            a: ["A short idea reused and developed", "A full section with a repeated chorus", "The final chord of a piece", "A scale with eight different notes"]
+            why: "A motif is a brief recognizable musical figure that can be repeated, varied or developed."
+          - q: "Sonata form usually presents which sections in this order?"
+            a: ["Exposition, development, recapitulation", "Verse, chorus, bridge", "Exposition, recapitulation, development", "Introduction, theme and variations"]
+            why: "Sonata form states themes in the exposition, develops them, then recaps them."
+          - q: "In sonata form, the exposition usually:"
+            a: ["Presents the main themes in related keys", "Returns to the tonic with the themes", "Develops the themes in new keys", "Repeats the development section"]
+            why: "The exposition sets out the main themes, often moving from the tonic to a related key."
+          - q: "A fugue is built mainly from:"
+            a: ["A subject imitated by successive voices", "A melody with chordal accompaniment", "A repeated twelve-bar chord pattern", "A theme with a set of variations"]
+            why: "A fugue introduces a subject in one voice and has other voices take it up in imitation."
+          - q: "In first-species counterpoint, the voices mainly move:"
+            a: ["Note against note with consonant intervals", "Two notes against one note", "With no rhythmic relationship at all", "In parallel fifths throughout"]
+            why: "First-species counterpoint sets one note in each voice against one note in the other."
+          - q: "Which motion is usually banned in strict first-species counterpoint?"
+            a: ["Parallel perfect fifths", "Contrary motion", "Stepwise motion in the upper voice", "Oblique motion"]
+            why: "Parallel perfect fifths and octaves weaken the independence of two voices."
+          - q: "In a 32-bar AABA song, which section brings the contrasting music?"
+            a: ["The B section", "The first A section", "The second A section", "The last A section"]
+            why: "The letters mark the music: every A repeats the main idea, and B, the bridge, contrasts with it."
+          - q: "In a typical verse-chorus song, the bridge usually:"
+            a: ["Adds contrasting material once or twice", "Repeats the chorus lyrics every time", "Is the first verse sung alone", "Always ends the song with a fade"]
+            why: "A bridge gives contrast before the song returns to its chorus."
+          - q: "A 16-bar phrase played four times in a row lasts how many bars?"
+            a: ["64", "48", "32", "80"]
+            calc: "16 * 4"
+            why: "Four repetitions of sixteen bars make sixty-four bars."
+          - q: "A 12-bar blues in 4/4 has how many quarter-note beats in total?"
+            a: ["48", "24", "36", "52"]
+            calc: "12 * 4"
+            why: "Twelve bars of four quarter-note beats each make forty-eight beats."
+          - q: "Harmonic rhythm means:"
+            a: ["The rate at which chords change", "The speed of the fastest melody notes", "The number of beats in each bar", "The pattern of accents within a bar"]
+            why: "Harmonic rhythm describes how quickly or slowly the harmony changes from chord to chord."

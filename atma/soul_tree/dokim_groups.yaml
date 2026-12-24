@@ -10,7 +10,7 @@
 #
 # `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
 version: 1
-revision: 4
+revision: 5
 
 shared:
   # A tracker often records a hard session without naming the sport. It counts for strenuous groups
@@ -565,6 +565,48 @@ groups:
           predicates:
             - {field: exam, op: "==", value: cfa}
             - {field: skills.portfolio.passed, op: "==", value: true}
+
+  # Music theory: a level exam or skill check passed that day. The general node takes any pass of the
+  # music-theory exam; each child node needs its own skill passed. Playing, singing, producing, ear
+  # training and writing songs have no exam proof.
+  - id: music-theory
+    name: Music theory
+    proof: study
+    nodes: [mental/music/music-theory]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed a music theory exam or skill check
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: music-theory}
+            - {field: passed, op: "==", value: true}
+
+  - id: music-harmony
+    name: Music harmony and chord progressions
+    proof: study
+    nodes: [mental/music/music-theory/harmony-and-chord-progressions]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed music harmony
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: music-theory}
+            - {field: skills.harmony.passed, op: "==", value: true}
+
+  - id: music-rhythm-form
+    name: Music rhythm and form
+    proof: study
+    nodes: [mental/music/music-theory/counterpoint-rhythm-and-form]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed music rhythm and form
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: music-theory}
+            - {field: skills.rhythm-form.passed, op: "==", value: true}
 
   - id: money-actions
     name: Money moves

@@ -21,6 +21,7 @@ unverified; a retake passed the same day confirms it. An exam never checks a tas
 itself. One session can confirm check-ins on several tasks.
 
 **Other subjects.** `cfa.yaml` is CFA Level I: ten topics, 70% to pass. Its groups cover the nodes people study.
+`music-theory.yaml` is notation, harmony, and rhythm and form, at two levels; it proves no playing, singing or ear training.
 Nodes about moving money (buying funds, trading options) are left out on purpose, as a quiz can't show that
 something was done. A node with no pack has nothing to prove it yet and stays unverified.
 

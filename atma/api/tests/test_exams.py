@@ -83,6 +83,7 @@ def _number(text):
 def test_every_calculated_answer_matches_its_formula():
     checked = 0
     for row in (r for path in PACK_FILES for r in _rows(path) if "calc" in r):
+        assert not re.fullmatch(r"[\d.]+", str(row["calc"])), ("the answer again is no check", row["q"])
         value = eval(row["calc"], {"__builtins__": {}}, {"log": math.log, "max": max})  # noqa: S307 - our own file
         right, *wrong = [_number(a) for a in row["a"]]
         shown = re.search(r"\.(\d+)", row["a"][0])
@@ -331,13 +332,13 @@ def test_only_a_passed_check_confirms_a_check_in(clean_db, right, verified):
     assert [_row(clean_db, c)["credit_state"] == "verified" for c in (hiragana, general)] == [verified] * 2
 
 
-def _task_at(db, *path):
+def _task_at(db, *path, category="financial"):
     tid = db.query("""INSERT INTO public.tasks (title, category, assigned_to, created_by, is_active)
-                      VALUES (%s, 'financial', 1, 1, true) RETURNING id""", (path[-1],))[0]["id"]
+                      VALUES (%s, %s, 1, 1, true) RETURNING id""", (path[-1], category))[0]["id"]
     parent = None
     for name in path:
-        parent = db.query("INSERT INTO public.tags (name, category, parent_tag_id) VALUES (%s,'financial',%s) RETURNING id",
-                          (name, parent))[0]["id"]
+        parent = db.query("INSERT INTO public.tags (name, category, parent_tag_id) VALUES (%s,%s,%s) RETURNING id",
+                          (name, category, parent))[0]["id"]
     db.query("INSERT INTO public.task_tags (task_id, tag_id) VALUES (%s,%s)", (tid, parent))
     return tid
 
@@ -351,6 +352,21 @@ def test_a_passed_cfa_check_proves_its_topic_and_no_other(clean_db, right, verif
     exams.settle(1)
     states = [_row(clean_db, c)["credit_state"] for c in (ethics, derivatives)]
     assert states == ["verified" if verified else "unverified", "unverified"]
+
+
+@pytest.mark.parametrize("right, verified", [(8, True), (7, False)])
+def test_a_passed_harmony_check_proves_harmony_but_no_playing(clean_db, right, verified):
+    def task(root, *path):   # a separate root per task: the helper makes each tag once
+        return _check_in(_task_at(clean_db, root, *path, category="mental"))
+    harmony = task("Music", "Music Theory", "Harmony and Chord Progressions")
+    general = task("Music ", "Music Theory")
+    others = [task("Music  ", "Music Theory", "Counterpoint Rhythm and Form"), task("Music   ", "Piano"),
+              task("Music    ", "Songwriting and Composition")]
+    session = _act(clean_db, exams.start, "music-theory", "check", level="foundations", skill="harmony")
+    _sit(clean_db, session, right=lambda r: r["position"] <= right)
+    exams.settle(1)
+    states = [_row(clean_db, c)["credit_state"] == "verified" for c in (harmony, general, *others)]
+    assert states == [verified, verified, False, False, False]
 
 
 def test_a_finance_quiz_never_proves_a_money_move():
