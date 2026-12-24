@@ -4,6 +4,28 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.16 — 2026-12-23
+
+Covers everything merged since v0.0.15 (`e9d9d23`).
+
+### Atma learning and exams
+- Level exams, with Japanese as the first language: a placement test finds the level, a level exam passes or fails one, and a ten-question check covers one skill. Exam packs are data (`atma/exams`); sitting an exam needs the confirm permission. Migration 027 adds `exam_sessions` and `exam_answers` (#198, OMNI-320)
+- Check-ins now earn 10 x path level x streak instead of flat points; a missed week costs one step, and a late task earns half instead of losing points. Existing completions are unchanged (#196, OMNI-319)
+
+### Soul Tree and Odin
+- 55 new nodes for everyday gaps (pets, driving, therapy, quitting habits, languages and more), for 1,052 nodes net; examples moved down from 38 parents to their children, and 31 cut-off rubrics rewritten (#190, OMNI-311)
+- "Quit X" goals now reach a node about ending X; "never miss" and "don't forget" count as yes. Stored tasks are re-routed once by the daily pass (#191, OMNI-312)
+- Removed Odin's unused routers (coarse_to_fine, dual_system, hybrid_sparse), bakeoff and the old daily word-similarity pass; an install set to a removed backend falls back to flat_fusion with a warning (#192, OMNI-313)
+- Shared Dokim proofs per cluster of Soul Tree nodes: workouts can confirm physical-cluster check-ins when the sport fits (#194, OMNI-317)
+- The preview daemon test waits up to 30s for a slow index build, fixing a flake on main (#194, OMNI-317)
+
+### Raga
+- Standalone Raga studio: voice takes become editable parts, on-device microphone analysis, portable projects, longer arrangements, and optional loopback or remote Omni setup (#193, OMNI-316)
+- Studio keeps note edits on the intended notes and recovers broken drafts (#197, OMNI-321)
+
+### CI
+- Pull requests skip the macOS Raga desktop job unless they touch `raga/` (it still runs on main and nightly), with Rust caching; Omni desktop packages build only on `v*` tags and manual runs; Playwright browsers are cached and PRs run Chromium only, with one retry in CI (#195, OMNI-318)
+
 ## v0.0.15 — 2026-12-23
 
 Covers everything merged since v0.0.14 (`e53cea8`).
