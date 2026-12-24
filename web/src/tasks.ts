@@ -7,7 +7,16 @@ export interface Today {
   errands: Task[];
 }
 
+export function dateKey(day: Date) {
+  return [
+    day.getFullYear().toString().padStart(4, "0"),
+    String(day.getMonth() + 1).padStart(2, "0"),
+    String(day.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 function dueTime(task: Task): number {
+  if (task.scheduled_on) return Date.parse(`${task.scheduled_on}T00:00:00`);
   return task.due_date ? Date.parse(task.due_date) : Number.POSITIVE_INFINITY;
 }
 
@@ -28,6 +37,14 @@ function sameDay(a: Date, b: Date) {
 
 /** "Overdue", "Due today", "Due Fri, Dec 4", or null for a task with no due date. */
 export function dueLabel(task: Task, now: Date = new Date()): string | null {
+  if (task.scheduled_on) {
+    if (task.scheduled_on === dateKey(now)) return "Today · Anytime";
+    return new Date(`${task.scheduled_on}T12:00:00`).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      weekday: "short",
+    });
+  }
   if (!task.due_date) return null;
   const due = new Date(task.due_date);
   if (due.getTime() < now.getTime()) return "Overdue";
@@ -39,8 +56,11 @@ export function dueLabel(task: Task, now: Date = new Date()): string | null {
 export function routineLabel(task: Task): string | null {
   const p = task.progress;
   if (!p) return null;
+  const rule = task.routine;
   const tally = `${p.done} of ${p.target} this period`;
   if (p.can_check_in) return tally;
+  if (rule?.starts_on && rule.starts_on >= p.end) return `Starts ${rule.starts_on}`;
+  if ((rule?.starts_on || rule?.ends_on) && p.done < p.target) return `${tally} · check-in unavailable`;
   return p.done >= p.target ? `${tally} · target met` : `${tally} · done today`;
 }
 

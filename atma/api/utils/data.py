@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, Dict, List, Literal, Optional
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 import zoneinfo
 from . import dokim_rules
@@ -18,6 +18,7 @@ class TaskCreate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     priority: int = 3
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime] = None
     is_recurring: bool = False
     recurrence_pattern: Optional[str] = None
@@ -52,6 +53,7 @@ class TaskResponse(BaseModel):
     description: Optional[str]
     category: str
     priority: int
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime]
     is_recurring: bool
     recurrence_pattern: Optional[str]
@@ -77,6 +79,7 @@ class TaskUpdate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     priority: Optional[int] = None
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime] = None
     is_recurring: Optional[bool] = None
     recurrence_pattern: Optional[str] = None

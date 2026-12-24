@@ -39,6 +39,7 @@ import { type HostCapabilities, type HostInstalledDomain, hostApi } from "./api/
 import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
+import { Calendar, type CalendarView } from "./screens/Calendar";
 import { Complete } from "./screens/Complete";
 import { Exams } from "./screens/Exams";
 import { History } from "./screens/History";
@@ -60,7 +61,7 @@ import { computeAtmaAura } from "./theme/domains";
 
 type View =
   | { name: StudioRoute }
-  | { name: "add"; returnTo: "tree" | "today" }
+  | { name: "add"; day?: string; returnTo: "tree" | "today" }
   | { name: "edit"; task: Task; returnTo: "tree" | "today" }
   | { name: "complete"; task: Task; returnTo: "tree" | "today" };
 
@@ -129,6 +130,7 @@ export function App() {
   const [profiles, setProfiles] = useState<HostProfile[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
+  const [calendar, setCalendar] = useState<CalendarView>({ mode: "List", day: new Date() });
   const [view, setView] = useState<View>({ name: "tree" });
   const [theme, setTheme] = useState<"dark" | "light">(loadInitialTheme);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(loadInitialRailCollapsed);
@@ -1048,22 +1050,42 @@ export function App() {
           )}
 
           {view.name === "today" && (
-            <Today
-              tasks={tasks}
-              queued={queued}
-              canManage={canManage}
-              canCheckInAtAll={canCheckInPerm}
-              onAdd={() => setView({ name: "add", returnTo: "today" })}
-              onEdit={(task) => setView({ name: "edit", task, returnTo: "today" })}
-              onArchive={archiveTask}
-              onQuickAdd={quickAdd}
-              onComplete={(task) => setView({ name: "complete", task, returnTo: "today" })}
-            />
+            <>
+              <Calendar
+                key={hostScope(conn)}
+                conn={conn}
+                tasks={tasks}
+                view={calendar}
+                setView={setCalendar}
+                onAdd={canManage ? (day) => setView({ name: "add", day, returnTo: "today" }) : undefined}
+                onEdit={canManage ? (task) => setView({ name: "edit", task, returnTo: "today" }) : undefined}
+                onComplete={
+                  canCheckInPerm
+                    ? (task) => setView({ name: "complete", task, returnTo: "today" })
+                    : undefined
+                }
+                pending={queued.map((q) => q.taskId)}
+              />
+              {calendar.mode === "List" && (
+                <Today
+                  tasks={tasks}
+                  queued={queued}
+                  canManage={canManage}
+                  canCheckInAtAll={canCheckInPerm}
+                  onAdd={() => setView({ name: "add", returnTo: "today" })}
+                  onEdit={(task) => setView({ name: "edit", task, returnTo: "today" })}
+                  onArchive={archiveTask}
+                  onQuickAdd={quickAdd}
+                  onComplete={(task) => setView({ name: "complete", task, returnTo: "today" })}
+                />
+              )}
+            </>
           )}
 
           {view.name === "add" && (
             <TaskForm
               conn={conn}
+              defaultDay={view.day}
               onSaved={(task) => saved(task, false, view.returnTo)}
               onCancel={() => setView({ name: view.returnTo })}
             />

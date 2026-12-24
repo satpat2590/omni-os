@@ -11,7 +11,7 @@ import {
   type Task,
   type TaskFields,
 } from "../api/client";
-import { localZone } from "../tasks";
+import { dateKey, localZone } from "../tasks";
 import { domainPalette } from "../theme/domains";
 
 type KindChoice = "auto" | "task" | "routine" | "errand";
@@ -19,6 +19,7 @@ type KindChoice = "auto" | "task" | "routine" | "errand";
 interface Props {
   conn: Connection;
   task?: Task;
+  defaultDay?: string;
   onSaved: (task: Task) => void;
   onCancel: () => void;
 }
@@ -256,12 +257,25 @@ export function SoulTreePicker({
   );
 }
 
-export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
+export function TaskForm({ conn, task, defaultDay, onSaved, onCancel }: Props) {
   const editing = Boolean(task);
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [kind, setKind] = useState<KindChoice>(task?.kind ?? "auto");
-  const [perWeek, setPerWeek] = useState<number>(task?.routine?.count ?? 3);
+  const initial = task?.routine;
+  const legacy = Boolean(task?.is_recurring && !initial);
+  const [replaceLegacy, setReplaceLegacy] = useState(false);
+  const keepLegacy = legacy && !replaceLegacy && kind === task?.kind;
+  const [repeat, setRepeat] = useState<"interval" | "weekly">(initial?.kind ?? "weekly");
+  const [repeatingErrand, setRepeatingErrand] = useState(Boolean(initial));
+  const repeats = kind === "routine" || (kind === "errand" && repeatingErrand);
+  const [count, setCount] = useState(initial?.count ?? 3);
+  const due = task?.due_date ? new Date(task.due_date) : null;
+  const originalDay = initial?.starts_on ?? task?.scheduled_on ?? (due && !initial ? dateKey(due) : "");
+  const originalTime = due && !initial && !task?.scheduled_on ? due.toTimeString().slice(0, 5) : "";
+  const [day, setDay] = useState(defaultDay ?? originalDay);
+  const [until, setUntil] = useState(initial?.ends_on ?? "");
+  const [time, setTime] = useState(originalTime);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -276,7 +290,42 @@ export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
   }
 
   function routine() {
-    return { kind: "weekly" as const, count: perWeek, timezone: localZone() };
+    return {
+      kind: repeat,
+      count,
+      timezone: initial?.timezone ?? localZone(),
+      ...(day && { starts_on: day }),
+      ...(until && { ends_on: until }),
+    };
+  }
+
+  function schedule(fields: NewTask | TaskFields) {
+    if (keepLegacy) return;
+    if (repeats) {
+      if (
+        !initial ||
+        initial.kind !== repeat ||
+        initial.count !== count ||
+        day !== originalDay ||
+        until !== (initial.ends_on ?? "")
+      )
+        fields.routine = routine();
+      if (!initial && task?.scheduled_on) fields.scheduled_on = null;
+      if (!initial && task?.due_date) fields.due_date = null;
+      return;
+    }
+    if (initial || legacy) fields.routine = null;
+    if (!initial && day === originalDay && time === originalTime) return;
+    if (day && time) {
+      const at = new Date(`${day}T${time}`);
+      if (dateKey(at) !== day || at.toTimeString().slice(0, 5) !== time)
+        throw new Error("Choose a valid local time.");
+      fields.due_date = at.toISOString();
+      if (task?.scheduled_on) fields.scheduled_on = null;
+    } else {
+      if (day || task?.scheduled_on) fields.scheduled_on = day || null;
+      if (task?.due_date) fields.due_date = null;
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -289,7 +338,7 @@ export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
         if (title.trim() !== task.title) fields.title = title.trim();
         if ((description || null) !== (task.description ?? null)) fields.description = description || null;
         if (kind !== "auto" && kind !== task.kind) fields.kind = kind;
-        if (kind === "routine" && perWeek !== task.routine?.count) fields.routine = routine();
+        schedule(fields);
         if (picked) fields.tag_id = picked.tagId;
         if (Object.keys(fields).length === 0) return onCancel();
         onSaved(await api.updateTask(conn, task.id, fields, keyFor(fields)));
@@ -297,7 +346,7 @@ export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
         const body: NewTask = { title: title.trim() };
         if (description.trim()) body.description = description.trim();
         if (kind !== "auto") body.kind = kind;
-        if (kind === "routine") body.routine = routine();
+        schedule(body);
         if (picked && kind !== "errand") body.tag_id = picked.tagId;
         onSaved(await api.createTask(conn, body, keyFor(body)));
       }
@@ -368,29 +417,107 @@ export function TaskForm({ conn, task, onSaved, onCancel }: Props) {
             >
               {!editing && <option value="auto">Let Atma decide</option>}
               <option value="task">Task (grows your Soul Tree)</option>
-              <option value="routine">Routine (repeats each week)</option>
+              <option value="routine">Routine (repeats)</option>
               <option value="errand">Errand (no Soul Tree, no points)</option>
             </select>
           </label>
 
-          {kind === "routine" && (
-            <label
-              className="block space-y-1.5 text-sm font-medium"
-              style={{ color: "var(--ink-secondary)" }}
-            >
-              <span>Times per week</span>
+          {kind === "errand" && !keepLegacy && (
+            <label className="flex items-center gap-2 text-sm">
               <input
-                className="sanctuary-input font-mono-num"
-                name="per-week"
-                type="number"
-                min={1}
-                max={7}
-                value={perWeek}
-                onChange={(e) => setPerWeek(Number(e.target.value) || 1)}
+                type="checkbox"
+                checked={repeatingErrand}
+                onChange={(e) => setRepeatingErrand(e.target.checked)}
               />
+              Repeat this errand
             </label>
           )}
         </div>
+        {keepLegacy ? (
+          <button
+            type="button"
+            className="sanctuary-btn-ghost px-3 py-2 text-sm"
+            onClick={() => setReplaceLegacy(true)}
+          >
+            Replace existing repeat schedule
+          </button>
+        ) : (
+          <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
+            <legend className="studio-cap mb-3">Calendar</legend>
+            {repeats && (
+              <>
+                <label>
+                  Repeat
+                  <select
+                    className="sanctuary-input mt-1"
+                    value={repeat}
+                    onChange={(e) => {
+                      setRepeat(e.target.value as "weekly" | "interval");
+                      setCount(e.target.value === "weekly" ? 3 : 1);
+                    }}
+                  >
+                    <option value="interval">Every day or every few days</option>
+                    <option value="weekly">Weekly target</option>
+                  </select>
+                </label>
+                <label>
+                  {repeat === "weekly" ? "Times per week" : "Days between repeats"}
+                  <input
+                    className="sanctuary-input mt-1"
+                    type="number"
+                    required
+                    min={1}
+                    max={repeat === "weekly" ? 7 : 365}
+                    value={count || ""}
+                    onChange={(e) => setCount(Number(e.target.value))}
+                  />
+                </label>
+              </>
+            )}
+            <label>
+              {repeats ? "Starts on" : "Date (optional)"}
+              <input
+                type="date"
+                className="sanctuary-input mt-1"
+                value={day}
+                onChange={(e) => {
+                  setDay(e.target.value);
+                  if (!e.target.value) setTime("");
+                }}
+              />
+            </label>
+            {repeats ? (
+              <label>
+                Ends on (optional)
+                <input
+                  type="date"
+                  min={day}
+                  className="sanctuary-input mt-1"
+                  value={until}
+                  onChange={(e) => setUntil(e.target.value)}
+                />
+              </label>
+            ) : (
+              <label>
+                Due time (optional)
+                <input
+                  type="time"
+                  className="sanctuary-input mt-1"
+                  disabled={!day}
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                />
+              </label>
+            )}
+            <p className="text-xs sm:col-span-2" style={{ color: "var(--ink-muted)" }}>
+              {repeats
+                ? repeat === "weekly" && count < 7
+                  ? "Flexible goals appear once per week, with no assigned days."
+                  : "Repeats on the calendar without reserving a time."
+                : "Leave the time blank for an anytime item."}
+            </p>
+          </fieldset>
+        )}
 
         {kind !== "errand" && (
           <SoulTreePicker conn={conn} title={title} value={picked} onChange={setPicked} />

@@ -401,6 +401,69 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/calendar": {
+      "get": {
+        "operationId": "calendar",
+        "summary": "Dharma calendar and flexible weekly goals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 42,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "title": "Timezone",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
     "/api/tasks": {
       "get": {
         "operationId": "listTasks",
@@ -2736,6 +2799,73 @@
         "title": "BoardCommentBody",
         "type": "object"
       },
+      "CalendarItem": {
+        "properties": {
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "boolean"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "kind",
+          "day",
+          "at",
+          "weekly",
+          "current",
+          "done",
+          "target"
+        ],
+        "title": "CalendarItem",
+        "type": "object"
+      },
       "CheckIn": {
         "description": "The body of ``POST /api/tasks/{id}/complete``. Every field is optional.\n\n``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in\nwhile offline and replay it later so the completion lands on its original routine day. Omit it\n(older clients) and the bridge records now.",
         "properties": {
@@ -3387,6 +3517,32 @@
             ],
             "default": null
           },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled On"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
+          },
           "tag_id": {
             "anyOf": [
               {
@@ -3594,6 +3750,30 @@
             "default": "UTC",
             "title": "Timezone",
             "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts On"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends On"
           }
         },
         "required": [
@@ -3643,6 +3823,32 @@
               }
             ],
             "default": null
+          },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled On"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
           },
           "tag_id": {
             "anyOf": [
@@ -3905,6 +4111,17 @@
           },
           "progress": {
             "$ref": "#/components/schemas/RoutineProgress"
+          },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "due_date": {
             "anyOf": [

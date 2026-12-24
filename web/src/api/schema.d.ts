@@ -234,6 +234,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dharma calendar and flexible weekly goals
+         * @description Needs the `read` permission.
+         */
+        get: operations["calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -1229,6 +1249,33 @@ export interface components {
              */
             request_id?: string | null;
         };
+        /** CalendarItem */
+        CalendarItem: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "task" | "routine" | "errand";
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** At */
+            at: string | null;
+            /** Weekly */
+            weekly: boolean;
+            /** Current */
+            current: boolean;
+            /** Done */
+            done: number;
+            /** Target */
+            target: number;
+        };
         /**
          * CheckIn
          * @description The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
@@ -1517,6 +1564,16 @@ export interface components {
             /** @default null */
             routine?: components["schemas"]["Routine"] | null;
             /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /**
+             * Due Date
+             * @default null
+             */
+            due_date?: string | null;
+            /**
              * Tag Id
              * @default null
              */
@@ -1616,6 +1673,16 @@ export interface components {
              * @default UTC
              */
             timezone?: string;
+            /**
+             * Starts On
+             * @default null
+             */
+            starts_on?: string | null;
+            /**
+             * Ends On
+             * @default null
+             */
+            ends_on?: string | null;
         };
         /**
          * TaskFields
@@ -1634,6 +1701,16 @@ export interface components {
             description?: string | null;
             /** @default null */
             routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /**
+             * Due Date
+             * @default null
+             */
+            due_date?: string | null;
             /**
              * Tag Id
              * @default null
@@ -1728,6 +1805,7 @@ export interface components {
             is_active: boolean;
             routine?: components["schemas"]["Routine"] | null;
             progress?: components["schemas"]["RoutineProgress"];
+            scheduled_on?: string | null;
             due_date?: string | null;
             priority?: number | null;
             is_recurring?: boolean;
@@ -2894,6 +2972,32 @@ export interface operations {
                     "application/json": components["schemas"]["Identity"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    calendar: {
+        parameters: {
+            query: {
+                start: string;
+                days?: number;
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarItem"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
         };
     };

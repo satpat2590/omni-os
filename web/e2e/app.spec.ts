@@ -346,3 +346,36 @@ test("an exam is graded by the bridge and survives a reload", async ({ page }) =
   await expect(japanese.getByRole("button", { name: "Find my level" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Hiragana check, Kana/ }).first()).toBeVisible();
 });
+
+test("Dharma calendar plans an untimed errand and a daily routine", async ({ page, browserName }) => {
+  await pairHere(page);
+  const calendar = page.getByRole("region", { name: "Dharma calendar" });
+  await calendar.getByRole("button", { name: "Week", exact: true }).click();
+  const additions = calendar.getByRole("button", { name: /^Add on / });
+  await expect(additions).toHaveCount(7);
+  await additions.first().click();
+  const errand = unique(browserName, "Collect parcel");
+  await page.getByLabel("Title").fill(errand);
+  await page.getByLabel("Kind").selectOption("errand");
+  const monday = await page.getByLabel("Date (optional)").inputValue();
+  expect(monday).toMatch(/^\d{4}-\d\d-\d\d$/);
+  await page.getByRole("button", { name: "Add task", exact: true }).click();
+  await expect(calendar.getByText(errand, { exact: true })).toBeVisible();
+  await expect(calendar.getByRole("listitem").filter({ hasText: errand })).toContainText("Anytime");
+  await additions.first().click();
+  const gym = unique(browserName, "Gym");
+  await page.getByLabel("Title").fill(gym);
+  await page.getByLabel("Kind").selectOption("routine");
+  await page.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("interval");
+  await expect(page.getByLabel("Starts on")).toHaveValue(monday);
+  const sunday = new Date(`${monday}T12:00:00Z`);
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+  await page.getByLabel("Ends on").fill(sunday.toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Add task", exact: true }).click();
+  await expect(calendar.getByText(gym, { exact: true })).toHaveCount(7);
+  await calendar.getByRole("button", { name: "Next Week" }).click();
+  await expect(calendar.getByText(gym, { exact: true })).toHaveCount(0);
+  await calendar.getByRole("button", { name: "Today", exact: true }).click();
+  await calendar.getByRole("button", { name: "Day", exact: true }).click();
+  await expect(calendar.getByText(gym, { exact: true })).toHaveCount(1);
+});

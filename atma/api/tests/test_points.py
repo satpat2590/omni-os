@@ -169,3 +169,8 @@ def test_a_late_task_earns_half_and_never_takes_points_away(clean_db):
 def test_a_back_dated_check_in_only_counts_what_came_before_it(clean_db):
     practise(clean_db, JAPANESE, range(5))
     assert done(make_task(clean_db, JAPANESE), MONDAY + timedelta(days=2))["points_earned"] == 10
+
+
+def test_streak_uses_planned_start():
+    rule = dict(DAILY, starts_on="2026-01-08")
+    assert points.streak(rule, MONDAY, MONDAY + timedelta(days=10), days(*range(3, 10))) == 1

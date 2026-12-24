@@ -32,6 +32,12 @@ describe("today", () => {
     const doneToday = task({ progress: { ...progress, can_check_in: false } });
     expect(routineLabel(doneToday)).toBe("1 of 3 this period · done today");
     expect(canCheckIn(doneToday)).toBe(false);
+    expect(
+      routineLabel({
+        ...doneToday,
+        routine: { kind: "weekly", count: 3, timezone: "UTC", ends_on: "2026-12-01" },
+      }),
+    ).toBe("1 of 3 this period · check-in unavailable");
     expect(routineLabel(task({ progress: { ...progress, done: 3, can_check_in: false } }))).toContain(
       "target met",
     );

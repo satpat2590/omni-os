@@ -191,3 +191,15 @@ def test_classification_path_backfill_migration(make_database, tmp_path):
     assert _one(url, "SELECT classification->'path' FROM public.tasks WHERE title = 'Manual link'") == [
         (["Languages", "Japanese"],)
     ]
+
+
+def test_calendar_upgrade_preserves_existing_deadlines(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version < "028":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, "insert into tasks(title, category, due_date) values ('Read', 'mental', '2027-01-02 14:30Z')")
+    migrate(url, out=io.StringIO())
+    assert _one(url, "select scheduled_on, due_date = '2027-01-02 14:30Z' from tasks") == [(None, True)]
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["028"].read_text())

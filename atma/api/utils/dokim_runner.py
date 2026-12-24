@@ -230,7 +230,8 @@ def routine_period_day_windows(
     while day <= last:
         start = datetime.combine(day, time.min, tzinfo=tz)
         end = datetime.combine(day, time.max, tzinfo=tz)
-        windows.append((start.astimezone(timezone.utc), end.astimezone(timezone.utc)))
+        if routines.in_range(routine, start):
+            windows.append((start.astimezone(timezone.utc), end.astimezone(timezone.utc)))
         day += timedelta(days=1)
     return windows
 

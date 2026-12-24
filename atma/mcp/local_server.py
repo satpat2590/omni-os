@@ -21,7 +21,7 @@ import time
 import uuid
 from collections import deque
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import date, datetime
 from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic.json_schema import models_json_schema
 from starlette.datastructures import QueryParams
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -75,6 +75,7 @@ from fastapi import HTTPException
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.router import tag_paths_for
 from utils.routines import Routine
+from utils import agenda
 
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
@@ -122,6 +123,8 @@ class TaskFields(BaseModel):
     title: Title | None = None
     description: str | None = None
     routine: Routine | None = None
+    scheduled_on: date | None = None
+    due_date: AwareDatetime | None = None
     tag_id: int | None = None
     kind: Literal["task", "routine", "errand"] | None = None
     verification: dict[str, Any] | None = None
@@ -139,6 +142,8 @@ class NewTask(BaseModel):
     description: str | None = None
     kind: Kind | None = None
     routine: Routine | None = None
+    scheduled_on: date | None = None
+    due_date: AwareDatetime | None = None
     tag_id: int | None = None
     verification: dict[str, Any] | None = None
     request_id: RequestId | None = None
@@ -178,6 +183,12 @@ class QueryModel(BaseModel):
 
 class EmptyQuery(QueryModel):
     """A route that accepts no query string."""
+
+
+class CalendarQuery(QueryModel):
+    start: date
+    days: int = Field(default=7, ge=1, le=42)
+    timezone: str = "UTC"
 
 
 class CompletionsQuery(QueryModel):
@@ -370,7 +381,10 @@ def token():
 
 def create_task(credential, request_id, draft: TaskCreate):
     owner = connections.owner_id()
-    return connections.command(credential, "manage", request_id, "create", draft.model_dump(mode="json"),
+    args = draft.model_dump(mode="json")
+    if args["scheduled_on"] is None:
+        del args["scheduled_on"]  # Keep pre-calendar idempotency fingerprints.
+    return connections.command(credential, "manage", request_id, "create", args,
                                lambda cur, identity: governance.create(
                                    draft, owner, owner, cursor=cur,
                                    reporter=f"connection:{identity['id']}"))
@@ -458,7 +472,7 @@ def edit_task(credential, request_id, task_id, changes, operation):
     args = {"task_id":task_id, **changes}
     if changes.get("routine"):
         args["routine"] = changes["routine"].model_dump()
-    return connections.command(credential, "manage", request_id, operation, args, apply)
+    return connections.command(credential, "manage", request_id, operation, jsonable_encoder(args), apply)
 
 
 def update_task(credential, request_id, task_id, changes: TaskFields):
@@ -1315,6 +1329,19 @@ async def rest_whoami(request: Request):
     return await _respond(lambda: dict(connections.read_identity(_credential(request))))
 
 
+def calendar_items(credential, query):
+    connections.read_identity(credential)
+    return agenda.schedule(connections.owner_id(), query.start, query.days, query.timezone)
+
+
+async def rest_calendar(request: Request):
+    try:
+        query = CalendarQuery.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        return _query_error(exc)
+    return await _respond(calendar_items, _credential(request), query)
+
+
 async def rest_list_tasks(request: Request):
     return await _respond(list_tasks, _credential(request))
 
@@ -1930,6 +1957,7 @@ RESPONSE_SCHEMAS = {
         "category": _nullable({"type": "string"}), "is_active": {"type": "boolean"},
         "routine": _nullable(_ref("Routine")),
         "progress": _ref("RoutineProgress"),
+        "scheduled_on": _nullable({"type": "string", "format": "date"}),
         "due_date": _nullable({"type": "string", "format": "date-time"}), "priority": _nullable({"type": "integer"}),
         "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
@@ -2367,7 +2395,7 @@ def _query(model):
 
 
 def openapi_document(base_url=""):
-    requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
+    requests = [agenda.CalendarItem, NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
                 PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody,
                 WebLoginBody, WebUserUpsertBody, *host_routes.HOST_REQUEST_MODELS,
                 *exam_routes.EXAM_REQUEST_MODELS]
@@ -2427,6 +2455,9 @@ def openapi_document(base_url=""):
             "openapi", "This document", None, _json({"type": "object"}), public=True, errors=())},
         "/api/whoami": {"get": _operation(
             "whoami", "This connection's identity and permissions", "read", _json(_ref("Identity")), errors=())},
+        "/api/calendar": {"get": _operation(
+            "calendar", "Dharma calendar and flexible weekly goals", "read",
+            _json({"type": "array", "items": _ref("CalendarItem")}), params=_query(CalendarQuery))},
         "/api/tasks": {
             "get": _operation("listTasks", "Active tasks, with kind, routine quotas and check-in availability",
                               "read", tasks, errors=()),
@@ -2671,6 +2702,7 @@ def rest_routes():
         _rest("/api/connections/{connection_id}/revoke", rest_revoke_connection, ["POST"]),
         _rest("/api/openapi.json", rest_openapi, ["GET"]),
         _rest("/api/whoami", rest_whoami, ["GET"]),
+        _rest("/api/calendar", rest_calendar, ["GET"], CalendarQuery),
         _rest("/api/tasks", rest_list_tasks, ["GET"]),
         _rest("/api/tasks", rest_create_task, ["POST"]),
         _rest("/api/tasks/{task_id:int}", rest_get_task, ["GET"]),

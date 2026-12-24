@@ -123,3 +123,54 @@ def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):
     assert snapshot["history"][0]["title"] == "Go to the gym"
     assert snapshot["history"][0]["check_in"]["tag_paths"] == [["Physical","Movement"]]
     assert snapshot["tasks"][0]["routine"] == rule
+
+
+def test_bounded_interval_calendar_and_quota_use_the_same_anchor(clean_db):
+    from utils.agenda import schedule
+    from datetime import date
+    from fastapi import HTTPException
+    rule = Routine(kind="interval", count=2, starts_on="2027-03-13", ends_on="2027-03-17",
+                   timezone="America/New_York")
+    task = governance.create(TaskCreate(title="Collect supplies", kind="errand", routine=rule), 1, 1)
+    clean_db.query("INSERT INTO task_completions(task_id, completed_at, points) VALUES (%s, '2027-03-15 02:00Z', 0)",
+                   (task["id"],))
+    items = schedule(1, date(2027, 3, 12), 7, "UTC")
+    assert [(item.day.day, item.done) for item in items] == [(13, 1), (15, 0), (17, 0)]
+    assert all(i.kind == "errand" and i.at is None for i in items)
+    old = Routine(kind="interval", count=1, ends_on="2000-01-01")
+    governance.edit(task["id"], dict(routine=old))
+    with pytest.raises(HTTPException) as exc:
+        complete_task_record(task["id"], None)
+    assert exc.value.status_code == 409
+    with pytest.raises(ValidationError):
+        Routine(kind="interval", count=1, starts_on="2027-03-13", ends_on="2027-03-12")
+
+
+def test_bounded_week_starts_fresh_and_limits_verification_windows():
+    from utils.dokim_runner import routine_period_day_windows
+    monday = datetime(2027, 1, 4, 12, tzinfo=timezone.utc)
+    rule = Routine(kind="weekly", count=1, starts_on="2027-01-06", ends_on="2027-01-07").model_dump()
+    assert progress(rule, monday, monday + timedelta(days=2), [monday])["can_check_in"]
+    task = {"routine": rule, "created_at": monday.isoformat()}
+    windows = routine_period_day_windows(task, monday + timedelta(days=4))
+    assert [left.day for left, right in windows] == [6, 7]
+
+
+def test_calendar_uses_routine_home_day_when_viewer_is_a_day_behind(clean_db, monkeypatch):
+    from utils import agenda
+    from datetime import date
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 5, 2, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(agenda, "datetime", Clock)
+    task = governance.create(TaskCreate(title="Practice", routine=Routine(
+        kind="weekly", count=7, timezone="UTC", starts_on="2027-01-04")), 1, 1)
+    clean_db.query("INSERT INTO task_completions(task_id, completed_at, points) VALUES (%s, '2027-01-04 20:00Z', 0)",
+                   (task["id"],))
+    items = agenda.schedule(1, date(2027, 1, 4), 7, "America/Los_Angeles")
+    assert len(items) == 7 and not any(i.weekly for i in items)
+    assert [i.day.day for i in items if i.current] == [5]
+    assert [i.day.day for i in items if i.done] == [4]

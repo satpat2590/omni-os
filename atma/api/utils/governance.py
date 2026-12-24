@@ -250,12 +250,14 @@ def accept_suggestion(task_id, owner=None, index=0, *, cursor=None, actor=None):
 
 def create(task, assigned, creator, *, cursor=None, reporter=None):
     rule = task.routine
+    if task.scheduled_on and (task.due_date or rule or task.is_recurring):
+        raise ValueError("Choose an untimed date, a timed deadline or a routine")
     kind = getattr(task, "kind", None)
     kind = None if kind in (None, "auto") else kind
     if kind == "errand" and task.tag_id is not None:
         raise ValueError("An errand has no Soul Tree tag: choose a tag or the errand kind, not both")
     inferred = None
-    if not rule and not task.is_recurring and not task.recurrence_pattern and task.due_date is None and kind != "task":
+    if not rule and not task.is_recurring and not task.recurrence_pattern and task.due_date is None and task.scheduled_on is None and kind != "task":
         _, inferred = activity(task.title, task.description)
         rule = inferred.routine if inferred else None
     if kind == "routine" and not (rule or task.is_recurring):
@@ -266,10 +268,10 @@ def create(task, assigned, creator, *, cursor=None, reporter=None):
         category, decision = selection(cur, task.title, task.description, task.category, task.tag_id, kind)
         if inferred:
             decision["schedule_inferred"] = dict(inferred.routine.model_dump(), phrase=inferred.phrase)
-        cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,is_recurring,routine,
+        cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,scheduled_on,is_recurring,routine,
                        recurrence_pattern,assigned_to,created_by,classification,verification)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                       RETURNING *""", (task.title,task.description,category,task.priority,task.due_date,
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                       RETURNING *""", (task.title,task.description,category,task.priority,task.due_date,task.scheduled_on,
                        bool(rule) or task.is_recurring, Json(rule.model_dump()) if rule else None,
                        rule.pattern() if rule else task.recurrence_pattern, assigned,creator,Json(decision),
                        Json(verification) if verification is not None else None))
@@ -418,6 +420,10 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
         task = cur.fetchone()
         if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
             return None
+        if (values.get("scheduled_on", task["scheduled_on"])
+                and (values.get("due_date", task["due_date"]) or values.get("routine", task["routine"])
+                     or values.get("is_recurring", task["is_recurring"]) and "routine" not in values)):
+            raise ValueError("Choose an untimed date, a timed deadline or a routine")
         kind = values.pop("kind", None)
         if kind not in (None, *KINDS):
             raise ValueError(f"Kind must be one of {', '.join(KINDS)}")

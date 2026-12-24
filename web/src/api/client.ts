@@ -6,6 +6,7 @@ import { platform } from "../platform";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
+export type CalendarItem = Schemas["CalendarItem"];
 export type Task = Schemas["Task"];
 export type NewTask = Schemas["NewTask"];
 export type TaskFields = Schemas["TaskFields"];
@@ -236,6 +237,12 @@ export const api = {
   listConnections: (conn: Connection) => call<ConnectionSummary[]>(conn, "GET", "/api/connections"),
   revokeConnection: (conn: Connection, connectionId: string) =>
     call<RevokedConnection>(conn, "POST", `/api/connections/${encodeURIComponent(connectionId)}/revoke`),
+  calendar: (conn: Connection, start: string, days: number, zone: string) =>
+    call<CalendarItem[]>(
+      conn,
+      "GET",
+      `/api/calendar?start=${start}&days=${days}&timezone=${encodeURIComponent(zone)}`,
+    ),
   listTasks: (conn: Connection) => call<Task[]>(conn, "GET", "/api/tasks"),
   createTask: (conn: Connection, task: NewTask, key: string) =>
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),
