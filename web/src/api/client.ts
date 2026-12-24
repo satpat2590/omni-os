@@ -31,6 +31,11 @@ export type PluginConfig = Schemas["PluginConfig"];
 export type PluginConfigUpdateBody = Schemas["PluginConfigUpdateBody"];
 export type PluginContract = Schemas["PluginContract"];
 export type PluginHealthResult = Schemas["PluginHealthResult"];
+export type Exam = Schemas["Exam"];
+export type ExamSession = Schemas["ExamSession"];
+export type ExamQuestion = Schemas["ExamQuestion"];
+export type ExamStart = Schemas["ExamStart"];
+export type ExamAnswer = Schemas["ExamAnswer"];
 export type AuthStatus = Schemas["AuthStatus"];
 export type WebLoginResult = Schemas["WebLoginResult"];
 export type WebUser = Schemas["WebUser"];
@@ -268,6 +273,14 @@ export const api = {
       "GET",
       `/api/skill-tree/categories/${encodeURIComponent(category)}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
     ),
+  listExams: (conn: Connection) => call<Exam[]>(conn, "GET", "/api/exams"),
+  startExam: (conn: Connection, body: ExamStart) =>
+    call<ExamSession>(conn, "POST", "/api/exams/sessions", { body }),
+  getExam: (conn: Connection, id: string) => call<ExamSession>(conn, "GET", `/api/exams/sessions/${id}`),
+  answerExam: (conn: Connection, id: string, body: ExamAnswer) =>
+    call<ExamSession>(conn, "POST", `/api/exams/sessions/${id}/answers`, { body }),
+  stopExam: (conn: Connection, id: string) =>
+    call<ExamSession>(conn, "POST", `/api/exams/sessions/${id}/stop`),
   listPlugins: (conn: Connection) => call<PluginConfig[]>(conn, "GET", "/api/plugins"),
   listPluginContracts: (conn: Connection) => call<PluginContract[]>(conn, "GET", "/api/plugins/contracts"),
   configurePlugin: (conn: Connection, pluginId: string, body: PluginConfigUpdateBody) =>

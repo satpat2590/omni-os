@@ -343,6 +343,8 @@ def list_plugin_configs(
 
     if not atma_only:
         for pid, saved in sorted(by_id.items()):
+            if (saved.get("atma_compat") or {}).get("local"):
+                continue  # Atma's own evidence, such as exams: no account, settings or sync to show
             out.append({
                 "plugin_id": pid,
                 "display_name": pid,
@@ -1050,11 +1052,15 @@ def sync_all_plugins(
     env: Optional[Mapping[str, str]] = None,
     database: Optional[Database] = None,
 ) -> List[Dict[str, Any]]:
-    """Sync all enabled plugins for ``owner_id`` (skipping ``managed_by='omni'`` unless ``force=True``)."""
+    """Sync all enabled plugins for ``owner_id`` (skipping ``managed_by='omni'`` unless ``force=True``).
+
+    Local providers (``atma_compat.local``, such as level exams) have nothing to sync.
+    """
     conn = _db(database)
     rows = conn.query(
         "SELECT plugin_id FROM public.plugin_configs "
-        "WHERE owner_id = %s AND enabled = TRUE ORDER BY plugin_id",
+        "WHERE owner_id = %s AND enabled = TRUE "
+        "AND NOT coalesce((atma_compat->>'local')::boolean, FALSE) ORDER BY plugin_id",
         (int(owner_id),),
     )
     return [

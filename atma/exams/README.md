@@ -1,0 +1,49 @@
+# Level exams
+
+An exam answers one question: how good is the learner at this language right now? Results come from
+answers the bridge graded, never from a claim or from time spent.
+
+| Kind | What it asks | What it changes |
+|---|---|---|
+| Placement test | Every level from the first, stopping at the first one failed | The learner's level |
+| Level exam | One level | That level's result |
+| Skill check | Ten questions on one skill, with the answer after each | Nothing but proof of study |
+
+**Passing** a level needs 80% overall and at least 60% in every skill it asks. The learner's level is the
+highest one whose latest result is a pass, so failing it later lowers it. Questions the learner has seen least
+come first. "I don't know" is marked wrong and costs nothing else.
+
+**Dokim.** An ended session becomes one `study_session` record from the local provider `atma_exams`. The
+Japanese groups in `atma/soul_tree/dokim_groups.yaml` use it to confirm that day's check-ins: at least five
+attempts at the task's own skill, or ten in all for general study. An exam never checks a task in and
+never awards points itself. One session can confirm check-ins on several tasks.
+
+**What it can't tell you.** Speaking and writing are listed as not tested; judging them needs a rubric and a
+judge. Listening uses the device's own voice for the language, so the script does reach the device. Without a
+voice, listening is left out and shown as not tested. A pack's levels are its author's: "about JLPT N5" is not
+a JLPT result.
+
+Only a connection with the `confirm` permission, the owner's own app, can sit an exam. Any connection can read
+the results (`GET /api/exams`, `atma_list_exams`). `ATMA_EXAMS_DIR` names another folder of packs.
+
+## Add a language
+
+Add `atma/exams/<language>.yaml`; no code changes. `japanese.yaml` is the example.
+
+- `skills` maps the language's skills onto shared strands (`script`, `vocabulary`, `grammar`, `reading`,
+  `listening`, `speaking`, `writing`) and onto Soul Tree nodes. `tested: false` lists a skill without asking it.
+- `levels` run from easiest to hardest. `draw` says how many questions each skill gets.
+- `bank.<level>.<skill>` is a list of blocks:
+
+| Block | Entry | Becomes |
+|---|---|---|
+| `symbols` | `し shi/si` | Type the reading; any spelling after the space is right |
+| `words` | `written \| reading \| meaning` | Choices from the same list, one question per kind in `ask` (`meaning`, `recall`, `reading`) |
+| `choices` | `{q, en, a}` | One question; `en` is the hint |
+| `passages` | `{text, questions}` | Questions about a text |
+| `audio` | `{say, q, a}` | Questions about a spoken line |
+
+In every `a` list the right answer comes first and three wrong ones follow. Keep synonyms out of one `words`
+list, or two choices could be right. Each skill needs twice as many separate questions as a level draws, and at
+least ten. Write original questions, raise `revision` when you change them, and give the language a Dokim group.
+`atma/api/tests/test_exams.py` checks all of this for every pack here.

@@ -308,3 +308,40 @@ test("omni studio domain rail, command palette, theme toggle, and zero external 
   await rail.getByRole("button", { name: "Dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
+
+test("an exam is graded by the bridge and survives a reload", async ({ page }) => {
+  await pairHere(page);
+  const openExams = () =>
+    page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exams" }).click();
+  await openExams();
+  await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
+  // Browsers in this run share one owner, so an exam another one left open is stopped first.
+  const resume = page.getByRole("button", { name: "Continue your exam" });
+  await expect(resume.or(page.getByRole("button", { name: "Find my level" }))).toBeVisible();
+  if (await resume.isVisible()) {
+    await resume.click();
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Done" }).click();
+  }
+
+  await page.getByRole("combobox", { name: "Level" }).selectOption({ label: "Kana" });
+  await page.getByRole("button", { name: "Hiragana", exact: true }).click();
+  await expect(page.getByText("question 1 of 10")).toBeVisible();
+  await page.getByLabel("Your answer").fill("zzz");
+  await page.getByRole("button", { name: "Answer", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The answer is" })).toBeVisible();
+
+  await page.reload();
+  await openExams();
+  await page.getByRole("button", { name: "Continue your exam" }).click();
+  for (let n = 2; n <= 10; n++) {
+    await expect(page.getByText(`question ${n} of 10`)).toBeVisible();
+    await page.getByRole("button", { name: "I don't know" }).click();
+    await page
+      .getByRole("button", { name: "Next" })
+      .or(page.getByRole("button", { name: "Done" }))
+      .click();
+  }
+  await expect(page.getByRole("button", { name: "Find my level" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hiragana check, Kana/ }).first()).toBeVisible();
+});

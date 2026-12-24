@@ -5,6 +5,7 @@ import {
   Clock,
   Command,
   Cpu,
+  GraduationCap,
   Layers,
   Menu,
   Moon,
@@ -39,6 +40,7 @@ import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
 import { Complete } from "./screens/Complete";
+import { Exams } from "./screens/Exams";
 import { History } from "./screens/History";
 import { HostClassifier } from "./screens/HostClassifier";
 import { HostJobs } from "./screens/HostJobs";
@@ -92,6 +94,8 @@ function breadcrumbFor(view: View): { section: string; page: string } {
       return { section: "Atma", page: "Dharma" };
     case "history":
       return { section: "Atma", page: "History" };
+    case "exams":
+      return { section: "Atma", page: "Exams" };
     case "add":
       return { section: "Atma", page: "New Task" };
     case "edit":
@@ -516,13 +520,14 @@ export function App() {
     view.name === "add" || view.name === "edit" || view.name === "complete" ? view.returnTo : view.name;
 
   const isTreeView = view.name === "tree";
-  const isAtmaWorkspace = activeRoute === "tree" || activeRoute === "today" || activeRoute === "history";
+  const isAtmaWorkspace = ["tree", "today", "history", "exams"].includes(activeRoute);
   const crumb = breadcrumbFor(view);
 
   const atmaNav: Array<{ id: StudioRoute; label: string; icon: typeof Trees }> = [
     { id: "tree", label: "Soul Tree", icon: Trees },
     { id: "today", label: "Dharma", icon: CheckCircle2 },
     { id: "history", label: "History", icon: Clock },
+    { id: "exams", label: "Exams", icon: GraduationCap },
   ];
 
   const hostNav: Array<{ id: StudioRoute; label: string; icon: typeof Server }> = [
@@ -1096,6 +1101,10 @@ export function App() {
               loadingMore={loadingMoreCompletions}
               onLoadMore={loadMoreCompletions}
             />
+          )}
+
+          {view.name === "exams" && (
+            <Exams key={hostScope(conn)} conn={conn} onFinished={() => void refresh(conn)} />
           )}
 
           {view.name === "raga" && <RagaDomain conn={conn} onFlash={setFlash} />}

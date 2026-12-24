@@ -10,7 +10,7 @@
 #
 # `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
 version: 1
-revision: 1
+revision: 2
 
 shared:
   # A tracker often records a hard session without naming the sport. It counts for strenuous groups
@@ -317,8 +317,121 @@ groups:
     nodes: [mental/languages]
     rule: null
     note: >-
-      The same proof for every node: a quiz result or a study-app session. No plugin sends either yet,
-      so these check-ins stay unverified until one does.
+      Proof is a level exam or skill check in the same language. A language without an exam pack
+      (atma/exams) has nothing to send yet, so its check-ins stay unverified.
+
+  # Japanese: a level exam or skill check that day, with enough real attempts at the task's own skill.
+  # Attempts count, not marks: a hard session is still study. Marks decide the level, not the check-in.
+  - id: japanese
+    name: Japanese study
+    proof: study
+    nodes: [mental/languages/japanese]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese exam or skill check
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: attempted, op: ">=", value: 10}
+
+  - id: japanese-hiragana
+    name: Japanese hiragana
+    proof: study
+    nodes: [mental/languages/japanese/hiragana]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese hiragana questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.hiragana.attempted, op: ">=", value: 5}
+
+  - id: japanese-katakana
+    name: Japanese katakana
+    proof: study
+    nodes: [mental/languages/japanese/katakana]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese katakana questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.katakana.attempted, op: ">=", value: 5}
+
+  - id: japanese-kanji
+    name: Japanese kanji
+    proof: study
+    nodes: [mental/languages/japanese/kanji]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese kanji questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.kanji.attempted, op: ">=", value: 5}
+
+  - id: japanese-vocabulary
+    name: Japanese vocabulary
+    proof: study
+    nodes: [mental/languages/japanese/vocabulary]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese vocabulary questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.vocabulary.attempted, op: ">=", value: 5}
+
+  - id: japanese-grammar
+    name: Japanese grammar
+    proof: study
+    nodes: [mental/languages/japanese/grammar]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese grammar questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.grammar.attempted, op: ">=", value: 5}
+
+  - id: japanese-reading
+    name: Japanese reading
+    proof: study
+    nodes: [mental/languages/japanese/reading]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese reading questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.reading.attempted, op: ">=", value: 5}
+
+  - id: japanese-listening
+    name: Japanese listening
+    proof: study
+    nodes: [mental/languages/japanese/listening]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: Japanese listening questions
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: ja}
+            - {field: skills.listening.attempted, op: ">=", value: 5}
+
+  - id: japanese-production
+    name: Japanese speaking and writing
+    proof: self_report
+    nodes: [mental/languages/japanese/speaking, mental/languages/japanese/writing]
+    rule: null
+    note: Judging speech or an essay needs a rubric and a judge. A reading or grammar exam doesn't prove either.
 
   - id: body-goals
     name: Weight and body goals
