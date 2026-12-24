@@ -8,6 +8,7 @@
   "description": "The reference Soul Tree that ships with omni-os. Community trees fork it or start fresh; see PACKAGES.md.",
   "tree_file": "omni_soul_tree.yaml",
   "catalog_file": "activity_catalog.yaml",
+  "dokim_file": "dokim_groups.yaml",
   "drift_policy": "drift_policy.yaml",
   "snapshots_dir": "snapshots",
   "governance": {

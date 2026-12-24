@@ -1,0 +1,330 @@
+# Dokim groups: the kind of proof that a cluster of Soul Tree nodes shares.
+#
+# Each group names its nodes; a node's children belong to it too, unless a more specific group claims
+# them. `rule` is an ordinary Dokim rule (docs/DOKIM-ARCHITECTURE.md). A task's own rule and the
+# owner's subtree rules always win over a group.
+#
+# A group confirms a check-in the owner made. It never checks a task in, so auto_complete is refused.
+# `rule: null` says no plugin can prove these nodes yet: they stay in the owner's own words, unverified.
+# A node in no group is unverified too.
+#
+# `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
+version: 1
+revision: 1
+
+shared:
+  # A tracker often records a hard session without naming the sport. It counts for strenuous groups
+  # only, and only when it was hard work.
+  unnamed: &unnamed
+    label: hard workout with no sport named
+    signal: workout
+    predicates:
+      - {field: sport_key, op: in, value: [activity, other, unknown, workout]}
+      - {field: duration_min, op: ">=", value: 20}
+      - {field: strain, op: ">=", value: 8}
+
+groups:
+  - id: strength
+    name: Strength workouts
+    proof: workout
+    nodes: [physical/strength-training]
+    rule:
+      window_hours: 12
+      clauses:
+        - &strength
+          label: strength workout
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [weightlifting, powerlifting, strength_trainer, strength_training, functional_fitness, core_training, cross_training]}
+            - {field: duration_min, op: ">=", value: 20}
+        - *unnamed
+
+  - id: cardio
+    name: Cardio
+    proof: workout
+    nodes: [physical/endurance]
+    rule:
+      window_hours: 12
+      clauses:
+        - &cardio
+          label: cardio workout
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [running, cycling, mountain_biking, spin, assault_bike, hand_cycling, swimming, rowing, elliptical, stairmaster, stair_climbing, stairs, climber, jumping_rope, jump_rope, hiit, mixed_cardio, functional_fitness, triathlon, duathlon, swim_bike_run, cross_country_skiing]}
+            - {field: duration_min, op: ">=", value: 10}
+        - *unnamed
+
+  - id: running
+    name: Running and track
+    proof: workout
+    nodes: [physical/endurance/running, physical/sports-and-athletics/track-and-field]
+    rule:
+      window_hours: 12
+      clauses:
+        - label: run
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [running, track_field, track_and_field]}
+            - {field: duration_min, op: ">=", value: 10}
+        - *unnamed
+
+  - id: cycling
+    name: Cycling
+    proof: workout
+    nodes: [physical/endurance/cycling]
+    rule:
+      window_hours: 12
+      clauses:
+        - label: ride
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [cycling, mountain_biking, spin, assault_bike, hand_cycling]}
+            - {field: duration_min, op: ">=", value: 10}
+        - *unnamed
+
+  - id: swimming
+    name: Swimming
+    proof: workout
+    nodes:
+      - physical/endurance/swimming-and-rowing/lap-swimming
+      - physical/endurance/swimming-and-rowing/open-water-swimming
+    rule:
+      window_hours: 12
+      clauses:
+        - label: swim
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [swimming]}
+            - {field: duration_min, op: ">=", value: 10}
+        - *unnamed
+
+  - id: rowing
+    name: Rowing
+    proof: workout
+    nodes:
+      - physical/endurance/swimming-and-rowing/on-water-rowing
+      - physical/endurance/swimming-and-rowing/rowing-ergometer
+    rule:
+      window_hours: 12
+      clauses:
+        - label: row
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [rowing]}
+            - {field: duration_min, op: ">=", value: 10}
+        - *unnamed
+
+  - id: walking
+    name: Walking, hiking and rucking
+    proof: workout
+    nodes:
+      - physical/movement/walking
+      - physical/movement/hiking
+      - physical/endurance/rucking
+      - physical/outdoor-and-adventure/backpacking-and-thru-hiking
+    rule:
+      window_hours: 12
+      clauses:
+        - label: walk or hike
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [walking, hiking, hiking_rucking, rucking]}
+            - {field: duration_min, op: ">=", value: 10}
+
+  - id: mind-body
+    name: Yoga, pilates and stretching
+    proof: workout
+    nodes:
+      - physical/movement/yoga
+      - physical/movement/pilates
+      - physical/movement/tai-chi-and-qigong
+      - physical/movement/mobility-and-stretching
+    rule:
+      window_hours: 12
+      clauses:
+        - &mind_body
+          label: yoga, pilates or stretching
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [yoga, pilates, barre, stretching, flexibility, tai_chi, mind_and_body]}
+            - {field: duration_min, op: ">=", value: 10}
+
+  - id: dance
+    name: Dance
+    proof: workout
+    nodes: [physical/movement/dance]
+    rule:
+      window_hours: 12
+      clauses:
+        - &dance
+          label: dance
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [dance, social_dance, cardio_dance, barre]}
+            - {field: duration_min, op: ">=", value: 10}
+
+  - id: martial-arts
+    name: Martial arts and combat sports
+    proof: workout
+    nodes:
+      - physical/sports-and-athletics/martial-arts-and-climbing/boxing
+      - physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu
+      - physical/sports-and-athletics/martial-arts-and-climbing/fencing
+      - physical/sports-and-athletics/martial-arts-and-climbing/judo
+      - physical/sports-and-athletics/martial-arts-and-climbing/karate-and-taekwondo
+      - physical/sports-and-athletics/martial-arts-and-climbing/mixed-martial-arts
+      - physical/sports-and-athletics/martial-arts-and-climbing/muay-thai-and-kickboxing
+      - physical/sports-and-athletics/martial-arts-and-climbing/wrestling
+      - physical/sports-and-athletics/self-defense
+    rule:
+      window_hours: 12
+      clauses:
+        - &martial_arts
+          label: martial arts session
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [martial_arts, boxing, box_fitness, kickboxing, jiu_jitsu, wrestling, fencing]}
+            - {field: duration_min, op: ">=", value: 20}
+        - *unnamed
+
+  - id: climbing
+    name: Climbing
+    proof: workout
+    nodes:
+      - physical/sports-and-athletics/martial-arts-and-climbing/bouldering
+      - physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing
+    rule:
+      window_hours: 12
+      clauses:
+        - &climbing
+          label: climb
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [rock_climbing, climbing, bouldering]}
+            - {field: duration_min, op: ">=", value: 20}
+        - *unnamed
+
+  - id: team-sports
+    name: Team sports
+    proof: workout
+    nodes:
+      - physical/sports-and-athletics/team-and-racket-sports/baseball-and-softball
+      - physical/sports-and-athletics/team-and-racket-sports/basketball
+      - physical/sports-and-athletics/team-and-racket-sports/cricket
+      - physical/sports-and-athletics/team-and-racket-sports/field-hockey-and-handball
+      - physical/sports-and-athletics/team-and-racket-sports/lacrosse
+      - physical/sports-and-athletics/team-and-racket-sports/rugby-and-american-football
+      - physical/sports-and-athletics/team-and-racket-sports/soccer
+      - physical/sports-and-athletics/team-and-racket-sports/ultimate-frisbee
+      - physical/sports-and-athletics/team-and-racket-sports/volleyball
+    rule:
+      window_hours: 12
+      clauses:
+        - &team_sport
+          label: team sport
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [baseball, softball, basketball, cricket, field_hockey, hockey, handball, lacrosse, rugby, football, american_football, australian_football, soccer, ultimate, disc_sports, volleyball, netball]}
+            - {field: duration_min, op: ">=", value: 20}
+        - *unnamed
+
+  - id: racket-sports
+    name: Racket sports
+    proof: workout
+    nodes:
+      - physical/sports-and-athletics/team-and-racket-sports/badminton
+      - physical/sports-and-athletics/team-and-racket-sports/padel
+      - physical/sports-and-athletics/team-and-racket-sports/pickleball
+      - physical/sports-and-athletics/team-and-racket-sports/squash-and-racquetball
+      - physical/sports-and-athletics/team-and-racket-sports/table-tennis
+      - physical/sports-and-athletics/team-and-racket-sports/tennis
+    rule:
+      window_hours: 12
+      clauses:
+        - &racket_sport
+          label: racket sport
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [tennis, badminton, pickleball, squash, racquetball, paddle_tennis, padel, table_tennis]}
+            - {field: duration_min, op: ">=", value: 20}
+        - *unnamed
+
+  # Broad nodes. "Play tennis" is often tagged on the parent, so the parent takes either family.
+  - id: team-or-racket-sports
+    name: Team or racket sports
+    proof: workout
+    nodes: [physical/sports-and-athletics/team-and-racket-sports]
+    rule:
+      window_hours: 12
+      clauses: [*team_sport, *racket_sport, *unnamed]
+
+  - id: martial-arts-or-climbing
+    name: Martial arts or climbing
+    proof: workout
+    nodes: [physical/sports-and-athletics/martial-arts-and-climbing]
+    rule:
+      window_hours: 12
+      clauses: [*martial_arts, *climbing, *unnamed]
+
+  # "Go to the gym" and "Workout" are tagged here: any real workout proves them. A walk doesn't.
+  - id: any-workout
+    name: Any workout
+    proof: workout
+    nodes: [physical/movement]
+    rule:
+      window_hours: 12
+      clauses: [*strength, *cardio, *martial_arts, *dance, *mind_body, *unnamed]
+
+  - id: movement-drills
+    name: Breathwork, balance and foot drills
+    proof: self_report
+    nodes:
+      - physical/movement/breathwork-conditioning
+      - physical/movement/balance-and-proprioception
+      - physical/movement/foot-and-ankle-conditioning
+    rule: null
+    note: Trackers don't record these, and another workout that day doesn't prove them.
+
+  - id: water-sports
+    name: Water sports
+    proof: workout
+    nodes: [physical/water-and-paddle-sports]
+    rule:
+      window_hours: 12
+      clauses:
+        - label: water sport
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [kayaking, paddleboarding, paddle_sports, surfing, surfing_sports, sailing, diving, underwater_diving, water_polo, water_sports]}
+            - {field: duration_min, op: ">=", value: 20}
+
+  - id: snow-sports
+    name: Snow and ice sports
+    proof: workout
+    nodes: [physical/winter-and-snow-sports]
+    rule:
+      window_hours: 12
+      clauses:
+        - label: snow or ice sport
+          signal: workout
+          predicates:
+            - {field: sport_key, op: in, value: [skiing, downhill_skiing, cross_country_skiing, snowboarding, snow_sports, snowshoeing, ice_skating, skating_sports, ice_hockey, hockey, curling]}
+            - {field: duration_min, op: ">=", value: 20}
+
+  - id: languages
+    name: Languages
+    proof: study
+    nodes: [mental/languages]
+    rule: null
+    note: >-
+      The same proof for every node: a quiz result or a study-app session. No plugin sends either yet,
+      so these check-ins stay unverified until one does.
+
+  - id: body-goals
+    name: Weight and body goals
+    proof: self_report
+    nodes: [physical/nutrition/weight-management]
+    rule: null
+    note: >-
+      Proving a goal like losing 20 pounds needs a starting weight and regular weigh-ins that nothing
+      records automatically. The goal is still worth setting; its check-ins stay unverified.

@@ -9,7 +9,7 @@ from .audit import (
     node_positive_doc,
     render_audit_report,
 )
-from .catalog import resolve_catalog_path, validate_catalog
+from .catalog import resolve_catalog_path, validate_catalog, validate_dokim_groups
 from .board_facade import (
     BOARD_STATUSES,
     KIND_TO_LABELS,
@@ -161,5 +161,6 @@ __all__ = [
     "slugify",
     "sync_to_db",
     "validate_catalog",
+    "validate_dokim_groups",
     "validate_tree",
 ]

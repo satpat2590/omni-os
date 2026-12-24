@@ -148,6 +148,26 @@ so every task in that branch inherits automated verification automatically.
 2. Most-specific enabled `public.dokim_subtree_rules` along the task's Soul Tree tag ancestry
    (e.g., `physical/movement/strength` -> `physical/movement` -> `physical`), breaking ties by
    lowest `priority`, then lowest `id`.
+3. The Dokim group that ships with the tree, unless the task says `{"verifier": "manual"}`.
+
+#### Dokim groups (`atma/soul_tree/dokim_groups.yaml`)
+
+A cluster of nodes shares one kind of proof: strength nodes are proven by a strength workout, every
+language node by a quiz or study session. A group lists its nodes, and their children belong to it
+unless a more specific group claims them. Groups use the rule format above, with these limits:
+
+- A group confirms a check-in. It never creates one, so `auto_complete` is refused.
+- The sport has to fit the node. `sport_key` is the workout's `sport` in snake_case. A workout with no
+  sport named counts for strenuous groups when it lasted 20 minutes at strain 8 or more.
+- The workout must start within 12 hours of the check-in, whatever the time zone.
+- No check is queued unless an enabled plugin emits the group's signal.
+- `rule: null` marks nodes nothing can prove yet (languages, weight goals). They stay unverified.
+- The proof is the session, not the exact exercise: one gym session can confirm both a squat and a
+  bench press task.
+
+Assessments keep the group's id, its file's revision and the whole rule. `atma dokim groups [--node
+physical/strength-training]` shows them, and `atma soul-tree validate` checks them against the tree.
+`ATMA_DOKIM_GROUPS` names another file, or turns groups off when empty.
 
 ### 4. Corroboration, Check Queue & Invariants
 

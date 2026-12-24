@@ -32,6 +32,7 @@ DEFAULT_PACK_TREE_FILE = "tree.yaml"
 DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
 DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
 DEFAULT_PACK_CATALOG_FILE = "activity_catalog.yaml"
+DEFAULT_PACK_DOKIM_FILE = "dokim_groups.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
 SUPPORTED_SCHEMA_VERSIONS = (1, 2)
@@ -288,6 +289,7 @@ class SoulTreePack:
     drift_policy_path: Optional[Path] = None
     manifest: dict[str, Any] = field(default_factory=dict)
     catalog_path: Optional[Path] = None
+    dokim_path: Optional[Path] = None
     # Identity (pack format 2). tree_id names the tree across versions; (tree_id, version) names one
     # immutable release; schema_version is the tree YAML's schema.
     tree_id: Optional[str] = None
@@ -319,6 +321,7 @@ class SoulTreePack:
             "snapshots_dir": str(self.snapshots_dir) if self.snapshots_dir is not None else None,
             "drift_policy_path": str(self.drift_policy_path) if self.drift_policy_path is not None else None,
             "catalog_path": str(self.catalog_path) if self.catalog_path is not None else None,
+            "dokim_path": str(self.dokim_path) if self.dokim_path is not None else None,
         }
 
 
@@ -440,6 +443,14 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     elif (root / DEFAULT_PACK_CATALOG_FILE).is_file():
         catalog_path = (root / DEFAULT_PACK_CATALOG_FILE).resolve()
 
+    dokim_path: Optional[Path] = None
+    if raw_manifest.get("dokim_file"):
+        dokim_path = _resolve_pack_member(root, str(raw_manifest["dokim_file"]), field_name="dokim_file")
+        if not dokim_path.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack dokim_file not found: {dokim_path}")
+    elif (root / DEFAULT_PACK_DOKIM_FILE).is_file():
+        dokim_path = (root / DEFAULT_PACK_DOKIM_FILE).resolve()
+
     return SoulTreePack(
         pack_dir=root,
         name=name,
@@ -451,6 +462,7 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
         drift_policy_path=drift_policy_path,
         manifest=dict(raw_manifest),
         catalog_path=catalog_path,
+        dokim_path=dokim_path,
         **identity,
     )
 
