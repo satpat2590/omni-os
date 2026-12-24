@@ -10,7 +10,7 @@
 #
 # `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
 version: 1
-revision: 5
+revision: 6
 
 shared:
   # A tracker often records a hard session without naming the sport. It counts for strenuous groups
@@ -430,6 +430,87 @@ groups:
     name: Japanese speaking and writing
     proof: self_report
     nodes: [mental/languages/japanese/speaking, mental/languages/japanese/writing]
+    rule: null
+    note: Judging speech or an essay needs a rubric and a judge. A reading or grammar exam doesn't prove either.
+
+  # Hindi: the same exam evidence as Japanese, in the pack's own skills. Listening, speaking and
+  # writing are not asked by the pack, so no exam can prove them.
+  - id: hindi
+    name: Hindi study
+    proof: study
+    nodes: [mental/languages/hindi]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed a Hindi exam or skill check
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: hi}
+            - {field: passed, op: "==", value: true}
+
+  - id: hindi-script
+    name: Hindi Devanagari script
+    proof: study
+    nodes: [mental/languages/hindi/devanagari-script]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed Hindi script
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: hi}
+            - {field: skills.script.passed, op: "==", value: true}
+
+  - id: hindi-vocabulary
+    name: Hindi vocabulary
+    proof: study
+    nodes: [mental/languages/hindi/vocabulary]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed Hindi vocabulary
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: hi}
+            - {field: skills.vocabulary.passed, op: "==", value: true}
+
+  - id: hindi-grammar
+    name: Hindi grammar
+    proof: study
+    nodes: [mental/languages/hindi/grammar]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed Hindi grammar
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: hi}
+            - {field: skills.grammar.passed, op: "==", value: true}
+
+  - id: hindi-reading
+    name: Hindi reading
+    proof: study
+    nodes: [mental/languages/hindi/reading]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed Hindi reading
+          signal: study_session
+          predicates:
+            - {field: language, op: "==", value: hi}
+            - {field: skills.reading.passed, op: "==", value: true}
+
+  - id: hindi-listening
+    name: Hindi listening
+    proof: self_report
+    nodes: [mental/languages/hindi/listening]
+    rule: null
+    note: The Hindi pack lists listening as not tested, so no exam result can prove it.
+
+  - id: hindi-production
+    name: Hindi speaking and writing
+    proof: self_report
+    nodes: [mental/languages/hindi/speaking, mental/languages/hindi/writing]
     rule: null
     note: Judging speech or an essay needs a rubric and a judge. A reading or grammar exam doesn't prove either.
 

@@ -14,7 +14,7 @@ highest one whose latest result is a pass, so failing it later lowers it. Questi
 come first. "I don't know" is marked wrong and costs nothing else.
 
 **Dokim.** An ended session becomes one `study_session` record from the local provider `atma_exams`. The
-Japanese groups in `atma/soul_tree/dokim_groups.yaml` use it to confirm that day's check-ins, and only a pass
+language groups in `atma/soul_tree/dokim_groups.yaml` use it to confirm that day's check-ins, and only a pass
 counts. A task on one skill needs 80% of the questions a level asked on that skill, all answered and at least
 five of them. General study needs a passed level or skill check. After a failed exam the check-in stays
 unverified; a retake passed the same day confirms it. An exam never checks a task in and never awards points
