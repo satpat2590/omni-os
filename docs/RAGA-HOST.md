@@ -13,7 +13,7 @@ Install `raga/requirements-host.txt` alongside the existing Raga Python dependen
 
 ## Desktop protocol
 
-Use /api/raga/v1 over HTTPS with a native client. Browser Origin requests are denied. POST /pair with JSON code and name returns the device id, scopes and a bearer token once. Keep that token in the OS credential store. All other requests require Authorization Bearer.
+Use /api/raga/v1 over HTTPS with a native client. On the same machine the desktop client also accepts HTTP on 127.0.0.1 or [::1]. Browser Origin requests are denied. POST /pair with JSON code and name returns the device id, scopes and a bearer token once. Keep that token in the OS credential store. All other requests require Authorization Bearer.
 
 GET /library returns folder and track IDs, online state and names. GET /tracks/{id}/stream accepts a single HTTP byte range. GET /tracks/{id}/artwork returns an embedded PNG or JPEG when available. GET /health and WebSocket /events expose change counters within the grant. Refresh affected lists when counters advance. The server limits total requests to 1200 per minute. Ingress also needs per-client limits.
 

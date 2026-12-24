@@ -5,6 +5,18 @@ export const sounds = [
   "Sub bass",
   "Drum kit",
 ];
+export const instruments = [
+  ...sounds.slice(0, 4),
+  "Harp",
+  "Tin whistle",
+  "Electric piano",
+  "Drawbar organ",
+  "Strings",
+  "Marimba",
+];
+export const MAX_PATTERNS = 16,
+  MAX_BARS = 64;
+export const patch = (s: Score, lane: number) => s.patches?.[lane] ?? lane;
 export const colors = ["#d0f68c", "#87ddd9", "#cbb0ff", "#ffd28c", "#ffab95"];
 export const drums = [
   "Kick",
@@ -42,6 +54,7 @@ export type Note = {
   accent: boolean;
 };
 export type Score = {
+  patches?: number[];
   bpm: number;
   swing: number;
   club: boolean;
@@ -52,7 +65,7 @@ export type Score = {
   muted: boolean[];
 };
 export const marker = (n: Note) => n.lane + ":" + n.key + ":" + n.step;
-export const barName = (n: number) => "ABCD"[n];
+export const barName = (n: number) => "ABCDEFGHIJKLMNOP"[n];
 export const stepSeconds = (s: Score) => 15 / s.bpm;
 export const onset = (s: Score, j: number) =>
   stepSeconds(s) * (j + (j % 2 ? s.swing / 100 : 0));
@@ -135,10 +148,14 @@ export function validScore(s: Score) {
     s.levels.every((x) => inRange(x, 0, 100)) &&
     Array.isArray(s.order) &&
     s.order.length >= 1 &&
-    s.order.length <= 8 &&
-    s.order.every((x) => inRange(x, 0, 3)) &&
+    s.order.length <= MAX_BARS &&
+    (s.patches === undefined ||
+      (Array.isArray(s.patches) &&
+        s.patches.length === KIT &&
+        s.patches.every((x) => inRange(x, 0, instruments.length - 1)))) &&
     Array.isArray(s.patterns) &&
-    s.patterns.length === 4 &&
+    inRange(s.patterns.length, 4, MAX_PATTERNS) &&
+    s.order.every((x) => inRange(x, 0, s.patterns.length - 1)) &&
     s.patterns.every(
       (p) =>
         Array.isArray(p) &&
@@ -155,4 +172,16 @@ export function validScore(s: Score) {
         new Set(p.map(marker)).size === p.length,
     )
   );
+}
+
+export function blank(): Score {
+  return { ...seed(), patterns: [[], [], [], []], swing: 0 };
+}
+export function withPatch(s: Score, lane: number, value: number) {
+  return {
+    ...s,
+    patches: Array.from({ length: KIT }, (_, i) =>
+      i === lane ? value : patch(s, i),
+    ),
+  };
 }

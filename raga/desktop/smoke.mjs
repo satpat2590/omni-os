@@ -28,12 +28,17 @@ try {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
+        if (cmd === "producer_project") {
+          if (args.data === null) return window.project;
+          window.project = args.data;
+          return "Project saved";
+        }
         if (cmd === "ensemble_save") {
           window.bounce = {
             size: args.byteLength,
             nonzero: args.some((x) => x !== 0),
           };
-          return "Loop saved as WAV";
+          return "Saved as WAV";
         }
         if (cmd === "remote") {
           if (args.action === "health")
@@ -51,7 +56,13 @@ try {
           if (args.action === "projects") return [];
           if (args.action === "save") throw Error("Revision conflict");
         }
-        if (cmd === "spotify_open") window.opened = args.link;
+        if (cmd === "listen_voice") {
+          args.meter.onmessage([57, 0.62]);
+          return new Promise((resolve) => {
+            window.finish = () => resolve(Array(25).fill(57));
+          });
+        }
+        if (cmd === "stop_voice") window.finish?.();
         if (cmd === "studio_default")
           return {
             name: "Glass Garden",
@@ -86,15 +97,8 @@ try {
           return args.ticket === null ? "WAV saved" : "";
         }
         if (cmd === "reset_stage") return 1;
-        if (cmd === "bridge_ports") return [["virtual", "Raga"]];
-        if (cmd === "bridge_connect") window.bridge = args;
-        if (cmd === "bridge_send") {
-          if (window.unplug) throw new Error("Disconnected device");
-          window.gesture = args.gesture;
-        }
-        if (cmd === "bridge_status") return [true, 124.5];
         if (cmd === "chime") window.note = args.note;
-        if (cmd === "open_dj") window.opened = args.app;
+
         if (cmd === "mix")
           return [
             [0, !!window.deckRunning],
@@ -140,6 +144,39 @@ try {
   await p.goto("http://localhost:1420");
   p.setDefaultTimeout(5500);
   const button = (name) => p.getByRole("button", { name, exact: true });
+  await button("Play pattern").waitFor();
+  await p.setViewportSize({ width: 860, height: 600 });
+  await button("Voice to notes").click();
+  await button("Start microphone").click();
+  await p.locator(".takeView b").getByText("A3").waitFor();
+  await button("Finish take").click();
+  await p
+    .getByLabel("Voice instrument")
+    .selectOption({ label: "Electric piano" });
+  await button("Preview").click();
+  await button("Stop").click();
+  await button("Add to A").click();
+  assert.equal(await button("A3 step 1").getAttribute("aria-pressed"), "true");
+  await button("Electric piano").waitFor();
+  await button("Save project as…").click();
+  await p.getByText("Project saved").waitFor();
+  await p.screenshot({ path: "/tmp/omni-316-small.png" });
+  await button("Blank").click();
+  await button("Open project").click();
+  await button("Electric piano").waitFor();
+  await button("Pattern A").click();
+  assert.equal(await button("A3 step 1").getAttribute("aria-pressed"), "true");
+  await button("Undo").click();
+  await button("Undo").click();
+  await button("Undo").click();
+  assert.equal(await p.locator(".prStep[aria-pressed=true]").count(), 0);
+  await button("Grand piano").waitFor();
+  await button("Add pattern").click();
+  await button("Pattern E").waitFor();
+  await button("Undo").click();
+  await p.setViewportSize({ width: 1320, height: 830 });
+  await button("Starter").click();
+  await p.screenshot({ path: "/tmp/omni-316-producer.png" });
   await button("Ensemble").click();
   await button("Play loop").waitFor();
   await button("Play loop").hover();
@@ -192,7 +229,7 @@ try {
     1,
   );
   await key("Control+s");
-  await p.getByText("Loop saved as WAV").waitFor();
+  await p.getByText("Saved as WAV").waitFor();
   await key("Control+z");
   assert.equal(
     await p
@@ -217,7 +254,7 @@ try {
   await button("Finish take").click();
   await button("Stop").click();
   await button("Save WAV").click();
-  await p.getByText("Loop saved as WAV").waitFor();
+  await p.getByText("Saved as WAV").waitFor();
   assert.deepEqual(await p.evaluate(() => window.bounce), {
     size: 4 * Math.round((44100 * 480) / 116),
     nonzero: true,
@@ -236,11 +273,10 @@ try {
   await button("Play pattern").waitFor();
   await key("o");
   await key("Control+s");
-  await p.getByText("Loop saved as WAV").waitFor();
-  assert.deepEqual(await p.evaluate(() => window.bounce), {
-    size: 4 * Math.round((44100 * 4 * 240) / 112),
-    nonzero: true,
-  });
+  await p.getByText("Saved as WAV").waitFor();
+  const bounce = await p.evaluate(() => window.bounce);
+  assert.ok(bounce.nonzero);
+  assert.ok(bounce.size > 4 * Math.round((44100 * 4 * 240) / 112)); // release after the last bar
   await button("Play song").click();
   await p.locator(".clip[aria-pressed=true]").waitFor();
   assert.ok(await button("Record").isDisabled());
@@ -474,56 +510,21 @@ try {
   await p.getByLabel("Live pattern").fill("glass");
   await p.keyboard.press("a");
   assert.equal(await p.evaluate(() => window.note), 6);
-  await p.getByText("djay MIDI", { exact: true }).click();
-  const connect = p.getByRole("button", { name: "Connect", exact: true });
-  assert.ok(await connect.isDisabled());
-  await p.getByLabel(/using local files/).check();
-  await connect.click();
-  await p.getByText("Hot cue 1").last().click();
-  assert.deepEqual(await p.evaluate(() => window.gesture), {
-    side: 1,
-    control: "cue",
-    value: 127,
-  });
-  assert.equal(
-    await p.evaluate(() => window.bridge.destination.port),
-    "virtual",
-  );
-  await p.getByLabel("External crossfader").press("End");
-  await p.waitForFunction(
-    () => window.gesture.control === "cross" && window.gesture.value === 127,
-  );
-  await p.screenshot({ path: "/tmp/raga-bridge.png" });
-  await p.getByText("VirtualDJ", { exact: true }).click();
-  assert.ok(await connect.isDisabled());
-  await p.getByLabel(/using local files/).check();
-  await connect.click();
-  await p
-    .getByText(/124.5 BPM/)
-    .first()
-    .waitFor();
-  assert.equal(await p.evaluate(() => window.bridge.destination.port), 8080);
-  await p.evaluate(() => (window.unplug = true));
-  await p.getByText("Play / Pause").first().click();
-  await p.getByText(/Disconnected device/).waitFor();
-  assert.ok(await connect.isDisabled());
   await p.getByText("Raga Native", { exact: true }).click();
   assert.equal(await p.getByLabel("Live pattern").inputValue(), "glassa");
   assert.ok(await p.getByText("Export M3U8").isEnabled());
-  await p.getByRole("button", { name: "Spotify", exact: true }).click();
-  assert.equal(await p.locator("canvas").count(), 0);
-  await p.getByText("Open rekordbox ↗").click();
-  assert.equal(await p.evaluate(() => window.opened), "rekordbox");
-  await p
-    .getByLabel("Spotify track")
-    .fill("spotify:track:0000000000000000000000");
-  await p.getByText("Open Spotify ↗").click();
-  await p.getByText(/Opened Spotify/).waitFor();
   assert.equal(
-    await p.evaluate(() => window.opened),
-    "spotify:track:0000000000000000000000",
+    await p.getByText(/Spotify|djay|VirtualDJ|rekordbox/i).count(),
+    0,
   );
-  await p.getByRole("button", { name: "Host", exact: true }).click();
+  await button("Omni").click();
+  await button("Use this computer").click();
+  assert.equal(
+    await p.getByLabel("Host origin").inputValue(),
+    "http://127.0.0.1:8614",
+  );
+  await button("Another computer").click();
+  assert.equal(await p.getByLabel("Host origin").inputValue(), "");
   await p.getByText("Reconnect saved device").click();
   await p.getByText(/Remote demo/).waitFor();
   await p.getByPlaceholder("Title").fill("Glass session");
@@ -540,6 +541,7 @@ try {
     };
   });
   await p.reload();
+  await button("Listen").click();
   await p.locator(".stage>.art").waitFor();
   // A broken draft must leave navigation and the recoverable original data intact.
   await p.evaluate(() => {

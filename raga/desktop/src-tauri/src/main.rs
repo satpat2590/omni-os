@@ -1,5 +1,4 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod bridge;
 mod buffer;
 mod catalog;
 mod demo;
@@ -7,6 +6,7 @@ mod ensemble;
 mod perform;
 mod remote;
 mod studio;
+mod voice;
 use base64::Engine;
 use catalog::{resolve, Store};
 use lofty::file::TaggedFileExt;
@@ -274,18 +274,15 @@ fn main() {
             Ok(())
         })
         .manage(Output::default())
+        .manage(voice::Input::default())
         .manage(perform::Stage::default())
         .invoke_handler(tauri::generate_handler![
-            remote::spotify_open,
+            voice::listen_voice,
+            voice::stop_voice,
             remote::remote,
             remote::remote_ticket,
             remote::remote_play,
             remote::remote_stop,
-            bridge::bridge_ports,
-            bridge::bridge_connect,
-            bridge::bridge_send,
-            bridge::bridge_status,
-            bridge::open_dj,
             perform::deck,
             perform::mix,
             perform::midi,
@@ -296,6 +293,7 @@ fn main() {
             perform::live,
             studio::studio,
             ensemble::ensemble_save,
+            ensemble::producer_project,
             studio::studio_default,
             studio::studio_stop,
             studio::studio_ticket,

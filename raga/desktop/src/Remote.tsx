@@ -2,63 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { clock, type Status } from "./library";
 import "./remote.css";
-export function Spotify() {
-  const [link, set] = useState(""),
-    [message, say] = useState("");
-  return (
-    <section className="remote">
-      <small>EXTERNAL PLAYER</small>
-      <h1>Spotify</h1>
-      <p>
-        Play in the official Spotify app or web player. Raga stops its own audio
-        before handing off.
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          invoke("spotify_open", { link: link.trim() })
-            .then(() =>
-              say(
-                "Opened Spotify. Pause it before returning to local playback.",
-              ),
-            )
-            .catch((e) => say(String(e)));
-        }}
-      >
-        <input
-          aria-label="Spotify track"
-          value={link}
-          onChange={(e) => set(e.target.value)}
-          placeholder="Optional Spotify track URL or URI"
-        />
-        <button className="hit">Open Spotify ↗</button>
-      </form>
-      <p>
-        Spotify audio stays outside Raga. No waveform, visualizer, mixing or
-        recording.
-      </p>
-      <h2>Mix in a DJ app</h2>
-      <p>
-        Sign in to Spotify Premium inside the DJ app and use its own decks
-        online for private, non-commercial practice. Choose tracks there. If the
-        app is unavailable, its website opens.
-      </p>
-      {["djay", "VirtualDJ", "rekordbox"].map((name) => (
-        <button
-          key={name}
-          onClick={() =>
-            invoke("open_dj", { app: name.toLowerCase() }).catch((e) =>
-              say(String(e)),
-            )
-          }
-        >
-          Open {name} ↗
-        </button>
-      ))}
-      <output>{message}</output>
-    </section>
-  );
-}
 type Song = { id: string; name: string; roots: string[]; size: number };
 type Library = {
   folders: { id: string; name: string; online: boolean }[];
@@ -228,47 +171,82 @@ export function Remote({ volume }: { volume: number }) {
       <small>OMNI / PRIVATE HOST</small>
       <h1>{paired ? "Shared room" : "Pair a device"}</h1>
       {!paired ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(async () => {
-              const result = await call<{ origin: string }>("pair", {
-                origin,
-                code,
+        <>
+          <p>
+            Raga works offline. Connect to an Omni instance running the Raga
+            host to share a library, project notes and WAV files. Your studio
+            drafts stay on this device.
+          </p>
+          <div className="bar">
+            <button
+              disabled={busy}
+              onClick={() => {
+                host("http://127.0.0.1:8614");
+                invite("");
+              }}
+            >
+              Use this computer
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                host("");
+                invite("");
+              }}
+            >
+              Another computer
+            </button>
+            <small>
+              {origin.startsWith("http://127.")
+                ? "Local Raga host"
+                : "Use the host’s HTTPS address"}
+            </small>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                const result = await call<{ origin: string }>("pair", {
+                  origin,
+                  code,
+                });
+                invite("");
+                localStorage.setItem("raga.host", result.origin);
+                host(result.origin);
+                await refresh();
               });
-              invite("");
-              localStorage.setItem("raga.host", result.origin);
-              host(result.origin);
-              await refresh();
-            });
-          }}
-        >
-          <input
-            required
-            aria-label="Host origin"
-            value={origin}
-            onChange={(e) => host(e.target.value)}
-            placeholder="https://music.example"
-          />
-          <input
-            required
-            aria-label="Invitation"
-            type="password"
-            autoComplete="off"
-            value={code}
-            onChange={(e) => invite(e.target.value)}
-            placeholder="One-time invitation"
-          />
-          <button disabled={busy} className="hit">
-            Pair
-          </button>
-          <button type="button" disabled={busy} onClick={() => run(refresh)}>
-            Reconnect saved device
-          </button>
-          <button type="button" disabled={busy} onClick={forget}>
-            Forget device
-          </button>
-        </form>
+            }}
+          >
+            <input
+              required
+              aria-label="Host origin"
+              value={origin}
+              onChange={(e) => {
+                host(e.target.value.trim());
+                invite("");
+              }}
+              placeholder="https://music.example"
+            />
+            <input
+              required
+              aria-label="Invitation"
+              type="password"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => invite(e.target.value)}
+              placeholder="One-time invitation"
+            />
+            <button disabled={busy} className="hit">
+              Pair
+            </button>
+            <button type="button" disabled={busy} onClick={() => run(refresh)}>
+              Reconnect saved device
+            </button>
+            <button type="button" disabled={busy} onClick={forget}>
+              Forget device
+            </button>
+          </form>
+        </>
       ) : (
         <div className="bar">
           <b>{origin}</b>
