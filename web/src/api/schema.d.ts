@@ -2453,6 +2453,8 @@ export interface components {
             response?: string | null;
             correct?: boolean;
             answer?: string;
+            /** @description Why the answer is right. Sent only with the answer. */
+            why?: string;
         };
         ExamSession: {
             /** Format: uuid */
@@ -2482,7 +2484,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            strand: "script" | "vocabulary" | "grammar" | "reading" | "listening" | "speaking" | "writing";
+            strand: "script" | "vocabulary" | "grammar" | "reading" | "listening" | "speaking" | "writing" | "knowledge";
             node: string;
             tested: boolean;
         };

@@ -97,7 +97,9 @@ EXAM_RESPONSE_SCHEMAS = {
         "say": {"type": "string", "description": "Speak this aloud; don't show it before it is answered."},
         "choices": _list(_TEXT), "answered": {"type": "boolean"},
         "response": _nullable(_TEXT), "correct": {"type": "boolean"}, "answer": _TEXT,
-    }, optional=("choices_target", "hint", "passage", "say", "choices", "response", "correct", "answer")),
+        "why": {"type": "string", "description": "Why the answer is right. Sent only with the answer."},
+    }, optional=("choices_target", "hint", "passage", "say", "choices", "response", "correct", "answer",
+                 "why")),
     "ExamSession": _object({
         "id": {"type": "string", "format": "uuid"}, "exam": _TEXT, "kind": _KIND, "level": _TEXT,
         "skill": _nullable(_TEXT), "status": {"type": "string", "enum": ["open", "finished", "stopped"]},

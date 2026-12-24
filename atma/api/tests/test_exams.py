@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import math
 import random
+import re
 from pathlib import Path
 
 import httpx
@@ -10,7 +12,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from main import complete_task_record
-from utils import connections, dokim, dokim_signals, exams, plugins, taxonomy
+from utils import connections, dokim, dokim_groups, dokim_signals, exams, plugins, taxonomy
 from utils.data import CompletionData
 
 PACK_FILES = sorted(exams.EXAMS_DIR.glob("*.yaml"))
@@ -63,7 +65,38 @@ def test_a_shipped_pack_is_fair_and_fits_the_tree(path):
             rows += block.get("choices", []) + block.get("audio", [])
             rows += [q for p in block.get("passages", []) for q in p["questions"]]
     for row in rows:
-        assert set(row) <= {"q", "en", "a", "say", "choices_target"} and len(row["a"]) == len(set(row["a"])) == 4, row
+        assert set(row) <= {"q", "en", "a", "say", "choices_target", "why", "calc"} and len(row["a"]) == len(set(row["a"])) == 4, row
+
+
+def _rows(path):
+    for by_skill in taxonomy.load_document(path)["bank"].values():
+        for blocks in by_skill.values():
+            for block in blocks:
+                yield from block.get("choices", [])
+
+
+def _number(text):
+    found = re.search(r"-?[\d,]*\.?\d+", text)
+    return float(found.group().replace(",", "")) if found else None
+
+
+def test_every_calculated_answer_matches_its_formula():
+    checked = 0
+    for row in (r for path in PACK_FILES for r in _rows(path) if "calc" in r):
+        value = eval(row["calc"], {"__builtins__": {}}, {"log": math.log, "max": max})  # noqa: S307 - our own file
+        right, *wrong = [_number(a) for a in row["a"]]
+        shown = re.search(r"\.(\d+)", row["a"][0])
+        half = 0.5 * 10 ** -(len(shown.group(1)) if shown else 0) + 1e-9
+        assert abs(value - right) <= half, (row["q"], value, right)
+        assert all(abs(value - w) > half for w in wrong), (row["q"], value, wrong)
+        checked += 1
+    assert checked >= 50
+
+
+def test_the_right_answer_does_not_stand_out_by_length():
+    rows = [r for r in _rows(exams.EXAMS_DIR / "cfa.yaml") if "calc" not in r]
+    longest = sum(len(r["a"][0]) > max(map(len, r["a"][1:])) for r in rows)
+    assert longest / len(rows) <= 0.45, (longest, len(rows))
 
 
 def test_no_word_list_has_two_words_with_one_answer():
@@ -226,6 +259,18 @@ def test_another_owner_cannot_see_or_answer_a_session(clean_db):
                 call()
 
 
+def test_an_explanation_arrives_only_with_its_answer(clean_db):
+    exam = _act(clean_db, exams.start, "cfa", "level", level="level-1")
+    assert len(exam["questions"]) == 60 and not any("why" in q for q in exam["questions"])
+    exam = _act(clean_db, exams.answer, exam["id"], 1, exam["questions"][0]["choices"][0])
+    assert "why" not in exam["questions"][0]
+    assert all(q["why"] for q in _act(clean_db, exams.stop, exam["id"])["questions"])
+
+    check = _act(clean_db, exams.start, "cfa", "check", level="level-1", skill="ethics")
+    check = _act(clean_db, exams.answer, check["id"], 1, None)
+    assert ["why" in q for q in check["questions"]] == [True] + [False] * 9
+
+
 # ---------------------------------------------------------------- Dokim
 
 def _task(db, *names):
@@ -284,6 +329,36 @@ def test_only_a_passed_check_confirms_a_check_in(clean_db, right, verified):
     hiragana, general = _check_in(_task(clean_db, "Hiragana")), _check_in(_task(clean_db))
     exams.settle(1)
     assert [_row(clean_db, c)["credit_state"] == "verified" for c in (hiragana, general)] == [verified] * 2
+
+
+def _task_at(db, *path):
+    tid = db.query("""INSERT INTO public.tasks (title, category, assigned_to, created_by, is_active)
+                      VALUES (%s, 'financial', 1, 1, true) RETURNING id""", (path[-1],))[0]["id"]
+    parent = None
+    for name in path:
+        parent = db.query("INSERT INTO public.tags (name, category, parent_tag_id) VALUES (%s,'financial',%s) RETURNING id",
+                          (name, parent))[0]["id"]
+    db.query("INSERT INTO public.task_tags (task_id, tag_id) VALUES (%s,%s)", (tid, parent))
+    return tid
+
+
+@pytest.mark.parametrize("right, verified", [(7, True), (6, False)])
+def test_a_passed_cfa_check_proves_its_topic_and_no_other(clean_db, right, verified):
+    ethics = _check_in(_task_at(clean_db, "Investing", "Investment Ethics and Standards"))
+    derivatives = _check_in(_task_at(clean_db, "Investing ", "Derivatives and Risk Management"))
+    session = _act(clean_db, exams.start, "cfa", "check", level="level-1", skill="ethics")
+    _sit(clean_db, session, right=lambda r: r["position"] <= right)
+    exams.settle(1)
+    states = [_row(clean_db, c)["credit_state"] for c in (ethics, derivatives)]
+    assert states == ["verified" if verified else "unverified", "unverified"]
+
+
+def test_a_finance_quiz_never_proves_a_money_move():
+    groups = dokim_groups.load()
+    for node in ("financial/investing/equities-and-index-funds/broad-market-index-funds",
+                 "financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets"):
+        assert groups.for_node(node).rule is None
+    assert groups.for_node("financial/investing/retirement-accounts") is None
 
 
 def test_i_do_not_know_and_stopping_early_do_not_raise_the_mark(clean_db):

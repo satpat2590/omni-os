@@ -6984,6 +6984,10 @@
           },
           "answer": {
             "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "description": "Why the answer is right. Sent only with the answer."
           }
         },
         "required": [
@@ -7141,7 +7145,8 @@
               "reading",
               "listening",
               "speaking",
-              "writing"
+              "writing",
+              "knowledge"
             ]
           },
           "node": {

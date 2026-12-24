@@ -313,19 +313,20 @@ test("an exam is graded by the bridge and survives a reload", async ({ page }) =
   await pairHere(page);
   const openExams = () =>
     page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exams" }).click();
+  const japanese = page.getByRole("region", { name: "Japanese" });
   await openExams();
   await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
   // Browsers in this run share one owner, so an exam another one left open is stopped first.
-  const resume = page.getByRole("button", { name: "Continue your exam" });
-  await expect(resume.or(page.getByRole("button", { name: "Find my level" }))).toBeVisible();
+  const resume = japanese.getByRole("button", { name: "Continue your exam" });
+  await expect(resume.or(japanese.getByRole("button", { name: "Find my level" }))).toBeVisible();
   if (await resume.isVisible()) {
     await resume.click();
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await page.getByRole("button", { name: "Done" }).click();
   }
 
-  await page.getByRole("combobox", { name: "Level" }).selectOption({ label: "Kana" });
-  await page.getByRole("button", { name: "Hiragana", exact: true }).click();
+  await japanese.getByRole("combobox", { name: "Level" }).selectOption({ label: "Kana" });
+  await japanese.getByRole("button", { name: "Hiragana", exact: true }).click();
   await expect(page.getByText("question 1 of 10")).toBeVisible();
   await page.getByLabel("Your answer").fill("zzz");
   await page.getByRole("button", { name: "Answer", exact: true }).click();
@@ -333,7 +334,7 @@ test("an exam is graded by the bridge and survives a reload", async ({ page }) =
 
   await page.reload();
   await openExams();
-  await page.getByRole("button", { name: "Continue your exam" }).click();
+  await japanese.getByRole("button", { name: "Continue your exam" }).click();
   for (let n = 2; n <= 10; n++) {
     await expect(page.getByText(`question ${n} of 10`)).toBeVisible();
     await page.getByRole("button", { name: "I don't know" }).click();
@@ -342,6 +343,6 @@ test("an exam is graded by the bridge and survives a reload", async ({ page }) =
       .or(page.getByRole("button", { name: "Done" }))
       .click();
   }
-  await expect(page.getByRole("button", { name: "Find my level" })).toBeVisible();
+  await expect(japanese.getByRole("button", { name: "Find my level" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Hiragana check, Kana/ }).first()).toBeVisible();
 });
