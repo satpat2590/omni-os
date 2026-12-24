@@ -167,6 +167,8 @@ def load() -> Groups:
 
 def resolve(cur, ancestry: Sequence[str], owner_id: int) -> Optional["dokim_rules.ResolvedRule"]:
     """The group rule for a task, or None when no enabled plugin could ever satisfy it."""
+    from . import exams
+
     groups = load()
     found = groups.for_ancestry(ancestry)
     if found is None:
@@ -179,7 +181,7 @@ def resolve(cur, ancestry: Sequence[str], owner_id: int) -> Optional["dokim_rule
             LIMIT 1""",
         (int(owner_id), group.signals),
     )
-    if cur.fetchone() is None:
+    if cur.fetchone() is None and not exams.could_prove(cur, owner_id, group.signals):
         return None
     return dokim_rules.ResolvedRule(
         source="group",

@@ -10,7 +10,7 @@
 #
 # `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
 version: 1
-revision: 2
+revision: 3
 
 shared:
   # A tracker often records a hard session without naming the sport. It counts for strenuous groups
@@ -320,8 +320,8 @@ groups:
       Proof is a level exam or skill check in the same language. A language without an exam pack
       (atma/exams) has nothing to send yet, so its check-ins stay unverified.
 
-  # Japanese: a level exam or skill check that day, with enough real attempts at the task's own skill.
-  # Attempts count, not marks: a hard session is still study. Marks decide the level, not the check-in.
+  # Japanese: a level exam or skill check passed that day, in the task's own skill (utils/exams.py,
+  # _proof). A failed one proves nothing: the check-in stays unverified until a retake passes.
   - id: japanese
     name: Japanese study
     proof: study
@@ -329,11 +329,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese exam or skill check
+        - label: passed a Japanese exam or skill check
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: attempted, op: ">=", value: 10}
+            - {field: passed, op: "==", value: true}
 
   - id: japanese-hiragana
     name: Japanese hiragana
@@ -342,11 +342,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese hiragana questions
+        - label: passed Japanese hiragana
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.hiragana.attempted, op: ">=", value: 5}
+            - {field: skills.hiragana.passed, op: "==", value: true}
 
   - id: japanese-katakana
     name: Japanese katakana
@@ -355,11 +355,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese katakana questions
+        - label: passed Japanese katakana
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.katakana.attempted, op: ">=", value: 5}
+            - {field: skills.katakana.passed, op: "==", value: true}
 
   - id: japanese-kanji
     name: Japanese kanji
@@ -368,11 +368,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese kanji questions
+        - label: passed Japanese kanji
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.kanji.attempted, op: ">=", value: 5}
+            - {field: skills.kanji.passed, op: "==", value: true}
 
   - id: japanese-vocabulary
     name: Japanese vocabulary
@@ -381,11 +381,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese vocabulary questions
+        - label: passed Japanese vocabulary
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.vocabulary.attempted, op: ">=", value: 5}
+            - {field: skills.vocabulary.passed, op: "==", value: true}
 
   - id: japanese-grammar
     name: Japanese grammar
@@ -394,11 +394,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese grammar questions
+        - label: passed Japanese grammar
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.grammar.attempted, op: ">=", value: 5}
+            - {field: skills.grammar.passed, op: "==", value: true}
 
   - id: japanese-reading
     name: Japanese reading
@@ -407,11 +407,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese reading questions
+        - label: passed Japanese reading
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.reading.attempted, op: ">=", value: 5}
+            - {field: skills.reading.passed, op: "==", value: true}
 
   - id: japanese-listening
     name: Japanese listening
@@ -420,11 +420,11 @@ groups:
     rule:
       window_hours: 24
       clauses:
-        - label: Japanese listening questions
+        - label: passed Japanese listening
           signal: study_session
           predicates:
             - {field: language, op: "==", value: ja}
-            - {field: skills.listening.attempted, op: ">=", value: 5}
+            - {field: skills.listening.passed, op: "==", value: true}
 
   - id: japanese-production
     name: Japanese speaking and writing

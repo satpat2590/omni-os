@@ -277,15 +277,50 @@ def test_an_exam_proves_only_the_skill_it_asked(clean_db, names, verified):
     assert (_row(clean_db, cid)["credit_state"] == "verified") is verified
 
 
-def test_wrong_answers_still_prove_study_but_i_do_not_know_does_not(clean_db):
+@pytest.mark.parametrize("right, verified", [(10, True), (8, True), (7, False), (0, False)])
+def test_only_a_passed_check_confirms_a_check_in(clean_db, right, verified):
     session = _act(clean_db, exams.start, "japanese", "check", level="kana", skill="hiragana")
-    for position in range(1, 11):
-        _act(clean_db, exams.answer, session["id"], position, "zzz" if position <= 4 else None)
-    metrics = clean_db.query("SELECT normalized FROM public.plugin_records")[0]["normalized"]
-    assert (metrics["attempted"], metrics["correct"]) == (4, 0)
-    cid = _check_in(_task(clean_db, "Hiragana"))
+    _sit(clean_db, session, right=lambda r: r["position"] <= right)
+    hiragana, general = _check_in(_task(clean_db, "Hiragana")), _check_in(_task(clean_db))
     exams.settle(1)
-    assert _row(clean_db, cid)["credit_state"] == "unverified"   # four attempts are too few
+    assert [_row(clean_db, c)["credit_state"] == "verified" for c in (hiragana, general)] == [verified] * 2
+
+
+def test_i_do_not_know_and_stopping_early_do_not_raise_the_mark(clean_db):
+    cid = _check_in(_task(clean_db, "Hiragana"))
+    for stop in (False, True):
+        session = _act(clean_db, exams.start, "japanese", "check", level="kana", skill="hiragana")
+        for position, row in _key(clean_db, session["id"]).items():
+            if position <= 6:
+                _act(clean_db, exams.answer, session["id"], position, row["accepted"][0])
+            elif not stop:
+                _act(clean_db, exams.answer, session["id"], position, None)
+        if stop:
+            _act(clean_db, exams.stop, session["id"])
+        exams.settle(1)
+        assert _row(clean_db, cid)["credit_state"] == "unverified"
+
+
+def test_a_retake_confirms_the_check_in_a_failed_exam_did_not(clean_db):
+    cid = _check_in(_task(clean_db, "Hiragana"))   # before the owner's first exam ever
+    points = _row(clean_db, cid)["points"]
+    for _ in range(15):   # more failures than a check has retries
+        session = _act(clean_db, exams.start, "japanese", "check", level="kana", skill="hiragana")
+        for position in range(1, 11):
+            _act(clean_db, exams.answer, session["id"], position, "zzz")
+        exams.settle(1)
+    assert dict(_row(clean_db, cid)) == {"credit_state": "unverified", "points": points}
+    _check(clean_db, "hiragana")
+    exams.settle(1)
+    assert dict(_row(clean_db, cid)) == {"credit_state": "verified", "points": points}
+
+
+def test_a_level_exam_proves_each_skill_on_its_own_mark(clean_db):
+    _sit(clean_db, _act(clean_db, exams.start, "japanese", "level", level="kana"),
+         right=lambda r: r["skill"] == "hiragana")
+    kana = [_check_in(_task(clean_db, *n)) for n in (("Hiragana",), ("Katakana",), ())]
+    exams.settle(1)
+    assert [_row(clean_db, c)["credit_state"] for c in kana] == ["verified", "unverified", "unverified"]
 
 
 def test_one_session_does_not_confirm_two_check_ins_of_a_task(clean_db):

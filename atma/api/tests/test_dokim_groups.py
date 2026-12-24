@@ -219,7 +219,7 @@ def test_no_check_is_queued_when_nothing_could_prove_it(clean_db):
     _check_in(_task(clean_db, STRENGTH))                                                    # wrong signal
     clean_db.query("UPDATE public.plugin_configs SET atma_compat = '{\"signal_types\": [\"workout\"]}'::jsonb")
     _check_in(_task(clean_db, ("Nutrition", "Weight Management")))                          # self-report
-    _check_in(_task(clean_db, ("Languages", "Japanese"), category="mental"))                # no adapter yet
+    _check_in(_task(clean_db, ("Languages", "Spanish"), category="mental"))                 # no exam yet
     _check_in(_task(clean_db, STRENGTH, verification={"verifier": "manual"}))               # opted out
     assert dokim.list_checks(owner_id=1) == []
     _check_in(_task(clean_db, STRENGTH))

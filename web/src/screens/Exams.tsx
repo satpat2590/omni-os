@@ -110,8 +110,8 @@ export function Exams({ conn, onFinished }: { conn: Connection; onFinished: () =
         <>
           <h1 className="text-2xl font-semibold">Exams</h1>
           <p className="mt-1 text-sm" style={secondary}>
-            Find out what you can really do. The bridge grades every answer, and a finished exam or check
-            confirms that day's study check-ins for the skills it asked.
+            Find out what you can really do. The bridge grades every answer, and passing an exam or check
+            verifies that day's check-ins for the skills you passed.
           </p>
           {!exams && !error && (
             <p className="mt-6 text-sm" style={muted}>
@@ -544,8 +544,9 @@ function Result({ exam, session, onClose }: { exam: Exam; session: ExamSession; 
   const passed = levels?.filter((l) => l.passed).at(-1);
   const answered = session.questions.filter((q) => q.answered);
   const missed = answered.filter((q) => !q.correct);
+  const checkPassed = session.status === "finished" && percent(session.result ?? {}) >= exam.pass_overall;
   const headline = !levels
-    ? `${session.result?.correct ?? 0} of ${session.result?.total ?? 0} correct`
+    ? `${session.result?.correct ?? 0} of ${session.result?.total ?? 0} correct, ${checkPassed ? "passed" : "not passed"}`
     : levels.length === 0
       ? "Stopped before a level was finished"
       : passed
@@ -558,6 +559,12 @@ function Result({ exam, session, onClose }: { exam: Exam; session: ExamSession; 
         {exam.name}: {sessionTitle(exam, session)}
       </div>
       <h1 className="mt-1 text-2xl font-semibold">{headline}</h1>
+      {!levels && !checkPassed && (
+        <p className="mt-1 text-sm" style={secondary}>
+          {exam.pass_overall}% on a finished check verifies today's check-ins. Review the answers below, then
+          take another.
+        </p>
+      )}
       {levels?.map((l) => (
         <div key={l.level} className="mt-4 border-t pt-3" style={hairline}>
           <div className="flex justify-between gap-3">
