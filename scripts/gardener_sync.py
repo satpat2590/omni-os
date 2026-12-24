@@ -253,6 +253,7 @@ def release(card, reviewed):
         "atma/api/tests/test_classifier_gates.py", "atma/api/tests/test_classifier_runtime_training.py",
         "atma/api/tests/test_classifier_eval.py", "atma/api/tests/test_odin_flat_fusion.py",
         "atma/api/tests/test_soul_tree_import.py",
+        "atma/api/tests/test_exams.py", "atma/api/tests/test_dokim_groups.py",
         *[p for p in paths if p.startswith("atma/api/tests/") and Path(p).is_file()])
     store = Path(git("rev-parse", "--absolute-git-dir")) / "gardener-candidates"
     store.mkdir(exist_ok=True)
