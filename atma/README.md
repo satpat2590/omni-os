@@ -4,7 +4,7 @@ Atma is the growth core of Omni OS. You live as usual and enter what you do. Atm
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
 - **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`).
-- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). [Level exams](exams/README.md) test how good you are at a language and prove study; Opt-Out Exams that award points are future work.
+- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). [Level exams](exams/README.md) test how good you are at a language or a subject such as CFA Level I, and prove study; Opt-Out Exams that award points are future work.
 
 It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
 

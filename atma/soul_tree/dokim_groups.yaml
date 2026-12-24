@@ -10,7 +10,7 @@
 #
 # `sport_key` is the workout's sport in snake_case, so martial-arts and martial_arts are one sport.
 version: 1
-revision: 3
+revision: 4
 
 shared:
   # A tracker often records a hard session without naming the sport. It counts for strenuous groups
@@ -432,6 +432,171 @@ groups:
     nodes: [mental/languages/japanese/speaking, mental/languages/japanese/writing]
     rule: null
     note: Judging speech or an essay needs a rubric and a judge. A reading or grammar exam doesn't prove either.
+
+  # CFA: a level exam or skill check passed that day in the topic. Only the nodes people study are here. The
+  # node below each that is about moving money (buying, trading, renting out) is in money-actions: passing a
+  # quiz doesn't show that it was done.
+  - id: cfa-ethics
+    name: CFA ethics
+    proof: study
+    nodes: [financial/investing/investment-ethics-and-standards]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA ethics
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.ethics.passed, op: "==", value: true}
+
+  - id: cfa-quant
+    name: CFA quantitative methods
+    proof: study
+    nodes: [mental/mathematics/probability-and-statistics]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA quantitative methods
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.quant.passed, op: "==", value: true}
+
+  - id: cfa-economics
+    name: CFA economics
+    proof: study
+    nodes: [mental/science/economics-and-decision-science]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA economics
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.economics.passed, op: "==", value: true}
+
+  - id: cfa-corporate
+    name: CFA corporate issuers
+    proof: study
+    nodes: [financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a, financial/accounting-and-corporate-finance/treasury-and-working-capital]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA corporate issuers
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.corporate.passed, op: "==", value: true}
+
+  - id: cfa-statements
+    name: CFA financial statement analysis
+    proof: study
+    nodes: [financial/accounting-and-corporate-finance/financial-accounting-and-statements]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA financial statement analysis
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.statements.passed, op: "==", value: true}
+
+  - id: cfa-equity
+    name: CFA equity
+    proof: study
+    nodes: [financial/investing/equities-and-index-funds]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA equity
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.equity.passed, op: "==", value: true}
+
+  - id: cfa-fixed-income
+    name: CFA fixed income
+    proof: study
+    nodes: [financial/investing/fixed-income-and-real-estate]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA fixed income
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.fixed-income.passed, op: "==", value: true}
+
+  - id: cfa-derivatives
+    name: CFA derivatives
+    proof: study
+    nodes: [financial/investing/derivatives-and-risk-management]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA derivatives
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.derivatives.passed, op: "==", value: true}
+
+  - id: cfa-alternatives
+    name: CFA alternative investments
+    proof: study
+    nodes: [financial/investing/alternative-investments]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA alternative investments
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.alternatives.passed, op: "==", value: true}
+
+  - id: cfa-portfolio
+    name: CFA portfolio management
+    proof: study
+    nodes: [financial/investing/portfolio-management-and-asset-allocation]
+    rule:
+      window_hours: 24
+      clauses:
+        - label: passed CFA portfolio management
+          signal: study_session
+          predicates:
+            - {field: exam, op: "==", value: cfa}
+            - {field: skills.portfolio.passed, op: "==", value: true}
+
+  - id: money-actions
+    name: Money moves
+    proof: self_report
+    nodes:
+      - financial/investing/equities-and-index-funds/broad-market-index-funds
+      - financial/investing/equities-and-index-funds/dividend-and-factor-investing
+      - financial/investing/equities-and-index-funds/individual-stock-selection
+      - financial/investing/equities-and-index-funds/options-and-derivatives
+      - financial/investing/fixed-income-and-real-estate/government-and-corporate-bonds
+      - financial/investing/fixed-income-and-real-estate/reits-and-real-estate-funds
+      - financial/investing/fixed-income-and-real-estate/rental-property-investing
+      - financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets
+      - financial/investing/alternative-investments/angel-and-private-equity-investing
+      - financial/investing/alternative-investments/commodities-and-precious-metals
+      - financial/investing/alternative-investments/cryptocurrency-and-digital-assets
+    rule: null
+    note: These are things to do with money, not to study. Proof would be a brokerage or bank record, never a quiz.
+
+  - id: beyond-cfa
+    name: Statistics and economics beyond CFA Level I
+    proof: study
+    nodes:
+      - mental/mathematics/probability-and-statistics/bayesian-statistics
+      - mental/mathematics/probability-and-statistics/stochastic-processes
+      - mental/science/economics-and-decision-science/behavioral-and-decision-science
+      - mental/science/economics-and-decision-science/development-economics
+      - mental/science/economics-and-decision-science/econometrics
+      - mental/science/economics-and-decision-science/labor-and-industrial-economics
+      - mental/science/economics-and-decision-science/public-economics-and-policy
+    rule: null
+    note: The CFA questions don't cover these. They need a question set of their own.
 
   - id: body-goals
     name: Weight and body goals

@@ -1,7 +1,7 @@
-"""Level exams (OMNI-320): how good is the learner at a language, measured rather than claimed.
+"""Level exams (OMNI-320): how good is the learner at a subject, measured rather than claimed.
 
 An exam pack (``atma/exams/<id>.yaml``) is data: ordered levels, skills bound to Soul Tree nodes, and a
-question bank. Nothing here knows about Japanese, so another language is another file.
+question bank. Nothing here knows about Japanese or finance, so another subject is another file.
 
 Three kinds of session:
 
@@ -11,7 +11,7 @@ Three kinds of session:
   proof of study; it never sets a level.
 
 The server draws the questions, keeps the answer key and grades the first response. A session that
-ends becomes one ``study_session`` record, which Dokim's language groups use to confirm check-ins.
+ends becomes one ``study_session`` record, which Dokim's study groups use to confirm check-ins.
 """
 from __future__ import annotations
 
@@ -36,7 +36,8 @@ EXAMS_ENV = "ATMA_EXAMS_DIR"
 SUPPORTED_VERSION = 1
 KINDS = ("placement", "level", "check")
 # The parts of knowing a language. A pack maps its own skills onto these, so languages compare.
-STRANDS = ("script", "vocabulary", "grammar", "reading", "listening", "speaking", "writing")
+STRANDS = ("script", "vocabulary", "grammar", "reading", "listening", "speaking", "writing",
+           "knowledge")   # any subject that isn't a language
 PROVIDER = "atma_exams"
 SIGNAL = "study_session"
 CHECK_QUESTIONS = 10
@@ -142,13 +143,15 @@ def _words(block, prefix, name) -> Iterable[Item]:
 
 
 def _choice(row, prefix, instruction, *, target, extra=None) -> Item:
-    """``{q, en?, a: [right, wrong, wrong, wrong]}``. The right answer comes first in the file."""
+    """``{q, en?, why?, a: [right, wrong, wrong, wrong]}``. The right answer comes first in the file."""
     right, *wrong = [str(a) for a in row["a"]]
     question = {"type": "choice", "instruction": instruction, "prompt": str(row["q"]), "prompt_target": target,
                 "choices_target": bool(row.get("choices_target", target)), **(extra or {})}
     if row.get("en"):
         question["hint"] = str(row["en"])
     basis = json.dumps([question, right], sort_keys=True, ensure_ascii=False)
+    if row.get("why"):
+        question["why"] = str(row["why"])   # view() keeps this back with the answer
     item_id = f"{prefix}.{hashlib.sha256(basis.encode()).hexdigest()[:10]}"
     return Item(item_id, item_id, question, (right,), tuple(wrong))
 
@@ -184,7 +187,7 @@ def parse(doc: Mapping[str, Any]) -> Pack:
             prefix = f"{level_id}.{skill_id}"
             bank[(level_id, skill_id)] = tuple(i for block in blocks for i in _items(block, prefix, doc["name"]))
     return Pack(id=doc["id"], name=doc["name"], revision=int(doc["revision"]), language=doc["language"],
-                speech=doc["speech"], node=doc["node"], pass_overall=int(doc["pass"]["overall"]),
+                speech=doc.get("speech") or "", node=doc["node"], pass_overall=int(doc["pass"]["overall"]),
                 pass_skill=int(doc["pass"]["skill"]), note=str(doc.get("note") or "").strip(),
                 skills=skills, levels=levels, bank=bank)
 
@@ -365,6 +368,8 @@ def view(cur, session: Mapping[str, Any]) -> Dict[str, Any]:
                "answered": answered}
         if over or (answered and session["kind"] == "check"):
             out.update(response=row["response"], correct=row["correct"], answer=row["accepted"][0])
+        else:
+            out.pop("why", None)
         questions.append(out)
     return {"id": str(session["id"]), "exam": session["exam"], "kind": session["kind"], "level": session["level"],
             "skill": session["skill"], "status": session["status"], "started_at": session["started_at"],

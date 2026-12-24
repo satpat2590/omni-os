@@ -1,6 +1,6 @@
 # Level exams
 
-An exam answers one question: how good is the learner at this language right now? Results come from
+An exam answers one question: how good is the learner at this subject right now? Results come from
 answers the bridge graded, never from a claim or from time spent.
 
 | Kind | What it asks | What it changes |
@@ -19,6 +19,10 @@ counts. A task on one skill needs 80% of the questions a level asked on that ski
 five of them. General study needs a passed level or skill check. After a failed exam the check-in stays
 unverified; a retake passed the same day confirms it. An exam never checks a task in and never awards points
 itself. One session can confirm check-ins on several tasks.
+
+**Other subjects.** `cfa.yaml` is CFA Level I: ten topics, 70% to pass. Its groups cover the nodes people study.
+Nodes about moving money (buying funds, trading options) are left out on purpose, as a quiz can't show that
+something was done. A node with no pack has nothing to prove it yet and stays unverified.
 
 **What it can't tell you.** Speaking and writing are listed as not tested; judging them needs a rubric and a
 judge. Listening uses the device's own voice for the language, so the script does reach the device. Without a
@@ -49,3 +53,11 @@ In every `a` list the right answer comes first and three wrong ones follow. Keep
 list, or two choices could be right. Each skill needs twice as many separate questions as a level draws, and at
 least ten. Write original questions, raise `revision` when you change them, and give the language a Dokim group.
 `atma/api/tests/test_exams.py` checks all of this for every pack here.
+
+## Add another subject
+
+The same file, with these differences: every skill's `strand` is `knowledge`, there is no `speech`, and each
+`choices` block sets `target: false`. Two optional keys on a question help the learner and the reviewer:
+
+- `why`: a sentence shown with the answer, never before it.
+- `calc`: the arithmetic behind a numeric answer. A test recomputes it and checks that only the right choice fits.

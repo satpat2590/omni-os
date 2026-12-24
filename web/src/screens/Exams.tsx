@@ -39,7 +39,7 @@ function sessionTitle(exam: Exam, s: { kind: string; level: string; skill?: stri
   return `${nameOf(exam.skills, s.skill)} check, ${nameOf(exam.levels, s.level)}`;
 }
 
-/** Level exams: find your level in a language, sit one level, or check one skill. */
+/** Level exams: find your level in a subject, sit one level, or check one skill. */
 export function Exams({ conn, onFinished }: { conn: Connection; onFinished: () => void }) {
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [session, setSession] = useState<ExamSession | null>(null);
@@ -126,7 +126,11 @@ export function Exams({ conn, onFinished }: { conn: Connection; onFinished: () =
               canSit={can(conn, "confirm")}
               onStart={(body) =>
                 run(async () =>
-                  api.startExam(conn, { exam: e.id, audio: (await findVoice(e.speech)) !== null, ...body }),
+                  api.startExam(conn, {
+                    exam: e.id,
+                    audio: !e.speech || (await findVoice(e.speech)) !== null,
+                    ...body,
+                  }),
                 )
               }
               onOpen={(id) => run(() => api.getExam(conn, id))}
@@ -152,11 +156,16 @@ function Overview({
   onOpen: (sessionId: string) => void;
 }) {
   const firstName = exam.levels[0]?.name ?? "";
+  const onlyLevel = exam.levels.length === 1 ? exam.levels[0] : undefined;
   // Practise the level above the one already passed.
   const upNext = exam.levels[exam.levels.findIndex((l) => l.id === exam.level) + 1] ?? exam.levels.at(-1);
   const [level, setLevel] = useState(upNext?.id);
   const checkLevel = exam.levels.find((l) => l.id === level);
   const blocked = busy || !canSit || Boolean(exam.open_session);
+  const untested = exam.skills
+    .filter((s) => !s.tested)
+    .map((s) => s.name.toLowerCase())
+    .join(", ");
   const headline = exam.level
     ? `Your level: ${nameOf(exam.levels, exam.level)}`
     : exam.tested
@@ -183,15 +192,17 @@ function Overview({
               type="button"
               className="sanctuary-btn-primary"
               disabled={blocked}
-              onClick={() => onStart({ kind: "placement" })}
+              onClick={() =>
+                onStart(onlyLevel ? { kind: "level", level: onlyLevel.id } : { kind: "placement" })
+              }
             >
-              Find my level
+              {onlyLevel ? "Take the exam" : "Find my level"}
             </button>
           )}
         </div>
         <p className="mt-2 text-sm" style={secondary}>
-          The placement test starts at {firstName} and moves up while you pass. Passing takes{" "}
-          {exam.pass_overall}% overall and {exam.pass_skill}% in every skill.
+          {onlyLevel ? "" : `The placement test starts at ${firstName} and moves up while you pass. `}
+          Passing takes {exam.pass_overall}% overall and {exam.pass_skill}% in every skill.
         </p>
         {!canSit && (
           <p className="mt-2 text-sm" style={secondary}>
@@ -271,12 +282,8 @@ function Overview({
       </div>
 
       <p className="mt-6 text-xs" style={muted}>
-        Not tested here:{" "}
-        {exam.skills
-          .filter((s) => !s.tested)
-          .map((s) => s.name.toLowerCase())
-          .join(", ") || "nothing"}
-        . {exam.note}
+        {untested && `Not tested here: ${untested}. `}
+        {exam.note}
       </p>
 
       {exam.history.length > 0 && (
@@ -504,6 +511,11 @@ function Question({
         </div>
       )}
 
+      {answered && question.why && (
+        <p className="mt-4 text-sm" style={secondary}>
+          {question.why}
+        </p>
+      )}
       {answered ? (
         <div className="mt-4 flex items-center justify-between gap-3">
           <Verdict exam={exam} question={question} />
@@ -596,7 +608,7 @@ function Result({ exam, session, onClose }: { exam: Exam; session: ExamSession; 
                   </span>
                 </p>
                 <p style={muted}>
-                  {q.response ? `You answered ${q.response}.` : "You didn't know."} {q.hint}
+                  {q.response ? `You answered ${q.response}.` : "You didn't know."} {q.why ?? q.hint}
                 </p>
               </li>
             ))}
