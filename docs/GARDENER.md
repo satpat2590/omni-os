@@ -1,8 +1,10 @@
 # Gardener
 
 Run `gardener` to resume a dedicated Pi worktree or `gardener --new` for a new conversation.
-Describe your goals. Gardener generalizes them into reusable Soul Tree concepts and can
-change related Odin classifier code and tests under the Gardener manifest. Normal
+Describe your goals. Gardener generalizes them into reusable Soul Tree concepts, works out how each
+one is proved, and can change related Odin classifier code and tests under the Gardener manifest.
+Proof means the Dokim groups in `atma/soul_tree/dokim_groups.yaml` and the question packs in
+[`atma/exams/`](../atma/exams/README.md). Normal
 Soul Tree and Odin agents retain their own separate scopes.
 
 ## Releasing a batch
