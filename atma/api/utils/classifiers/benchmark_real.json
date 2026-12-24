@@ -26245,6 +26245,212 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-script-d",
+      "title": "learn to read hindi letters",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Devanagari Script"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-script-h",
+      "title": "Trace the Devanagari consonants",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Devanagari Script"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-vocabulary-d",
+      "title": "20 new hindi words",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-vocabulary-h",
+      "title": "Memorise days of the week in Hindi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Vocabulary"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-grammar-d",
+      "title": "hindi past tense exercises",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Grammar"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-grammar-h",
+      "title": "Figure out masculine and feminine nouns in Hindi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Grammar"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-reading-d",
+      "title": "read a hindi newspaper headline each morning",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-reading-h",
+      "title": "Finish a beginner storybook in Hindi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Reading"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-listening-d",
+      "title": "listen to hindi audio lessons on my commute",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Listening"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-listening-h",
+      "title": "Understand a Hindi TV show without subtitles",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Listening"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-speaking-d",
+      "title": "talk in hindi with my tutor",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-speaking-h",
+      "title": "Practise Hindi greetings out loud",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Speaking"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-writing-d",
+      "title": "write a short paragraph in hindi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-writing-h",
+      "title": "Send a WhatsApp message in Hindi",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi",
+        "Writing"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "o338-hindi-general-d",
+      "title": "start learning hindi from zero",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "o338-hindi-general-h",
+      "title": "Weekly Hindi class",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Languages",
+        "Hindi"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }
