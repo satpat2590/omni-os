@@ -1060,6 +1060,112 @@ export interface paths {
         patch: operations["updateHostClassifier"];
         trace?: never;
     };
+    "/api/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Level exams, the owner's level in each, and past results
+         * @description Needs the `read` permission.
+         */
+        get: operations["listExams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an exam, or return the same one if it is already open
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["startExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One exam session, with answers once it is over
+         * @description Needs the `confirm` permission.
+         */
+        get: operations["getExamSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer one question. The first response counts; repeating it is safe.
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["answerExamQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End early; an unfinished level gets no result
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["stopExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1238,6 +1344,48 @@ export interface components {
              * @default null
              */
             request_id?: string | null;
+        };
+        /**
+         * ExamAnswer
+         * @description One response. ``null`` means "I don't know".
+         */
+        ExamAnswer: {
+            /** Position */
+            position: number;
+            /**
+             * Response
+             * @default null
+             */
+            response?: string | null;
+        };
+        /**
+         * ExamStart
+         * @description ``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.
+         */
+        ExamStart: {
+            /** Exam */
+            exam: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "placement" | "level" | "check";
+            /**
+             * Level
+             * @default null
+             */
+            level?: string | null;
+            /**
+             * Skill
+             * @default null
+             */
+            skill?: string | null;
+            /**
+             * Audio
+             * @description False when this device has no voice for the language: listening is then left out and reported as not tested.
+             * @default true
+             */
+            audio?: boolean;
         };
         /**
          * ExternalActionCreate
@@ -2257,6 +2405,115 @@ export interface components {
             desktop_bundle_id: string;
         } & {
             [key: string]: unknown;
+        };
+        ExamLevelResult: {
+            level: string;
+            correct: number;
+            total: number;
+            skills: {
+                [key: string]: {
+                    correct: number;
+                    total: number;
+                };
+            };
+            passed: boolean;
+            not_tested: string[];
+            /** Format: date-time */
+            at?: string;
+        };
+        /** @description `levels` for a placement test or level exam, a score for a skill check. */
+        ExamResult: {
+            levels?: components["schemas"]["ExamLevelResult"][];
+            correct?: number;
+            total?: number;
+            skills?: {
+                [key: string]: {
+                    correct: number;
+                    total: number;
+                };
+            };
+        };
+        ExamQuestion: {
+            position: number;
+            level: string;
+            skill: string;
+            /** @enum {string} */
+            type: "typed" | "choice";
+            instruction: string;
+            prompt: string;
+            /** @description The prompt is in the language being tested. */
+            prompt_target: boolean;
+            choices_target?: boolean;
+            hint?: string;
+            passage?: string;
+            /** @description Speak this aloud; don't show it before it is answered. */
+            say?: string;
+            choices?: string[];
+            answered: boolean;
+            response?: string | null;
+            correct?: boolean;
+            answer?: string;
+        };
+        ExamSession: {
+            /** Format: uuid */
+            id: string;
+            exam: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string;
+            skill: string | null;
+            /** @enum {string} */
+            status: "open" | "finished" | "stopped";
+            /** Format: date-time */
+            started_at: string;
+            finished_at: string | null;
+            result: components["schemas"]["ExamResult"] | null;
+            questions: components["schemas"]["ExamQuestion"][];
+        };
+        ExamLevel: {
+            id: string;
+            name: string;
+            description: string;
+            questions: number;
+            skills: string[];
+            latest: components["schemas"]["ExamLevelResult"] | null;
+        };
+        ExamSkill: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            strand: "script" | "vocabulary" | "grammar" | "reading" | "listening" | "speaking" | "writing";
+            node: string;
+            tested: boolean;
+        };
+        ExamHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string;
+            skill: string | null;
+            status: string;
+            /** Format: date-time */
+            finished_at: string;
+            result: components["schemas"]["ExamResult"] | null;
+        };
+        Exam: {
+            id: string;
+            name: string;
+            node: string;
+            language: string;
+            speech: string;
+            note: string;
+            pass_overall: number;
+            pass_skill: number;
+            /** @description The highest level whose latest result is a pass. */
+            level: string | null;
+            tested: boolean;
+            levels: components["schemas"]["ExamLevel"][];
+            skills: components["schemas"]["ExamSkill"][];
+            open_session: string | null;
+            history: components["schemas"]["ExamHistoryEntry"][];
         };
     };
     responses: {
@@ -3835,6 +4092,137 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
+        };
+    };
+    listExams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamStart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getExamSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    answerExamQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    stopExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

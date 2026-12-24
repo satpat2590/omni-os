@@ -4,6 +4,7 @@ import {
   Clock,
   Cpu,
   ExternalLink,
+  GraduationCap,
   Moon,
   Music2,
   Plug,
@@ -24,6 +25,7 @@ export type StudioRoute =
   | "tree"
   | "today"
   | "history"
+  | "exams"
   | "raga"
   | "host-overview"
   | "host-jobs"
@@ -143,6 +145,14 @@ export function CommandPalette({
         shortcut: "G H",
         icon: Clock,
         onSelect: () => onNavigate("history"),
+      },
+      {
+        id: "ws-exams",
+        group: "Workspaces",
+        label: "Exams",
+        subtitle: "Test your level in a language, or check one skill",
+        icon: GraduationCap,
+        onSelect: () => onNavigate("exams"),
       },
       ...(hasRaga
         ? [

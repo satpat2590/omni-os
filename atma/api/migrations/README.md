@@ -30,6 +30,7 @@
 | `024_classification_history.sql` | Makes `classification_feedback` each task's classification history: adds `actor` and `previous_paths`, and the history-only kinds `resuggest` and `cleared`, which training and live memory skip. |
 | `025_classification_path_backfill.sql` | Backfills `tasks.classification->'path'` from linked tags when a manual classification stored an empty path. |
 | `026_web_auth.sql` | Adds `atma_web_users` for remote Atma UI password sign-in (owner and read-only viewer accounts) issuing scoped session connections in `atma_connections`. |
+| `027_exams.sql` | Adds `exam_sessions` and `exam_answers` for level exams: each question is stored as asked, with its answer key and the first response. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

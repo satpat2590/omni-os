@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT/"atma/api"))
 _MCP_DIR = str(Path(__file__).resolve().parent)
 if _MCP_DIR not in sys.path:
     sys.path.insert(0, _MCP_DIR)
+import exam_routes
 import host_routes
 
 
@@ -392,13 +393,15 @@ def complete_task(credential, request_id, task_id, notes="", source="mcp", quali
         args["evidence"] = evidence.model_dump(mode="json", exclude_none=True)
     if occurred_at is not None:
         args["occurred_at"] = occurred_at.isoformat()
-    return connections.command(credential, "check_in", request_id, "complete", args,
-                               lambda cur, identity: complete_task_record(
-                                   task_id, data, cursor=cur, owner=connections.owner_id(),
-                                   source=source, connection_id=identity["id"],
-                                   actor={"kind":"connection", "connection_id":str(identity["id"]),
-                                          "name":identity["name"]},
-                                   at=occurred_at))
+    receipt = connections.command(credential, "check_in", request_id, "complete", args,
+                                  lambda cur, identity: complete_task_record(
+                                      task_id, data, cursor=cur, owner=connections.owner_id(),
+                                      source=source, connection_id=identity["id"],
+                                      actor={"kind":"connection", "connection_id":str(identity["id"]),
+                                             "name":identity["name"]},
+                                      at=occurred_at))
+    exam_routes.settle(task_id)  # an exam taken earlier today may already prove it
+    return receipt
 
 
 def preview_task(title, description=None):
@@ -1106,6 +1109,12 @@ def build_server(public_url=None):
             limit=limit,
             stream=stream,
         )
+
+    @server.tool()
+    def atma_list_exams() -> list[dict[str, Any]]:
+        """List level exams (such as Japanese), the owner's tested level, scores per skill and past results.
+        Only the owner can sit an exam, in the app. Requires the read permission."""
+        return exam_routes.list_exams(token())
 
     @server.tool()
     def atma_list_dokim_providers() -> list[dict[str, Any]]:
@@ -2312,6 +2321,7 @@ RESPONSE_SCHEMAS = {
         "is_current": {"type": "boolean"}},
         "additionalProperties": True},
     **host_routes.HOST_RESPONSE_SCHEMAS,
+    **exam_routes.EXAM_RESPONSE_SCHEMAS,
 }
 
 
@@ -2359,7 +2369,8 @@ def _query(model):
 def openapi_document(base_url=""):
     requests = [NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
                 PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody,
-                WebLoginBody, WebUserUpsertBody, *host_routes.HOST_REQUEST_MODELS]
+                WebLoginBody, WebUserUpsertBody, *host_routes.HOST_REQUEST_MODELS,
+                *exam_routes.EXAM_REQUEST_MODELS]
     _, defs = models_json_schema([(model, "validation") for model in requests],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
@@ -2567,6 +2578,7 @@ def openapi_document(base_url=""):
                 _json(_ref("BoardComment"), "Created"), status="201", body=body("BoardCommentBody"),
                 retry=True, errors=("400", "404", "422"))},
         **host_routes.host_openapi_paths(_operation, _json, body, _query),
+        **exam_routes.exam_openapi_paths(_operation, _json, body),
     }
     error = lambda text: _json(_ref("Error"), text)
     return {
@@ -2692,6 +2704,8 @@ def rest_routes():
         _rest("/api/board", rest_board_add, ["POST"]),
         _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),
         _rest("/api/board/{card_id:int}/comments", rest_board_comment, ["POST"]),
+        *exam_routes.make_exam_routes(rest=_rest, respond=_respond, credential=_credential, read_body=_body,
+                                      invalid=_invalid, not_found=NotFound),
         *host_routes.make_host_routes(
             rest_fn=_rest,
             respond_fn=_respond,

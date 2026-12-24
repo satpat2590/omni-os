@@ -2406,6 +2406,213 @@
           }
         }
       }
+    },
+    "/api/exams": {
+      "get": {
+        "operationId": "listExams",
+        "summary": "Level exams, the owner's level in each, and past results",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Exam"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/exams/sessions": {
+      "post": {
+        "operationId": "startExam",
+        "summary": "Start an exam, or return the same one if it is already open",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/sessions/{session_id}": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getExamSession",
+        "summary": "One exam session, with answers once it is over",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm"
+      }
+    },
+    "/api/exams/sessions/{session_id}/answers": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "answerExamQuestion",
+        "summary": "Answer one question. The first response counts; repeating it is safe.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamAnswer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/sessions/{session_id}/stop": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "stopExam",
+        "summary": "End early; an unfinished level gets no result",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm"
+      }
     }
   },
   "components": {
@@ -2764,6 +2971,96 @@
           }
         },
         "title": "DokimRunBody",
+        "type": "object"
+      },
+      "ExamAnswer": {
+        "additionalProperties": false,
+        "description": "One response. ``null`` means \"I don't know\".",
+        "properties": {
+          "position": {
+            "minimum": 1,
+            "title": "Position",
+            "type": "integer"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Response"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "title": "ExamAnswer",
+        "type": "object"
+      },
+      "ExamStart": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.",
+        "properties": {
+          "exam": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exam",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skill"
+          },
+          "audio": {
+            "default": true,
+            "description": "False when this device has no voice for the language: listening is then left out and reported as not tested.",
+            "title": "Audio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exam",
+          "kind"
+        ],
+        "title": "ExamStart",
         "type": "object"
       },
       "ExternalActionCreate": {
@@ -6522,6 +6819,491 @@
           }
         },
         "additionalProperties": true
+      },
+      "ExamLevelResult": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "correct": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "correct",
+                "total"
+              ]
+            }
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "not_tested": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "level",
+          "correct",
+          "total",
+          "skills",
+          "passed",
+          "not_tested"
+        ]
+      },
+      "ExamResult": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLevelResult"
+            }
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "correct": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "correct",
+                "total"
+              ]
+            }
+          }
+        },
+        "required": [],
+        "description": "`levels` for a placement test or level exam, a score for a skill check."
+      },
+      "ExamQuestion": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "typed",
+              "choice"
+            ]
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "prompt_target": {
+            "type": "boolean",
+            "description": "The prompt is in the language being tested."
+          },
+          "choices_target": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          },
+          "say": {
+            "type": "string",
+            "description": "Speak this aloud; don't show it before it is answered."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "level",
+          "skill",
+          "type",
+          "instruction",
+          "prompt",
+          "prompt_target",
+          "answered"
+        ]
+      },
+      "ExamSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exam": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "finished",
+              "stopped"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamQuestion"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "exam",
+          "kind",
+          "level",
+          "skill",
+          "status",
+          "started_at",
+          "finished_at",
+          "result",
+          "questions"
+        ]
+      },
+      "ExamLevel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamLevelResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "questions",
+          "skills",
+          "latest"
+        ]
+      },
+      "ExamSkill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strand": {
+            "type": "string",
+            "enum": [
+              "script",
+              "vocabulary",
+              "grammar",
+              "reading",
+              "listening",
+              "speaking",
+              "writing"
+            ]
+          },
+          "node": {
+            "type": "string"
+          },
+          "tested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "strand",
+          "node",
+          "tested"
+        ]
+      },
+      "ExamHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "level",
+          "skill",
+          "status",
+          "finished_at",
+          "result"
+        ]
+      },
+      "Exam": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "speech": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "pass_overall": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pass_skill": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest level whose latest result is a pass."
+          },
+          "tested": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLevel"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamSkill"
+            }
+          },
+          "open_session": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamHistoryEntry"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "node",
+          "language",
+          "speech",
+          "note",
+          "pass_overall",
+          "pass_skill",
+          "level",
+          "tested",
+          "levels",
+          "skills",
+          "open_session",
+          "history"
+        ]
       }
     },
     "securitySchemes": {

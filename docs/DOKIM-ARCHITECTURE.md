@@ -161,7 +161,7 @@ unless a more specific group claims them. Groups use the rule format above, with
   sport named counts for strenuous groups when it lasted 20 minutes at strain 8 or more.
 - The workout must start within 12 hours of the check-in, whatever the time zone.
 - No check is queued unless an enabled plugin emits the group's signal.
-- `rule: null` marks nodes nothing can prove yet (languages, weight goals). They stay unverified.
+- `rule: null` marks nodes nothing can prove yet (languages without an exam, speaking and writing, weight goals). They stay unverified.
 - The proof is the session, not the exact exercise: one gym session can confirm both a squat and a
   bench press task.
 
