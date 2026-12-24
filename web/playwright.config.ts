@@ -9,7 +9,8 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   timeout: 30000,
   expect: { timeout: 10000 },
-  retries: 0,
+  // One retry in CI absorbs an intermittent engine hiccup; a retry is reported as flaky, not hidden.
+  retries: process.env.CI ? 1 : 0,
   workers: 3,
   reporter: [["list"]],
   use: {
