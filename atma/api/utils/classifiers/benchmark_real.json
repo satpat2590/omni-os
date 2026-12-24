@@ -26125,6 +26125,126 @@
         "Theater and Performing Arts Studies"
       ],
       "expect_abstain": false
+    },
+    {
+      "id": "g328-cfa-equity-d",
+      "title": "go through the CFA equity readings on preferred stock",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Equities and Index Funds"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g328-cfa-equity-h",
+      "title": "CFA level one stock valuation problem set",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Equities and Index Funds"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g328-cfa-quant-d",
+      "title": "finish CFA quant reading on simple regression",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g328-cfa-quant-h",
+      "title": "CFA level one quantitative methods problem set",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g328-cfa-econ-d",
+      "title": "go through the CFA economics readings",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Economics and Decision Science"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g328-cfa-econ-h",
+      "title": "CFA level one econ problem set",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Science",
+        "Economics and Decision Science"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g328-cfa-corp-d",
+      "title": "go through the CFA corporate issuers readings",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Corporate Valuation and M and A"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g328-cfa-corp-h",
+      "title": "CFA level one corporate issuers problem set",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Accounting and Corporate Finance",
+        "Corporate Valuation and M and A"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "g328-cfa-alt-d",
+      "title": "go through the CFA readings on private equity and hedge funds",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Alternative Investments"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "g328-cfa-alt-h",
+      "title": "CFA level one alternative investments problem set",
+      "description": "",
+      "expected_category": "financial",
+      "expected_path": [
+        "Investing",
+        "Alternative Investments"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }
