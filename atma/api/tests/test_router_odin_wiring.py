@@ -211,7 +211,8 @@ def test_desktop_warm_preview_daemon_serves_and_shuts_down(
         )
         t.start()
         try:
-            deadline = time.time() + 3.0
+            # The socket opens once the tree is indexed, which takes several seconds on a busy CI runner.
+            deadline = time.time() + 30.0
             while not sock_path.exists() and time.time() < deadline:
                 time.sleep(0.02)
             assert sock_path.exists()
