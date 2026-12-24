@@ -65,5 +65,5 @@ Omni Desktop can detect and open companion Omni domain applications (such as Rag
 
 `.github/workflows/omni-desktop.yml` builds and checks Omni Desktop on `macos-latest` (`Omni-mac.zip`, ad-hoc signed and verified with `codesign --verify --deep --strict`) and `windows-latest` (NSIS `.exe` installer):
 
-- Runs on pull requests touching `web/**`, `scripts/omni-desktop`, or the workflow file, and on manual `workflow_dispatch`, uploading artifacts for 7 days.
+- Runs on manual `workflow_dispatch`, uploading artifacts for 7 days. Pull requests do not build desktop packages.
 - Runs on pushed `v*` tags and attaches the packaged macOS ZIP and Windows NSIS installer to the corresponding GitHub Release.

@@ -2,12 +2,6 @@ name: Omni desktop packages
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/omni-desktop.yml"
-      - "web/**"
-      - "scripts/omni-desktop"
-      - "scripts/updater_manifest.py"
   push:
     tags:
       - "v*"
