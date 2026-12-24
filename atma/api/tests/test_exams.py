@@ -354,19 +354,26 @@ def test_a_passed_cfa_check_proves_its_topic_and_no_other(clean_db, right, verif
     assert states == ["verified" if verified else "unverified", "unverified"]
 
 
+THEORY, HINDI = ("Music", "Music Theory"), ("Languages", "Hindi")
+
+
 @pytest.mark.parametrize("right, verified", [(8, True), (7, False)])
-def test_a_passed_harmony_check_proves_harmony_but_no_playing(clean_db, right, verified):
-    def task(root, *path):   # a separate root per task: the helper makes each tag once
-        return _check_in(_task_at(clean_db, root, *path, category="mental"))
-    harmony = task("Music", "Music Theory", "Harmony and Chord Progressions")
-    general = task("Music ", "Music Theory")
-    others = [task("Music  ", "Music Theory", "Counterpoint Rhythm and Form"), task("Music   ", "Piano"),
-              task("Music    ", "Songwriting and Composition")]
-    session = _act(clean_db, exams.start, "music-theory", "check", level="foundations", skill="harmony")
+@pytest.mark.parametrize("exam, level, skill, proven, never", [
+    ("music-theory", "foundations", "harmony", [(*THEORY, "Harmony and Chord Progressions"), THEORY],
+     [(*THEORY, "Counterpoint Rhythm and Form"), ("Music", "Piano"), ("Music", "Songwriting and Composition")]),
+    ("hindi", "vowels", "script", [(*HINDI, "Devanagari Script"), HINDI],
+     [(*HINDI, name) for name in ("Vocabulary", "Grammar", "Reading", "Listening", "Speaking", "Writing")]),
+])
+def test_a_passed_check_proves_its_skill_and_nothing_beyond_it(clean_db, exam, level, skill, proven, never,
+                                                              right, verified):
+    # The helper makes each tag once, so every task gets its own copy of the root.
+    done = [_check_in(_task_at(clean_db, path[0] + " " * i, *path[1:], category="mental"))
+            for i, path in enumerate(proven + never)]
+    session = _act(clean_db, exams.start, exam, "check", level=level, skill=skill)
     _sit(clean_db, session, right=lambda r: r["position"] <= right)
     exams.settle(1)
-    states = [_row(clean_db, c)["credit_state"] == "verified" for c in (harmony, general, *others)]
-    assert states == [verified, verified, False, False, False]
+    states = [_row(clean_db, c)["credit_state"] == "verified" for c in done]
+    assert states == [verified] * len(proven) + [False] * len(never)
 
 
 def test_a_finance_quiz_never_proves_a_money_move():
