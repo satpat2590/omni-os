@@ -21,6 +21,7 @@ A package is a folder with `soul-tree-pack.json` beside the files it names:
   "description": "Deeper language nodes for people learning several languages.",
   "tree_file": "tree.yaml",
   "catalog_file": "activity_catalog.yaml",
+  "dokim_file": "dokim_groups.yaml",
   "drift_policy": "drift_policy.yaml",
   "snapshots_dir": "snapshots",
   "governance": {
@@ -39,7 +40,7 @@ A package is a folder with `soul-tree-pack.json` beside the files it names:
 | `owner` | yes | Who publishes the tree: a project or group name. |
 | `schema_version` | yes | The tree YAML's schema (`version:` in the tree file); they must agree. |
 | `license` | no | The license of the tree's content. |
-| `tree_file`, `catalog_file`, `drift_policy`, `snapshots_dir` | no | Relative paths inside the folder; the defaults are `tree.yaml`, `activity_catalog.yaml`, `drift_policy.yaml` and `snapshots/`. |
+| `tree_file`, `catalog_file`, `dokim_file`, `drift_policy`, `snapshots_dir` | no | Relative paths inside the folder; the defaults are `tree.yaml`, `activity_catalog.yaml`, `dokim_groups.yaml`, `drift_policy.yaml` and `snapshots/`. |
 | `governance` | no | `forked_from` (`{tree_id, version}`), `review` (how changes are approved), `contact`. |
 
 Roots are fixed in base: a package uses `physical`, `mental`, `financial` and `social`, as the
@@ -78,7 +79,7 @@ atma/bin/atma soul-tree package remove language-learning 1.1.0
 1. The manifest has a format 2 identity, and the tree file's schema matches `schema_version`.
 2. The package is plain files: a member that is a symlink or lies outside the folder is refused.
 3. `validate`: the tree's structure.
-4. The activity catalog: every entry points at a node the tree has.
+4. The activity catalog and the Dokim groups: every entry points at a node the tree has.
 5. `audit --strict`: errors and warnings both fail (`--lenient` lets warnings through).
 6. The drift policy loads.
 

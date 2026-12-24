@@ -46,6 +46,7 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 |---|---|---|
 | `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off: only activity catalog hits are tagged, with no model loaded. |
 | `ATMA_ACTIVITY_CATALOG` | unset | Catalog file to use; `""` turns the catalog off. Unset: the pack's catalog, else `activity_catalog.yaml` beside the Soul Tree YAML. |
+| `ATMA_DOKIM_GROUPS` | unset | Dokim groups file to use; `""` turns them off. Unset: the pack's `dokim_file`, else `dokim_groups.yaml` beside the Soul Tree YAML. |
 | `ATMA_CLASSIFIER_BACKEND` | `flat_fusion` | `flat_fusion` or `local` (both offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
 | `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the offline backends. Without it they match words only. |
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |

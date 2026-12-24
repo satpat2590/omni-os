@@ -29,7 +29,7 @@ import tempfile
 from typing import Any, Iterator, Mapping, Optional, Union
 
 from .audit import audit_tree
-from .catalog import validate_catalog
+from .catalog import validate_catalog, validate_dokim_groups
 from .drift import (
     DEFAULT_DRIFT_POLICY_PATH,
     build_snapshot,
@@ -41,6 +41,7 @@ from .drift import (
 )
 from .schema import (
     DEFAULT_PACK_CATALOG_FILE,
+    DEFAULT_PACK_DOKIM_FILE,
     DEFAULT_PACK_DRIFT_POLICY_FILE,
     DEFAULT_PACK_SNAPSHOTS_DIR,
     DEFAULT_PACK_TREE_FILE,
@@ -146,6 +147,8 @@ def _declared(pack: SoulTreePack) -> list[str]:
     rels = [PACK_MANIFEST_FILENAME, str(raw.get("tree_file") or DEFAULT_PACK_TREE_FILE)]
     if pack.catalog_path is not None:
         rels.append(str(raw.get("catalog_file") or DEFAULT_PACK_CATALOG_FILE))
+    if pack.dokim_path is not None:
+        rels.append(str(raw.get("dokim_file") or DEFAULT_PACK_DOKIM_FILE))
     if pack.drift_policy_path is not None:
         rels.append(str(raw.get("drift_policy") or DEFAULT_PACK_DRIFT_POLICY_FILE))
     return rels
@@ -225,6 +228,10 @@ def check_pack(pack_or_dir: Union[SoulTreePack, str, Path], *, strict: bool = Tr
         catalog = validate_catalog(tree, pack.catalog_path)
         errors += [f"catalog: {err}" for err in catalog["errors"]]
         report["catalog"] = {"revision": catalog.get("revision"), "entries": catalog.get("entries")}
+    if pack.dokim_path is not None:
+        dokim = validate_dokim_groups(tree, pack.dokim_path)
+        errors += [f"dokim: {err}" for err in dokim["errors"]]
+        report["dokim"] = {"revision": dokim["revision"], "groups": dokim["groups"]}
     if not errors:
         audit = audit_tree(tree)
         errors += [f"audit: {finding['message']}" for finding in audit["errors"]]

@@ -349,38 +349,46 @@ def load_document(path: str | Path) -> Any:
 # Locating and loading the active catalog
 # ---------------------------------------------------------------------------
 
-def _pack_catalog(pack_dir: str | Path) -> Path | None:
+def _pack_member(pack_dir: str | Path, filename: str, key: str) -> Path | None:
     root = Path(pack_dir).expanduser().resolve()
     manifest = root / PACK_MANIFEST_FILENAME
-    rel = CATALOG_FILENAME
+    rel = filename
     if manifest.is_file():
         try:
             raw = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raw = {}
-        if isinstance(raw, dict) and raw.get("catalog_file"):
-            rel = str(raw["catalog_file"]).strip()
+        if isinstance(raw, dict) and raw.get(key):
+            rel = str(raw[key]).strip()
     candidate = (root / rel).resolve()
     if candidate != root and root not in candidate.parents:
         return None
     return candidate if candidate.is_file() else None
 
 
-def catalog_path(tree_path: str | Path | None = None) -> Path | None:
-    """The catalog file for a Soul Tree (YAML file or pack dir), or the active one; None when off."""
+def companion_path(filename: str, key: str, env: str, tree_path: str | Path | None = None) -> Path | None:
+    """A file that ships with a Soul Tree (YAML file or pack dir), or with the active one; None when off.
+
+    ``key`` names it in a pack's manifest. ``env`` overrides the active one; empty turns it off.
+    """
     if tree_path is None:
-        raw = os.environ.get("ATMA_ACTIVITY_CATALOG")
+        raw = os.environ.get(env)
         if raw is not None:
             return Path(raw.strip()).expanduser() if raw.strip() else None
         pack = os.environ.get("ATMA_SOUL_TREE_PACK", "").strip()
         if pack:
-            return _pack_catalog(pack)
+            return _pack_member(pack, filename, key)
         tree_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or DEFAULT_TREE_PATH
     tree_path = Path(tree_path).expanduser()
     if tree_path.is_dir():
-        return _pack_catalog(tree_path)
-    sibling = tree_path.parent / CATALOG_FILENAME
+        return _pack_member(tree_path, filename, key)
+    sibling = tree_path.parent / filename
     return sibling if sibling.is_file() else None
+
+
+def catalog_path(tree_path: str | Path | None = None) -> Path | None:
+    """The catalog file for a Soul Tree (YAML file or pack dir), or the active one; None when off."""
+    return companion_path(CATALOG_FILENAME, "catalog_file", "ATMA_ACTIVITY_CATALOG", tree_path)
 
 
 _lock = threading.Lock()
