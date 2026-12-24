@@ -7,16 +7,18 @@ answers the bridge graded, never from a claim or from time spent.
 |---|---|---|
 | Placement test | Every level from the first, stopping at the first one failed | The learner's level |
 | Level exam | One level | That level's result |
-| Skill check | Ten questions on one skill, with the answer after each | Nothing but proof of study |
+| Skill check | Ten questions on one skill, with the answer after each | No level; a pass is proof for that day |
 
 **Passing** a level needs 80% overall and at least 60% in every skill it asks. The learner's level is the
 highest one whose latest result is a pass, so failing it later lowers it. Questions the learner has seen least
 come first. "I don't know" is marked wrong and costs nothing else.
 
 **Dokim.** An ended session becomes one `study_session` record from the local provider `atma_exams`. The
-Japanese groups in `atma/soul_tree/dokim_groups.yaml` use it to confirm that day's check-ins: at least five
-attempts at the task's own skill, or ten in all for general study. An exam never checks a task in and
-never awards points itself. One session can confirm check-ins on several tasks.
+Japanese groups in `atma/soul_tree/dokim_groups.yaml` use it to confirm that day's check-ins, and only a pass
+counts. A task on one skill needs 80% of the questions a level asked on that skill, all answered and at least
+five of them. General study needs a passed level or skill check. After a failed exam the check-in stays
+unverified; a retake passed the same day confirms it. An exam never checks a task in and never awards points
+itself. One session can confirm check-ins on several tasks.
 
 **What it can't tell you.** Speaking and writing are listed as not tested; judging them needs a rubric and a
 judge. Listening uses the device's own voice for the language, so the script does reach the device. Without a

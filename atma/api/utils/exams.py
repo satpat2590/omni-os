@@ -526,6 +526,15 @@ def overview(cur, owner_id: int) -> List[Dict[str, Any]]:
 
 # ---------------------------------------------------------------- Dokim
 
+def could_prove(cur, owner_id: int, signals: Iterable[str]) -> bool:
+    """Whether exams can send one of ``signals`` though the owner hasn't sat one yet. The provider's row
+    appears with the first exam, and a check-in made before it still needs its pending check."""
+    if SIGNAL not in signals or not packs():
+        return False
+    cur.execute("SELECT 1 FROM public.plugin_configs WHERE owner_id = %s AND plugin_id = %s", (int(owner_id), PROVIDER))
+    return cur.fetchone() is None
+
+
 def _register_provider(cur, owner_id: int) -> None:
     """Exams are a Dokim provider like any plugin. ``local`` says there is nothing to sync. An owner who
     turned it off keeps it off."""
@@ -536,21 +545,43 @@ def _register_provider(cur, owner_id: int) -> None:
                    ON CONFLICT (owner_id, plugin_id) DO NOTHING""", (owner_id, PROVIDER, Json(compat)))
 
 
+PROOF_QUESTIONS = 5   # fewer than this on a skill is luck
+
+
+def _proof(pack: Pack, session: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> tuple[bool, set]:
+    """Whether the session was passed, and the skills it proves.
+
+    A skill is proven by the pack's pass mark over every question one level asked on it. "I don't know"
+    is wrong here, and a skill left unfinished proves nothing, so stopping while ahead doesn't help.
+    """
+    asked: Dict[tuple, List[Mapping[str, Any]]] = {}
+    for row in rows:
+        asked.setdefault((row["level"], row["skill"]), []).append(row)
+    skills = {skill for (_, skill), group in asked.items()
+              if len(group) >= PROOF_QUESTIONS and all(r["answered_at"] is not None for r in group)
+              and 100 * sum(bool(r["correct"]) for r in group) >= pack.pass_overall * len(group)}
+    if session["kind"] == "check":
+        return bool(skills), skills
+    return any(level["passed"] for level in (session["result"] or {}).get("levels", ())), skills
+
+
 def _record_evidence(cur, session: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> None:
-    """One record per ended session. "I don't know" is honest but isn't an attempt, so it isn't counted
-    here: clicking through an exam proves no study."""
+    """One record per ended session, passed or not. The Dokim groups accept only ``passed``."""
     tried = [r for r in rows if r.get("response") is not None]
     if not tried:
         return
     pack = get_pack(session["exam"])
-    skills: Dict[str, Dict[str, int]] = {}
+    skills: Dict[str, Dict[str, Any]] = {}
     for row in tried:
         tally = skills.setdefault(row["skill"], {"attempted": 0, "correct": 0})
         tally["attempted"] += 1
         tally["correct"] += bool(row["correct"])
     correct = sum(s["correct"] for s in skills.values())
+    passed, proven = _proof(pack, session, rows)
+    for skill, tally in skills.items():
+        tally["passed"] = skill in proven
     metrics = {"language": pack.language, "exam": pack.id, "revision": session["revision"], "kind": session["kind"],
-               "level": session["level"], "attempted": len(tried), "correct": correct, "skills": skills,
+               "level": session["level"], "attempted": len(tried), "correct": correct, "passed": passed, "skills": skills,
                "started_at": session["started_at"].isoformat(),
                "summary": f"{pack.name} {session['kind']}: {correct} of {len(tried)} correct"}
     digest = hashlib.sha256(json.dumps(metrics, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -566,8 +597,8 @@ def _record_evidence(cur, session: Mapping[str, Any], rows: Sequence[Mapping[str
 def settle(owner_id: int, *, task_id: Optional[int] = None, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
     """Confirm check-ins an exam already proves, now rather than at the next sweep.
 
-    Called after a session ends and after a check-in. Does nothing without a recent session, so a
-    check-in that is waiting for another provider doesn't use up its retries here.
+    Called after a session ends and after a check-in. Does nothing without a recent pass, so a
+    failed exam, or a check-in waiting for another provider, doesn't use up the check-in's retries.
     """
     from . import dokim_runner
     from .db import db
@@ -581,6 +612,7 @@ def settle(owner_id: int, *, task_id: Optional[int] = None, now: Optional[dateti
         "SELECT DISTINCT c.task_id FROM public.dokim_checks c "
         "  JOIN public.plugin_records r ON r.owner_id = c.owner_id AND r.plugin_id = %s "
         "   AND r.observed_at BETWEEN c.window_start AND c.window_end "
+        "   AND jsonb_path_exists(r.normalized, '$.**.passed ? (@ == true)') "
         " WHERE c.status = 'pending' "
         "   AND c.rule_snapshot::text LIKE '%%' || %s || '%%' "
         "   AND c.owner_id = %s AND r.observed_at BETWEEN %s AND %s" + clauses, tuple(params))
