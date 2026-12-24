@@ -62,7 +62,7 @@ def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
     for offset in [0,1,3,5,7]:
         clock = datetime(2027,1,4+offset,12,tzinfo=timezone.utc)
         awards.append(complete_task_record(task["id"],None)["points_earned"])
-    assert awards == [10,10,10,0,10]
+    assert awards == [10,10,10,0,11]  # the kept week adds 10% to the next
 
 
 def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):

@@ -91,7 +91,22 @@ that gate. Refit after every retrain: a calibration belongs to one model.
 
 Choose **New task** to set the activity, outcome, tag and schedule together. Automatic tagging considers the activity and outcome. Choosing a tree path yourself takes precedence over classification. In **Edit task**, keep the current tags, select a replacement or switch back to automatic classification.
 
-For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. Each accepted routine check-in earns 10 points. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **Soul Tree** uses the current tree for rollups.
+For a daily gym goal choose **Daily**. For gym every third day choose three. For three flexible gym days choose **Days per week** and three. The task list shows the current count and target. See [Points](#points) for what a check-in earns. Once today's check-in or the period target is recorded, the check-in control is disabled. **History** retains each recorded completion and optional note after edits or archival. **Soul Tree** uses the current tree for rollups.
+
+## Points
+
+A check-in earns **10 × path level × streak**, rounded, and at least 1.
+
+| Part | How it grows |
+|---|---|
+| Path level | A path is a skill: the second level of the Soul Tree, such as Languages → Japanese, with everything under it. Level 2 takes 5 days of practice, level 3 takes 15, level 4 takes 30, up to level 10 at 225. Each level adds 20%. Levels never drop. A task on a broad area only, such as Movement, stays at level 1. |
+| Streak | Each week you keep a routine adds 10%, up to double. A missed week takes one step back. A weekly routine is kept by meeting its target, a daily one by checking in on 6 of 7 days. |
+| Quality | One-off tasks only: 4 or 5 adds 20%; 1 or 2 takes 20% off. A routine pays for showing up. |
+| Late | A task finished after its due date earns half. |
+
+Errands earn nothing. The award and its parts are stored with the check-in (`check_in.award`) and never
+recalculated. Whether the points are verified is Dokim's decision. The numbers live in
+`api/utils/points.py`.
 
 ## Structure
 
