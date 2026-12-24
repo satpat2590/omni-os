@@ -1,5 +1,5 @@
 import { ArrowLeft, Search, Sparkles, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type Connection,
@@ -80,11 +80,34 @@ export function SoulTreePicker({
     }
   }
 
-  const needle = query.trim().toLowerCase();
-  const matches =
-    Array.isArray(tags) && needle
-      ? tags.filter((t) => tagLabel(t).toLowerCase().includes(needle)).slice(0, 12)
-      : [];
+  const indexedTags = useMemo(() => {
+    if (!Array.isArray(tags)) return [];
+    return tags.map((tag) => {
+      const label = tagLabel(tag);
+      return { tag, label, labelLower: label.toLowerCase() };
+    });
+  }, [tags]);
+
+  const matches = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle || indexedTags.length === 0) return [];
+    const tokens = needle.split(/\s+/).filter(Boolean);
+    const found: Array<{ tag: Tag; label: string }> = [];
+    for (const entry of indexedTags) {
+      let ok = true;
+      for (const tok of tokens) {
+        if (!entry.labelLower.includes(tok)) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        found.push({ tag: entry.tag, label: entry.label });
+        if (found.length >= 12) break;
+      }
+    }
+    return found;
+  }, [indexedTags, query]);
 
   return (
     <fieldset
@@ -197,9 +220,8 @@ export function SoulTreePicker({
 
       {matches.length > 0 && (
         <ul className="max-h-48 space-y-1 overflow-y-auto" aria-label="Matching paths">
-          {matches.map((tag) => {
+          {matches.map(({ tag, label }) => {
             const palette = domainPalette(tag.category);
-            const label = tagLabel(tag);
             return (
               <li key={tag.id}>
                 <button

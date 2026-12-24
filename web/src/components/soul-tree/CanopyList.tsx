@@ -1,32 +1,39 @@
-import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, FolderTree, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { domainPalette } from "../../theme/domains";
-import type { LayoutNode, TreeLayout } from "./treeLayout";
+import {
+  type CatalogNode,
+  formatCompactCount,
+  formatRecency,
+  isWithinSubtree,
+  type SoulTreeIndex,
+  searchSoulTreeIndex,
+} from "./treeIndex";
+import type { TreeMode } from "./treeLayout";
 
 export interface CanopyListProps {
-  layout: TreeLayout;
+  index: SoulTreeIndex;
+  focusRootId: string;
+  mode: TreeMode;
   theme: "dark" | "light";
   searchQuery: string;
   selectedNodeId: string | null;
-  onSelectNode: (node: LayoutNode) => void;
+  onSelectNode: (node: CatalogNode) => void;
+  onDrillDown?: (nodeId: string) => void;
   dharmaDocked?: boolean;
 }
 
-interface OutlineNode {
-  node: LayoutNode;
-  children: OutlineNode[];
+interface VisibleRow {
+  node: CatalogNode;
+  level: number;
+  hasChildren: boolean;
+  isExpanded: boolean;
+  isSearchResult?: boolean;
 }
 
-function formatShortRecency(iso: string | null): string {
-  if (!iso) return "";
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return "";
-  const days = Math.floor((Date.now() - ts) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "1d ago";
-  if (days < 30) return `${days}d ago`;
-  return `${Math.floor(days / 30)}mo ago`;
-}
+const ROW_HEIGHT = 54;
+const OVERSCAN = 8;
+const FALLBACK_RENDER_LIMIT = 120;
 
 function HighlightMatch({ text, query, highlightBg }: { text: string; query: string; highlightBg: string }) {
   const q = query.trim();
@@ -44,241 +51,450 @@ function HighlightMatch({ text, query, highlightBg }: { text: string; query: str
   );
 }
 
+function sortChildren(nodes: CatalogNode[]): CatalogNode[] {
+  return [...nodes].sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.activeTasks !== a.activeTasks) return b.activeTasks - a.activeTasks;
+    if (b.descendantCount !== a.descendantCount) return b.descendantCount - a.descendantCount;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 export function CanopyList({
-  layout,
+  index,
+  focusRootId,
+  mode,
   theme,
   searchQuery,
   selectedNodeId,
   onSelectNode,
+  onDrillDown,
   dharmaDocked = false,
 }: CanopyListProps) {
   const isDark = theme === "dark";
   const normalizedQuery = searchQuery.trim().toLowerCase();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [litOnly, setLitOnly] = useState(false);
 
-  // Build hierarchical tree structure from layout.nodes preserving order and sorting lit branches first.
-  const roots = useMemo<OutlineNode[]>(() => {
-    const childrenMap = new Map<string, LayoutNode[]>();
-    for (const n of layout.nodes) {
-      if (!n.parentId) continue;
-      const list = childrenMap.get(n.parentId);
-      if (list) list.push(n);
-      else childrenMap.set(n.parentId, [n]);
-    }
+  const focusNode = index.byId.get(focusRootId) ?? index.byId.get("root");
 
-    const build = (parentId: string): OutlineNode[] => {
-      const kids = [...(childrenMap.get(parentId) ?? [])].sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        if (b.activeTasks !== a.activeTasks) return b.activeTasks - a.activeTasks;
-        return a.name.localeCompare(b.name);
-      });
-      return kids.map((child) => ({
-        node: child,
-        children: build(child.id),
-      }));
-    };
-
-    return build("root");
-  }, [layout]);
-
-  // Expand all L1 domains by default so the canopy feels immediately open and scannable.
+  // Expand immediate children of the current focus root by default so the canopy opens immediately.
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const initial = new Set<string>();
-    for (const n of layout.nodes) {
-      if (n.depth === 1) initial.add(n.id);
+    if (focusNode) {
+      for (const cid of focusNode.childIds) initial.add(cid);
     }
     return initial;
   });
 
-  // Filter outline when searching; keep any branch whose name/path or descendant matches.
-  const filteredRoots = useMemo<OutlineNode[]>(() => {
-    if (!normalizedQuery) return roots;
-    const filterBranch = (item: OutlineNode): OutlineNode | null => {
-      const selfMatch =
-        item.node.name.toLowerCase().includes(normalizedQuery) ||
-        item.node.path.toLowerCase().includes(normalizedQuery);
-      const matchingChildren = item.children.map(filterBranch).filter((c): c is OutlineNode => c !== null);
-      if (selfMatch || matchingChildren.length > 0) {
-        return { node: item.node, children: matchingChildren };
-      }
-      return null;
-    };
-    return roots.map(filterBranch).filter((c): c is OutlineNode => c !== null);
-  }, [normalizedQuery, roots]);
+  // Reset scroll and open first tier whenever focusRootId changes.
+  useEffect(() => {
+    const next = new Set<string>();
+    const root = index.byId.get(focusRootId) ?? index.byId.get("root");
+    if (root && root.childIds.length <= 16) {
+      for (const cid of root.childIds) next.add(cid);
+    }
+    setExpanded(next);
+    setScrollTop(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [focusRootId, index]);
 
-  const toggleExpand = (id: string) => {
+  // Measure scroll viewport height for windowed virtualization (10,000+ rows -> ~25 DOM nodes).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setViewportHeight(el.clientHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const toggleExpand = useCallback((id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
+  }, []);
 
-  const borderSubtle = isDark ? "var(--border-subtle, #292c2b)" : "var(--border-subtle, #dadcd7)";
-  const inkPrimary = isDark ? "var(--ink-primary, #f1f2eb)" : "var(--ink-primary, #141614)";
-  const inkSecondary = isDark ? "var(--ink-secondary, #b7bcb9)" : "var(--ink-secondary, #4a504c)";
-  const inkMuted = isDark ? "var(--ink-muted, #979c99)" : "var(--ink-muted, #6b726d)";
-  const surfaceGlass = isDark ? "var(--surface-1, #151716)" : "var(--surface-1, #fbfbf8)";
+  const handleExpandOneLevel = useCallback(() => {
+    const root = index.byId.get(focusRootId) ?? index.byId.get("root");
+    if (!root) return;
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      const toAdd: string[] = [];
+      for (const cid of root.childIds) {
+        const child = index.byId.get(cid);
+        if (!child || child.childIds.length === 0) continue;
+        if (!prev.has(cid)) {
+          toAdd.push(cid);
+        } else {
+          for (const gcid of child.childIds) {
+            const grand = index.byId.get(gcid);
+            if (grand && grand.childIds.length > 0) toAdd.push(gcid);
+          }
+        }
+      }
+      for (const id of toAdd) next.add(id);
+      return next;
+    });
+  }, [focusRootId, index]);
+
+  const handleCollapseAll = useCallback(() => {
+    setExpanded(new Set());
+  }, []);
+
+  // Build flat visible row array (only walks expanded branches — O(visible), never mounts 10k DOM nodes).
+  const visibleRows = useMemo<VisibleRow[]>(() => {
+    if (!focusNode) return [];
+
+    if (normalizedQuery) {
+      const rawMatches = searchSoulTreeIndex(index, normalizedQuery, {
+        limit: 200,
+        scopeRootId: focusRootId,
+      });
+      const scopedMatches =
+        focusRootId === "root"
+          ? rawMatches
+          : rawMatches.filter((n) => n.id !== focusRootId && isWithinSubtree(n, focusRootId));
+      const filtered = litOnly ? scopedMatches.filter((n) => n.isLit || n.activeTasks > 0) : scopedMatches;
+      return filtered.map((node) => ({
+        node,
+        level: 1,
+        hasChildren: node.childIds.length > 0,
+        isExpanded: false,
+        isSearchResult: true,
+      }));
+    }
+
+    const rows: VisibleRow[] = [];
+    const livingFilter = mode === "living";
+
+    const getVisibleChildren = (parent: CatalogNode, level: number): CatalogNode[] => {
+      const kids: CatalogNode[] = [];
+      for (const cid of parent.childIds) {
+        const child = index.byId.get(cid);
+        if (!child) continue;
+        if (litOnly && !child.subtreeActive) continue;
+        kids.push(child);
+      }
+      const sorted = sortChildren(kids);
+      if (!livingFilter || level === 1) return sorted;
+
+      // In living mode below tier 1, keep active branches plus up to 3 frontier buds.
+      const active = sorted.filter((c) => c.subtreeActive);
+      const dormant = sorted.filter((c) => !c.subtreeActive).slice(0, 3);
+      return [...active, ...dormant];
+    };
+
+    const walk = (parent: CatalogNode, level: number) => {
+      const kids = getVisibleChildren(parent, level);
+      for (const child of kids) {
+        const childVisibleKids = getVisibleChildren(child, level + 1);
+        const hasChildren = childVisibleKids.length > 0;
+        const isExpanded = hasChildren && expanded.has(child.id);
+        rows.push({
+          node: child,
+          level,
+          hasChildren,
+          isExpanded,
+        });
+        if (isExpanded) {
+          walk(child, level + 1);
+        }
+      }
+    };
+
+    walk(focusNode, 1);
+    return rows;
+  }, [expanded, focusNode, focusRootId, index, litOnly, mode, normalizedQuery]);
+
+  // Compute virtualized slice window.
+  const totalRows = visibleRows.length;
+  const isVirtualized = viewportHeight > 0 && totalRows > 40;
+  const startIndex = isVirtualized ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
+  const endIndex = isVirtualized
+    ? Math.min(totalRows, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN)
+    : Math.min(totalRows, FALLBACK_RENDER_LIMIT);
+
+  const slicedRows = visibleRows.slice(startIndex, endIndex);
+  const topPad = isVirtualized ? startIndex * ROW_HEIGHT : 0;
+  const bottomPad = isVirtualized ? Math.max(0, (totalRows - endIndex) * ROW_HEIGHT) : 0;
+
+  const scopeTotalCount = focusNode ? focusNode.descendantCount : index.totalCatalogNodes - 1;
   const highlightBg = isDark ? "rgba(200, 250, 132, 0.24)" : "rgba(63, 109, 19, 0.2)";
-
-  const renderBranch = (item: OutlineNode, level: number) => {
-    const { node, children } = item;
-    const hasChildren = children.length > 0;
-    const isExpanded = normalizedQuery.length > 0 || expanded.has(node.id);
-    const isSelected = node.id === selectedNodeId;
-    const palette = domainPalette(node.category);
-    const creditSum = node.verifiedPoints + node.selfVerifiedPoints + node.unverifiedPoints;
-    const verifiedRatio = creditSum > 0 ? (node.verifiedPoints + node.selfVerifiedPoints) / creditSum : 0;
-    const recency = formatShortRecency(node.lastCompletedAt);
-
-    return (
-      <li key={node.id}>
-        <div
-          className="group flex items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors"
-          style={{
-            marginLeft: `${(level - 1) * 1.15}rem`,
-            background: isSelected ? (isDark ? `${palette.base}20` : `${palette.base}1c`) : surfaceGlass,
-            borderColor: isSelected ? palette.base : borderSubtle,
-            backdropFilter: "blur(14px)",
-          }}
-        >
-          {hasChildren ? (
-            <button
-              type="button"
-              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.name}`}
-              aria-expanded={isExpanded}
-              onClick={() => toggleExpand(node.id)}
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0"
-              style={{ color: inkSecondary, minHeight: "1.5rem" }}
-            >
-              {isExpanded ? (
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-          ) : (
-            <span className="inline-block h-6 w-6 shrink-0" aria-hidden="true" />
-          )}
-
-          <button
-            type="button"
-            aria-current={isSelected ? "true" : undefined}
-            onClick={() => onSelectNode(node)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left"
-            style={{ color: inkPrimary, minHeight: "1.75rem" }}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              {/* Botanical glow dot / dormant bud indicator */}
-              <span
-                className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: node.isLit ? palette.base : "transparent",
-                  border: node.isLit ? `1px solid ${palette.core}` : `1.5px solid ${palette.base}88`,
-                  boxShadow: node.isLit && isDark ? `0 0 8px ${palette.base}99` : "none",
-                  opacity: node.isLit || node.activeTasks > 0 ? 1 : 0.45,
-                }}
-              />
-
-              <span
-                className={`truncate ${node.depth === 1 ? "text-base font-semibold" : "text-sm font-medium"}`}
-                style={{
-                  fontFamily: 'var(--font-sans, "Space Grotesk Variable", sans-serif)',
-                  opacity: node.isLit || node.activeTasks > 0 || node.depth === 1 ? 1 : 0.72,
-                }}
-              >
-                <HighlightMatch text={node.name} query={searchQuery} highlightBg={highlightBg} />
-              </span>
-
-              {node.hasVerified && (
-                <span
-                  title="Contains Dokim-verified points"
-                  className="inline-flex shrink-0 items-center"
-                  style={{ color: isDark ? palette.core : palette.deep }}
-                >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              )}
-
-              {node.activeTasks > 0 && (
-                <span
-                  className="shrink-0 rounded-full border px-2 py-0.5 text-[11px]"
-                  style={{ borderColor: borderSubtle, color: inkSecondary }}
-                >
-                  {node.activeTasks} active
-                </span>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-3">
-              {recency && (
-                <span className="hidden text-xs sm:inline" style={{ color: inkMuted }}>
-                  {recency}
-                </span>
-              )}
-
-              {/* Mini verified vs unverified bar */}
-              {creditSum > 0 && (
-                <span
-                  className="hidden h-1.5 w-12 overflow-hidden rounded-full sm:inline-flex"
-                  style={{ background: isDark ? "rgba(214,232,224,0.12)" : "rgba(22,36,28,0.12)" }}
-                  title={`${Math.round(node.verifiedPoints + node.selfVerifiedPoints)} trusted / ${Math.round(node.unverifiedPoints)} unverified`}
-                >
-                  <span style={{ width: `${verifiedRatio * 100}%`, backgroundColor: palette.base }} />
-                </span>
-              )}
-
-              <span
-                className="min-w-[3.5rem] text-right text-xs font-semibold tabular-nums"
-                style={{
-                  fontFamily: 'var(--font-mono, "IBM Plex Mono", monospace)',
-                  color: node.isLit ? (isDark ? palette.core : palette.deep) : inkMuted,
-                }}
-              >
-                {Math.round(node.points)} pts
-              </span>
-            </div>
-          </button>
-        </div>
-
-        {hasChildren && isExpanded && (
-          <ul className="m-0 mt-1.5 list-none space-y-1.5 p-0">
-            {children.map((child) => renderBranch(child, level + 1))}
-          </ul>
-        )}
-      </li>
-    );
-  };
 
   return (
     <div
-      className="h-full w-full overflow-y-auto px-4 pt-28 pb-24 sm:px-6"
+      ref={scrollRef}
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      className="h-full w-full overflow-y-auto px-4 pt-40 pb-24 sm:px-6 md:pt-36"
       style={{
         paddingRight: dharmaDocked ? "min(25rem, 40vw)" : undefined,
-        background: isDark
-          ? "var(--bg-radial, radial-gradient(ellipse 75% 60% at 50% 82%, rgba(28, 60, 57, 0.28) 0%, #101110 72%))"
-          : "var(--bg-radial, radial-gradient(ellipse 75% 60% at 50% 82%, rgba(212, 224, 214, 0.5) 0%, #f5f5f0 72%))",
-        color: inkPrimary,
+        background: "var(--bg-radial)",
+        color: "var(--ink-primary)",
       }}
     >
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center justify-between text-xs" style={{ color: inkSecondary }}>
-          <span>
-            Showing {layout.nodes.length - 1} {layout.mode === "living" ? "living" : "catalog"} branches
+        {/* Toolbar */}
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{ color: "var(--ink-secondary)" }}
+        >
+          <span className="font-mono tabular-nums">
+            {normalizedQuery
+              ? `${totalRows} match${totalRows === 1 ? "" : "es"} for “${searchQuery.trim()}”`
+              : `${totalRows} visible · ${formatCompactCount(scopeTotalCount)} in ${
+                  focusNode && focusNode.id !== "root" ? focusNode.name : "catalog"
+                }`}
           </span>
-          {normalizedQuery && <span>Filtering by “{searchQuery.trim()}”</span>}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={litOnly}
+              onClick={() => setLitOnly((v) => !v)}
+              className="cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors"
+              style={{
+                background: litOnly ? "var(--surface-active)" : "var(--surface-1)",
+                borderColor: litOnly ? "var(--lime)" : "var(--border-subtle)",
+                color: litOnly ? "var(--lime)" : "var(--ink-secondary)",
+              }}
+            >
+              Active only
+            </button>
+            {!normalizedQuery && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleExpandOneLevel}
+                  className="cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                  style={{
+                    background: "var(--surface-1)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  Expand tier
+                </button>
+                {expanded.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleCollapseAll}
+                    className="cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                    style={{
+                      background: "var(--surface-1)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    Collapse all
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
-        {filteredRoots.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <div
-            className="rounded-2xl border px-6 py-10 text-center text-sm"
-            style={{ background: surfaceGlass, borderColor: borderSubtle, color: inkSecondary }}
+            className="rounded-xl border px-6 py-10 text-center text-sm"
+            style={{
+              background: "var(--surface-1)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--ink-secondary)",
+            }}
           >
-            No Soul Tree branches match “{searchQuery.trim()}”.
+            {normalizedQuery
+              ? `No Soul Tree branches match “${searchQuery.trim()}”.`
+              : litOnly
+                ? "No active branches in this scope yet."
+                : "No branches in this scope."}
           </div>
         ) : (
-          <ul aria-label="Soul Tree canopy list" className="m-0 list-none space-y-2 p-0">
-            {filteredRoots.map((item) => renderBranch(item, 1))}
+          <ul
+            aria-label="Soul Tree canopy list"
+            className="m-0 list-none p-0"
+            style={{
+              paddingTop: `${topPad}px`,
+              paddingBottom: `${bottomPad}px`,
+            }}
+          >
+            {slicedRows.map((row) => {
+              const { node, level, hasChildren, isExpanded, isSearchResult } = row;
+              const isSelected = node.id === selectedNodeId;
+              const palette = domainPalette(node.category);
+              const creditSum = node.verifiedPoints + node.selfVerifiedPoints + node.unverifiedPoints;
+              const verifiedRatio =
+                creditSum > 0 ? (node.verifiedPoints + node.selfVerifiedPoints) / creditSum : 0;
+              const recency = formatRecency(node.lastCompletedAt, "short");
+              const indentRem = Math.min(6, (level - 1) * 1.1);
+
+              return (
+                <li key={node.id} className="pb-1.5" style={{ minHeight: `${ROW_HEIGHT}px` }}>
+                  <div
+                    className="group flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors"
+                    style={{
+                      marginLeft: `${indentRem}rem`,
+                      background: isSelected
+                        ? isDark
+                          ? `${palette.base}20`
+                          : `${palette.base}1c`
+                        : "var(--surface-1)",
+                      borderColor: isSelected ? palette.base : "var(--border-subtle)",
+                    }}
+                  >
+                    {!isSearchResult &&
+                      (hasChildren ? (
+                        <button
+                          type="button"
+                          aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.name}`}
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleExpand(node.id)}
+                          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0"
+                          style={{ color: "var(--ink-secondary)", minHeight: "1.5rem" }}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="inline-block h-6 w-6 shrink-0" aria-hidden="true" />
+                      ))}
+
+                    <button
+                      type="button"
+                      aria-current={isSelected ? "true" : undefined}
+                      onClick={() => onSelectNode(node)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left"
+                      style={{ color: "var(--ink-primary)", minHeight: "1.9rem" }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full"
+                            style={{
+                              backgroundColor: node.isLit ? palette.base : "transparent",
+                              border: node.isLit
+                                ? `1px solid ${palette.core}`
+                                : `1.5px solid ${palette.base}88`,
+                              boxShadow: node.isLit && isDark ? `0 0 8px ${palette.base}88` : "none",
+                              opacity: node.isLit || node.activeTasks > 0 ? 1 : 0.48,
+                            }}
+                          />
+
+                          <span
+                            className={`truncate ${
+                              level === 1 && !isSearchResult
+                                ? "text-[15px] font-semibold"
+                                : "text-sm font-medium"
+                            }`}
+                            style={{
+                              fontFamily: 'var(--font-sans, "Space Grotesk Variable", sans-serif)',
+                              opacity: node.isLit || node.activeTasks > 0 || level === 1 ? 1 : 0.78,
+                            }}
+                          >
+                            <HighlightMatch text={node.name} query={searchQuery} highlightBg={highlightBg} />
+                          </span>
+
+                          {node.hasVerified && (
+                            <span
+                              title="Contains Dokim-verified points"
+                              className="inline-flex shrink-0 items-center"
+                              style={{ color: isDark ? palette.core : palette.deep }}
+                            >
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                          )}
+
+                          {node.descendantCount > 0 && (
+                            <span
+                              className="shrink-0 font-mono text-[10px] tabular-nums"
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              {formatCompactCount(node.descendantCount)}
+                            </span>
+                          )}
+
+                          {node.activeTasks > 0 && (
+                            <span
+                              className="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px]"
+                              style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
+                            >
+                              {node.activeTasks} active
+                            </span>
+                          )}
+                        </div>
+
+                        {isSearchResult && node.pathSegments.length > 1 && (
+                          <div
+                            className="mt-0.5 truncate pl-4 text-[11px]"
+                            style={{ color: "var(--ink-muted)" }}
+                          >
+                            {node.pathSegments.slice(0, -1).join(" › ")}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        {recency && (
+                          <span className="hidden text-xs sm:inline" style={{ color: "var(--ink-muted)" }}>
+                            {recency}
+                          </span>
+                        )}
+
+                        {creditSum > 0 && (
+                          <span
+                            className="hidden h-1.5 w-12 overflow-hidden rounded-full sm:inline-flex"
+                            style={{
+                              background: isDark ? "rgba(214,232,224,0.12)" : "rgba(22,36,28,0.12)",
+                            }}
+                            title={`${Math.round(node.verifiedPoints + node.selfVerifiedPoints)} trusted / ${Math.round(node.unverifiedPoints)} unverified`}
+                          >
+                            <span
+                              style={{ width: `${verifiedRatio * 100}%`, backgroundColor: palette.base }}
+                            />
+                          </span>
+                        )}
+
+                        <span
+                          className="min-w-[3.5rem] text-right font-mono text-xs font-semibold tabular-nums"
+                          style={{
+                            color: node.isLit ? (isDark ? palette.core : palette.deep) : "var(--ink-muted)",
+                          }}
+                        >
+                          {Math.round(node.points)} pts
+                        </span>
+                      </div>
+                    </button>
+
+                    {node.childIds.length > 0 && onDrillDown && (
+                      <button
+                        type="button"
+                        aria-label={`Drill into ${node.name}`}
+                        title={`Focus ${node.name} subtree`}
+                        onClick={() => onDrillDown(node.id)}
+                        className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border bg-transparent p-0 transition-colors hover:border-[var(--lime)] hover:text-[var(--lime)]"
+                        style={{
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--ink-muted)",
+                          minHeight: "1.75rem",
+                        }}
+                      >
+                        <FolderTree className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
