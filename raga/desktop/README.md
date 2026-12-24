@@ -1,6 +1,12 @@
 # Raga desktop
 
-The standalone listening room belongs to the Raga domain. This first build works offline and does not need a database server, Spotify account, microphone or system audio capture. Spotify opens official track links in an external player. No Spotify audio enters Raga.
+Raga opens in Producer and works offline without an Omni server, account or database service. Use the keyboard, piano roll and drum pads, or choose **Voice to notes** for local microphone transcription. The microphone opens only when you start a take. See [composing and performing](../../docs/RAGA-PERFORM.md#producer).
+
+## Windows
+
+Download the Windows artifact from [Raga desktop packages](../../docs/RAGA-DESKTOP.md), unzip it and run the NSIS setup executable. Open Raga directly from Windows. To build locally with the prerequisites below, run `npm ci` then `npm run tauri build -- --bundles nsis` on Windows. The installer appears in `src-tauri/target/release/bundle/nsis/`. For voice input, select a default recording device and allow desktop apps to access the microphone in Windows privacy settings.
+
+## Build
 
 Install a stable Rust toolchain, Node 22.12+ and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). On Linux include ALSA and D-Bus development headers, pkg-config and an unlocked Secret Service. From this directory run `npm ci` and `npm run tauri dev`, or `npm run tauri build` for the host platform. On macOS use `npm run update:mac` for the installed app. The standard local `npm run tauri build` and `npm run tauri build -- --bundles app` commands follow the same update path.
 
@@ -16,13 +22,11 @@ Start with the three synthesized Room Studies or choose **Add folders**. Raga in
 
 - For free downloads, start with the [Incompetech catalog](https://incompetech.com/music/royalty-free/music.html). Check the specific track license. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) permits adaptation with credit, a license link and a note describing changes. Keep credits with each playlist.
 - For [Bandcamp purchases](https://get.bandcamp.help/en/articles/15263234-in-which-formats-can-i-download-my-purchases), choose FLAC, WAV or MP3 and extract the files into an added folder. A download alone does not grant remix distribution or public performance rights.
-- For subscription streaming, use [Spotify’s supported DJ software](https://support.spotify.com/us/article/dj-integration/) for private practice or a [TIDAL DJ partner](https://tidal.com/djs). These integrations run separately. Raga does not decode streaming-service caches or route Spotify through its decks. See the [Spotify developer policy](https://developer.spotify.com/policy).
-
 ## Optional host
 
-See [host setup](../../docs/RAGA-HOST.md). In Host, enter your HTTPS origin and one-time invitation. The system credential store holds one pairing. Reconnect uses that saved pairing. Disconnect stops playback and Forget removes the local credential. Revoke the device on the host separately. Refresh reloads shared folders and project revisions. Host streams are available only on this page.
+See [host setup](../../docs/RAGA-HOST.md). In **Omni**, choose **Use this computer** for an existing local Raga service, or **Another computer** for an HTTPS origin on a different machine. Enter a one-time invitation from that host. The system credential store holds one pairing. Reconnect uses that saved pairing. Disconnect stops playback and Forget removes the local credential. Revoke the device on the host separately. Refresh reloads shared folders and project revisions. Omni streams are available only on this page.
 
-Project notes and explicitly uploaded WAVs are shared with other devices that have the projects grant. A conflict preserves the draft so it can be saved as a new project. Unsaved notes survive page navigation in this window until you discard them or close it. Waves download to a new file after checksum verification. Studio sessions remain local.
+Project notes and explicitly uploaded WAVs are shared with other devices that have the projects grant. A conflict preserves the draft so it can be saved as a new project. Unsaved notes survive page navigation in this window until you discard them or close it. Waves download to a new file after checksum verification. Studio sessions remain local. Move editable Producer projects manually with **Save project as…** and **Open project**. Host uploads are limited to 32 MiB per WAV.
 
 ## Verification
 

@@ -168,3 +168,79 @@
     padding: 6px;
   }
 }
+
+.engines button[aria-pressed="true"] {
+  background: #314328;
+  color: var(--lime);
+  border-color: #76944f;
+}
+.bloom {
+  padding: 20px;
+  border: 1px solid #38403a;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #202620, #101311);
+}
+.notes,
+.tones {
+  display: grid;
+  gap: 8px;
+}
+.notes span {
+  display: block;
+  margin-top: 5px;
+}
+.bloom {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24% 1fr;
+  gap: 22px;
+  margin-top: 10px;
+  background: radial-gradient(ellipse at 10% 60%, #24362c, #101613 60%);
+}
+.bloom svg {
+  width: 100%;
+  max-height: 224px;
+  fill: none;
+  stroke-width: 0.65;
+  stroke-opacity: 0.65;
+}
+.bloom g {
+  animation: chord 0.7s ease-out;
+}
+@keyframes chord {
+  from {
+    transform: rotate(-20deg) scale(0.73);
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bloom g {
+    animation: none;
+  }
+}
+.tones {
+  grid-template-columns: 1fr 1fr;
+  margin: 14px 0;
+  gap: 24px;
+}
+.notes {
+  grid-template-columns: repeat(8, 1fr);
+}
+.notes button {
+  height: 86px;
+  border-bottom: 4px solid #496153;
+  background: linear-gradient(#333f38, #1b211c);
+}
+.notes button.hit span {
+  color: #283427;
+}
+@media (max-width: 1000px) {
+  .bloom {
+    padding: 12px;
+    gap: 10px;
+    grid-template-columns: 18% 1fr;
+  }
+  .notes {
+    gap: 3px;
+  }
+}

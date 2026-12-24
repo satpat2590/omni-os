@@ -1,6 +1,8 @@
 # Raga desktop distribution
 
-Raga remains an optional Omni domain. Adding `raga` through **Omni → Domains → Add domain** makes **Open Raga** available in the Omni application's Domains section. Install the Raga bundle in the current user's Applications directory, or register it with Launch Services by opening it once. The launcher checks the bundle identifier before opening. The installation never enrolls a device, enables Spotify, starts a tunnel or migrates a database.
+Raga runs independently. On Windows, extract the Windows artifact and run the setup executable. Launch Raga and start in Producer without signing in. Choose **Omni** only if you want to pair with an existing [Raga host](RAGA-HOST.md). A desktop client can use an HTTPS host on a different machine, including a Mac running Omni. **Use this computer** selects the default loopback address on a machine already running the host. Installing the desktop app does not install a host.
+
+On macOS, Raga is also an optional Omni domain. Adding `raga` through **Omni → Domains → Add domain** makes **Open Raga** available in the Omni application's Domains section. Install the Raga bundle in the current user's Applications directory, or register it with Launch Services by opening it once. The launcher checks the bundle identifier before opening. The installation never enrolls a device, enables Spotify, starts a tunnel or migrates a database.
 
 ## Desktop builds
 

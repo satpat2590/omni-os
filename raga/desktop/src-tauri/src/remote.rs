@@ -14,7 +14,7 @@ static EPOCH: AtomicUsize = AtomicUsize::new(0);
 static ACCESS: Mutex<()> = Mutex::new(());
 
 fn endpoint(raw: &str) -> Result<String, String> {
-    let url = Url::parse(raw).map_err(|_| "Enter the HTTPS origin of your Omni host")?;
+    let url = Url::parse(raw).map_err(|_| "Enter the address of your Omni host")?;
     if !(url.scheme() == "https"
         || url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "[::1]")))
         || !url.username().is_empty()
@@ -23,7 +23,9 @@ fn endpoint(raw: &str) -> Result<String, String> {
         || url.query().is_some()
         || url.fragment().is_some()
     {
-        return Err("Use an HTTPS origin without a path or credentials".into());
+        return Err(
+            "Use HTTPS for remote hosts or HTTP on loopback, without a path or credentials".into(),
+        );
     }
     Ok(format!("{}api/raga/v1", url.as_str()))
 }
@@ -73,22 +75,6 @@ fn read_json(req: RequestBuilder) -> Result<Value, String> {
 fn uuid(v: &Value) -> Result<Uuid, String> {
     Uuid::parse_str(v.as_str().unwrap_or_default()).map_err(|_| "Invalid identifier".into())
 }
-fn spotify_url(raw: &str) -> Result<String, String> {
-    if raw.is_empty() {
-        return Ok("https://open.spotify.com/".into());
-    }
-    let id = raw
-        .strip_prefix("spotify:track:")
-        .or_else(|| raw.strip_prefix("https://open.spotify.com/track/"))
-        .unwrap_or_default()
-        .split('?')
-        .next()
-        .unwrap_or_default();
-    if id.len() != 22 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        return Err("Enter an official Spotify track link or URI".into());
-    }
-    Ok(format!("https://open.spotify.com/track/{id}"))
-}
 #[tauri::command]
 pub fn remote_stop(output: State<Output>) {
     let guard = output.lock().unwrap();
@@ -100,16 +86,6 @@ pub fn remote_stop(output: State<Output>) {
 #[tauri::command]
 pub fn remote_ticket() -> usize {
     EPOCH.fetch_add(1, Relaxed) + 1
-}
-
-#[tauri::command]
-pub fn spotify_open(output: State<Output>, link: String) -> Result<(), String> {
-    let url = spotify_url(&link)?;
-    let guard = output.lock().unwrap();
-    if let Some(player) = guard.as_ref() {
-        player.sink.stop()
-    }
-    open::that_detached(url).map_err(|_| "Could not open Spotify".into())
 }
 
 #[tauri::command]
@@ -409,7 +385,7 @@ mod tests {
         mock.join().unwrap();
     }
     #[test]
-    fn origins_and_spotify_links() {
+    fn private_host_origins() {
         assert_eq!(
             endpoint("https://music.example").unwrap(),
             "https://music.example/api/raga/v1"
@@ -422,9 +398,8 @@ mod tests {
         ] {
             assert!(endpoint(origin).is_err())
         }
-        assert!(
-            spotify_url("https://open.spotify.com/track/0000000000000000000000?si=123").is_ok()
-        );
-        assert!(spotify_url("https://open.spotify.com.evil/track/0000000000000000000000").is_err());
+        for origin in ["http://127.0.0.1:8614", "http://[::1]:8614"] {
+            assert_eq!(endpoint(origin).unwrap(), format!("{origin}/api/raga/v1"));
+        }
     }
 }

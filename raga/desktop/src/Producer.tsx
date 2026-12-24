@@ -8,10 +8,16 @@ import {
   Undo2,
   Download,
   Copy,
-  ArrowLeft,
+  Mic,
 } from "lucide-react";
 import {
   KIT,
+  instruments,
+  patch,
+  withPatch,
+  blank,
+  MAX_BARS,
+  MAX_PATTERNS,
   barName,
   colors,
   drums,
@@ -26,12 +32,15 @@ import {
   type Note,
   type Score,
 } from "./score";
+import { invoke } from "@tauri-apps/api/core";
 import { Player, exportScore, loadSounds } from "./producerAudio";
+import { VoiceTake } from "./VoiceTake";
 import "./producer.css";
 
 const storage = "raga.producer.v1";
 export const producerShortcuts = {
-  P: "Return to Ensemble",
+  P: "Open Ensemble",
+  "1–8": "Workspaces",
   Space: "Play or stop",
   R: "Record pattern",
   Q: "Next channel",
@@ -53,7 +62,7 @@ function restore(): Score {
     const s = JSON.parse(localStorage.getItem(storage) ?? "null");
     if (validScore(s)) return s;
   } catch {}
-  return seed();
+  return blank();
 }
 type Held = {
   off: () => void;
@@ -69,14 +78,13 @@ export function Producer({
   volume,
   setVolume,
   help,
-  back,
 }: {
   volume: number;
   setVolume: (v: number) => void;
   help: () => void;
-  back: () => void;
 }) {
   const [s, set] = useState(restore),
+    [voice, showVoice] = useState(false),
     [bar, pattern] = useState(0),
     [lane, channel] = useState(0),
     [octaves, tune] = useState([60, 60, 60, 36]),
@@ -99,6 +107,9 @@ export function Producer({
     group = useRef(""),
     followCell = useRef(false),
     grid = useRef<(HTMLButtonElement | null)[]>([]);
+  const channelNames = sounds.map((name, i) =>
+    i === KIT ? name : instruments[patch(s, i)],
+  );
   const kit = lane === KIT,
     root = kit ? 0 : octaves[lane],
     count = kit ? 8 : 13;
@@ -120,6 +131,7 @@ export function Producer({
     if (playing) stop();
     const prev = history.current.pop();
     if (prev) {
+      pattern((i) => Math.min(i, prev.patterns.length - 1));
       current.current = prev;
       set(prev);
       group.current = "";
@@ -164,9 +176,13 @@ export function Producer({
     paint([-1, -1]);
   }
   function start() {
-    if (!ready) return;
+    if (!ready || busy) return;
     try {
-      session().start(order, (slot, step) => paint([slot, step]));
+      session().start(
+        order,
+        (slot, step) => paint([slot, step]),
+        song ? stop : undefined,
+      );
       run(true);
       say("");
       return true;
@@ -208,6 +224,21 @@ export function Producer({
       status(false);
     }
   }, [s]);
+  useEffect(() => {
+    if (bar === 0) {
+      document.querySelector(".producer .patterns")?.scrollTo(0, 0);
+      return;
+    }
+    document
+      .querySelector(".producer .patterns [aria-pressed=true]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [bar]);
+  useEffect(() => {
+    if (song && playing)
+      document
+        .querySelector(".producer .clip[aria-pressed=true]")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [head[0], song, playing]);
   function choose(i: number) {
     if (i === lane) return;
     followCell.current =
@@ -279,12 +310,39 @@ export function Producer({
         ),
       );
   }
+  async function project(saveCopy: boolean) {
+    if (playing || busy) return;
+    wait(true);
+    say("");
+    try {
+      const result = await invoke<string | null>("producer_project", {
+        data: saveCopy ? JSON.stringify({ version: 1, score: s }) : null,
+      });
+      if (result === null) return;
+      if (saveCopy) {
+        say(result);
+        return;
+      }
+      const file = JSON.parse(result);
+      if (file?.version !== 1 || !validScore(file.score))
+        throw Error("Invalid or unsupported Raga project.");
+      stop();
+      commit(file.score);
+      pattern(file.score.order[0]);
+      arrange(true);
+      say("Project opened · Undo restores the previous draft");
+    } catch (e) {
+      say(e instanceof SyntaxError ? "Invalid Raga project." : String(e));
+    } finally {
+      wait(false);
+    }
+  }
   async function save() {
     if (busy || !ready) return;
     wait(true);
     say("");
     try {
-      say(await exportScore(s, order));
+      say(await exportScore(s, order, song));
     } catch (e) {
       say(String(e));
     } finally {
@@ -363,7 +421,9 @@ export function Producer({
       if (k === "r") record();
       if (k === "o" && !playing) arrange(!song);
       if (k === "l" && !playing) {
-        pattern((bar + (e.shiftKey ? 3 : 1)) % 4);
+        pattern(
+          (bar + (e.shiftKey ? s.patterns.length - 1 : 1)) % s.patterns.length,
+        );
         arrange(false);
       }
       if (k === "q") choose((lane + 1) % sounds.length);
@@ -415,12 +475,45 @@ export function Producer({
   }
   return (
     <section className="producer" style={tint(lane)}>
+      {voice && (
+        <VoiceTake
+          s={s}
+          lane={lane}
+          bar={bar}
+          volume={volume}
+          close={() => showVoice(false)}
+          apply={(score, key) => {
+            commit(score);
+            arrange(false);
+            showVoice(false);
+            tune((old) =>
+              old.map((v, i) =>
+                i === lane ? Math.min(72, Math.floor(key / 12) * 12) : v,
+              ),
+            );
+          }}
+        />
+      )}
       <div className="prTransport">
-        <button onClick={back} title="P · Ensemble">
-          <ArrowLeft />
-          Ensemble
-        </button>
         <h1>Producer</h1>
+        <button
+          className="voiceBtn"
+          disabled={!ready || kit || playing}
+          title={
+            kit
+              ? "Select a melodic channel"
+              : playing
+                ? "Stop playback first"
+                : "Turn a hummed melody into editable notes"
+          }
+          onClick={() => {
+            stop();
+            showVoice(true);
+          }}
+        >
+          <Mic />
+          Voice to notes
+        </button>
         <button
           className="prPlay"
           disabled={!ready}
@@ -489,10 +582,10 @@ export function Producer({
             <strong>Channels</strong>
             <small>Q · next</small>
           </div>
-          {sounds.map((name, i) => (
+          {channelNames.map((name, i) => (
             <div
               className={"channelStrip" + (i === lane ? " chosen" : "")}
-              key={name}
+              key={i}
               style={tint(i)}
             >
               <button aria-pressed={i === lane} onClick={() => choose(i)}>
@@ -549,9 +642,23 @@ export function Producer({
         <div className="prEditor">
           <div className="prLine">
             <strong>{kit ? "Drum machine" : "Piano roll"}</strong>
-            <span>
-              {barName(visible)} · {sounds[lane]}
-            </span>
+            <span>{barName(visible)}</span>
+            {!kit && (
+              <select
+                aria-label="Channel instrument"
+                value={patch(s, lane)}
+                onChange={(e) => {
+                  commit(withPatch(s, lane, +e.target.value));
+                  e.target.blur();
+                }}
+              >
+                {instruments.map((name, i) => (
+                  <option value={i} key={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
             {!kit && (
               <>
                 <button
@@ -664,7 +771,7 @@ export function Producer({
                   type="range"
                   min="0"
                   max="100"
-                  aria-label={sounds[lane] + " tone"}
+                  aria-label={channelNames[lane] + " tone"}
                   value={s.tone[lane]}
                   onChange={(e) =>
                     commit(
@@ -719,24 +826,38 @@ export function Producer({
           >
             Pattern
           </button>
-          {s.patterns.map((p, i) => (
-            <button
-              disabled={playing}
-              key={i}
-              aria-label={"Pattern " + barName(i)}
-              aria-pressed={bar === i && !song}
-              onClick={() => {
-                pattern(i);
-                arrange(false);
-              }}
-            >
-              {barName(i)}
-            </button>
-          ))}
+          <div className="timeline patterns">
+            {s.patterns.map((p, i) => (
+              <button
+                disabled={playing}
+                key={i}
+                title={p.length + " notes"}
+                aria-label={"Pattern " + barName(i)}
+                aria-pressed={bar === i && !song}
+                onClick={() => {
+                  pattern(i);
+                  arrange(false);
+                }}
+              >
+                {barName(i)}
+              </button>
+            ))}
+          </div>
+          <button
+            aria-label="Add pattern"
+            disabled={playing || s.patterns.length >= MAX_PATTERNS}
+            onClick={() => {
+              commit({ ...s, patterns: [...s.patterns, []] });
+              pattern(s.patterns.length);
+              arrange(false);
+            }}
+          >
+            + Pattern
+          </button>
           <button
             disabled={playing}
             onClick={() => {
-              const dest = (bar + 1) % 4;
+              const dest = (bar + 1) % s.patterns.length;
               commit({
                 ...s,
                 patterns: s.patterns.map((p, i) =>
@@ -749,7 +870,7 @@ export function Producer({
             title="Overwrite the next pattern · Undo to restore"
           >
             <Copy />
-            Copy to {barName((bar + 1) % 4)}
+            Copy to {barName((bar + 1) % s.patterns.length)}
           </button>
           <button
             disabled={playing}
@@ -761,6 +882,17 @@ export function Producer({
             }
           >
             Clear {barName(bar)}
+          </button>
+          <button
+            disabled={playing}
+            title="Clear all patterns and reset instruments · Undo to restore"
+            onClick={() => {
+              commit(blank());
+              pattern(0);
+              arrange(false);
+            }}
+          >
+            Blank
           </button>
           <button
             disabled={playing}
@@ -781,26 +913,30 @@ export function Producer({
           >
             Song
           </button>
-          {s.order.map((v, i) => (
-            <button
-              className="clip"
-              key={i}
-              aria-label={"Bar " + (i + 1) + " pattern " + barName(v)}
-              title="Cycle pattern"
-              disabled={playing}
-              aria-pressed={playing && song && head[0] === i}
-              onClick={() =>
-                commit({
-                  ...s,
-                  order: s.order.map((n, j) => (j === i ? (n + 1) % 4 : n)),
-                })
-              }
-            >
-              {barName(v)}
-            </button>
-          ))}
+          <div className="timeline songBars">
+            {s.order.map((v, i) => (
+              <button
+                className="clip"
+                key={i}
+                aria-label={"Bar " + (i + 1) + " pattern " + barName(v)}
+                title="Cycle pattern"
+                disabled={playing}
+                aria-pressed={playing && song && head[0] === i}
+                onClick={() =>
+                  commit({
+                    ...s,
+                    order: s.order.map((n, j) =>
+                      j === i ? (n + 1) % s.patterns.length : n,
+                    ),
+                  })
+                }
+              >
+                {barName(v)}
+              </button>
+            ))}
+          </div>
           <button
-            disabled={playing || s.order.length >= 8}
+            disabled={playing || s.order.length >= MAX_BARS}
             onClick={() => commit({ ...s, order: [...s.order, bar] })}
           >
             + {barName(bar)}
@@ -812,10 +948,16 @@ export function Producer({
           >
             −
           </button>
-          <small>Tap a bar to change it</small>
+          <small>{s.order.length} bars · Tap to cycle</small>
         </div>
       </div>
       <div className="prLine prStatus">
+        <button disabled={busy || playing} onClick={() => project(false)}>
+          Open project
+        </button>
+        <button disabled={busy || playing} onClick={() => project(true)}>
+          Save project as…
+        </button>
         <small>
           {saved ? "Draft saved locally" : "Storage unavailable"} ·{" "}
           {song ? s.order.length + " bars" : "Pattern " + barName(bar)}

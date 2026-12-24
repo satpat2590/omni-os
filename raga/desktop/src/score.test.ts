@@ -43,7 +43,9 @@ it("rejects invalid saved instruments, clips, time and pitches", () => {
   for (const change of [
     { order: [4] },
     { order: [] },
-    { order: Array(9).fill(0) },
+    { order: Array(65).fill(0) },
+    { patches: [0, 1, 2, 10] },
+    { patches: [] },
     { bpm: 0 },
     { levels: [100] },
     { swing: 42 },

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   KIT,
+  patch,
   onset,
   quantize,
   stepSeconds,
@@ -9,6 +10,9 @@ import {
 } from "./score";
 import url from "../instruments/producer.pcm?url";
 
+import { unpack } from "./loopModel";
+import bankUrl from "../instruments/ensemble.pcm?url";
+let ensemble: Float32Array[][];
 const roots = [36, 42, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 90, 96];
 let pcm: Int16Array;
 export async function loadSounds() {
@@ -17,6 +21,9 @@ export async function loadSounds() {
   const data = await response.arrayBuffer();
   if (!response.ok || data.byteLength !== 3456000)
     throw Error("Piano and drums could not load");
+  const bank = await fetch(bankUrl);
+  if (!bank.ok) throw Error("Harp and whistle could not load");
+  ensemble = unpack(new Uint8Array(await bank.arrayBuffer()));
   pcm = new Int16Array(data);
 }
 function rack(ctx: BaseAudioContext, volume: number) {
@@ -28,6 +35,13 @@ function rack(ctx: BaseAudioContext, volume: number) {
     for (let j = 0; j < count; j++) x[j] = pcm[offset++] / 32768;
     return buf;
   });
+  const acoustic = ensemble.slice(0, 2).map((row) =>
+    row.map((x) => {
+      const buffer = ctx.createBuffer(1, x.length, 24000);
+      buffer.getChannelData(0).set(x);
+      return buffer;
+    }),
+  );
   const out = ctx.createGain(),
     compressor = ctx.createDynamicsCompressor();
   out.gain.value = volume;
@@ -111,47 +125,76 @@ function rack(ctx: BaseAudioContext, volume: number) {
       filter = ctx.createBiquadFilter();
     const sources: AudioScheduledSourceNode[] = [];
     const freq = 440 * 2 ** ((key - 69) / 12);
-    const attack = [0.003, 0.008, 0.12, 0.008][lane],
-      release = [0.22, 0.17, 0.5, 0.065][lane];
-    const peak = [0.49, 0.17, 0.105, 0.29][lane];
+    const voice = patch(s, lane);
+    const [attack, release, peak, sustain, brightness, tail] = [
+      [0.003, 0.22, 0.49, 0.8, n.accent ? 12500 : 6500, 0],
+      [0.008, 0.17, 0.17, 0.22, 4200, 630],
+      [0.12, 0.5, 0.105, 0.8, 1250, 710],
+      [0.008, 0.065, 0.29, 0.8, 460, 180],
+      [0.003, 0.34, 0.6, 0.75, 8300, 0],
+      [0.015, 0.13, 0.23, 0.85, 5400, 0],
+      [0.004, 0.25, 0.33, 0.27, 6000, 1600],
+      [0.014, 0.09, 0.23, 0.98, 5100, 0],
+      [0.09, 0.42, 0.095, 0.86, 3200, 2450],
+      [0.002, 0.12, 0.46, 0.002, 7000, 700],
+    ][voice];
     env.gain.setValueAtTime(0.0001, t);
     env.gain.linearRampToValueAtTime(peak, t + attack);
     env.gain.setTargetAtTime(
-      peak * (lane === 1 ? 0.22 : 0.8),
+      peak * sustain,
       t + attack,
-      0.14,
+      voice === 9 ? 0.09 : 0.14,
     );
     const cutoff = (hz: number) =>
       Math.min(ctx.sampleRate * 0.45, hz * 2 ** ((s.tone[lane] - 50) / 22));
-    filter.frequency.setValueAtTime(
-      cutoff([n.accent ? 12500 : 6500, 4200, 1250, 460][lane]),
-      t,
-    );
-    if (lane !== 0)
-      filter.frequency.exponentialRampToValueAtTime(
-        cutoff([0, 630, 710, 180][lane]),
-        t + 0.33,
-      );
+    filter.frequency.setValueAtTime(cutoff(brightness), t);
+    if (tail)
+      filter.frequency.exponentialRampToValueAtTime(cutoff(tail), t + 0.33);
     filter.connect(env).connect(channel);
-    if (lane === 1 || lane === 2) channel.connect(echo);
-    if (lane === 0) {
-      const index = roots.reduce(
+    if ([1, 2, 4, 8].includes(voice)) channel.connect(echo);
+    if (voice === 0 || voice === 4 || voice === 5) {
+      const keys =
+        voice === 0
+          ? roots
+          : [50, 53, 55, 57, 60, 62, 65, 67].map(
+              (v) => v + (voice === 5 ? 24 : 0),
+            );
+      const index = keys.reduce(
         (best, v, i) =>
-          Math.abs(v - key) < Math.abs(roots[best] - key) ? i : best,
+          Math.abs(v - key) < Math.abs(keys[best] - key) ? i : best,
         0,
       );
       const src = ctx.createBufferSource();
-      src.buffer = samples[index];
-      src.playbackRate.value = 2 ** ((key - roots[index]) / 12);
+      src.buffer = voice === 0 ? samples[index] : acoustic[voice - 4][index];
+      src.playbackRate.value = 2 ** ((key - keys[index]) / 12);
       sources.push(src);
+    } else if (voice === 6 || voice === 7 || voice === 9) {
+      // Harmonic amplitudes for keyboard and mallet timbres.
+      const partials =
+        voice === 6
+          ? [0, 1, 0.24, 0.06, 0.13]
+          : voice === 7
+            ? [0, 1, 0.7, 0.42, 0.31, 0, 0.16, 0, 0.08]
+            : [0, 1, 0, 0, 0.44, 0, 0, 0, 0, 0.09];
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(
+        ctx.createPeriodicWave(
+          new Float32Array(partials.length),
+          Float32Array.from(partials),
+        ),
+      );
+      osc.frequency.value = freq;
+      sources.push(osc);
     } else {
-      for (const cents of lane === 2
+      for (const cents of voice === 2
         ? [-9, 0, 9]
-        : lane === 1
+        : voice === 1
           ? [-5, 5]
-          : [0]) {
+          : voice === 8
+            ? [-12, -3, 4, 12]
+            : [0]) {
         const osc = ctx.createOscillator();
-        osc.type = lane === 3 ? "triangle" : "sawtooth";
+        osc.type = voice === 3 ? "triangle" : "sawtooth";
         osc.frequency.value = freq;
         osc.detune.value = cents;
         sources.push(osc);
@@ -222,16 +265,34 @@ export class Player {
     if (j === this.next) this.skip.add(n.lane + ":" + n.key);
     return (j + 16) % 16;
   }
-  start(order: number[], paint: (index: number, step: number) => void) {
+  start(
+    order: number[],
+    paint: (index: number, step: number) => void,
+    finish?: () => void,
+  ) {
     this.origin = this.ctx.currentTime + 0.04;
     const pump = () => {
       const s = this.read(),
         now = this.ctx.currentTime;
-      if (now - this.origin - onset(s, this.next) > 0.2) {
-        this.next = Math.ceil(this.clock());
+      if (
+        (!finish || this.next < order.length * 16) &&
+        now - this.origin - onset(s, this.next) > 0.2
+      ) {
+        this.next = Math.min(
+          finish ? order.length * 16 : Infinity,
+          Math.ceil(this.clock()),
+        );
         this.skip.clear();
       }
-      while (this.origin + onset(s, this.next) < now + 0.05) {
+      if (finish && now >= this.origin + songSeconds(s, order)) {
+        clearInterval(this.timer);
+        finish();
+        return;
+      }
+      while (
+        (!finish || this.next < order.length * 16) &&
+        this.origin + onset(s, this.next) < now + 0.05
+      ) {
         const slot = Math.floor(this.next / 16) % order.length;
         this.graph.tick(
           s,
@@ -254,11 +315,28 @@ export class Player {
     this.timer = window.setInterval(pump, 15);
   }
 }
-export async function exportScore(s: Score, order: number[]) {
-  const length = Math.round(44100 * stepSeconds(s) * order.length * 16);
-  const ctx = new OfflineAudioContext(2, length * 2, 44100),
+// Leave release time after the last event. A song starts from silence, a loop
+// gets one warm-up pass so the seam includes the preceding bar's decay.
+export function songSeconds(s: Score, order: number[]) {
+  const last = order.at(-1)!;
+  const end = s.patterns[last].reduce(
+    (time, n) =>
+      s.muted[n.lane]
+        ? time
+        : Math.max(time, onset(s, n.step) + n.len * stepSeconds(s)),
+    0,
+  );
+  const bar = 16 * stepSeconds(s);
+  return (order.length - 1) * bar + Math.max(bar, end + 1.5);
+}
+export async function exportScore(s: Score, order: number[], song = false) {
+  const length = Math.round(
+    44100 * (song ? songSeconds(s, order) : stepSeconds(s) * order.length * 16),
+  );
+  const offset = song ? 0 : length;
+  const ctx = new OfflineAudioContext(2, length + offset, 44100),
     graph = rack(ctx, 1);
-  for (let j = 0; j < order.length * 32; j++)
+  for (let j = 0; j < order.length * (song ? 16 : 32); j++)
     graph.tick(
       s,
       order[Math.floor(j / 16) % order.length],
@@ -270,7 +348,7 @@ export async function exportScore(s: Score, order: number[]) {
     data = new DataView(pcm.buffer);
   let peak = 0;
   for (let i = 0; i < 2; i++)
-    for (const v of rendered.getChannelData(i).subarray(length))
+    for (const v of rendered.getChannelData(i).subarray(offset))
       peak = Math.max(peak, Math.abs(v));
   if (!peak) throw Error("Add notes or unmute a channel before saving.");
   for (let c = 0; c < 2; c++) {
@@ -278,7 +356,7 @@ export async function exportScore(s: Score, order: number[]) {
     for (let j = 0; j < length; j++)
       data.setInt16(
         4 * j + c * 2,
-        Math.round((29000 * a[j + length]) / peak),
+        Math.round((29000 * a[j + offset]) / peak),
         true,
       );
   }

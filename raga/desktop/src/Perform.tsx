@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { clock, type Track } from "./library";
 import "./perform.css";
-import { Bridge } from "./Bridge";
 const initial = `kick  X...x...X...x...
 hat   ..x...xo..x...xo
 clap  ....x.......x...
@@ -23,31 +22,21 @@ export function Perform(props: Props) {
     <section className="perform">
       <div className="perfTop engines">
         <h1>Perform</h1>
-        {["Raga Native", "djay MIDI", "VirtualDJ", "Live Studio"].map(
-          (title, i) => (
-            <button
-              key={title}
-              aria-pressed={mode === i}
-              onClick={() => choose(i)}
-            >
-              {title}
-            </button>
-          ),
-        )}
+        {["Raga Native", "Live Studio"].map((title, i) => (
+          <button
+            key={title}
+            aria-pressed={mode === i}
+            onClick={() => choose(i)}
+          >
+            {title}
+          </button>
+        ))}
       </div>
-      <p className="modeHint">
-        Switching to an external controller stops local decks and loops.
-        Disconnecting leaves external playback running.
-      </p>
-      {mode === 1 || mode === 2 ? (
-        <Bridge key={mode} midi={mode === 1} />
-      ) : (
-        <LocalRig
-          {...props}
-          {...{ crate, queue, bpm, tempo, code, write }}
-          studio={mode === 3}
-        />
-      )}
+      <LocalRig
+        {...props}
+        {...{ crate, queue, bpm, tempo, code, write }}
+        studio={mode === 1}
+      />
     </section>
   );
 }
@@ -167,7 +156,7 @@ function LocalRig({
   async function save() {
     try {
       if (await invoke("crate_export", { ids: crate }))
-        say("Playlist saved · import the M3U8 in Mixxx");
+        say("M3U8 playlist saved");
     } catch (e) {
       fail(e);
     }
