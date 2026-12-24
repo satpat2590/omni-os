@@ -5,8 +5,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-POINTS = 10
-
 
 class Routine(BaseModel):
     model_config = ConfigDict(extra="forbid")

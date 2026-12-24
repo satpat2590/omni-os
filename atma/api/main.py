@@ -35,6 +35,7 @@ from utils.data import (
 from utils.tags import auto_tag_task
 from psycopg2.extras import Json
 from utils import connections, dokim, dokim_precedence, dokim_rules, dokim_runner, evidence as evidence_store, governance, routines
+from utils import points as points_rules
 from utils.data import TagMove
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -452,24 +453,6 @@ def _task_owned_by(task_id: int, agent: AgentPrincipal) -> Dict:
     return rows[0]
 
 
-def calculate_points(task_data: Dict, quality_score: int, was_late: bool) -> int:
-    base_points = (task_data.get("priority") or 0) * 10
-
-    recurrence_pattern = (task_data.get("recurrence_pattern") or "").lower()
-    if task_data.get("is_recurring") and "daily" in recurrence_pattern:
-        base_points = int(base_points * 0.3)
-
-    if quality_score >= 4:
-        base_points = int(base_points * 1.2)
-    elif quality_score <= 2:
-        base_points = int(base_points * 0.8)
-
-    if was_late:
-        base_points = -base_points
-
-    return base_points
-
-
 def _scoped_completion_history(agent: AgentPrincipal, *, limit: int, offset: int,
                                task_id: Optional[int] = None) -> List[Dict]:
     """Completion history in the principal's ownership scope.
@@ -658,7 +641,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         late = bool(not rule and due and now > due)
         errand = task.get("category") == governance.ERRAND
         # An errand is tracked and completed like any task, but it never grows the Soul Tree.
-        points = 0 if errand else (routines.POINTS if rule else calculate_points(task, quality, late))
+        award = None if errand else points_rules.award(cur, task, holder=holder, now=now, quality=quality, late=late)
+        points = award.points if award else 0
         cur.execute("""WITH RECURSIVE paths AS (
             SELECT t.id AS leaf,t.category,t.parent_tag_id,ARRAY[t.name::text] AS names
               FROM tags t JOIN task_tags l ON t.id=l.tag_id WHERE l.task_id=%s
@@ -670,6 +654,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
         snapshot = dict(title=task["title"], category=task["category"], tag_ids=[p["leaf"] for p in paths],
                         tag_paths=[[p["category"].title(), *p["names"]] for p in paths], source=source,
                         kind=governance.task_kind(task), actor=who)
+        if award:
+            snapshot["award"] = award.snapshot()
         proof = evidence_store.record(cur, holder, task_id, offered, reporter=_actor_label(who, source)) if offered else None
         if proof:
             evidence_summary = {key: proof[key] for key in ("kind", "source", "external_id")}
@@ -730,7 +716,7 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             cur.execute("UPDATE tasks SET is_active=false WHERE id=%s", (task_id,))
         elif next_due:
             cur.execute("UPDATE tasks SET due_date=%s WHERE id=%s", (next_due,task_id))
-        message = "Errand done (errands earn no Soul Tree points)" if errand else f"Recorded {points} points"
+        message = "Errand done (errands earn no Soul Tree points)" if errand else award.message()
         return dict(message=message, task_id=task_id, completed_at=now, points_earned=points,
                     is_recurring=recurring, next_due=next_due, completion_id=completion["id"],
                     credit_state=credit, evidence_id=proof["id"] if proof else None)

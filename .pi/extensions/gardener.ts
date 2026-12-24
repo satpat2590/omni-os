@@ -1811,7 +1811,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "soul_tree_probe",
     label: "Probe Task Routing",
-    description: "Run DB-free live probe across instant, local, coarse_to_fine, dual_system, and semantic backends.",
+    description: "Run DB-free live probe across instant, flat_fusion, local, and semantic backends.",
     parameters: Type.Object({
       title: Type.String({ description: "Task title to probe" }),
       expected: Type.Optional(Type.String({ description: "Optional expected node ID or 'abstain'" })),

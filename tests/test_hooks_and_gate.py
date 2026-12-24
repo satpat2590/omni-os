@@ -557,7 +557,7 @@ def test_domain_ops_resolver_manifest_and_fence(tmp_path: Path):
     assert domain_ops.resolve_path_domain("atma/soul_tree/omni_soul_tree.yaml", repo_root=ROOT) == "soul-tree"
     assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/benchmark_real.json", repo_root=ROOT) == "soul-tree"
     assert domain_ops.resolve_path_domain("atma/api/tests/test_soul_tree_cli.py", repo_root=ROOT) == "soul-tree"
-    assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/coarse_to_fine.py", repo_root=ROOT) == "odin"
+    assert domain_ops.resolve_path_domain("atma/api/utils/classifiers/flat_fusion.py", repo_root=ROOT) == "odin"
     assert domain_ops.resolve_path_domain("atma/api/main.py", repo_root=ROOT) == "atma"
     assert domain_ops.resolve_path_domain("core/omni_core/board.py", repo_root=ROOT) == "platform"
     assert domain_ops.resolve_path_domain("scripts/review_gate.py", repo_root=ROOT) == "platform"
@@ -582,17 +582,17 @@ def test_domain_ops_resolver_manifest_and_fence(tmp_path: Path):
     # soul-tree denies Odin classifier files and governance/secrets, but allows non-Odin tooling (e.g. atma/cli.py).
     assert domain_ops.check_scope_fence(["atma/soul_tree/omni_soul_tree.yaml", "atma/cli.py"], domain="soul-tree", repo_root=ROOT)["allowed"] is True
     assert domain_ops.check_scope_fence(
-        ["atma/api/utils/classifiers/coarse_to_fine.py", "atma/soul_tree/AGENTS.md", "scripts/atma-train"],
+        ["atma/api/utils/classifiers/flat_fusion.py", "atma/soul_tree/AGENTS.md", "scripts/atma-train"],
         domain="soul-tree",
         repo_root=ROOT,
     )["violations"] == [
-        "atma/api/utils/classifiers/coarse_to_fine.py",
+        "atma/api/utils/classifiers/flat_fusion.py",
         "atma/soul_tree/AGENTS.md",
         "scripts/atma-train",
     ]
 
     # odin denies Soul Tree paths and governance/secrets, but allows classifiers and helpers.
-    assert domain_ops.check_scope_fence(["atma/api/utils/classifiers/coarse_to_fine.py", "scripts/atma-train"], domain="odin", repo_root=ROOT)["allowed"] is True
+    assert domain_ops.check_scope_fence(["atma/api/utils/classifiers/flat_fusion.py", "scripts/atma-train"], domain="odin", repo_root=ROOT)["allowed"] is True
     assert domain_ops.check_scope_fence(
         ["atma/soul_tree/omni_soul_tree.yaml", "atma/api/tests/test_soul_tree_cli.py", "AGENTS.md"],
         domain="odin",
@@ -636,12 +636,12 @@ def test_domain_ops_resolver_manifest_and_fence(tmp_path: Path):
     assert r_ok.returncode == 0, r_ok.stderr
     r_bad = subprocess.run(
         [py, str(ROOT / "scripts" / "domain_ops.py"), "fence", "--domain", "soul-tree", "--repo", str(ROOT),
-         "atma/soul_tree/omni_soul_tree.yaml", "atma/api/utils/classifiers/coarse_to_fine.py"],
+         "atma/soul_tree/omni_soul_tree.yaml", "atma/api/utils/classifiers/flat_fusion.py"],
         capture_output=True,
         text=True,
     )
     assert r_bad.returncode == 1
-    assert "coarse_to_fine.py" in r_bad.stderr
+    assert "flat_fusion.py" in r_bad.stderr
 
 
 # ---------------------------------------------------------------------------
@@ -701,7 +701,7 @@ def test_review_gate_soul_tree_tier01_expansion_vs_tier2_and_governance():
 
     # Mixed domain diff stays at default max_lines = 400.
     v_mix = review_gate.classify_diff(
-        ["atma/soul_tree/omni_soul_tree.yaml", "atma/api/utils/classifiers/coarse_to_fine.py"],
+        ["atma/soul_tree/omni_soul_tree.yaml", "atma/api/utils/classifiers/flat_fusion.py"],
         lines_changed=500,
         soul_tree_drift_tier=0,
         repo_root=ROOT,
@@ -948,11 +948,11 @@ def test_pre_commit_validates_soul_tree_yaml_on_any_branch_and_fences_scoped_bra
     # 2. On a soul-tree branch, an Odin classifier file is rejected by the mutual deny_only fence.
     _git(repo, "checkout", "-q", "-b", "agent/antigravity/omni-54-soul-tree-curate")
     (repo / "atma" / "api" / "utils" / "classifiers").mkdir(parents=True, exist_ok=True)
-    (repo / "atma" / "api" / "utils" / "classifiers" / "coarse_to_fine.py").write_text("# odin\n", encoding="utf-8")
-    _git(repo, "add", "atma/api/utils/classifiers/coarse_to_fine.py")
+    (repo / "atma" / "api" / "utils" / "classifiers" / "flat_fusion.py").write_text("# odin\n", encoding="utf-8")
+    _git(repo, "add", "atma/api/utils/classifiers/flat_fusion.py")
     res_fence = _git(repo, "commit", "-m", "odin edit on soul-tree branch" + VALID_TRAILERS, check=False)
     assert res_fence.returncode != 0
-    assert "coarse_to_fine.py" in res_fence.stderr
+    assert "flat_fusion.py" in res_fence.stderr
 
 
 def test_pre_commit_mutual_fence_and_fail_closed_unknown_scope(tmp_path: Path):

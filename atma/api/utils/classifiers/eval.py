@@ -49,11 +49,9 @@ FALSE_ANSWER_PENALTY = -0.5
 RANK_CUTOFFS = (1, 3, 5)
 NDCG_K = 5
 RANKING_DEPTH = 10
-# Trace scopes whose ``scores`` rank candidate nodes across the whole tree (flat, coarse-to-fine
-# and dual-system backends). Without one, the ranking is read off a hierarchical walk instead.
-GLOBAL_RANKING_SCOPES = frozenset(
-    {"dual_decision", "dual_system2", "dual_blend", "flat_multilabel", "coarse_to_fine_rerank"}
-)
+# Trace scopes whose ``scores`` rank candidate nodes across the whole tree (the flat
+# backends). Without one, the ranking is read off a hierarchical walk instead.
+GLOBAL_RANKING_SCOPES = frozenset({"flat_multilabel"})
 
 PathKey = tuple[str, tuple[str, ...]]
 

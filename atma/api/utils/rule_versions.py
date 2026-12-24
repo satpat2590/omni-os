@@ -377,6 +377,8 @@ def cite(cur, task_id: int, policy) -> Optional[dict]:
     source = policy.get("source")
     if source == "subtree":
         return _cite_subtree(cur, policy)
+    if source == "group":
+        return None  # ships with the tree, not in this table; the policy keeps its id, revision and rule
     if source in ("task", "task_legacy"):
         found = _find_task(cur, task_id, policy)
         if found is None:

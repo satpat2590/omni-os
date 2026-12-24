@@ -1021,7 +1021,7 @@ def test_cli_task_lifecycle_end_to_end(atma_db, clean_db):
     assert res.returncode == 0, res.stderr
     comp = json.loads(res.stdout)
     assert comp["task_id"] == t1["id"]
-    assert comp["points_earned"] == 40  # priority 4 * 10
+    assert comp["points_earned"] == 10  # priority does not change points
 
     # Verify completion persisted and non-recurring task deactivated
     res = _run_atma_bin(["task", "show", str(t1["id"]), "--json"], env_extra=env_db)
@@ -1212,7 +1212,7 @@ def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
 
     res = _run_atma_bin(["dharma", "complete", str(created["id"]), "--notes", "Steady", "--json"], env_extra=env_db)
     assert res.returncode == 0, res.stderr
-    assert json.loads(res.stdout)["points_earned"] == 30
+    assert json.loads(res.stdout)["points_earned"] == 10
 
     res = _run_atma_bin(["dharma", "archive", str(created["id"]), "--json"], env_extra=env_db)
     assert res.returncode == 0, res.stderr
@@ -1226,7 +1226,6 @@ def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
 def test_wrapper_scripts_resolve_venv_via_git_common_dir(tmp_path):
     wrappers = {
         "atma-train": "utils.classifiers.training",
-        "atma-bakeoff": "utils.classifiers.bakeoff",
         "atma-distill": "utils.classifiers.distill",
         "atma-classify": "utils.classifiers.cli",
     }

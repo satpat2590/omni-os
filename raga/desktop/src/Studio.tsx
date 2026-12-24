@@ -2,48 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Undo2, Redo2, Play, Square, Download } from "lucide-react";
 import type { Track, Status } from "./library";
+import {
+  readSession,
+  synth,
+  type Pad,
+  type Hit,
+  type Pattern,
+  type Project,
+  type Session,
+} from "./studioSession";
 import "./studio.css";
 
-type Pad = {
-  voice: string | { Sample: number };
-  trim: [number, number];
-  reverse: boolean;
-  normalize: boolean;
-  gain: number;
-  pan: number;
-  attack: number;
-  release: number;
-  drive: number;
-  cutoff: number;
-  delay: number;
-  reverb: number;
-  stretch: number;
-};
-type Hit = {
-  step: number;
-  track: number;
-  pad: number;
-  note: number;
-  length: number;
-  offset: number;
-  velocity: number;
-  probability: number;
-};
-type Pattern = { steps: number; hits: Hit[] };
-type Project = {
-  name: string;
-  bpm: number;
-  swing: number;
-  seed: number;
-  pads: Pad[];
-  patterns: Pattern[];
-  arrangement: number[];
-};
-type Session = { project: Project; tracks: (number | null)[] };
+type Revision = { session: Session; index: number };
 type Props = { lab: boolean; library: Track[]; volume: number };
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const sounds = ["Kick", "Clap", "Shaker", "Glass", "Rim", "Rain"];
-const synth = ["Sine", "Triangle", "Saw", "Square"];
 const padName = (p: Pad) =>
   typeof p.voice === "string" ? p.voice : (sounds[p.voice.Sample] ?? "Local");
 const key = "raga.studio.v1";
@@ -93,14 +66,27 @@ function Editor({
   library,
   volume,
 }: Props & { factory: Project }) {
-  const fresh = () => ({ project: factory, tracks: Array(16).fill(null) });
-  const [session, commit] = useState<Session>(() => {
+  const fresh = (): Session => ({
+    project: factory,
+    tracks: Array(16).fill(null),
+  });
+  const [initial] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? "null") ?? fresh();
+      const raw = localStorage.getItem(key);
+      return {
+        session: raw === null ? fresh() : readSession(raw),
+        warning: "",
+      };
     } catch {
-      return fresh();
+      return {
+        session: fresh(),
+        warning:
+          "Could not read the Studio draft. Editing will replace it. You can still load a snapshot.",
+      };
     }
   });
+  const [session, commit] = useState<Session>(initial.session);
+  const preserveUnreadable = useRef(!!initial.warning);
   const { project: p, tracks } = session;
   const [index, choose] = useState(0),
     [slot, select] = useState(0),
@@ -108,11 +94,11 @@ function Editor({
     [note, tune] = useState(60),
     [roll, expand] = useState(false),
     [chord, shape] = useState("Single"),
-    [message, say] = useState(""),
+    [message, say] = useState(initial.warning),
     [peaks, plot] = useState<number[]>([]),
     [meter, setMeter] = useState<number[]>([]);
-  const past = useRef<Session[]>([]),
-    future = useRef<Session[]>([]),
+  const past = useRef<Revision[]>([]),
+    future = useRef<Revision[]>([]),
     serial = useRef(0);
   const pattern = p.patterns[index] ?? p.patterns[0],
     pad = p.pads[slot];
@@ -125,15 +111,21 @@ function Editor({
     probability: 1,
   });
   const [selected, focus] = useState(-1);
+  // Lab and Studio share this editor, but Lab can change the pad and octave.
+  useEffect(() => {
+    focus(-1);
+  }, [lab]);
   const hit = pattern.hits[selected];
   const fail = (e: unknown) => say(String(e));
   useEffect(() => {
     try {
+      if (preserveUnreadable.current && session === initial.session) return;
+      preserveUnreadable.current = false;
       localStorage.setItem(key, JSON.stringify(session));
     } catch {
       say("Storage full · edits are temporary");
     }
-  }, [session]);
+  }, [session, initial.session]);
   useEffect(() => {
     let active = true;
     plot([]);
@@ -157,20 +149,18 @@ function Editor({
     return () => clearInterval(timer);
   }, []);
   function edit(project: Project, ids = tracks) {
-    past.current = [...past.current.slice(-49), session];
+    if (preserveUnreadable.current) say("");
+    past.current = [...past.current.slice(-49), { session, index }];
     future.current = [];
     commit({ project, tracks: ids });
   }
-  function restore(s: Session) {
-    choose(0);
-    focus(-1);
-    commit(s);
-  }
-  function travel(from: Session[], to: Session[]) {
+  function travel(from: Revision[], to: Revision[]) {
     const next = from.pop();
     if (next) {
-      to.push(session);
-      restore(next);
+      to.push({ session, index });
+      choose(next.index);
+      focus(-1);
+      commit(next.session);
     }
   }
   function change(part: Partial<Pattern>) {
@@ -204,7 +194,17 @@ function Editor({
       ? slot
       : (pattern.hits.find((h) => h.track === row)?.pad ?? row);
     const add = intervals
-      .filter((i) => n + i <= 127)
+      .filter(
+        (i) =>
+          n + i <= 127 &&
+          !pattern.hits.some(
+            (h) =>
+              h.track === row &&
+              h.step === step &&
+              h.note === n + i &&
+              h.pad === voice,
+          ),
+      )
       .map((i) => ({ ...defaults, step, track: row, pad: voice, note: n + i }));
     select(voice);
     focus(pattern.hits.length);
@@ -274,9 +274,19 @@ function Editor({
   const [pending, confirm] = useState<boolean | null>(null);
   function load(saved: boolean) {
     confirm(null);
-    const raw = saved && localStorage.getItem(key + ".saved");
-    if (saved && !raw) return say("No snapshot saved yet");
-    const s: Session = raw ? JSON.parse(raw) : fresh();
+    let s = fresh();
+    if (saved) {
+      try {
+        const raw = localStorage.getItem(key + ".saved");
+        if (raw === null) return say("No snapshot saved yet");
+        s = readSession(raw);
+      } catch {
+        return say(
+          "Could not read the snapshot. Your current edits are unchanged.",
+        );
+      }
+    }
+    say("");
     choose(0);
     focus(-1);
     edit(s.project, s.tracks);
@@ -516,13 +526,21 @@ function Editor({
                 </option>
               ))}
             </select>
-            <button onClick={() => expand(!roll)}>
+            <button
+              onClick={() => {
+                focus(-1);
+                expand(!roll);
+              }}
+            >
               {roll ? "Drums" : "Piano roll"}
             </button>
             <select
               aria-label="Track"
               value={track}
-              onChange={(e) => lane(+e.target.value)}
+              onChange={(e) => {
+                focus(-1);
+                lane(+e.target.value);
+              }}
             >
               {range(8).map((i) => (
                 <option key={i} value={i}>
@@ -533,7 +551,10 @@ function Editor({
             <select
               aria-label="Pad"
               value={slot}
-              onChange={(e) => select(+e.target.value)}
+              onChange={(e) => {
+                focus(-1);
+                select(+e.target.value);
+              }}
             >
               {p.pads.map((v, i) => (
                 <option key={i} value={i}>
@@ -550,7 +571,10 @@ function Editor({
                 <option key={c}>{c}</option>
               ))}
             </select>
-            {slider(pitch(note), note, 0, 127, 1, tune)}
+            {slider(pitch(note), note, 0, 127, 1, (v) => {
+              focus(-1);
+              tune(v);
+            })}
           </div>
           <div className="matrix">
             {range(roll ? 12 : 8).map((i) => {
@@ -569,6 +593,7 @@ function Editor({
                 <div className="lane" key={i}>
                   <button
                     onClick={() => {
+                      focus(-1);
                       lane(row);
                       if (roll) tune(n);
                       else
@@ -596,6 +621,10 @@ function Editor({
                         onContextMenu={(e) => {
                           e.preventDefault();
                           focus(k);
+                          if (k >= 0) {
+                            lane(row);
+                            select(pattern.hits[k].pad);
+                          }
                         }}
                         onClick={() => toggle(row, j, n)}
                       />
@@ -612,13 +641,28 @@ function Editor({
                 : "NEW NOTES"}
             </small>
             {hit &&
-              slider("MIDI", hit.note, 0, 127, 1, (v) =>
+              slider("MIDI", hit.note, 0, 127, 1, (v) => {
+                if (
+                  pattern.hits.some(
+                    (h, i) =>
+                      i !== selected &&
+                      h.track === hit.track &&
+                      h.pad === hit.pad &&
+                      h.step === hit.step &&
+                      h.note === v,
+                  )
+                ) {
+                  say("That pitch already exists on this pad and step.");
+                  return;
+                }
+                if (roll) tune(v);
+                say("");
                 change({
                   hits: pattern.hits.map((h, i) =>
                     i === selected ? { ...h, note: v } : h,
                   ),
-                }),
-              )}
+                });
+              })}
             {(["velocity", "probability", "offset", "length"] as const).map(
               (k) =>
                 slider(

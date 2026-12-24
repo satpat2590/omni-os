@@ -73,6 +73,29 @@ pub async fn waveform(
 pub fn studio_ticket() -> usize {
     GENERATION.fetch_add(1, SeqCst) + 1
 }
+// The engine validates every pad in its input. Detach unused file references
+// from this render only, retaining pad indices and the editor's original bank.
+fn project_for_render(mut project: Project) -> Project {
+    let mut used = vec![false; project.pads.len()];
+    for pattern in project
+        .arrangement
+        .iter()
+        .filter_map(|&i| project.patterns.get(i))
+    {
+        for hit in &pattern.hits {
+            if let Some(slot) = used.get_mut(hit.pad) {
+                *slot = true;
+            }
+        }
+    }
+    for (pad, active) in project.pads.iter_mut().zip(used) {
+        if !active && matches!(pad.voice, Voice::Sample(6..)) {
+            pad.voice = Voice::Sine;
+        }
+    }
+    project
+}
+
 #[tauri::command]
 pub async fn studio(
     app: tauri::AppHandle,
@@ -99,6 +122,7 @@ pub async fn studio(
     } else {
         None
     };
+    let project = project_for_render(project);
     let mut paths = Vec::new();
     for (i, track) in tracks.iter().enumerate() {
         let used = project
@@ -154,6 +178,21 @@ pub async fn studio(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn disconnected_samples_only_block_patterns_that_play_them() {
+        let mut project = studio_default();
+        project.pads[15].voice = Voice::Sample(6);
+        project.patterns[1].hits[0].pad = 15;
+        project.arrangement = vec![0];
+        let bank = garden::sounds();
+        assert!(project_for_render(project.clone()).render(&bank).is_ok());
+        project.arrangement.push(1);
+        assert_eq!(
+            project_for_render(project).render(&bank).unwrap_err(),
+            "Missing sample"
+        );
+    }
+
     #[test]
     fn stale_render_cannot_replace_playback() {
         let ticket = studio_ticket();

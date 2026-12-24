@@ -14,6 +14,8 @@ Rule resolution order:
 1. ``tasks.verification`` if it defines automated rules or a legacy verifier.
 2. Most-specific enabled ``public.dokim_subtree_rules`` along the task's Soul Tree tag ancestry
    (e.g. ``physical/movement/strength`` -> ``physical/movement`` -> ``physical``).
+3. The Dokim group that ships with the Soul Tree for the task's node (``dokim_groups``), unless the
+   task says ``{"verifier": "manual"}``.
 """
 from __future__ import annotations
 
@@ -572,13 +574,14 @@ def task_subtree_ancestry(cur, task: Mapping[str, Any]) -> List[str]:
 class ResolvedRule:
     """Resolved automated verification rule for a specific task."""
 
-    source: str  # "task" | "task_legacy" | "subtree"
+    source: str  # "task" | "task_legacy" | "subtree" | "group"
     rule: Dict[str, Any]
     rule_name: str
     legacy_verifier: Optional[str] = None
     subtree_slug: Optional[str] = None
     subtree_rule_id: Optional[int] = None
     rule_version: Optional[Dict[str, Any]] = None
+    group: Optional[Dict[str, Any]] = None  # {"id", "revision"} of the Dokim group, for source "group"
 
     @property
     def window_hours(self) -> float:
@@ -605,6 +608,8 @@ class ResolvedRule:
         }
         if self.rule_version:
             snap["rule_version"] = self.rule_version
+        if self.group:
+            snap["group"] = self.group
         return snap
 
     @classmethod
@@ -619,6 +624,7 @@ class ResolvedRule:
             subtree_slug=snap.get("subtree_slug"),
             subtree_rule_id=snap.get("subtree_rule_id"),
             rule_version=dict(snap["rule_version"]) if isinstance(snap.get("rule_version"), Mapping) else None,
+            group=dict(snap["group"]) if isinstance(snap.get("group"), Mapping) else None,
         )
 
 
@@ -629,6 +635,7 @@ def resolve_task_rule(cur, task: Mapping[str, Any], owner_id: int) -> Optional[R
     1. ``tasks.verification`` declarative rule (``automated``/``rules``/``clauses``).
     2. ``tasks.verification`` legacy ``verifier`` (unless ``"manual"``).
     3. Most-specific enabled ``public.dokim_subtree_rules`` along the task's Soul Tree ancestry.
+    4. The Dokim group that ships with the tree, unless the task's ``verifier`` is ``"manual"``.
     """
     spec = parse_task_verification(task)
     if spec is not None:
@@ -667,7 +674,11 @@ def resolve_task_rule(cur, task: Mapping[str, Any], owner_id: int) -> Optional[R
     )
     rows = cur.fetchall()
     if not rows:
-        return None
+        if spec is not None and spec.get("verifier") == "manual":
+            return None
+        from . import dokim_groups  # imports this module
+
+        return dokim_groups.resolve(cur, ancestry, owner_id)
 
     specificity = {slug: idx for idx, slug in enumerate(ancestry)}
     best = min(rows, key=lambda r: (specificity.get(r["subtree_slug"], 999), int(r["priority"]), int(r["id"])))
@@ -682,7 +693,15 @@ def resolve_task_rule(cur, task: Mapping[str, Any], owner_id: int) -> Optional[R
 
 
 def _lookup_field(metrics: Mapping[str, Any], dotted_field: str) -> Tuple[bool, Any]:
-    """Lookup a plain or dotted field path inside a signal's normalized metrics."""
+    """Lookup a plain or dotted field path inside a signal's normalized metrics.
+
+    ``sport_key`` is derived: ``sport`` in snake_case, because providers spell one sport several ways.
+    """
+    if dotted_field == "sport_key":
+        sport = metrics.get("sport")
+        if not isinstance(sport, str) or not sport.strip():
+            return False, None
+        return True, _slugify(sport).replace("-", "_")
     current: Any = metrics
     for part in dotted_field.split("."):
         if isinstance(current, Mapping) and part in current:

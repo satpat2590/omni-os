@@ -132,23 +132,9 @@ def run(manual):
         status=dict(day=today,state="running",backend=backend_name)
         write(REPORT,status)
         try:
-            semantic = None
-            # Daily offline/compatible runs now use Odin (the router's default backend + omni_soul_tree.yaml)
-            # via router.route. Legacy SemanticClassifier only runs when explicitly requested
-            # (ATMA_DAILY_LEGACY_SEMANTIC=1) or when hierarchical routing is disabled (catalog).
-            use_legacy_semantic = (
-                cfg["mode"] in ("offline", "compatible")
-                and (
-                    os.environ.get("ATMA_DAILY_LEGACY_SEMANTIC", "").strip() == "1"
-                    or not router.enabled()
-                )
-            )
-            if use_legacy_semantic:
-                from utils.semantic import SemanticClassifier
-                semantic = SemanticClassifier(STATE/"nlp", cfg["currentState"], cfg["idealState"])
             profile = {key: cfg[key] for key in ("currentState","idealState") if cfg[key]}
             paid = cfg["mode"] in ("compatible","api")
-            stats = classify(complete if paid else None, cfg["model"], cfg["limit"], semantic=semantic,
+            stats = classify(complete if paid else None, cfg["model"], cfg["limit"],
                              mode=cfg["mode"], profile=profile, share_context=cfg["shareContext"])
             write(REPORT,dict(status,**stats,state="finished"))
         except Exception as exc:

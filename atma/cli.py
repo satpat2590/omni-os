@@ -55,6 +55,7 @@ from atma.soul_tree import (
     save_tree,
     sync_to_db,
     validate_catalog,
+    validate_dokim_groups,
     validate_tree,
 )
 from atma.soul_tree.probe import render_probe_suite_report
@@ -137,12 +138,16 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
     catalog = validate_catalog(tree, catalog_file) if catalog_file is not None else None
     if catalog:
         errors = [*errors, *(f"catalog: {err}" for err in catalog["errors"])]
+    dokim = validate_dokim_groups(tree, tree_path=args.file)
+    if dokim:
+        errors = [*errors, *(f"dokim: {err}" for err in dokim["errors"])]
     result = {
         "file": str(path),
         "tree": tree.name,
         "version": tree.version,
         "node_count": len(tree.nodes),
         "catalog": catalog,
+        "dokim": dokim,
         "valid": len(errors) == 0,
         "errors": errors,
     }
@@ -154,6 +159,7 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
             print(f"  - {err}", file=sys.stderr)
     else:
         extra = f", catalog r{catalog['revision']} ({catalog['entries']} activities)" if catalog else ""
+        extra += f", {dokim['groups']} Dokim groups" if dokim else ""
         print(f"OK: {tree.name} v{tree.version} ({len(tree.nodes)} nodes{extra})")
     return 0 if not errors else 1
 
@@ -1777,6 +1783,27 @@ def _cmd_dokim_providers(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_dokim_groups(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import dokim_groups, dokim_rules
+
+    groups = dokim_groups.load()
+    rows = groups.groups
+    if args.node:
+        found = groups.for_node(dokim_rules.normalize_subtree_slug(args.node))
+        rows = (found,) if found else ()
+    if args.json:
+        _emit_json([{"id": g.id, "name": g.name, "proof": g.proof, "nodes": list(g.nodes),
+                     "rule": g.rule, "note": g.note} for g in rows])
+        return 0
+    if not rows:
+        print(f"{args.node} is in no Dokim group; its check-ins stay unverified." if args.node
+              else "No Dokim groups.")
+    for g in rows:
+        print(f"{g.id:<14} {g.proof:<12} {'plugin' if g.rule else 'unverified':<11} {', '.join(g.nodes)}")
+    return 0
+
+
 def _cmd_dokim_rules_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
@@ -2253,7 +2280,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run a curated benchmark through Odin backends and triage every failing case onto the Soul Tree board.",
     )
     p.add_argument("benchmark", help="Path to a benchmark JSON (list or {'cases': [...]}).")
-    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,coarse_to_fine,dual_system,semantic).")
+    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,semantic).")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--create-card", action="store_true", help="File a deduplicated Soul Tree board card for every failing case.")
@@ -2506,6 +2533,11 @@ def build_parser() -> argparse.ArgumentParser:
     dk_prov.add_argument("--no-builtins", action="store_true", help="Exclude built-in non-plugin verifiers.")
     dk_prov.add_argument("--json", action="store_true", help="Emit JSON output.")
     dk_prov.set_defaults(func=_cmd_dokim_providers)
+
+    dk_groups = dok_sub.add_parser("groups", help="Show the proof that ships with each cluster of Soul Tree nodes.")
+    dk_groups.add_argument("--node", default=None, help="Only the group a node belongs to.")
+    dk_groups.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_groups.set_defaults(func=_cmd_dokim_groups)
 
     dk_rules = dok_sub.add_parser("rules", help="Manage declarative Dokim subtree verification rules.")
     dk_rules_sub = dk_rules.add_subparsers(dest="dokim_rules_cmd", required=True)

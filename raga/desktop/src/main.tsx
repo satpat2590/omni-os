@@ -55,11 +55,30 @@ const pages = [
   "Omni",
   "Ensemble",
 ];
-function useSaved<T>(key: string, initial: T) {
-  const [v, set] = useState<T>(
-    () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
-  );
-  useEffect(() => localStorage.setItem(key, JSON.stringify(v)), [key, v]);
+function useSaved<T>(
+  key: string,
+  initial: T,
+  valid: (value: T) => boolean = (v) => typeof v === typeof initial,
+) {
+  const [v, set] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (parsed !== null && valid(parsed)) return parsed;
+      }
+    } catch {
+      /* A damaged preference should not prevent startup. */
+    }
+    return initial;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch {
+      /* Preferences can still be used in memory when storage is full. */
+    }
+  }, [key, v]);
   return [v, set] as const;
 }
 function Art({ id }: { id: number }) {
@@ -83,8 +102,16 @@ function App() {
     [order, setOrder] = useState<number[]>([]),
     [repeat, setRepeat] = useState(false),
     [random, setRandom] = useState(false);
-  const [favorites, setFavorites] = useSaved<number[]>("favorites", []),
-    [volume, setVolume] = useSaved("volume", 0.65);
+  const [favorites, setFavorites] = useSaved<number[]>(
+      "favorites",
+      [],
+      (v) => Array.isArray(v) && v.every(Number.isSafeInteger),
+    ),
+    [volume, setVolume] = useSaved(
+      "volume",
+      0.65,
+      (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+    );
   const [q, setQ] = useState(""),
     [sort, setSort] = useState("default"),
     [cursor, setCursor] = useState(0);
@@ -93,10 +120,21 @@ function App() {
     [busy, setBusy] = useState(false);
   const [details, setDetails] = useState<[number[], string | null]>([[], null]),
     [art, setArt] = useState(false);
-  const [scene, setScene] = useSaved<Scene>("scene", "Liquid Ink");
+  const [scene, setScene] = useSaved<Scene>("scene", "Liquid Ink", (v) =>
+    names.includes(v),
+  );
   const [presets, setPresets] = useSaved<Partial<Record<Scene, Preset>>>(
     "presets",
     {},
+    (v) =>
+      typeof v === "object" &&
+      !Array.isArray(v) &&
+      Object.values(v).every(
+        (p) =>
+          p &&
+          typeof p.warm === "boolean" &&
+          [p.speed, p.level, p.intensity, p.feedback].every(Number.isFinite),
+      ),
   );
   const preset = presets[scene] ?? defaults;
   const trace = useRef<number[]>([]);
