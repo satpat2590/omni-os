@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SkillTree, SkillTreeNode } from "../../api/client";
-import { buildSoulTreeLayout } from "./treeLayout";
+import { buildSoulTreeIndex, getAncestryTrail, searchSoulTreeIndex } from "./treeIndex";
+import { buildSoulTreeLayout, PROGRESSIVE_CANOPY_BUDGET } from "./treeLayout";
 
 function makeNode(overrides: Partial<SkillTreeNode> & { name: string }): SkillTreeNode {
   return {
@@ -276,5 +277,116 @@ describe("buildSoulTreeLayout", () => {
     const layoutAgain = buildSoulTreeLayout(bigTree, "full", Date.parse("2026-12-16T00:00:00Z"));
     expect(layoutAgain.nodes[500]?.x).toBe(layout.nodes[500]?.x);
     expect(layoutAgain.nodes[500]?.y).toBe(layout.nodes[500]?.y);
+  });
+
+  it("scales cleanly to 10,000+ nodes with fast search, progressive cluster budgeting, and subtree drill-down", () => {
+    const domains = ["physical", "mental", "social", "financial"];
+    let nextTagId = 1;
+    let totalPoints = 0;
+    let targetMentalFieldId = 0;
+    let targetDeepLeafId = 0;
+
+    // 4 * 10 * 16 * 16 = 10,240 L4 + 640 L3 + 40 L2 + 4 L1 + 1 root = 10,925 nodes
+    const l1Nodes: SkillTreeNode[] = domains.map((domain, dIdx) => {
+      let domainPts = 0;
+      const l2Nodes: SkillTreeNode[] = Array.from({ length: 10 }, (_, i) => {
+        let l2Pts = 0;
+        const l3Nodes: SkillTreeNode[] = Array.from({ length: 16 }, (_, j) => {
+          let l3Pts = 0;
+          const l4Nodes: SkillTreeNode[] = Array.from({ length: 16 }, (_, k) => {
+            const id = nextTagId++;
+            const pts = (id + dIdx) % 37 === 0 ? ((id * 11) % 80) + 5 : 0;
+            l3Pts += pts;
+            const isSpecial = domain === "mental" && i === 3 && j === 7 && k === 9;
+            if (isSpecial) targetDeepLeafId = id;
+            return makeNode({
+              tag_id: id,
+              name: isSpecial ? "Quantum Topology Mastery" : `${domain}-leaf-${i}-${j}-${k}`,
+              category: domain,
+              points: pts,
+            });
+          });
+          l2Pts += l3Pts;
+          const id = nextTagId++;
+          return makeNode({
+            tag_id: id,
+            name: `${domain}-branch-${i}-${j}`,
+            category: domain,
+            points: l3Pts,
+            children: l4Nodes,
+          });
+        });
+        domainPts += l2Pts;
+        const id = nextTagId++;
+        if (domain === "mental" && i === 3) targetMentalFieldId = id;
+        return makeNode({
+          tag_id: id,
+          name: `${domain}-field-${i}`,
+          category: domain,
+          points: l2Pts,
+          children: l3Nodes,
+        });
+      });
+      totalPoints += domainPts;
+      return makeNode({
+        name: domain.charAt(0).toUpperCase() + domain.slice(1),
+        category: domain,
+        points: domainPts,
+        children: l2Nodes,
+      });
+    });
+
+    const hugeTree = makeTree(l1Nodes, { points: totalPoints });
+    const nowMs = Date.parse("2026-12-16T00:00:00Z");
+
+    const indexStart = performance.now();
+    const index = buildSoulTreeIndex(hugeTree, nowMs);
+    const indexMs = performance.now() - indexStart;
+    expect(index.totalCatalogNodes).toBe(10_925);
+    expect(indexMs).toBeLessThan(250);
+
+    // Sub-millisecond/low-millisecond multi-token search across 10,925 nodes.
+    const searchStart = performance.now();
+    const hits = searchSoulTreeIndex(index, "mental quantum topology", { limit: 8 });
+    const searchMs = performance.now() - searchStart;
+    expect(searchMs).toBeLessThan(30);
+    expect(hits[0]?.tagId).toBe(targetDeepLeafId);
+    expect(getAncestryTrail(index, `tag:${targetDeepLeafId}`).map((n) => n.id)).toContain(
+      `tag:${targetMentalFieldId}`,
+    );
+
+    // Progressive canopy budgeting folds 10,925 nodes into ~420 legible nodes + cluster buds.
+    const progStart = performance.now();
+    const progressive = buildSoulTreeLayout(hugeTree, "full", nowMs, {
+      index,
+      maxVisibleNodes: PROGRESSIVE_CANOPY_BUDGET,
+    });
+    const progMs = performance.now() - progStart;
+    expect(progMs).toBeLessThan(150);
+    expect(progressive.nodes.length).toBeLessThanOrEqual(PROGRESSIVE_CANOPY_BUDGET);
+    expect(progressive.collapsedNodeCount).toBeGreaterThan(10_000);
+    expect(progressive.nodes.some((n) => n.isCluster && n.hiddenChildren > 0)).toBe(true);
+
+    // Subtree drill-down re-roots an L2 branch (~273 nodes) at (0, 0) with full detail & finite coords.
+    const drilled = buildSoulTreeLayout(hugeTree, "full", nowMs, {
+      index,
+      focusRootId: `tag:${targetMentalFieldId}`,
+      maxVisibleNodes: PROGRESSIVE_CANOPY_BUDGET,
+    });
+    expect(drilled.focusRootId).toBe(`tag:${targetMentalFieldId}`);
+    expect(drilled.focusNode.x).toBe(0);
+    expect(drilled.focusNode.y).toBe(0);
+    expect(drilled.focusNode.depth).toBe(0);
+    expect(drilled.scopeCatalogNodes).toBe(1 + 16 + 16 * 16);
+    expect(drilled.collapsedNodeCount).toBe(0);
+    expect(drilled.byTagId.has(targetDeepLeafId)).toBe(true);
+    expect(drilled.byTagId.get(targetDeepLeafId)?.ancestorIds).toContain("cat:mental");
+
+    // Edge bounding boxes are precomputed and valid.
+    for (const edge of drilled.edges) {
+      expect(edge.minX).toBeLessThanOrEqual(edge.maxX);
+      expect(edge.minY).toBeLessThanOrEqual(edge.maxY);
+      expect(Number.isFinite(edge.minX)).toBe(true);
+    }
   });
 });

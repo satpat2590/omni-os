@@ -17,9 +17,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SkillTree, SkillTreeNode } from "../api/client";
+import type { SkillTree } from "../api/client";
 import type { HostInstalledDomain } from "../api/host";
 import { domainPalette } from "../theme/domains";
+import { buildSoulTreeIndex, formatCompactCount, searchSoulTreeIndex } from "./soul-tree/treeIndex";
 
 export type StudioRoute =
   | "tree"
@@ -59,35 +60,6 @@ interface Props {
   ragaInstalled?: boolean;
 }
 
-function collectSkillNodes(
-  tree: SkillTree | null,
-): Array<{ id: string; name: string; path: string; category: string; points: number }> {
-  if (!tree) return [];
-  const results: Array<{ id: string; name: string; path: string; category: string; points: number }> = [];
-
-  const visit = (node: SkillTreeNode, parentPath: string[], categoryFallback: string) => {
-    const cat = (node.category ?? categoryFallback).toLowerCase();
-    if (cat === "errand") return;
-    const id = node.tag_id !== null && node.tag_id !== undefined ? `tag:${node.tag_id}` : `cat:${cat}`;
-    const nextPath = [...parentPath, node.name];
-    results.push({
-      id,
-      name: node.name,
-      path: nextPath.join(" / "),
-      category: cat,
-      points: Number(node.points) || 0,
-    });
-    for (const child of node.children ?? []) {
-      visit(child, nextPath, cat);
-    }
-  };
-
-  for (const child of tree.children ?? []) {
-    visit(child, [], child.category ?? child.name);
-  }
-  return results.sort((a, b) => b.points - a.points);
-}
-
 export function CommandPalette({
   open,
   onClose,
@@ -114,9 +86,13 @@ export function CommandPalette({
     }
   }, [open]);
 
-  const leafNodes = useMemo(() => collectSkillNodes(skillTree), [skillTree]);
+  // Build catalog index lazily ONLY while the palette is open (zero cost while closed!).
+  const catalogIndex = useMemo(() => {
+    if (!open || !skillTree) return null;
+    return buildSoulTreeIndex(skillTree);
+  }, [open, skillTree]);
 
-  const allItems = useMemo<CommandItem[]>(() => {
+  const staticItems = useMemo<CommandItem[]>(() => {
     const hasRaga = domains.some((d) => d.slug === "raga");
     const workspaces: CommandItem[] = [
       {
@@ -244,46 +220,64 @@ export function CommandPalette({
         : []),
     ];
 
-    const leaves: CommandItem[] = leafNodes.map((n) => ({
+    return [...workspaces, ...actions];
+  }, [canManage, domains, onAddTask, onLaunchRaga, onNavigate, onToggleTheme, ragaInstalled, theme]);
+
+  // Allocate Soul Tree CommandItems ONLY for the small matched slice (never 10,000 closures upfront).
+  const filtered = useMemo<CommandItem[]>(() => {
+    if (!open) return [];
+    const q = query.trim().toLowerCase();
+
+    const toLeafItem = (n: NonNullable<typeof catalogIndex>["nodes"][number]): CommandItem => ({
       id: `leaf-${n.id}`,
       group: "Soul Tree",
       label: n.name,
-      subtitle: `${n.path}${n.points > 0 ? ` · ${Math.round(n.points)} pts` : ""}`,
+      subtitle: `${n.path}${n.points > 0 ? ` · ${Math.round(n.points)} pts` : ""}${
+        n.descendantCount > 0 ? ` · ${formatCompactCount(n.descendantCount)} sub` : ""
+      }`,
       accent: domainPalette(n.category).base,
       icon: Trees,
       onSelect: () => onJumpToLeaf(n.id),
-    }));
+    });
 
-    return [...workspaces, ...actions, ...leaves];
-  }, [
-    canManage,
-    domains,
-    leafNodes,
-    onAddTask,
-    onJumpToLeaf,
-    onLaunchRaga,
-    onNavigate,
-    onToggleTheme,
-    ragaInstalled,
-    theme,
-  ]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     if (!q) {
-      return allItems
-        .filter((item) => item.group !== "Soul Tree")
-        .concat(allItems.filter((item) => item.group === "Soul Tree").slice(0, 6));
+      const topLeaves: CommandItem[] = [];
+      if (catalogIndex) {
+        const candidates = catalogIndex.nodes
+          .slice(1)
+          .sort((a, b) => {
+            if (b.points !== a.points) return b.points - a.points;
+            if (a.depth !== b.depth) return a.depth - b.depth;
+            return a.name.localeCompare(b.name);
+          })
+          .slice(0, 6);
+        for (const node of candidates) topLeaves.push(toLeafItem(node));
+      }
+      return [...staticItems, ...topLeaves];
     }
-    return allItems
-      .filter(
-        (item) =>
-          item.label.toLowerCase().includes(q) ||
-          (item.subtitle?.toLowerCase().includes(q) ?? false) ||
-          item.group.toLowerCase().includes(q),
-      )
-      .slice(0, 14);
-  }, [allItems, query]);
+
+    const matchedStatic = staticItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        (item.subtitle?.toLowerCase().includes(q) ?? false) ||
+        item.group.toLowerCase().includes(q),
+    );
+    const remainingSlots = Math.max(4, 14 - matchedStatic.length);
+    const matchedNodes = catalogIndex
+      ? searchSoulTreeIndex(catalogIndex, q, { limit: remainingSlots }).map(toLeafItem)
+      : [];
+
+    return [...matchedStatic, ...matchedNodes].slice(0, 14);
+  }, [catalogIndex, onJumpToLeaf, open, query, staticItems]);
+
+  const indexById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < filtered.length; i += 1) {
+      const item = filtered[i];
+      if (item) map.set(item.id, i);
+    }
+    return map;
+  }, [filtered]);
 
   useEffect(() => {
     setCursor((c) => (filtered.length === 0 ? 0 : Math.min(c, filtered.length - 1)));
@@ -343,7 +337,7 @@ export function CommandPalette({
               setQuery(e.target.value);
               setCursor(0);
             }}
-            placeholder="Jump to workspace, Soul Tree leaf, or action…"
+            placeholder="Jump to workspace, Soul Tree node, or action…"
             aria-label="Search commands"
             className="w-full border-0 bg-transparent text-sm outline-none"
             style={{ color: "var(--ink-primary)" }}
@@ -363,7 +357,7 @@ export function CommandPalette({
         <div className="max-h-[56vh] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm" style={{ color: "var(--ink-muted)" }}>
-              No matching workspaces, leaves, or actions.
+              No matching workspaces, nodes, or actions.
             </p>
           ) : (
             groups.map((groupName) => {
@@ -374,7 +368,7 @@ export function CommandPalette({
                   <div className="studio-cap px-2.5 py-1.5">{groupName}</div>
                   <div role="listbox" aria-label={groupName}>
                     {items.map((item) => {
-                      const flatIndex = filtered.indexOf(item);
+                      const flatIndex = indexById.get(item.id) ?? 0;
                       const active = flatIndex === cursor;
                       const Icon = item.icon;
                       return (

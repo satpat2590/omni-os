@@ -1,9 +1,10 @@
-import { quadtree } from "d3-quadtree";
+import { type Quadtree, type QuadtreeInternalNode, type QuadtreeLeaf, quadtree } from "d3-quadtree";
 import { select } from "d3-selection";
 import { type D3ZoomEvent, type ZoomBehavior, type ZoomTransform, zoom, zoomIdentity } from "d3-zoom";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { SoulTreePulse } from "../../screens/SoulTree";
 import { type AtmaAura, type DomainPalette, domainPalette } from "../../theme/domains";
+import { formatCompactCount, formatRecency } from "./treeIndex";
 import { type LayoutEdge, type LayoutNode, seededJitter, type TreeLayout } from "./treeLayout";
 
 export interface TreeCanvasHandle {
@@ -19,8 +20,11 @@ export interface TreeCanvasProps {
   theme: "dark" | "light";
   selectedNodeId: string | null;
   onSelectNode: (node: LayoutNode | null) => void;
+  onDrillDown?: (nodeId: string) => void;
+  onStepUp?: () => void;
   pulseSignal?: SoulTreePulse | null;
   dharmaDocked?: boolean;
+  inspectorOpen?: boolean;
 }
 
 interface CameraAnim {
@@ -62,7 +66,10 @@ interface LabelRect {
 
 const GLOW_SPRITE_SIZE = 64;
 const PULSE_DURATION_MS = 2200;
+const MINIMAP_W = 148;
+const MINIMAP_H = 104;
 const spriteCache = new Map<string, HTMLCanvasElement>();
+const textWidthCache = new Map<string, number>();
 
 const AMBIENT_MOTES: AmbientMote[] = Array.from({ length: 28 }, (_, i) => ({
   nx: (seededJitter(`mote-x-${i}`, 11) + 1) * 0.5,
@@ -111,6 +118,51 @@ function getGlowSprite(
   return canvas;
 }
 
+function measureTextCached(ctx: CanvasRenderingContext2D, font: string, text: string): number {
+  const key = `${font}\0${text}`;
+  const hit = textWidthCache.get(key);
+  if (hit !== undefined) return hit;
+  ctx.font = font;
+  const width = ctx.measureText(text).width;
+  if (textWidthCache.size > 4000) textWidthCache.clear();
+  textWidthCache.set(key, width);
+  return width;
+}
+
+function isQuadtreeLeaf(
+  node: QuadtreeInternalNode<LayoutNode> | QuadtreeLeaf<LayoutNode>,
+): node is QuadtreeLeaf<LayoutNode> {
+  return !("length" in node);
+}
+
+/** O(log N + K) quadtree viewport frustum query so 10,000-node trees only draw visible nodes. */
+function queryViewportNodes(
+  qt: Quadtree<LayoutNode>,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  out: LayoutNode[],
+): void {
+  out.length = 0;
+  qt.visit((node, x0, y0, x1, y1) => {
+    if (x0 > maxX || x1 < minX || y0 > maxY || y1 < minY) {
+      return true;
+    }
+    if (isQuadtreeLeaf(node)) {
+      let leaf: QuadtreeLeaf<LayoutNode> | undefined = node;
+      while (leaf) {
+        const d = leaf.data;
+        if (d.x >= minX && d.x <= maxX && d.y >= minY && d.y <= maxY) {
+          out.push(d);
+        }
+        leaf = leaf.next;
+      }
+    }
+    return false;
+  });
+}
+
 function cubicPoint(edge: LayoutEdge, t: number): { x: number; y: number } {
   const u = 1 - t;
   const tt = t * t;
@@ -132,10 +184,6 @@ function cubicTangent(edge: LayoutEdge, t: number): { dx: number; dy: number } {
   return { dx, dy };
 }
 
-/**
- * Draw a naturally tapered bark limb along a cubic Bézier by computing offset normal profiles.
- * Used for trunk & primary L1 boughs so the spirit tree flares organically at its heart.
- */
 function drawTaperedBranch(
   ctx: CanvasRenderingContext2D,
   edge: LayoutEdge,
@@ -174,7 +222,6 @@ function drawTaperedBranch(
   ctx.fill();
 }
 
-/** Draw a pointed organic botanical leaf silhouette rotated along the branch's growth tangent. */
 function traceLeafPath(ctx: CanvasRenderingContext2D, length: number, halfWidth: number): void {
   const base = -length * 0.36;
   const tip = length * 0.64;
@@ -186,7 +233,6 @@ function traceLeafPath(ctx: CanvasRenderingContext2D, length: number, halfWidth:
   ctx.closePath();
 }
 
-/** Draw a crisp 4-point star filament inside Dokim-verified leaves. */
 function drawVerifiedStar(ctx: CanvasRenderingContext2D, size: number, fillStyle: string): void {
   const inner = size * 0.26;
   ctx.beginPath();
@@ -207,18 +253,6 @@ function rectsOverlap(a: LabelRect, b: LabelRect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function formatPracticeAgo(iso: string | null): string {
-  if (!iso) return "Dormant";
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return "Dormant";
-  const diffDays = Math.floor((Date.now() - ts) / 86_400_000);
-  if (diffDays <= 0) return "Practiced today";
-  if (diffDays === 1) return "Practiced yesterday";
-  if (diffDays < 30) return `Practiced ${diffDays}d ago`;
-  const months = Math.floor(diffDays / 30);
-  return `Practiced ${months}mo ago`;
-}
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -228,12 +262,84 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/** Build a cached static silhouette thumbnail of the current layout for the overview minimap. */
+function buildMinimapBackdrop(layout: TreeLayout, theme: "dark" | "light"): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const off = document.createElement("canvas");
+  off.width = MINIMAP_W * 2;
+  off.height = MINIMAP_H * 2;
+  const ctx = off.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.scale(2, 2);
+  const pad = 10;
+  const availW = MINIMAP_W - pad * 2;
+  const availH = MINIMAP_H - pad * 2;
+  const s = Math.min(availW / layout.bounds.width, availH / layout.bounds.height);
+  const cx = (layout.bounds.minX + layout.bounds.maxX) * 0.5;
+  const cy = (layout.bounds.minY + layout.bounds.maxY) * 0.5;
+  const ox = MINIMAP_W * 0.5 - cx * s;
+  const oy = MINIMAP_H * 0.5 - cy * s;
+
+  ctx.lineWidth = 0.8;
+  const edgeLimit = layout.edges.length > 2500 ? 2 : 1;
+  for (let i = 0; i < layout.edges.length; i += edgeLimit) {
+    const edge = layout.edges[i];
+    if (!edge) continue;
+    if (edge.depth > 3 && !edge.isLit) continue;
+    const pal = domainPalette(edge.category);
+    ctx.strokeStyle = edge.isLit
+      ? `${pal.base}77`
+      : theme === "dark"
+        ? "rgba(151, 156, 153, 0.22)"
+        : "rgba(74, 80, 76, 0.2)";
+    ctx.beginPath();
+    ctx.moveTo(edge.x1 * s + ox, edge.y1 * s + oy);
+    ctx.lineTo(edge.x2 * s + ox, edge.y2 * s + oy);
+    ctx.stroke();
+  }
+
+  for (const node of layout.nodes) {
+    const pal = domainPalette(node.category);
+    const nx = node.x * s + ox;
+    const ny = node.y * s + oy;
+    const r = node.depth === 0 ? 3 : node.isLit ? 2 : node.isCluster ? 1.8 : 1.1;
+    ctx.fillStyle =
+      node.depth === 0
+        ? theme === "dark"
+          ? "#f1f2eb"
+          : "#141614"
+        : node.isLit || node.isCluster
+          ? pal.base
+          : theme === "dark"
+            ? "rgba(151, 156, 153, 0.35)"
+            : "rgba(74, 80, 76, 0.32)";
+    ctx.beginPath();
+    ctx.arc(nx, ny, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return off;
+}
+
 export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function TreeCanvas(
-  { layout, aura, theme, selectedNodeId, onSelectNode, pulseSignal, dharmaDocked = false },
+  {
+    layout,
+    aura,
+    theme,
+    selectedNodeId,
+    onSelectNode,
+    onDrillDown,
+    onStepUp,
+    pulseSignal,
+    dharmaDocked = false,
+    inspectorOpen = false,
+  },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const zoomBehaviorRef = useRef<ZoomBehavior<HTMLCanvasElement, unknown> | null>(null);
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const animRef = useRef<CameraAnim | null>(null);
@@ -243,9 +349,11 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
   const hoveredNodeRef = useRef<LayoutNode | null>(null);
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const didInitialFitRef = useRef(false);
-  const lastModeRef = useRef(layout.mode);
+  const lastLayoutKeyRef = useRef(`${layout.mode}:${layout.focusRootId}`);
+  const lastDockedRef = useRef<boolean>(dharmaDocked);
   const reducedMotionRef = useRef(prefersReducedMotion());
   const drawFrameRef = useRef<(nowMs: number) => void>(() => {});
+  const visibleNodesScratchRef = useRef<LayoutNode[]>([]);
 
   const [hoverState, setHoverState] = useState<HoverState | null>(null);
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
@@ -253,7 +361,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     height: 680,
   });
 
-  // O(log N) quadtree for instant pointer hit testing even with 1,000+ nodes.
+  // O(log N) quadtree for both viewport frustum culling and instant pointer hit testing at 10k+ nodes.
   const hitIndex = useMemo(() => {
     return quadtree<LayoutNode>()
       .x((d) => d.x)
@@ -261,7 +369,18 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       .addAll(layout.nodes);
   }, [layout]);
 
-  // Pre-sorted label candidate list (priority: L1 domains, top lit L2, lit leaves, dormant buds).
+  // Pre-resolved palette map per node/edge category avoids repeated normalization in tight loops.
+  const paletteCache = useMemo(() => {
+    const map = new Map<string, DomainPalette>();
+    for (const node of layout.nodes) {
+      if (!map.has(node.category)) {
+        map.set(node.category, domainPalette(node.category));
+      }
+    }
+    return map;
+  }, [layout]);
+
+  // Pre-sorted label priority list (L1 / direct children of focus root, clusters, lit branches, leaves).
   const labelOrder = useMemo(() => {
     return [...layout.nodes]
       .filter((n) => n.depth > 0)
@@ -269,7 +388,11 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         if (a.depth === 1 && b.depth !== 1) return -1;
         if (b.depth === 1 && a.depth !== 1) return 1;
         if (a.isLit !== b.isLit) return a.isLit ? -1 : 1;
+        if (a.isCluster !== b.isCluster) return a.isCluster ? -1 : 1;
         if (a.points !== b.points) return b.points - a.points;
+        if (a.totalDescendantCount !== b.totalDescendantCount) {
+          return b.totalDescendantCount - a.totalDescendantCount;
+        }
         return a.depth - b.depth;
       });
   }, [layout]);
@@ -282,25 +405,41 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     return map;
   }, [layout]);
 
+  const minimapBackdrop = useMemo(() => {
+    if (layout.nodes.length < 20) return null;
+    return buildMinimapBackdrop(layout, theme);
+  }, [layout, theme]);
+
+  const scaleBounds = useMemo(() => {
+    const maxSpan = Math.max(layout.bounds.width, layout.bounds.height);
+    const minK = clamp(260 / Math.max(400, maxSpan), 0.04, 0.18);
+    const maxK = clamp(maxSpan / 220, 5.5, 16);
+    return { minK, maxK };
+  }, [layout.bounds.height, layout.bounds.width]);
+
   const computeFitTransform = useCallback((): ZoomTransform => {
     const rect = containerRef.current?.getBoundingClientRect();
     const width = rect && rect.width > 0 ? rect.width : sizeRef.current.width;
     const height = rect && rect.height > 0 ? rect.height : sizeRef.current.height;
-    const rightReserve = 24;
     const leftPad = 48;
-    const topPad = 96;
+    const rightPad = 36;
+    const topPad = 112;
     const bottomPad = 76;
-    const availW = Math.max(220, width - leftPad - rightReserve);
+    const availW = Math.max(220, width - leftPad - rightPad);
     const availH = Math.max(220, height - topPad - bottomPad);
 
-    const k = clamp(Math.min(availW / layout.bounds.width, availH / layout.bounds.height), 0.2, 1.55);
+    const rawK = Math.min(availW / layout.bounds.width, availH / layout.bounds.height);
+    const k = clamp(rawK, scaleBounds.minK, 1.55);
     const centerX = (layout.bounds.minX + layout.bounds.maxX) * 0.5;
     const centerY = (layout.bounds.minY + layout.bounds.maxY) * 0.5;
     const targetScreenX = leftPad + availW * 0.5;
     const targetScreenY = topPad + availH * 0.52;
 
     return zoomIdentity.translate(targetScreenX - centerX * k, targetScreenY - centerY * k).scale(k);
-  }, [layout.bounds]);
+  }, [layout.bounds, scaleBounds.minK]);
+
+  const computeFitTransformRef = useRef(computeFitTransform);
+  computeFitTransformRef.current = computeFitTransform;
 
   const applyTransform = useCallback((next: ZoomTransform) => {
     transformRef.current = next;
@@ -313,7 +452,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
   }, []);
 
   const animateTo = useCallback(
-    (target: ZoomTransform, durationMs = 480) => {
+    (target: ZoomTransform, durationMs = 460) => {
       if (reducedMotionRef.current || durationMs <= 0) {
         animRef.current = null;
         applyTransform(target);
@@ -331,24 +470,24 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
   const fitView = useCallback(
     (animate = true) => {
-      animateTo(computeFitTransform(), animate ? 520 : 0);
+      animateTo(computeFitTransformRef.current(), animate ? 480 : 0);
     },
-    [animateTo, computeFitTransform],
+    [animateTo],
   );
 
   const zoomBy = useCallback(
     (factor: number) => {
       const { width, height } = sizeRef.current;
       const current = transformRef.current;
-      const nextK = clamp(current.k * factor, 0.18, 5.5);
+      const nextK = clamp(current.k * factor, scaleBounds.minK, scaleBounds.maxK);
       const cx = width * 0.5;
       const cy = height * 0.5;
       const ratio = nextK / current.k;
       const nextX = cx - (cx - current.x) * ratio;
       const nextY = cy - (cy - current.y) * ratio;
-      animateTo(zoomIdentity.translate(nextX, nextY).scale(nextK), 280);
+      animateTo(zoomIdentity.translate(nextX, nextY).scale(nextK), 260);
     },
-    [animateTo],
+    [animateTo, scaleBounds.maxK, scaleBounds.minK],
   );
 
   const zoomToNode = useCallback(
@@ -356,16 +495,20 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       const targetNode = layout.byId.get(nodeId);
       if (!targetNode) return;
       const { width, height } = sizeRef.current;
-      const rightReserve = 0;
-      const cx = (width - rightReserve) * 0.5;
+      const cx = width * 0.5;
       const cy = height * 0.52;
-      const targetK = clamp(Math.max(transformRef.current.k, targetNode.depth <= 1 ? 1.15 : 1.75), 0.75, 2.4);
+      const desiredK = targetNode.depth <= 1 ? 1.15 : 1.75;
+      const targetK = clamp(
+        Math.max(transformRef.current.k, desiredK),
+        0.75,
+        Math.min(3.5, scaleBounds.maxK),
+      );
       const next = zoomIdentity
         .translate(cx - targetNode.x * targetK, cy - targetNode.y * targetK)
         .scale(targetK);
-      animateTo(next, 540);
+      animateTo(next, 500);
     },
-    [animateTo, layout.byId],
+    [animateTo, layout.byId, scaleBounds.maxK],
   );
 
   useImperativeHandle(
@@ -394,8 +537,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       if (catNode) targets.push(catNode);
     }
     if (targets.length === 0) {
-      const rootNode = layout.byId.get("root");
-      if (rootNode) targets.push(rootNode);
+      targets.push(layout.focusNode);
     }
 
     const edgeSet = new Map<string, LayoutEdge>();
@@ -445,13 +587,13 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     return () => observer.disconnect();
   }, []);
 
-  // Attach d3-zoom for smooth wheel/pinch zoom + drag pan.
+  // Attach d3-zoom ONCE per canvas mount (prevents transform reset/jump bug when layout updates!).
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const behavior = zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([0.18, 5.5])
+      .scaleExtent([0.04, 16])
       .on("zoom", (event: D3ZoomEvent<HTMLCanvasElement, unknown>) => {
         if (event.sourceEvent) {
           animRef.current = null;
@@ -465,10 +607,12 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     zoomBehaviorRef.current = behavior;
     const sel = select(canvas);
     sel.call(behavior);
+    // Double-click is reserved for drilling into branches (or stepping up from focus heart).
+    sel.on("dblclick.zoom", null);
 
     if (!didInitialFitRef.current) {
       didInitialFitRef.current = true;
-      const initial = computeFitTransform();
+      const initial = computeFitTransformRef.current();
       transformRef.current = initial;
       sel.call(behavior.transform, initial);
     }
@@ -476,22 +620,69 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     return () => {
       sel.on(".zoom", null);
     };
-  }, [computeFitTransform]);
+  }, []);
 
-  // Refit smoothly when switching between Living Tree / Full Canopy or toggling the docked Dharma drawer.
-  const lastDockedRef = useRef<boolean>(dharmaDocked);
+  // Keep d3-zoom scaleExtent updated dynamically without tearing down the behavior.
   useEffect(() => {
-    if (lastModeRef.current !== layout.mode || lastDockedRef.current !== dharmaDocked) {
-      lastModeRef.current = layout.mode;
+    zoomBehaviorRef.current?.scaleExtent([scaleBounds.minK, scaleBounds.maxK]);
+  }, [scaleBounds.maxK, scaleBounds.minK]);
+
+  // Refit smoothly when switching mode, drilling into/out of a subtree, or toggling docked Dharma.
+  useEffect(() => {
+    const nextKey = `${layout.mode}:${layout.focusRootId}`;
+    if (lastLayoutKeyRef.current !== nextKey || lastDockedRef.current !== dharmaDocked) {
+      lastLayoutKeyRef.current = nextKey;
       lastDockedRef.current = dharmaDocked;
-      // Wait a frame so the flex container reflects the new width before fitting.
       const raf = window.requestAnimationFrame(() => fitView(true));
       return () => window.cancelAnimationFrame(raf);
     }
     return undefined;
-  }, [dharmaDocked, fitView, layout.mode]);
+  }, [dharmaDocked, fitView, layout.focusRootId, layout.mode]);
 
-  // Core 60 FPS Canvas 2D renderer.
+  const drawMinimap = useCallback(
+    (transform: ZoomTransform, width: number, height: number) => {
+      const mini = minimapRef.current;
+      if (!mini || !minimapBackdrop) return;
+      const mctx = mini.getContext("2d");
+      if (!mctx) return;
+
+      mctx.save();
+      mctx.setTransform(2, 0, 0, 2, 0, 0);
+      mctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
+      mctx.drawImage(minimapBackdrop, 0, 0, MINIMAP_W, MINIMAP_H);
+
+      const pad = 10;
+      const availW = MINIMAP_W - pad * 2;
+      const availH = MINIMAP_H - pad * 2;
+      const s = Math.min(availW / layout.bounds.width, availH / layout.bounds.height);
+      const cx = (layout.bounds.minX + layout.bounds.maxX) * 0.5;
+      const cy = (layout.bounds.minY + layout.bounds.maxY) * 0.5;
+      const ox = MINIMAP_W * 0.5 - cx * s;
+      const oy = MINIMAP_H * 0.5 - cy * s;
+
+      const worldX0 = -transform.x / transform.k;
+      const worldY0 = -transform.y / transform.k;
+      const worldX1 = (width - transform.x) / transform.k;
+      const worldY1 = (height - transform.y) / transform.k;
+
+      const rx = clamp(worldX0 * s + ox, 1, MINIMAP_W - 2);
+      const ry = clamp(worldY0 * s + oy, 1, MINIMAP_H - 2);
+      const rx2 = clamp(worldX1 * s + ox, 2, MINIMAP_W - 1);
+      const ry2 = clamp(worldY1 * s + oy, 2, MINIMAP_H - 1);
+      const rw = Math.max(8, rx2 - rx);
+      const rh = Math.max(6, ry2 - ry);
+
+      mctx.fillStyle = theme === "dark" ? "rgba(200, 250, 132, 0.1)" : "rgba(63, 109, 19, 0.1)";
+      mctx.strokeStyle = theme === "dark" ? "#c8fa84" : "#3f6d13";
+      mctx.lineWidth = 1.1;
+      mctx.fillRect(rx, ry, rw, rh);
+      mctx.strokeRect(rx, ry, rw, rh);
+      mctx.restore();
+    },
+    [layout.bounds, minimapBackdrop, theme],
+  );
+
+  // Core 60 FPS Canvas 2D renderer with quadtree frustum culling and 3-tier LOD.
   const drawFrame = useCallback(
     (nowMs: number) => {
       const canvas = canvasRef.current;
@@ -499,7 +690,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Advance active camera easing animation if running.
       const anim = animRef.current;
       if (anim) {
         const t = clamp((nowMs - anim.startMs) / anim.durationMs, 0, 1);
@@ -521,6 +711,10 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       const tSec = nowMs * 0.001;
       const transform = transformRef.current;
       const k = transform.k;
+      const isScoped = layout.focusRootId !== "root";
+      const scopePalette = isScoped
+        ? (paletteCache.get(layout.focusNode.category) ?? domainPalette(layout.focusNode.category))
+        : null;
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -535,7 +729,12 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         Math.max(width, height) * 0.85,
       );
       if (isDark) {
-        bgGrad.addColorStop(0, "rgba(28, 60, 57, 0.42)");
+        if (scopePalette) {
+          const [sr, sg, sb] = scopePalette.rgb;
+          bgGrad.addColorStop(0, `rgba(${sr}, ${sg}, ${sb}, 0.14)`);
+        } else {
+          bgGrad.addColorStop(0, "rgba(28, 60, 57, 0.42)");
+        }
         bgGrad.addColorStop(0.45, "#121413");
         bgGrad.addColorStop(1, "#101110");
       } else {
@@ -546,16 +745,18 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      // Ambient drifting firefly/spore motes in screen space (subtle, calm, skipped on reduced-motion).
+      // Ambient drifting firefly/spore motes in screen space.
       if (!reducedMotionRef.current) {
-        const auraColors = [aura.primaryColor, aura.secondaryColor, aura.tertiaryColor];
+        const auraColors = scopePalette
+          ? [scopePalette.base, scopePalette.core, aura.primaryColor]
+          : [aura.primaryColor, aura.secondaryColor, aura.tertiaryColor];
         ctx.save();
         for (const mote of AMBIENT_MOTES) {
           const yFrac = (mote.ny - tSec * mote.speed) % 1;
           const sy = (yFrac < 0 ? yFrac + 1 : yFrac) * height;
           const sx = (mote.nx + Math.sin(tSec * 0.45 + mote.phase) * 0.018) * width;
           const twinkle = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(tSec * 1.4 + mote.phase));
-          ctx.globalAlpha = isDark ? twinkle * 0.42 : twinkle * 0.22;
+          ctx.globalAlpha = isDark ? twinkle * 0.4 : twinkle * 0.2;
           ctx.fillStyle = auraColors[mote.colorIndex] ?? aura.primaryColor;
           ctx.beginPath();
           ctx.arc(sx, sy, mote.size, 0, Math.PI * 2);
@@ -569,7 +770,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       ctx.translate(transform.x, transform.y);
       ctx.scale(k, k);
 
-      // Compute visible world frustum with generous margin for instant culling.
       const margin = 90 / k;
       const viewMinX = -transform.x / k - margin;
       const viewMaxX = (width - transform.x) / k + margin;
@@ -588,27 +788,44 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       }
       ctx.restore();
 
-      // --- Layer 1: Multi-layered iridescent Central Atma Aura & grounding roots ---
+      // --- Layer 1: Central Atma Aura (or domain-tinted subtree aura) & grounding roots ---
       const breath = reducedMotionRef.current ? 1 : 0.94 + 0.06 * Math.sin(tSec * 1.1);
       const auraCenterY = layout.crownY * 0.42;
       const auraRadius = Math.max(150, Math.min(340, layout.bounds.height * 0.36)) * breath;
+      const primaryHalo = scopePalette ? scopePalette.base : aura.primaryColor;
+      const secondaryHalo = scopePalette ? scopePalette.core : aura.secondaryColor;
+      const tertiaryHalo = scopePalette ? scopePalette.deep : aura.tertiaryColor;
 
       ctx.save();
       if (isDark) ctx.globalCompositeOperation = "lighter";
       const outerAura = ctx.createRadialGradient(0, auraCenterY, 8, 0, auraCenterY, auraRadius);
-      outerAura.addColorStop(0, aura.dormant ? "rgba(100, 120, 110, 0.24)" : `${aura.primaryColor}38`);
-      outerAura.addColorStop(0.42, aura.dormant ? "rgba(51, 65, 85, 0.12)" : `${aura.secondaryColor}22`);
-      outerAura.addColorStop(0.75, aura.dormant ? "rgba(30, 41, 59, 0.04)" : `${aura.tertiaryColor}10`);
+      outerAura.addColorStop(
+        0,
+        !scopePalette && aura.dormant ? "rgba(100, 120, 110, 0.24)" : `${primaryHalo}36`,
+      );
+      outerAura.addColorStop(
+        0.42,
+        !scopePalette && aura.dormant ? "rgba(51, 65, 85, 0.12)" : `${secondaryHalo}20`,
+      );
+      outerAura.addColorStop(
+        0.75,
+        !scopePalette && aura.dormant ? "rgba(30, 41, 59, 0.04)" : `${tertiaryHalo}10`,
+      );
       outerAura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = outerAura;
       ctx.beginPath();
       ctx.arc(0, auraCenterY, auraRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Focused inner Atma Heart halo at (0, 0).
       const heartAura = ctx.createRadialGradient(0, 0, 2, 0, 0, 74 * breath);
-      heartAura.addColorStop(0, aura.dormant ? "rgba(148, 163, 184, 0.35)" : `${aura.primaryColor}58`);
-      heartAura.addColorStop(0.55, aura.dormant ? "rgba(71, 85, 105, 0.12)" : `${aura.secondaryColor}20`);
+      heartAura.addColorStop(
+        0,
+        !scopePalette && aura.dormant ? "rgba(148, 163, 184, 0.35)" : `${primaryHalo}58`,
+      );
+      heartAura.addColorStop(
+        0.55,
+        !scopePalette && aura.dormant ? "rgba(71, 85, 105, 0.12)" : `${secondaryHalo}20`,
+      );
       heartAura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = heartAura;
       ctx.beginPath();
@@ -616,7 +833,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       ctx.fill();
       ctx.restore();
 
-      // Delicate organic roots anchoring the trunk heart into the conservatory floor.
       const barkColor = isDark ? "#1a2b25" : "#4a4036";
       const barkSubtle = isDark ? "rgba(32, 52, 45, 0.72)" : "rgba(74, 64, 54, 0.45)";
       const rootCurves: ReadonlyArray<[number, number, number, number, number, number, number]> = [
@@ -641,7 +857,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       }
       ctx.restore();
 
-      // Determine highlighted lineage (hovered or selected node + its ancestors).
+      // Highlighted lineage (hovered or selected node + ancestors).
       const focusNode =
         hoveredNodeRef.current ?? (selectedNodeId ? (layout.byId.get(selectedNodeId) ?? null) : null);
       const lineageSet = new Set<string>();
@@ -650,46 +866,48 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         for (const anc of focusNode.ancestorIds) lineageSet.add(anc);
       }
 
-      // --- Layer 2: Organic tapered bark & glowing luminous sap veins ---
+      // --- Layer 2: Tapered bark & luminous sap veins (using precomputed edge AABBs) ---
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       const isMacro = k < 0.55;
+      const isUltraMacro = k < 0.25;
+      const dormantEdgeStroke = isDark ? "rgba(28, 46, 40, 0.52)" : "rgba(96, 86, 74, 0.28)";
 
       for (const edge of layout.edges) {
-        const eMinX = Math.min(edge.x1, edge.cx1, edge.cx2, edge.x2);
-        const eMaxX = Math.max(edge.x1, edge.cx1, edge.cx2, edge.x2);
-        const eMinY = Math.min(edge.y1, edge.cy1, edge.cy2, edge.y2);
-        const eMaxY = Math.max(edge.y1, edge.cy1, edge.cy2, edge.y2);
-        if (eMaxX < viewMinX || eMinX > viewMaxX || eMaxY < viewMinY || eMinY > viewMaxY) continue;
+        if (edge.maxX < viewMinX || edge.minX > viewMaxX || edge.maxY < viewMinY || edge.minY > viewMaxY) {
+          continue;
+        }
 
         const onLineage = lineageSet.has(edge.targetId);
-        const palette = domainPalette(edge.category);
-
-        // At macro zoom, skip faint dormant deep twigs to keep the silhouette regal and crisp.
+        if (isUltraMacro && edge.depth >= 2 && !edge.isLit && !onLineage) continue;
         if (isMacro && edge.depth >= 3 && !edge.isLit && !onLineage) continue;
 
+        const palette = paletteCache.get(edge.category) ?? domainPalette(edge.category);
+
         if (edge.depth === 1) {
-          // Sculpted tapered bark ribbon for trunk & primary domain boughs.
           drawTaperedBranch(ctx, edge, barkColor, 10);
         } else {
           ctx.beginPath();
           ctx.moveTo(edge.x1, edge.y1);
-          ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
-          ctx.strokeStyle = edge.isLit
-            ? barkColor
-            : isDark
-              ? "rgba(28, 46, 40, 0.52)"
-              : "rgba(96, 86, 74, 0.28)";
+          if (isUltraMacro && !onLineage) {
+            ctx.lineTo(edge.x2, edge.y2);
+          } else {
+            ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
+          }
+          ctx.strokeStyle = edge.isLit ? barkColor : dormantEdgeStroke;
           ctx.lineWidth = edge.width;
           ctx.stroke();
         }
 
-        // Luminous sap vein overlaid on lit limbs or active lineage!
         if (edge.isLit || onLineage) {
           const [r, g, b] = palette.rgb;
           ctx.beginPath();
           ctx.moveTo(edge.x1, edge.y1);
-          ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
+          if (isUltraMacro && !onLineage) {
+            ctx.lineTo(edge.x2, edge.y2);
+          } else {
+            ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
+          }
           const sapAlpha = onLineage
             ? isDark
               ? 0.92
@@ -707,34 +925,31 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
       }
 
-      // --- Layer 3A: Pre-rendered radial glow sprites (NO ctx.shadowBlur!) ---
+      // Query ONLY nodes intersecting the current world viewport via O(log N + K) quadtree!
+      const visibleNodes = visibleNodesScratchRef.current;
+      queryViewportNodes(hitIndex, viewMinX, viewMinY, viewMaxX, viewMaxY, visibleNodes);
+
+      // --- Layer 3A: Pre-rendered radial glow sprites ---
       ctx.save();
       if (isDark) ctx.globalCompositeOperation = "lighter";
-      for (const node of layout.nodes) {
+      for (const node of visibleNodes) {
         if (node.depth === 0) continue;
-        if (node.x < viewMinX || node.x > viewMaxX || node.y < viewMinY || node.y > viewMaxY) continue;
-        if (
-          !node.isLit &&
-          node.activeTasks === 0 &&
-          node.id !== selectedNodeId &&
-          node.id !== hoveredNodeRef.current?.id
-        ) {
+        const isFocused = node.id === selectedNodeId || node.id === hoveredNodeRef.current?.id;
+        if (!node.isLit && node.activeTasks === 0 && !node.isCluster && !isFocused) {
           continue;
         }
 
-        const palette = domainPalette(node.category);
+        const palette = paletteCache.get(node.category) ?? domainPalette(node.category);
         const sprite = getGlowSprite(palette, theme, node.hasVerified);
         if (!sprite) continue;
 
-        const isFocused = node.id === selectedNodeId || node.id === hoveredNodeRef.current?.id;
-        let alpha = 0.26;
+        let alpha = 0.24;
         if (node.isLit) {
           if (node.recency === "hot") {
             const phase = seededJitter(node.id, 19) * Math.PI;
-            const pulse = reducedMotionRef.current
+            alpha = reducedMotionRef.current
               ? 0.94
               : 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + phase));
-            alpha = pulse;
           } else if (node.recency === "warm") {
             alpha = 0.82;
           } else {
@@ -742,10 +957,12 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
           }
         } else if (node.activeTasks > 0) {
           alpha = 0.34;
+        } else if (node.isCluster) {
+          alpha = 0.28;
         }
         if (isFocused) alpha = Math.min(1, alpha + 0.25);
 
-        const glowDiameter = node.radius * (node.hasVerified ? 6.4 : 5.4) * (isFocused ? 1.18 : 1);
+        const glowDiameter = node.radius * (node.hasVerified ? 6.4 : 5.2) * (isFocused ? 1.18 : 1);
         ctx.globalAlpha = alpha;
         ctx.drawImage(
           sprite,
@@ -757,18 +974,21 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       }
       ctx.restore();
 
-      // --- Layer 3B: Pointed botanical leaves, dormant buds, Dokim verified stars & Atma Heart ---
-      for (const node of layout.nodes) {
-        if (node.x < viewMinX || node.x > viewMaxX || node.y < viewMinY || node.y > viewMaxY) continue;
-
+      // --- Layer 3B: 3-Tier LOD Botanical Leaves, Cluster Buds, Dokim Stars & Focus Heart ---
+      for (const node of visibleNodes) {
         const isSelected = node.id === selectedNodeId;
         const isHovered = node.id === hoveredNodeRef.current?.id;
+        const isFocused = isSelected || isHovered;
 
-        if (node.kind === "root") {
-          // Luminous Atma Heart orb at trunk base (0, 0).
-          const heartR = node.radius * (isHovered || isSelected ? 1.14 : 1);
+        if (node.depth === 0) {
+          const heartR = node.radius * (isFocused ? 1.14 : 1);
           const heartGrad = ctx.createRadialGradient(-3, -4, 1, 0, 0, heartR);
-          if (aura.dormant) {
+          if (scopePalette) {
+            heartGrad.addColorStop(0, "#ffffff");
+            heartGrad.addColorStop(0.36, scopePalette.core);
+            heartGrad.addColorStop(0.75, scopePalette.base);
+            heartGrad.addColorStop(1, scopePalette.deep);
+          } else if (aura.dormant) {
             heartGrad.addColorStop(0, "#e2e8f0");
             heartGrad.addColorStop(0.55, "#64786e");
             heartGrad.addColorStop(1, "#1e293b");
@@ -784,36 +1004,66 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
           ctx.fill();
 
           ctx.beginPath();
-          ctx.arc(0, 0, heartR + 3.2, 0, Math.PI * 2);
-          ctx.strokeStyle = isDark ? "rgba(237, 243, 238, 0.35)" : "rgba(22, 32, 28, 0.25)";
-          ctx.lineWidth = 1.1;
+          ctx.arc(0, 0, heartR + 3.4, 0, Math.PI * 2);
+          ctx.strokeStyle = scopePalette
+            ? `${scopePalette.core}88`
+            : isDark
+              ? "rgba(237, 243, 238, 0.35)"
+              : "rgba(22, 32, 28, 0.25)";
+          ctx.lineWidth = isScoped ? 1.4 : 1.1;
           ctx.stroke();
           continue;
         }
 
-        const palette = domainPalette(node.category);
+        const palette = paletteCache.get(node.category) ?? domainPalette(node.category);
         const [r, g, b] = palette.rgb;
         const [cr, cg, cb] = palette.coreRgb;
-        const leafScale = isHovered || isSelected ? 1.18 : 1;
-        const radius = node.radius * leafScale;
+        const radius = node.radius * (isFocused ? 1.18 : 1);
+        const screenRadius = radius * k;
 
-        // Delicate outer ring for Dokim-verified leaves or selected/hovered state.
-        if (node.hasVerified || isSelected || isHovered) {
+        // LOD 1 (Macro / Sub-pixel): fast crisp circle without transform or gradient allocation.
+        if (screenRadius < 2.2 && !isFocused && !node.isCluster) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, Math.max(radius, 1.4 / k), 0, Math.PI * 2);
+          ctx.fillStyle = node.isLit
+            ? palette.base
+            : node.activeTasks > 0
+              ? `rgba(${r}, ${g}, ${b}, 0.55)`
+              : `rgba(${r}, ${g}, ${b}, 0.3)`;
+          ctx.fill();
+          continue;
+        }
+
+        // Cluster Bloom Ring: signals a folded subtree ready to drill into!
+        if (node.isCluster) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([3 / Math.sqrt(k), 2.5 / Math.sqrt(k)]);
+          ctx.arc(node.x, node.y, radius * 1.55, 0, Math.PI * 2);
+          ctx.strokeStyle = isFocused
+            ? isDark
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.92)`
+              : `rgba(${r}, ${g}, ${b}, 0.95)`
+            : isDark
+              ? `rgba(${r}, ${g}, ${b}, 0.56)`
+              : `rgba(${r}, ${g}, ${b}, 0.65)`;
+          ctx.lineWidth = (isFocused ? 1.5 : 1.05) / Math.sqrt(k);
+          ctx.stroke();
+          ctx.restore();
+        } else if (node.hasVerified || isFocused) {
           ctx.beginPath();
           ctx.arc(node.x, node.y, radius * (isSelected ? 1.65 : 1.42), 0, Math.PI * 2);
-          ctx.strokeStyle =
-            isSelected || isHovered
-              ? isDark
-                ? `rgba(${cr}, ${cg}, ${cb}, 0.88)`
-                : `rgba(${r}, ${g}, ${b}, 0.92)`
-              : isDark
-                ? `rgba(${cr}, ${cg}, ${cb}, 0.42)`
-                : `rgba(${r}, ${g}, ${b}, 0.55)`;
-          ctx.lineWidth = isSelected ? 1.6 / Math.sqrt(k) : 1.05 / Math.sqrt(k);
+          ctx.strokeStyle = isFocused
+            ? isDark
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.88)`
+              : `rgba(${r}, ${g}, ${b}, 0.92)`
+            : isDark
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.42)`
+              : `rgba(${r}, ${g}, ${b}, 0.55)`;
+          ctx.lineWidth = (isSelected ? 1.6 : 1.05) / Math.sqrt(k);
           ctx.stroke();
         }
 
-        // Draw pointed botanical leaf blade oriented along branch tangent.
         ctx.save();
         ctx.translate(node.x, node.y);
         ctx.rotate(node.angle);
@@ -822,22 +1072,22 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         const halfWidth = radius * 0.82;
         traceLeafPath(ctx, length, halfWidth);
 
+        const useFullDetail = screenRadius >= 5.2 || isFocused;
+
         if (node.isLit) {
-          const leafGrad = ctx.createLinearGradient(-length * 0.35, 0, length * 0.65, 0);
-          if (isDark) {
+          if (useFullDetail) {
+            const leafGrad = ctx.createLinearGradient(-length * 0.35, 0, length * 0.65, 0);
             leafGrad.addColorStop(0, palette.deep);
-            leafGrad.addColorStop(0.45, palette.base);
-            leafGrad.addColorStop(1, palette.core);
+            leafGrad.addColorStop(isDark ? 0.45 : 0.55, palette.base);
+            leafGrad.addColorStop(1, isDark ? palette.core : palette.base);
+            ctx.fillStyle = leafGrad;
           } else {
-            leafGrad.addColorStop(0, palette.deep);
-            leafGrad.addColorStop(0.55, palette.base);
-            leafGrad.addColorStop(1, palette.base);
+            // LOD 2 (Meso): solid cached domain tone skips per-leaf gradient allocation.
+            ctx.fillStyle = palette.base;
           }
-          ctx.fillStyle = leafGrad;
           ctx.fill();
 
-          // Subtle midrib vein inside larger lit leaves.
-          if (radius >= 6.5) {
+          if (useFullDetail && radius >= 6.5) {
             ctx.beginPath();
             ctx.moveTo(-length * 0.25, 0);
             ctx.lineTo(length * 0.42, 0);
@@ -846,24 +1096,25 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
             ctx.stroke();
           }
 
-          // Crisp 4-point inner star filament for Dokim-verified mastery!
-          if (node.hasVerified) {
+          if (node.hasVerified && (useFullDetail || screenRadius >= 3.6)) {
             drawVerifiedStar(ctx, Math.max(2.6, radius * 0.48), isDark ? "#ffffff" : "#fefce8");
           }
-        } else if (node.activeTasks > 0) {
-          // Expectant bud: an active task awaits check-in on this branch.
-          ctx.fillStyle = isDark ? `rgba(${r}, ${g}, ${b}, 0.28)` : `rgba(${r}, ${g}, ${b}, 0.24)`;
+        } else if (node.activeTasks > 0 || node.isCluster) {
+          ctx.fillStyle = isDark
+            ? `rgba(${r}, ${g}, ${b}, ${node.isCluster ? 0.36 : 0.28})`
+            : `rgba(${r}, ${g}, ${b}, ${node.isCluster ? 0.32 : 0.24})`;
           ctx.fill();
           ctx.strokeStyle = isDark ? `rgba(${cr}, ${cg}, ${cb}, 0.72)` : `rgba(${r}, ${g}, ${b}, 0.85)`;
-          ctx.lineWidth = 1.15;
+          ctx.lineWidth = 1.1;
           ctx.stroke();
         } else {
-          // Delicate dormant bud.
           ctx.fillStyle = isDark ? `rgba(${r}, ${g}, ${b}, 0.26)` : `rgba(${r}, ${g}, ${b}, 0.34)`;
           ctx.fill();
-          ctx.strokeStyle = isDark ? "rgba(214, 232, 224, 0.16)" : "rgba(22, 36, 28, 0.18)";
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
+          if (useFullDetail) {
+            ctx.strokeStyle = isDark ? "rgba(214, 232, 224, 0.16)" : "rgba(22, 36, 28, 0.18)";
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
         }
 
         ctx.restore();
@@ -880,7 +1131,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
           ctx.save();
           if (isDark) ctx.globalCompositeOperation = "lighter";
 
-          // Luminous motes rising along the cubic Bézier ancestry path (first 55% of pulse).
           if (activePulse.pathEdges.length > 0 && progress < 0.72) {
             const pathCount = activePulse.pathEdges.length;
             for (let moteIdx = 0; moteIdx < 3; moteIdx += 1) {
@@ -892,7 +1142,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
               const edge = activePulse.pathEdges[edgeIdx];
               if (!edge) continue;
               const pos = cubicPoint(edge, edgeT);
-              const pal = domainPalette(edge.category);
+              const pal = paletteCache.get(edge.category) ?? domainPalette(edge.category);
               ctx.beginPath();
               ctx.arc(pos.x, pos.y, 4.2 - moteIdx * 0.7, 0, Math.PI * 2);
               ctx.fillStyle = pal.core;
@@ -901,9 +1151,8 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
             }
           }
 
-          // Two staggered expanding luminous ripple rings at each illuminated leaf!
           for (const target of activePulse.targets) {
-            const pal = domainPalette(target.category);
+            const pal = paletteCache.get(target.category) ?? domainPalette(target.category);
             const [r, g, b] = pal.rgb;
             for (const offset of [0, 0.16]) {
               const rp = clamp((progress - offset) / (1 - offset), 0, 1);
@@ -921,15 +1170,18 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
       }
 
-      ctx.restore(); // Exit world space -> back to screen space for razor-sharp labels!
+      ctx.restore(); // Exit world space -> screen space for razor-sharp labels!
 
-      // --- Layer 5: 3-Tier Semantic Zoom Labels with Screen-Space Collision Culling ---
+      // --- Layer 5: 3-Tier Semantic Zoom Labels with Cached Metrics & Collision Culling ---
       const placed: LabelRect[] = [];
       const candidates: LayoutNode[] = [];
       const seenCandidates = new Set<string>();
 
       const pushCandidate = (node: LayoutNode | null | undefined) => {
         if (!node || node.depth === 0 || seenCandidates.has(node.id)) return;
+        const sx = node.x * k + transform.x;
+        const sy = node.y * k + transform.y;
+        if (sx < -40 || sx > width + 40 || sy < -30 || sy > height + 30) return;
         seenCandidates.add(node.id);
         candidates.push(node);
       };
@@ -938,13 +1190,13 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       pushCandidate(hoveredNodeRef.current);
       if (selectedNodeId) pushCandidate(layout.byId.get(selectedNodeId));
 
-      // Priority 2: L1 domain boughs at every zoom tier.
+      // Priority 2: Direct children of the focus root at every zoom tier.
       for (const node of labelOrder) {
         if (node.depth === 1) pushCandidate(node);
       }
 
-      // Priority 3 (Mid & Micro): Lineage of focused node + top active L2 fields.
-      if (k >= 0.55) {
+      // Priority 3 (Mid & Micro): Focused lineage + top lit/cluster L2 branches.
+      if (k >= 0.48) {
         if (focusNode) {
           for (const ancId of focusNode.ancestorIds) {
             pushCandidate(layout.byId.get(ancId));
@@ -952,18 +1204,22 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
         let l2Added = 0;
         for (const node of labelOrder) {
-          if (node.depth === 2 && (node.isLit || node.activeTasks > 0 || layout.litNodeCount === 0)) {
+          if (
+            node.depth === 2 &&
+            (node.isLit || node.activeTasks > 0 || node.isCluster || layout.litNodeCount === 0)
+          ) {
             pushCandidate(node);
             l2Added += 1;
-            if (k < 1.3 && l2Added >= 18) break;
+            if (k < 1.25 && l2Added >= 22) break;
           }
         }
       }
 
-      // Priority 4 (Micro): Individual leaf details & remaining visible nodes (collision-culled).
-      if (k >= 1.3) {
+      // Priority 4 (Micro): Visible leaves & deeper branches (capped at 120 candidates so collision stays O(1)).
+      if (k >= 1.25) {
         for (const node of labelOrder) {
           pushCandidate(node);
+          if (candidates.length >= 120) break;
         }
       }
 
@@ -971,25 +1227,33 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
 
+      const displayFontFamily = '"Space Grotesk Variable", -apple-system, BlinkMacSystemFont, sans-serif';
+      const monoFontFamily = '"IBM Plex Mono", ui-monospace, monospace';
+
       for (const node of candidates) {
         const sx = node.x * k + transform.x;
         const sy = node.y * k + transform.y;
-        if (sx < -40 || sx > width + 40 || sy < -30 || sy > height + 30) continue;
-
         const isL1 = node.depth === 1;
         const isFocused = node.id === selectedNodeId || node.id === hoveredNodeRef.current?.id;
-        const showPoints = (k >= 1.3 || isL1 || isFocused) && node.points > 0;
+        const showPoints = (k >= 1.25 || isL1 || isFocused) && node.points > 0;
+        const showClusterBadge = node.isCluster && (k >= 0.45 || isL1 || isFocused);
+
         const labelText = node.name.length > 26 ? `${node.name.slice(0, 25)}…` : node.name;
-        const pointsText = showPoints ? ` ${Math.round(node.points)}` : "";
+        const metaText = showClusterBadge
+          ? ` +${formatCompactCount(node.hiddenChildren)}`
+          : showPoints
+            ? ` ${Math.round(node.points)}`
+            : "";
 
         const fontSize = isL1 ? 13 : isFocused ? 12 : 11;
-        const fontFamily = '"Space Grotesk Variable", -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.font = `${isL1 || isFocused ? 600 : 500} ${fontSize}px ${fontFamily}`;
+        const nameFont = `${isL1 || isFocused ? 600 : 500} ${fontSize}px ${displayFontFamily}`;
+        const metaFont = `600 ${fontSize - 1}px ${monoFontFamily}`;
 
-        const textW = ctx.measureText(labelText + pointsText).width;
+        const nameW = measureTextCached(ctx, nameFont, labelText);
+        const metaW = metaText ? measureTextCached(ctx, metaFont, metaText) : 0;
         const padX = isL1 ? 9 : 7;
         const boxH = fontSize + 8;
-        const boxW = textW + padX * 2;
+        const boxW = nameW + metaW + padX * 2;
         const offsetY = Math.max(14, node.radius * k + 12);
         const boxX = sx - boxW * 0.5;
         const boxY = sy - offsetY - boxH * 0.5;
@@ -1000,60 +1264,86 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
         placed.push(rect);
 
-        const pal = domainPalette(node.category);
+        const pal = paletteCache.get(node.category) ?? domainPalette(node.category);
 
-        // Crisp obsidian / paper studio pill behind label for effortless legibility.
         ctx.fillStyle = isDark
           ? isFocused
             ? "rgba(25, 27, 26, 0.94)"
-            : "rgba(16, 17, 16, 0.8)"
+            : "rgba(16, 17, 16, 0.82)"
           : isFocused
             ? "rgba(255, 255, 255, 0.96)"
-            : "rgba(250, 250, 246, 0.88)";
+            : "rgba(250, 250, 246, 0.9)";
         ctx.strokeStyle = isFocused
           ? pal.base
-          : isL1
-            ? isDark
-              ? `${pal.base}52`
-              : `${pal.base}66`
-            : isDark
-              ? "#292c2b"
-              : "#dadcd7";
-        ctx.lineWidth = isFocused ? 1.2 : 0.9;
+          : node.isCluster
+            ? `${pal.base}80`
+            : isL1
+              ? isDark
+                ? `${pal.base}52`
+                : `${pal.base}66`
+              : isDark
+                ? "#292c2b"
+                : "#dadcd7";
+        ctx.lineWidth = isFocused ? 1.25 : 0.9;
 
-        const pillR = 6;
         ctx.beginPath();
-        ctx.roundRect(boxX, boxY, boxW, boxH, pillR);
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
         ctx.fill();
         ctx.stroke();
 
         const textCenterY = boxY + boxH * 0.5;
-        if (showPoints) {
-          const nameW = ctx.measureText(labelText).width;
-          const ptsW = ctx.measureText(pointsText).width;
-          const startX = sx - (nameW + ptsW) * 0.5;
+        if (metaText) {
+          const startX = sx - (nameW + metaW) * 0.5;
           ctx.textAlign = "left";
-          ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#f1f2eb" : "#979c99") : "#141614";
+          ctx.font = nameFont;
+          ctx.fillStyle = isDark ? (node.isLit || isL1 || node.isCluster ? "#f1f2eb" : "#979c99") : "#141614";
           ctx.fillText(labelText, startX, textCenterY);
-          ctx.fillStyle = isDark ? pal.core : pal.deep;
-          ctx.font = `600 ${fontSize - 1}px "IBM Plex Mono", ui-monospace, monospace`;
-          ctx.fillText(pointsText, startX + nameW, textCenterY);
+          ctx.font = metaFont;
+          ctx.fillStyle = showClusterBadge ? (isDark ? "#c8fa84" : "#3f6d13") : isDark ? pal.core : pal.deep;
+          ctx.fillText(metaText, startX + nameW, textCenterY);
           ctx.textAlign = "center";
         } else {
+          ctx.font = nameFont;
           ctx.fillStyle = isDark ? (node.isLit || isL1 ? "#f1f2eb" : "#979c99") : "#141614";
           ctx.fillText(labelText, sx, textCenterY);
         }
       }
 
+      // Draw focus root label below the heart orb when drilled into a subtree.
+      if (isScoped) {
+        const rx = transform.x;
+        const ry = transform.y;
+        const rootText = layout.focusNode.name;
+        const rootFont = `600 12px ${displayFontFamily}`;
+        const rw = measureTextCached(ctx, rootFont, rootText) + 18;
+        const rh = 22;
+        const bx = rx - rw * 0.5;
+        const by = ry + Math.max(20, layout.focusNode.radius * k + 10);
+        if (bx + rw > 0 && bx < width && by + rh > 0 && by < height) {
+          ctx.fillStyle = isDark ? "rgba(21, 23, 22, 0.92)" : "rgba(255, 255, 255, 0.94)";
+          ctx.strokeStyle = scopePalette ? `${scopePalette.base}88` : isDark ? "#292c2b" : "#dadcd7";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, rw, rh, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = rootFont;
+          ctx.fillStyle = isDark ? "#f1f2eb" : "#141614";
+          ctx.fillText(rootText, rx, by + rh * 0.5);
+        }
+      }
+
       ctx.restore();
       ctx.restore();
+
+      drawMinimap(transform, width, height);
     },
-    [aura, labelOrder, layout, selectedNodeId, theme],
+    [aura, drawMinimap, hitIndex, labelOrder, layout, paletteCache, selectedNodeId, theme],
   );
 
   drawFrameRef.current = drawFrame;
 
-  // Run smooth 60 FPS animation loop when visible & motion is enabled; render on demand otherwise.
+  // Smooth animation loop when visible & motion enabled; on-demand otherwise.
   useEffect(() => {
     let rafId = 0;
     let active = true;
@@ -1098,7 +1388,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
-      // Do not flash tooltips while actively dragging.
       if (event.buttons === 1 && pointerDownRef.current) {
         const moved = Math.hypot(
           event.clientX - pointerDownRef.current.x,
@@ -1146,7 +1435,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       pointerDownRef.current = null;
       if (!down) return;
       const dist = Math.hypot(event.clientX - down.x, event.clientY - down.y);
-      if (dist > 6) return; // User was panning, not clicking a leaf.
+      if (dist > 6) return;
 
       const { node } = findNodeAtPointer(event.clientX, event.clientY);
       onSelectNode(node);
@@ -1154,16 +1443,65 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     [findNodeAtPointer, onSelectNode],
   );
 
+  const handleDoubleClick = useCallback(
+    (event: React.MouseEvent<HTMLCanvasElement>) => {
+      const { node } = findNodeAtPointer(event.clientX, event.clientY);
+      if (!node) {
+        zoomBy(1.45);
+        return;
+      }
+      if (node.depth === 0) {
+        if (layout.focusRootId !== "root") {
+          onStepUp?.();
+        }
+        return;
+      }
+      if (node.directChildCount > 0 || node.hiddenChildren > 0) {
+        onDrillDown?.(node.id);
+      } else {
+        zoomToNode(node.id);
+      }
+    },
+    [findNodeAtPointer, layout.focusRootId, onDrillDown, onStepUp, zoomBy, zoomToNode],
+  );
+
+  const handleMinimapClick = useCallback(
+    (event: React.MouseEvent<HTMLCanvasElement>) => {
+      const mini = minimapRef.current;
+      if (!mini) return;
+      const rect = mini.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      const pad = 10;
+      const availW = MINIMAP_W - pad * 2;
+      const availH = MINIMAP_H - pad * 2;
+      const s = Math.min(availW / layout.bounds.width, availH / layout.bounds.height);
+      const cx = (layout.bounds.minX + layout.bounds.maxX) * 0.5;
+      const cy = (layout.bounds.minY + layout.bounds.maxY) * 0.5;
+      const ox = MINIMAP_W * 0.5 - cx * s;
+      const oy = MINIMAP_H * 0.5 - cy * s;
+
+      const worldX = (mx - ox) / s;
+      const worldY = (my - oy) / s;
+      const { width, height } = sizeRef.current;
+      const k = transformRef.current.k;
+      animateTo(zoomIdentity.translate(width * 0.5 - worldX * k, height * 0.5 - worldY * k).scale(k), 280);
+    },
+    [animateTo, layout.bounds],
+  );
+
   const tooltipStyle = useMemo(() => {
     if (!hoverState) return undefined;
-    const tipW = 248;
-    const tipH = 112;
+    const tipW = 264;
+    const tipH = 132;
     const left = clamp(hoverState.screenX + 16, 12, Math.max(12, viewportSize.width - tipW - 12));
     const top = clamp(hoverState.screenY - tipH - 12, 12, Math.max(12, viewportSize.height - tipH - 12));
     return { left, top };
   }, [hoverState, viewportSize.height, viewportSize.width]);
 
   const hoverPalette = hoverState ? domainPalette(hoverState.node.category) : null;
+  const showMinimap =
+    Boolean(minimapBackdrop) && viewportSize.width >= 768 && (!inspectorOpen || dharmaDocked);
 
   return (
     <div ref={containerRef} className="relative h-full w-full overflow-hidden select-none">
@@ -1176,37 +1514,64 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
       />
+
+      {/* Interactive Overview Minimap for large canopies */}
+      {showMinimap && (
+        <div
+          className="pointer-events-auto absolute right-4 bottom-4 z-20 hidden overflow-hidden rounded-xl border p-1 shadow-xl md:block"
+          style={{
+            background: "var(--surface-glass)",
+            borderColor: "var(--border-subtle)",
+            backdropFilter: "blur(16px)",
+          }}
+        >
+          <div className="mb-0.5 flex items-center justify-between px-1">
+            <span className="studio-cap" style={{ fontSize: "9px" }}>
+              Overview
+            </span>
+            <span className="font-mono text-[9px] tabular-nums" style={{ color: "var(--ink-muted)" }}>
+              {formatCompactCount(layout.nodes.length)}
+            </span>
+          </div>
+          <canvas
+            ref={minimapRef}
+            width={MINIMAP_W * 2}
+            height={MINIMAP_H * 2}
+            aria-label="Soul Tree overview minimap"
+            onClick={handleMinimapClick}
+            className="block cursor-crosshair rounded-lg"
+            style={{ width: MINIMAP_W, height: MINIMAP_H }}
+          />
+        </div>
+      )}
 
       {hoverState && hoverPalette && tooltipStyle && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-20 w-60 rounded-xl border px-3.5 py-2.5 shadow-2xl transition-opacity duration-150"
+          className="pointer-events-none absolute z-20 w-64 rounded-xl border px-3.5 py-2.5 shadow-2xl transition-opacity duration-150"
           style={{
             ...tooltipStyle,
-            background:
-              theme === "dark"
-                ? "var(--surface-glass, rgba(14, 23, 21, 0.9))"
-                : "var(--surface-glass, rgba(255, 253, 248, 0.94))",
-            borderColor:
-              theme === "dark"
-                ? "var(--border-hover, rgba(214, 232, 224, 0.22))"
-                : "var(--border-hover, rgba(22, 36, 28, 0.2))",
+            background: "var(--surface-glass-strong)",
+            borderColor: "var(--border-hover)",
             backdropFilter: "blur(16px)",
-            color: theme === "dark" ? "var(--ink-primary, #edf3ee)" : "var(--ink-primary, #16201c)",
+            color: "var(--ink-primary)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase opacity-80">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: hoverPalette.base }} />
-              {hoverState.node.kind === "root" ? "Atma Heart" : hoverPalette.label}
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase opacity-80">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: hoverPalette.base }}
+              />
+              <span className="truncate">
+                {hoverState.node.kind === "root" ? "Atma Heart" : hoverPalette.label}
+              </span>
             </span>
             <span
-              className="text-xs font-semibold tabular-nums"
-              style={{
-                fontFamily: "var(--font-mono, ui-monospace, monospace)",
-                color: theme === "dark" ? hoverPalette.core : hoverPalette.deep,
-              }}
+              className="shrink-0 font-mono text-xs font-semibold tabular-nums"
+              style={{ color: theme === "dark" ? hoverPalette.core : hoverPalette.deep }}
             >
               {Math.round(hoverState.node.points)} pts
             </span>
@@ -1214,32 +1579,56 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
           <div
             className="mt-0.5 truncate text-sm font-semibold"
-            style={{ fontFamily: "var(--font-display, Georgia, serif)" }}
+            style={{ fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)' }}
           >
             {hoverState.node.name}
           </div>
 
+          {hoverState.node.pathSegments.length > 1 && (
+            <div className="mt-0.5 truncate text-[10px]" style={{ color: "var(--ink-muted)" }}>
+              {hoverState.node.pathSegments.slice(0, -1).join(" › ")}
+            </div>
+          )}
+
           <div
             className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]"
-            style={{
-              color: theme === "dark" ? "var(--ink-secondary, #99aba2)" : "var(--ink-secondary, #4c5e56)",
-            }}
+            style={{ color: "var(--ink-secondary)" }}
           >
             {hoverState.node.verifiedPoints > 0 && (
               <span style={{ color: theme === "dark" ? "#a7f3d0" : "#065f46" }}>
                 ★ {Math.round(hoverState.node.verifiedPoints)} verified
               </span>
             )}
-            {hoverState.node.unverifiedPoints > 0 && (
-              <span>{Math.round(hoverState.node.unverifiedPoints)} unverified</span>
+            {hoverState.node.totalDescendantCount > 0 && (
+              <span className="font-mono tabular-nums" style={{ color: "var(--lime)" }}>
+                {formatCompactCount(hoverState.node.totalDescendantCount)} sub-nodes
+              </span>
             )}
             {hoverState.node.activeTasks > 0 && (
               <span>
                 {hoverState.node.activeTasks} active {hoverState.node.activeTasks === 1 ? "task" : "tasks"}
               </span>
             )}
-            <span>{formatPracticeAgo(hoverState.node.lastCompletedAt)}</span>
+            <span>{formatRecency(hoverState.node.lastCompletedAt, "medium")}</span>
           </div>
+
+          {(hoverState.node.directChildCount > 0 || hoverState.node.hiddenChildren > 0) &&
+            hoverState.node.depth > 0 && (
+              <div
+                className="mt-1.5 border-t pt-1 font-mono text-[10px]"
+                style={{ borderColor: "var(--border-subtle)", color: "var(--ink-muted)" }}
+              >
+                Double-click to drill into branch
+              </div>
+            )}
+          {hoverState.node.depth === 0 && layout.focusRootId !== "root" && (
+            <div
+              className="mt-1.5 border-t pt-1 font-mono text-[10px]"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--ink-muted)" }}
+            >
+              Double-click to step up to parent
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,16 @@
-import { CheckCircle2, ChevronRight, Clock, ShieldCheck, Sparkles, WifiOff, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ArrowUpLeft,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FolderTree,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import {
   api,
   type Connection,
@@ -10,11 +21,19 @@ import {
   type Task,
 } from "../../api/client";
 import { domainPalette } from "../../theme/domains";
-import type { LayoutNode } from "./treeLayout";
+import {
+  type CatalogNode,
+  formatCompactCount,
+  formatRecency,
+  getAncestryTrail,
+  type SoulTreeIndex,
+} from "./treeIndex";
 
 export interface NodeInspectorProps {
   conn: Connection;
-  node: LayoutNode;
+  node: CatalogNode;
+  index: SoulTreeIndex;
+  focusRootId: string;
   credit: CreditFilter;
   theme: "dark" | "light";
   canCheckIn: boolean;
@@ -22,23 +41,8 @@ export interface NodeInspectorProps {
   onClose: () => void;
   onCompleteTask: (task: Task) => void;
   onSelectNodeId?: (id: string) => void;
-  /** All layout nodes by id so breadcrumb ancestors can be clicked to navigate up the branch. */
-  nodesById?: Map<string, LayoutNode>;
-}
-
-function formatRecency(iso: string | null | undefined): string {
-  if (!iso) return "Awaiting first spark";
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return "Awaiting first spark";
-  const diffMs = Math.max(0, Date.now() - ts);
-  const diffHours = Math.floor(diffMs / 3_600_000);
-  if (diffHours < 1) return "Practiced just now";
-  if (diffHours < 24) return `Practiced ${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "Practiced yesterday";
-  if (diffDays < 30) return `Practiced ${diffDays} days ago`;
-  const months = Math.floor(diffDays / 30);
-  return months === 1 ? "Practiced 1 month ago" : `Practiced ${months} months ago`;
+  onDrillDown?: (id: string) => void;
+  onStepUp?: () => void;
 }
 
 function formatCompletionDate(iso: string): string {
@@ -75,6 +79,8 @@ function isExternalGuide(connectionName: string | null | undefined, source: stri
 export function NodeInspector({
   conn,
   node,
+  index,
+  focusRootId,
   credit,
   theme,
   canCheckIn,
@@ -82,12 +88,18 @@ export function NodeInspector({
   onClose,
   onCompleteTask,
   onSelectNodeId,
-  nodesById,
+  onDrillDown,
+  onStepUp,
 }: NodeInspectorProps) {
   const [detail, setDetail] = useState<SkillTreeNodeDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
+  const [childFilterState, setChildFilterState] = useState<{ nodeId: string; query: string }>({
+    nodeId: node.id,
+    query: "",
+  });
+  const childFilter = childFilterState.nodeId === node.id ? childFilterState.query : "";
 
   const isDark = theme === "dark";
   const palette = domainPalette(node.category);
@@ -154,23 +166,41 @@ export function NodeInspector({
   const selfPct = creditSum > 0 ? (selfVerifiedPoints / creditSum) * 100 : 0;
   const unverifiedPct = creditSum > 0 ? (unverifiedPoints / creditSum) * 100 : 0;
 
-  // Build clickable ancestry breadcrumbs (outermost ancestor first -> current node).
-  const breadcrumbAncestors = [...node.ancestorIds]
-    .reverse()
-    .filter((id) => id !== "root")
-    .map((id) => nodesById?.get(id))
-    .filter((n): n is LayoutNode => Boolean(n));
+  // Global ancestry breadcrumbs (excluding root & self).
+  const breadcrumbAncestors = useMemo(() => {
+    const trail = getAncestryTrail(index, node.id);
+    return trail.filter((n) => n.id !== "root" && n.id !== node.id);
+  }, [index, node.id]);
 
-  const borderSubtle = isDark ? "var(--border-subtle, #292c2b)" : "var(--border-subtle, #dadcd7)";
-  const inkPrimary = isDark ? "var(--ink-primary, #f1f2eb)" : "var(--ink-primary, #141614)";
-  const inkSecondary = isDark ? "var(--ink-secondary, #b7bcb9)" : "var(--ink-secondary, #4a504c)";
-  const inkMuted = isDark ? "var(--ink-muted, #979c99)" : "var(--ink-muted, #6b726d)";
-  const surfaceGlass = isDark
-    ? "var(--surface-glass, rgba(16, 17, 16, 0.92))"
-    : "var(--surface-glass, rgba(250, 250, 246, 0.94))";
+  // Direct sub-branches sorted by points -> active tasks -> descendant volume -> name.
+  const directChildren = useMemo(() => {
+    const list: CatalogNode[] = [];
+    for (const cid of node.childIds) {
+      const child = index.byId.get(cid);
+      if (child) list.push(child);
+    }
+    list.sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.activeTasks !== a.activeTasks) return b.activeTasks - a.activeTasks;
+      if (b.descendantCount !== a.descendantCount) return b.descendantCount - a.descendantCount;
+      return a.name.localeCompare(b.name);
+    });
+    return list;
+  }, [index, node.childIds]);
+
+  const filteredChildren = useMemo(() => {
+    const q = childFilter.trim().toLowerCase();
+    if (!q) return directChildren.slice(0, 24);
+    return directChildren.filter((c) => c.nameLower.includes(q)).slice(0, 24);
+  }, [childFilter, directChildren]);
+
+  const isFocusedScope = node.id === focusRootId;
+  const canDrillInto = node.childIds.length > 0 && !isFocusedScope;
+  const parentNode = node.parentId ? index.byId.get(node.parentId) : undefined;
+
   const surfaceCard = isDark ? "rgba(25, 27, 26, 0.85)" : "rgba(255, 255, 255, 0.9)";
 
-  // Never collide with the docked right-side Dharma drawer on wide desktop!
+  // Never collide with the docked right-side Dharma drawer on wide desktop.
   const positionClass = dharmaDocked
     ? "left-4 top-28 bottom-16 w-[min(23.5rem,calc(100vw-2rem))]"
     : "right-4 top-20 bottom-6 w-[min(24.5rem,calc(100vw-2rem))]";
@@ -180,9 +210,9 @@ export function NodeInspector({
       aria-label={`Inspect ${node.name}`}
       className={`pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-xl border shadow-2xl ${positionClass}`}
       style={{
-        background: surfaceGlass,
-        borderColor: borderSubtle,
-        color: inkPrimary,
+        background: "var(--surface-glass-strong)",
+        borderColor: "var(--border-subtle)",
+        color: "var(--ink-primary)",
         backdropFilter: "blur(20px)",
       }}
     >
@@ -200,22 +230,21 @@ export function NodeInspector({
       {/* Header */}
       <div
         className="flex items-start justify-between gap-3 border-b px-5 pt-4 pb-3.5"
-        style={{ borderColor: borderSubtle }}
+        style={{ borderColor: "var(--border-subtle)" }}
       >
         <div className="min-w-0 flex-1">
-          {/* Ancestry breadcrumb */}
           {breadcrumbAncestors.length > 0 ? (
             <nav
               aria-label="Branch path"
               className="mb-1 flex flex-wrap items-center gap-1 text-[11px]"
-              style={{ color: inkSecondary }}
+              style={{ color: "var(--ink-secondary)" }}
             >
               {breadcrumbAncestors.map((anc) => (
                 <span key={anc.id} className="inline-flex items-center gap-1">
                   <button
                     type="button"
                     className="cursor-pointer border-0 bg-transparent p-0 text-left text-[11px] font-medium hover:underline"
-                    style={{ color: inkSecondary, minHeight: "auto" }}
+                    style={{ color: "var(--ink-secondary)", minHeight: "auto" }}
                     onClick={() => onSelectNodeId?.(anc.id)}
                   >
                     {anc.name}
@@ -241,7 +270,7 @@ export function NodeInspector({
             className="m-0 truncate text-xl leading-tight font-semibold tracking-tight"
             style={{
               fontFamily: 'var(--font-display, "Space Grotesk Variable", sans-serif)',
-              color: inkPrimary,
+              color: "var(--ink-primary)",
               textTransform: "none",
               letterSpacing: "-0.03em",
             }}
@@ -251,22 +280,52 @@ export function NodeInspector({
 
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
             <span
-              className="inline-flex items-baseline gap-1 text-base font-semibold tabular-nums"
-              style={{
-                fontFamily: 'var(--font-mono, "IBM Plex Mono", monospace)',
-                color: isDark ? palette.core : palette.deep,
-              }}
+              className="inline-flex items-baseline gap-1 font-mono text-base font-semibold tabular-nums"
+              style={{ color: isDark ? palette.core : palette.deep }}
             >
               {Math.round(points)}
-              <span className="text-[11px] font-normal" style={{ color: inkSecondary }}>
+              <span className="text-[11px] font-normal" style={{ color: "var(--ink-secondary)" }}>
                 pts
               </span>
             </span>
-            <span className="inline-flex items-center gap-1" style={{ color: inkSecondary }}>
+            <span className="inline-flex items-center gap-1" style={{ color: "var(--ink-secondary)" }}>
               <Clock className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-              {formatRecency(lastCompletedAt)}
+              {formatRecency(lastCompletedAt, "long")}
             </span>
           </div>
+
+          {/* Subtree Drill-Down Action Bar */}
+          {(canDrillInto || (isFocusedScope && parentNode)) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {canDrillInto && onDrillDown && (
+                <button
+                  type="button"
+                  onClick={() => onDrillDown(node.id)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
+                  style={{
+                    background: "var(--surface-active)",
+                    borderColor: "var(--lime)",
+                    color: "var(--lime)",
+                    minHeight: "1.9rem",
+                  }}
+                >
+                  <FolderTree className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Explore subtree ({formatCompactCount(node.descendantCount)})</span>
+                </button>
+              )}
+              {isFocusedScope && parentNode && onStepUp && (
+                <button
+                  type="button"
+                  onClick={onStepUp}
+                  className="sanctuary-btn-ghost px-2.5 py-1 text-xs"
+                  style={{ minHeight: "1.9rem" }}
+                >
+                  <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Up to {parentNode.name}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <button
@@ -276,8 +335,8 @@ export function NodeInspector({
           className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors"
           style={{
             background: "transparent",
-            borderColor: borderSubtle,
-            color: inkSecondary,
+            borderColor: "var(--border-subtle)",
+            color: "var(--ink-secondary)",
             minHeight: "2rem",
             padding: 0,
           }}
@@ -292,13 +351,13 @@ export function NodeInspector({
         <section aria-label="Dokim credit breakdown">
           <div
             className="mb-1.5 flex items-center justify-between text-[11px] font-medium tracking-wide uppercase"
-            style={{ color: inkMuted }}
+            style={{ color: "var(--ink-muted)" }}
           >
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Dokim Credit
             </span>
-            <span className="tabular-nums" style={{ fontFamily: "var(--font-mono, monospace)" }}>
+            <span className="font-mono tabular-nums">
               {detail ? detail.completed_tasks : node.completedTasks} check-ins
             </span>
           </div>
@@ -332,51 +391,160 @@ export function NodeInspector({
           <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
             <div
               className="rounded-lg border px-2.5 py-1.5"
-              style={{ background: surfaceCard, borderColor: borderSubtle }}
+              style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
             >
-              <div className="flex items-center gap-1 text-[10px] uppercase" style={{ color: inkMuted }}>
+              <div
+                className="flex items-center gap-1 text-[10px] uppercase"
+                style={{ color: "var(--ink-muted)" }}
+              >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 Verified
               </div>
-              <div
-                className="mt-0.5 font-semibold tabular-nums"
-                style={{ fontFamily: "var(--font-mono, monospace)" }}
-              >
-                {Math.round(verifiedPoints)}
-              </div>
+              <div className="mt-0.5 font-mono font-semibold tabular-nums">{Math.round(verifiedPoints)}</div>
             </div>
             <div
               className="rounded-lg border px-2.5 py-1.5"
-              style={{ background: surfaceCard, borderColor: borderSubtle }}
+              style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
             >
-              <div className="flex items-center gap-1 text-[10px] uppercase" style={{ color: inkMuted }}>
+              <div
+                className="flex items-center gap-1 text-[10px] uppercase"
+                style={{ color: "var(--ink-muted)" }}
+              >
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                 Self
               </div>
-              <div
-                className="mt-0.5 font-semibold tabular-nums"
-                style={{ fontFamily: "var(--font-mono, monospace)" }}
-              >
+              <div className="mt-0.5 font-mono font-semibold tabular-nums">
                 {Math.round(selfVerifiedPoints)}
               </div>
             </div>
             <div
               className="rounded-lg border px-2.5 py-1.5"
-              style={{ background: surfaceCard, borderColor: borderSubtle }}
+              style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
             >
-              <div className="flex items-center gap-1 text-[10px] uppercase" style={{ color: inkMuted }}>
+              <div
+                className="flex items-center gap-1 text-[10px] uppercase"
+                style={{ color: "var(--ink-muted)" }}
+              >
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
                 Unverified
               </div>
-              <div
-                className="mt-0.5 font-semibold tabular-nums"
-                style={{ fontFamily: "var(--font-mono, monospace)" }}
-              >
+              <div className="mt-0.5 font-mono font-semibold tabular-nums">
                 {Math.round(unverifiedPoints)}
               </div>
             </div>
           </div>
         </section>
+
+        {/* Sub-branches navigator (drill directly down large hierarchies) */}
+        {directChildren.length > 0 && (
+          <section aria-label="Sub-branches">
+            <div
+              className="mb-2 flex items-center justify-between text-[11px] font-medium tracking-wide uppercase"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              <span>Sub-Branches</span>
+              <span className="font-mono tabular-nums">
+                {directChildren.length} direct · {formatCompactCount(node.descendantCount)} total
+              </span>
+            </div>
+
+            {directChildren.length > 8 && (
+              <div
+                className="mb-2 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5"
+                style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
+              >
+                <Search className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={childFilter}
+                  onChange={(e) => setChildFilterState({ nodeId: node.id, query: e.target.value })}
+                  placeholder={`Filter ${directChildren.length} branches…`}
+                  aria-label={`Filter sub-branches of ${node.name}`}
+                  className="m-0 w-full border-0 bg-transparent p-0 text-xs outline-none"
+                  style={{ color: "var(--ink-primary)" }}
+                />
+              </div>
+            )}
+
+            {filteredChildren.length === 0 ? (
+              <p
+                className="m-0 rounded-xl border px-3 py-2 text-xs"
+                style={{ borderColor: "var(--border-subtle)", color: "var(--ink-muted)" }}
+              >
+                No sub-branches match “{childFilter.trim()}”.
+              </p>
+            ) : (
+              <ul className="m-0 list-none space-y-1.5 p-0">
+                {filteredChildren.map((child) => {
+                  const cPal = domainPalette(child.category);
+                  const hasKids = child.childIds.length > 0;
+                  return (
+                    <li
+                      key={child.id}
+                      className="flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 transition-colors"
+                      style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectNodeId?.(child.id)}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left text-xs"
+                        style={{ color: "var(--ink-primary)", minHeight: "1.65rem" }}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: child.isLit ? cPal.base : "transparent",
+                              border: child.isLit ? `1px solid ${cPal.core}` : `1.5px solid ${cPal.base}88`,
+                            }}
+                          />
+                          <span className="truncate font-medium">{child.name}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+                          {child.descendantCount > 0 && (
+                            <span style={{ color: "var(--ink-muted)" }}>
+                              +{formatCompactCount(child.descendantCount)}
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              color: child.isLit ? (isDark ? cPal.core : cPal.deep) : "var(--ink-muted)",
+                            }}
+                          >
+                            {Math.round(child.points)}
+                          </span>
+                        </span>
+                      </button>
+                      {hasKids && onDrillDown && (
+                        <button
+                          type="button"
+                          aria-label={`Drill into ${child.name}`}
+                          title={`Explore ${child.name} subtree`}
+                          onClick={() => onDrillDown(child.id)}
+                          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border bg-transparent p-0 transition-colors hover:bg-white/5"
+                          style={{
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--ink-secondary)",
+                            minHeight: "1.5rem",
+                          }}
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {directChildren.length > filteredChildren.length && !childFilter.trim() && (
+              <p className="mt-1.5 mb-0 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                Showing top {filteredChildren.length} of {directChildren.length}. Use filter or Explore
+                subtree.
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Loading / Offline / Error state */}
         {loading && (
@@ -412,18 +580,16 @@ export function NodeInspector({
           <section aria-label="Active tasks">
             <div
               className="mb-2 flex items-center justify-between text-[11px] font-medium tracking-wide uppercase"
-              style={{ color: inkMuted }}
+              style={{ color: "var(--ink-muted)" }}
             >
               <span>Active Tasks</span>
-              <span className="tabular-nums" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                {detail.active_tasks.length}
-              </span>
+              <span className="font-mono tabular-nums">{detail.active_tasks.length}</span>
             </div>
 
             {detail.active_tasks.length === 0 ? (
               <p
                 className="m-0 rounded-xl border px-3.5 py-3 text-xs"
-                style={{ borderColor: borderSubtle, color: inkSecondary }}
+                style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
               >
                 No active tasks are cultivating this branch right now.
               </p>
@@ -435,20 +601,17 @@ export function NodeInspector({
                     <li
                       key={task.id}
                       className="flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5"
-                      style={{ background: surfaceCard, borderColor: borderSubtle }}
+                      style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">{task.title}</div>
                         <div
                           className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px]"
-                          style={{ color: inkSecondary }}
+                          style={{ color: "var(--ink-secondary)" }}
                         >
                           <span className="capitalize">{task.kind}</span>
                           {task.progress && (
-                            <span
-                              className="tabular-nums"
-                              style={{ fontFamily: "var(--font-mono, monospace)" }}
-                            >
+                            <span className="font-mono tabular-nums">
                               {task.progress.done}/{task.progress.target}
                             </span>
                           )}
@@ -486,18 +649,16 @@ export function NodeInspector({
           <section aria-label="Recent check-ins">
             <div
               className="mb-2 flex items-center justify-between text-[11px] font-medium tracking-wide uppercase"
-              style={{ color: inkMuted }}
+              style={{ color: "var(--ink-muted)" }}
             >
               <span>Recent Check-Ins</span>
-              <span className="tabular-nums" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                {detail.recent_completions.length}
-              </span>
+              <span className="font-mono tabular-nums">{detail.recent_completions.length}</span>
             </div>
 
             {detail.recent_completions.length === 0 ? (
               <p
                 className="m-0 rounded-xl border px-3.5 py-3 text-xs"
-                style={{ borderColor: borderSubtle, color: inkSecondary }}
+                style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
               >
                 No check-ins have illuminated this node under the current credit filter yet.
               </p>
@@ -521,16 +682,13 @@ export function NodeInspector({
                     <li
                       key={comp.id}
                       className="rounded-xl border px-3 py-2.5"
-                      style={{ background: surfaceCard, borderColor: borderSubtle }}
+                      style={{ background: surfaceCard, borderColor: "var(--border-subtle)" }}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 text-sm font-medium">{comp.task_title}</div>
                         <span
-                          className="shrink-0 text-xs font-semibold tabular-nums"
-                          style={{
-                            fontFamily: "var(--font-mono, monospace)",
-                            color: isDark ? palette.core : palette.deep,
-                          }}
+                          className="shrink-0 font-mono text-xs font-semibold tabular-nums"
+                          style={{ color: isDark ? palette.core : palette.deep }}
                         >
                           +{Math.round(comp.points)}
                         </span>
@@ -538,14 +696,14 @@ export function NodeInspector({
 
                       <div
                         className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]"
-                        style={{ color: inkSecondary }}
+                        style={{ color: "var(--ink-secondary)" }}
                       >
                         <span>{formatCompletionDate(comp.completed_at)}</span>
                         <span
                           className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium"
                           style={{
                             borderColor: `${creditColor}55`,
-                            color: isDark ? creditColor : inkPrimary,
+                            color: isDark ? creditColor : "var(--ink-primary)",
                           }}
                         >
                           {comp.credit_state === "verified" && (
@@ -556,7 +714,7 @@ export function NodeInspector({
                         {isExternalGuide(comp.connection_name, comp.source) && (
                           <span
                             className="rounded-full border px-2 py-0.5 text-[10px]"
-                            style={{ borderColor: borderSubtle, color: inkSecondary }}
+                            style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
                           >
                             via {comp.connection_name}
                           </span>
@@ -566,7 +724,7 @@ export function NodeInspector({
                       {comp.notes && (
                         <p
                           className="mt-1.5 mb-0 text-xs whitespace-pre-wrap"
-                          style={{ color: inkSecondary }}
+                          style={{ color: "var(--ink-secondary)" }}
                         >
                           {comp.notes}
                         </p>
@@ -583,10 +741,10 @@ export function NodeInspector({
         {node.kind === "root" && (
           <p
             className="m-0 rounded-xl border px-3.5 py-3 text-xs leading-relaxed"
-            style={{ borderColor: borderSubtle, color: inkSecondary }}
+            style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
           >
             The Atma Heart reflects the living sum of every practice across your canopy. Select any domain
-            bough or glowing leaf to explore its active tasks and Dokim check-in history.
+            bough or double-click a branch to drill into its subtree.
           </p>
         )}
       </div>

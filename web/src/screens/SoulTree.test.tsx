@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connection, SkillTree, SkillTreeNodeDetail } from "../api/client";
@@ -318,5 +318,58 @@ describe("SoulTree screen", () => {
     });
     const [url] = fetchMock.mock.calls[0] as unknown as [string];
     expect(url).toBe("https://bridge.local/api/skill-tree/nodes/11?credit=all&limit=30");
+  });
+
+  it("drills into a domain via quick-jump chip, navigates breadcrumbs & sibling switcher, and explores sub-branches from NodeInspector", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(strengthDetail)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <SoulTree
+        conn={conn}
+        skillTree={sampleTree}
+        credit="all"
+        onCreditChange={vi.fn()}
+        theme="dark"
+        canCheckIn
+        canManage
+        onCompleteTask={vi.fn()}
+        onAddTask={vi.fn()}
+      />,
+    );
+
+    // Quick-drill into Physical domain from the top scope bar.
+    const scopeNav = screen.getByRole("navigation", { name: "Soul Tree scope navigation" });
+    await userEvent.click(scopeNav.querySelector("button") as HTMLButtonElement);
+
+    // Breadcrumb trail should now show "Canopy" -> "Physical" and a step-up button.
+    expect(within(scopeNav).getByRole("button", { name: "Step up to parent branch" })).toBeInTheDocument();
+    expect(within(scopeNav).getByRole("button", { name: "Canopy" })).toBeInTheDocument();
+
+    // Open sibling switcher dropdown and jump laterally to Mental.
+    await userEvent.click(within(scopeNav).getByRole("button", { name: /^Physical/ }));
+    const siblingList = await screen.findByRole("listbox", { name: "Switch sibling branch" });
+    expect(siblingList).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: /Mental/ }));
+
+    // Now scoped to Mental; step back up to global root.
+    expect(within(scopeNav).getByRole("button", { name: /^Mental/ })).toBeInTheDocument();
+    await userEvent.click(within(scopeNav).getByRole("button", { name: "Step up to parent branch" }));
+    expect(
+      within(scopeNav).queryByRole("button", { name: "Step up to parent branch" }),
+    ).not.toBeInTheDocument();
+
+    // Switch to List view, open Strength Training inspector, and drill into its subtree from NodeInspector.
+    await userEvent.click(screen.getByRole("button", { name: "List" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Strength Training/ }));
+    const inspector = await screen.findByRole("complementary", { name: "Inspect Strength Training" });
+    expect(inspector).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Explore subtree/ }));
+
+    // Scope breadcrumb should now include Strength Training and both CanopyList and NodeInspector show Barbell Squats.
+    const canopyList = screen.getByRole("list", { name: "Soul Tree canopy list" });
+    expect(within(scopeNav).getByRole("button", { name: "Step up to parent branch" })).toBeInTheDocument();
+    expect(within(canopyList).getByRole("button", { name: /^Barbell Squats/ })).toBeInTheDocument();
+    expect(within(inspector).getByRole("button", { name: /^Barbell Squats/ })).toBeInTheDocument();
   });
 });
