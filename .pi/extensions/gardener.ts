@@ -215,6 +215,27 @@ function parseSoulTreeSummary(treePath: string): TreeNodeSummary[] {
   return nodes;
 }
 
+/** How each node is proved, from dokim_groups.yaml: a node's own group, else its nearest ancestor's. */
+export function loadProof(repoRoot: string): (nodeId: string) => string {
+  const file = path.join(repoRoot, "atma", "soul_tree", "dokim_groups.yaml");
+  const byNode = new Map<string, string>();
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : "";
+  for (const block of text.split(/^  - id: /m).slice(1)) {
+    const name = stripQuotes(/^    name: (.*)$/m.exec(block)?.[1] || block.split("\n")[0]);
+    const kind = /^    proof: (\S+)/m.exec(block)?.[1] || "";
+    const proof = /^    rule: null/m.test(block) ? `none (${name})` : `${kind}: ${name}`;
+    const nodes = /^    nodes:([\s\S]*?)^    \w+:/m.exec(block)?.[1] || "";
+    for (const id of nodes.match(/[a-z0-9-]+(?:\/[a-z0-9-]+)+/g) || []) byNode.set(id, proof);
+  }
+  return (nodeId) => {
+    for (let id = nodeId; id.includes("/"); id = id.slice(0, id.lastIndexOf("/"))) {
+      const proof = byNode.get(id);
+      if (proof) return proof;
+    }
+    return "none";
+  };
+}
+
 function computeSnapshotDelta(repoRoot: string, nodes: TreeNodeSummary[]): SnapshotDelta | null {
   const snapDir = path.join(repoRoot, "atma", "soul_tree", "snapshots");
   try {
@@ -342,6 +363,8 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
   const nodes = parseSoulTreeSummary(treePath);
   const delta = computeSnapshotDelta(repoRoot, nodes);
   const dirty = gitDirtyFiles(repoRoot);
+  const packDir = path.join(repoRoot, "atma", "exams");
+  const packs = fs.existsSync(packDir) ? fs.readdirSync(packDir).filter((f) => f.endsWith(".yaml")).sort() : [];
 
   const byRoot: Record<string, number> = {};
   const l1ByRoot: Record<string, string[]> = {};
@@ -368,11 +391,14 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "- **Inspecting Dharma tasks:** Use `dharma_tasks` (read-only) to inspect active/unclassified Dharma tasks and spot missing Soul Tree domains or mis-tags before curating.",
     "- **Fast iteration:** Use `soul_tree_inspect` and `soul_tree_blueprint` instead of reading the whole 4,000-line YAML. Use `soul_tree_validate_fast` (<1s structural check) while editing; do NOT run slow semantic audits or retraining after every edit.",
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
+    "- **Goals and proof:** When the owner names a goal, first ask what they already know and how far they want to take it, unless they said. Answer from the live tree, not with a general study plan: search every topic of the goal with `soul_tree_inspect`, under all four roots, before you call a node missing. Then report the nodes that already fit, the nodes missing, and the `proof` the tool shows for each. Proof lives in `atma/soul_tree/dokim_groups.yaml` (which nodes share a proof) and `atma/exams/*.yaml` (question packs; follow `atma/exams/README.md`). Name the nodes whose proof is `none` as the gaps to pad out next.",
+    "- **Padding out proof:** Prefer a question pack with known answers. Write original questions, give numeric ones a `calc`, and say that no expert has reviewed them. Keep `rule: null` for things a quiz can't show, such as speaking or moving money. Never weaken a pass mark or a rule to make proof easier. After changing either file run `test_exams.py` and `test_dokim_groups.py`.",
     "Before shipping or syncing run soul_tree_audit_subagent with changed node IDs and representative probes. Stop on failure or stale evidence.",
     "- **Retraining & Odin sync:** For retraining or Odin sync ALWAYS use `gardener_sync_odin` (triggered by an explicit `sync Odin` request) with the claimed board card. NEVER run manual `scripts/atma-train`, `atma soul-tree snapshot --mark-trained`, or `pip`/`uv pip` install loops. Leave changes unstaged, never bypass the tool, merge, deploy, or manually edit release metadata, and report the PR URL or exact blocker.",
     "- **Preconfigured Python environments:** `ATMA_PYTHON`, `OMNI_GARDENER_PYTHON`, and `OMNI_PYTHON` are already exported and preconfigured with all required dependencies (including PyTorch, transformers, onnxscript, scikit-learn, and Omni core). NEVER install packages (`pip`/`uv pip`/`npm`/`brew`) or hunt for virtualenvs.",
     `- **Live Tree (${nodes.length} nodes | ${deltaLine} | audit=${auditState}):**`,
     `  - ${rootSummary}`,
+    `- **Question packs:** ${packs.join(", ") || "none"}`,
     dirty.length > 0 ? `- **Uncommitted batch files:** ${dirty.slice(0, 10).join(", ")}` : "- **Working tree:** clean",
   ].join("\n");
 }
@@ -1702,7 +1728,7 @@ export default function (pi: ExtensionAPI) {
     name: "soul_tree_inspect",
     label: "Inspect Soul Tree",
     description:
-      "Fast read-only inspection of omni_soul_tree.yaml without loading the whole file. Modes: 'summary' (root/L1 counts), 'branch' (nodes matching prefix), 'node' (exact node details), 'search' (keyword match on id/name/description).",
+      "Fast read-only inspection of omni_soul_tree.yaml without loading the whole file. Modes: 'summary' (root/L1 counts), 'branch' (nodes matching prefix), 'node' (exact node details), 'search' (keyword match on id/name/description). Nodes show their `proof`: how Dokim can verify them, or 'none'.",
     parameters: Type.Object({
       mode: Type.Union([Type.Literal("summary"), Type.Literal("branch"), Type.Literal("node"), Type.Literal("search")]),
       query: Type.Optional(Type.String({ description: "Node ID, branch prefix (e.g. 'mental/languages'), or search term" })),
@@ -1712,7 +1738,8 @@ export default function (pi: ExtensionAPI) {
       const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
       if (!repoRoot) return { content: [{ type: "text", text: "Repo root not found." }], details: {} };
       const treePath = path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml");
-      const nodes = parseSoulTreeSummary(treePath);
+      const proof = loadProof(repoRoot);
+      const nodes = parseSoulTreeSummary(treePath).map((n) => ({ ...n, proof: proof(n.id) }));
       const q = (params.query || "").trim().toLowerCase();
       const limit = Math.min(Math.max(params.limit || 30, 1), 100);
 

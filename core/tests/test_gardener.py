@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -814,3 +815,24 @@ def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
     headless = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
     assert headless.returncode == 0, headless.stderr
     assert "NO_MENU=1" in headless.stdout.splitlines()
+
+
+def test_gardener_shows_the_proof_dokim_would_use():
+    groups = yaml.safe_load((REPO_ROOT / "atma/soul_tree/dokim_groups.yaml").read_text(encoding="utf-8"))["groups"]
+    nodes = [n["id"] for n in yaml.safe_load(
+        (REPO_ROOT / "atma/soul_tree/omni_soul_tree.yaml").read_text(encoding="utf-8"))["nodes"]]
+    claimed = {node: (f"none ({g['name']})" if g["rule"] is None else f"{g['proof']}: {g['name']}")
+               for g in groups for node in g["nodes"]}
+
+    def expected(node):
+        while "/" in node:
+            if node in claimed:
+                return claimed[node]
+            node = node.rsplit("/", 1)[0]
+        return "none"
+
+    shown = _run_gardener_node_ts(
+        f"const proof = mod.loadProof({json.dumps(str(REPO_ROOT))});"
+        f"console.log(JSON.stringify(Object.fromEntries({json.dumps(nodes)}.map((id) => [id, proof(id)]))));"
+    )
+    assert shown == {node: expected(node) for node in nodes}

@@ -150,7 +150,7 @@ Each domain has local rules (read them before editing there) and a manifest at
 - Only `soul-tree` and `odin` set `OMNI_SCOPE`. An unknown or stale value fails closed in
   `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
   `OMNI_ALLOW_OUT_OF_SCOPE=1`.
-- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which may edit both the Soul Tree and related
+- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which may edit the Soul Tree, its proof and related
   Odin code within `.agents/agents/gardener/manifest.yaml`. The owner reviews and merges its release
   PRs. See [Gardener](docs/GARDENER.md).
 - New domains follow `docs/DOMAIN-AGENT-TEMPLATE.md`.
