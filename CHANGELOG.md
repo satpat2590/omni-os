@@ -4,6 +4,19 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.17 — 2026-12-24
+
+Covers everything merged since v0.0.16 (`462c4f8`).
+
+### Atma learning and exams
+- A check-in is verified only when the exam was passed: a skill needs the pack's pass mark with at least five answered questions, a failed exam doesn't use up the check-in's retries, and check-ins made before any exam wait for later verification (#200, OMNI-324)
+- CFA Level I exam pack: 171 original questions over ten topics, a 60-question level exam and ten-question skill checks, with explanations shown after answering. Exam packs no longer have to be languages (`speech` optional, new `knowledge` strand) (#201, OMNI-325)
+- CFA Level I bank grows to 320 questions (pack revision 2); equities, probability and statistics, economics, corporate valuation and alternative investments now name their CFA topic, so CFA study tasks file under the right skill (#202, OMNI-328)
+- The Gardener now grows proof along with skills: it reports how each node is proved, may edit exam packs and their tests (the proof engine stays blocked), and its release step also runs the exam and Dokim group tests (#203, OMNI-330)
+
+### Atma web app
+- Soul Tree UI scales to 10,000+ nodes: subtree drill-down with breadcrumbs and sibling switcher, progressive canopy with `+N` cluster buds, quadtree culling and zoom-level detail on the canvas with a minimap, a virtualized canopy list, and a shared pre-indexed catalog for fast search. Also fixes the d3-zoom teardown jump and per-keystroke layout rebuilds (#204, OMNI-329)
+
 ## v0.0.16 — 2026-12-23
 
 Covers everything merged since v0.0.15 (`e9d9d23`).
