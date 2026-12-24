@@ -12006,6 +12006,7 @@ nodes:
       - Conditional probability, Bayes' rule, expectation, variance, and Markov/Chebyshev bounds
       - Normal, binomial, Poisson distributions, confidence intervals, p-values, and regression inference
       - Expected value and variance of games of chance (dice, cards, lotteries)
+      - 'Quantitative methods for finance exams: time value of money, return measures, sampling, and hypothesis tests'
     excludes:
       - Deterministic counting graphs or boolean logic (use mental/mathematics/discrete-mathematics)
       - Neural architecture or ML model engineering (use mental/computer-science/machine-learning)
@@ -12018,6 +12019,8 @@ nodes:
       - Solve conditional expectation and law of total variance problems
       - Compute the expected value of a dice roll and its variance
       - Work out the probability distribution of a dice game
+      - Study quantitative methods for CFA Level 1
+      - Practice quant questions for the CFA exam
     governance: null
   - id: mental/mathematics/probability-and-statistics/bayesian-statistics
     name: Bayesian Statistics
@@ -14831,6 +14834,7 @@ nodes:
     includes:
       - History of economic thought, comparative economic systems, development economics, and institutional policy
       - Comprehensive multi-topic economics exam review spanning micro, macro, behavioral, and empirical methods
+      - The economics section of a professional exam such as the CFA, across micro, macro, and trade
     excludes:
       - 'Dedicated subfields: Microeconomics, Macroeconomics, Behavioral and Decision Science, or Econometrics'
       - Managing personal budgets, investments, or taxes (use financial/*)
@@ -14840,6 +14844,8 @@ nodes:
       - Review public goods institutions and Elinor Ostrom commons governance
       - Audit a comprehensive undergraduate economics qualifying syllabus
       - Analyze sovereign debt crises in twentieth-century economic history
+      - Study the economics topic for CFA Level 1
+      - Review CFA econ readings across micro and macro
     governance: null
   - id: mental/science/economics-and-decision-science/behavioral-and-decision-science
     name: Behavioral and Decision Science
@@ -16069,6 +16075,7 @@ nodes:
       - DCF modeling, WACC and cost of equity, terminal value, and enterprise versus equity value
       - Comparable company multiples, precedent transactions, LBO math, and merger accretion and dilution
       - Capital budgeting NPV and IRR, payback, and corporate investment decision analysis
+      - 'Corporate issuers as a subject: capital structure, governance, and capital allocation'
     excludes:
       - Financial statement preparation and accounting standards (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
       - Personal stock or ETF portfolio selection (use financial/investing/equities-and-index-funds)
@@ -16080,6 +16087,8 @@ nodes:
       - Compare EV/EBITDA multiples across peer companies
       - Evaluate an acquisition accretion dilution model
       - Compute NPV and IRR for a capital project
+      - Study corporate issuers for CFA Level 1
+      - Learn capital structure and corporate governance for CFA
     tag_dependencies:
       - mental/science/economics-and-decision-science
       - mental/mathematics/probability-and-statistics
@@ -17595,6 +17604,7 @@ nodes:
     includes:
       - Cryptocurrency, commodities, real assets, and collectibles as investable assets
       - Private equity, venture funds, and alternative allocation research
+      - 'Alternatives as a subject: hedge fund and private capital structures, fees, and performance measures'
     excludes:
       - Public equities and index funds (use financial/investing/equities-and-index-funds)
       - Retirement account contributions and rollovers (use financial/investing/retirement-accounts)
@@ -17604,6 +17614,8 @@ nodes:
       - Evaluate a venture fund pitch
       - Track rare collectible auction pricing
       - Read up on real estate syndication deals
+      - Study hedge funds and private capital for CFA Level 1
+      - Drill CFA alternatives on hedge fund fees and high-water marks
     governance: null
   - id: financial/investing/alternative-investments/angel-and-private-equity-investing
     name: Angel and Private Equity Investing
@@ -17758,6 +17770,8 @@ nodes:
     includes:
       - Comparing low-cost total-market ETFs, S&P 500 index funds, and international equity funds
       - Analyzing company fundamentals, expense ratios, and rebalancing taxable equity positions
+      - 'Equity markets and valuation as a subject: dividend discount models, price multiples, market efficiency, and index
+        construction'
     excludes:
       - Tax-advantaged 401k/IRA/HSA contributions (use financial/investing/retirement-accounts)
       - Bonds, treasuries, CDs, and real estate (use financial/investing/fixed-income-and-real-estate)
@@ -17767,6 +17781,9 @@ nodes:
       - Compare equity ETF expense ratios and tracking error
       - Read quarterly earnings report for a public equity
       - Invest surplus taxable cash into broad index shares
+      - Review equity investments for the CFA exam
+      - Practice CFA equity valuation with dividend discount models
+      - Review market efficiency and stock index weighting methods
     governance: null
   - id: financial/investing/equities-and-index-funds/broad-market-index-funds
     name: Broad Market Index Funds

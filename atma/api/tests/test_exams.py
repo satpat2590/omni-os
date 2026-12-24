@@ -76,7 +76,7 @@ def _rows(path):
 
 
 def _number(text):
-    found = re.search(r"-?[\d,]*\.?\d+", text)
+    found = re.search(r"-?[\d,]*\.?\d+", text.replace("$", ""))
     return float(found.group().replace(",", "")) if found else None
 
 
@@ -90,7 +90,7 @@ def test_every_calculated_answer_matches_its_formula():
         assert abs(value - right) <= half, (row["q"], value, right)
         assert all(abs(value - w) > half for w in wrong), (row["q"], value, wrong)
         checked += 1
-    assert checked >= 50
+    assert checked >= 95
 
 
 def test_the_right_answer_does_not_stand_out_by_length():
