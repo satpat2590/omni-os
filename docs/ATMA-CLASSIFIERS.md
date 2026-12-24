@@ -58,7 +58,9 @@ takes a few milliseconds per task, and never sends task text anywhere.
 It works with no downloads. With the optional ONNX assets (`scripts/nlp_assets.py`: MiniLM encoder
 and a DeBERTa-v3 verifier, ~110 MB, checksum-pinned) it understands meaning and not only words. The
 pinned ONNX files are the arm64 int8 builds; other architectures need their own pinned files.
-`ATMA_CLASSIFIER_BACKEND` picks another backend (`local`, `dual-system`, ...).
+`ATMA_CLASSIFIER_BACKEND` picks another backend (`local`, `decision`, ...). The staged
+`coarse_to_fine` and `dual-system` backends were removed in OMNI-313; an install still set to one of
+them uses `flat_fusion`.
 
 Measured 2026-12-22 on the holdout cases, which were never used for tuning. "Linked" tasks clear the
 auto-tag gate; "right" means the expected node or a more specific one under it.

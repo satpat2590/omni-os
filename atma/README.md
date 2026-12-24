@@ -3,7 +3,7 @@
 Atma is the growth core of Omni OS. You live as usual and enter what you do. Atma maps each task onto your Soul Tree, and completed tasks earn points that roll up the tree, coloring your soul. It runs on its own and as the built-in domain of Omni OS (see [what Omni OS is](../docs/OMNI-OS.md)). It is organized around three decoupled pillars:
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
-- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-bakeoff`).
+- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`).
 - **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). Opt-Out Exams are future work.
 
 It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
@@ -46,8 +46,8 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 |---|---|---|
 | `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off: only activity catalog hits are tagged, with no model loaded. |
 | `ATMA_ACTIVITY_CATALOG` | unset | Catalog file to use; `""` turns the catalog off. Unset: the pack's catalog, else `activity_catalog.yaml` beside the Soul Tree YAML. |
-| `ATMA_CLASSIFIER_BACKEND` | `local` | `local` (offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
-| `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the local backend's embedding boost. |
+| `ATMA_CLASSIFIER_BACKEND` | `flat_fusion` | `flat_fusion` or `local` (both offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
+| `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the offline backends. Without it they match words only. |
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
 | `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |

@@ -1,5 +1,5 @@
 """Regression tests for OMNI-55 (Card E): LocalHybridScorer lexical fixes,
-stop_prob inflation guard, semantic.py CoreML int8 guard, and _onnx_boosts caching.
+stop_prob inflation guard, and _onnx_boosts caching.
 """
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import utils.semantic as sem
+from utils.classifiers import flat_discriminative
 from utils.classifiers.eval import gold_slots
 from utils.classifiers.flat_fusion import FlatFusionClassifier
 from utils.classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView
@@ -322,60 +322,8 @@ def test_secondary_min_ratio_suppresses_weak_phantom_secondary_tags():
 
 
 # ---------------------------------------------------------------------------
-# 5. semantic.py CoreML dynamic-int8 guard & LocalHybridScorer _onnx_boosts cache
+# 5. LocalHybridScorer _onnx_boosts cache
 # ---------------------------------------------------------------------------
-
-def test_semantic_coreml_dynamic_int8_guard(tmp_path, monkeypatch):
-    int8_model = tmp_path / "encoder_int8.onnx"
-    int8_model.write_bytes(b"\x08\x07headerDynamicQuantizeLinearfooter")
-    matmul_int8 = tmp_path / "verifier_int8.onnx"
-    matmul_int8.write_bytes(b"prefixMatMulIntegersuffix")
-    fp32_model = tmp_path / "encoder_fp32.onnx"
-    fp32_model.write_bytes(b"standard_fp32_matmul_graph")
-
-    assert sem._is_dynamic_int8_onnx(int8_model) is True
-    assert sem._is_dynamic_int8_onnx(matmul_int8) is True
-    assert sem._is_dynamic_int8_onnx(fp32_model) is False
-    assert sem._is_dynamic_int8_onnx(tmp_path / "missing.onnx") is False
-
-    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
-    avail = ["CoreMLExecutionProvider", "CPUExecutionProvider"]
-
-    # Auto mode strips CoreML on dynamic-int8 ONNX graphs, keeps it on fp32.
-    assert sem.resolve_onnx_providers(avail, model_path=int8_model) == ["CPUExecutionProvider"]
-    assert sem.resolve_onnx_providers(avail, model_path=matmul_int8) == ["CPUExecutionProvider"]
-    assert sem.resolve_onnx_providers(avail, model_path=fp32_model) == [
-        "CoreMLExecutionProvider",
-        "CPUExecutionProvider",
-    ]
-
-    # Explicit ATMA_ONNX_PROVIDERS override is still respected.
-    monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "CoreMLExecutionProvider")
-    assert sem.resolve_onnx_providers(avail, model_path=int8_model) == ["CoreMLExecutionProvider"]
-
-    # Network.__init__ skips CoreML directly on dynamic-int8 weights without failing first.
-    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
-    seen_providers: list[list[str]] = []
-
-    class DummyTokenizer:
-        def enable_padding(self, **_kw):
-            pass
-
-        def enable_truncation(self, **_kw):
-            pass
-
-    def fake_session(_path, _options, providers):
-        seen_providers.append(list(providers))
-        return object()
-
-    monkeypatch.setattr(sem.Tokenizer, "from_file", lambda _p: DummyTokenizer())
-    monkeypatch.setattr(sem.ort, "get_available_providers", lambda: avail)
-    monkeypatch.setattr(sem.ort, "InferenceSession", fake_session)
-
-    net = sem.Network(tmp_path, "encoder_int8.onnx", "tokenizer.json")
-    assert seen_providers == [["CPUExecutionProvider"]]
-    assert net.providers == ["CPUExecutionProvider"]
-
 
 def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch):
     encode_calls: list[list[str]] = []
@@ -393,7 +341,7 @@ def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch
                 vecs.append(v / np.linalg.norm(v))
             return np.stack(vecs)
 
-    monkeypatch.setattr(sem, "SemanticClassifier", RecordingEncoder)
+    monkeypatch.setattr(flat_discriminative, "ONNXTextEncoder", RecordingEncoder)
     (tmp_path / "encoder.onnx").write_bytes(b"stub")
 
     scorer = LocalHybridScorer(nlp_dir=tmp_path)

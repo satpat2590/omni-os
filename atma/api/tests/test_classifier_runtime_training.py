@@ -481,45 +481,97 @@ def test_pytorch_encoder_trainer_multifacet_seed_and_onnx_export(tmp_path: Path)
     ]
 
 
-def test_dual_system_global_margin_threshold_blocks_cross_branch_coin_flip_only() -> None:
-    """global_margin_threshold abstains on cross-branch ties while preserving clear & 2-tag cases."""
-    from utils.classifiers.dual_system import DualSystemClassifier, DualSystemPolicy
-    from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+def test_prototype_head_trainer_balanced_under_high_class_imbalance(tmp_path: Path) -> None:
+    """Verify PrototypeHeadTrainer does not collapse under 60:1+ class imbalance."""
+    nodes: list[TreeNode] = []
+    examples: list[TrainingExample] = []
+    domains = [
+        ("physical", "athletics", ["sprinting", "hurdles", "javelin", "swimming", "rowing"]),
+        ("physical", "gymnastics", ["rings", "vault", "pommel", "handstand", "splits"]),
+        ("mental", "algebra", ["polynomials", "matrices", "eigenvalues", "vectors", "factoring"]),
+        ("mental", "biology", ["mitosis", "genetics", "enzymes", "ecology", "botany"]),
+        ("mental", "computing", ["compilers", "networking", "cryptography", "kubernetes", "rustlang"]),
+        ("financial", "banking", ["mortgages", "checking", "treasuries", "annuities", "auditing"]),
+        ("financial", "trading", ["options", "futures", "dividends", "bonds", "commodities"]),
+        ("social", "civic", ["mentoring", "fundraising", "debating", "hosting", "mediating"]),
+    ]
+    for root, pillar, leaves in domains:
+        pid = f"{root}/{pillar}"
+        nodes.append(TreeNode(pid, pillar.title(), root, None, (pillar.title(),), f"{pillar} domain."))
+        for leaf in leaves:
+            lid = f"{pid}/{leaf}"
+            nodes.append(
+                TreeNode(
+                    lid,
+                    leaf.title(),
+                    root,
+                    pid,
+                    (pillar.title(), leaf.title()),
+                    f"Dedicated practice in {leaf} under {pillar}.",
+                    examples=(f"Practice {leaf} drills for {pillar}",),
+                )
+            )
+            examples.append(
+                TrainingExample(
+                    title=f"Study {leaf} fundamentals and solve {leaf} exercises",
+                    node_ids=(lid,),
+                )
+            )
+    # Add abstain negatives
+    for vague in ("drop off dry cleaning", "pick up spare house key", "remember to do it later"):
+        examples.append(TrainingExample(title=vague, node_ids=(), expect_abstain=True))
 
-    tree = _mini_tree()
-    policy = DualSystemPolicy(
-        auto_tag_threshold=0.50,
-        secondary_threshold=0.50,
-        secondary_min_ratio=0.85,
-        margin_threshold=0.15,
-        global_margin_threshold=0.15,
-        sibling_backoff_enabled=False,
+    tree = SoulTreeView(
+        name="imbalance-48-node-tree",
+        roots=("physical", "mental", "financial", "social"),
+        nodes=nodes,
     )
+    assert tree.total_nodes == 48  # ~48:1 negative-to-positive ratio per leaf!
 
-    # 1. Cross-branch borderline coin flip (python 0.56 vs taxes 0.48 -> gap 0.08 < 0.15) -> abstain
-    s1_tie = ModernDiscriminativeClassifier(
-        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.56, "financial/taxes": 0.48}
+    enc = HashingTextEncoder(dim=256)
+    trainer = PrototypeHeadTrainer(encoder=enc)
+    out_dir = tmp_path / "balanced-proto"
+    res = trainer.train(
+        tree,
+        examples,
+        out_dir,
+        TrainingConfig(device="cpu", epochs=100, learning_rate=0.30, max_pos_weight=48.0),
     )
-    res_tie = DualSystemClassifier(system1=s1_tie, policy=policy).classify("ambiguous task", tree=tree)
-    assert res_tie.method == "needs_context"
+    assert res.manifest.matches_tree(tree)
+    model = PrototypeHeadModel.load(out_dir, encoder=enc)
+    assert model.weights is not None and model.biases is not None
 
-    # 2. Clear single-tag winner (python 0.72 vs taxes 0.30 -> gap 0.42 >= 0.15) -> auto-tag
-    s1_clear = ModernDiscriminativeClassifier(
-        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.72, "financial/taxes": 0.30}
-    )
-    res_clear = DualSystemClassifier(system1=s1_clear, policy=policy).classify("write python", tree=tree)
-    assert res_clear.method == "dual:system1"
-    assert res_clear.node_id == "mental/cs/python"
+    # Verify linear head itself did NOT collapse to near-zero on true positives!
+    q_vec = enc.encode(["Solve eigenvalues and eigenvectors exercises"])[0]
+    eig_idx = model.node_ids.index("mental/algebra/eigenvalues")
+    head_prob_eig = float(1.0 / (1.0 + np.exp(-(model.weights[eig_idx] @ q_vec + model.biases[eig_idx]))))
+    assert head_prob_eig > 0.55
 
-    # 3. Genuine 2-tag multi-label (python 0.80 + taxes 0.74, both selected; next unrelated 0.10) -> keep both!
-    s1_multi = ModernDiscriminativeClassifier(
-        scorer_fn=lambda _t, _c: {"mental/cs/python": 0.80, "financial/taxes": 0.74, "physical/movement/walking": 0.10}
+    scores = model.predict_scores("Solve eigenvalues and eigenvectors exercises", tree=tree)
+    assert scores["mental/algebra/eigenvalues"] > 0.55
+    assert scores["mental/algebra/eigenvalues"] > scores["mental/biology/mitosis"] + 0.25
+
+    # Verify C-HMCNN coherence invariant across all 48 nodes.
+    for node in tree.nodes:
+        if node.parent is not None:
+            assert scores[node.parent] >= scores[node.id] - 1e-6
+
+    # Verify backwards-compatibility loading legacy prototypes.npz without facet/calibration arrays.
+    legacy_dir = tmp_path / "legacy-proto"
+    legacy_dir.mkdir()
+    (legacy_dir / "manifest.json").write_text((out_dir / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+    np.savez(
+        legacy_dir / "prototypes.npz",
+        node_ids=np.asarray(model.node_ids),
+        prototypes=model.prototypes,
+        has_linear_head=np.asarray([1], dtype=np.int8),
+        prototype_blend=np.asarray([0.5], dtype=np.float32),
+        weights=model.weights,
+        biases=model.biases,
     )
-    res_multi = DualSystemClassifier(system1=s1_multi, policy=policy).classify("build python tax script", tree=tree)
-    assert res_multi.method == "dual:system1"
-    assert res_multi.node_id == "mental/cs/python"
-    assert len(res_multi.secondary) == 1
-    assert res_multi.secondary[0].node_id == "financial/taxes"
+    legacy_model = PrototypeHeadModel.load(legacy_dir, encoder=enc)
+    legacy_scores = legacy_model.predict_scores("Solve eigenvalues exercises", tree=tree)
+    assert legacy_scores["mental/algebra/eigenvalues"] > legacy_scores["mental/biology/mitosis"]
 
 
 def test_select_oof_logit_shift_maximizes_min_safety_margin() -> None:

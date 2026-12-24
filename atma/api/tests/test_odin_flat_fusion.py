@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import time
 
 import pytest
 
@@ -10,7 +12,7 @@ from utils import router
 from utils.classifiers.base import SoulTreeView, TreeNode, get_classifier
 from utils.classifiers.decider import LocalDecider
 from utils.classifiers.flat_fusion import FlatFusionClassifier, FusionPolicy
-from utils.classifiers.memory import DynamicKNNMemory, FeedbackMemoryStore
+from utils.classifiers.memory import DynamicKNNMemory, FeedbackMemoryStore, HashingTextEncoder
 
 
 def node(node_id: str, name: str, examples=(), parent=None, also_in=(), description="") -> TreeNode:
@@ -198,3 +200,37 @@ def test_fingerprint_follows_second_homes_and_the_decider(tree, monkeypatch):
 @pytest.mark.parametrize("title", ["Book it", "Sort that out", "Do this"])
 def test_an_unnamed_thing_waits_for_context(tree, title):
     assert FlatFusionClassifier(policy=ALWAYS).classify(title, tree=tree).method == "needs_context"
+
+
+def test_five_thousand_nodes_stay_fast_cached_and_quiet_on_chores(tmp_path):
+    base = SoulTreeView.load_default()
+    extra = [node(f"{base.roots[i % len(base.roots)]}/specialty-{i}", f"Specialty {i}",
+                  [f"Practice specialty {i} drills", f"Solve specialty {i} challenges"])
+             for i in range(5000 - len(base.nodes))]
+    big = SoulTreeView(name="big", version=2, roots=base.roots, nodes=[*base.nodes, *extra])
+    clf = FlatFusionClassifier(cache_dir=tmp_path)
+    clf.index(big)
+    times = []
+    for title in ("Practice Python pytest unit tests", "Run a 5k tempo jog in the park",
+                  "Rebalance S&P 500 index ETF portfolio", "Practice Japanese hiragana flashcards"):
+        start = time.perf_counter()
+        clf.classify(title, tree=big)
+        times.append(time.perf_counter() - start)
+    # CI runners are shared and slower than a desktop.
+    assert sorted(times)[len(times) // 2] < 0.05 * (4 if os.environ.get("CI") else 1)
+
+    class NeverEncodes(HashingTextEncoder):
+        def encode(self, texts):
+            raise AssertionError("the cached index was not used")
+
+    assert FlatFusionClassifier(encoder=NeverEncodes(), cache_dir=tmp_path).index(big).docs.shape[0] == 5000
+
+    chores = ("Buy AA batteries at hardware store", "Take out trash bins tonight", "Pick up dry cleaning before 6pm",
+              "Water balcony succulents", "Vacuum living room rug", "Replace burnt porch lightbulb",
+              "Drop off return parcel at UPS", "Get windshield wipers replaced", "Renew parking permit sticker",
+              "Wash muddy doormat outside", "Defrost freezer compartment", "Mail birthday postcard to aunt",
+              "Fold clean bedsheets and towels", "Schedule carpet steam cleaner", "Tighten loose kitchen cabinet hinge",
+              "Buy garbage bags and dish soap", "Clean lint trap in clothes dryer", "Sweep fallen leaves from driveway",
+              "Unclog bathroom sink drain", "Order replacement fridge water filter")
+    linked = [c for c in chores if (r := clf.classify(c, tree=big)).method != "needs_context" and r.confidence >= 0.65]
+    assert len(linked) <= 1, linked  # "pick up dry cleaning" still reads as a dental visit (OMNI-315)

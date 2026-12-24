@@ -91,10 +91,10 @@ def assisted(row, hint, complete, choices, profile=None):
     return Selection(root, path, source)
 
 
-NEURAL_BACKENDS = ("flat_fusion", "flat-fusion", "dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
+NEURAL_BACKENDS = ("flat_fusion", "flat-fusion")
 
 
-def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=None, share_context=False):
+def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_context=False):
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
     owner = owner_id()
@@ -123,7 +123,8 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
     # Revisit pending tasks, or any automatic task whose policy, tree, model, title or description
     # changed. Hierarchical/provider routes are compared by tree/model fingerprint (not the whole
     # policy) so a model string or catalog revision change does not re-call the LLM provider.
-    revisit_nlp = semantic is not None or (router.enabled() and router._backend() in NEURAL_BACKENDS)
+    # Tasks tagged by the word-similarity pass removed in OMNI-313 are routed again.
+    revisit_nlp = router.enabled() and router._backend() in NEURAL_BACKENDS
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR
@@ -157,7 +158,6 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         hit = taxonomy.match(text, row["description"], hint, errands=router.errands_enabled())
         selection = None
         existing = None
-        support = None
         tags = []
         routed = {}
         route_paths = []
@@ -183,21 +183,8 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                     root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
                     route_paths = result.paths
                     node_id = result.paths[0].get("node_id")
-        if not path and not errand and (semantic or complete):
+        if not path and not errand and complete:
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
-        if not path and not errand and semantic:
-            from .semantic import candidates
-            ranked = semantic.rank(row, candidates(tags, hint))
-            tags_by_id = {t["id"]: t for t in tags}
-            tags = [tags_by_id[item.tag_id] for item, *_ in ranked if item.tag_id is not None]
-            result = semantic.choose(row, ranked)
-            if result:
-                item, support = result
-                root, path, existing = item.root, list(item.path), item.tag_id
-                method = "nlp"
-                node_id = governance.tree_node_id(root, path)
-            elif not complete:
-                method = "needs_context"
         if not path and not errand and complete and stats["calls"] < limit:
             stats["calls"] += 1
             try:
@@ -254,8 +241,6 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
             if len(new_tags) > 1:
                 decision["tag_ids"] = new_tags
             decision["kind"] = "errand" if errand else "task"
-            if support is not None:
-                decision.update(encoder="all-MiniLM-L6-v2", verifier="nli-deberta-v3-xsmall", entailment=support)
             if complete and method in ("provider", "needs_context"):
                 decision["model"] = model
             if selection:

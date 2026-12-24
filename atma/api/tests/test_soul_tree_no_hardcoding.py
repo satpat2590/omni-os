@@ -10,11 +10,10 @@ from utils.classifiers.eval import REAL_BENCHMARK_PATH, load_benchmark
 # (the harness).
 RUNTIME_SOURCE_FILES = (
     "atma/api/utils/classifiers/backends.py",
-    "atma/api/utils/classifiers/coarse_to_fine.py",
-    "atma/api/utils/classifiers/dual_system.py",
+    "atma/api/utils/classifiers/decider.py",
     "atma/api/utils/classifiers/flat_discriminative.py",
     "atma/api/utils/classifiers/hierarchical.py",
-    "atma/api/utils/classifiers/hybrid_sparse.py",
+    "atma/api/utils/classifiers/flat_fusion.py",
     "atma/api/utils/classifiers/memory.py",
     "atma/api/utils/classifiers/runtime.py",
     "atma/api/utils/classifiers/training.py",
@@ -24,7 +23,6 @@ RUNTIME_SOURCE_FILES = (
     "atma/api/utils/cadence.py",
     "atma/api/utils/classifiers/errand.py",
     "atma/api/utils/classifiers/errands.yaml",
-    "atma/api/utils/semantic.py",
     "atma/api/utils/governance.py",
     "atma/api/utils/daily.py",
 )
@@ -45,8 +43,6 @@ def test_classifier_runtime_is_benchmark_title_agnostic():
     hits = []
     for rel in RUNTIME_SOURCE_FILES:
         path = repo / rel
-        if not path.is_file():
-            continue
         text = path.read_text(encoding="utf-8")
         for title in titles:
             if len(title) >= 12 and title in text:

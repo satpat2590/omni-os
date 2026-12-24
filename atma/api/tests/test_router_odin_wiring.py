@@ -12,9 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from utils import daily, governance, router
-from utils.classifiers.coarse_to_fine import CoarseToFineGraphClassifier
 from utils.classifiers.flat_fusion import FlatFusionClassifier
-from utils.classifiers.dual_system import DualSystemClassifier
 from utils.classifiers.hierarchical import HierarchicalClassifier
 from utils.classifiers.memory import DynamicKNNMemory, HashingTextEncoder
 from utils.data import TaskCreate
@@ -91,15 +89,20 @@ def test_router_defaults_to_flat_fusion_with_and_without_onnx(
     monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "local")
     router.reset()
     assert isinstance(router._load()[0], HierarchicalClassifier)
-    monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "dual-system")
-    router.reset()
-    dual, _ = router._load()
-    assert isinstance(dual, DualSystemClassifier) and isinstance(dual.system1, CoarseToFineGraphClassifier)
+
+
+@pytest.mark.parametrize("name", ["dual-system", "coarse_to_fine", "Graph-Filter"])
+def test_an_install_set_to_a_removed_backend_uses_the_default(clean_router_env, monkeypatch, capsys, name) -> None:
+    monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
+    monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", name)
+    assert router._backend() == router.DEFAULT_BACKEND
+    assert isinstance(router._load()[0], FlatFusionClassifier)
+    assert "was removed" in capsys.readouterr().out
 
 
 def test_route_confident_is_false_for_needs_context_with_borderline_suggestions() -> None:
     r = router.Route(
-        classifier="dual-system",
+        classifier="flat_fusion",
         method="needs_context",
         confidence=0.72,
         paths=[{"category": "mental", "path": ["Reading and Research"], "node_id": "mental/reading-and-research", "confidence": 0.72}],
@@ -119,7 +122,6 @@ def test_dynamic_knn_memory_adapts_immediately_on_owner_correction_and_across_re
     clean_db, clean_router_env, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     cache_dir = tmp_path / "knn_cache"
-    monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "dual-system")
     monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
     monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(cache_dir))
     router.reset()
@@ -231,10 +233,9 @@ def test_desktop_warm_preview_daemon_serves_and_shuts_down(
 # ---------------------------------------------------------------------------
 
 
-def test_daily_pass_runs_odin_without_legacy_semantic(
+def test_daily_pass_uses_the_live_router(
     clean_db, clean_router_env, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("ATMA_CLASSIFIER_BACKEND", "dual-system")
     monkeypatch.setenv("ATMA_CLASSIFIER_NLP_DIR", "")
     monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(tmp_path / "daily_cache"))
     router.reset()
@@ -253,12 +254,12 @@ def test_daily_pass_runs_odin_without_legacy_semantic(
         "INSERT INTO tasks(title, category) VALUES ('Weekly Zorg server check', 'unclassified') RETURNING id"
     )[0]
 
-    stats = daily.run(complete=None, semantic=None, mode="offline")
+    stats = daily.run(complete=None, mode="offline")
     assert stats["classified"] >= 1
     cls2 = clean_db.query("SELECT category, classification FROM tasks WHERE id=%s", (pending2["id"],))[0]
     assert cls2["category"] == "mental"
     assert cls2["classification"]["method"] == "hierarchical"
-    assert cls2["classification"]["classifier"] == "dual-system"
+    assert cls2["classification"]["classifier"] == "flat_fusion"
     assert cls2["classification"]["path"] == ["Computer Science", "Systems"]
     assert row["id"] > 0
 
