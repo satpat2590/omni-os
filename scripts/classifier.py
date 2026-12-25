@@ -11,29 +11,34 @@ from pathlib import Path
 
 from local import ROOT, STATE, runtime_env
 
+_LIB_SRC = str(ROOT / "lib" / "src")
+if _LIB_SRC not in sys.path:
+    sys.path.insert(0, _LIB_SRC)
+
+from omnikit.classifier_settings import (  # noqa: E402
+    DEFAULTS,
+    apply_desktop_update,
+    load,
+    paid_mode,
+    public_desktop,
+    runtime_mode,
+    save,
+)
+
 CONFIG = STATE / "classifier.json"
 REPORT = STATE / "classification-report.json"
-DEFAULT = {"mode":"offline","endpoint":"https://openrouter.ai/api/v1","model":"","limit":10,"daily":True,
-           "currentState":"","idealState":"","shareContext":False}
+DEFAULT = dict(DEFAULTS)
 LABEL = "dev.omni.atma-classifier"
-MODE_ALIASES = {"local":"offline","hybrid":"compatible"}
 
 
 def write(path, data):
-    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False,mode="w") as f:
-        json.dump(data,f)
-    os.replace(f.name,path)
-
-
-def normalize_mode(value):
-    mode = str(value or "offline").strip().lower()
-    return MODE_ALIASES.get(mode, mode)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as handle:
+        json.dump(data, handle)
+    os.replace(handle.name, path)
 
 
 def config():
-    cfg = DEFAULT | (json.loads(CONFIG.read_text()) if CONFIG.exists() else {})
-    cfg["mode"] = normalize_mode(cfg.get("mode"))
-    return cfg
+    return load(CONFIG)
 
 
 def public():
@@ -41,50 +46,19 @@ def public():
     from nlp_assets import ASSETS, active_profile
     nlp_dir = STATE / "nlp"
     ready = all((nlp_dir / name).is_file() for name in ASSETS)
-    return {"nlpReady":ready, "nlpProfile": active_profile(nlp_dir), **{k:cfg[k] for k in DEFAULT},"hasKey":bool(cfg.get("key")),
-            "report":json.loads(REPORT.read_text()) if REPORT.exists() else {}}
+    payload = public_desktop(cfg)
+    payload.update({
+        "nlpReady": ready,
+        "nlpProfile": active_profile(nlp_dir),
+        "hasKey": bool(cfg.get("key")),
+        "report": json.loads(REPORT.read_text()) if REPORT.exists() else {},
+    })
+    return payload
 
 
 def configure(data):
-    from omnikit.providers import endpoint_url
-    old = config()
-    stored = json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
-    cfg = dict(stored)
-    cfg.update({k: data.get(k, old[k]) for k in DEFAULT})
-    for key in ("currentState", "idealState"):
-        if not isinstance(cfg[key], str) or len(cfg[key]) > 1000:
-            raise ValueError("Use up to 1,000 characters for each growth context field.")
-        cfg[key] = cfg[key].strip()
-    if type(cfg["shareContext"]) is not bool:
-        raise ValueError("Invalid sharing preference")
-    cfg["endpoint"] = cfg["endpoint"].strip().rstrip("/")
-    cfg["model"] = cfg["model"].strip()
-    cfg["mode"] = normalize_mode(cfg["mode"])
-    if cfg["mode"] not in ("offline","static","compatible","api") or type(cfg["limit"]) is not int or not 1<=cfg["limit"]<=100:
-        raise ValueError("Select a supported mode and a limit between 1 and 100.")
-    endpoint_url(cfg["endpoint"])
-    if cfg["mode"] in ("compatible", "api") and not cfg["model"]:
-        raise ValueError("Enter the model ID.")
-    provider_changed = False
-    if "provider" in data and data["provider"] is not None:
-        provider = str(data["provider"]).strip()
-        provider_changed = provider != str(stored.get("provider") or "").strip()
-        cfg["provider"] = provider
-    destination_changed = cfg["endpoint"] != old["endpoint"] or provider_changed
-    if destination_changed:
-        cfg["shareContext"] = False
-    elif type(cfg["shareContext"]) is not bool:
-        cfg["shareContext"] = False
-    cfg["share_growth_context"] = bool(cfg["shareContext"])
-    cfg["max_calls_per_pass"] = int(cfg["limit"])
-    supplied_key = data.get("key")
-    if isinstance(supplied_key, str) and supplied_key.strip():
-        cfg["key"] = supplied_key.strip()
-    elif not destination_changed and not data.get("forgetKey") and stored.get("key"):
-        cfg["key"] = str(stored["key"])
-    else:
-        cfg.pop("key", None)
-    write(CONFIG,cfg)
+    stored = load(CONFIG, migrate=False) if CONFIG.exists() else dict(DEFAULT)
+    save(CONFIG, apply_desktop_update(stored, data))
 
 
 def install_schedule():
@@ -122,7 +96,8 @@ def run(manual):
         from utils import router
         from utils.daily import run as classify
         from omnikit.providers import complete
-        os.environ.update(OMNI_AI_PROVIDER="compatible" if cfg["mode"] in ("compatible", "api") else "offline",OMNI_AI_BASE_URL=cfg["endpoint"],
+        mode = runtime_mode(cfg["mode"])
+        os.environ.update(OMNI_AI_PROVIDER="compatible" if paid_mode(cfg["mode"]) else "offline",OMNI_AI_BASE_URL=cfg["endpoint"],
                           OMNI_AI_MODEL=cfg["model"],OMNI_AI_KEY=cfg.get("key",""))
         if cfg["mode"] == "static":
             # Static mode stays strictly lexical/offline without neural ONNX assets.
@@ -133,9 +108,9 @@ def run(manual):
         write(REPORT,status)
         try:
             profile = {key: cfg[key] for key in ("currentState","idealState") if cfg[key]}
-            paid = cfg["mode"] in ("compatible","api")
-            stats = classify(complete if paid else None, cfg["model"], cfg["limit"],
-                             mode=cfg["mode"], profile=profile, share_context=cfg["shareContext"])
+            paid = paid_mode(cfg["mode"])
+            stats = classify(complete if paid else None, cfg["model"], cfg["max_calls_per_pass"],
+                             mode=mode, profile=profile, share_context=cfg["share_growth_context"])
             write(REPORT,dict(status,**stats,state="finished"))
         except Exception as exc:
             write(REPORT,dict(status,state="failed",error=type(exc).__name__))
