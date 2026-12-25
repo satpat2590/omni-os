@@ -163,6 +163,8 @@ async def test_graceful_degradation_when_core_and_raga_unconfigured(clean_db, br
         _conforms(doc, "HostCapabilities", caps)
         assert caps["api_version"] == 1
         assert caps["min_desktop_version"] == "0.0.12"
+        assert caps["host_name"] == "Omni Host"
+        assert caps["host_platform"] in ("macos", "linux", "windows", "unknown")
         assert "atma" in caps["capabilities"]
         assert [d["slug"] for d in caps["installed_domains"]] == ["atma"]
         assert caps["installed_domains"][0]["builtin"] is True
@@ -200,6 +202,21 @@ async def test_graceful_degradation_when_core_and_raga_unconfigured(clean_db, br
             "last_synced_at": None,
             "desktop_bundle_id": "org.omnios.raga",
         }
+
+
+@pytest.mark.asyncio
+async def test_host_capabilities_host_name_env_override_and_blank_default(clean_db, bridge, tmp_path):
+    _, viewer = connections.issue("viewer", ["read"])
+    doc = bridge.openapi_document()
+
+    for raw_name, expected in (("", "Omni Host"), ("   ", "Omni Host"), ("Home Server", "Home Server")):
+        env = _isolated_env(tmp_path, OMNI_HOST_NAME=raw_name)
+        server, client = _connect(bridge, env)
+        async with server.session_manager.run(), client as http:
+            caps = (await http.get("/api/host/capabilities", headers=_auth(viewer))).json()
+            _conforms(doc, "HostCapabilities", caps)
+            assert caps["host_name"] == expected
+            assert caps["host_platform"] and caps["host_platform"] == caps["host_platform"].lower()
 
 
 @pytest.mark.asyncio

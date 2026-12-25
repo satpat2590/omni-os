@@ -150,9 +150,17 @@ export function RagaDomain({ conn, onFlash }: Props) {
               <div className="space-y-1">
                 <div className="text-sm font-semibold">Raga Studio desktop app not detected</div>
                 <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
-                  Install <span className="font-mono">Raga</span> (
-                  <span className="font-mono">{RAGA_BUNDLE_ID}</span>) into Applications to unlock local
-                  lossless playback, WebGL visualizers, and real-time DSP controls from Omni Desktop.
+                  {appStatus.platform === "macos" ? (
+                    <>
+                      Install <span className="font-mono">Raga</span> (
+                      <span className="font-mono">{RAGA_BUNDLE_ID}</span>) into Applications to unlock local
+                      lossless playback, WebGL visualizers, and real-time DSP controls from Omni Desktop.
+                    </>
+                  ) : appStatus.platform === "windows" ? (
+                    "Install Raga Desktop for Windows to unlock local lossless playback, WebGL visualizers, and real-time DSP controls from Omni Desktop."
+                  ) : (
+                    "Install Raga Desktop on this device to unlock local lossless playback, WebGL visualizers, and real-time DSP controls from Omni Desktop."
+                  )}
                 </p>
               </div>
             </div>

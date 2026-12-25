@@ -1,10 +1,10 @@
 # Connect an agent to Atma
 
-One installed Omni account owns this bridge. MCP clients and ordinary scripts can list tasks, read tag paths and history, create and edit tasks and routines, archive them, and log check-ins, and, when the host has the development board, read and file its cards. Atma applies the same tagging, quota, and points rules as the Mac app. Archive retains prior completions.
+One installed Omni account owns this bridge. MCP clients and ordinary scripts can list tasks, read tag paths and history, create and edit tasks and routines, archive them, and log check-ins, and, when the host has the development board, read and file its cards. Atma applies the same tagging, quota, and points rules as the desktop and web apps. Archive retains prior completions.
 
 ## Give a client access
 
-Run these commands as the Mac user who installed Omni, from the checkout after running `./install.sh`. Choose a new private credential file for each client.
+Run these commands on the host account where Omni is installed, from the checkout after running `./install.sh`. Choose a new private credential file for each client.
 
 ```sh
 ./.omni-local/api/bin/python scripts/atma_agent.py grant phone --allow read check_in --file "$HOME/.atma-phone"
@@ -29,16 +29,16 @@ The bridge uses the same resolver as `core/bin/omni-board` ([The one board](../.
 
 ## Pair a client with a one-time code
 
-Instead of copying a credential file to another machine, give the client a pairing code and let it set itself up. On the Mac, with the bridge running:
+Instead of copying a credential file to another machine, give the client a pairing code and let it set itself up. On your Omni host, with the bridge running:
 
 ```sh
-./.omni-local/api/bin/python scripts/atma_agent.py invite laptop-claude-code --allow check_in manage --url https://my-mac.local:8766
+./.omni-local/api/bin/python scripts/atma_agent.py invite laptop-claude-code --allow check_in manage --url https://my-host.local:8766
 ```
 
 This prints a code such as `K7QW2-M9XRT`, valid once for 15 minutes (`--minutes`), and the command to run on the client:
 
 ```sh
-python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:AB:CD:… --client claude-code
+python3 atma_pair.py https://my-host.local:8766 K7QW2-M9XRT --fingerprint SHA256:AB:CD:… --client claude-code
 ```
 
 [`atma_pair.py`](atma_pair.py) uses only the Python standard library, so it runs on Windows, macOS and Linux, and an agent can run it itself. It downloads the bridge's private CA, keeps it only if it matches the fingerprint, and redeems the code over the verified connection. It then saves the credential (mode 600) and the CA under `~/.config/atma` (`%APPDATA%\atma` on Windows), and prints the setup for `claude-code`, `claude-desktop`, `remote-mcp`, `mcp-json`, `curl` or `env` (all six by default). The credential itself is never printed. Behind a tunnel or another publicly trusted certificate, leave out `--fingerprint`.
@@ -50,7 +50,7 @@ How the pieces fit:
 - A wrong, expired or used code gets the same answer. After 10 failures from one address, or 60 in total, within a minute, pairing answers 429 for a minute.
 - A client that loses the pairing response needs a new code. Revoke the connection with `revoke` as usual.
 
-For a trusted client running on the same Mac account, copy the command and environment from [the client configuration](client.example.json) and replace both paths. The launcher starts a stdio MCP server. A client running arbitrary code as the Mac owner already has that account's filesystem permissions.
+For a trusted client running on the same host account, copy the command and environment from [the client configuration](client.example.json) and replace both paths. The launcher starts a stdio MCP server. A client running arbitrary code as the host owner already has that account's filesystem permissions.
 
 `atma/mcp/run_atma_mcp.sh` starts the installed bridge for `stdio` (the default) and `streamable-http`. It looks for Python at `.omni-local/api/bin/python`, then `atma/api/.venv/bin/python`, then `atma/mcp/.venv/bin/python`, then `python3` on `PATH`. Stdio needs `ATMA_CONNECTION_FILE` (preferred) or `ATMA_TOKEN` (the secret printed by `atma_agent.py export --format env`). A missing credential, unreadable file, or unreachable database exits with one line on stderr and writes nothing to stdout. `ATMA_TRANSPORT=sse` is rejected; use `stdio` or `streamable-http`.
 
@@ -58,34 +58,37 @@ A leftover `atma/mcp/.env` or `ATMA_BASE_URL` does not select a different server
 
 ## Telegram phone pilot
 
-The adapter uses a dedicated Telegram bot and one numeric Telegram user ID. Run it on the Mac under the installation account. Provide the bot token through your secret manager as `TELEGRAM_BOT_TOKEN`, set `ATMA_TELEGRAM_USER_ID` to your own numeric ID, and use the read/check-in grant above. Then run:
+The adapter uses a dedicated Telegram bot and one numeric Telegram user ID. Run it on your Omni host under the installation account. Provide the bot token through your secret manager as `TELEGRAM_BOT_TOKEN`, set `ATMA_TELEGRAM_USER_ID` to your own numeric ID, and use the read/check-in grant above. Then run:
 
 ```sh
 ./.omni-local/api/bin/python atma/mcp/telegram_agent.py
 ```
 
-Open the bot's private chat. Send `/tasks` to see progress, then `/done TASK_ID`. Tap **Confirm check-in** within ten minutes. The adapter ignores other users and group chats. Repeated delivery of the same confirmation reuses its receipt. Telegram handles the messages and can see their contents. The adapter needs the Mac awake, Omni running, and outbound internet access. A dedicated bot token must be available for long polling without an active webhook or a competing poller. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+Open the bot's private chat. Send `/tasks` to see progress, then `/done TASK_ID`. Tap **Confirm check-in** within ten minutes. The adapter ignores other users and group chats. Repeated delivery of the same confirmation reuses its receipt. Telegram handles the messages and can see their contents. The adapter needs the host awake, Omni running, and outbound internet access. A dedicated bot token must be available for long polling without an active webhook or a competing poller. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
 
 ## Other computers on your network
 
-The HTTP bridge can serve your local network directly, so you can add tasks from another computer without logging in to the Mac. Anything beyond loopback must use TLS: the bridge refuses to start on a LAN address without a certificate and the exact URLs clients use.
+The HTTP bridge can serve your local network directly, so you can add tasks from another computer without logging in to the host. Anything beyond loopback must use TLS: the bridge refuses to start on a LAN address without a certificate and the exact URLs clients use.
 
-1. Issue a certificate for every name clients will use: the Mac's address (`192.0.2.20` below) and its `.local` name. This creates a private CA that can vouch only for `.local` and `localhost` names and the names you list. It places no constraint on IP addresses, because BoringSSL (Electron) rejects IP name constraints.
+1. Issue a certificate for every name clients will use: the host's address (`192.0.2.20` below) and its `.local` name. This creates a private CA that can vouch only for `.local` and `localhost` names and the names you list. It places no constraint on IP addresses, because BoringSSL (Electron) rejects IP name constraints.
 
    ```sh
-   ./.omni-local/api/bin/python scripts/atma_agent.py tls 192.0.2.20 my-mac.local --dir "$HOME/.config/omni/atma-tls"
+   ./.omni-local/api/bin/python scripts/atma_agent.py tls 192.0.2.20 my-host.local --dir "$HOME/.config/omni/atma-tls"
    ```
 
-   Give the Mac a fixed address (a DHCP reservation) or use its `.local` name, and rerun the command if the address changes. The CA is kept, so clients keep trusting it.
+   Give your host a fixed address (a DHCP reservation) or use its `.local` name, and rerun the command if the address changes. The CA is kept, so clients keep trusting it.
 
 2. Start the bridge:
 
    ```sh
    ATMA_TRANSPORT=streamable-http ATMA_BIND_HOST=0.0.0.0 ATMA_PORT=8766 \
    ATMA_TLS_CERT="$HOME/.config/omni/atma-tls/server.pem" ATMA_TLS_KEY="$HOME/.config/omni/atma-tls/server.key" \
-   ATMA_PUBLIC_URL="https://192.0.2.20:8766/mcp,https://my-mac.local:8766/mcp" \
+   ATMA_PUBLIC_URL="https://192.0.2.20:8766/mcp,https://my-host.local:8766/mcp" \
+   OMNI_HOST_NAME="Home Host" \
    atma/mcp/run_atma_mcp.sh
    ```
+
+   Set `OMNI_HOST_NAME` to give this host a friendly display name in Omni Studio (`GET /api/host/capabilities`); when unset, it defaults to `"Omni Host"` rather than exposing the raw OS or mDNS hostname.
 
    The bridge uses this checkout's database. To serve the database your `atma` CLI uses instead, run it under `omni-svc` so `ATMA_DATABASE_URL` comes from the same env file. Run `grant` the same way, so credentials land in that database.
 
@@ -101,13 +104,13 @@ The HTTP bridge can serve your local network directly, so you can add tasks from
 Claude Code:
 
 ```sh
-claude mcp add --transport http atma https://my-mac.local:8766/mcp --header "Authorization: Bearer CREDENTIAL"
+claude mcp add --transport http atma https://my-host.local:8766/mcp --header "Authorization: Bearer CREDENTIAL"
 ```
 
 Claude Desktop runs local servers, so bridge to the URL with `mcp-remote` in `claude_desktop_config.json`:
 
 ```json
-{"mcpServers": {"atma": {"command": "npx", "args": ["-y", "mcp-remote", "https://my-mac.local:8766/mcp",
+{"mcpServers": {"atma": {"command": "npx", "args": ["-y", "mcp-remote", "https://my-host.local:8766/mcp",
   "--header", "Authorization:${ATMA_AUTH}"],
   "env": {"ATMA_AUTH": "Bearer CREDENTIAL", "NODE_EXTRA_CA_CERTS": "C:\\path\\to\\ca.pem"}}}}
 ```
@@ -159,7 +162,7 @@ These are REST only, in `dharma_routes.py`:
 
 ```powershell
 $h = @{ Authorization = "Bearer CREDENTIAL" }
-Invoke-RestMethod https://my-mac.local:8766/api/tasks -Method Post -Headers $h -ContentType application/json -Body '{"title":"Practice scales 3x a week"}'
+Invoke-RestMethod https://my-host.local:8766/api/tasks -Method Post -Headers $h -ContentType application/json -Body '{"title":"Practice scales 3x a week"}'
 ```
 
 ### The Atma app
@@ -199,7 +202,7 @@ Connections record `last_used_at` on each authenticated call and support an opti
 
 ## Hosted clients
 
-For an agent running elsewhere, the Mac owner can start the authenticated Streamable HTTP bridge with `ATMA_TRANSPORT=streamable-http atma/mcp/run_atma_mcp.sh`. It listens on `127.0.0.1:8765/mcp`. Remote access goes through a TLS reverse proxy or tunnel (for example a Cloudflare Tunnel, optionally behind Cloudflare Access service tokens) to that loopback listener:
+For an agent running elsewhere, the host owner can start the authenticated Streamable HTTP bridge with `ATMA_TRANSPORT=streamable-http atma/mcp/run_atma_mcp.sh`. It listens on `127.0.0.1:8765/mcp`. Remote access goes through a TLS reverse proxy or tunnel (for example a Cloudflare Tunnel, optionally behind Cloudflare Access service tokens) to that loopback listener:
 
 - Keep the bridge on loopback without its own TLS; the proxy terminates TLS with a publicly trusted certificate.
 - Set `ATMA_PUBLIC_URL` to the exact external HTTPS URL ending in `/mcp` before launch (comma-separate several). Discovery and pairing answer with it, and MCP accepts only those hosts.

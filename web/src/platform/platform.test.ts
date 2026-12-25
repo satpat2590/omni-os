@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import tauriConfig from "../../src-tauri/tauri.conf.json";
 import type { Connection } from "../api/client";
 import { cachedRead, clearAll, hostScope, queueStore } from "../store/db";
 import {
@@ -65,6 +66,15 @@ describe("PlatformBridge", () => {
 
     await web.forgetConnection();
     expect(await web.loadConnection()).toBeUndefined();
+  });
+
+  it("limits desktop webview connections to the app and Tauri IPC", () => {
+    // Bridge traffic, including loopback, goes through the native lan_fetch command.
+    const sources = tauriConfig.app.security.csp
+      .split(";")
+      .map((directive) => directive.trim().split(/\s+/))
+      .find(([name]) => name === "connect-src");
+    expect(sources?.slice(1).sort()).toEqual(["'self'", "http://ipc.localhost", "ipc:"]);
   });
 
   it("matches exact Tauri 2 IPC commands and keeps secrets strictly in keychain", async () => {

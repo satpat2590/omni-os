@@ -14,12 +14,13 @@
 //!   cached locally, and its PEM payload is rejected unless its SHA-256 matches
 //!   the pinned fingerprint in constant time.
 
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 use std::fs;
 use std::io::Write;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, USER_AGENT};
@@ -28,7 +29,7 @@ use reqwest::{Certificate, Client, Method};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 use url::{Host, Url};
 
 const DEFAULT_TIMEOUT_MS: u64 = 20_000;
@@ -372,14 +373,34 @@ async fn bootstrap_and_verify_ca(
     Ok(pem_text)
 }
 
-fn build_verified_client(
-    verified_ca_pem: Option<&str>,
-    timeout: Duration,
-) -> Result<Client, String> {
-    let mut builder = Client::builder()
-        .use_rustls_tls()
-        .redirect(Policy::none())
-        .timeout(timeout);
+/// One connection pool per trust policy. None uses system roots. A pin trusts only
+/// that CA, even if another profile connects to the same host with a different pin.
+#[derive(Default)]
+pub struct LanClients {
+    clients: Mutex<HashMap<Option<[u8; 32]>, Client>>,
+}
+
+impl LanClients {
+    fn get_or_build(
+        &self,
+        pin: Option<[u8; 32]>,
+        build: impl FnOnce() -> Result<Client, String>,
+    ) -> Result<Client, String> {
+        // Serialize first use, then clone the shared pool handle. No lock spans network I/O.
+        let mut clients = self
+            .clients
+            .lock()
+            .map_err(|_| "HTTP client cache unavailable")?;
+        let client = match clients.entry(pin) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(build()?),
+        };
+        Ok(client.clone())
+    }
+}
+
+fn build_verified_client(verified_ca_pem: Option<&str>) -> Result<Client, String> {
+    let mut builder = Client::builder().use_rustls_tls().redirect(Policy::none());
 
     if let Some(pem_text) = verified_ca_pem {
         let cert = Certificate::from_pem(pem_text.as_bytes())
@@ -415,6 +436,7 @@ fn build_headers(raw_headers: &HashMap<String, String>) -> Result<HeaderMap, Str
 
 pub async fn execute_lan_fetch(
     config_dir: &Path,
+    clients: &LanClients,
     req: LanFetchRequest,
 ) -> Result<LanFetchResponse, String> {
     let url = validate_request_url(&req.url)?;
@@ -426,7 +448,7 @@ pub async fn execute_lan_fetch(
             .clamp(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS),
     );
 
-    let verified_ca_pem = if let Some(fp_raw) = req
+    let client = if let Some(fp_raw) = req
         .ca_fingerprint
         .as_deref()
         .map(str::trim)
@@ -436,25 +458,26 @@ pub async fn execute_lan_fetch(
             return Err("ca_fingerprint pinning requires an https:// URL".into());
         }
         let expected = normalize_fingerprint(fp_raw)?;
-        match resolve_local_verified_ca(config_dir, &expected, req.ca_pem.as_deref())? {
-            Some(pem_text) => Some(pem_text),
-            None => Some(bootstrap_and_verify_ca(&url, &expected, config_dir, timeout).await?),
-        }
-    } else if req
-        .ca_pem
-        .as_deref()
-        .map(str::trim)
-        .is_some_and(|s| !s.is_empty())
-    {
-        return Err("ca_pem requires a matching ca_fingerprint".into());
+        // Always verify supplied or cached PEM, including on a pool hit. Never
+        // cache the unverified client used for a first-time CA download.
+        let pem = match resolve_local_verified_ca(config_dir, &expected, req.ca_pem.as_deref())? {
+            Some(pem) => pem,
+            None => bootstrap_and_verify_ca(&url, &expected, config_dir, timeout).await?,
+        };
+        clients.get_or_build(Some(expected), || build_verified_client(Some(&pem)))?
     } else {
-        None
+        if req.ca_pem.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+            return Err("ca_pem requires a matching ca_fingerprint".into());
+        }
+        clients.get_or_build(None, || build_verified_client(None))?
     };
 
-    let client = build_verified_client(verified_ca_pem.as_deref(), timeout)?;
     let headers = build_headers(&req.headers)?;
 
-    let mut builder = client.request(method, url).headers(headers);
+    let mut builder = client
+        .request(method, url)
+        .headers(headers)
+        .timeout(timeout);
     if let Some(body) = req.body {
         builder = builder.body(body);
     }
@@ -489,12 +512,16 @@ pub async fn execute_lan_fetch(
 }
 
 #[tauri::command]
-pub async fn lan_fetch(app: AppHandle, req: LanFetchRequest) -> Result<LanFetchResponse, String> {
+pub async fn lan_fetch(
+    app: AppHandle,
+    clients: State<'_, LanClients>,
+    req: LanFetchRequest,
+) -> Result<LanFetchResponse, String> {
     let config_dir = app
         .path()
         .app_config_dir()
         .map_err(|e| format!("Could not resolve app config directory: {e}"))?;
-    execute_lan_fetch(&config_dir, req).await
+    execute_lan_fetch(&config_dir, &clients, req).await
 }
 
 #[cfg(test)]
@@ -616,6 +643,120 @@ mod tests {
         assert!(normalize_fingerprint("SHA256:AA:BB:CC").is_err());
     }
 
+    #[test]
+    fn client_cache_separates_trust_policies_and_retries_failed_builds() {
+        let clients = LanClients::default();
+        let pin = pem_cert_sha256(&sample_pem()).unwrap();
+        let compact = normalize_fingerprint(&fingerprint_hex(&pin)).unwrap();
+        let mut other = pin;
+        other[0] ^= 1;
+
+        // A failed construction must leave the slot empty. Use a dummy client
+        // to exercise cache keys without requiring a live private CA.
+        assert!(clients
+            .get_or_build(Some(pin), || Err("build failed".into()))
+            .is_err());
+        let dummy = build_verified_client(None).unwrap();
+        let mut builds = 0;
+        for key in [
+            Some(pin),
+            None,
+            Some(other),
+            Some(compact),
+            None,
+            Some(other),
+        ] {
+            clients
+                .get_or_build(key, || {
+                    builds += 1;
+                    Ok(dummy.clone())
+                })
+                .unwrap();
+        }
+        assert_eq!(builds, 3);
+    }
+
+    #[tokio::test]
+    async fn cached_client_does_not_bypass_pem_verification() {
+        let clients = LanClients::default();
+        let pin = [7; 32];
+        clients
+            .get_or_build(Some(pin), || build_verified_client(None))
+            .unwrap();
+        let req = LanFetchRequest {
+            url: "https://127.0.0.1/api/tasks".into(),
+            method: "GET".into(),
+            headers: HashMap::new(),
+            body: None,
+            ca_fingerprint: Some(format_fingerprint(&pin)),
+            ca_pem: Some(sample_pem()),
+            timeout_ms: Some(MIN_TIMEOUT_MS),
+        };
+        let err = execute_lan_fetch(&std::env::temp_dir(), &clients, req)
+            .await
+            .unwrap_err();
+        assert!(err.contains("does not match the pinned"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn reused_connection_keeps_headers_and_timeouts_request_local() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = async {
+            // Accept exactly one socket. Reply only to the first request.
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            for first in [true, false] {
+                let mut headers = String::new();
+                while !headers.ends_with("\r\n\r\n") {
+                    assert_ne!(socket.read_line(&mut headers).await.unwrap(), 0);
+                }
+                assert_eq!(headers.contains("first-only"), first);
+                if first {
+                    socket
+                        .get_mut()
+                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                        .await
+                        .unwrap();
+                }
+            }
+            // Keep the stream open while the second request reaches its own timeout.
+            socket
+        };
+        let clients = LanClients::default();
+        let requests = async {
+            let mut req = LanFetchRequest {
+                url: format!("http://{addr}/api/tasks"),
+                method: "GET".into(),
+                headers: HashMap::from([("X-Test".into(), "first-only".into())]),
+                body: None,
+                ca_fingerprint: None,
+                ca_pem: None,
+                timeout_ms: Some(20_000),
+            };
+            let dir = std::env::temp_dir();
+            assert_eq!(
+                execute_lan_fetch(&dir, &clients, req.clone())
+                    .await
+                    .unwrap()
+                    .body,
+                "ok"
+            );
+            req.headers.clear();
+            req.timeout_ms = Some(MIN_TIMEOUT_MS);
+            let err = execute_lan_fetch(&dir, &clients, req).await.unwrap_err();
+            assert!(err.contains("Host request failed"), "{err}");
+        };
+        tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(server, requests)
+        })
+        .await
+        .expect("the second request inherited the first timeout or opened a new socket");
+    }
+
     #[tokio::test]
     async fn execute_lan_fetch_loopback_round_trip_and_no_redirect() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -645,8 +786,10 @@ mod tests {
             TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
 
+        let clients = LanClients::default();
         let resp = execute_lan_fetch(
             &dir,
+            &clients,
             LanFetchRequest {
                 url: format!("http://{addr}/api/host/overview"),
                 method: "GET".into(),
@@ -671,6 +814,7 @@ mod tests {
         // Pinning a CA fingerprint on plain HTTP must be rejected.
         let bad = execute_lan_fetch(
             &dir,
+            &clients,
             LanFetchRequest {
                 url: format!("http://{addr}/api/host/overview"),
                 method: "GET".into(),
@@ -690,6 +834,7 @@ mod tests {
         // Supplying ca_pem without a pinned ca_fingerprint must be rejected.
         let unpinned_pem = execute_lan_fetch(
             &dir,
+            &clients,
             LanFetchRequest {
                 url: "https://studio.example.test/api/host/overview".into(),
                 method: "GET".into(),
@@ -788,8 +933,10 @@ mod tests {
             std::process::id(),
             TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
+        let clients = LanClients::default();
         let err = execute_lan_fetch(
             &dir,
+            &clients,
             LanFetchRequest {
                 url: format!("http://{addr}/api/host/overview"),
                 method: "GET".into(),
