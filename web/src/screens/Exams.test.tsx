@@ -18,6 +18,7 @@ const EXAM: Exam = {
   language: "ja",
   speech: "ja-JP",
   note: "Not the JLPT.",
+  author: "",
   pass_overall: 80,
   pass_skill: 60,
   level: null,

@@ -282,6 +282,7 @@ function Overview({
       </div>
 
       <p className="mt-6 text-xs" style={muted}>
+        {exam.author && `Written by ${exam.author}; nobody has reviewed these questions. `}
         {untested && `Not tested here: ${untested}. `}
         {exam.note}
       </p>
@@ -325,7 +326,7 @@ function scores(
   return parts.join(", ");
 }
 
-function Sitting({
+export function Sitting({
   exam,
   session,
   busy,
@@ -551,7 +552,15 @@ function Verdict({ exam, question }: { exam: Exam; question: ExamQuestion }) {
   );
 }
 
-function Result({ exam, session, onClose }: { exam: Exam; session: ExamSession; onClose: () => void }) {
+export function Result({
+  exam,
+  session,
+  onClose,
+}: {
+  exam: Exam;
+  session: ExamSession;
+  onClose: () => void;
+}) {
   const levels = session.result?.levels;
   const passed = levels?.filter((l) => l.passed).at(-1);
   const answered = session.questions.filter((q) => q.answered);
@@ -571,7 +580,7 @@ function Result({ exam, session, onClose }: { exam: Exam; session: ExamSession; 
         {exam.name}: {sessionTitle(exam, session)}
       </div>
       <h1 className="mt-1 text-2xl font-semibold">{headline}</h1>
-      {!levels && !checkPassed && (
+      {!levels && !checkPassed && !exam.author && (
         <p className="mt-1 text-sm" style={secondary}>
           {exam.pass_overall}% on a finished check verifies today's check-ins. Review the answers below, then
           take another.

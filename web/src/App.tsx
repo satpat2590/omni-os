@@ -40,6 +40,7 @@ import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
 import { Complete } from "./screens/Complete";
+import { ExamOfferDialog } from "./screens/ExamOffer";
 import { Exams } from "./screens/Exams";
 import { History } from "./screens/History";
 import { HostClassifier } from "./screens/HostClassifier";
@@ -1102,6 +1103,12 @@ export function App() {
               onLoadMore={loadMoreCompletions}
             />
           )}
+
+          <ExamOfferDialog
+            key={`offer:${hostScope(conn)}`}
+            conn={conn}
+            onFinished={() => void refresh(conn)}
+          />
 
           {view.name === "exams" && (
             <Exams key={hostScope(conn)} conn={conn} onFinished={() => void refresh(conn)} />
