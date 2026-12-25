@@ -96,6 +96,16 @@ def _owner_id() -> int:
         raise ValueError(f"ATMA_OWNER_ID must be an integer, got {raw!r}.") from exc
 
 
+def _owned_task(task_id: int) -> dict[str, Any]:
+    """One task the current owner may act on, including unassigned legacy rows."""
+    from utils.dharma import fetch_tasks
+
+    rows = fetch_tasks(owner_id=_owner_id(), task_id=task_id)
+    if not rows:
+        raise LookupError(f"Task #{task_id} not found.")
+    return rows[0]
+
+
 def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in row.items():
@@ -1034,10 +1044,7 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
             return 0
         task_id = picked["id"]
 
-    rows = db.table("tasks").select("*").eq("id", task_id).execute().data
-    if not rows:
-        raise LookupError(f"Task #{task_id} not found.")
-    task = rows[0]
+    task = _owned_task(task_id)
     task["tags"] = _fetch_task_tags(db, [task["id"]]).get(task["id"], [])
     completions = (
         db.table("task_completions")
@@ -1096,9 +1103,10 @@ def _describe_change(change: dict[str, Any]) -> str:
 def _cmd_task_edit(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from utils.db import db
 
     task_id = args.id
+    if task_id is not None:
+        _owned_task(task_id)
     if task_id is not None and (
         getattr(args, "kind", None)
         or getattr(args, "schedule", None)
@@ -1116,10 +1124,7 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
             current = picked
             task_id = current["id"]
         else:
-            rows = db.table("tasks").select("*").eq("id", task_id).execute().data
-            if not rows:
-                raise LookupError(f"Task #{task_id} not found.")
-            current = rows[0]
+            current = _owned_task(task_id)
 
         print(f"\n=== Edit Task #{task_id} (press Enter to keep current) ===")
         new_title = _prompt(f"Title [{current['title']}]: ", default=current["title"])
@@ -1291,6 +1296,7 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
         result = complete_task_record(
             task_id,
             CompletionData(notes=notes or "", quality=quality),
+            owner=_owner_id(),
         )
     except DharmaError as exc:
         if exc.status_code == 404:
