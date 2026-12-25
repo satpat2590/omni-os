@@ -315,7 +315,7 @@ def operation(action, data):
                 "jobs":[dict(name=k,domain=v["domain"],enabled=v.get("enabled",True)) for k,v in registry["jobs"].items()]}
     if action == "classify":
         platform["classifier"]["report"]["state"] = "running"
-    if not running or action not in ("openAtma","startAtma","tasks","add","edit","complete","archive","accept"):
+    if not running or action not in ("openAtma","startAtma","tasks","add","edit","complete","archive","accept","reclassify"):
         if running and platform["jobs"]:
             import psycopg2
             conn = psycopg2.connect("dbname=omni")
@@ -339,32 +339,37 @@ def operation(action, data):
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
     uid = owner_id()
+    if action in ("edit", "complete", "archive"):
+        tid = int(data["id"])
+        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
+            raise ValueError("This task is no longer active.")
     if action in ("add","edit") and data.get("tag_path"):
         data = dict(data, tag_id=suggested_tag(data["tag_path"], governance, router, db))
     if action == "add":
         governance.create(TaskCreate(title=data["title"].strip(), description=data.get("description") or None,
                                    tag_id=data.get("tag_id"), routine=data.get("routine")), uid, uid)
         _reset_preview_daemon()
-    elif action in ("edit","complete","archive","accept"):
-        tid = int(data["id"])
-        if not db.query("select id from tasks where id=%s and is_active and (assigned_to=%s or assigned_to is null)",(tid,uid)):
+    elif action in ("reclassify", "accept"):
+        # Only classification can change after completion. Governance checks ownership under lock.
+        if data.keys() - {"id", "action", "tag_id", "index"}:
+            raise ValueError("Only classification fields are allowed.")
+        choice = "accept" if action == "accept" else data["action"]
+        if not governance.reclassify(int(data["id"]), choice, tag_id=data.get("tag_id"),
+                                     index=int(data.get("index", 0)), owner=uid, actor="desktop"):
+            raise ValueError("Unknown task.")
+        _reset_preview_daemon()
+    elif action == "complete":
+        complete_task_record(tid,CompletionData(notes=data.get("notes", "")))
+    elif action == "edit":
+        changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
+        if changes.get("routine"):
+            changes["routine"] = Routine.model_validate(changes["routine"])
+        if not governance.edit(tid, changes, owner=uid, reporter="desktop"):
             raise ValueError("This task is no longer active.")
-        if action == "complete":
-            complete_task_record(tid,CompletionData(notes=data.get("notes", "")))
-        elif action == "accept":
-            if not governance.accept_suggestion(tid, uid, int(data.get("index", 0)), actor="desktop"):
-                raise ValueError("This task is no longer active.")
+        if "tag_id" in data or "category" in data:
             _reset_preview_daemon()
-        elif action == "edit":
-            changes = {key:data[key] for key in ("title","description","tag_id","routine") if key in data}
-            if changes.get("routine"):
-                changes["routine"] = Routine.model_validate(changes["routine"])
-            if not governance.edit(tid, changes, owner=uid, reporter="desktop"):
-                raise ValueError("This task is no longer active.")
-            if "tag_id" in data or "category" in data:
-                _reset_preview_daemon()
-        else:
-            governance.edit(tid, {"is_active":False}, owner=uid, reporter="desktop")
+    elif action == "archive":
+        governance.edit(tid, {"is_active":False}, owner=uid, reporter="desktop")
     if action in ("openAtma", "startAtma"):
         _maybe_spawn_preview_daemon()
     from utils.change_feed import revision
