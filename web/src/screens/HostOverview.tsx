@@ -132,7 +132,10 @@ export function HostOverview({ conn, capabilities, onNavigate, onDomainsChanged,
         <div>
           <p className="studio-cap mb-1.5 inline-flex items-center gap-1.5">
             <Server className="h-3 w-3" style={{ color: "var(--lime)" }} aria-hidden="true" />
-            Omni Host
+            <span>{capabilities?.host_name?.trim() || "Omni Host"}</span>
+            {capabilities?.host_platform && (
+              <span className="sanctuary-pill font-mono text-[10px]">{capabilities.host_platform}</span>
+            )}
           </p>
           <h1 id="host-overview-title" className="font-display text-3xl font-semibold tracking-tight">
             Host Overview

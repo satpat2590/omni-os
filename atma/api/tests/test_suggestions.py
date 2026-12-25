@@ -186,3 +186,56 @@ def test_desktop_preview_is_read_only(routing, desktop, clean_db):
     result = desktop.preview({"title": "  Go for a 5k run ", "description": ""})
     assert result["suggestions"][0]["label"] == "Physical → Endurance → Running"
     assert _counts(clean_db) == before
+
+
+def test_desktop_reclassifies_a_completed_task_without_reopening_it(routing, desktop, clean_db, monkeypatch):
+    routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4,
+                  secondary=("physical", ["Endurance", "Running"])))
+    tag = _tag(clean_db, "mental", "Reading", "Fiction")
+    [task] = desktop.operation("add", {"title": "Deadlift triples"})["tasks"]
+    tid = task["id"]
+    completed = desktop.operation("complete", {"id": tid, "notes": "Three sets"})
+    assert not completed["tasks"][0]["is_active"]
+    resets = []
+    monkeypatch.setattr(desktop, "_reset_preview_daemon", lambda: resets.append(True))
+
+    def change(action, **values):
+        snapshot = desktop.operation("reclassify", {"id": tid, "action": action, **values})
+        [closed] = snapshot["tasks"]
+        assert not closed["is_active"] and closed["title"] == task["title"]
+        assert snapshot["history"] == completed["history"]
+        return closed
+
+    assert change("set", tag_id=tag)["labels"] == ["Mental → Reading → Fiction"]
+    assert change("clear")["labels"] == []
+    assert change("resuggest")["suggestions"][1]["label"] == "Physical → Endurance → Running"
+    [accepted] = desktop.operation("accept", {"id": tid, "index": 1})["tasks"]
+    assert not accepted["is_active"] and accepted["labels"] == ["Physical → Endurance → Running"]
+    assert len(resets) == 4
+    with clean_db.cursor() as cur:
+        changes = governance.history(cur, tid)
+    assert [c["actor"] for c in changes] == ["desktop"] * 4
+    assert [c["kind"] for c in changes] == ["correction", "cleared", "resuggest", "confirmation"]
+
+
+def test_desktop_closed_tasks_only_allow_owner_scoped_classification(routing, desktop, clean_db, monkeypatch):
+    routing(_Stub(("physical", ["Strength Training", "Deadlifts"]), confidence=0.4))
+    [task] = desktop.operation("add", {"title": "Deadlift triples"})["tasks"]
+    tid = task["id"]
+    desktop.operation("archive", {"id": tid})
+    before = _counts(clean_db)
+    with pytest.raises(ValueError, match="no longer active"):
+        desktop.operation("edit", {"id": tid, "title": "Changed", "tag_path": {
+            "category": "physical", "path": ["Strength Training", "Deadlifts"]}})
+    with pytest.raises(ValueError, match="classification"):
+        desktop.operation("reclassify", {"id": tid, "action": "clear", "title": "Changed"})
+    with pytest.raises(ValueError, match="no longer active"):
+        desktop.operation("complete", {"id": tid})
+    monkeypatch.setenv("ATMA_OWNER_ID", "7")
+    for action, payload in (("reclassify", {"action": "clear"}), ("accept", {"index": 0})):
+        with pytest.raises(ValueError, match="Unknown task"):
+            desktop.operation(action, {"id": tid, **payload})
+    assert _counts(clean_db) == before
+    clean_db.query("update tasks set assigned_to=null where id=%s", (tid,))
+    [closed] = desktop.operation("reclassify", {"id": tid, "action": "clear"})["tasks"]
+    assert not closed["is_active"] and closed["category"] == "unclassified"

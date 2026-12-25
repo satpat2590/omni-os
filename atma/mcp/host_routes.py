@@ -13,6 +13,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import platform as stdlib_platform
 import re
 import sys
 import tempfile
@@ -117,6 +118,8 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "release",
             "commit",
             "min_desktop_version",
+            "host_name",
+            "host_platform",
             "capabilities",
             "installed_domains",
         ],
@@ -125,6 +128,8 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "release": _nullable({"type": "string"}),
             "commit": _nullable({"type": "string"}),
             "min_desktop_version": {"type": "string"},
+            "host_name": {"type": "string"},
+            "host_platform": {"type": "string"},
             "capabilities": {"type": "array", "items": {"type": "string"}},
             "installed_domains": {"type": "array", "items": _ref("HostDomainSummary")},
         },
@@ -320,6 +325,20 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
 
 
 # ---------------------------------------------------------------- helpers
+
+
+def _host_display_name(env: Mapping[str, str]) -> str:
+    """Return a neutral, configurable host display name (never raw OS/mDNS hostname)."""
+    return (env.get("OMNI_HOST_NAME") or "").strip() or "Omni Host"
+
+
+def _host_platform() -> str:
+    system = stdlib_platform.system().strip().lower()
+    if system == "darwin":
+        return "macos"
+    if system in ("windows", "linux"):
+        return system
+    return system or "unknown"
 
 
 def _effective_env(request: Request | None = None, env: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -885,6 +904,8 @@ def get_host_capabilities(
         "release": release,
         "commit": status.commit,
         "min_desktop_version": min_desktop,
+        "host_name": _host_display_name(env),
+        "host_platform": _host_platform(),
         "capabilities": capabilities,
         "installed_domains": installed_domains,
     }

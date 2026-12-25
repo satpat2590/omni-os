@@ -8662,6 +8662,8 @@
           "release",
           "commit",
           "min_desktop_version",
+          "host_name",
+          "host_platform",
           "capabilities",
           "installed_domains"
         ],
@@ -8690,6 +8692,12 @@
             ]
           },
           "min_desktop_version": {
+            "type": "string"
+          },
+          "host_name": {
+            "type": "string"
+          },
+          "host_platform": {
             "type": "string"
           },
           "capabilities": {
