@@ -43,6 +43,9 @@ SIGNAL = "study_session"
 CHECK_QUESTIONS = 10
 CHOICES = 4
 MAX_RESPONSE = 200
+# Exams a learning guide wrote for one owner (utils/guide_exams.py). Their results never reach Dokim as
+# study evidence: nobody has reviewed the questions.
+GUIDE_PREFIX = "guide-"
 
 
 class Unknown(LookupError):
@@ -90,6 +93,7 @@ class Pack:
     skills: Tuple[Skill, ...]
     levels: Tuple[Level, ...]
     bank: Mapping[Tuple[str, str], Tuple[Item, ...]] = field(default_factory=dict)
+    author: str = ""            # the guide that wrote it; empty for an exam that ships with Atma
 
     def level(self, level_id: str) -> Level:
         for level in self.levels:
@@ -248,8 +252,17 @@ def packs() -> Dict[str, Pack]:
     return found
 
 
-def get_pack(exam_id: str) -> Pack:
-    pack = packs().get(exam_id)
+def pack_for(cur, session: Mapping[str, Any]) -> Pack:
+    """The pack a session was started with."""
+    return get_pack(session["exam"], cur, session["owner_id"], session["revision"])
+
+
+def get_pack(exam_id: str, cur=None, owner_id: Optional[int] = None, revision: Optional[int] = None) -> Pack:
+    if exam_id.startswith(GUIDE_PREFIX) and cur is not None:
+        from . import guide_exams
+        pack = guide_exams.load(cur, int(owner_id), exam_id, revision)
+    else:
+        pack = packs().get(exam_id)
     if pack is None:
         raise Unknown(f"Unknown exam {exam_id!r}")
     return pack
@@ -376,10 +389,8 @@ def view(cur, session: Mapping[str, Any]) -> Dict[str, Any]:
             "finished_at": session["finished_at"], "result": session["result"], "questions": questions}
 
 
-def start(cur, owner_id: int, exam_id: str, kind: str, *, level: Optional[str] = None, skill: Optional[str] = None,
-          audio: bool = True, rng: Optional[random.Random] = None) -> Dict[str, Any]:
-    """Start a session, or return the open one when it is the same request again."""
-    pack = get_pack(exam_id)
+def sitting(pack: Pack, kind: str, level: Optional[str], skill: Optional[str]) -> Tuple[Level, Mapping[str, int]]:
+    """The level a request starts at and how many questions each skill gets, or why it can't be sat."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     if kind == "placement":
@@ -391,11 +402,18 @@ def start(cur, owner_id: int, exam_id: str, kind: str, *, level: Optional[str] =
     if kind == "check":
         if skill not in chosen.draw:
             raise ValueError(f"{chosen.name} has no questions on {skill!r}")
-        wanted: Mapping[str, int] = {skill: CHECK_QUESTIONS}
-    elif skill:
+        return chosen, {skill: CHECK_QUESTIONS}
+    if skill:
         raise ValueError("Only a skill check names a skill")
-    else:
-        wanted = chosen.draw
+    return chosen, chosen.draw
+
+
+def start(cur, owner_id: int, exam_id: str, kind: str, *, level: Optional[str] = None, skill: Optional[str] = None,
+          audio: bool = True, rng: Optional[random.Random] = None, revision: Optional[int] = None) -> Dict[str, Any]:
+    """Start a session, or return the open one when it is the same request again. ``revision`` picks one
+    revision of an exam a guide wrote; the latest is the default."""
+    pack = get_pack(exam_id, cur, owner_id, revision)
+    chosen, wanted = sitting(pack, kind, level, skill)
 
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"exam:{int(owner_id)}:{pack.id}",))
     cur.execute("SELECT * FROM public.exam_sessions WHERE owner_id = %s AND exam = %s AND status = 'open'",
@@ -414,7 +432,8 @@ def start(cur, owner_id: int, exam_id: str, kind: str, *, level: Optional[str] =
     session = dict(cur.fetchone())
     if not _ask(cur, session, pack, chosen.id, wanted, rng or random.SystemRandom()):
         raise ValueError("This device can't play the listening questions")
-    _register_provider(cur, int(owner_id))
+    if not pack.author:
+        _register_provider(cur, int(owner_id))
     return view(cur, session)
 
 
@@ -452,7 +471,7 @@ def answer(cur, owner_id: int, session_id: str, position: int, response: Optiona
 
 def _advance(cur, session, rows, now, rng) -> Dict[str, Any]:
     """Every question asked so far is answered: move a placement test up a level, or finish."""
-    pack = get_pack(session["exam"])
+    pack = pack_for(cur, session)
     if session["kind"] == "check":
         return _close(cur, session, rows, now, "finished", _score(rows))
     done = list(dict.fromkeys(r["level"] for r in rows))
@@ -477,7 +496,7 @@ def stop(cur, owner_id: int, session_id: str, *, now: Optional[datetime] = None)
     if session["kind"] == "check":
         result = _score([r for r in rows if r["answered_at"] is not None])
     else:
-        pack = get_pack(session["exam"])
+        pack = pack_for(cur, session)
         by_level: Dict[str, List[Dict[str, Any]]] = {}
         for row in rows:
             by_level.setdefault(row["level"], []).append(row)
@@ -511,7 +530,7 @@ def standing(cur, owner_id: int, pack: Pack) -> Dict[str, Any]:
     ended = [s for s in sessions if s["status"] != "open"]
     return {
         "id": pack.id, "name": pack.name, "node": pack.node, "language": pack.language, "speech": pack.speech,
-        "note": pack.note, "pass_overall": pack.pass_overall, "pass_skill": pack.pass_skill,
+        "note": pack.note, "author": pack.author, "pass_overall": pack.pass_overall, "pass_skill": pack.pass_skill,
         "level": level_id, "tested": bool(latest),
         "levels": [{"id": lv.id, "name": lv.name, "description": lv.description,
                     "questions": sum(lv.draw.values()), "skills": list(lv.draw), "latest": latest.get(lv.id)}
@@ -526,7 +545,10 @@ def standing(cur, owner_id: int, pack: Pack) -> Dict[str, Any]:
 
 
 def overview(cur, owner_id: int) -> List[Dict[str, Any]]:
-    return [standing(cur, owner_id, pack) for pack in packs().values()]
+    from . import guide_exams
+
+    return [standing(cur, owner_id, pack)
+            for pack in [*packs().values(), *guide_exams.load_all(cur, owner_id)]]
 
 
 # ---------------------------------------------------------------- Dokim
@@ -573,9 +595,9 @@ def _proof(pack: Pack, session: Mapping[str, Any], rows: Sequence[Mapping[str, A
 def _record_evidence(cur, session: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> None:
     """One record per ended session, passed or not. The Dokim groups accept only ``passed``."""
     tried = [r for r in rows if r.get("response") is not None]
-    if not tried:
+    pack = pack_for(cur, session)
+    if not tried or pack.author:
         return
-    pack = get_pack(session["exam"])
     skills: Dict[str, Dict[str, Any]] = {}
     for row in tried:
         tally = skills.setdefault(row["skill"], {"attempted": 0, "correct": 0})
@@ -605,10 +627,11 @@ def settle(owner_id: int, *, task_id: Optional[int] = None, now: Optional[dateti
     Called after a session ends and after a check-in. Does nothing without a recent pass, so a
     failed exam, or a check-in waiting for another provider, doesn't use up the check-in's retries.
     """
-    from . import dokim_runner
+    from . import dokim_runner, guide_exams
     from .db import db
 
     now = now or datetime.now(timezone.utc)
+    guide_exams.settle(owner_id, task_id=task_id, now=now)
     clauses, params = "", [PROVIDER, SIGNAL, int(owner_id), now - timedelta(hours=48), now]
     if task_id is not None:
         clauses = " AND c.task_id = %s"

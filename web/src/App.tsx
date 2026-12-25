@@ -38,6 +38,7 @@ import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
 import { Complete } from "./screens/Complete";
+import { ExamOfferDialog } from "./screens/ExamOffer";
 import { Exams } from "./screens/Exams";
 import { History } from "./screens/History";
 import { HostClassifier } from "./screens/HostClassifier";
@@ -132,6 +133,8 @@ export function App() {
   const [railCollapsed, setRailCollapsed] = useState<boolean>(loadInitialRailCollapsed);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [sittingExam, setSittingExam] = useState(false);
+  const [examsRound, setExamsRound] = useState(0);
   const [credit, setCredit] = useState<CreditFilter>("all");
   const [dharmaDocked, setDharmaDocked] = useState(false);
   const [jumpToNodeId, setJumpToNodeId] = useState<string | null>(null);
@@ -1033,8 +1036,21 @@ export function App() {
             />
           )}
 
+          <ExamOfferDialog
+            key={`offer:${hostScope(conn)}`}
+            conn={conn}
+            occupiedApp={sittingExam || commandOpen || ["add", "edit", "complete"].includes(view.name)}
+            onFinished={() => void refresh(conn)}
+            onLeft={() => setExamsRound((n) => n + 1)}
+          />
+
           {view.name === "exams" && (
-            <Exams key={hostScope(conn)} conn={conn} onFinished={() => void refresh(conn)} />
+            <Exams
+              key={`${hostScope(conn)}:${examsRound}`}
+              conn={conn}
+              onFinished={() => void refresh(conn)}
+              onSitting={setSittingExam}
+            />
           )}
 
           {view.name === "raga" && <RagaDomain conn={conn} onFlash={setFlash} />}

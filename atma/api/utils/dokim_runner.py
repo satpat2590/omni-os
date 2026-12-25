@@ -644,7 +644,7 @@ def run_dokim_checks(
     Executes a single cheap SQL pre-flight eligibility scan before fetching telemetry signals or
     invoking verifiers, short-circuiting cleanly as a no-op when no eligible work exists.
     """
-    from utils import dharma  # dharma imports this module
+    from utils import dharma, exams, guide_exams  # these import this module
 
     clean_tier = str(tier or "deterministic").strip().lower()
     if clean_tier not in VALID_RUNNER_TIERS:
@@ -653,6 +653,13 @@ def run_dokim_checks(
     database = default_db if conn is None else conn
     now_utc = dokim_signals.ensure_utc(now) if now is not None else datetime.now(timezone.utc)
     clean_provider = provider_id.strip() if isinstance(provider_id, str) and provider_id.strip() else None
+
+    if not dry_run and clean_tier != "agentic" and clean_provider in (None, exams.PROVIDER):
+        # Exams a guide wrote leave no signal to match, so they have their own pass.
+        try:
+            guide_exams.settle(int(owner_id), task_id=task_id, now=now_utc, database=database)
+        except Exception as exc:  # noqa: BLE001 - never hold up the checks
+            print(f"[WARN] guide exams not settled: {type(exc).__name__}")
 
     results: List[Dict[str, Any]] = []
     counts = {

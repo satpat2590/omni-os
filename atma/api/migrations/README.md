@@ -31,6 +31,7 @@
 | `025_classification_path_backfill.sql` | Backfills `tasks.classification->'path'` from linked tags when a manual classification stored an empty path. |
 | `026_web_auth.sql` | Adds `atma_web_users` for remote Atma UI password sign-in (owner and read-only viewer accounts) issuing scoped session connections in `atma_connections`. |
 | `027_exams.sql` | Adds `exam_sessions` and `exam_answers` for level exams: each question is stored as asked, with its answer key and the first response. |
+| `029_exam_offers.sql` | Adds `exam_packs` (exams a learning guide wrote for one owner) and `exam_offers` (its offers to sit an exam, and the owner's answers). |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
