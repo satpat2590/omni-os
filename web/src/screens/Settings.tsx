@@ -667,7 +667,7 @@ export function Settings({
                 </h2>
               </div>
               <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
-                Switch between saved Omni Hosts. Credentials stay isolated in your OS Keychain.
+                Switch between saved Omni Hosts. Credentials stay isolated in your system credential store.
               </p>
             </div>
             {onAddHostProfile && (

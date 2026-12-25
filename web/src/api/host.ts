@@ -17,6 +17,8 @@ export interface HostCapabilities {
   release: string | null;
   commit: string | null;
   min_desktop_version: string;
+  host_name?: string;
+  host_platform?: string;
   capabilities: string[];
   installed_domains: HostInstalledDomain[];
 }
@@ -167,6 +169,7 @@ export const FALLBACK_CAPABILITIES: HostCapabilities = {
   release: "",
   commit: "",
   min_desktop_version: CLIENT_VERSION,
+  host_name: "Omni Host",
   capabilities: ["atma"],
   installed_domains: [
     {

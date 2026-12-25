@@ -484,7 +484,7 @@ export function Pair({
               Run <code>atma_agent.py invite</code> on your Omni Host to generate a one-time code.
             </>
           ) : isDesktop ? (
-            "Your session token is stored strictly in your OS Keychain and never written to disk in plaintext."
+            "Your session token is stored strictly in your system credential store and never written to disk in plaintext."
           ) : (
             "Your session token is stored only in this browser's IndexedDB and can be revoked anytime."
           )}

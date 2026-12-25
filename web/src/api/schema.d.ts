@@ -3214,6 +3214,8 @@ export interface components {
             release: string | null;
             commit: string | null;
             min_desktop_version: string;
+            host_name: string;
+            host_platform: string;
             capabilities: string[];
             installed_domains: components["schemas"]["HostDomainSummary"][];
         } & {
