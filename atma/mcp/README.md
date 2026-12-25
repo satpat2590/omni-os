@@ -112,7 +112,7 @@ Any other harness that speaks Streamable HTTP MCP takes the URL and the `Authori
 
 ### REST
 
-The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin, and a write records the same receipt either way:
+The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin (both come from one row in `OPERATIONS`; see `bridge_registry.py` to add one), and a write records the same receipt either way:
 
 | Request | MCP tool | Permission | Does |
 |---|---|---|---|
