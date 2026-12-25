@@ -844,6 +844,29 @@ def _race(calls):
     return outcomes
 
 
+def _cas_race(calls):
+    """Race compare-and-set writers that have all read the same card version.
+
+    `_race` only aligns the start of each call. A move or edit that commits before
+    the other writer reads is a legal sequential write: the later caller loads the
+    new version and succeeds too. Holding every reader until all have loaded the
+    card forces the version check to pick a single winner.
+    """
+    ready = threading.Barrier(len(calls))
+    original = Board._read_card
+
+    def read_and_hold(self, cur, cid):
+        card = original(self, cur, cid)
+        ready.wait(10)
+        return card
+
+    Board._read_card = read_and_hold
+    try:
+        return _race(calls)
+    finally:
+        Board._read_card = original
+
+
 def test_concurrent_claims_have_one_winner(url):
     card = Board(url, actor="human").add("One claim", status="ready")
     outcomes = _race([
@@ -862,7 +885,7 @@ def test_concurrent_claims_have_one_winner(url):
 def test_concurrent_moves_do_not_lose_the_winner(url):
     card = Board(url, actor="alpha").add("One move", status="ready")
     Board(url, actor="alpha").claim(card["id"])
-    outcomes = _race([
+    outcomes = _cas_race([
         lambda: Board(url, actor="alpha").move(card["id"], "review"),
         lambda: Board(url, actor="alpha").move(card["id"], "blocked"),
     ])
@@ -877,7 +900,7 @@ def test_concurrent_moves_do_not_lose_the_winner(url):
 
 def test_concurrent_edits_keep_the_winning_title(url):
     card = Board(url, actor="alpha").add("Title race", status="ready")
-    outcomes = _race([
+    outcomes = _cas_race([
         lambda: Board(url, actor="alpha").edit(card["id"], title="Title from alpha"),
         lambda: Board(url, actor="beta").edit(card["id"], title="Title from beta"),
     ])

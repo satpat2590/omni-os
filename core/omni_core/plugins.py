@@ -1202,6 +1202,7 @@ class _CoreSync:
         message = f"extension hook failed: {exc}"
         if sync_run_id is not None:
             self.manager._finish_sync_run(sync_run_id, status="failed", error=message)
+        self._finish_ledger("failed", message)
         raise PluginCoreError(message) from exc
 
     def write(self, pull_res: SyncResult, records_to_write: list[PluginRecord]) -> dict:
