@@ -6,18 +6,22 @@ The mastery timeline came from a test-only reference model with simulated dates.
 Both sample tasks bind to `mental/languages/japanese/hiragana`; the tests assert
 their actual Dharma tag links. No live task, completion, plugin, or service was changed.
 
+These examples use a synthetic `review_quiz` provider with rules that can complete tasks.
+The built-in [level exams](../atma/exams/README.md) use `atma_exams` to confirm existing
+check-ins. Sitting an exam alone does not create a check-in or award points.
+
 ## What the samples establish
 
 | Sample task | Submitted evidence | Observed result |
 |---|---|---|
 | Practice the five hiragana vowels | 10 responses over あ・い・う・え・お; 8 correct, including 4/5 correct first responses | One verified routine completion, 10 points |
 | Pass an unhinted five-vowel recall check | 4/5 correct first responses | No completion |
-| Same recall check, separate later session | 5/5 correct first responses without hints | One verified task completion, 30 points |
+| Same recall check, separate later session | 5/5 correct first responses without hints | One verified task completion, 10 points |
 | Replay the same qualifying session for the same task | Identical evidence submitted to the runner again | No additional completion or points |
 | Corroborate an existing self-report | A later qualifying session | Existing completion becomes verified; its points stay unchanged |
 
-The point amounts are the existing default routine/task awards, not a newly calibrated
-learning reward schedule. The two successful tasks above use different sessions.
+Both completions earn the [base award](../atma/api/utils/points.py) of 10 points at
+path level 1 with no streak or quality adjustment. They use different sessions.
 A quiz pass establishes the narrow tested performance; it does not establish lasting
 mastery, speaking, handwriting, or all hiragana.
 
@@ -69,17 +73,17 @@ Speaking, listening, handwriting, and full hiragana remain **unassessed** in eve
 Language-specific content and rubrics can share an engine, but evidence cannot transfer
 between modalities merely because the item or language is the same.
 
-## Production gaps demonstrated by the tests
+## Limits of the proposed practice rules
 
-1. **Cross-task double credit:** the existing engine accepts one session for two distinct
-   practice tasks. Its current evidence guard is per task. The curriculum-wide claim
-   specified in OMNI-176/204 must be implemented before enabling overlapping routines.
-2. **Trusted-metrics boundary:** declarative rules accept provider metrics; they cannot
-   authenticate a response or recompute its grade. A deliberately altered metric
+1. **Cross-task double credit.** Under these rules one session can complete two distinct
+   practice tasks. The evidence guard is per task. Overlapping routines need a
+   curriculum-wide claim before rollout.
+2. **Trusted metrics.** Declarative rules accept provider metrics without
+   authenticating responses or recomputing grades. A deliberately altered metric
    `eligible_correct=5` can pass even when the reference grader computed zero.
    The eventual local adapter must issue sessions and derive these metrics from its
    own graded responses. An arbitrary client score must never become provider evidence.
-3. **Persistence and event handling:** the reference model has no durable mastery ledger,
+3. **Persistence and event handling.** The reference model has no durable mastery ledger,
    authenticated API, curriculum migration or global claim transaction. Concurrency was
    tested for existing same-task completion, not for a nonexistent mastery service.
    The prototype does not establish safe historical schedule backfill or a full prerequisite engine.

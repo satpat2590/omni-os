@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from psycopg2.extras import Json
 
-from main import complete_task_record
 from utils import dokim, dokim_runner, dokim_signals, governance
 from utils.data import CompletionData, TaskCreate
+from utils.dharma import complete_task_record
 from utils.routines import Routine
 from japanese_review_model import Response, Session, VOWELS, grade, replay, rule
 
@@ -273,9 +273,9 @@ def test_generate_review_samples(clean_db, tmp_path):
         },
         "limitations": [
             "No live user task or completion was created.",
-            "No authenticated quiz service or durable mastery ledger exists yet.",
+            "This fixture uses a synthetic provider and has no durable mastery ledger.",
             "A trusted adapter must compute grades; arbitrary telemetry is not proof.",
-            "Existing Dokim allows one session to award multiple different tasks.",
+            "One synthetic session can auto-complete multiple tasks under these rules.",
             "Recall intervals are proposed policy, not validated educational thresholds.",
             "Recognition does not establish writing, speaking, listening or all hiragana.",
         ],
