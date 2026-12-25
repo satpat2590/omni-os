@@ -37,6 +37,7 @@ export type ExamSession = Schemas["ExamSession"];
 export type ExamQuestion = Schemas["ExamQuestion"];
 export type ExamStart = Schemas["ExamStart"];
 export type ExamAnswer = Schemas["ExamAnswer"];
+export type ExamOffer = Schemas["ExamOffer"];
 export type AuthStatus = Schemas["AuthStatus"];
 export type WebLoginResult = Schemas["WebLoginResult"];
 export type WebUser = Schemas["WebUser"];
@@ -281,6 +282,9 @@ export const api = {
       `/api/skill-tree/categories/${encodeURIComponent(category)}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
     ),
   listExams: (conn: Connection) => call<Exam[]>(conn, "GET", "/api/exams"),
+  listExamOffers: (conn: Connection) => call<ExamOffer[]>(conn, "GET", "/api/exams/offers"),
+  replyToExamOffer: (conn: Connection, id: string, body: Schemas["ExamOfferReply"]) =>
+    call<Schemas["ExamOfferAnswer"]>(conn, "POST", `/api/exams/offers/${id}/reply`, { body }),
   startExam: (conn: Connection, body: ExamStart) =>
     call<ExamSession>(conn, "POST", "/api/exams/sessions", { body }),
   getExam: (conn: Connection, id: string) => call<ExamSession>(conn, "GET", `/api/exams/sessions/${id}`),

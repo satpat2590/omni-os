@@ -3300,6 +3300,183 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/exams/offers": {
+      "get": {
+        "operationId": "listExamOffers",
+        "summary": "Exams a guide offered, the owner's answers, and the results",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamOffer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "offerExam",
+        "summary": "Offer the owner an exam. It replaces an offer still waiting",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamOffer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamOfferBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/offers/{offer_id}/reply": {
+      "parameters": [
+        {
+          "name": "offer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "replyToExamOffer",
+        "summary": "The owner's yes or no. A yes starts the exam",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamOfferAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamOfferReply"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/written": {
+      "post": {
+        "operationId": "writeExam",
+        "summary": "Save an exam a guide wrote for a subject Atma has none for",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenExam"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExam"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/exams/sessions": {
       "post": {
         "operationId": "startExam",
@@ -4859,6 +5036,113 @@
         "title": "ExamAnswer",
         "type": "object"
       },
+      "ExamOfferBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/offers``.",
+        "properties": {
+          "exam": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exam",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skill"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "exam",
+          "kind"
+        ],
+        "title": "ExamOfferBody",
+        "type": "object"
+      },
+      "ExamOfferReply": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/offers/{offer_id}/reply``.",
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "audio": {
+            "default": true,
+            "title": "Audio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "title": "ExamOfferReply",
+        "type": "object"
+      },
       "ExamStart": {
         "additionalProperties": false,
         "description": "``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.",
@@ -5191,6 +5475,36 @@
           "slug"
         ],
         "title": "HostDomainCreate",
+        "type": "object"
+      },
+      "NewExam": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.",
+        "properties": {
+          "exam": {
+            "additionalProperties": true,
+            "title": "Exam",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "exam"
+        ],
+        "title": "NewExam",
         "type": "object"
       },
       "NewTask": {
@@ -9153,6 +9467,10 @@
           "note": {
             "type": "string"
           },
+          "author": {
+            "type": "string",
+            "description": "The guide that wrote it, unreviewed. Empty when it ships with Atma"
+          },
           "pass_overall": {
             "type": "integer",
             "minimum": 0
@@ -9212,6 +9530,7 @@
           "language",
           "speech",
           "note",
+          "author",
           "pass_overall",
           "pass_skill",
           "level",
@@ -9220,6 +9539,249 @@
           "skills",
           "open_session",
           "history"
+        ]
+      },
+      "ExamOffer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "declined",
+              "replaced",
+              "expired"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "exam": {
+            "type": "string"
+          },
+          "exam_name": {
+            "type": "string"
+          },
+          "exam_author": {
+            "type": "string",
+            "description": "The guide that wrote the exam, unreviewed, or empty"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skill_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "self_verifies": {
+            "type": "boolean",
+            "description": "A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from",
+          "reason",
+          "exam",
+          "exam_name",
+          "exam_author",
+          "kind",
+          "level",
+          "level_name",
+          "skill",
+          "skill_name",
+          "questions",
+          "self_verifies",
+          "task_id",
+          "task",
+          "session_id",
+          "session_status",
+          "result",
+          "created_at",
+          "answered_at"
+        ]
+      },
+      "ExamOfferAnswer": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "WrittenExam": {
+        "type": "object",
+        "properties": {
+          "exam": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "skills": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "skills"
+              ]
+            }
+          }
+        },
+        "required": [
+          "exam",
+          "name",
+          "revision",
+          "levels"
         ]
       },
       "TimedTask": {

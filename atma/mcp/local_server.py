@@ -116,11 +116,29 @@ PUBLIC_PATHS = (
     "/api/auth/login",
     "/api/openapi.json",
 )
+# MCP clients probe these after a 401. They must not themselves require a bearer token,
+# or OAuth-discovery clients close the connection before a pre-issued credential can be used.
+OAUTH_DISCOVERY_PREFIXES = (
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/openid-configuration",
+)
+OAUTH_UNAVAILABLE = (
+    "This Atma bridge uses pre-issued bearer credentials, not OAuth. "
+    "Send Authorization: Bearer with a granted connection, or pair at POST /api/pair. "
+    "See /.well-known/atma."
+)
 # The app's own files are public too: it holds no data until it pairs, and every /api call it makes
 # carries its credential.
 APP_PREFIX = "/app"
 DISCOVERY_VERSION = 1
 API_VERSION = "1.0.0"
+
+
+def is_public_path(path):
+    if path in PUBLIC_PATHS or path == APP_PREFIX or path.startswith(APP_PREFIX + "/"):
+        return True
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in OAUTH_DISCOVERY_PREFIXES)
 
 
 def _release(root=ROOT):
@@ -370,14 +388,34 @@ class WebUserUpsertBody(BaseModel):
     display_name: Annotated[str, Field(max_length=120)] = ""
 
 
+def stdio_credential():
+    """The stdio connection secret: a private file, or ATMA_TOKEN from export --format env."""
+    credential = os.environ.get("ATMA_CONNECTION_FILE")
+    if credential:
+        path = Path(credential)
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            raise PermissionError(f"Credential file not found: {credential}") from None
+        except OSError:
+            raise PermissionError(f"Cannot read credential file: {credential}") from None
+        if not value:
+            raise PermissionError(f"Credential file is empty: {credential}")
+        return value
+    env_token = (os.environ.get("ATMA_TOKEN") or "").strip()
+    if env_token:
+        return env_token
+    raise PermissionError(
+        "Set ATMA_CONNECTION_FILE to this client's private credential file, "
+        "or ATMA_TOKEN to the connection secret. HTTP clients send Authorization: Bearer."
+    )
+
+
 def token():
     incoming = http_token.get()
     if incoming is not None:
         return incoming
-    credential = os.environ.get("ATMA_CONNECTION_FILE")
-    if not credential:
-        raise PermissionError("Set ATMA_CONNECTION_FILE to this client's private credential file")
-    return Path(credential).read_text().strip()
+    return stdio_credential()
 
 
 def create_task(credential, request_id: RequestId, title: Title, description: str | None = None,
@@ -1004,8 +1042,7 @@ class Authenticate:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if (scope["type"] != "http" or path in PUBLIC_PATHS or path == APP_PREFIX
-                or path.startswith(APP_PREFIX + "/")):
+        if scope["type"] != "http" or is_public_path(path):
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
@@ -1141,6 +1178,22 @@ async def well_known_ca(request: Request):
         return JSONResponse({"error": "This bridge uses a publicly trusted certificate"}, status_code=404)
     from starlette.responses import Response
     return Response(ca.read_text(), media_type="application/x-pem-file")
+
+
+async def oauth_protected_resource(request: Request):
+    """RFC 9728 metadata for clients that probe after a 401. This bridge is not an OAuth AS."""
+    base = _base_url(request)
+    return JSONResponse({
+        "resource": base + "/mcp",
+        "bearer_methods_supported": ["header"],
+        "resource_name": "Atma",
+        "resource_documentation": base + "/.well-known/atma",
+    }, headers={"Cache-Control": "no-store"})
+
+
+async def oauth_authorization_server(_request: Request):
+    """OAuth is not offered; answer discovery with a JSON 404 instead of a credential challenge."""
+    return JSONResponse({"error": OAUTH_UNAVAILABLE}, status_code=404, headers={"Cache-Control": "no-store"})
 
 
 class Throttle:
@@ -1921,6 +1974,17 @@ def operations() -> list[Operation]:
     return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS]
 
 
+def oauth_discovery_routes():
+    """Public OAuth well-known URLs. Kept off the REST/OpenAPI surface: this bridge is not an OAuth AS."""
+    return [
+        Route("/.well-known/oauth-protected-resource", oauth_protected_resource, methods=["GET"]),
+        Route("/.well-known/oauth-protected-resource/{path:path}", oauth_protected_resource, methods=["GET"]),
+        Route("/.well-known/oauth-authorization-server", oauth_authorization_server, methods=["GET"]),
+        Route("/.well-known/oauth-authorization-server/{path:path}", oauth_authorization_server, methods=["GET"]),
+        Route("/.well-known/openid-configuration", oauth_authorization_server, methods=["GET"]),
+    ]
+
+
 def rest_routes():
     return [
         *routes(operations()),
@@ -2027,6 +2091,7 @@ def http_app(server, env=None):
     env = os.environ if env is None else env
     app = server.streamable_http_app()
     app.state.atma_env = env
+    app.router.routes.extend(oauth_discovery_routes())
     app.router.routes.extend(rest_routes())
     built = app_dir(env)
     if built:
@@ -2070,14 +2135,34 @@ def _warn_if_web_stale():
         print(f"atma: {warning}", file=sys.stderr)
 
 
+def _fail_stdio(message):
+    """Stdio MCP uses stdout for the protocol; startup errors must be one stderr line."""
+    print(f"atma mcp: {message}", file=sys.stderr, flush=True)
+    raise SystemExit(1)
+
+
 def serve(transport):
-    server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
+    if transport not in ("stdio", "streamable-http"):
+        print("atma mcp: unsupported transport; use stdio or streamable-http", file=sys.stderr, flush=True)
+        raise SystemExit(2)
     if transport == "stdio":
-        connections.read_identity(token())
+        try:
+            credential = token()
+        except PermissionError as exc:
+            _fail_stdio(str(exc))
+        try:
+            connections.read_identity(credential)
+        except PermissionError as exc:
+            _fail_stdio(str(exc))
+        except Exception:
+            _fail_stdio("Cannot reach the Atma database")
+        try:
+            server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
+        except Exception:
+            _fail_stdio("Cannot start the Atma MCP server")
         server.run(transport="stdio")
-    elif transport == "streamable-http":
-        import uvicorn
-        _warn_if_web_stale()
-        uvicorn.run(http_app(server), **listen_settings())
-    else:
-        raise ValueError("Choose stdio or streamable-http")
+        return
+    server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
+    import uvicorn
+    _warn_if_web_stale()
+    uvicorn.run(http_app(server), **listen_settings())

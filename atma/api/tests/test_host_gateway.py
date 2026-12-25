@@ -490,6 +490,11 @@ async def test_classifier_config_updates_and_never_exposes_api_key(clean_db, bri
         assert data["max_calls_per_pass"] == 15
         assert data["share_growth_context"] is False
         assert data["api_key_configured"] is True
+        migrated = json.loads(cfg_path.read_text(encoding="utf-8"))
+        assert migrated["mode"] == "local"
+        assert migrated["max_calls_per_pass"] == 15
+        assert "limit" not in migrated
+        assert "shareContext" not in migrated
 
         # Changing the destination clears the old key and growth-context consent, even if
         # the caller tries to enable sharing in the same request.
@@ -520,10 +525,12 @@ async def test_classifier_config_updates_and_never_exposes_api_key(clean_db, bri
         }
         on_disk = json.loads(cfg_path.read_text(encoding="utf-8"))
         assert "key" not in on_disk
-        assert on_disk["mode"] == "compatible"
+        assert on_disk["mode"] == "hybrid"
         assert on_disk["model"] == "example-model"
-        assert on_disk["limit"] == 25
-        assert on_disk["shareContext"] is False
+        assert on_disk["max_calls_per_pass"] == 25
+        assert on_disk["share_growth_context"] is False
+        assert "limit" not in on_disk
+        assert "shareContext" not in on_disk
 
         # Same destination: rotate the key and opt in without losing either.
         rotated_marker = "rotated-classifier-token-must-never-leak"
@@ -545,7 +552,8 @@ async def test_classifier_config_updates_and_never_exposes_api_key(clean_db, bri
         assert updated["api_key_configured"] is True
         on_disk = json.loads(cfg_path.read_text(encoding="utf-8"))
         assert on_disk["key"] == rotated_marker
-        assert on_disk["shareContext"] is True
+        assert on_disk["share_growth_context"] is True
+        assert "shareContext" not in on_disk
 
         # Same destination: unrelated updates preserve the key and consent.
         patched = await http.patch(
