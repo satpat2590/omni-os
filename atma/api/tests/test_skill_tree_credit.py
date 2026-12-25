@@ -274,24 +274,32 @@ def test_cli_tree_points_and_desktop_tree_stats(clean_db):
     cli_tree = json.loads(buf.getvalue())
     assert cli_tree["points"] == 10 and cli_tree["verified_points"] == 10 and cli_tree["unverified_points"] == 10
 
-    # 2. scripts/desktop.py:tree() credit rollup
+    # 2. scripts/desktop.py:tree() draws the same rollup, with each task as a leaf
     import desktop as desktop_mod
+    from utils.dharma import fetch_completion_rows, fetch_tasks
+    from utils.skill_tree import build_skill_tree_payload, task_point_totals
 
-    tasks = [
-        {"id": 1, "title": "Lift", "category": "physical", "points": 20, "verified_points": 10, "self_verified_points": 0, "unverified_points": 10},
-        {"id": 2, "title": "Strict Gym", "category": "physical", "points": 15, "verified_points": 0, "self_verified_points": 15, "unverified_points": 0},
-    ]
-    tags = [
-        {"id": 10, "parent_tag_id": None, "name": "Movement", "category": "physical"},
-        {"id": 11, "parent_tag_id": 10, "name": "Strength", "category": "physical"},
-    ]
-    links = [{"task_id": 1, "tag_id": 11}, {"task_id": 2, "tag_id": 10}]
-    roots = desktop_mod.tree(tasks, tags, links)
-    phys = next(r for r in roots if r["id"] == "physical")
-    assert phys["points"] == 35
-    assert phys["verified_points"] == 10
-    assert phys["self_verified_points"] == 15
-    assert phys["unverified_points"] == 10
+    # A third tag makes the first task's points split unevenly: the native app reads whole numbers.
+    lift = clean_db.query("select id from tasks where title='Lift'")[0]["id"]
+    for name in ("Balance", "Grip"):
+        tag = clean_db.query("INSERT INTO tags (name, category) VALUES (%s, 'physical') RETURNING id", (name,))[0]["id"]
+        clean_db.query("INSERT INTO task_tags (task_id, tag_id) VALUES (%s, %s)", (lift, tag))
+    tasks = fetch_tasks(owner_id=1)
+    payload = build_skill_tree_payload(owner_id=1)
+    roots = desktop_mod.tree(payload, tasks, clean_db.query("select task_id,tag_id from task_tags"),
+                             task_point_totals(tasks, fetch_completion_rows(owner_id=1)))
+    assert [r["id"] for r in roots] == ["physical", "mental", "financial", "social"]
+    fields = ("points", "verified_points", "self_verified_points", "unverified_points")
+    for root in roots:
+        shared = next((c for c in payload["children"] if c["category"] == root["id"]), None)
+        assert [root[f] for f in fields] == [shared[f] if shared else 0 for f in fields]
+    phys = roots[0]
+    # 20 once, not once per tag; the verified_only 15 waits for proof, as it does on the bridge.
+    assert [phys[f] for f in fields] == [20, 10, 15, 10]
+    assert [c["title"] for c in phys["children"]] == ["Balance", "Grip", "Movement"]
+    balance = phys["children"][0]
+    assert balance["points"] == 7 and balance["children"][0]["title"] == "Lift"
+    assert balance["children"][0]["points"] == 7 and type(balance["points"]) is int
 
 
 def test_completion_earns_points_uses_book_credit_sign():
