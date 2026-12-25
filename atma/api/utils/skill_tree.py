@@ -26,6 +26,24 @@ def _round_pts(value: float):
     return int(rounded) if rounded.is_integer() else rounded
 
 
+def task_point_totals(tasks: List[Dict], completions: List[Dict]) -> Dict[int, Dict[str, float]]:
+    """Point totals per task id: ``booked`` is what its check-ins stored; ``points`` is what the Soul
+    Tree counts, which is less while a ``verified_only`` task waits for proof."""
+    modes = {task["id"]: _task_credit_mode(task) for task in tasks}
+    totals = {task_id: dict(booked=0.0, points=0.0, verified_points=0.0, self_verified_points=0.0,
+                            unverified_points=0.0) for task_id in modes}
+    for completion in completions:
+        total = totals.get(completion["task_id"])
+        if total is None:
+            continue
+        points = float(completion.get("points") or 0)
+        state = _normalize_credit_state(completion.get("credit_state"))
+        total["booked"] += points
+        total["points"] += _effective_points(points, state, "all", modes[completion["task_id"]])
+        total[f"{state}_points"] += points
+    return totals
+
+
 def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional[int] = None) -> Dict:
     """Build hierarchical Soul Tree point rollups segmented by Dokim credit_state.
 
