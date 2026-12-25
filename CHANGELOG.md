@@ -4,6 +4,36 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.18 — 2026-12-25
+
+Covers everything merged since v0.0.17 (`fb6e4be`).
+
+### Atma learning and exams
+- Music theory question pack: 108 original questions and three Dokim proof groups (#206, OMNI-332)
+- Hindi is a full Soul Tree subtree with seven skill children (#208, OMNI-338)
+- Hindi level exam: 414 questions and its Dokim proof groups (#209, OMNI-339)
+- A learning guide can offer an exam, and write one where Atma has none. A pass on a guide-written exam is self-verified, never verified. Migration 029 adds `exam_packs` and `exam_offers` (#218, OMNI-350)
+
+### Dharma
+- Day and week calendars, with optional Google Calendar publication. Migration 028 adds the floating `tasks.scheduled_on` date (#207, OMNI-327)
+- Subscribe to Dharma from any calendar app with a private link. The link opens only the feed, and the bridge access log hides the key (#215, OMNI-349)
+
+### Atma web app
+- Soul Tree foliage clouds, 2D rosette clusters, semantic zoom, and an Atma-only sidebar that drops the Domains/Raga rail (#220, OMNI-351)
+
+### Bridge, MCP, and plugins
+- Plugin sync lifecycle shared across Core and Atma (#210, OMNI-337)
+- Dharma domain logic moved out of the legacy FastAPI app (#211, OMNI-333)
+- CLI, desktop, and bridge read and archive tasks one way (#212, OMNI-335)
+- Bridge tools, routes, and OpenAPI built from one registry (#213, OMNI-336)
+- Remaining legacy HTTP operations moved onto the bridge (#214, OMNI-334)
+- Atma MCP initialization fixed across stdio and HTTP clients (#216, OMNI-343)
+- `/api/agent/*` mirrors and the legacy remote MCP server retired (#219, OMNI-344)
+- One vocabulary and writer for `classifier.json` (#217, OMNI-345)
+
+### Docs
+- README copy rewritten in the owner voice (#221, OMNI-352)
+
 ## v0.0.17 — 2026-12-24
 
 Covers everything merged since v0.0.16 (`462c4f8`).
