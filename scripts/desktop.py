@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime
 
 import classifier
 from local import ROOT, STATE, PG, REGISTRY, preflight, cluster, runtime_env, owner_id
@@ -26,83 +26,39 @@ def save(path, value):
     tmp.replace(path)
 
 
-def tree(tasks, tags, links):
-    roots = {
-        c: dict(id=c, title=c.title(), points=0, verified_points=0, self_verified_points=0, unverified_points=0, children=[])
-        for c in ("physical", "mental", "financial", "social")
-    }
-    nodes = {
-        t["id"]: dict(
-            id="tag-" + str(t["id"]),
-            title=t["name"],
-            points=0,
-            verified_points=0,
-            self_verified_points=0,
-            unverified_points=0,
-            children=[],
-        )
-        for t in tags
-    }
-    for t in tags:
-        parent = nodes.get(t["parent_tag_id"]) or roots.get(t["category"])
-        if parent:
-            parent["children"].append(nodes[t["id"]])
-    by_task = {}
+TREE_ROOTS = ("physical", "mental", "financial", "social")
+
+
+def tree(payload, tasks, links, totals):
+    """The shared Soul Tree rollup as the native app draws it: whole points, and each task as a leaf.
+
+    ``payload`` is ``build_skill_tree_payload`` and ``totals`` is ``task_point_totals``, so the numbers
+    are the bridge's. A task on several tags shows its share under each, as the rollup counts it."""
+    fields = ("points", "verified_points", "self_verified_points", "unverified_points")
+    by_tag, untagged, tags_of = defaultdict(list), defaultdict(list), defaultdict(list)
     for link in links:
-        by_task.setdefault(link["task_id"], []).append(link["tag_id"])
-    for t in tasks:
-        if t["category"] == "unclassified" and "unclassified" not in roots:
-            roots["unclassified"] = dict(
-                id="unclassified",
-                title="Unclassified",
-                points=0,
-                verified_points=0,
-                self_verified_points=0,
-                unverified_points=0,
-                children=[],
-            )
-        parents = [nodes[i] for i in by_task.get(t["id"], []) if i in nodes] or [roots.get(t["category"])]
-        pts = int(t.get("points") or 0)
-        v_pts = int(t.get("verified_points") or 0)
-        sv_pts = int(t.get("self_verified_points") or 0)
-        uv_pts = int(t.get("unverified_points") or 0)
-        for parent in filter(None, parents):
-            parent["children"].append(
-                dict(
-                    id=f"{parent['id']}-task-{t['id']}",
-                    title=t["title"],
-                    points=pts,
-                    verified_points=v_pts,
-                    self_verified_points=sv_pts,
-                    unverified_points=uv_pts,
-                )
-            )
+        tags_of[link["task_id"]].append(link["tag_id"])
+    for task in tasks:
+        for tag_id in tags_of[task["id"]]:
+            by_tag[tag_id].append(task)
+        if not tags_of[task["id"]]:
+            untagged[task["category"]].append(task)
 
-    def _rollup(node):
-        if not node.get("children"):
-            return (
-                int(node.get("points") or 0),
-                int(node.get("verified_points") or 0),
-                int(node.get("self_verified_points") or 0),
-                int(node.get("unverified_points") or 0),
-            )
-        total_p = total_v = total_sv = total_uv = 0
-        for child in node["children"]:
-            cp, cv, csv, cuv = _rollup(child)
-            total_p += cp
-            total_v += cv
-            total_sv += csv
-            total_uv += cuv
-        node["points"] = total_p
-        node["verified_points"] = total_v
-        node["self_verified_points"] = total_sv
-        node["unverified_points"] = total_uv
-        return total_p, total_v, total_sv, total_uv
+    def leaf(parent, task):
+        share = len(tags_of[task["id"]]) or 1
+        return dict(id=f"{parent}-task-{task['id']}", title=task["title"],
+                    **{key: round(totals[task["id"]][key] / share) for key in fields})
 
-    result = list(roots.values())
-    for root in result:
-        _rollup(root)
-    return result
+    def branch(node_id, node, own):
+        return dict(id=node_id, title=node["name"], **{key: round(node[key]) for key in fields},
+                    children=[branch(f"tag-{child['tag_id']}", child, by_tag[child["tag_id"]])
+                              for child in node["children"]] + [leaf(node_id, task) for task in own])
+
+    roots = {node["category"]: node for node in payload["children"]}
+    empty = dict.fromkeys(fields, 0)
+    shown = [*TREE_ROOTS, *(["unclassified"] if any(t["category"] == "unclassified" for t in tasks) else [])]
+    return [branch(root, roots.get(root) or dict(empty, name=root.title(), children=[]), untagged[root])
+            for root in shown]
 
 
 def suggested_tag(choice, governance, router, db):
@@ -375,10 +331,11 @@ def operation(action, data):
     sys.path.insert(0,str(ROOT/"atma/api"))
     from utils import governance, router
     from utils.data import TaskCreate, CompletionData
-    from utils.routines import Routine, progress
+    from utils.routines import Routine
     from utils.daily import tag_paths
     from utils.db import db
-    from main import complete_task_record
+    from utils.dharma import complete_task_record, fetch_completion_rows, fetch_tasks, transform_completion_rows
+    from utils.skill_tree import build_skill_tree_payload, task_point_totals
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
     uid = owner_id()
@@ -413,42 +370,32 @@ def operation(action, data):
     from utils.change_feed import revision
     with db.cursor() as cur:
         snapshot_revision = revision(cur)
-    tasks = db.query("""select t.id,t.title,t.description,t.category,t.is_active,t.created_at,t.routine,
-        t.is_recurring,t.recurrence_pattern,
-        t.classification->>'method' as classification_method,t.classification as classification,
-        coalesce(sum(c.points),0)::int points,
-        coalesce(sum(c.points) filter (where c.credit_state = 'verified'),0)::int verified_points,
-        coalesce(sum(c.points) filter (where c.credit_state = 'self_verified'),0)::int self_verified_points,
-        coalesce(sum(c.points) filter (where c.credit_state is null or c.credit_state = 'unverified'),0)::int unverified_points,
-        count(c.id) filter (where c.credit_state = 'verified')::int verified_completions
-        from tasks t left join task_completions c on c.task_id=t.id
-        where t.assigned_to=%s or t.assigned_to is null group by t.id order by t.id desc""",(uid,))
-    tags = db.query("select id,parent_tag_id,name,category from tags order by name,id")
+    tasks = fetch_tasks(owner_id=uid)[::-1]  # newest first
     links = db.query("select task_id,tag_id from task_tags")
     paths = {r["id"]:" → ".join([r["category"].title(), *r["path"]]) for r in tag_paths()}
     labels = defaultdict(list)
     for link in links:
         if link["tag_id"] in paths:
             labels[link["task_id"]].append(paths[link["tag_id"]])
-    history = db.query("""select c.id,c.task_id,c.completed_at,c.points,c.credit_state,c.notes,c.check_in,t.title
-        from task_completions c join tasks t on t.id=c.task_id where t.assigned_to=%s or t.assigned_to is null
-        order by c.completed_at desc,c.id desc""",(uid,))
-    stamps = defaultdict(list)
-    for event in history:
-        stamp = datetime.fromisoformat(event["completed_at"])
-        stamps[event["task_id"]].append(stamp)
-        snap = event.get("check_in") or {}
-        event.update(title=snap.get("title", event["title"]), day=snap.get("local_day") or stamp.astimezone().date().isoformat())
-    now = datetime.now(timezone.utc)
+    completions = fetch_completion_rows(owner_id=uid)
+    totals = task_point_totals(tasks, completions)
+    history = []
+    for row, event in zip(completions, transform_completion_rows(completions)):
+        local_day = (row.get("check_in") or {}).get("local_day")
+        history.append(dict(id=event["id"], task_id=event["task_id"], completed_at=event["completed_at"],
+                            points=row["points"], credit_state=row["credit_state"], notes=event["notes"],
+                            check_in=event["check_in"], title=event["task_title"],
+                            day=local_day or datetime.fromisoformat(event["completed_at"]).astimezone().date().isoformat()))
     for task in tasks:
-        task["labels"] = sorted(labels[task["id"]])
+        total = totals[task["id"]]
+        task.update(points=round(total["booked"]), labels=sorted(labels[task["id"]]))
         decision = task.pop("classification", None)
+        task["classification_method"] = (decision or {}).get("method")
         task["suggestions"] = [] if task["labels"] else [
             dict(label=governance.path_label(item["category"], item["path"]), confidence=item.get("confidence"))
             for item in governance.suggested_paths(decision)]
-        if task["routine"]:
-            task["progress"] = progress(task["routine"],datetime.fromisoformat(task["created_at"]),now,stamps[task["id"]])
-    return dict(platform,revision=snapshot_revision,tasks=tasks,tree=tree(tasks,tags,links),history=history,
+    rollup = build_skill_tree_payload(owner_id=uid)
+    return dict(platform,revision=snapshot_revision,tasks=tasks,tree=tree(rollup,tasks,links,totals),history=history,
                 tag_options=[dict(id=i,label=label) for i,label in sorted(paths.items(),key=lambda pair:pair[1])])
 
 

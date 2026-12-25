@@ -7,7 +7,7 @@ the next due date. Fix: anchor on completed_at, keep stored time-of-day.
 """
 from datetime import datetime, timedelta, timezone
 
-from main import calculate_next_due_date
+from utils.dharma import calculate_next_due_date
 
 NOW = datetime(2026, 8, 29, 14, 31, 6, tzinfo=timezone.utc)
 

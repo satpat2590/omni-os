@@ -49,6 +49,8 @@ DEFAULT_SOUL_TREE_DENIED_GLOBS: tuple[str, ...] = (
     "core/**",
     "atma/api/utils/classifiers/*.py",
     "atma/api/main.py",
+    "atma/api/utils/dharma.py",
+    "atma/api/utils/skill_tree.py",
     "atma/api/migrations/**",
     ".env",
     "**/*.env",

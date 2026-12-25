@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg2
 import pytest
-from fastapi.testclient import TestClient
 from psycopg2.extras import Json, RealDictCursor
 
 from migrate import migrate, migrations
@@ -248,15 +247,8 @@ def test_apply_precedence_fallback_vs_strict():
 
 # ---------------------------------------------------------------- E2E runner + CLI/API observability
 
-def test_runner_verifies_against_precedence_winner_and_observability(make_database, monkeypatch):
-    url = make_database()
-    migrate(url, out=io.StringIO())
-    test_db = Database(url)
-    monkeypatch.setattr(dokim, "db", test_db)
-    monkeypatch.setattr(dokim_precedence, "default_db", test_db)
-    monkeypatch.setattr(dokim_signals, "default_db", test_db)
-    monkeypatch.setattr(dokim_runner, "default_db", test_db)
-    monkeypatch.setenv("ATMA_DATABASE_URL", url)
+def test_runner_verifies_against_precedence_winner_and_observability(atma_db, owner_app):
+    url = atma_db
 
     _seed_plugin(url, "whoop")
     _seed_plugin(url, "apple_health")
@@ -321,12 +313,8 @@ def test_runner_verifies_against_precedence_winner_and_observability(make_databa
     assert providers["apple_health"]["precedence"]["best_rank"] == 1
     assert providers["whoop"]["precedence"]["best_rank"] == 2
 
-    # FastAPI endpoints expose precedence
-    import main as main_module
-
-    monkeypatch.setattr(main_module, "db", test_db)
-
-    client = TestClient(main_module.app)
+    # The bridge exposes precedence
+    client = owner_app
     resp_prov = client.get("/api/dokim/providers")
     assert resp_prov.status_code == 200
     prov_by_id = {p["provider_id"]: p for p in resp_prov.json()}

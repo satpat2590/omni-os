@@ -494,7 +494,7 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
 def _cmd_tree_points(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from main import build_skill_tree_payload
+    from utils.skill_tree import build_skill_tree_payload
 
     payload = build_skill_tree_payload(credit=args.credit, owner_id=_owner_id())
     if args.json:
@@ -760,8 +760,10 @@ def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
     }
 
 
-def _pick_active_task(db: Any, action_label: str) -> Optional[dict[str, Any]]:
-    tasks = db.table("tasks").select("*").eq("is_active", True).order("id").execute().data or []
+def _pick_active_task(action_label: str) -> Optional[dict[str, Any]]:
+    from utils.dharma import fetch_tasks
+
+    tasks = fetch_tasks(active_only=True, owner_id=_owner_id())
     if not tasks:
         print("No active tasks found.")
         return None
@@ -992,15 +994,11 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
     from utils.db import db
+    from utils.dharma import fetch_tasks, filter_tasks_by_category
 
-    query = db.table("tasks").select("*")
-    if not args.all:
-        query = query.eq("is_active", True)
-    if args.category:
-        query = query.eq("category", args.category)
+    tasks = filter_tasks_by_category(fetch_tasks(active_only=not args.all, owner_id=_owner_id()), args.category)
     if getattr(args, "kind", None):
-        query = query.eq("kind", args.kind)
-    tasks = query.order("id").execute().data or []
+        tasks = [task for task in tasks if task.get("kind") == args.kind]
     tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])
     for task in tasks:
         task["tags"] = tags_by_task.get(task["id"], [])
@@ -1031,7 +1029,7 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Inspect")
+        picked = _pick_active_task("Inspect")
         if picked is None:
             return 0
         task_id = picked["id"]
@@ -1112,7 +1110,7 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
         if args.json:
             raise ValueError("Task ID and fields are required with --json.")
         if task_id is None:
-            picked = _pick_active_task(db, "Edit")
+            picked = _pick_active_task("Edit")
             if picked is None:
                 return 0
             current = picked
@@ -1259,10 +1257,8 @@ def _cmd_task_reclassify(args: argparse.Namespace) -> int:
 def _cmd_task_complete(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from fastapi import HTTPException
-    from main import complete_task_record
     from utils.data import CompletionData
-    from utils.db import db
+    from utils.dharma import DharmaError, complete_task_record
 
     task_id = args.id
     notes = args.notes
@@ -1270,7 +1266,7 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Complete")
+        picked = _pick_active_task("Complete")
         if picked is None:
             return 0
         task_id = picked["id"]
@@ -1296,7 +1292,7 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
             task_id,
             CompletionData(notes=notes or "", quality=quality),
         )
-    except HTTPException as exc:
+    except DharmaError as exc:
         if exc.status_code == 404:
             raise LookupError(str(exc.detail)) from exc
         raise RuntimeError(str(exc.detail)) from exc
@@ -1312,13 +1308,12 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
 def _cmd_task_archive(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from utils.db import db
 
     task_id = args.id
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Archive")
+        picked = _pick_active_task("Archive")
         if picked is None:
             return 0
         task_id = picked["id"]
@@ -1326,10 +1321,16 @@ def _cmd_task_archive(args: argparse.Namespace) -> int:
             print("Cancelled.")
             return 0
 
-    result = db.table("tasks").update({"is_active": False}).eq("id", task_id).execute().data
-    if not result:
-        raise LookupError(f"Task #{task_id} not found.")
-    task = result[0]
+    from utils import governance
+    from utils.dharma import fetch_tasks
+
+    task = governance.edit(task_id, {"is_active": False}, owner=_owner_id(), reporter="cli")
+    if not task:  # already archived is still a success, so a script can run this twice
+        rows = fetch_tasks(owner_id=_owner_id(), task_id=task_id)
+        if not rows:
+            raise LookupError(f"Task #{task_id} not found.")
+        task = rows[0]
+    task = _normalize_row(dict(task))
     if args.json:
         _emit_json(task)
     else:

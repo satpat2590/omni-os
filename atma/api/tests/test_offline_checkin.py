@@ -10,9 +10,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi import HTTPException
 
-from main import complete_task_record
+from utils.dharma import DharmaError, complete_task_record
 from utils import connections, governance
 from utils.data import TaskCreate
 from utils.routines import Routine
@@ -27,15 +26,15 @@ NOW = datetime(2026, 12, 7, 18, 0, tzinfo=timezone.utc)
 
 @pytest.fixture
 def monday_now(monkeypatch):
-    """Pin main.py's clock to NOW so occurrence-time validation and windows are deterministic."""
-    import main as main_module
+    """Pin Dharma's clock to NOW so occurrence-time validation and windows are deterministic."""
+    from utils import dharma
 
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
             return NOW
 
-    monkeypatch.setattr(main_module, "datetime", Clock)
+    monkeypatch.setattr(dharma, "datetime", Clock)
     return NOW
 
 
@@ -133,6 +132,6 @@ def test_a_future_occurrence_time_is_refused(clean_db, monday_now):
     task = _routine(clean_db, kind="weekly", count=7)
     tid = task["id"]
     future = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(DharmaError) as refused:
         complete_task_record(tid, None, at=future)
     assert refused.value.status_code == 400

@@ -16,7 +16,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from main import app, fetch_completion_rows, fetch_tasks, transform_completion_rows
+from main import app
+from utils.dharma import fetch_completion_rows, fetch_tasks, transform_completion_rows
 from utils import auth, connections, dokim
 
 OWNER_TOKEN = "owner-token"

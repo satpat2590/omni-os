@@ -171,7 +171,7 @@ physical/strength-training]` shows them, and `atma soul-tree validate` checks th
 
 ### 4. Corroboration, Check Queue & Invariants
 
-When `main.complete_task_record()` records an `unverified` or `self_verified` completion for a task
+When `utils/dharma.py`'s `complete_task_record()` records an `unverified` or `self_verified` completion for a task
 that resolves to an automated Dokim rule, it atomically enqueues a `pending` row in
 `public.dokim_checks` (deduplicated per `(owner_id, completion_id)` via a partial unique index).
 
@@ -270,8 +270,8 @@ atma plugin sync whoop --no-dokim
 | `atma_set_task_verification` | `PUT /api/tasks/{id}/verification` | `manage` | Set or clear validated `tasks.verification` (idempotent) |
 | `atma_run_dokim_check` | `POST /api/dokim/run` | `manage` | Run check queue corroboration + proactive sweep (idempotent) |
 
-The FastAPI backend (`atma/api/main.py`) additionally exposes `/api/dokim/rules` (`GET`, `POST`,
-`DELETE /{id}`) and `/api/dokim/checks` (`GET`).
+REST also has `/api/dokim/rules` and `/api/dokim/precedence` (`GET`, `POST`, `DELETE /{id}`) and
+`/api/dokim/checks` (`GET`), in `atma/mcp/dharma_routes.py`. Reads need `read`, writes `manage`.
 
 ### Scheduling
 

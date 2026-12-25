@@ -6,7 +6,6 @@ import json
 
 import pytest
 
-import main
 from utils import dokim_rules, dokim_runner, dokim_signals, governance
 from utils.data import TaskCreate
 from utils.plugins import ingest_plugin_records

@@ -11,7 +11,6 @@ import pytest
 import utils.verifiers as verifiers
 from utils.verifiers import VERIFIERS
 import scripts.auto_verify as auto_verify
-import main as main_module
 
 
 # ---------------------------------------------------------------- helpers
@@ -490,7 +489,7 @@ def test_dry_run_would_complete_but_writes_nothing(monkeypatch, capsys):
 
 
 def test_real_run_records_through_the_shared_writer(monkeypatch):
-    """auto_verify never inserts or updates directly: main.complete_task_record writes (see
+    """auto_verify never inserts or updates directly: dharma.complete_task_record writes (see
     test_completion_proof.py for the database-backed run)."""
     monkeypatch.setitem(VERIFIERS, "whoop_workout", lambda t, a, b: (True, 4, "workout 45 min"))
     client, tasks_q, comps_q = make_client([make_task()], completions=[])

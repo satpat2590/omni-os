@@ -6,12 +6,10 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from psycopg2.extras import Json
 
-from main import app as fastapi_app
-from main import build_skill_tree_node_detail, build_skill_tree_payload
+from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 from utils import connections
 
 MCP = Path(__file__).resolve().parents[2] / "mcp"
@@ -380,17 +378,16 @@ def test_multi_tag_split_matches_skill_tree_rollup(clean_db):
     assert alpha_node["active_tasks"] == len(alpha_detail["active_tasks"]) == 1
 
 
-def test_fastapi_skill_tree_detail_endpoints(clean_db):
+def test_rest_skill_tree_detail_endpoints(clean_db, owner_app):
     ids = _seed_tree_hierarchy(clean_db)
-    client = TestClient(fastapi_app)
+    client = owner_app
 
-    # FastAPI routes are unscoped (owner_id=None), so other-agent's task is visible there
     r_node = client.get(f"/api/skill-tree/nodes/{ids['squats_id']}", params={"credit": "verified", "limit": 2})
     assert r_node.status_code == 200
     body = r_node.json()
     assert body["kind"] == "tag"
     assert body["tag_id"] == ids["squats_id"]
-    assert body["points"] == 60  # 10 (owner) + 50 (other-agent)
+    assert body["points"] == 10  # the owner's, without the 50 from another user's task
     assert len(body["recent_completions"]) == 2
 
     r_cat = client.get("/api/skill-tree/categories/physical", params={"credit": "trusted"})

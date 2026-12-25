@@ -22,7 +22,8 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from atma import cli as atma_cli
-from main import build_skill_tree_payload, complete_task_record
+from utils.dharma import complete_task_record
+from utils.skill_tree import build_skill_tree_payload
 from utils import connections, governance, router
 from utils.classifiers import ClassificationResult, SoulTreeView
 from utils.classifiers.distill import cases_from_feedback
