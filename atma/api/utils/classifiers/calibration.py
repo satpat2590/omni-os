@@ -249,43 +249,6 @@ def cross_validate(points: Sequence[tuple[float, bool]], *, folds: int = 5, repe
 
 DEFAULT_TARGET_PRECISION = 0.93
 
-# Default Platt calibration parameters fitted strictly on benchmark_real.json (split="dev_cal")
-# with the neural coarse-to-fine raw selection policy — ZERO holdout split leakage.
-DEFAULT_CALIBRATIONS: dict[str, Calibration] = {
-    "coarse_to_fine:onnx": Calibration(
-        a=1.6062595318,
-        b=1.8255477951,
-        scorer="coarse_to_fine:onnx",
-        model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
-        cases=129,
-        source="benchmark_real.json:dev_cal; raw gate=0.42, margin=0.04",
-        min_confidence=0.70,
-    ),
-    "coarse_to_fine": Calibration(
-        a=1.6062595318,
-        b=1.8255477951,
-        scorer="coarse_to_fine",
-        model="all-MiniLM-L6-v2+nli-deberta-v3-xsmall",
-        cases=129,
-        source="benchmark_real.json:dev_cal; raw gate=0.42, margin=0.04",
-        min_confidence=0.70,
-    ),
-}
-
-
-def default_calibration_for(scorer: str) -> Calibration | None:
-    """Return bundled dev_cal-fitted Platt calibration for ``scorer``, if available."""
-    key = (scorer or "").strip().lower()
-    if not key:
-        return None
-    if key in DEFAULT_CALIBRATIONS:
-        return DEFAULT_CALIBRATIONS[key]
-    if ":" in key:
-        prefix = key.split(":", 1)[0]
-        return DEFAULT_CALIBRATIONS.get(prefix)
-    return None
-
-
 def recommend_min_confidence(points: Sequence[tuple[float, bool]], *,
                              target_precision: float = DEFAULT_TARGET_PRECISION,
                              total_cases: int | None = None, min_tagged: float | None = None,

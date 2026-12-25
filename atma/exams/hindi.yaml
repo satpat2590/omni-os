@@ -1,0 +1,373 @@
+# Hindi level exams. Original questions, written for Atma; see atma/exams/README.md for the format.
+# The pack is for any learner, with no assumption of another Indian language.
+# In every `a:` list the right answer comes first; the app shuffles them.
+version: 1
+revision: 1
+id: hindi
+name: Hindi
+language: hi
+speech: hi-IN
+node: mental/languages/hindi
+note: >-
+  These three levels are Atma's own, not a recognised exam or a fixed course, and they are written for
+  any learner whatever other languages they know. No teacher or native speaker has reviewed the
+  questions.
+pass: {overall: 80, skill: 60}
+
+skills:
+  - {id: script, name: Devanagari script, strand: script, node: mental/languages/hindi/devanagari-script}
+  - {id: vocabulary, name: Vocabulary, strand: vocabulary, node: mental/languages/hindi/vocabulary}
+  - {id: grammar, name: Grammar, strand: grammar, node: mental/languages/hindi/grammar}
+  - {id: reading, name: Reading, strand: reading, node: mental/languages/hindi/reading}
+  # Judging speech or an essay needs a rubric and a judge, so these are shown as untested, never as passed.
+  - {id: listening, name: Listening, strand: listening, node: mental/languages/hindi/listening, tested: false}
+  - {id: speaking, name: Speaking and pronunciation, strand: speaking, node: mental/languages/hindi/speaking, tested: false}
+  - {id: writing, name: Writing, strand: writing, node: mental/languages/hindi/writing, tested: false}
+
+levels:
+  - id: vowels
+    name: Vowels
+    description: Read the eleven Hindi vowels and tell the long ones from the short ones.
+    draw: {script: 5}
+  - id: level-1
+    name: Consonants and first words
+    description: Read the Devanagari consonants and know everyday words for numbers, family, food, house and greetings.
+    draw: {script: 10, vocabulary: 10}
+  - id: level-2
+    name: Simple sentences
+    description: Read words with matras, nasal marks and conjuncts, and build everyday sentences.
+    draw: {script: 6, vocabulary: 8, grammar: 8}
+  - id: level-3
+    name: Short passages
+    description: Read short texts and use the past, future, modal verbs and comparisons.
+    draw: {vocabulary: 8, grammar: 8, reading: 8}
+
+bank:
+  vowels:
+    script:
+      - instruction: "Type how this is read, in Roman letters. Double a long vowel: aa, ee, oo."
+        symbols: >-
+          अ a, आ aa, इ i, ई ee/ii, उ u, ऊ oo/uu, ऋ ri/ru, ए e, ऐ ai, ओ o, औ au
+
+  level-1:
+    script:
+      # Dental and retroflex letters share a plain spelling (त and ट are both ta), so either is right.
+      - instruction: "Type how this is read, in Roman letters."
+        symbols: >-
+          क ka, ख kha, ग ga, घ gha, ङ nga/na, च cha/ca, छ chha, ज ja, झ jha, ञ nya/na,
+          ट ta/tta, ठ tha/ttha, ड da/dda, ढ dha/ddha, ण na/nna, त ta, थ tha, द da, ध dha, न na,
+          प pa, फ pha/fa, ब ba, भ bha, म ma, य ya, र ra, ल la, व va/wa, श sha,
+          ष sha/ssa, स sa, ह ha, ड़ da/ra/rra, ढ़ dha/rha/ra, क्ष ksh/ksha, त्र tra, ज्ञ gya/jna/gna, श्र shra
+
+    vocabulary:
+      - ask: [meaning, recall]
+        words:
+          - एक | one
+          - दो | two
+          - तीन | three
+          - चार | four
+          - पाँच | five
+          - छह | six
+          - सात | seven
+          - आठ | eight
+          - नौ | nine
+          - दस | ten
+      - ask: [meaning, recall]
+        words:
+          - माँ | mother
+          - पिता | father
+          - भाई | brother
+          - बहन | sister
+          - बेटा | son
+          - बेटी | daughter
+          - दादा | grandfather
+          - दादी | grandmother
+          - पति | husband
+          - पत्नी | wife
+          - बच्चा | child
+          - परिवार | family
+      - ask: [meaning, recall]
+        words:
+          - पानी | water
+          - दूध | milk
+          - चाय | tea
+          - चावल | rice
+          - रोटी | flatbread
+          - दाल | lentils
+          - सब्ज़ी | vegetable
+          - फल | fruit
+          - आम | mango
+          - अंडा | egg
+          - नमक | salt
+          - चीनी | sugar
+      - ask: [meaning, recall]
+        words:
+          - घर | house
+          - दरवाज़ा | door
+          - खिड़की | window
+          - मेज़ | table
+          - कुर्सी | chair
+          - बिस्तर | bed
+          - रसोई | kitchen
+          - कमरा | room
+          - पंखा | fan
+          - चाबी | key
+          - दीवार | wall
+          - आँगन | courtyard
+      - ask: [meaning, recall]
+        words:
+          - नमस्ते | hello
+          - धन्यवाद | thank you
+          - कृपया | please
+          - हाँ | yes
+          - नहीं | no
+          - माफ़ कीजिए | sorry
+          - अच्छा | good
+          - शुभ रात्रि | good night
+          - स्वागत | welcome
+          - फिर मिलेंगे | see you again
+
+  level-2:
+    script:
+      - instruction: Choose the correct reading in Roman letters.
+        target: true
+        choices:
+          - {q: "कमल", choices_target: false, a: [kamal, kamla, kmaal, kamil], why: "क is k, म is m and ल is l, so कमल is kamal."}
+          - {q: "पानी", choices_target: false, a: [paani, pina, paana, pauni], why: "The long आ gives aa and the final ी gives ee, so पानी is paani."}
+          - {q: "दूध", choices_target: false, a: [doodh, dodh, dooda, dhooth], why: "The vowel is the long ऊ (oo) and ध is dh, so दूध is doodh."}
+          - {q: "किताब", choices_target: false, a: [kitaab, kataab, kitaaba, kitba], why: "त carries the long आ (aa) and the last a is silent, so किताब is kitaab."}
+          - {q: "कलम", choices_target: false, a: [kalam, kalama, kalm, kalaam], why: "Both vowels in कलम are short, so it is kalam."}
+          - {q: "चाँद", choices_target: false, a: [chaand, chanda, cheend, chaandh], why: "The chandrabindu makes the long आ nasal, so चाँद is chaand."}
+          - {q: "आँख", choices_target: false, a: [aankh, aankha, eenkh, aankhi], why: "The chandrabindu marks a nasal vowel and ख is kh, so आँख is aankh."}
+          - {q: "सूरज", choices_target: false, a: [sooraj, sauraj, soorja, soorj], why: "स carries the long ऊ (oo) and र has the plain short a, so सूरज is sooraj."}
+          - {q: "पुस्तक", choices_target: false, a: [pustak, pustaak, pushtak, pustaka], why: "Both vowels are short and स्त is the conjunct st, so पुस्तक is pustak."}
+          - {q: "बहन", choices_target: false, a: [bahan, bahana, bhan, bohan], why: "Both vowels in बहन are short, so it is bahan."}
+          - {q: "पति", choices_target: false, a: [pati, paati, peeti, pata], why: "Both vowels in पति are short, so it is pati."}
+          - {q: "घर", choices_target: false, a: [ghar, ghaar, ghari, gar], why: "घ is gh and the vowel is short, so घर is ghar."}
+          - {q: "सड़क", choices_target: false, a: [sadak, sadka, sark, saadak], why: "स is s, ड़ is d and both vowels are short, so सड़क is sadak."}
+          - {q: "स्कूल", choices_target: false, a: [skool, skaal, skol, sukool], why: "स्क is sk and the long ू is oo, so स्कूल is skool."}
+          - {q: "स्त्री", choices_target: false, a: [stree, sitri, satri, strai], why: "स्त्र joins s, t and r, and the final ी is ee, so स्त्री is stree."}
+          - {q: "प्रेम", choices_target: false, a: [prem, pram, prema, perem], why: "प्र is pr and the vowel sign is ए (e), so प्रेम is prem."}
+          - {q: "क्षमा", choices_target: false, a: [kshama, khama, kashama, kshaam], why: "क्ष is the conjunct ksh, so क्षमा is kshama."}
+          - {q: "मिठाई", choices_target: false, a: [mithaai, mithooi, mithi, mithiya], why: "मिठाई has a short ि followed by long आ and ई, so it is mithaai."}
+
+    vocabulary:
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - आज | aaj | today
+          - सुबह | subah | morning
+          - शाम | shaam | evening
+          - रात | raat | night
+          - दिन | din | day
+          - हफ़्ता | hafta | week
+          - महीना | maheena | month
+          - साल | saal | year
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - मौसम | mausam | weather
+          - बारिश | baarish | rain
+          - धूप | dhoop | sunshine
+          - हवा | hawa | wind
+          - बादल | baadal | cloud
+          - ठंड | thand | cold
+          - गरमी | garmi | heat
+          - बर्फ़ | barf | snow
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - जाना | jaana | to go
+          - आना | aana | to come
+          - खाना | khaana | to eat
+          - पीना | peena | to drink
+          - पढ़ना | padhna | to read
+          - लिखना | likhna | to write
+          - सोना | sona | to sleep
+          - बोलना | bolna | to speak
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - सुंदर | sundar | beautiful
+          - बड़ा | bada | big
+          - छोटा | chhota | small
+          - नया | naya | new
+          - पुराना | puraana | old
+          - दुकान | dukaan | shop
+          - बाज़ार | bazaar | market
+          - अस्पताल | aspataal | hospital
+
+    grammar:
+      - instruction: Fill the gap.
+        choices:
+          - {q: "मैं एक छात्रा ___।", en: "I am a student (female).", a: [हूँ, है, हो, हों], why: "With मैं the present form of होना is हूँ."}
+          - {q: "बच्चा ठीक ___।", en: "The child is fine.", a: [है, हैं, हूँ, हो], why: "With one child, बच्चा, the verb होना takes है."}
+          - {q: "हम दोनों छात्र ___।", en: "We both are students.", a: [हैं, है, हूँ, हो], why: "With plural हम the form is हैं."}
+          - {q: "आप कहाँ ___?", en: "Where are you? (polite)", a: [हैं, है, हूँ, होना], why: "आप takes the plural हैं even when speaking to one person."}
+          - {q: "तुम कहाँ ___?", en: "Where are you? (familiar)", a: [हो, हैं, हूँ, है], why: "तुम takes the verb form हो."}
+          - {q: "तू कहाँ ___?", en: "Where are you? (very informal)", a: [है, हो, हैं, हूँ], why: "तू takes the singular verb form है."}
+          - {q: "यह राम ___ किताब है।", en: "This is Ram's book.", a: [की, का, के, को], why: "किताब is feminine, so possession uses की."}
+          - {q: "यह लड़के ___ खिलौना है।", en: "This is the boy's toy.", a: [का, की, के, को], why: "खिलौना is masculine singular, so का agrees with it."}
+          - {q: "यह दो भाइयों ___ घर है।", en: "This is the house of two brothers.", a: [का, की, के, को], why: "घर is masculine singular, so का is used."}
+          - {q: "मेरी बहन ___ नाम सीता है।", en: "My sister's name is Sita.", a: [का, की, के, को], why: "नाम is masculine singular, so का is used."}
+          - {q: "छात्रों ___ स्कूल बड़ा है।", en: "The students' school is big.", a: [का, की, के, को], why: "स्कूल is masculine singular, so का is used."}
+          - {q: "यह मेरी बहन ___ साड़ी है।", en: "This is my sister's sari.", a: [की, का, के, को], why: "साड़ी is feminine, so की is used."}
+          - {q: "मैं कमरे ___ हूँ।", en: "I am in the room.", a: [में, पर, से, को], why: "में marks being inside a place."}
+          - {q: "किताब मेज़ ___ है।", en: "The book is on the table.", a: [पर, में, से, को], why: "पर means 'on'."}
+          - {q: "वह स्कूल ___ आता है।", en: "He comes from school.", a: [से, में, पर, को], why: "से marks the starting point, 'from'."}
+          - {q: "मैंने राम ___ बात की।", en: "I spoke with Ram.", a: [से, का, को, में], why: "बात करना takes से for the person you speak with."}
+          - {q: "यह तोहफ़ा राम ___ लिए है।", en: "This gift is for Ram.", a: [के, की, का, को], why: "के लिए means 'for', and लिए is fixed with के."}
+          - {q: "राम सीता ___ पत्र लिखेगा।", en: "Ram will write a letter to Sita.", a: [को, में, पर, के], why: "को marks the person a letter is written to."}
+          - {q: "कुर्सी मेज़ ___ पास है।", en: "The chair is near the table.", a: [के, की, का, में], why: "के पास means 'near'."}
+          - {q: "लड़की दौड़ ___ है।", en: "The girl is running.", a: [रही, रहा, रहे, रहना], why: "रही agrees with the feminine singular subject लड़की."}
+          - {q: "लड़के दौड़ ___ हैं।", en: "The boys are running.", a: [रहे, रहा, रही, रहना], why: "रहे agrees with the plural masculine subject लड़के."}
+          - {q: "लड़कियाँ खेल ___ हैं।", en: "The girls are playing.", a: [रही, रहा, रहे, रहना], why: "Feminine plural takes रही in this continuous form."}
+          - {q: "दो ___ आए।", en: "Two boys came.", a: [लड़के, लड़का, लड़की, लड़कियाँ], why: "With दो the noun is plural, so लड़के."}
+          - {q: "मेरी दो ___ बहुत सुंदर हैं।", en: "My two sisters are very beautiful.", a: [बहनें, बहन, बहनों, भाई], why: "With दो the noun is plural बहनें, and हैं needs a plural subject."}
+          - {q: "यह ___ है।", en: "This is a small house.", a: ["छोटा घर", "छोटी घर", "छोटे घर", "छोटी घरें"], why: "घर is masculine singular, so the adjective is छोटा."}
+          - {q: "राम रोज़ सुबह चाय ___ है।", en: "Ram drinks tea every morning.", a: [पीता, "पी रहा", पीया, पीती], why: "रोज़ सुबह shows a habit, so the present habitual पीता is used."}
+          - {q: "सीता अभी फल ___ रही है।", en: "Sita is eating fruit right now.", a: [खा, खाना, खाया, "खाएगी"], why: "रही है marks an action happening now, so the bare stem खा is used."}
+          - {q: "लड़के हर रविवार बाज़ार ___ हैं।", en: "The boys go to the market every Sunday.", a: [जाते, जाती, जाता, जाना], why: "हर रविवार is a habit, so present habitual जाते agrees with लड़के."}
+          - {q: "बच्चे अभी सो ___ हैं।", en: "The children are sleeping right now.", a: [रहे, रहा, रही, रहना], why: "अभी marks an action happening now, so the continuous सो रहे हैं is used."}
+          - {q: "पिताजी रोज़ सुबह ___ हैं।", en: "Father walks every morning.", a: [टहलते, "टहल रहा", टहलती, टहलना], why: "रोज़ सुबह shows a habit, so the present habitual टहलते is used."}
+          - {q: "तुम अभी क्या ___ हो?", en: "What are you doing right now?", a: ["कर रहे", "करना", "किया", "करूँ"], why: "अभी asks about an action happening now, so the continuous कर रहे is used."}
+          - {q: "___ कहाँ जा रहे हैं?", en: "Where are you going? (polite)", a: [आप, तुम, तू, वह], why: "आप is the polite form of 'you' and takes हैं."}
+          - {q: "___ कहाँ जा रहे हो?", en: "Where are you going? (familiar)", a: [तुम, तू, वे, मैं], why: "तुम is the familiar form of 'you' and takes हो."}
+          - {q: "आपका नाम क्या ___?", en: "What is your name?", a: [है, हैं, हो, हूँ], why: "The verb agrees with the singular noun नाम, so है is used."}
+          - {q: "आप क्या ___ हैं?", en: "What do you want? (polite)", a: [चाहते, चाहता, चाहूँ, चाहना], why: "आप takes the plural form चाहते."}
+
+  level-3:
+    vocabulary:
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - समझना | samajhna | to understand
+          - सीखना | seekhna | to learn
+          - सिखाना | sikhaana | to teach
+          - याद करना | yaad karna | to remember
+          - भूलना | bhoolna | to forget
+          - सोचना | sochna | to think
+          - चुनना | chunna | to choose
+          - बदलना | badalna | to change
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - मदद करना | madad karna | to help
+          - इंतज़ार करना | intzaar karna | to wait
+          - शुरू करना | shuru karna | to begin
+          - ख़त्म करना | khatam karna | to finish
+          - बचाना | bachaana | to save
+          - खोजना | khojna | to search for
+          - छोड़ना | chhodna | to leave
+          - मिलना | milna | to meet
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - सवाल | sawaal | question
+          - जवाब | jawaab | answer
+          - कहानी | kahaani | story
+          - ख़बर | khabar | news
+          - सफ़र | safar | journey
+          - मौक़ा | mauqa | opportunity
+          - फ़ायदा | faayda | benefit
+          - नुक़सान | nuqsaan | loss
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - आसान | aasaan | easy
+          - मुश्किल | mushkil | difficult
+          - ज़रूरी | zaroori | necessary
+          - मुमकिन | mumkin | possible
+          - शांत | shaant | calm
+          - तैयार | taiyaar | ready
+          - साफ़ | saaf | clean
+          - मशहूर | mashhoor | famous
+      - ask: [meaning, recall]
+        show_reading: true
+        words:
+          - हमेशा | hamesha | always
+          - अक्सर | aksar | often
+          - कभी-कभी | kabhi-kabhi | sometimes
+          - शायद | shaayad | perhaps
+          - जल्दी | jaldi | quickly
+          - देर | der | delay
+          - अभी | abhi | right now
+          - पहले | pehle | before
+
+    grammar:
+      - instruction: Fill the gap.
+        choices:
+          - {q: "मैंने कल एक किताब ___।", en: "I read a book yesterday.", a: [पढ़ी, पढ़ा, पढ़े, पढ़ना], why: "With ने the verb agrees with the feminine object किताब, so पढ़ी."}
+          - {q: "उसने दो सेब ___।", en: "He ate two apples.", a: [खाए, खाया, खाई, खाना], why: "With ने the verb agrees with the masculine plural object सेब, so खाए."}
+          - {q: "राम ने सीता को ___।", en: "Ram saw Sita.", a: [देखा, देखी, देखे, देखना], why: "With ने and an object marked by को, the verb takes the default masculine singular देखा."}
+          - {q: "लड़कियों ने गाना ___।", en: "The girls sang a song.", a: [गाया, गाई, गाए, गाना], why: "With ने the verb agrees with the masculine singular object गाना, so गाया."}
+          - {q: "मैंने पत्र ___।", en: "I wrote a letter.", a: [लिखा, लिखी, लिखे, लिखना], why: "With ने the verb agrees with the masculine object पत्र, so लिखा."}
+          - {q: "हमने किताबें ___।", en: "We read the books.", a: [पढ़ीं, पढ़ा, पढ़े, पढ़ना], why: "With ने the verb agrees with the feminine plural object किताबें, so पढ़ीं."}
+          - {q: "उसने मुझे ___।", en: "He called me.", a: [बुलाया, बुलाई, बुलाए, बुलाना], why: "मुझे is an object pronoun, so the verb takes the default masculine singular बुलाया."}
+          - {q: "राम कल ___।", en: "Ram went yesterday.", a: [गया, गई, जाते, जाना], why: "There is no ने with the intransitive verb जाना, so it agrees with राम: गया."}
+          - {q: "लड़की कल ___।", en: "The girl came yesterday.", a: [आई, आया, आए, आना], why: "Without ने the verb agrees with the feminine subject लड़की, so आई."}
+          - {q: "राम कल स्कूल ___।", en: "Ram will go to school tomorrow.", a: [जाएगा, "जाऊँगा", गया, जाता], why: "राम is masculine singular, and its future form is जाएगा."}
+          - {q: "सीता कल ___।", en: "Sita will come tomorrow.", a: [आएगी, आएगा, आई, आती], why: "The future agrees with the feminine subject सीता, so आएगी."}
+          - {q: "हम कल ___।", en: "We will eat tomorrow.", a: ["खाएँगे", खाएगा, खाएगी, खाया], why: "With हम the future plural is खाएँगे."}
+          - {q: "तुम लोग कब ___?", en: "When will you people come?", a: [आओगे, आए, "आते हो", आना], why: "तुम लोग is plural, so the future is आओगे."}
+          - {q: "वे कल ___।", en: "They will go tomorrow.", a: ["जाएँगे", जाएगा, जाएगी, गए], why: "With plural वे the future is जाएँगे."}
+          - {q: "राम कल पत्र ___।", en: "Ram will write a letter tomorrow.", a: [लिखेगा, लिखेगी, लिखा, लिखता], why: "The masculine singular future of लिखना is लिखेगा."}
+          - {q: "राम हिंदी ___ है।", en: "Ram can speak Hindi.", a: ["बोल सकता", "बोलना", "बोलूँ", "बोल सकती"], why: "सकना follows the bare verb stem, and it agrees with राम: बोल सकता."}
+          - {q: "मुझे चाय ___।", en: "I want tea.", a: [चाहिए, चाहता, चाहती, "चाहूँ"], why: "चाहिए is invariable and means 'is wanted'."}
+          - {q: "तुम्हें जल्दी ___।", en: "You should go early.", a: ["जाना चाहिए", "जाता चाहिए", "जाना चाहता", "गया चाहिए"], why: "चाहिए with an infinitive means 'should'."}
+          - {q: "राम आज नहीं ___ सकता।", en: "Ram cannot come today.", a: [आ, "आना", "आता", "आया"], why: "सकना takes the bare verb stem before it: आ सकता."}
+          - {q: "क्या राम यह किताब ___ सकता है?", en: "Can Ram read this book?", a: [पढ़, "पढ़ना", "पढ़ता", "पढ़ा"], why: "सकना takes the bare verb stem पढ़."}
+          - {q: "आपको क्या ___ है?", en: "What do you want?", a: [चाहिए, चाहता, चाहते, "चाहूँ"], why: "चाहिए never changes for gender or person."}
+          - {q: "वह चाय ___ स्कूल जाता है।", en: "He drinks tea and goes to school.", a: ["पीकर", "पीना", "पिया", "पीते"], why: "कर joins the first action to the next, so पीकर means 'having drunk'."}
+          - {q: "राम खाना ___ फ़िल्म देखेगा।", en: "Ram will eat and then watch a film.", a: ["खाकर", "खाना", "खाया", "खाते"], why: "खाकर means 'having eaten' and links the two actions."}
+          - {q: "बच्चे खेल ___ सो गए।", en: "The children played and then fell asleep.", a: [कर, की, को, ने], why: "खेल कर (खेलकर) means 'having played', linking the actions."}
+          - {q: "पत्र ___ वह चला गया।", en: "Having written the letter, he left.", a: ["लिखकर", "लिखा", "लिखना", "लिखते"], why: "लिखकर means 'having written' and comes before the main verb."}
+          - {q: "हाथ ___ भोजन करो।", en: "Wash your hands and eat.", a: ["धोकर", "धोना", "धोया", "धोते"], why: "धोकर means 'having washed' and links the two actions."}
+          - {q: "राम सीता ___ बड़ा है।", en: "Ram is older than Sita.", a: [से, में, पर, को], why: "से after the person compared with marks 'than'."}
+          - {q: "वह सबसे ___ लड़का है।", en: "He is the tallest boy.", a: [लंबा, लंबी, लंबे, लंबाई], why: "With सबसे the masculine singular adjective लंबा agrees with लड़का."}
+          - {q: "मेरा कमरा तुम्हारे कमरे ___ साफ़ है।", en: "My room is cleaner than your room.", a: [से, में, पर, को], why: "से after the comparison point means 'than'."}
+          - {q: "चाय दूध ___ गरम है।", en: "The tea is hotter than the milk.", a: [से, में, पर, को], why: "से marks what is compared against: hotter than the milk."}
+          - {q: "यह कप सबसे ___ है।", en: "This cup is the cheapest.", a: [सस्ता, सस्ती, सस्ते, सस्ताई], why: "कप is masculine singular, so the superlative adjective is सस्ता."}
+
+    reading:
+      - passages:
+          - text: "राहुल सुबह छह बजे उठता है। वह पहले नहाता है, फिर चाय पीता है। सात बजे वह साइकिल से दफ़्तर जाता है।"
+            questions:
+              - {q: "When does Rahul get up?", a: ["At six in the morning", "At seven in the morning", "At six in the evening", "At eight in the morning"], why: "The passage says he gets up at six in the morning."}
+              - {q: "What does he do first after getting up?", a: ["He bathes", "He drinks tea", "He goes to the office", "He eats breakfast"], why: "The passage says he first bathes and then drinks tea."}
+              - {q: "How does he go to the office?", a: ["By bicycle", "By bus", "On foot", "By car"], why: "The passage says he goes to the office by bicycle."}
+          - text: "मेरा नाम अनीता है। मैं दिल्ली में रहती हूँ। मेरे पिता डॉक्टर हैं और मेरी माँ स्कूल में पढ़ाती हैं।"
+            questions:
+              - {q: "Where does Anita live?", a: ["In Delhi", "In Mumbai", "In Jaipur", "In Kolkata"], why: "Anita says she lives in Delhi."}
+              - {q: "What does her father do?", a: ["He is a doctor", "He is a teacher", "He is a driver", "He is a shopkeeper"], why: "The passage says her father is a doctor."}
+              - {q: "What does her mother do?", a: ["She teaches in a school", "She works in a hospital", "She drives a bus", "She stays at home"], why: "The passage says her mother teaches in a school."}
+          - text: "कल बहुत बारिश हुई। स्कूल बंद था, इसलिए बच्चे घर में रहे। उन्होंने दिन भर कार्टून देखे और खेल खेले।"
+            questions:
+              - {q: "What was the weather like yesterday?", a: ["It rained heavily", "It was sunny", "It was very cold", "It was windy"], why: "The passage says it rained heavily yesterday."}
+              - {q: "What did the children do all day?", a: ["Watched cartoons and played", "Studied for school", "Went to the market", "Slept all day"], why: "The passage says they watched cartoons and played all day."}
+              - {q: "What was closed yesterday?", a: ["The school", "The market", "The hospital", "The park"], why: "The passage says the school was closed."}
+          - text: "मेरी छोटी बहन सोनू को किताबें बहुत पसंद हैं। वह रोज़ रात को सोने से पहले एक कहानी पढ़ती है। आज उसने एक नई किताब खरीदी।"
+            questions:
+              - {q: "Who is Sonu?", a: ["The writer's younger sister", "The writer's older sister", "The writer's friend", "The writer's neighbour"], why: "The passage calls Sonu the writer's younger sister."}
+              - {q: "What does Sonu do before sleeping every night?", a: ["She reads a story", "She watches television", "She does her homework", "She writes a letter"], why: "The passage says she reads a story before sleeping every night."}
+              - {q: "What did Sonu do today?", a: ["She bought a new book", "She went to the library", "She wrote a story", "She sold a book"], why: "The passage says she bought a new book today."}
+          - text: "हमारे घर के पास एक छोटा बाज़ार है। वहाँ सब्ज़ियाँ सस्ती हैं, लेकिन फल महँगे हैं। हम हर शनिवार वहाँ से सामान लाते हैं।"
+            questions:
+              - {q: "What is near the writer's house?", a: ["A small market", "A big school", "A hospital", "A park"], why: "The passage says there is a small market near the writer's house."}
+              - {q: "What is cheap in the market?", a: ["Vegetables", "Fruit", "Clothes", "Milk"], why: "The passage says the vegetables there are cheap."}
+              - {q: "When do they go there?", a: ["Every Saturday", "Every Sunday", "Every Monday", "Every evening"], why: "The passage says they bring things from there every Saturday."}
+          - text: "रवि को हिंदी फ़िल्में देखना पसंद है, पर उसकी पत्नी को किताबें पढ़ना ज़्यादा अच्छा लगता है। शाम को वे अक्सर साथ में बैठकर अलग-अलग चीज़ें करते हैं।"
+            questions:
+              - {q: "What does Ravi like?", a: ["Watching Hindi films", "Reading books", "Cooking", "Listening to music"], why: "The passage says Ravi likes watching Hindi films."}
+              - {q: "What does Ravi's wife enjoy more?", a: ["Reading books", "Watching films", "Shopping", "Dancing"], why: "The passage says his wife enjoys reading books more."}
+              - {q: "What do they often do in the evening?", a: ["Sit together and do different things", "Go to the cinema", "Cook dinner together", "Walk in the park"], why: "The passage says they often sit together in the evening and do different things."}
+          - text: "सुनीता ने कल एक नई साड़ी खरीदी। साड़ी लाल और सुनहरी थी। उसने उसे रविवार को पहनने का फ़ैसला किया, क्योंकि उस दिन उसकी सहेली की शादी है।"
+            questions:
+              - {q: "What did Sunita buy yesterday?", a: ["A new sari", "A new dress", "A new book", "A new bag"], why: "The passage says Sunita bought a new sari yesterday."}
+              - {q: "What colour was the sari?", a: ["Red and gold", "Blue and white", "Green and yellow", "Black and red"], why: "The passage says the sari was red and gold."}
+              - {q: "When will she wear it?", a: ["On Sunday", "On Monday", "Tomorrow", "On her birthday"], why: "The passage says she decided to wear it on Sunday."}
+          - text: "मेरे दादाजी रोज़ सुबह पार्क में टहलते हैं। वहाँ वे अपने दो दोस्तों से मिलते हैं। तीनों मिलकर चाय पीते हैं और पुरानी यादों की बातें करते हैं।"
+            questions:
+              - {q: "Where does the writer's grandfather walk every morning?", a: ["In the park", "At the market", "In the school", "At home"], why: "The passage says he walks in the park every morning."}
+              - {q: "How many friends does he meet there?", a: ["Two", "One", "Three", "Four"], why: "The passage says he meets his two friends there."}
+              - {q: "What do the three of them do together?", a: ["Drink tea and talk about old memories", "Play chess", "Read the newspaper", "Cook breakfast"], why: "The passage says the three drink tea and talk about old memories."}

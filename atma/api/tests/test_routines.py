@@ -3,11 +3,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from main import app, complete_task_record
-from utils import auth, governance
+from utils.dharma import complete_task_record
+from utils import governance
 from utils.daily import run
 from utils.data import TaskCreate
 from utils.routines import Routine, progress, window
@@ -50,29 +49,27 @@ def test_concurrent_weekly_and_revision_history(clean_db):
 
 
 def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
-    import main
+    from utils import dharma
     class Clock(datetime):
         @classmethod
         def now(cls,tz=None):
             return clock
-    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(dharma, "datetime", Clock)
     clock = datetime(2027,1,4,12,tzinfo=timezone.utc)
     task = governance.create(TaskCreate(title="Practice guitar",routine=Routine(kind="weekly",count=3)),1,1)
     awards = []
     for offset in [0,1,3,5,7]:
         clock = datetime(2027,1,4+offset,12,tzinfo=timezone.utc)
         awards.append(complete_task_record(task["id"],None)["points_earned"])
-    assert awards == [10,10,10,0,10]
+    assert awards == [10,10,10,0,11]  # the kept week adds 10% to the next
 
 
-def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
-    monkeypatch.setenv("ATMA_AGENT_TOKEN","routine-owner")
-    auth.load_agent_registry.cache_clear()
-    client = TestClient(app,headers={"Authorization":"Bearer routine-owner"})
+def test_api_tag_and_schedule_edit_and_snapshot(clean_db, owner_app):
+    client = owner_app
     tag = clean_db.query("insert into tags(name,category) values ('Climbing','physical') returning id")[0]["id"]
     rule = {"kind":"weekly","count":3,"timezone":"America/New_York"}
     result = client.post("/api/tasks",json=dict(title="Evening session",tag_id=tag,routine=rule))
-    assert result.status_code == 200, result.text
+    assert result.status_code == 201, result.text
     task = result.json()
     assert task["classification"]["tag_id"] == tag and task["routine"] == rule
     assert run()["classified"] == 0
@@ -85,12 +82,11 @@ def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
     assert listed["progress"]["done"] == 1 and listed["progress"]["target"] == 3
     changed = client.patch(url,json={"title":"Practice guitar","description":None,"tag_id":None,"routine":None}).json()
     assert changed["classification"]["path"] == ["Music","Guitar"] and not changed["is_recurring"]
-    history = client.get("/api/completed").json()[0]
+    history = client.get("/api/completions").json()[0]
     assert history["check_in"]["title"] == "Evening session" and history["notes"] == "Two routes"
     assert history["task_title"] == "Evening session"
     assert history["check_in"]["tag_ids"] == [tag]
     assert history["check_in"]["tag_paths"] == [["Physical","Climbing"]]
-    auth.load_agent_registry.cache_clear()
 
 
 def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):
@@ -123,3 +119,54 @@ def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):
     assert snapshot["history"][0]["title"] == "Go to the gym"
     assert snapshot["history"][0]["check_in"]["tag_paths"] == [["Physical","Movement"]]
     assert snapshot["tasks"][0]["routine"] == rule
+
+
+def test_bounded_interval_calendar_and_quota_use_the_same_anchor(clean_db):
+    from utils.agenda import schedule
+    from datetime import date
+    from utils.dharma import DharmaError
+    rule = Routine(kind="interval", count=2, starts_on="2027-03-13", ends_on="2027-03-17",
+                   timezone="America/New_York")
+    task = governance.create(TaskCreate(title="Collect supplies", kind="errand", routine=rule), 1, 1)
+    clean_db.query("INSERT INTO task_completions(task_id, completed_at, points) VALUES (%s, '2027-03-15 02:00Z', 0)",
+                   (task["id"],))
+    items = schedule(1, date(2027, 3, 12), 7, "UTC")
+    assert [(item.day.day, item.done) for item in items] == [(13, 1), (15, 0), (17, 0)]
+    assert all(i.kind == "errand" and i.at is None for i in items)
+    old = Routine(kind="interval", count=1, ends_on="2000-01-01")
+    governance.edit(task["id"], dict(routine=old))
+    with pytest.raises(DharmaError) as exc:
+        complete_task_record(task["id"], None)
+    assert exc.value.status_code == 409
+    with pytest.raises(ValidationError):
+        Routine(kind="interval", count=1, starts_on="2027-03-13", ends_on="2027-03-12")
+
+
+def test_bounded_week_starts_fresh_and_limits_verification_windows():
+    from utils.dokim_runner import routine_period_day_windows
+    monday = datetime(2027, 1, 4, 12, tzinfo=timezone.utc)
+    rule = Routine(kind="weekly", count=1, starts_on="2027-01-06", ends_on="2027-01-07").model_dump()
+    assert progress(rule, monday, monday + timedelta(days=2), [monday])["can_check_in"]
+    task = {"routine": rule, "created_at": monday.isoformat()}
+    windows = routine_period_day_windows(task, monday + timedelta(days=4))
+    assert [left.day for left, right in windows] == [6, 7]
+
+
+def test_calendar_uses_routine_home_day_when_viewer_is_a_day_behind(clean_db, monkeypatch):
+    from utils import agenda
+    from datetime import date
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 5, 2, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(agenda, "datetime", Clock)
+    task = governance.create(TaskCreate(title="Practice", routine=Routine(
+        kind="weekly", count=7, timezone="UTC", starts_on="2027-01-04")), 1, 1)
+    clean_db.query("INSERT INTO task_completions(task_id, completed_at, points) VALUES (%s, '2027-01-04 20:00Z', 0)",
+                   (task["id"],))
+    items = agenda.schedule(1, date(2027, 1, 4), 7, "America/Los_Angeles")
+    assert len(items) == 7 and not any(i.weekly for i in items)
+    assert [i.day.day for i in items if i.current] == [5]
+    assert [i.day.day for i in items if i.done] == [4]

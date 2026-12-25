@@ -5,7 +5,7 @@ description: Run strict structural, lexical, dense semantic collision/cross-bran
 
 # Auditing Atma's Soul Tree
 
-Run the full non-self-grading verification suite in order (see `atma/soul_tree/AGENTS.md` and `.agents/agents/soul-tree/auditor.md`):
+Run the full non-self-grading verification suite in order (see `atma/soul_tree/AGENTS.md` and `.agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md`):
 
 ```bash
 atma/bin/atma soul-tree validate --json

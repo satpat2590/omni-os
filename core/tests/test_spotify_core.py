@@ -50,7 +50,9 @@ def test_loopback_pkce_connect_custom_store_and_no_secret_console(tmp_path, caps
     for thread in threads:
         thread.join(timeout=5)
     assert callbacks and "Spotify connected" in callbacks[0]
-    assert calls[0][1]["consumers"] == ()
+    # Reconnecting keeps the consumers already configured (None = unchanged), so a domain
+    # that consumes Spotify is not silently detached by a token refresh.
+    assert calls[0][1]["consumers"] is None
     assert calls[0][1]["options"]["credentials_file"] == str(tmp_path/"custom.env")
     assert TokenStore(tmp_path/"custom.env").read()[PREFIX+"REFRESH_TOKEN"] == "private-test-refresh"
     output = capsys.readouterr().out
@@ -84,8 +86,12 @@ def test_foreground_polling_honors_interval_quota_and_disable():
 
 
 def test_spotify_core_sink_retention_and_no_atma_handoff(omni_db_url):
-    manager = runtime.PluginManager(omni_db_url, env={PREFIX+"ACCESS_TOKEN": "test-access"},
-                                   command_runner=lambda *args: pytest.fail("Spotify must not call Atma"))
+    def runner(argv, input_text, *_):
+        # Atma may learn that Spotify works. It never gets a record, and Dokim never runs.
+        if argv[1:3] != ["plugin", "health-report"] or input_text is not None:
+            pytest.fail("Spotify must not hand records to Atma")
+        return runtime.CommandResult(0, "", "")
+    manager = runtime.PluginManager(omni_db_url, env={PREFIX+"ACCESS_TOKEN": "test-access"}, command_runner=runner)
     now = datetime.now(timezone.utc)
     def transport(method, url, headers, timeout):
         return 200, {"items": [{"played_at": now.isoformat(), "track": {"id": "track", "name": "Track"}}], "next": None}
@@ -108,7 +114,7 @@ def test_spotify_core_sink_retention_and_no_atma_handoff(omni_db_url):
         # Config validation happens before persisting invalid ETL values.
         with pytest.raises(ValueError, match="integer"):
             manager.configure("spotify", options={"retention_days": {"recently_played": "7"}})
-        with pytest.raises(ValueError, match="domain-neutral"):
+        with pytest.raises(ValueError, match="not Atma-compatible"):
             manager.configure("spotify", consumers=("atma",))
     finally:
         register_plugin(SpotifyPlugin(), replace=True)

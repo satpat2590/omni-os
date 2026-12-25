@@ -2,10 +2,13 @@
 // saved first, so a retry — after a lost connection, a closed tab or a crash — reuses the same id
 // and the bridge returns the original receipt instead of counting it twice.
 import { ApiError, api, type CompletionReceipt, type Connection, newRequestId, Offline } from "../api/client";
-import { queueStore } from "./db";
+import { adoptUnscoped, hostScope, queueStore } from "./db";
 
 export interface QueuedCheckIn {
   requestId: string;
+  /** The host it is for (`hostScope`). A record queued before this field existed has none, and the
+   *  first host to read the queue adopts it, as every host would have before. */
+  scope?: string;
   taskId: number;
   taskTitle: string;
   notes: string;
@@ -38,6 +41,7 @@ export async function checkIn(
   const now = new Date().toISOString();
   const item: QueuedCheckIn = {
     requestId: newRequestId(),
+    scope: hostScope(conn),
     taskId: task.id,
     taskTitle: task.title,
     notes,
@@ -61,9 +65,12 @@ export async function checkIn(
   }
 }
 
-export async function pending(): Promise<QueuedCheckIn[]> {
-  const items = await queueStore.all<QueuedCheckIn>();
-  return items.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+/** This host's check-ins waiting to be sent, oldest first. Another host's are left where they are. */
+export async function pending(conn: Pick<Connection, "bridge" | "username">): Promise<QueuedCheckIn[]> {
+  const scope = hostScope(conn);
+  await adoptUnscoped(scope);
+  const mine = (await queueStore.all<QueuedCheckIn>()).filter((item) => item.scope === scope);
+  return mine.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
 }
 
 export interface ReplayResult {
@@ -72,21 +79,24 @@ export interface ReplayResult {
   remaining: number;
 }
 
-let running: Promise<ReplayResult> | null = null;
+const running = new Map<string, Promise<ReplayResult>>();
 
-/** Send what is queued, oldest first, each with its own request id. One replay runs at a time. */
+/** Send this host's queue, oldest first, each with its own request id. One replay per host at a time. */
 export function replay(conn: Connection): Promise<ReplayResult> {
-  if (!running) {
-    running = replayOnce(conn).finally(() => {
-      running = null;
+  const scope = hostScope(conn);
+  let current = running.get(scope);
+  if (!current) {
+    current = replayOnce(conn).finally(() => {
+      running.delete(scope);
     });
+    running.set(scope, current);
   }
-  return running;
+  return current;
 }
 
 async function replayOnce(conn: Connection): Promise<ReplayResult> {
   const result: ReplayResult = { sent: 0, refused: [], remaining: 0 };
-  const items = await pending();
+  const items = await pending(conn);
   for (const [index, item] of items.entries()) {
     try {
       await send(conn, item);

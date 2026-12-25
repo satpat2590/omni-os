@@ -5,7 +5,7 @@ from pathlib import Path
 import psycopg2
 import pytest
 
-from main import complete_task_record, fetch_completion_rows, transform_completion_rows
+from utils.dharma import complete_task_record, fetch_completion_rows, transform_completion_rows
 from utils import connections
 
 MCP = Path(__file__).resolve().parents[2] / "mcp"

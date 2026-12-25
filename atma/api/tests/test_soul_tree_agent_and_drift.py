@@ -53,7 +53,7 @@ from utils.classifiers.base import SoulTreeView  # noqa: E402
 from utils.classifiers.runtime import ModelArtifactManifest, compute_tree_hash  # noqa: E402
 
 PLUGIN_DIR = REPO_ROOT / ".agents" / "plugins" / "omni-soul-tree"
-MIRROR_DIR = REPO_ROOT / ".agents" / "agents" / "soul-tree"
+SCOPE_DIR = REPO_ROOT / ".agents" / "agents" / "soul-tree"
 PRE_COMMIT_HOOK = REPO_ROOT / "scripts" / "hooks" / "pre-commit"
 
 
@@ -192,10 +192,8 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
         assert (PLUGIN_DIR / "agents" / agent_name).is_file()
     for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
         assert (PLUGIN_DIR / "skills" / skill_name / "SKILL.md").is_file()
-    for mirror_file in ("manifest.yaml", "triager.md", "curator.md", "auditor.md", "trainer.md"):
-        assert (MIRROR_DIR / mirror_file).is_file()
 
-    manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((SCOPE_DIR / "manifest.yaml").read_text(encoding="utf-8"))
     assert manifest["scope"] == "soul-tree"
     assert manifest["hygiene_invariants"]["global_node_cap"] is None
     assert "atma/soul_tree/**" in manifest["allowed_globs"]
@@ -204,8 +202,7 @@ def test_plugin_bundle_and_cross_harness_manifest_conform_to_specs():
     assert manifest["drift_policy"] == "atma/soul_tree/drift_policy.yaml"
     assert set(manifest["roles"]) >= {"triager", "curator", "auditor", "trainer"}
     triager_role = manifest["roles"]["triager"]
-    assert triager_role["file"] == ".agents/agents/soul-tree/triager.md"
-    assert triager_role["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-triager.md"
+    assert triager_role["file"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-triager.md"
     assert triager_role["can_edit_tree"] is False
     assert triager_role["can_approve_audit"] is False
     assert triager_role["can_promote_model"] is False
@@ -243,10 +240,8 @@ def test_folder_agents_cross_harness_skill_parity_and_triager_contract(monkeypat
     claude_md = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "@AGENTS.md" in claude_md
     assert "atma/soul_tree/AGENTS.md" in claude_md
-    for skill in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
-        assert skill in claude_md
 
-    # Byte-for-byte parity between cross-harness .agents/skills, .claude/skills, and plugin skills
+    # One copy of each skill: .claude/skills and the plugin link to .agents/skills
     cross_skills_dir = REPO_ROOT / ".agents" / "skills"
     claude_skills_dir = REPO_ROOT / ".claude" / "skills"
     for skill_name in ("soul-tree-probe", "soul-tree-curate", "soul-tree-audit", "soul-tree-retrain"):
@@ -265,13 +260,10 @@ def test_folder_agents_cross_harness_skill_parity_and_triager_contract(monkeypat
 
     # Triager role contract checks
     plugin_triager = (PLUGIN_DIR / "agents" / "soul-tree-triager.md").read_text(encoding="utf-8")
-    mirror_triager = (MIRROR_DIR / "triager.md").read_text(encoding="utf-8")
     assert plugin_triager.lstrip().startswith("---")
     assert "name: soul-tree-triager" in plugin_triager
     assert "atma/bin/atma soul-tree probe" in plugin_triager
     assert "atma/bin/atma soul-tree board" in plugin_triager
-    assert "atma/bin/atma soul-tree probe" in mirror_triager
-    assert "atma/bin/atma soul-tree board" in mirror_triager
 
     # Governance hardening: guard_scope.py blocks edits to atma/soul_tree/AGENTS.md under OMNI_SCOPE=soul-tree
     guard = _load_module("guard_scope_agents_check", PLUGIN_DIR / "hooks" / "guard_scope.py")
@@ -358,7 +350,7 @@ def test_guard_scope_hook_enforces_allowlist_and_security_boundaries(tmp_path, m
     repo.mkdir()
     subprocess.run(["git", "init", "-b", "agent/antigravity/omni-44-soul-tree-test"], cwd=repo, check=True, capture_output=True)
     (repo / ".agents" / "agents" / "soul-tree").mkdir(parents=True)
-    shutil.copy2(MIRROR_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
+    shutil.copy2(SCOPE_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
 
     def call_guard(tool: str, args: dict):
         return guard.evaluate_pre_tool_use(
@@ -713,7 +705,7 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
     assert any("expand-check --against v2-baseline" in cmd for cmd in t1_eval["recommended_commands"])
 
     # Tier 1 also handles rename detection cleanly
-    renamed_tree = rename_node(base_tree, "mental/mathematics/calculus", "Differential and Integral Calculus")
+    renamed_tree = rename_node(base_tree, "mental/mathematics/topology", "Topology and Shape")
     ren_diff = diff_snapshots(base_snap, build_snapshot(renamed_tree, tag="ren"))
     assert len(ren_diff["moved_or_renamed"]) == 1
     assert ren_diff["moved_or_renamed"][0]["kind"] == "renamed"
@@ -747,9 +739,9 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
     assert "Tier 2" in render_drift_report(t2_l1_eval)
 
     # Tier 2 via node removal
-    t2_rem = remove_node(base_tree, "physical/strength-training/push-ups")
+    t2_rem = remove_node(base_tree, "mental/mathematics/topology")
     t2_rem_diff = diff_snapshots(base_snap, build_snapshot(t2_rem, tag="t2-rem"))
-    assert t2_rem_diff["removed"] == ["physical/strength-training/push-ups"]
+    assert t2_rem_diff["removed"] == ["mental/mathematics/topology"]
     assert evaluate_drift(t2_rem_diff, policy=policy)["tier"] == 2
 
     # save_snapshot with --mark-trained --manifest verifies tree_hash match
@@ -980,11 +972,15 @@ def test_soul_tree_pack_resolution_and_backwards_compatibility(tmp_path, monkeyp
 def test_committed_latest_snapshot_is_a_pointer():
     latest = DEFAULT_SNAPSHOTS_DIR / "latest.json"
     pointer = json.loads(latest.read_text(encoding="utf-8"))
-    assert pointer == {"snapshot": "v2-wave2-reading.json"}
+    assert list(pointer.keys()) == ["snapshot"]
+    target_name = pointer["snapshot"]
+    assert isinstance(target_name, str) and target_name.endswith(".json")
+    target_path = DEFAULT_SNAPSHOTS_DIR / target_name
+    assert target_path.is_file()
     loaded = load_snapshot("latest")
-    direct = load_snapshot(DEFAULT_SNAPSHOTS_DIR / "v2-wave2-reading.json")
+    direct = load_snapshot(target_path)
     assert loaded["structure_hash"] == direct["structure_hash"]
-    assert loaded["tag"] == "v2-wave2-reading"
+    assert loaded["tag"] == direct["tag"]
     assert "nodes" in loaded and "nodes" not in pointer
 
 
@@ -1039,7 +1035,7 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     subprocess.run(["git", "config", "user.name", "Test Bot"], cwd=repo, check=True)
 
     (repo / ".agents" / "agents" / "soul-tree").mkdir(parents=True)
-    shutil.copy2(MIRROR_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
+    shutil.copy2(SCOPE_DIR / "manifest.yaml", repo / ".agents" / "agents" / "soul-tree" / "manifest.yaml")
     (repo / "atma").mkdir()
     (repo / "atma" / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy2(REPO_ROOT / "atma" / "cli.py", repo / "atma" / "cli.py")
@@ -1059,12 +1055,12 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
 
     # 1. Stage Odin classifier file on agent/*/omni-*-soul-tree* branch -> rejected by mutual deny_only fence
     (repo / "atma" / "api" / "utils" / "classifiers").mkdir(parents=True, exist_ok=True)
-    (repo / "atma" / "api" / "utils" / "classifiers" / "coarse_to_fine.py").write_text("# odin\n", encoding="utf-8")
-    subprocess.run(["git", "add", "atma/api/utils/classifiers/coarse_to_fine.py"], cwd=repo, check=True)
+    (repo / "atma" / "api" / "utils" / "classifiers" / "flat_fusion.py").write_text("# odin\n", encoding="utf-8")
+    subprocess.run(["git", "add", "atma/api/utils/classifiers/flat_fusion.py"], cwd=repo, check=True)
     proc_bad = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
     assert proc_bad.returncode == 1
     assert "Soul Tree scope fence rejected" in proc_bad.stderr
-    assert "coarse_to_fine.py" in proc_bad.stderr
+    assert "flat_fusion.py" in proc_bad.stderr
 
     # 2. Override OMNI_ALLOW_OUT_OF_SCOPE=1 -> passes
     env_override = dict(env, OMNI_ALLOW_OUT_OF_SCOPE="1")
@@ -1072,7 +1068,7 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
     assert proc_override.returncode == 0
 
     # 3. Unstage Odin file, stage an in-scope valid Soul Tree edit -> runs validate + audit --strict and passes
-    subprocess.run(["git", "reset", "HEAD", "atma/api/utils/classifiers/coarse_to_fine.py"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "reset", "HEAD", "atma/api/utils/classifiers/flat_fusion.py"], cwd=repo, check=True, capture_output=True)
     save_tree(_sample_tree(), repo / "atma" / "soul_tree" / "omni_soul_tree.yaml")
     subprocess.run(["git", "add", "atma/soul_tree/omni_soul_tree.yaml"], cwd=repo, check=True)
     proc_ok = subprocess.run(["bash", str(PRE_COMMIT_HOOK)], cwd=repo, env=env, capture_output=True, text=True)
@@ -1095,11 +1091,10 @@ def test_pre_commit_soul_tree_scope_fence_rejects_out_of_scope_and_runs_audit(tm
 
 def test_tester_role_contract():
     """OMNI-63: the soul-tree-tester role exists, is read-only, files cards, and bans hardcoding."""
-    manifest = yaml.safe_load((MIRROR_DIR / "manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((SCOPE_DIR / "manifest.yaml").read_text(encoding="utf-8"))
     assert "tester" in manifest["roles"]
     tester = manifest["roles"]["tester"]
-    assert tester["file"] == ".agents/agents/soul-tree/tester.md"
-    assert tester["plugin_agent"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-tester.md"
+    assert tester["file"] == ".agents/plugins/omni-soul-tree/agents/soul-tree-tester.md"
     assert tester["can_edit_tree"] is False
     assert tester["can_approve_audit"] is False
     assert tester["can_promote_model"] is False
@@ -1112,6 +1107,44 @@ def test_tester_role_contract():
     assert "atma-classify eval" in plugin or "scripts/atma-classify eval" in plugin
     assert "hardcode" in plugin.lower()
 
-    mirror = (MIRROR_DIR / "tester.md").read_text(encoding="utf-8")
-    assert "NEVER" in mirror
-    assert "hardcode" in mirror.lower()
+    assert "NEVER" in plugin
+
+
+def test_governance_only_edits_stay_tier_0_and_do_not_bump_rubric_churn():
+    """Adding or editing SoulNode.governance must stay Tier 0 without triggering Odin rubric churn."""
+    base_tree = _sample_tree()
+    base_snap = build_snapshot(base_tree, tag="gov-base")
+
+    gov_tree = base_tree.copy()
+    gov_tree.get("mental/math/algebra").governance = {
+        "progress_mode": "dual",
+        "modalities": ["problem_solving"],
+        "dokim": {
+            "evidence_modes": ["quiz_session", "self_report"],
+            "participation_signals": ["study_session"],
+            "mastery_requires_assessment": True,
+        },
+        "dharma": {
+            "recommended_kind": "routine",
+            "supports_micro_goal_session": True,
+        },
+    }
+    gov_snap = build_snapshot(gov_tree, tag="gov-updated")
+    diff = diff_snapshots(base_snap, gov_snap)
+    assert diff["rubric_edited"] == []
+    assert diff["governance_edited"] == ["mental/math/algebra"]
+    assert diff["structural_churn_count"] == 0
+    assert diff["content_churn_count"] == 0
+    assert diff["content_churn_pct"] == 0.0
+
+    policy = load_drift_policy(DEFAULT_DRIFT_POLICY_PATH)
+    eval_res = evaluate_drift(diff, policy=policy)
+    assert eval_res["tier"] == 0
+
+    # Legacy snapshots lacking governance_hash must not falsely flag unannotated nodes
+    legacy_snap = json.loads(json.dumps(base_snap))
+    for n in legacy_snap["nodes"].values():
+        n.pop("governance_hash", None)
+    legacy_diff = diff_snapshots(legacy_snap, gov_snap)
+    assert legacy_diff["rubric_edited"] == []
+    assert legacy_diff["governance_edited"] == ["mental/math/algebra"]

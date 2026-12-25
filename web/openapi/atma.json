@@ -3,7 +3,7 @@
   "info": {
     "title": "Atma bridge",
     "version": "1.0.0",
-    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry. Discovery (/.well-known/atma) keeps version 1 and this document's version stays 1.0.0. It also reports commit (the checkout git SHA) and web_build (the SHA stamped into the served app). web_stale is true when that app does not match web/."
+    "description": "The REST twin of Atma's MCP tools. Pair for a credential (POST /api/pair), then send it as a bearer token. Send Idempotency-Key on writes you may retry. Discovery (/.well-known/atma) keeps version 1 and this document's version stays 1.0.0. It also reports release (the Omni release number), commit (the checkout git SHA) and web_build (the SHA stamped into the served app). web_stale is true when that app does not match web/."
   },
   "servers": [],
   "security": [
@@ -94,6 +94,269 @@
             }
           }
         }
+      }
+    },
+    "/api/auth/status": {
+      "get": {
+        "operationId": "authStatus",
+        "summary": "Whether password sign-in and pairing are enabled on this bridge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "webLogin",
+        "summary": "Sign in with username and password for a scoped web session credential",
+        "responses": {
+          "200": {
+            "description": "Signed in: store the credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebLoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebLoginBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "webLogout",
+        "summary": "Revoke the caller's own connection credential immediately",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/auth/users": {
+      "get": {
+        "operationId": "listWebUsers",
+        "summary": "List web sign-in users (owner-only; never includes password hashes)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      },
+      "post": {
+        "operationId": "upsertWebUser",
+        "summary": "Create or update a web sign-in user (owner-only)",
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebUserUpsertBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/users/{username}/disable": {
+      "parameters": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "disableWebUser",
+        "summary": "Disable a web sign-in user and revoke their active web sessions (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisabledWebUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "summary": "List granted connections and web sessions without exposing token hashes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/connections/{connection_id}/revoke": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "revokeConnection",
+        "summary": "Revoke a connection credential (owner-only; use /api/auth/logout for self)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
       }
     },
     "/api/openapi.json": {
@@ -209,6 +472,150 @@
         }
       }
     },
+    "/api/calendar": {
+      "get": {
+        "operationId": "calendar",
+        "summary": "Dharma calendar and flexible weekly goals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 42,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "title": "Timezone",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/calendar/feeds": {
+      "post": {
+        "operationId": "createCalendarFeed",
+        "summary": "Create a private link that calendar apps subscribe to (owner-only). Revoke it as a connection",
+        "responses": {
+          "201": {
+            "description": "Created: keep the link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCalendarFeed"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar.ics": {
+      "get": {
+        "operationId": "calendarFeed",
+        "summary": "Dharma as an iCalendar file, by a feed's private link",
+        "responses": {
+          "200": {
+            "description": "iCalendar",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
     "/api/tasks/{task_id}": {
       "parameters": [
         {
@@ -282,6 +689,96 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TaskFields"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTask",
+        "summary": "Permanently delete a task and its history (owner-only). Archive it to keep the history",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/tasks/{task_id}/classification": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TaskId"
+        }
+      ],
+      "post": {
+        "operationId": "reclassifyTask",
+        "summary": "Set, clear or re-suggest a task's Soul Tree node, archived tasks too",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReclassifyBody"
               }
             }
           }
@@ -1367,10 +1864,2852 @@
         "description": "Needs the `read` permission.",
         "x-atma-permission": "read"
       }
+    },
+    "/api/skill-tree/nodes/{tag_id}": {
+      "parameters": [
+        {
+          "name": "tag_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeNode",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/skill-tree/categories/{category}": {
+      "parameters": [
+        {
+          "name": "category",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSkillTreeCategory",
+        "summary": "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillTreeNodeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/board": {
+      "get": {
+        "operationId": "listBoardCards",
+        "summary": "Shared development board cards, every status by default",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BoardCard"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "open",
+                "backlog",
+                "ready",
+                "in_progress",
+                "review",
+                "blocked",
+                "done",
+                "dropped"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Scope",
+              "enum": [
+                "base",
+                "instance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Domain",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Label",
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "addBoardCard",
+        "summary": "File a card as this connection's name; never claim or move one",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCard"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardCardCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/board/{card_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BoardCardId"
+        }
+      ],
+      "get": {
+        "operationId": "getBoardCard",
+        "summary": "One board card with dependencies, blockers and history",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCardDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/board/{card_id}/comments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/BoardCardId"
+        }
+      ],
+      "post": {
+        "operationId": "commentOnBoardCard",
+        "summary": "Append a comment as this connection's name",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardComment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardCommentBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/remainder": {
+      "get": {
+        "operationId": "listTimeRemaining",
+        "summary": "Active tasks with the hours left on each, soonest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/tasks/overdue": {
+      "get": {
+        "operationId": "listOverdueTasks",
+        "summary": "Active tasks past their due date",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/tasks/due-soon": {
+      "get": {
+        "operationId": "listDueSoonTasks",
+        "summary": "Active tasks due in the next hours",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/completions/{completion_id}": {
+      "parameters": [
+        {
+          "name": "completion_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "editCompletionNotes",
+        "summary": "Replace the notes on a check-in",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionNotesResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionNotes"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tags/{tag_id}/parent": {
+      "parameters": [
+        {
+          "name": "tag_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "moveTag",
+        "summary": "Move a tag, with everything under it, inside its category (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedTag"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagParent"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summary/domains": {
+      "get": {
+        "operationId": "getDomainSummary",
+        "summary": "Tasks, check-ins and points per category",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "recent_completion_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Recent Completion Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/summary/maintenance": {
+      "get": {
+        "operationId": "getMaintenanceSnapshot",
+        "summary": "What needs attention: overdue, due soon, untagged and stale tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceSnapshotResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "recent_completion_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Recent Completion Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "stale_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Stale Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/dokim/rules": {
+      "get": {
+        "operationId": "listDokimRules",
+        "summary": "Dokim's rules per Soul Tree subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimRule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree_slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Subtree Slug",
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "saveDokimRule",
+        "summary": "Create or replace the rule with this subtree and name",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DokimRule"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DokimRuleBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dokim/rules/{rule_id}": {
+      "parameters": [
+        {
+          "name": "rule_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteDokimRule",
+        "summary": "Delete a subtree rule",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
+    "/api/dokim/precedence": {
+      "get": {
+        "operationId": "listDokimPrecedence",
+        "summary": "Which provider wins when several report the same activity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimPrecedence"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree_slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Subtree Slug",
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "record_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Record Type",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "saveDokimPrecedence",
+        "summary": "Create or replace the ranking for this subtree and record type",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DokimPrecedence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DokimPrecedenceBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dokim/precedence/{precedence_id}": {
+      "parameters": [
+        {
+          "name": "precedence_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteDokimPrecedence",
+        "summary": "Delete a provider ranking",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
+    "/api/dokim/checks": {
+      "get": {
+        "operationId": "listDokimChecks",
+        "summary": "Dokim's check queue, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimCheck"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Provider Id",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/capabilities": {
+      "get": {
+        "operationId": "getHostCapabilities",
+        "summary": "Host gateway capabilities, release metadata, and installed Omni domains",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostCapabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/overview": {
+      "get": {
+        "operationId": "getHostOverview",
+        "summary": "Host health, build sync, domain/job/plugin counts, spend, and failure summary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/domains": {
+      "get": {
+        "operationId": "listHostDomains",
+        "summary": "Registered Omni domains on this host (always includes built-in Atma)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostDomain"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "createHostDomain",
+        "summary": "Register a new custom Omni domain on this host (owner-only)",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostDomain"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostDomainCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/host/domains/raga/summary": {
+      "get": {
+        "operationId": "getRagaDomainSummary",
+        "summary": "Read-only listening summary for the Raga music domain (degrades cleanly when unconfigured)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagaSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/domains/{slug}": {
+      "parameters": [
+        {
+          "name": "slug",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteHostDomain",
+        "summary": "Remove a custom Omni domain from the host registry (owner-only; refuses built-in atma)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostDomainRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/host/jobs": {
+      "get": {
+        "operationId": "listHostJobs",
+        "summary": "Registered Omni Core jobs with schedule, budget, and latest run status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostJob"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/jobs/{name}/run": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "post": {
+        "operationId": "runHostJob",
+        "summary": "Trigger a manual run of a registered Omni Core job (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostJobRunResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
+      }
+    },
+    "/api/host/ledger": {
+      "get": {
+        "operationId": "listHostLedger",
+        "summary": "Recent Omni Core job runs from the run ledger, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HostLedgerEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/host/classifier": {
+      "get": {
+        "operationId": "getHostClassifier",
+        "summary": "Non-secret classifier configuration for this host (never returns raw API keys)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostClassifierConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "patch": {
+        "operationId": "updateHostClassifier",
+        "summary": "Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostClassifierConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostClassifierUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams": {
+      "get": {
+        "operationId": "listExams",
+        "summary": "Level exams, the owner's level in each, and past results",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Exam"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/exams/offers": {
+      "get": {
+        "operationId": "listExamOffers",
+        "summary": "Exams a guide offered, the owner's answers, and the results",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamOffer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "offerExam",
+        "summary": "Offer the owner an exam. It replaces an offer still waiting",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamOffer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamOfferBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/offers/{offer_id}/reply": {
+      "parameters": [
+        {
+          "name": "offer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "replyToExamOffer",
+        "summary": "The owner's yes or no. A yes starts the exam",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamOfferAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamOfferReply"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/written": {
+      "post": {
+        "operationId": "writeExam",
+        "summary": "Save an exam a guide wrote for a subject Atma has none for",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenExam"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExam"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/sessions": {
+      "post": {
+        "operationId": "startExam",
+        "summary": "Start an exam, or return the same one if it is already open",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/sessions/{session_id}": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getExamSession",
+        "summary": "One exam session, with answers once it is over",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm"
+      }
+    },
+    "/api/exams/sessions/{session_id}/answers": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "answerExamQuestion",
+        "summary": "Answer one question. The first response counts; repeating it is safe.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamAnswer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exams/sessions/{session_id}/stop": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "stopExam",
+        "summary": "End early; an unfinished level gets no result",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm"
+      }
     }
   },
   "components": {
     "schemas": {
+      "CompletionResponse": {
+        "properties": {
+          "check_in": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Check In"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          },
+          "task_category": {
+            "title": "Task Category",
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "was_late": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was Late"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Quality"
+          },
+          "time_spent_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Spent Minutes"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "credit_state": {
+            "default": "unverified",
+            "title": "Credit State",
+            "type": "string"
+          },
+          "source": {
+            "default": "self_report",
+            "title": "Source",
+            "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Id"
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Name"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verdict"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rationale"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "task_category",
+          "completed_at",
+          "notes",
+          "was_late",
+          "time_spent_minutes",
+          "points"
+        ],
+        "title": "CompletionResponse",
+        "type": "object"
+      },
+      "DomainSummaryItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "active_tasks": {
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "overdue_tasks": {
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
+          "due_soon_tasks": {
+            "title": "Due Soon Tasks",
+            "type": "integer"
+          },
+          "recurring_tasks": {
+            "title": "Recurring Tasks",
+            "type": "integer"
+          },
+          "completed_tasks": {
+            "title": "Completed Tasks",
+            "type": "integer"
+          },
+          "verified_completions": {
+            "default": 0,
+            "title": "Verified Completions",
+            "type": "integer"
+          },
+          "total_points": {
+            "title": "Total Points",
+            "type": "integer"
+          },
+          "verified_points": {
+            "default": 0,
+            "title": "Verified Points",
+            "type": "integer"
+          },
+          "self_verified_points": {
+            "default": 0,
+            "title": "Self Verified Points",
+            "type": "integer"
+          },
+          "unverified_points": {
+            "default": 0,
+            "title": "Unverified Points",
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Completed At"
+          }
+        },
+        "required": [
+          "category",
+          "active_tasks",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "recurring_tasks",
+          "completed_tasks",
+          "total_points"
+        ],
+        "title": "DomainSummaryItem",
+        "type": "object"
+      },
+      "DomainSummaryResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "due_soon_window_hours": {
+            "title": "Due Soon Window Hours",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DomainSummaryTotals"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainSummaryItem"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "recent_completions": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionResponse"
+            },
+            "title": "Recent Completions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "due_soon_window_hours",
+          "totals",
+          "domains",
+          "recent_completions"
+        ],
+        "title": "DomainSummaryResponse",
+        "type": "object"
+      },
+      "DomainSummaryTotals": {
+        "properties": {
+          "active_tasks": {
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "overdue_tasks": {
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
+          "due_soon_tasks": {
+            "title": "Due Soon Tasks",
+            "type": "integer"
+          },
+          "recurring_tasks": {
+            "title": "Recurring Tasks",
+            "type": "integer"
+          },
+          "completed_tasks": {
+            "title": "Completed Tasks",
+            "type": "integer"
+          },
+          "verified_completions": {
+            "default": 0,
+            "title": "Verified Completions",
+            "type": "integer"
+          },
+          "total_points": {
+            "title": "Total Points",
+            "type": "integer"
+          },
+          "verified_points": {
+            "default": 0,
+            "title": "Verified Points",
+            "type": "integer"
+          },
+          "self_verified_points": {
+            "default": 0,
+            "title": "Self Verified Points",
+            "type": "integer"
+          },
+          "unverified_points": {
+            "default": 0,
+            "title": "Unverified Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_tasks",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "recurring_tasks",
+          "completed_tasks",
+          "total_points"
+        ],
+        "title": "DomainSummaryTotals",
+        "type": "object"
+      },
+      "MaintenanceSnapshotResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "due_soon_window_hours": {
+            "title": "Due Soon Window Hours",
+            "type": "integer"
+          },
+          "stale_after_days": {
+            "title": "Stale After Days",
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "active_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Active By Category",
+            "type": "object"
+          },
+          "overdue_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Overdue By Category",
+            "type": "object"
+          },
+          "due_soon_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Due Soon By Category",
+            "type": "object"
+          },
+          "points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Points By Category",
+            "type": "object"
+          },
+          "verified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Verified Points By Category",
+            "type": "object"
+          },
+          "self_verified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Self Verified Points By Category",
+            "type": "object"
+          },
+          "unverified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unverified Points By Category",
+            "type": "object"
+          },
+          "overdue_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Overdue Tasks",
+            "type": "array"
+          },
+          "due_soon_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Due Soon Tasks",
+            "type": "array"
+          },
+          "untagged_active_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Untagged Active Tasks",
+            "type": "array"
+          },
+          "stale_active_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Stale Active Tasks",
+            "type": "array"
+          },
+          "recent_completions": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionResponse"
+            },
+            "title": "Recent Completions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "due_soon_window_hours",
+          "stale_after_days",
+          "counts",
+          "active_by_category",
+          "overdue_by_category",
+          "due_soon_by_category",
+          "points_by_category",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "untagged_active_tasks",
+          "stale_active_tasks",
+          "recent_completions"
+        ],
+        "title": "MaintenanceSnapshotResponse",
+        "type": "object"
+      },
+      "Routine": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "interval",
+              "weekly"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 365,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "timezone": {
+            "default": "UTC",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts On"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends On"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "Routine",
+        "type": "object"
+      },
+      "TaskRemainderResponse": {
+        "properties": {
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Progress"
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Routine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Classification"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled On"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "is_recurring": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Recurring"
+          },
+          "recurrence_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrence Pattern"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "needs_completion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Needs Completion"
+          },
+          "last_completed": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Completed"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assigned To"
+          },
+          "assigned_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assigned To Name"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created By Name"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification"
+          },
+          "verification_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification Version"
+          },
+          "time_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time Remaining"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "category",
+          "priority",
+          "due_date",
+          "is_recurring",
+          "recurrence_pattern",
+          "is_active",
+          "created_at"
+        ],
+        "title": "TaskRemainderResponse",
+        "type": "object"
+      },
+      "BoardCardCreate": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/board``. The connection's name is the card's board identity.",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "scope": {
+            "default": "base",
+            "enum": [
+              "base",
+              "instance"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "priority": {
+            "default": 3,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "status": {
+            "default": "backlog",
+            "enum": [
+              "backlog",
+              "ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domain"
+          },
+          "labels": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "BoardCardCreate",
+        "type": "object"
+      },
+      "BoardCommentBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/board/{card_id}/comments``.",
+        "properties": {
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BoardCommentBody",
+        "type": "object"
+      },
+      "CalendarItem": {
+        "properties": {
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "boolean"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "kind",
+          "day",
+          "at",
+          "weekly",
+          "current",
+          "done",
+          "target"
+        ],
+        "title": "CalendarItem",
+        "type": "object"
+      },
       "CheckIn": {
         "description": "The body of ``POST /api/tasks/{id}/complete``. Every field is optional.\n\n``occurred_at`` is the moment the activity happened, carried by clients that queue a check-in\nwhile offline and replay it later so the completion lands on its original routine day. Omit it\n(older clients) and the bridge records now.",
         "properties": {
@@ -1544,6 +4883,144 @@
         "title": "CompletionEvidence",
         "type": "object"
       },
+      "CompletionNotes": {
+        "additionalProperties": false,
+        "description": "The body of ``PATCH /api/completions/{completion_id}``.",
+        "properties": {
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "CompletionNotes",
+        "type": "object"
+      },
+      "DokimPrecedenceBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/dokim/precedence``: one ranking per subtree and record type.",
+        "properties": {
+          "subtree_slug": {
+            "default": "*",
+            "title": "Subtree Slug",
+            "type": "string"
+          },
+          "record_type": {
+            "default": "*",
+            "title": "Record Type",
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Providers",
+            "type": "array"
+          },
+          "mode": {
+            "default": "fallback",
+            "title": "Mode",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "title": "DokimPrecedenceBody",
+        "type": "object"
+      },
+      "DokimRuleBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/dokim/rules``: one rule per subtree and name.",
+        "properties": {
+          "subtree_slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subtree Slug",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rule": {
+            "additionalProperties": true,
+            "title": "Rule",
+            "type": "object"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "priority": {
+            "default": 100,
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "subtree_slug",
+          "name",
+          "rule"
+        ],
+        "title": "DokimRuleBody",
+        "type": "object"
+      },
       "DokimRunBody": {
         "additionalProperties": false,
         "description": "The optional body of ``POST /api/dokim/run``.",
@@ -1606,6 +5083,203 @@
           }
         },
         "title": "DokimRunBody",
+        "type": "object"
+      },
+      "ExamAnswer": {
+        "additionalProperties": false,
+        "description": "One response. ``null`` means \"I don't know\".",
+        "properties": {
+          "position": {
+            "minimum": 1,
+            "title": "Position",
+            "type": "integer"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Response"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "title": "ExamAnswer",
+        "type": "object"
+      },
+      "ExamOfferBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/offers``.",
+        "properties": {
+          "exam": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exam",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skill"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "exam",
+          "kind"
+        ],
+        "title": "ExamOfferBody",
+        "type": "object"
+      },
+      "ExamOfferReply": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/offers/{offer_id}/reply``.",
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "audio": {
+            "default": true,
+            "title": "Audio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "title": "ExamOfferReply",
+        "type": "object"
+      },
+      "ExamStart": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.",
+        "properties": {
+          "exam": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exam",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skill"
+          },
+          "audio": {
+            "default": true,
+            "description": "False when this device has no voice for the language: listening is then left out and reported as not tested.",
+            "title": "Audio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exam",
+          "kind"
+        ],
+        "title": "ExamStart",
         "type": "object"
       },
       "ExternalActionCreate": {
@@ -1709,6 +5383,225 @@
         "title": "ExternalActionCreate",
         "type": "object"
       },
+      "HostClassifierUpdate": {
+        "additionalProperties": false,
+        "description": "Body of ``PATCH /api/host/classifier`` (settings plus optional write-only API key).",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "static",
+                  "local",
+                  "hybrid",
+                  "api"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Endpoint"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          },
+          "max_calls_per_pass": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Calls Per Pass"
+          },
+          "share_growth_context": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Share Growth Context"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Api Key"
+          },
+          "clear_api_key": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Clear Api Key"
+          }
+        },
+        "title": "HostClassifierUpdate",
+        "type": "object"
+      },
+      "HostDomainCreate": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/host/domains``.",
+        "properties": {
+          "slug": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "HostDomainCreate",
+        "type": "object"
+      },
+      "NewCalendarFeed": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/calendar/feeds``: a name to know the feed by when revoking it.",
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewCalendarFeed",
+        "type": "object"
+      },
+      "NewExam": {
+        "additionalProperties": false,
+        "description": "``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.",
+        "properties": {
+          "exam": {
+            "additionalProperties": true,
+            "title": "Exam",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "exam"
+        ],
+        "title": "NewExam",
+        "type": "object"
+      },
       "NewTask": {
         "additionalProperties": false,
         "description": "The body of ``POST /api/tasks``.",
@@ -1759,6 +5652,32 @@
               }
             ],
             "default": null
+          },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled On"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
           },
           "tag_id": {
             "anyOf": [
@@ -1870,6 +5789,61 @@
         "title": "PluginConfigUpdateBody",
         "type": "object"
       },
+      "ReclassifyBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set",
+              "clear",
+              "resuggest",
+              "accept"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tag Id"
+          },
+          "index": {
+            "default": 0,
+            "maximum": 20,
+            "minimum": 0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ReclassifyBody",
+        "type": "object"
+      },
       "Retry": {
         "description": "The optional body of ``POST /api/tasks/{id}/archive``.",
         "properties": {
@@ -1891,34 +5865,26 @@
         "title": "Retry",
         "type": "object"
       },
-      "Routine": {
+      "TagParent": {
         "additionalProperties": false,
+        "description": "The body of ``PATCH /api/tags/{tag_id}/parent``. ``null`` moves the tag to the top of its category.",
         "properties": {
-          "kind": {
-            "enum": [
-              "interval",
-              "weekly"
+          "parent_tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "count": {
-            "maximum": 365,
-            "minimum": 1,
-            "title": "Count",
-            "type": "integer"
-          },
-          "timezone": {
-            "default": "UTC",
-            "title": "Timezone",
-            "type": "string"
+            "title": "Parent Tag Id"
           }
         },
         "required": [
-          "kind",
-          "count"
+          "parent_tag_id"
         ],
-        "title": "Routine",
+        "title": "TagParent",
         "type": "object"
       },
       "TaskFields": {
@@ -1961,6 +5927,32 @@
               }
             ],
             "default": null
+          },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled On"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
           },
           "tag_id": {
             "anyOf": [
@@ -2041,6 +6033,80 @@
           }
         },
         "title": "TaskVerificationBody",
+        "type": "object"
+      },
+      "WebLoginBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/login``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebLoginBody",
+        "type": "object"
+      },
+      "WebUserUpsertBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/auth/users``.",
+        "properties": {
+          "username": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "role": {
+            "default": "viewer",
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "display_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "WebUserUpsertBody",
         "type": "object"
       },
       "Error": {
@@ -2150,6 +6216,17 @@
           "progress": {
             "$ref": "#/components/schemas/RoutineProgress"
           },
+          "scheduled_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "due_date": {
             "anyOf": [
               {
@@ -2227,6 +6304,127 @@
               "type": "object",
               "additionalProperties": true
             }
+          },
+          "classification_history": {
+            "type": "array",
+            "description": "Soul Tree node changes, oldest first. Present on a single-task read.",
+            "items": {
+              "$ref": "#/components/schemas/ClassificationChange"
+            }
+          },
+          "soul_tree_paths": {
+            "type": "array",
+            "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "TreePath": {
+        "type": "object",
+        "required": [
+          "tag_id",
+          "category",
+          "path"
+        ],
+        "properties": {
+          "tag_id": {
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Below the root, root first"
+          }
+        }
+      },
+      "ClassificationChange": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "correction",
+              "confirmation",
+              "manual",
+              "category",
+              "resuggest",
+              "cleared"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "accepted",
+              "manual"
+            ],
+            "description": "auto: Atma classified it again; accepted: the owner took Atma's suggestion"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Who changed it: cli, connection:<id>, ..."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "corrected_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "corrected_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            },
+            "description": "The node after the change"
+          },
+          "previous_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            },
+            "description": "The node before the change"
           }
         },
         "additionalProperties": true
@@ -2373,6 +6571,16 @@
               {
                 "type": "string",
                 "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2644,6 +6852,17 @@
           "version": {
             "type": "integer",
             "description": "Discovery document version. This stays 1."
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one."
           },
           "commit": {
             "anyOf": [
@@ -3431,20 +7650,41 @@
         "type": "object",
         "required": [
           "name",
+          "tag_id",
+          "category",
           "points",
           "verified_points",
           "self_verified_points",
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
           "category": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "path": {
             "type": "string"
@@ -3467,6 +7707,20 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
@@ -3487,6 +7741,8 @@
           "unverified_points",
           "completed_tasks",
           "verified_completions",
+          "active_tasks",
+          "last_completed_at",
           "children"
         ],
         "properties": {
@@ -3519,11 +7775,2340 @@
           "verified_completions": {
             "type": "integer"
           },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "children": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SkillTreeNode"
             }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeActiveTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "is_active",
+          "due_date",
+          "progress",
+          "soul_tree_paths"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "routine",
+              "errand"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soul_tree_paths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreePath"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeRecentCompletion": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "points",
+          "credit_state",
+          "verdict",
+          "completed_at",
+          "notes",
+          "source",
+          "connection_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "credit_state": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "self_verified",
+              "unverified"
+            ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "needs_owner"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "SkillTreeNodeDetail": {
+        "type": "object",
+        "required": [
+          "kind",
+          "tag_id",
+          "name",
+          "category",
+          "path",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "verified_completions",
+          "last_completed_at",
+          "active_tasks",
+          "recent_completions"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "category"
+            ]
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string",
+            "enum": [
+              "all",
+              "trusted",
+              "verified"
+            ]
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "verified_completions": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeActiveTask"
+            }
+          },
+          "recent_completions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillTreeRecentCompletion"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardCard": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "scope",
+          "priority",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "backlog",
+              "ready",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "dropped"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "base",
+              "instance"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "card_id",
+          "at",
+          "account",
+          "os_user",
+          "actor",
+          "kind",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "card_id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "string"
+          },
+          "os_user": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardCardDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "scope",
+          "priority",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "depends_on",
+          "blocks",
+          "events"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "backlog",
+              "ready",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "dropped"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "base",
+              "instance"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardEvent"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "BoardComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "comment"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "AuthStatus": {
+        "type": "object",
+        "required": [
+          "password_login_enabled",
+          "pairing_enabled"
+        ],
+        "properties": {
+          "password_login_enabled": {
+            "type": "boolean"
+          },
+          "pairing_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WebLoginResult": {
+        "type": "object",
+        "required": [
+          "connection_id",
+          "name",
+          "permissions",
+          "credential",
+          "username",
+          "display_name",
+          "role",
+          "expires_at",
+          "mcp_url",
+          "rest_base"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential": {
+            "type": "string",
+            "description": "Shown once. Send it as Authorization: Bearer."
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mcp_url": {
+            "type": "string"
+          },
+          "rest_base": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RevokedConnection": {
+        "type": "object",
+        "required": [
+          "revoked",
+          "connection_id"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "WebUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "permissions",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DisabledWebUser": {
+        "type": "object",
+        "required": [
+          "disabled",
+          "username"
+        ],
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "permissions",
+          "created_at",
+          "active",
+          "is_current"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "calendar_feed",
+                "check_in",
+                "confirm",
+                "log_external",
+                "manage",
+                "read"
+              ]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "is_current": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "CalendarFeed": {
+        "type": "object",
+        "required": [
+          "id",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The private link to subscribe to. Shown once"
+          }
+        }
+      },
+      "HostDomainSummary": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "builtin",
+          "has_web_view",
+          "desktop_bundle_id",
+          "status"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "has_web_view": {
+            "type": "boolean"
+          },
+          "desktop_bundle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostCapabilities": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "release",
+          "commit",
+          "min_desktop_version",
+          "host_name",
+          "host_platform",
+          "capabilities",
+          "installed_domains"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "integer"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_desktop_version": {
+            "type": "string"
+          },
+          "host_name": {
+            "type": "string"
+          },
+          "host_platform": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installed_domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostDomainSummary"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostOverview": {
+        "type": "object",
+        "required": [
+          "release",
+          "commit",
+          "web_build",
+          "web_stale",
+          "domains_count",
+          "jobs_count",
+          "plugins_enabled",
+          "monthly_spend_usd",
+          "recent_failures",
+          "database_ok",
+          "core_configured"
+        ],
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web_build": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domains_count": {
+            "type": "integer"
+          },
+          "jobs_count": {
+            "type": "integer"
+          },
+          "plugins_enabled": {
+            "type": "integer"
+          },
+          "monthly_spend_usd": {
+            "type": "number"
+          },
+          "recent_failures": {
+            "type": "integer"
+          },
+          "database_ok": {
+            "type": "boolean"
+          },
+          "core_configured": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostDomain": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "builtin",
+          "path",
+          "job_count",
+          "desktop_bundle_id",
+          "status"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "job_count": {
+            "type": "integer"
+          },
+          "desktop_bundle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostDomainRemoved": {
+        "type": "object",
+        "required": [
+          "removed",
+          "slug"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "HostJob": {
+        "type": "object",
+        "required": [
+          "name",
+          "domain",
+          "harness",
+          "schedule",
+          "monthly_usd",
+          "enabled",
+          "last_status",
+          "last_run_at"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostJobRunResult": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostLedgerEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "job_name",
+          "domain",
+          "status",
+          "started_at",
+          "finished_at",
+          "duration_ms",
+          "cost_usd",
+          "summary"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "job_name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "HostClassifierConfig": {
+        "type": "object",
+        "required": [
+          "mode",
+          "provider",
+          "endpoint",
+          "model",
+          "max_calls_per_pass",
+          "share_growth_context",
+          "api_key_configured"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "static",
+              "local",
+              "hybrid",
+              "api"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "max_calls_per_pass": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "share_growth_context": {
+            "type": "boolean"
+          },
+          "api_key_configured": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaRecentPlay": {
+        "type": "object",
+        "required": [
+          "track_name",
+          "artist_name",
+          "played_at"
+        ],
+        "properties": {
+          "track_name": {
+            "type": "string"
+          },
+          "artist_name": {
+            "type": "string"
+          },
+          "played_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaTopArtist": {
+        "type": "object",
+        "required": [
+          "name",
+          "plays"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RagaSummary": {
+        "type": "object",
+        "required": [
+          "available",
+          "configured",
+          "tracks_count",
+          "recent_plays",
+          "top_artists",
+          "last_synced_at",
+          "desktop_bundle_id"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "tracks_count": {
+            "type": "integer"
+          },
+          "recent_plays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RagaRecentPlay"
+            }
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RagaTopArtist"
+            }
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "desktop_bundle_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ExamLevelResult": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "correct": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "correct",
+                "total"
+              ]
+            }
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "not_tested": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "level",
+          "correct",
+          "total",
+          "skills",
+          "passed",
+          "not_tested"
+        ]
+      },
+      "ExamResult": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLevelResult"
+            }
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "correct": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "correct",
+                "total"
+              ]
+            }
+          }
+        },
+        "required": [],
+        "description": "`levels` for a placement test or level exam, a score for a skill check."
+      },
+      "ExamQuestion": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "typed",
+              "choice"
+            ]
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "prompt_target": {
+            "type": "boolean",
+            "description": "The prompt is in the language being tested."
+          },
+          "choices_target": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          },
+          "say": {
+            "type": "string",
+            "description": "Speak this aloud; don't show it before it is answered."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "description": "Why the answer is right. Sent only with the answer."
+          }
+        },
+        "required": [
+          "position",
+          "level",
+          "skill",
+          "type",
+          "instruction",
+          "prompt",
+          "prompt_target",
+          "answered"
+        ]
+      },
+      "ExamSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exam": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "finished",
+              "stopped"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamQuestion"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "exam",
+          "kind",
+          "level",
+          "skill",
+          "status",
+          "started_at",
+          "finished_at",
+          "result",
+          "questions"
+        ]
+      },
+      "ExamLevel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamLevelResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "questions",
+          "skills",
+          "latest"
+        ]
+      },
+      "ExamSkill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strand": {
+            "type": "string",
+            "enum": [
+              "script",
+              "vocabulary",
+              "grammar",
+              "reading",
+              "listening",
+              "speaking",
+              "writing",
+              "knowledge"
+            ]
+          },
+          "node": {
+            "type": "string"
+          },
+          "tested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "strand",
+          "node",
+          "tested"
+        ]
+      },
+      "ExamHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "level",
+          "skill",
+          "status",
+          "finished_at",
+          "result"
+        ]
+      },
+      "Exam": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "speech": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "description": "The guide that wrote it, unreviewed. Empty when it ships with Atma"
+          },
+          "pass_overall": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pass_skill": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest level whose latest result is a pass."
+          },
+          "tested": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLevel"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamSkill"
+            }
+          },
+          "open_session": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamHistoryEntry"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "node",
+          "language",
+          "speech",
+          "note",
+          "author",
+          "pass_overall",
+          "pass_skill",
+          "level",
+          "tested",
+          "levels",
+          "skills",
+          "open_session",
+          "history"
+        ]
+      },
+      "ExamOffer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "declined",
+              "replaced",
+              "expired"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "exam": {
+            "type": "string"
+          },
+          "exam_name": {
+            "type": "string"
+          },
+          "exam_author": {
+            "type": "string",
+            "description": "The guide that wrote the exam, unreviewed, or empty"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "placement",
+              "level",
+              "check"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skill_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "self_verifies": {
+            "type": "boolean",
+            "description": "A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from",
+          "reason",
+          "exam",
+          "exam_name",
+          "exam_author",
+          "kind",
+          "level",
+          "level_name",
+          "skill",
+          "skill_name",
+          "questions",
+          "self_verifies",
+          "task_id",
+          "task",
+          "session_id",
+          "session_status",
+          "result",
+          "created_at",
+          "answered_at"
+        ]
+      },
+      "ExamOfferAnswer": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "WrittenExam": {
+        "type": "object",
+        "properties": {
+          "exam": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "skills": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "skills"
+              ]
+            }
+          }
+        },
+        "required": [
+          "exam",
+          "name",
+          "revision",
+          "levels"
+        ]
+      },
+      "TimedTask": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "type": "object",
+            "required": [
+              "time_remaining"
+            ],
+            "properties": {
+              "time_remaining": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "Hours until it is due, negative once overdue; null without a due date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
+      },
+      "CompletionNotesResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "notes"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Deleted": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "MovedTag": {
+        "type": "object",
+        "required": [
+          "id",
+          "parent_tag_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "parent_tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimRule": {
+        "type": "object",
+        "required": [
+          "id",
+          "subtree_slug",
+          "name",
+          "rule",
+          "enabled",
+          "priority"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "subtree_slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimPrecedence": {
+        "type": "object",
+        "required": [
+          "id",
+          "subtree_slug",
+          "record_type",
+          "providers",
+          "mode",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "subtree_slug": {
+            "type": "string"
+          },
+          "record_type": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fallback",
+              "strict"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimCheck": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "failed",
+              "pending",
+              "skipped",
+              "verified"
+            ]
           }
         },
         "additionalProperties": true
@@ -3543,6 +10128,15 @@
         "required": true,
         "schema": {
           "type": "integer"
+        }
+      },
+      "BoardCardId": {
+        "name": "card_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "IdempotencyKey": {

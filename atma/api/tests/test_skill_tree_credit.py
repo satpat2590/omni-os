@@ -1,4 +1,4 @@
-"""Tests for credit-segmented Soul Tree rollups across API, MCP/REST, CLI, desktop.py, and mindmap.py (OMNI-133)."""
+"""Tests for credit-segmented Soul Tree rollups across API, MCP/REST, CLI, and desktop.py (OMNI-133)."""
 from __future__ import annotations
 
 import io
@@ -14,11 +14,9 @@ for _p in (str(ROOT), str(ROOT / "lib" / "src"), str(ROOT / "scripts")):
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
 from atma import cli as atma_cli
-from main import app as fastapi_app
 from utils import connections
 
 MCP = ROOT / "atma" / "mcp"
@@ -103,9 +101,9 @@ def _find_child(node, name):
     return next(c for c in node["children"] if c["name"] == name)
 
 
-def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db):
+def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db, owner_app):
     ids = _seed_credit_tree(clean_db)
-    client = TestClient(fastapi_app)
+    client = owner_app
 
     # credit=all: t_gated (15 self_verified) contributes 0 effective points due to verified_only,
     # while still appearing in self_verified_points!
@@ -179,7 +177,7 @@ def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db):
     ],
 )
 def test_skill_tree_rolls_up_distinct_tags_with_the_same_path(
-    clean_db, credit, total, physical_total, physical_focus, balance, mental_total,
+    clean_db, owner_app, credit, total, physical_total, physical_focus, balance, mental_total,
 ):
     leaves = {}
     for category in ("physical", "mental"):
@@ -210,7 +208,7 @@ def test_skill_tree_rolls_up_distinct_tags_with_the_same_path(
             (task_id, points, state),
         )
 
-    response = TestClient(fastapi_app).get("/api/skill-tree", params={"credit": credit})
+    response = owner_app.get("/api/skill-tree", params={"credit": credit})
     assert response.status_code == 200
     root = response.json()
     physical = _find_child(root, "Physical")
@@ -263,8 +261,8 @@ async def test_mcp_and_rest_skill_tree_parity(clean_db, bridge):
         assert res["structuredContent"] == r_rest.json()
 
 
-def test_cli_tree_points_desktop_tree_and_mindmap_stats(clean_db):
-    ids = _seed_credit_tree(clean_db)
+def test_cli_tree_points_and_desktop_tree_stats(clean_db):
+    _seed_credit_tree(clean_db)
 
     # 1. CLI `atma tree points --credit verified --json`
     buf = io.StringIO()
@@ -274,38 +272,37 @@ def test_cli_tree_points_desktop_tree_and_mindmap_stats(clean_db):
     cli_tree = json.loads(buf.getvalue())
     assert cli_tree["points"] == 10 and cli_tree["verified_points"] == 10 and cli_tree["unverified_points"] == 10
 
-    # 2. scripts/desktop.py:tree() credit rollup
+    # 2. scripts/desktop.py:tree() draws the same rollup, with each task as a leaf
     import desktop as desktop_mod
+    from utils.dharma import fetch_completion_rows, fetch_tasks
+    from utils.skill_tree import build_skill_tree_payload, task_point_totals
 
-    tasks = [
-        {"id": 1, "title": "Lift", "category": "physical", "points": 20, "verified_points": 10, "self_verified_points": 0, "unverified_points": 10},
-        {"id": 2, "title": "Strict Gym", "category": "physical", "points": 15, "verified_points": 0, "self_verified_points": 15, "unverified_points": 0},
-    ]
-    tags = [
-        {"id": 10, "parent_tag_id": None, "name": "Movement", "category": "physical"},
-        {"id": 11, "parent_tag_id": 10, "name": "Strength", "category": "physical"},
-    ]
-    links = [{"task_id": 1, "tag_id": 11}, {"task_id": 2, "tag_id": 10}]
-    roots = desktop_mod.tree(tasks, tags, links)
-    phys = next(r for r in roots if r["id"] == "physical")
-    assert phys["points"] == 35
-    assert phys["verified_points"] == 10
-    assert phys["self_verified_points"] == 15
-    assert phys["unverified_points"] == 10
-
-    # 3. mindmap.py:fetch_atma() returns credit-segmented completion stats
-    import mindmap as mindmap_mod
-
-    _, _, _, stats, _ = mindmap_mod.fetch_atma()
-    assert stats[ids["t_std"]]["verified_points"] == 10
-    assert stats[ids["t_std"]]["unverified_points"] == 10
-    assert stats[ids["t_std"]]["verified_completions"] == 1
-    assert stats[ids["t_gated"]]["self_verified_points"] == 15
+    # A third tag makes the first task's points split unevenly: the native app reads whole numbers.
+    lift = clean_db.query("select id from tasks where title='Lift'")[0]["id"]
+    for name in ("Balance", "Grip"):
+        tag = clean_db.query("INSERT INTO tags (name, category) VALUES (%s, 'physical') RETURNING id", (name,))[0]["id"]
+        clean_db.query("INSERT INTO task_tags (task_id, tag_id) VALUES (%s, %s)", (lift, tag))
+    tasks = fetch_tasks(owner_id=1)
+    payload = build_skill_tree_payload(owner_id=1)
+    roots = desktop_mod.tree(payload, tasks, clean_db.query("select task_id,tag_id from task_tags"),
+                             task_point_totals(tasks, fetch_completion_rows(owner_id=1)))
+    assert [r["id"] for r in roots] == ["physical", "mental", "financial", "social"]
+    fields = ("points", "verified_points", "self_verified_points", "unverified_points")
+    for root in roots:
+        shared = next((c for c in payload["children"] if c["category"] == root["id"]), None)
+        assert [root[f] for f in fields] == [shared[f] if shared else 0 for f in fields]
+    phys = roots[0]
+    # 20 once, not once per tag; the verified_only 15 waits for proof, as it does on the bridge.
+    assert [phys[f] for f in fields] == [20, 10, 15, 10]
+    assert [c["title"] for c in phys["children"]] == ["Balance", "Grip", "Movement"]
+    balance = phys["children"][0]
+    assert balance["points"] == 7 and balance["children"][0]["title"] == "Lift"
+    assert balance["children"][0]["points"] == 7 and type(balance["points"]) is int
 
 
 def test_completion_earns_points_uses_book_credit_sign():
     """Counters key off the sign of stored points, not the credit-filter total."""
-    from main import _completion_earns_points
+    from utils.dharma import _completion_earns_points
 
     assert _completion_earns_points(1)
     assert _completion_earns_points(10)
@@ -320,7 +317,7 @@ def test_completion_earns_points_uses_book_credit_sign():
     assert not _completion_earns_points("nope")
 
 
-def test_zero_point_completions_are_excluded_from_counters(clean_db):
+def test_zero_point_completions_are_excluded_from_counters(clean_db, owner_app):
     """Errands, test tasks, and penalties do not move completed_tasks or verified_completions.
 
     A completion counts when its stored points are strictly positive. That is the
@@ -385,7 +382,7 @@ def test_zero_point_completions_are_excluded_from_counters(clean_db):
     complete(task("Return the library books", "errand"), 0, "verified")
     complete(task("Pick up the dry cleaning", "errand"), 0, "unverified")
 
-    client = TestClient(fastapi_app)
+    client = owner_app
 
     def counters(node):
         return node["completed_tasks"], node["verified_completions"]
@@ -428,7 +425,7 @@ def test_zero_point_completions_are_excluded_from_counters(clean_db):
     root_verified = client.get("/api/skill-tree", params={"credit": "verified"}).json()
     assert root_verified["points"] == 2              # 10 + -8
 
-    from main import build_skill_tree_payload
+    from utils.skill_tree import build_skill_tree_payload
 
     owned = build_skill_tree_payload(owner_id=1)
     assert (owned["completed_tasks"], owned["verified_completions"]) == (4, 1)

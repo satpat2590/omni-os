@@ -26,8 +26,9 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 | Suite | Command | Needs |
 |---|---|---|
 | core (registry, runner, ledger, launchd, **board**) | `(cd core && OMNI_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | Postgres for the board tests (skip without it) |
-| Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without) |
+| Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without); add `-n auto --dist loadfile` to run on every core, as CI does |
 | classify, lib, root tests | `PYTHONPATH=.:lib/src $PY -m pytest -q classify/tests lib/tests tests` | nothing |
+| Raga domain | `PYTHONPATH=. OMNI_TEST_SERVER_URL=... $PY -m pytest -q raga/tests` | Postgres (skips without it) |
 | SDLC tools | `OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_branch.sh && OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_merge_lane.sh` | git |
 | Public hygiene | `python3 scripts/hygiene.py` | nothing |
 | Commit trailers | `python3 scripts/check_trailers.py origin/main..HEAD` | the branch's history |
@@ -61,6 +62,20 @@ Tests that need the local NLP encoder still skip unless `ATMA_TEST_NLP_DIR` poin
 checksummed model files. That is a model download, not a service container. The classify test that
 calls a hosted model skips unless `TYPESAFE_API_KEY` is set. `atma/mcp/test_mcp_client.py` is a
 manual smoke script and is exempt from the layout check.
+
+### Real-benchmark quality gate: expansion vs. retrain
+
+- **During Soul Tree expansion (pre-retrain):** `test_live_backend_real_benchmark_coverage`
+  (`atma/api/tests/test_classifier_gates.py`) enforces a **regression gate on trained nodes
+  only**. It partitions `benchmark_real.json` against the latest trained snapshot in
+  `atma/soul_tree/snapshots/` (or the snapshot matching `ATMA_TEST_NLP_DIR/manifest.json` when
+  present) and enforces the `<= 7%` wrong-answer rate and coverage thresholds only on expected
+  abstain cases plus cases whose expected nodes existed in that trained snapshot. Cases for newly
+  expanded (untrained) nodes are evaluated and reported separately (count, coverage, exact
+  accuracy, wrong-answer rate) without failing the expansion gate.
+- **During Tier 2 retrain promotion (`soul-tree-retrain`):** the **absolute full-benchmark holdout
+  gate** applies across every node in `benchmark_real.json` (including newly trained nodes) before
+  promoting the retrained artifacts and recording a new `--mark-trained` snapshot.
 
 The macOS installer and the SwiftUI apps aren't covered by CI: changes to
 `install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual

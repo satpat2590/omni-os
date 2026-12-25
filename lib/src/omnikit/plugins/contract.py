@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
@@ -27,6 +29,13 @@ HEALTH_STATUSES: Tuple[str, ...] = (
     "unreachable",
     "error",
 )
+# ``auth_missing`` means the plugin was never connected. Sync skips it instead of
+# recording a failure. ``auth_expired`` stays a failure: credentials were present
+# and the provider rejected them.
+UNCONFIGURED_HEALTH_STATUSES = frozenset({"auth_missing"})
+NOT_CONFIGURED_STATUS = "not_configured"
+NOT_CONFIGURED_REASON = "not configured"
+PLUGIN_SYNC_LOGGER = "omni.plugin_sync"
 CANONICAL_RECORD_TYPES: Tuple[str, ...] = ("workout", "daily_hr", "recovery")
 
 _PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
@@ -99,6 +108,50 @@ def format_utc(value: datetime) -> str:
     """Format a datetime as canonical ISO-8601 UTC ending in ``Z``."""
     dt = ensure_utc(value)
     return dt.isoformat().replace("+00:00", "Z")
+
+
+def is_unconfigured_health(status: Optional[str]) -> bool:
+    """True when health means no credentials / not connected, so sync should skip."""
+    return (status or "").strip() in UNCONFIGURED_HEALTH_STATUSES
+
+
+class _CurrentStdoutHandler(logging.Handler):
+    """Write the unconfigured-skip line to whatever ``sys.stdout`` is right now.
+
+    A scheduled sync captures stdout. Binding the handler to the stdout object
+    from the first call would miss later redirects (tests) and would keep
+    logging at the wrong stream after a CLI re-exec in the same process.
+    """
+
+    omni_unconfigured_skip = True
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            sys.stdout.write(self.format(record) + "\n")
+            sys.stdout.flush()
+        except Exception:
+            self.handleError(record)
+
+
+def log_unconfigured_skip(plugin_id: str) -> None:
+    """Info line for a plugin that sync skipped because it is not connected.
+
+    Callers emit this only when the plugin was not already ``not_configured``,
+    so a scheduled tick does not repeat it.
+    """
+    logging.getLogger(PLUGIN_SYNC_LOGGER).info("%-16s skipped: not configured", plugin_id)
+
+
+def enable_unconfigured_skip_logging() -> None:
+    """Send the unconfigured-skip info line to the current stdout."""
+    log = logging.getLogger(PLUGIN_SYNC_LOGGER)
+    log.setLevel(logging.INFO)
+    if any(getattr(handler, "omni_unconfigured_skip", False) for handler in log.handlers):
+        return
+    handler = _CurrentStdoutHandler()
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    log.addHandler(handler)
 
 
 def compute_content_hash(
@@ -473,9 +526,14 @@ class SyncResult:
     errors: List[str] = field(default_factory=list)
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: Optional[datetime] = None
+    # A failed pull sets this when the provider told us to stay away (HTTP 429 Retry-After):
+    # core then skips polls until it has passed instead of retrying every schedule tick.
+    retry_after_s: Optional[int] = None
 
     def __post_init__(self) -> None:
         self.started_at = ensure_utc(self.started_at)
+        if self.retry_after_s is not None:
+            self.retry_after_s = max(0, int(self.retry_after_s))
         if self.ended_at is not None:
             self.ended_at = ensure_utc(self.ended_at)
 
@@ -489,6 +547,7 @@ class SyncResult:
             "errors": list(self.errors),
             "started_at": format_utc(self.started_at),
             "ended_at": format_utc(self.ended_at) if self.ended_at is not None else None,
+            "retry_after_s": self.retry_after_s,
         }
 
 

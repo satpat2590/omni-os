@@ -5,6 +5,8 @@ description: Execute Atma's 3-tier Soul Tree drift retraining workflow (Tier 0 z
 
 # Retraining & Snapshotting After Soul Tree Drift
 
+> **Inside The Gardener (`OMNI_GARDENER=1` / `OMNI_SCOPE=gardener`):** Do **NOT** run manual `scripts/atma-train`, `atma soul-tree snapshot --mark-trained`, or `pip`/`uv pip` commands. Use the `gardener_sync_odin` tool (via an explicit `sync Odin` request) with the claimed board card — it runs independent review, drift tier selection, training, holdout gating, snapshot/pack versioning, and PR creation automatically using the preconfigured `$OMNI_GARDENER_PYTHON` / `$ATMA_PYTHON` environment.
+
 1. **Evaluate drift tier against the latest trained baseline (see `atma/soul_tree/AGENTS.md` and `atma/soul_tree/drift_policy.yaml`):**
    ```bash
    atma/bin/atma soul-tree drift --against v2-baseline --json
@@ -29,3 +31,8 @@ description: Execute Atma's 3-tier Soul Tree drift retraining workflow (Tier 0 z
    atma/bin/atma soul-tree snapshot --tag <new-tag> --mark-trained --manifest <path/to/manifest.json> --json
    ```
 4. Record exact eval/promotion results on the card (`atma/bin/atma soul-tree board comment <id> ...`). Never tune parameters on `holdout` and never modify `omni_soul_tree.yaml` or `atma/soul_tree/AGENTS.md` inside the trainer role.
+
+## Which quality gate applies when
+
+- **During Soul Tree expansion (pre-retrain):** `test_live_backend_real_benchmark_coverage` in `atma/api/tests/test_classifier_gates.py` runs as a **trained-nodes regression gate only**. It partitions `benchmark_real.json` against the latest `--mark-trained` snapshot in `atma/soul_tree/snapshots/` (or the snapshot matching `ATMA_TEST_NLP_DIR/manifest.json` when present) and enforces the `<= 7%` wrong-answer rate and coverage gate only on expected abstain cases plus cases whose expected nodes existed in that trained snapshot. Cases targeting newly expanded, untrained nodes are reported separately (count, coverage, exact accuracy, wrong-answer rate) without failing expansion.
+- **During Tier 2 retrain promotion:** the **absolute full-benchmark holdout gate** applies across the entire `holdout` split (including all newly expanded nodes) before promoting retrained artifacts and running `atma/bin/atma soul-tree snapshot --tag <new-tag> --mark-trained --manifest <path/to/manifest.json>`. Once the new trained snapshot is recorded, those newly trained nodes enter the trained-nodes regression gate for future expansions.

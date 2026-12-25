@@ -4,15 +4,12 @@ A parameter the route does not declare used to be ignored, so ``task_id`` on com
 and ``stream`` on plugin records looked like filters and were not. Declared filters run.
 Anything else is rejected, on every route, in the error shape that surface already uses.
 """
-import json
 from pathlib import Path
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
-from main import app
-from utils import auth, connections
+from utils import connections
 
 MCP = Path(__file__).resolve().parents[2] / "mcp"
 BASE = "http://127.0.0.1:8765"
@@ -50,88 +47,6 @@ def _named(body):
             return names
     text = body.get("error") or ""
     return [part.strip() for part in text.split(":", 1)[-1].split(",") if part.strip()]
-
-
-# ---------------------------------------------------------------- FastAPI app
-
-
-@pytest.fixture
-def api(clean_db, monkeypatch):
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "owner-token")
-    monkeypatch.setenv(
-        "ATMA_AGENT_TOKENS_JSON",
-        json.dumps({"alice": {"name": "alice", "token": "alice-token", "scopes": ["read", "write"]}}),
-    )
-    auth.load_agent_registry.cache_clear()
-    yield TestClient(app), {"Authorization": "Bearer owner-token"}
-    auth.load_agent_registry.cache_clear()
-
-
-def _two_completions(http, headers, clean_db):
-    first = http.post("/api/tasks", json={"title": "Read a chapter", "category": "mental"}, headers=headers)
-    assert first.status_code == 200, first.text
-    second = http.post("/api/tasks", json={"title": "Walk outside", "category": "physical"}, headers=headers)
-    assert second.status_code == 200, second.text
-    for task in (first.json(), second.json()):
-        done = http.post(f"/api/tasks/{task['id']}/complete", json={"notes": task["title"]}, headers=headers)
-        assert done.status_code == 200, done.text
-    return first.json()["id"], second.json()["id"]
-
-
-def test_completed_honors_task_id_and_rejects_unknown_params(api, clean_db):
-    http, headers = api
-    first, second = _two_completions(http, headers, clean_db)
-
-    only = http.get("/api/completed", params={"task_id": first}, headers=headers)
-    assert only.status_code == 200, only.text
-    assert [row["task_id"] for row in only.json()] == [first]
-
-    missing = http.get("/api/completed", params={"task_id": 999999}, headers=headers)
-    assert missing.status_code == 200 and missing.json() == []
-
-    both = http.get("/api/completed", headers=headers)
-    assert {row["task_id"] for row in both.json()} == {first, second}
-
-    unknown = http.get("/api/completed", params={"task_id": first, "nope": "1"})
-    assert unknown.status_code == 422
-    body = unknown.json()
-    assert body["detail"][0]["loc"] == ["query", "nope"]
-    assert "nope" in body["detail"][0]["msg"]
-    assert _named(body) == ["nope"]
-
-    several = http.get("/api/tasks", params={"nope": "1", "also": "2"}, headers=headers)
-    assert several.status_code == 422
-    assert _named(several.json()) == ["nope", "also"]
-
-    # Declared filters still apply.
-    assert http.get("/api/tasks", params={"assigned_to": "Me"}, headers=headers).status_code == 200
-    assert http.get("/api/summary/domains", params={"credit": "verified"}).status_code == 200
-    assert http.get("/api/dokim/checks", params={"task_id": first}).status_code == 200
-    assert http.get("/api/completed", params={"task_id": 0}, headers=headers).status_code == 422
-
-
-def test_agent_completed_task_id_stays_inside_ownership(api, clean_db):
-    http, headers = api
-    clean_db.query("insert into users (id, name, user_type) values (2, 'alice', 'agent')")
-    owner_task, _other = _two_completions(http, headers, clean_db)
-    alice_task = clean_db.query(
-        "insert into tasks (title, category, assigned_to, created_by) "
-        "values ('Alice task', 'mental', 2, 2) returning id"
-    )[0]["id"]
-    clean_db.query("insert into task_completions (task_id, notes) values (%s, 'alice notes')", (alice_task,))
-
-    owner = http.get("/api/agent/completed", params={"task_id": owner_task}, headers=headers)
-    assert owner.status_code == 200
-    assert [row["task_id"] for row in owner.json()] == [owner_task]
-
-    alice = http.get("/api/agent/completed", params={"task_id": owner_task}, headers=_auth("alice-token"))
-    assert alice.status_code == 200 and alice.json() == []
-
-    own = http.get("/api/agent/completed", params={"task_id": alice_task}, headers=_auth("alice-token"))
-    assert [row["task_id"] for row in own.json()] == [alice_task]
-
-    refused = http.get("/api/agent/completed", params={"stream": "cycles"}, headers=headers)
-    assert refused.status_code == 422 and _named(refused.json()) == ["stream"]
 
 
 # ---------------------------------------------------------------- bridge

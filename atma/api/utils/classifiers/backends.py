@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from functools import lru_cache
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
@@ -77,10 +78,16 @@ _STOPWORDS: frozenset[str] = frozenset(
     }
 )
 
-_NEGATION_RE = re.compile(
-    r"^\s*(?:don['’]?t|do\s+not|never|stop|avoid|skip|quit)\b",
+# Declining an activity: "don't practice", "skip the gym", "never eat out".
+_DECLINE_RE = re.compile(r"^\s*(?:don['’]?t|do\s+not|never|skip)\b", re.IGNORECASE)
+# "Never miss a workout", "don't forget to call", "stop skipping breakfast": a yes, said twice as a no.
+_DOUBLE_NEGATIVE_RE = re.compile(
+    r"^\s*(?:(?:don['’]?t|do\s+not|never)\s+(?:forget|miss|skip|neglect)|"
+    r"(?:stop|avoid|quit)\s+(?:forgetting|missing|skipping|neglecting|postponing|putting\s+off))\b",
     re.IGNORECASE,
 )
+# "Quit smoking", "stop slouching": a goal, but not a "stop by the bank".
+_QUIT_RE = re.compile(r"^\s*(?:stop(?!\s+(?:by|at|in|off|for|over)\b)|avoid|quit|give\s+up)\b", re.IGNORECASE)
 
 _OBSERVER_VERB_RE = re.compile(
     r"\b(?:watch(?:ed|ing)?|spectat(?:e|ed|ing)|observ(?:e|ed|ing)|"
@@ -311,6 +318,7 @@ _CONCEPT_SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 
+@lru_cache(maxsize=65536)  # a benchmark run asks for the same few thousand words millions of times
 def stem_token(token: str) -> str:
     """Lightweight deterministic English stemmer (safe for unicode/CJK tokens)."""
     t = token.casefold()
@@ -335,14 +343,19 @@ def stem_token(token: str) -> str:
     return t
 
 
+_TESTAMENT_RE = re.compile(r"\b(?:a|my|our|your|the|living)\s+will\b(?=\s*(?:$|[.,;:!?]|and\b|or\b|with\b))")
+
+
 def tokenize(text: str, *, remove_stopwords: bool = True) -> list[str]:
-    raw = re.findall(r"[^\W_]+", (text or "").casefold())
+    folded = (text or "").casefold()
+    raw = re.findall(r"[^\W_]+", folded)
+    testament = bool(_TESTAMENT_RE.search(folded))  # "make a will", not "I will call"
     if not remove_stopwords:
         return raw
     return [
         tok
         for tok in raw
-        if tok not in _STOPWORDS and not _BARE_NUMERAL_RE.match(tok)
+        if (tok not in _STOPWORDS or (testament and tok == "will")) and not _BARE_NUMERAL_RE.match(tok)
     ]
 
 
@@ -350,7 +363,12 @@ _GENERIC_ACTION_STEMS: frozenset[str] = frozenset(stem_token(w) for w in _GENERI
 
 
 def stemmed_tokens(text: str) -> list[str]:
-    return [stem_token(tok) for tok in tokenize(text, remove_stopwords=True)]
+    return list(_stemmed(text or ""))
+
+
+@lru_cache(maxsize=32768)  # every task is compared with the same node texts
+def _stemmed(text: str) -> tuple[str, ...]:
+    return tuple(stem_token(tok) for tok in tokenize(text, remove_stopwords=True))
 
 
 def bigrams(tokens: Sequence[str]) -> set[tuple[str, str]]:
@@ -381,14 +399,35 @@ def expand_tokens_with_synonyms(tokens: Sequence[str]) -> dict[str, float]:
     return weights
 
 
-def detect_abstention_signal(title: str, description: str = "") -> str | None:
-    """Detect negation, observer-only phrasing, or purely vague tasks."""
+_UNNAMED_OBJECT_RE = re.compile(r"\b(?:it|this|that|these|those|them)\b", re.I)
+
+
+def is_quitting_goal(title: str) -> bool:
+    """The task is to end something ("quit smoking"), so the activity it names is not being done."""
+    return bool(_QUIT_RE.search(title or "")) and not _DOUBLE_NEGATIVE_RE.search(title or "")
+
+
+def quitting_object(title: str) -> str:
+    """What a quitting goal ends: "smoking" in "quit smoking"."""
+    return _QUIT_RE.sub("", title or "", count=1).strip()
+
+
+def detect_abstention_signal(title: str, description: str = "", *, allow_quitting: bool = False) -> str | None:
+    """Detect negation, observer-only phrasing, or purely vague tasks.
+
+    ``allow_quitting``: the caller tells "quit smoking" from "quit piano" itself (``is_quitting_goal``).
+    Without it a quitting goal counts as negated, because naming an activity would credit it.
+    """
     title_s = (title or "").strip()
     desc_s = (description or "").strip()
     combined = f"{title_s}. {desc_s}" if desc_s else title_s
 
-    if _NEGATION_RE.search(title_s) or (desc_s and _NEGATION_RE.search(desc_s)):
-        return "negated_intent"
+    for text in filter(None, (title_s, desc_s)):
+        if _DOUBLE_NEGATIVE_RE.search(text):
+            continue
+        # A description that says "quit" contradicts its title, so only a title may be a quitting goal.
+        if _DECLINE_RE.search(text) or (_QUIT_RE.search(text) and not (allow_quitting and text is title_s)):
+            return "negated_intent"
 
     # Observer-only phrasing: watching/photographing/driving someone else's activity.
     if _OBSERVER_VERB_RE.search(combined) and _OTHER_PERSON_RE.search(combined):
@@ -401,6 +440,9 @@ def detect_abstention_signal(title: str, description: str = "") -> str | None:
     meaningful = tokenize(combined, remove_stopwords=True)
     if not meaningful:
         return "no_content_tokens"
+    # "Book it", "Sort that out": the thing itself was never named.
+    if not desc_s and len(meaningful) == 1 and _UNNAMED_OBJECT_RE.search(title_s):
+        return "vague_task"
 
     return None
 
@@ -424,9 +466,9 @@ class LocalHybridScorer:
         if not self.nlp_dir or not (self.nlp_dir / "encoder.onnx").is_file():
             return None
         try:
-            from utils.semantic import SemanticClassifier
+            from .flat_discriminative import ONNXTextEncoder
 
-            self._encoder = SemanticClassifier(self.nlp_dir)
+            self._encoder = ONNXTextEncoder(self.nlp_dir)
         except Exception:
             self._encoder = None
         return self._encoder
@@ -531,9 +573,12 @@ class LocalHybridScorer:
         title_content_tokens = set(tokenize(title, remove_stopwords=True))
 
         # Build per-choice token sets (direct vs descendant hints) and IDF across siblings.
+        # Track direct_doc_freq separately from descendant-inclusive doc_freq so growing
+        # descendant hint dumps never dilute the IDF of a node's own label/direct text.
         direct_sets: dict[str, set[str]] = {}
         hint_sets: dict[str, set[str]] = {}
         label_tokens_map: dict[str, set[str]] = {}
+        direct_doc_freq: dict[str, int] = {}
         doc_freq: dict[str, int] = {}
 
         for choice in choices:
@@ -552,6 +597,8 @@ class LocalHybridScorer:
             direct_sets[choice.id] = direct_toks
             hint_sets[choice.id] = hint_toks
 
+            for tok in direct_toks:
+                direct_doc_freq[tok] = direct_doc_freq.get(tok, 0) + 1
             combined_choice_toks = direct_toks | hint_toks
             for tok in combined_choice_toks:
                 doc_freq[tok] = doc_freq.get(tok, 0) + 1
@@ -594,11 +641,16 @@ class LocalHybridScorer:
             hint_hits = 0.0
             for tok, tw in task_weights.items():
                 idf = math.log((n_choices + 1.5) / (doc_freq.get(tok, 0) + 0.5)) + 0.35
+                label_idf = (
+                    math.log((n_choices + 1.5) / (direct_doc_freq.get(tok, 0) + 0.5)) + 0.35
+                    if tok in label_toks
+                    else idf
+                )
                 generic_scale = _GENERIC_ACTION_DISCOUNT if tok in _GENERIC_ACTION_STEMS else 1.0
                 if tok in label_toks:
-                    label_hits += tw * idf
+                    label_hits += tw * label_idf
                 if tok in direct_toks:
-                    direct_hits += tw * idf * (1.0 if tok in label_toks else generic_scale)
+                    direct_hits += tw * (label_idf if tok in label_toks else idf * generic_scale)
                 elif tok in hint_toks:
                     hint_hits += tw * idf * generic_scale
 

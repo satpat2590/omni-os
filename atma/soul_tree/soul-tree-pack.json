@@ -1,0 +1,17 @@
+{
+  "pack_version": 2,
+  "tree_id": "omni-soul-tree",
+  "version": "1.1.0",
+  "name": "omni-soul-tree",
+  "owner": "omni-os",
+  "schema_version": 2,
+  "description": "The reference Soul Tree that ships with omni-os. Community trees fork it or start fresh; see PACKAGES.md.",
+  "tree_file": "omni_soul_tree.yaml",
+  "catalog_file": "activity_catalog.yaml",
+  "dokim_file": "dokim_groups.yaml",
+  "drift_policy": "drift_policy.yaml",
+  "snapshots_dir": "snapshots",
+  "governance": {
+    "review": "Curator edits, independent strict and semantic audit, and expand-check before merge (atma/soul_tree/AGENTS.md)."
+  }
+}

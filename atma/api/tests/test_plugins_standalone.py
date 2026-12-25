@@ -751,3 +751,175 @@ def test_newer_provider_correction_is_applied(clean_plugins, mock_wearable):
 
     recs = plugins.list_plugin_records("mock_whoop", owner_id=1)
     assert {r["normalized"]["strain"] for r in recs} == {15.0}
+
+
+class _GatePlugin:
+    """Offline plugin whose pull fails when it has no token, or when ``fail_pull`` is set."""
+
+    def __init__(self, plugin_id: str, token_env: str) -> None:
+        self._id = plugin_id
+        self._token_env = token_env
+        self.fail_pull = False
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Gate",
+            description="Offline sync-gate plugin",
+            auth=AuthSpec(kind="oauth2", env_vars=(self._token_env,)),
+            streams=(StreamSpec("files", "document_activity"),),
+            default_schedule="every 30m",
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        if not str(env.get(self._token_env, "")).strip():
+            return HealthResult(ok=False, status="auth_missing", detail=f"missing {self._token_env}")
+        if self.fail_pull:
+            return HealthResult(ok=False, status="error", detail="upstream 503")
+        return HealthResult(ok=True, status="ok", detail="ok")
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        if not str(env.get(self._token_env, "")).strip():
+            return SyncResult(plugin_id=self._id, ok=False, errors=[f"missing {self._token_env}"])
+        if self.fail_pull:
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+        return SyncResult(plugin_id=self._id, ok=True, records=[], next_cursor={}, counts={})
+
+
+def test_unconfigured_plugin_is_skipped_and_a_real_pull_error_fails(clean_plugins, monkeypatch):
+    """No credentials is a one-time skip (exit 0). A connected plugin that errors still fails."""
+    bare = _GatePlugin("mock_bare", "OMNI_PLUGIN_MOCK_BARE_TOKEN")
+    ready = _GatePlugin("mock_ready", "OMNI_PLUGIN_MOCK_READY_TOKEN")
+    register_plugin(bare, replace=True)
+    register_plugin(ready, replace=True)
+    monkeypatch.delenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", raising=False)
+    monkeypatch.setenv("OMNI_PLUGIN_MOCK_READY_TOKEN", "tok")
+    try:
+        plugins.enable_plugin("mock_bare", owner_id=1)
+        plugins.enable_plugin("mock_ready", owner_id=1)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 0
+        assert "mock_bare" in text and "skipped: not configured" in text
+        assert "failed" not in text
+        assert "mock_ready" in text and "ok" in text
+        saved = plugins.get_plugin_config("mock_bare", owner_id=1)
+        assert saved["last_sync_status"] == "not_configured"
+        assert saved["last_health_status"] == "not_configured"
+        assert saved["last_sync_error"] is None
+        assert plugins.read_plugin_health("mock_bare", owner_id=1)["status"] == "not_configured"
+        assert plugins.list_sync_runs("mock_bare", owner_id=1) == []
+
+        # Already recorded: the next tick stays quiet and still exits 0.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 0
+        assert "skipped: not configured" not in text
+        assert "mock_bare" not in text
+        assert "mock_ready" in text and "ok" in text
+
+        ready.fail_pull = True
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = atma_cli.main(["plugin", "sync", "--all", "--no-dokim"])
+        text = out.getvalue()
+        assert rc == 1
+        assert "mock_ready" in text and "failed" in text
+        assert "skipped: not configured" not in text
+        assert plugins.list_sync_runs("mock_ready", owner_id=1, limit=1)[0]["status"] == "failed"
+        assert plugins.get_plugin_config("mock_ready", owner_id=1)["last_sync_status"] == "failed"
+        assert plugins.get_plugin_config("mock_bare", owner_id=1)["last_sync_status"] == "not_configured"
+    finally:
+        unregister_plugin("mock_bare")
+        unregister_plugin("mock_ready")
+
+
+# ---------------------------------------------------------------- status shown in the app (OMNI-307)
+
+def _set_sync(**cols):
+    from utils.db import db
+    sets = ", ".join(f"{k} = %s" for k in cols)
+    db.query(f"UPDATE public.plugin_configs SET {sets} WHERE plugin_id = 'mock_whoop'", tuple(cols.values()))
+
+
+def test_a_good_sync_clears_an_old_bad_health_reading(clean_plugins, mock_wearable):
+    env = {"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "tok"}
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    assert plugins.check_plugin_health("mock_whoop", env={})["status"] == "auth_missing"
+    assert plugins.sync_plugin("mock_whoop", env=env)["ok"] is True
+    assert plugins.read_plugin_health("mock_whoop")["status"] == "ok"
+
+
+def test_a_process_without_credentials_reports_what_the_sync_job_proved(clean_plugins, mock_wearable):
+    """The bridge has no plugin credentials, so its check must not call a syncing plugin disconnected."""
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    plugins.sync_plugin("mock_whoop", env={"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "tok"})
+
+    checked = plugins.check_plugin_health("mock_whoop", env={})
+    assert checked["ok"] is True and checked["status"] == "ok"
+    listed = {p["plugin_id"]: p for p in plugins.list_plugin_configs(env={})}["mock_whoop"]
+    assert listed["auth"]["configured"] is True and listed["last_health_status"] == "ok"
+
+    # A sync job that stopped is not healthy, and neither is one that fails.
+    _set_sync(last_sync_at=datetime.now(timezone.utc) - timedelta(days=5))
+    stale = plugins.check_plugin_health("mock_whoop", env={})
+    assert stale["ok"] is False and "no sync since" in stale["detail"]
+    _set_sync(last_sync_status="failed", last_sync_error="HTTP 401", last_health_status="auth_expired")
+    failed = plugins.check_plugin_health("mock_whoop", env={})
+    assert failed["status"] == "auth_expired" and failed["detail"] == "HTTP 401"
+
+    # The sync job itself found no credentials: that is a real disconnect.
+    _set_sync(last_sync_status="not_configured")
+    assert plugins.check_plugin_health("mock_whoop", env={})["status"] == "auth_missing"
+
+
+def test_a_plugin_polled_by_omni_shows_as_connected(clean_plugins, mock_wearable):
+    now = datetime.now(timezone.utc)
+    plugins.report_plugin_health("mock_whoop", status="ok", detail="sync succeeded", checked_at=now,
+                                 sync_status="ok", streams=["workouts"], poll_schedule="every 30m")
+    listed = {p["plugin_id"]: p for p in plugins.list_plugin_configs(env={})}["mock_whoop"]
+    assert listed["enabled"] is True and listed["managed_by"] == "omni"
+    assert listed["streams"] == ["workouts"] and listed["poll_schedule"] == "every 30m"
+    assert listed["last_sync_status"] == "ok" and listed["auth"]["configured"] is True
+    # Atma leaves the polling to Omni.
+    assert plugins.sync_plugin("mock_whoop", env={"OMNI_PLUGIN_MOCK_ATMA_TOKEN": "t"}).get("skipped") is True
+    with pytest.raises(ValueError, match="sync_status"):
+        plugins.report_plugin_health("mock_whoop", status="ok", sync_status="maybe")
+
+
+def test_omni_does_not_take_over_a_plugin_atma_polls(clean_plugins, mock_wearable):
+    plugins.enable_plugin("mock_whoop", owner_id=1)
+    plugins.report_plugin_health("mock_whoop", status="ok", sync_status="ok", streams=["cycles"])
+    cfg = plugins.get_plugin_config("mock_whoop")
+    assert cfg["managed_by"] == "atma" and set(cfg["streams"]) == {"workouts", "cycles"}
+
+
+def test_hook_error_returns_failure_without_advancing_atma_cursor(clean_plugins, mock_wearable):
+    from omnikit.plugins import register_pull_hook, unregister_hook
+
+    def broken(*args):
+        raise ValueError("invalid extension record")
+
+    plugins.enable_plugin("mock_whoop")
+    register_pull_hook("mock_whoop", "broken", broken)
+    try:
+        result = plugins.sync_plugin("mock_whoop", env={})
+    finally:
+        unregister_hook("mock_whoop", "broken")
+    assert result["ok"] is False
+    assert result["errors"] == ["extension hook failed: invalid extension record"]
+    assert plugins.list_sync_runs("mock_whoop")[0]["status"] == "failed"
+    assert plugins.get_plugin_config("mock_whoop")["cursor"] == {}

@@ -4,6 +4,10 @@ Stores plugin configs, canonical records, and sync run history in Omni's own Pos
 database (``OMNI_DATABASE_URL``, schema ``plugins``). Never accesses ``ATMA_DATABASE_URL``
 directly: when ``"atma"`` is listed as a consumer for an Atma-compatible plugin, canonical
 JSONL records are piped to ``atma/bin/atma plugin ingest`` and ``atma/bin/atma dokim run``.
+
+Any other consumer names a registry domain that declares ``consume`` (see ``registry.Domain``).
+Core pipes the same JSONL to that command in the domain's workdir. It never imports domain code
+or reads a domain's database: the domain owns what it does with the records.
 """
 from __future__ import annotations
 
@@ -19,40 +23,27 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:
-    from omnikit.plugins import HealthResult, Plugin, PluginConfig, PluginRecord, RecordSink
+    from omnikit.plugins import HealthResult, Plugin, PluginConfig, PluginManifest, PluginRecord, RecordSink, SyncResult
+    from omnikit.plugins.runtime import PullFailure
 
 from . import ledger as ledger_mod
 from . import schedule as schedule_mod
-from .ledger import CONNECT_TIMEOUT_S, Ledger, LedgerError
+from .ledger import CONNECT_TIMEOUT_S, Ledger, LedgerError, safe_connect_reason
 
 CORE_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = CORE_DIR.parent
+
+try:
+    from omni_plugin_sdk import _sdk
+except ModuleNotFoundError:
+    sys.path.insert(0, str(REPO_ROOT / "lib" / "src"))
+    from omni_plugin_sdk import _sdk
+
 DEFAULT_ATMA_BIN = REPO_ROOT / "atma" / "bin" / "atma"
 
 STORAGE_KINDS = ("omni_db", "postgres", "jsonl", "composite")
 _ENV_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _IDENT_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
-
-
-def _sdk():
-    """Import ``omnikit.plugins`` lazily, falling back to this checkout's ``lib/src``."""
-    try:
-        import omnikit.plugins as sdk
-        return sdk
-    except ModuleNotFoundError:
-        lib_src = str(REPO_ROOT / "lib" / "src")
-        if lib_src not in sys.path:
-            sys.path.insert(0, lib_src)
-        import importlib
-        importlib.invalidate_caches()
-        # Clear any previously cached omnikit package from another checkout if it lacked plugins.
-        if "omnikit" in sys.modules and not hasattr(sys.modules["omnikit"], "plugins"):
-            existing_path = getattr(sys.modules["omnikit"], "__path__", None)
-            our_pkg = str(REPO_ROOT / "lib" / "src" / "omnikit")
-            if existing_path is not None and our_pkg not in existing_path:
-                existing_path.insert(0, our_pkg)
-        import omnikit.plugins as sdk
-        return sdk
 
 
 class PluginCoreError(RuntimeError):
@@ -68,7 +59,11 @@ class CommandResult:
     stderr: str = ""
 
 
-CommandRunner = Callable[[Sequence[str], Optional[str], Optional[Path], int], CommandResult]
+CommandRunner = Callable[..., CommandResult]   # (argv, input_text, cwd, timeout_s, env=None)
+
+# What a domain consumer always sees of core's environment. Core runs under omni-svc with every
+# machine secret loaded; a domain gets only these plus the names it declares in `consume_env`.
+CONSUMER_BASE_ENV = ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR")
 
 
 def _default_command_runner(
@@ -76,6 +71,7 @@ def _default_command_runner(
     input_text: Optional[str] = None,
     cwd: Optional[Path] = None,
     timeout_s: int = 120,
+    env: Optional[Mapping[str, str]] = None,
 ) -> CommandResult:
     try:
         proc = subprocess.run(
@@ -86,6 +82,7 @@ def _default_command_runner(
             cwd=str(cwd) if cwd else None,
             timeout=timeout_s,
             check=False,
+            env=dict(env) if env is not None else None,
         )
         return CommandResult(returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
     except OSError as exc:
@@ -213,6 +210,8 @@ def _row_to_config_dict(row: Sequence[Any]) -> Dict[str, Any]:
         last_health_at,
         last_sync_status,
         last_sync_at,
+        blocked_until,
+        blocked_reason,
     ) = row
     return {
         "plugin_id": plugin_id,
@@ -230,15 +229,24 @@ def _row_to_config_dict(row: Sequence[Any]) -> Dict[str, Any]:
         "last_health_at": _sdk().format_utc(last_health_at) if last_health_at else None,
         "last_sync_status": last_sync_status,
         "last_sync_at": _sdk().format_utc(last_sync_at) if last_sync_at else None,
+        "blocked_until": _sdk().format_utc(blocked_until) if blocked_until else None,
+        "blocked_reason": blocked_reason,
     }
 
 
 _CONFIG_SELECT = (
     "select plugin_id, enabled, streams, poll_schedule, storage_config, consumers, "
     "options, cursor, atma_compat, last_health_ok, last_health_status, "
-    "last_health_detail, last_health_at, last_sync_status, last_sync_at "
+    "last_health_detail, last_health_at, last_sync_status, last_sync_at, "
+    "blocked_until, blocked_reason "
     "from plugins.configs"
 )
+
+# A provider's Retry-After is honored, but a bad header cannot park a plugin for good.
+MAX_COOLDOWN_S = 2 * 24 * 3600
+# An enabled plugin is stale after this many missed schedule intervals, and never sooner than the floor.
+STALE_FACTOR = 3
+STALE_MIN_S = 600
 
 
 class PluginManager:
@@ -252,8 +260,12 @@ class PluginManager:
         command_runner: Optional[CommandRunner] = None,
         atma_bin: Optional[Path] = None,
         repo_root: Optional[Path] = None,
+        domains: Optional[Mapping[str, Any]] = None,
     ) -> None:
         self._env: Mapping[str, str] = os.environ if env is None else env
+        # Registry domains (name -> registry.Domain); loaded lazily from registry.yaml when needed.
+        self._domains: Optional[Dict[str, Any]] = dict(domains) if domains is not None else None
+        self._domains_error: Optional[str] = None
         self._dsn_override = dsn_url
         self._command_runner: CommandRunner = command_runner or _default_command_runner
         self._repo_root = Path(repo_root) if repo_root else REPO_ROOT
@@ -274,10 +286,13 @@ class PluginManager:
     def _connect(self):
         import psycopg2
 
+        dsn_url = self._dsn()
         try:
-            conn = psycopg2.connect(self._dsn(), connect_timeout=CONNECT_TIMEOUT_S)
+            conn = psycopg2.connect(dsn_url, connect_timeout=CONNECT_TIMEOUT_S)
         except psycopg2.Error as exc:
-            raise PluginCoreError(f"cannot connect to omni DB: {str(exc).strip().splitlines()[0]}") from exc
+            raise PluginCoreError(
+                f"cannot connect to omni DB: {safe_connect_reason(exc, dsn_url)}"
+            ) from None
         conn.autocommit = True
         return conn
 
@@ -367,7 +382,8 @@ class PluginManager:
             "  updated_at = now() "
             "returning plugin_id, enabled, streams, poll_schedule, storage_config, consumers, "
             "  options, cursor, atma_compat, last_health_ok, last_health_status, "
-            "  last_health_detail, last_health_at, last_sync_status, last_sync_at",
+            "  last_health_detail, last_health_at, last_sync_status, last_sync_at, "
+            "  blocked_until, blocked_reason",
             (
                 plugin_id,
                 bool(enabled),
@@ -387,6 +403,7 @@ class PluginManager:
         """List all registered plugins merged with their persisted DB configuration."""
         rows = self._query(f"{_CONFIG_SELECT} order by plugin_id", fetch=True)
         by_id = {r[0]: _row_to_config_dict(r) for r in rows}
+        freshness = self.staleness()
         out: List[Dict[str, Any]] = []
 
         for plugin in _sdk().list_plugins(atma_compatible_only=atma_only):
@@ -418,11 +435,62 @@ class PluginManager:
                 "last_health_at": saved["last_health_at"] if saved else None,
                 "last_sync_status": saved["last_sync_status"] if saved else None,
                 "last_sync_at": saved["last_sync_at"] if saved else None,
+                "blocked_until": saved["blocked_until"] if saved else None,
+                "blocked_reason": saved["blocked_reason"] if saved else None,
+                **freshness.get(manifest.id, {"paused": False, "stale": False, "last_ok_at": None}),
             })
 
         if not atma_only:
             for pid, saved in sorted(by_id.items()):
-                out.append({**saved, "registered": False})
+                out.append({**saved, "registered": False,
+                            **freshness.get(pid, {"paused": False, "stale": False, "last_ok_at": None})})
+        return out
+
+    def cooldown(self, plugin_id: str) -> Optional[Dict[str, Any]]:
+        """The active cooldown for ``plugin_id``, or None when polling is allowed."""
+        rows = self._query(
+            "select blocked_until, blocked_reason from plugins.configs "
+            "where plugin_id = %s and blocked_until > now()",
+            (plugin_id,),
+            fetch=True,
+        )
+        if not rows:
+            return None
+        return {
+            "blocked_until": _sdk().format_utc(rows[0][0]),
+            "reason": rows[0][1] or "provider asked us to wait",
+        }
+
+    def staleness(self) -> Dict[str, Dict[str, Any]]:
+        """Per configured plugin: is it paused, when did a sync last succeed, and is it overdue.
+
+        A plugin is stale when it is enabled and nothing has synced ok for ``STALE_FACTOR`` schedule
+        intervals (at least ``STALE_MIN_S``); ``options.stale_after_s`` overrides that. A plugin that
+        never synced is measured from when its config was created.
+        """
+        rows = self._query(
+            "select c.plugin_id, c.enabled, c.poll_schedule, c.options, c.created_at, "
+            "  (select max(r.ended_at) from plugins.sync_runs r "
+            "   where r.plugin_id = c.plugin_id and r.status = 'ok'), "
+            "  coalesce(c.blocked_until > now(), false), now() "
+            "from plugins.configs c",
+            fetch=True,
+        )
+        out: Dict[str, Dict[str, Any]] = {}
+        for pid, enabled, schedule, options, created_at, last_ok, paused, now in rows:
+            try:
+                interval = schedule_mod.interval_s(schedule)
+            except schedule_mod.ScheduleError:
+                interval = 24 * 3600
+            override = (options or {}).get("stale_after_s")
+            after = int(override) if isinstance(override, int) and override > 0 else max(STALE_MIN_S, STALE_FACTOR * interval)
+            age = int((now - (last_ok or created_at)).total_seconds())
+            out[pid] = {
+                "paused": bool(paused),
+                "last_ok_at": _sdk().format_utc(last_ok) if last_ok else None,
+                "stale_after_s": after,
+                "stale": bool(enabled and age > after),
+            }
         return out
 
     def get_data_contract(self, plugin_id: str) -> Dict[str, Any]:
@@ -466,7 +534,7 @@ class PluginManager:
         eff_streams = _validate_streams(plugin, streams) if streams is not None else current.streams
         eff_schedule = _validate_schedule(poll_schedule) if poll_schedule is not None else current.poll_schedule
         eff_storage = validate_storage_config(storage) if storage is not None else validate_storage_config(current.storage)
-        eff_consumers = tuple(consumers) if consumers is not None else current.consumers
+        eff_consumers = self._check_consumers(consumers) if consumers is not None else current.consumers
         eff_options = dict(current.options)
         if options is not None:
             try:
@@ -524,7 +592,7 @@ class PluginManager:
         eff_streams = _validate_streams(plugin, streams) if streams is not None else current.streams
         eff_schedule = _validate_schedule(poll_schedule) if poll_schedule is not None else current.poll_schedule
         eff_storage = validate_storage_config(storage) if storage is not None else validate_storage_config(current.storage)
-        eff_consumers = tuple(consumers) if consumers is not None else current.consumers
+        eff_consumers = self._check_consumers(consumers) if consumers is not None else current.consumers
 
         if options is not None:
             try:
@@ -550,13 +618,8 @@ class PluginManager:
             atma_compat=manifest.atma_compat.to_dict(),
         )
 
-    def health(self, plugin_id: str) -> HealthResult:
-        plugin = self._resolve_plugin(plugin_id)
-        manifest = plugin.manifest()
-        config = self.get_config(plugin_id)
-        result = plugin.health_check(config, self._env)
-
-        # Persist health snapshot (create row if not present yet, without enabling it).
+    def _ensure_config(self, config: PluginConfig, manifest: PluginManifest) -> None:
+        plugin_id = config.plugin_id
         if self._load_db_config(plugin_id) is None:
             self._upsert_config(
                 plugin_id,
@@ -569,13 +632,34 @@ class PluginManager:
                 cursor=config.cursor,
                 atma_compat=manifest.atma_compat.to_dict(),
             )
+
+    def _save_health(self, plugin_id: str, ok: bool, status: str, detail: str, checked_at: datetime) -> None:
         self._query(
             "update plugins.configs set "
             "  last_health_ok = %s, last_health_status = %s, last_health_detail = %s, "
             "  last_health_at = %s, updated_at = now() "
             "where plugin_id = %s",
-            (result.ok, result.status, result.detail, result.checked_at, plugin_id),
+            (ok, status, detail, checked_at, plugin_id),
         )
+
+    def health(self, plugin_id: str, *, ignore_cooldown: bool = False) -> HealthResult:
+        plugin = self._resolve_plugin(plugin_id)
+        if not ignore_cooldown:
+            hold = self.cooldown(plugin_id)
+            if hold:
+                # A probe would spend the quota the provider told us to leave alone.
+                return _sdk().HealthResult(
+                    ok=False,
+                    status="rate_limited",
+                    detail=f"paused until {hold['blocked_until']}: {hold['reason']}",
+                )
+        manifest = plugin.manifest()
+        config = self.get_config(plugin_id)
+        result = _sdk().check_health(plugin, config, self._env)
+
+        # Persist health snapshot (create row if not present yet, without enabling it).
+        self._ensure_config(config, manifest)
+        self._save_health(plugin_id, result.ok, result.status, result.detail, result.checked_at)
         if "atma" in config.consumers and manifest.atma_compat.compatible:
             self._propagate_atma_health(plugin_id, result.status, result.detail, result.checked_at)
         return result
@@ -595,8 +679,15 @@ class PluginManager:
         status: str,
         detail: Optional[str],
         checked_at: Optional[datetime] = None,
+        *,
+        sync_status: Optional[str] = None,
+        config: Optional[PluginConfig] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Best-effort propagation of plugin health status to Atma via ``atma plugin health-report``."""
+        """Best-effort propagation of plugin health status to Atma via ``atma plugin health-report``.
+
+        With ``sync_status``, Atma's app also shows the plugin as connected and managed by Omni. Only
+        the status goes to Atma, never a record: that needs the ``atma`` consumer.
+        """
         cmd = [
             str(self._atma_bin),
             "plugin",
@@ -612,6 +703,13 @@ class PluginManager:
             cmd.extend(["--detail", detail[:500]])
         if checked_at is not None:
             cmd.extend(["--checked-at", _sdk().format_utc(checked_at)])
+        if sync_status is not None:
+            cmd.extend(["--sync-status", sync_status])
+        if config is not None:
+            if config.streams:
+                cmd.extend(["--streams", ",".join(config.streams)])
+            if config.poll_schedule:
+                cmd.extend(["--poll-schedule", config.poll_schedule])
         try:
             res = self._command_runner(cmd, None, self._repo_root, 30)
             return {"returncode": res.returncode, "stdout": res.stdout[:200], "stderr": res.stderr[:200]}
@@ -657,6 +755,67 @@ class PluginManager:
                 run_id,
             ),
         )
+
+    def _registry_domains(self) -> Dict[str, Any]:
+        if self._domains is None:
+            from . import registry as registry_mod
+            try:
+                self._domains = dict(registry_mod.load().domains)
+            except registry_mod.RegistryError as exc:
+                self._domains, self._domains_error = {}, str(exc)
+        return self._domains
+
+    def domain_consumers(self) -> Dict[str, Any]:
+        """Registry domains that accept plugin records (declare ``consume``)."""
+        return {name: d for name, d in self._registry_domains().items() if getattr(d, "consume", None)}
+
+    def _check_consumers(self, consumers: Sequence[str]) -> Tuple[str, ...]:
+        known = self.domain_consumers()
+        out = []
+        for name in consumers:
+            if not isinstance(name, str) or not name.strip():
+                raise PluginCoreError("consumer names must be non-empty strings")
+            name = name.strip()
+            if name != "atma" and name not in known:
+                hint = f" ({self._domains_error})" if self._domains_error else ""
+                raise PluginCoreError(
+                    f"unknown consumer {name!r}: not 'atma' and no registry domain with `consume`{hint}; "
+                    f"known: {', '.join(['atma', *sorted(known)])}"
+                )
+            if name not in out:
+                out.append(name)
+        return tuple(out)
+
+    def _dispatch_domain_consumer(
+        self,
+        domain_name: str,
+        plugin_id: str,
+        records: Sequence[PluginRecord],
+    ) -> Tuple[bool, Dict[str, Any]]:
+        domain = self.domain_consumers().get(domain_name)
+        if domain is None:
+            hint = f": {self._domains_error}" if self._domains_error else ""
+            return False, {"error": f"no registry domain {domain_name!r} with `consume`{hint}"}
+        if not records:
+            return True, {"skipped": "no records"}
+        # Resolve once: the child already runs in workdir, so a relative path must not be joined twice.
+        workdir = Path(domain.workdir).expanduser().resolve()
+        argv = list(domain.consume)
+        if "/" in argv[0] or argv[0].startswith("~"):
+            head = Path(argv[0]).expanduser()
+            argv[0] = str(head if head.is_absolute() else workdir / head)
+        argv += ["--provider", plugin_id]
+        names = CONSUMER_BASE_ENV + tuple(getattr(domain, "consume_env", ()) or ())
+        child_env = {k: os.environ[k] for k in names if k in os.environ}
+        res = self._command_runner(argv, _sdk().records_to_jsonl(records), workdir, 120, env=child_env)
+        return res.returncode == 0, {
+            "ingest": {
+                "cmd": argv,
+                "returncode": res.returncode,
+                "stdout": res.stdout[:500],
+                "stderr": res.stderr[:500],
+            }
+        }
 
     def _dispatch_atma_consumer(
         self,
@@ -708,24 +867,37 @@ class PluginManager:
         dry_run: bool = False,
         run_dokim: bool = True,
         record_core_run: bool = False,
+        ignore_cooldown: bool = False,
     ) -> Dict[str, Any]:
-        """Pull records from ``plugin_id``, write to configured sink(s), and notify consumers."""
+        """Pull records from ``plugin_id``, write to configured sink(s), and notify consumers.
+
+        While the provider's cooldown is active this makes no request and records no run; the result
+        carries ``paused`` so the caller can tell a deliberate wait from a failure.
+
+        A plugin whose health is ``auth_missing`` (no credentials / not connected) is skipped as
+        ``not_configured`` and does not count as a failure. A pull that errors when credentials
+        are present still fails.
+        """
         plugin = self._resolve_plugin(plugin_id)
         manifest = plugin.manifest()
         config = self.get_config(plugin_id)
 
-        if self._load_db_config(plugin_id) is None and not dry_run:
-            self._upsert_config(
-                plugin_id,
-                enabled=config.enabled,
-                streams=config.streams,
-                poll_schedule=config.poll_schedule,
-                storage=config.storage,
-                consumers=config.consumers,
-                options=config.options,
-                cursor=config.cursor,
-                atma_compat=manifest.atma_compat.to_dict(),
-            )
+        if not ignore_cooldown:
+            hold = self.cooldown(plugin_id)
+            if hold:
+                return {
+                    "ok": True,
+                    "paused": True,
+                    "plugin_id": plugin_id,
+                    "sync_run_id": None,
+                    "records_fetched": 0,
+                    "errors": [],
+                    "blocked_until": hold["blocked_until"],
+                    "reason": hold["reason"],
+                }
+
+        if not dry_run:
+            self._ensure_config(config, manifest)
 
         sync_run_id: Optional[int] = None if dry_run else self._start_sync_run(plugin_id)
         core_run_id: Optional[int] = None
@@ -741,203 +913,13 @@ class PluginManager:
                 log_path=None,
             )
 
-        try:
-            pull_res = plugin.pull(config, self._env, since=since, cursor=config.cursor)
-        except Exception as exc:  # noqa: BLE001
-            pull_res = _sdk().SyncResult(
-                plugin_id=plugin_id,
-                ok=False,
-                errors=[f"plugin pull raised {type(exc).__name__}: {exc}"],
-            )
-        if not pull_res.ok:
-            err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
-            health_res = plugin.health_check(config, self._env)
-            h_ok = False
-            h_status = health_res.status if not health_res.ok else "degraded"
-            h_detail = health_res.detail if not health_res.ok else err_msg
-            self._query(
-                "update plugins.configs set "
-                "  last_health_ok = %s, last_health_status = %s, last_health_detail = %s, "
-                "  last_health_at = %s, updated_at = now() "
-                "where plugin_id = %s",
-                (h_ok, h_status, h_detail, health_res.checked_at, plugin_id),
-            )
-            if "atma" in config.consumers and manifest.atma_compat.compatible:
-                self._propagate_atma_health(plugin_id, h_status, h_detail, health_res.checked_at)
-            if sync_run_id is not None:
-                self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
-                self._query(
-                    "update plugins.configs set last_sync_status = 'failed', last_sync_at = now(), "
-                    "updated_at = now() where plugin_id = %s",
-                    (plugin_id,),
-                )
-            if core_ledger is not None and core_run_id is not None:
-                core_ledger.finish(
-                    core_run_id,
-                    status="failed",
-                    exit_code=1,
-                    reason=err_msg,
-                    cost_usd=None,
-                    cost_source="none",
-                    tokens_in=None,
-                    tokens_out=None,
-                    model=None,
-                )
-            return {
-                "ok": False,
-                "plugin_id": plugin_id,
-                "sync_run_id": sync_run_id,
-                "records_fetched": 0,
-                "errors": list(pull_res.errors),
-            }
-
-        try:
-            records_to_write = _sdk().apply_hooks(
-                plugin_id,
-                pull_res.records,
-                config,
-                self._env,
-                since=since,
-                cursor=config.cursor,
-            )
-        except Exception as exc:  # noqa: BLE001
-            err_msg = f"extension hook failed: {exc}"
-            if sync_run_id is not None:
-                self._finish_sync_run(sync_run_id, status="failed", error=err_msg)
-            raise PluginCoreError(err_msg) from exc
-
-        if dry_run:
-            return {
-                "ok": True,
-                "dry_run": True,
-                "plugin_id": plugin_id,
-                "records_fetched": len(records_to_write),
-                "counts": dict(pull_res.counts),
-                "next_cursor": dict(pull_res.next_cursor),
-            }
-
-        try:
-            sink = build_sink(config.storage, dsn_url=self._dsn(), env=self._env)
-            sink_result = sink.write(records_to_write, sync_version=sync_run_id)
-            retention_deleted = 0
-            if plugin_id == "spotify" and config.options.get("retention_days"):
-                from omnikit.plugins.retention import prune_records
-                now = datetime.now(timezone.utc)
-                cutoffs = {stream: now - timedelta(days=days)
-                           for stream, days in config.options["retention_days"].items() if days is not None}
-                retention_deleted = prune_records(sink, plugin_id, cutoffs)
-        except Exception as exc:  # noqa: BLE001
-            err_msg = f"sink write failed: {exc}"
-            if sync_run_id is not None:
-                self._finish_sync_run(
-                    sync_run_id,
-                    status="failed",
-                    records_fetched=len(pull_res.records),
-                    error=err_msg,
-                )
-                self._query(
-                    "update plugins.configs set last_sync_status = 'failed', last_sync_at = now(), "
-                    "updated_at = now() where plugin_id = %s",
-                    (plugin_id,),
-                )
-            if core_ledger is not None and core_run_id is not None:
-                core_ledger.finish(
-                    core_run_id,
-                    status="failed",
-                    exit_code=1,
-                    reason=err_msg,
-                    cost_usd=None,
-                    cost_source="none",
-                    tokens_in=None,
-                    tokens_out=None,
-                    model=None,
-                )
-            raise PluginCoreError(err_msg) from exc
-
-        consumer_results: Dict[str, Any] = {}
-        consumers_ok = True
-        consumer_err: Optional[str] = None
-
-        # A slower, older poll may reach this point after a newer poll already committed.
-        # Detect that and neither re-dispatch its stale records downstream nor move the
-        # cursor backward. The newer sync owns the current cursor and consumer handoff.
-        superseded = False
-        if sync_run_id is not None:
-            ver_rows = self._query(
-                "select cursor_version from plugins.configs where plugin_id = %s",
-                (plugin_id,),
-                fetch=True,
-            )
-            current_cursor_version = int(ver_rows[0][0]) if ver_rows else 0
-            superseded = sync_run_id <= current_cursor_version
-
-        if not superseded and "atma" in config.consumers and manifest.atma_compat.compatible:
-            atma_ok, atma_detail = self._dispatch_atma_consumer(
-                plugin_id,
-                records_to_write,
-                run_dokim=run_dokim,
-            )
-            consumer_results["atma"] = atma_detail
-            if not atma_ok:
-                consumers_ok = False
-                consumer_err = "atma consumer handoff failed"
-
-        final_status = "ok" if consumers_ok else "failed"
-        self._finish_sync_run(
-            sync_run_id,
-            status=final_status,
-            records_fetched=len(records_to_write),
-            records_inserted=sink_result.inserted,
-            records_updated=sink_result.updated,
-            records_skipped=sink_result.skipped,
-            sink_summary={**sink_result.to_dict(), "retention_deleted": retention_deleted, "superseded": superseded},
-            consumer_results=consumer_results,
-            error=consumer_err,
+        storage = _CoreSync(self, config, manifest, sync_run_id, core_ledger, core_run_id, run_dokim)
+        result = _sdk().run_sync(
+            plugin, config, self._env, since=since, storage=storage, max_cooldown_s=MAX_COOLDOWN_S,
         )
-        if superseded:
-            # A newer sync already advanced the cursor and status; leave them untouched.
-            pass
-        elif consumers_ok:
-            now_ts = datetime.now(timezone.utc)
-            self._query(
-                "update plugins.configs set cursor = %s::jsonb, cursor_version = %s, "
-                "last_sync_status = 'ok', "
-                "last_sync_at = now(), last_health_ok = true, last_health_status = 'ok', "
-                "last_health_detail = 'sync succeeded', last_health_at = %s, updated_at = now() "
-                "where plugin_id = %s and %s > cursor_version",
-                (json.dumps(pull_res.next_cursor, sort_keys=True), sync_run_id, now_ts, plugin_id, sync_run_id),
-            )
-        else:
-            self._query(
-                "update plugins.configs set last_sync_status = 'failed', "
-                "last_sync_at = now(), updated_at = now() where plugin_id = %s",
-                (plugin_id,),
-            )
-
-        if core_ledger is not None and core_run_id is not None:
-            core_ledger.finish(
-                core_run_id,
-                status=final_status,
-                exit_code=0 if consumers_ok else 1,
-                reason=consumer_err,
-                cost_usd=None,
-                cost_source="none",
-                tokens_in=None,
-                tokens_out=None,
-                model=None,
-            )
-
-        return {
-            "ok": consumers_ok,
-            "plugin_id": plugin_id,
-            "sync_run_id": sync_run_id,
-            "core_run_id": core_run_id,
-            "records_fetched": len(pull_res.records),
-            "counts": dict(pull_res.counts),
-            "sink": sink_result.to_dict(),
-            "consumers": consumer_results,
-            "error": consumer_err,
-        }
+        if result.get("skipped"):
+            result.update(sync_run_id=None, records_fetched=0, errors=[])
+        return result
 
     def sync_all(
         self,
@@ -946,6 +928,7 @@ class PluginManager:
         dry_run: bool = False,
         run_dokim: bool = True,
         record_core_run: bool = False,
+        ignore_cooldown: bool = False,
     ) -> List[Dict[str, Any]]:
         rows = self._query(
             "select plugin_id from plugins.configs where enabled = true order by plugin_id",
@@ -958,6 +941,7 @@ class PluginManager:
                 dry_run=dry_run,
                 run_dokim=run_dokim,
                 record_core_run=record_core_run,
+                ignore_cooldown=ignore_cooldown,
             )
             for row in rows
         ]
@@ -1140,6 +1124,225 @@ class PluginManager:
         }
 
 
+@dataclass
+class _CoreSync:
+    """Storage and downstream consumers for one Core poll."""
+
+    manager: PluginManager
+    config: PluginConfig
+    manifest: PluginManifest
+    sync_run_id: int | None
+    core_ledger: Ledger | None
+    core_run_id: int | None
+    run_dokim: bool
+
+    def _finish_ledger(self, status: str, reason: str | None) -> None:
+        if self.core_ledger is not None and self.core_run_id is not None:
+            self.core_ledger.finish(
+                self.core_run_id, status=status, exit_code=0 if status == "ok" else 1,
+                reason=reason, cost_usd=None, cost_source="none", tokens_in=None, tokens_out=None, model=None,
+            )
+
+    def save_skip(self, detail: str, checked_at: datetime) -> str | None:
+        sdk = _sdk()
+        plugin_id, sync_run_id = self.config.plugin_id, self.sync_run_id
+        prev = self.manager._query(
+            "select last_sync_status from plugins.configs where plugin_id = %s",
+            (plugin_id,),
+            fetch=True,
+        )
+        self.manager._query(
+            "delete from plugins.sync_runs where id = %s and status = 'running'", (sync_run_id,),
+        )
+        self.manager._query(
+            "update plugins.configs set "
+            "  last_health_ok = false, last_health_status = %s, last_health_detail = %s, "
+            "  last_health_at = %s, last_sync_status = %s, updated_at = now() "
+            "where plugin_id = %s",
+            (
+                sdk.NOT_CONFIGURED_STATUS,
+                detail,
+                checked_at,
+                sdk.NOT_CONFIGURED_STATUS,
+                plugin_id,
+            ),
+        )
+        if "atma" in self.config.consumers and self.manifest.atma_compat.compatible:
+            self.manager._propagate_atma_health(
+                plugin_id, sdk.NOT_CONFIGURED_STATUS, detail, checked_at
+            )
+        self._finish_ledger("ok", "skipped: not configured")
+        return prev[0][0] if prev else None
+
+    def fail(self, failure: PullFailure) -> dict:
+        config, sync_run_id = self.config, self.sync_run_id
+        plugin_id = config.plugin_id
+        self.manager._save_health(plugin_id, False, failure.status, failure.detail, failure.checked_at)
+        if failure.retry_after_s > 0 and sync_run_id is not None:
+            self.manager._query(
+                "update plugins.configs set blocked_until = now() + %s * interval '1 second', "
+                "  blocked_reason = %s where plugin_id = %s",
+                (failure.retry_after_s, failure.message[:500], plugin_id),
+            )
+        if sync_run_id is not None:
+            self.manager._propagate_atma_health(
+                plugin_id, failure.status, failure.detail, failure.checked_at, sync_status="failed", config=config
+            )
+            self.manager._finish_sync_run(sync_run_id, status="failed", error=failure.message)
+            self.manager._query(
+                "update plugins.configs set last_sync_status = 'failed', last_sync_at = now(), "
+                "updated_at = now() where plugin_id = %s",
+                (plugin_id,),
+            )
+        self._finish_ledger("failed", failure.message)
+        return {"sync_run_id": sync_run_id, "records_fetched": 0}
+
+    def hook_error(self, exc: Exception) -> dict:
+        sync_run_id = self.sync_run_id
+        message = f"extension hook failed: {exc}"
+        if sync_run_id is not None:
+            self.manager._finish_sync_run(sync_run_id, status="failed", error=message)
+        self._finish_ledger("failed", message)
+        raise PluginCoreError(message) from exc
+
+    def write(self, pull_res: SyncResult, records_to_write: list[PluginRecord]) -> dict:
+        config, manifest = self.config, self.manifest
+        plugin_id, sync_run_id = config.plugin_id, self.sync_run_id
+        if sync_run_id is None:
+            return {
+                "ok": True,
+                "dry_run": True,
+                "plugin_id": plugin_id,
+                "records_fetched": len(records_to_write),
+                "counts": dict(pull_res.counts),
+                "next_cursor": dict(pull_res.next_cursor),
+            }
+
+        try:
+            sink = build_sink(config.storage, dsn_url=self.manager._dsn(), env=self.manager._env)
+            sink_result = sink.write(records_to_write, sync_version=sync_run_id)
+            retention_deleted = 0
+            if plugin_id == "spotify" and config.options.get("retention_days"):
+                from omnikit.plugins.retention import prune_records
+                now = datetime.now(timezone.utc)
+                cutoffs = {stream: now - timedelta(days=days)
+                           for stream, days in config.options["retention_days"].items() if days is not None}
+                retention_deleted = prune_records(sink, plugin_id, cutoffs)
+        except Exception as exc:  # noqa: BLE001
+            err_msg = f"sink write failed: {exc}"
+            self.manager._finish_sync_run(
+                sync_run_id,
+                status="failed",
+                records_fetched=len(pull_res.records),
+                error=err_msg,
+            )
+            self.manager._query(
+                "update plugins.configs set last_sync_status = 'failed', last_sync_at = now(), "
+                "updated_at = now() where plugin_id = %s",
+                (plugin_id,),
+            )
+            self._finish_ledger("failed", err_msg)
+            raise PluginCoreError(err_msg) from exc
+
+        consumer_results: Dict[str, Any] = {}
+        consumers_ok = True
+        consumer_err: Optional[str] = None
+
+        # A slower, older poll may reach this point after a newer poll already committed.
+        # Detect that and neither re-dispatch its stale records downstream nor move the
+        # cursor backward. The newer sync owns the current cursor and consumer handoff.
+        ver_rows = self.manager._query(
+            "select cursor_version from plugins.configs where plugin_id = %s",
+            (plugin_id,),
+            fetch=True,
+        )
+        current_cursor_version = int(ver_rows[0][0]) if ver_rows else 0
+        superseded = sync_run_id <= current_cursor_version
+
+        if not superseded and "atma" in config.consumers and manifest.atma_compat.compatible:
+            atma_ok, atma_detail = self.manager._dispatch_atma_consumer(
+                plugin_id,
+                records_to_write,
+                run_dokim=self.run_dokim,
+            )
+            consumer_results["atma"] = atma_detail
+            if not atma_ok:
+                consumers_ok = False
+                consumer_err = "atma consumer handoff failed"
+
+        if not superseded:
+            failed_domains = []
+            for name in config.consumers:
+                if name == "atma":
+                    continue
+                ok, detail = self.manager._dispatch_domain_consumer(name, plugin_id, records_to_write)
+                consumer_results[name] = detail
+                if not ok:
+                    failed_domains.append(name)
+            if failed_domains:
+                consumers_ok = False
+                msg = f"{', '.join(failed_domains)} consumer handoff failed"
+                consumer_err = f"{consumer_err}; {msg}" if consumer_err else msg
+
+        final_status = "ok" if consumers_ok else "failed"
+        self.manager._finish_sync_run(
+            sync_run_id,
+            status=final_status,
+            records_fetched=len(records_to_write),
+            records_inserted=sink_result.inserted,
+            records_updated=sink_result.updated,
+            records_skipped=sink_result.skipped,
+            sink_summary={**sink_result.to_dict(), "retention_deleted": retention_deleted, "superseded": superseded},
+            consumer_results=consumer_results,
+            error=consumer_err,
+        )
+        if superseded:
+            # A newer sync already advanced the cursor and status; leave them untouched.
+            pass
+        elif consumers_ok:
+            now_ts = datetime.now(timezone.utc)
+            self.manager._query(
+                "update plugins.configs set cursor = %s::jsonb, cursor_version = %s, "
+                "last_sync_status = 'ok', blocked_until = null, blocked_reason = null, "
+                "last_sync_at = now(), last_health_ok = true, last_health_status = 'ok', "
+                "last_health_detail = 'sync succeeded', last_health_at = %s, updated_at = now() "
+                "where plugin_id = %s and %s > cursor_version",
+                (json.dumps(pull_res.next_cursor, sort_keys=True), sync_run_id, now_ts, plugin_id, sync_run_id),
+            )
+            # The atma consumer already updates its own status. Tell the app about the others, but
+            # only when the poll moved: a scheduler tick with no stream due proves nothing new.
+            if "atma" not in config.consumers and (
+                pull_res.records or dict(pull_res.next_cursor or {}) != dict(config.cursor or {})
+            ):
+                self.manager._propagate_atma_health(
+                    plugin_id, "ok", "sync succeeded", now_ts, sync_status="ok", config=config
+                )
+        else:
+            self.manager._query(
+                "update plugins.configs set last_sync_status = 'failed', "
+                "last_sync_at = now(), updated_at = now() where plugin_id = %s",
+                (plugin_id,),
+            )
+            if "atma" not in config.consumers:
+                self.manager._propagate_atma_health(
+                    plugin_id, "error", consumer_err, sync_status="failed", config=config
+                )
+
+        self._finish_ledger(final_status, consumer_err)
+
+        return {
+            "ok": consumers_ok,
+            "plugin_id": plugin_id,
+            "sync_run_id": sync_run_id,
+            "core_run_id": self.core_run_id,
+            "records_fetched": len(pull_res.records),
+            "counts": dict(pull_res.counts),
+            "sink": sink_result.to_dict(),
+            "consumers": consumer_results,
+            "error": consumer_err,
+        }
+
+
 # ---------------------------------------------------------------------------
 # CLI wiring for `omni plugin ...`
 # ---------------------------------------------------------------------------
@@ -1221,6 +1424,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
     list_p = sub.add_parser("list", help="list registered plugins and their status")
     list_p.add_argument("--atma-only", action="store_true", help="only show Atma-compatible plugins")
+    list_p.add_argument("--check", action="store_true",
+                        help="exit 1 when an enabled plugin is paused by a rate limit or has stale data")
     list_p.add_argument("--json", dest="as_json", action="store_true")
 
     for name, help_text in (
@@ -1230,13 +1435,14 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         p = sub.add_parser(name, help=help_text)
         p.add_argument("plugin_id")
         p.add_argument("--streams", help="comma-separated stream names")
-        p.add_argument("--schedule", help="poll schedule (e.g. 'every 30m' or '07:00')")
+        p.add_argument("--schedule", help="expected poll interval for freshness checks. Schedule syncs in registry jobs")
         p.add_argument("--storage-kind", choices=["omni_db", "postgres", "jsonl"])
         p.add_argument("--storage-path", help="path for jsonl sink")
         p.add_argument("--storage-schema", help="schema for postgres sink")
         p.add_argument("--storage-dsn-env", help="env var name holding DSN for postgres sink")
         p.add_argument("--storage-json", help="full storage config JSON (supports composite sinks)")
-        p.add_argument("--consumers", help="comma-separated consumers (e.g. 'atma'; empty string clears)")
+        p.add_argument("--consumers", help="comma-separated consumers: 'atma' or registry domains with "
+                                           "`consume` (e.g. 'raga'); empty string clears")
         p.add_argument("--option", action="append", help="non-secret option KEY=VALUE (repeatable)")
         p.add_argument("--json", dest="as_json", action="store_true")
 
@@ -1247,6 +1453,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     health_p = sub.add_parser("health", help="run health check for one plugin or all enabled plugins")
     health_p.add_argument("plugin_id", nargs="?")
     health_p.add_argument("--all", dest="all_plugins", action="store_true")
+    health_p.add_argument("--ignore-cooldown", action="store_true",
+                          help="probe the provider even while it asked us to wait")
     health_p.add_argument("--json", dest="as_json", action="store_true")
 
     sync_p = sub.add_parser("sync", help="pull records from one plugin or all enabled plugins")
@@ -1254,6 +1462,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     sync_p.add_argument("--all", dest="all_plugins", action="store_true")
     sync_p.add_argument("--since", help="ISO-8601 UTC start timestamp")
     sync_p.add_argument("--dry-run", action="store_true")
+    sync_p.add_argument("--ignore-cooldown", action="store_true",
+                        help="sync even while the provider asked us to wait (a success clears the cooldown)")
     sync_p.add_argument("--no-dokim", action="store_true", help="skip triggering `atma dokim run`")
     sync_p.add_argument("--ledger-run", action="store_true", help="also record a row in core.runs")
     sync_p.add_argument("--json", dest="as_json", action="store_true")
@@ -1324,10 +1534,17 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                     state = "enabled" if item.get("enabled") else "disabled"
                     auth_ok = "auth:ok" if item.get("auth", {}).get("configured") else "auth:missing"
                     health = item.get("last_health_status") or "-"
+                    notes = ""
+                    if item.get("paused"):
+                        notes += f"  PAUSED until {item.get('blocked_until')}"
+                    if item.get("stale"):
+                        notes += f"  STALE (last ok sync {item.get('last_ok_at') or 'never'})"
                     print(
                         f"{item['plugin_id']:<16} {state:<9} {auth_ok:<13} "
-                        f"health:{health:<13} schedule:{item.get('poll_schedule', '-')}"
+                        f"health:{health:<13} schedule:{item.get('poll_schedule', '-')}{notes}"
                     )
+            if getattr(opts, "check", False):
+                return 1 if any(i.get("enabled") and (i.get("paused") or i.get("stale")) for i in items) else 0
             return 0
 
         if cmd in ("enable", "config"):
@@ -1369,7 +1586,8 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                 targets = [item["plugin_id"] for item in mgr.list_plugins() if item.get("registered")]
             else:
                 targets = [opts.plugin_id]
-            results = {pid: mgr.health(pid) for pid in targets}
+            ignore = bool(getattr(opts, "ignore_cooldown", False))
+            results = {pid: mgr.health(pid, ignore_cooldown=ignore) for pid in targets}
             if as_json:
                 print(json.dumps({pid: r.to_dict() for pid, r in results.items()}, indent=2))
             else:
@@ -1379,6 +1597,8 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
             return 0 if all(r.ok for r in results.values()) else 1
 
         if cmd == "sync":
+            if not as_json:
+                _sdk().enable_unconfigured_skip_logging()
             since_dt = None
             if opts.since:
                 try:
@@ -1391,6 +1611,7 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                     dry_run=opts.dry_run,
                     run_dokim=not opts.no_dokim,
                     record_core_run=opts.ledger_run,
+                    ignore_cooldown=bool(getattr(opts, "ignore_cooldown", False)),
                 )
             else:
                 results_list = [
@@ -1400,12 +1621,21 @@ def run(opts: argparse.Namespace, *, manager: Optional[PluginManager] = None) ->
                         dry_run=opts.dry_run,
                         run_dokim=not opts.no_dokim,
                         record_core_run=opts.ledger_run,
+                        ignore_cooldown=bool(getattr(opts, "ignore_cooldown", False)),
                     )
                 ]
             if as_json:
                 print(json.dumps(results_list, indent=2))
             else:
                 for r in results_list:
+                    if r.get("paused"):
+                        print(f"{r['plugin_id']:<16} paused   until {r['blocked_until']} ({r['reason']})")
+                        continue
+                    if r.get("skipped"):
+                        # not_configured is logged once at info inside the sync.
+                        if r.get("status") != "not_configured":
+                            print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
+                        continue
                     status = "ok" if r.get("ok") else "failed"
                     fetched = r.get("records_fetched", 0)
                     print(f"{r['plugin_id']:<16} {status:<8} fetched={fetched}")

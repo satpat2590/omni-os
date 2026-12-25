@@ -17,7 +17,7 @@ completed, and it earns its points when it is tagged later.
 | 1 | Dharma only | nothing | `ATMA_CLASSIFIER=catalog` |
 | 2 | You pick the tag | nothing | the app's tree picker, or `tag_id` over MCP/REST |
 | 3 | Activity catalog | nothing | always on |
-| 4 | Offline scorer | nothing (optional ~110 MB ONNX boost) | default `ATMA_CLASSIFIER_BACKEND=local` |
+| 4 | Flat fusion | nothing (better with the optional ~110 MB ONNX encoder) | default `ATMA_CLASSIFIER_BACKEND=flat_fusion` |
 | 5 | Your own model | any OpenAI-compatible endpoint | `ATMA_CLASSIFIER_BACKEND=llm` + `OMNI_AI_*` |
 | 6 | The connected agent | an MCP or REST client | `atma_preview_task`, `atma_list_tags`, `tag_id` |
 | 7 | A distilled decision model (Odin) | a served model on this machine | `ATMA_CLASSIFIER_BACKEND=decision` + `ATMA_JEV_LOCAL_URL` |
@@ -47,18 +47,53 @@ never match. `ATMA_ACTIVITY_CATALOG` picks another file (`""` turns the catalog 
 `atma soul-tree validate` fails when an entry points at a node the tree doesn't have. Adding
 entries is the cheapest way to tag more tasks with no model.
 
-### 4. Offline scorer (the default)
+### 4. Flat fusion (the default)
 
-The `local` backend (`LocalHybridScorer`) scores each tree level with lexical, stem and n-gram
-overlap against the node's names, rubric and examples. It runs on any OS with no downloads and
-never sends task text anywhere. With the optional ONNX assets (`scripts/nlp_assets.py`: MiniLM
-encoder and a DeBERTa-v3 verifier, ~110 MB, checksum-pinned) it adds an embedding boost, and the
-default backend becomes `dual-system`. The pinned ONNX files are the arm64 int8 builds; other
-architectures need their own pinned files.
+The `flat_fusion` backend scores every node of the tree at once and never walks it root by root, so
+one wrong turn near the top can't lose the task. A node's score adds up how close the task is in
+meaning to the node's description, how close it is to its nearest examples, and the keywords they
+share. How far the first node leads the next unrelated one sets the confidence. It runs on any OS,
+takes a few milliseconds per task, and never sends task text anywhere.
 
-It is the least accurate option. On the real-phrasing benchmark (`benchmark_real`, measured
-2026-11-27) it put about half of tasks on the exact path. That is why its weaker routes become
-suggestions instead of tags.
+It works with no downloads. With the optional ONNX assets (`scripts/nlp_assets.py`: MiniLM encoder
+and a DeBERTa-v3 verifier, ~110 MB, checksum-pinned) it understands meaning and not only words. The
+pinned ONNX files are the arm64 int8 builds; other architectures need their own pinned files.
+`ATMA_CLASSIFIER_BACKEND` picks another backend (`local`, `decision`, ...). The staged
+`coarse_to_fine` and `dual-system` backends were removed in OMNI-313; an install still set to one of
+them uses `flat_fusion`.
+
+Measured 2026-12-22 on the holdout cases, which were never used for tuning. "Linked" tasks clear the
+auto-tag gate; "right" means the expected node or a more specific one under it.
+
+| Nodes | Mode | Linked | Right | Wrong | Right node in top 3 |
+|---|---|---|---|---|---|
+| 242 long-standing | words only | 85% | 82% | 3% | 98% |
+| | with the ONNX encoder | 93% | 88% | 4% | 99% |
+| | and `gemma4:e4b` for close calls | 93% | 90% | 4% | 99% |
+| 752 added in OMNI-308 | words only | 41% | 34% | 8% | 72% |
+| | with the ONNX encoder | 67% | 57% | 10% | 86% |
+| | and `gemma4:e4b` for close calls | 71% | 61% | 10% | 86% |
+
+The new nodes are harder on purpose: they are narrow, and many have close neighbours. On them the
+backend does not yet meet the release gate of 90% linked and 7% wrong. The earlier default,
+`dual-system`, linked 88% of those tasks and got 21% of them wrong.
+
+An unsure route offers up to three nodes to pick from. `scripts/fit_flat_fusion.py --report` prints
+these figures, and with no option refits the confidence on the `dev_cal` cases; run it after a
+large batch of new nodes (`--no-model` for the word-only mode).
+
+**An optional local model for close calls.** Set `ATMA_DECIDER_URL` (an OpenAI-compatible server on
+this machine, such as `http://127.0.0.1:11434/v1` for Ollama; other addresses are refused) and
+`ATMA_DECIDER_MODEL` (tested with `gemma4:e4b`). It is asked only when the two best nodes are nearly
+tied, about one task in five, and picks from the best eight. If it agrees with the scores the task
+is linked. If it overrules them its pick is right only about half the time, so it is a suggestion.
+If it is slow or down, the scores decide alone.
+
+**Two homes.** Some activities belong to two roots: yoga is physical and mental. Such a node names
+the other one in the tree (`also_in`), and a task on it, or on a node under it, is linked to both.
+`ATMA_CLASSIFIER_MULTI_ROOT=0` links one root only.
+
+The older `local` backend scores each tree level with lexical, stem and n-gram overlap.
 
 ### 5. Your own model
 
@@ -99,10 +134,10 @@ in [Atma's README](../atma/README.md#distilling-a-local-decision-model).
 
 Start with the default (4) and the catalog (3), and tag by hand (2) whatever they miss. Every
 manual tag is a labelled example. Add a model (5, 6 or 7) when you want fewer suggestions to
-confirm. Promote any backend only when it beats `local` on the same benchmark:
+confirm. Promote any backend only when it beats `flat_fusion` on the same benchmark:
 
 ```sh
-scripts/atma-classify eval --benchmark real --backend local
+scripts/atma-classify eval --benchmark real --backend flat_fusion
 scripts/atma-classify eval --benchmark real --backend llm
 ```
 

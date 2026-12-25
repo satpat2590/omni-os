@@ -2,7 +2,7 @@
 
 Tests migration 003_plugins.sql, PluginManager CRUD, health checks, multi-sink sync
 (omni_db, jsonl, composite), CLI handoff to Atma (`atma plugin ingest` + `atma dokim run`),
-`migrate-from-atma` export+handoff idempotency, registry optional `plugins:` support,
+`migrate-from-atma` export+handoff idempotency, registry sync jobs,
 and the `omni plugin ...` CLI.
 """
 from __future__ import annotations
@@ -74,6 +74,9 @@ class _MockWearablePlugin:
         self._id = plugin_id
         self.strain = 14.0
         self.fail_pull = False
+        self.retry_after_s: Optional[int] = None
+        self.pull_calls = 0
+        self.health_calls = 0
 
     def manifest(self) -> PluginManifest:
         return PluginManifest(
@@ -96,6 +99,7 @@ class _MockWearablePlugin:
         )
 
     def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        self.health_calls += 1
         if not env.get("OMNI_PLUGIN_MOCK_WHOOP_TOKEN"):
             return HealthResult(ok=False, status="auth_missing", detail="missing token")
         return HealthResult(ok=True, status="ok", latency_ms=12, detail="ok", account_hint="user:7")
@@ -108,8 +112,9 @@ class _MockWearablePlugin:
         since: Optional[datetime] = None,
         cursor: Optional[Mapping[str, Any]] = None,
     ) -> SyncResult:
+        self.pull_calls += 1
         if self.fail_pull:
-            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"], retry_after_s=self.retry_after_s)
         recs = [
             PluginRecord(
                 plugin_id=self._id,
@@ -351,64 +356,43 @@ def test_migrate_from_atma_dry_run_and_idempotent_handoff(omni_db_url):
     assert res2["ok"] and res2["records_inserted"] == 0 and res2["records_skipped"] == 1
 
 
-def test_registry_optional_plugins_section(tmp_path):
-    # Without plugins: defaults to {}
-    p_empty = tmp_path / "r1.yaml"
-    p_empty.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-        """)
-    )
-    reg1 = registry_mod.load(p_empty)
-    assert reg1.plugins == {}
+@pytest.mark.parametrize("value", [
+    "{whoop: {enabled: true, schedule: 'every 30m'}}",
+    "{whoop: {options: {access_token: do-not-echo}}}",
+    "{}",
+    "null",
+])
+def test_registry_rejects_inert_plugin_settings(tmp_path, capsys, value):
+    path = tmp_path / "registry.yaml"
+    path.write_text(f"version: 1\nplugins: {value}\n")
+    assert cli.main(["--registry", str(path), "list"]) == 2
+    error = capsys.readouterr().err
+    assert "plugins:" in error and "omni plugin enable" in error
+    assert "jobs:" in error and "omni plugin sync" in error
+    assert "do-not-echo" not in error
 
-    # With valid plugins:
-    p_valid = tmp_path / "r2.yaml"
-    p_valid.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-            plugins:
-              whoop:
-                enabled: true
-                streams: [workouts, cycles, recovery]
-                schedule: "every 30m"
-                storage: {kind: omni_db}
-                consumers: [atma]
-                options: {lookback_days: 7}
-        """)
-    )
-    reg2 = registry_mod.load(p_valid)
-    assert "whoop" in reg2.plugins
-    assert reg2.plugins["whoop"].streams == ("workouts", "cycles", "recovery")
-    assert reg2.plugins["whoop"].consumers == ("atma",)
 
-    # Rejects secrets in registry plugins options
-    p_secret = tmp_path / "r3.yaml"
-    p_secret.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-            plugins:
-              whoop:
-                options: {access_token: "nope"}
-        """)
-    )
-    with pytest.raises(registry_mod.RegistryError, match="secrets must not be stored"):
-        registry_mod.load(p_secret)
+def test_plugin_sync_runs_as_a_scheduled_script_job(tmp_path):
+    from omni_core import launchd
+
+    path = tmp_path / "registry.yaml"
+    path.write_text(textwrap.dedent("""\
+        version: 1
+        harnesses: {script: {kind: script}}
+        domains: {atma: {workdir: /tmp/atma}}
+        jobs:
+          whoop-sync:
+            domain: atma
+            harness: script
+            launchd: org.omnios.whoop-sync
+            schedule: "every 30m"
+            command: [omni, plugin, sync, whoop]
+    """))
+    registry = registry_mod.load(path)
+    job, = cli._scheduled(registry, [])
+    plist = launchd.render(registry, job, None)
+    assert plist["StartInterval"] == 1800
+    assert plist["ProgramArguments"][-4:] == ["omni", "plugin", "sync", "whoop"]
 
 
 def test_cli_plugin_subcommands(omni_db_url, mock_plugin, monkeypatch):
@@ -687,3 +671,393 @@ def test_failed_handoff_is_retryable_and_preserves_cursor(omni_db_url):
         assert mgr.list_sync_runs("mock_retry", limit=1)[0]["status"] == "ok"
     finally:
         unregister_plugin("mock_retry")
+
+
+def test_registry_domain_consumer_receives_jsonl_and_gates_the_cursor(omni_db_url, tmp_path, monkeypatch):
+    """A domain that declares `consume` gets each batch the way Atma does, with no core coupling."""
+    monkeypatch.setenv("MUSIC_DATABASE_URL", "postgresql:///music")
+    monkeypatch.setenv("OMNI_PLUGIN_SOMETHING_REFRESH_TOKEN", "machine-secret")
+    p = _MockWearablePlugin(plugin_id="mock_domain")
+    register_plugin(p, replace=True)
+    try:
+        state = {"fail": True}
+        invoked = []
+
+        def runner(argv, input_text, cwd, timeout_s, env=None):
+            invoked.append((list(argv), input_text, cwd, env))
+            if state["fail"]:
+                return CommandResult(returncode=3, stdout="", stderr="domain db down")
+            return CommandResult(returncode=0, stdout='{"ok": true}\n', stderr="")
+
+        domains = {"music": registry_mod.Domain(name="music", workdir=tmp_path, consume=("bin/music", "ingest"),
+                                                consume_env=("MUSIC_DATABASE_URL",))}
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"},
+                            command_runner=runner, atma_bin=Path("/fake/atma/bin/atma"), domains=domains)
+
+        with pytest.raises(PluginCoreError, match="unknown consumer 'nope'"):
+            mgr.enable("mock_domain", storage={"kind": "omni_db"}, consumers=["nope"])
+        enabled = mgr.enable("mock_domain", storage={"kind": "omni_db"}, consumers=["music", "music"])
+        assert enabled["consumers"] == ["music"]
+        cursor_before = mgr.get_config("mock_domain").cursor
+
+        res1 = mgr.sync("mock_domain")
+        assert res1["ok"] is False and "music consumer handoff failed" in res1["error"]
+        assert mgr.get_config("mock_domain").cursor == cursor_before
+        argv, piped, cwd, env = invoked[0]
+        assert argv == [str(tmp_path.resolve() / "bin/music"), "ingest", "--provider", "mock_domain"]
+        assert cwd == tmp_path.resolve()
+        # The consumer sees only base variables and the ones it declared, never core's secrets.
+        assert env["MUSIC_DATABASE_URL"] == "postgresql:///music"
+        assert "OMNI_PLUGIN_SOMETHING_REFRESH_TOKEN" not in env
+        assert set(env) <= set(plugins_mod.CONSUMER_BASE_ENV) | {"MUSIC_DATABASE_URL"}
+        assert {r.external_id for r in records_from_jsonl(piped)} == {"workout:900", "cycle:900"}
+        # Atma is not listed, so it gets the plugin's status and never a record.
+        to_atma = [a for a in invoked if "/fake/atma" in a[0][0]]
+        assert len(to_atma) == 1
+        assert to_atma[0][0][1:3] == ["plugin", "health-report"] and to_atma[0][1] is None
+        assert to_atma[0][0][to_atma[0][0].index("--sync-status") + 1] == "failed"
+
+        state["fail"] = False
+        res2 = mgr.sync("mock_domain")
+        assert res2["ok"] is True
+        assert res2["consumers"]["music"]["ingest"]["returncode"] == 0
+        assert mgr.get_config("mock_domain").cursor == {"last_sync_at": "2026-04-10T14:00:00Z"}
+        assert mgr.list_sync_runs("mock_domain", limit=1)[0]["consumer_results"]["music"]["ingest"]["returncode"] == 0
+        report = invoked[-1][0]
+        assert report[1:3] == ["plugin", "health-report"] and invoked[-1][1] is None
+        assert report[report.index("--status") + 1] == "ok" and report[report.index("--sync-status") + 1] == "ok"
+        assert "--streams" in report and "--poll-schedule" in report
+
+        # A tick on which nothing was due does not start another process for the app's status.
+        cursor = mgr.get_config("mock_domain").cursor
+        monkeypatch.setattr(p, "pull", lambda config, env, *, since=None, cursor=None: SyncResult(
+            "mock_domain", True, records=[], next_cursor=dict(config.cursor), counts={"workouts": 0}))
+        before = len(invoked)
+        assert mgr.sync("mock_domain")["ok"] is True
+        assert all("/fake/atma" not in a[0][0] for a in invoked[before:])
+        assert mgr.get_config("mock_domain").cursor == cursor
+    finally:
+        unregister_plugin("mock_domain")
+
+
+def test_a_consumer_that_left_the_registry_fails_the_sync_loudly(omni_db_url, tmp_path):
+    p = _MockWearablePlugin(plugin_id="mock_gone")
+    register_plugin(p, replace=True)
+    try:
+        domains = {"music": registry_mod.Domain(name="music", workdir=tmp_path, consume=("ingest-music",))}
+        calls = []
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"}, domains=domains,
+                            command_runner=lambda *a, **k: calls.append(a) or CommandResult(0, "", ""))
+        mgr.enable("mock_gone", storage={"kind": "omni_db"}, consumers=["music"])
+        assert mgr.sync("mock_gone")["ok"] is True
+        assert calls[0][0][0] == "ingest-music"   # a bare command name stays on PATH
+
+        later = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"}, domains={},
+                              command_runner=lambda *a, **k: CommandResult(0, "", ""))
+        res = later.sync("mock_gone")
+        assert res["ok"] is False
+        assert "no registry domain 'music'" in res["consumers"]["music"]["error"]
+    finally:
+        unregister_plugin("mock_gone")
+
+
+def test_a_superseded_sync_does_not_hand_off_to_domains(omni_db_url, tmp_path):
+    """An older poll that finishes after a newer one must not re-send stale records downstream."""
+
+    class _Superseded(_MockWearablePlugin):
+        def pull(self, config, env, *, since=None, cursor=None):
+            # A newer sync committed while this one was pulling.
+            conn = psycopg2.connect(omni_db_url)
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                cur.execute("update plugins.configs set cursor_version = 1000000000 where plugin_id = %s", (self._id,))
+            conn.close()
+            return super().pull(config, env, since=since, cursor=cursor)
+
+    p = _Superseded(plugin_id="mock_superseded")
+    register_plugin(p, replace=True)
+    try:
+        calls = []
+        domains = {"music": registry_mod.Domain(name="music", workdir=tmp_path, consume=("ingest-music",))}
+        mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok"}, domains=domains,
+                            command_runner=lambda *a, **k: calls.append(a) or CommandResult(0, "", ""))
+        mgr.enable("mock_superseded", storage={"kind": "omni_db"}, consumers=["music"])
+        cursor_before = mgr.get_config("mock_superseded").cursor
+        res = mgr.sync("mock_superseded")
+        assert res["ok"] is True and res["consumers"] == {}
+        assert calls == []
+        assert mgr.get_config("mock_superseded").cursor == cursor_before
+    finally:
+        unregister_plugin("mock_superseded")
+
+
+@pytest.mark.parametrize(
+    "bad_dsn",
+    [
+        # Assembled at runtime so the source holds no literal credentialed URL (scripts/hygiene.py).
+        "postgresql://omni:" + "FAKE%zzsecretword" + "@localhost/omni",
+        "host=localhost password=FAKE secretword dbname=omni",
+        "postgresql://omni:" + "FAKE/secretword" + "@localhost/omni",
+    ],
+)
+def test_plugin_manager_malformed_dsn_never_echoes_password(bad_dsn):
+    mgr = PluginManager(bad_dsn)
+    with pytest.raises(PluginCoreError) as err:
+        mgr.list_plugins()
+    msg = str(err.value)
+    assert "secretword" not in msg
+    assert "FAKE" not in msg
+    assert "OMNI_DATABASE_URL" in msg
+    assert "malformed" in msg
+    assert err.value.__cause__ is None
+
+
+def test_plugin_manager_unreachable_host_never_echoes_password():
+    secret = "p1ug1n_s3cr3t_42"
+    unreachable_dsn = "postgresql://omni:" + secret + "@127.0.0.1:1/omni"
+    mgr = PluginManager(env={"OMNI_DATABASE_URL": unreachable_dsn})
+    with pytest.raises(PluginCoreError) as err:
+        mgr.list_plugins()
+    msg = str(err.value)
+    assert secret not in msg
+    assert "malformed" not in msg
+    assert err.value.__cause__ is None
+
+
+def _cooldown_manager(omni_db_url):
+    mgr = PluginManager(omni_db_url, env={"OMNI_PLUGIN_MOCK_WHOOP_TOKEN": "tok-abc"})
+    mgr.enable("mock_whoop", storage={"kind": "omni_db"}, consumers=[], poll_schedule="every 30m")
+    return mgr
+
+
+def test_rate_limited_pull_pauses_polling_without_spending_requests(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 3600
+
+    first = mgr.sync("mock_whoop")
+    assert first["ok"] is False
+    assert mock_plugin.health_calls == 0, "a rate-limited failure must not spend a health probe"
+    hold = mgr.cooldown("mock_whoop")
+    assert hold and "upstream 503" in hold["reason"]
+    assert mgr.get_config("mock_whoop").enabled is True
+
+    runs, pulls = len(mgr.list_sync_runs("mock_whoop", limit=100)), mock_plugin.pull_calls
+    for _ in range(3):
+        again = mgr.sync("mock_whoop")
+        assert again["ok"] is True and again["paused"] is True and again["blocked_until"] == hold["blocked_until"]
+    assert mock_plugin.pull_calls == pulls
+    assert len(mgr.list_sync_runs("mock_whoop", limit=100)) == runs, "paused polls record no runs"
+
+    health = mgr.health("mock_whoop")
+    assert health.status == "rate_limited" and "paused until" in health.detail
+    assert mock_plugin.health_calls == 0
+    listed = {i["plugin_id"]: i for i in mgr.list_plugins()}["mock_whoop"]
+    assert listed["paused"] is True and listed["blocked_until"] == hold["blocked_until"]
+    assert listed["last_health_status"] == "rate_limited"
+
+    # The wait passing, or an operator forcing it, resumes polling; a good sync clears the cooldown.
+    mock_plugin.fail_pull = False
+    forced = mgr.sync("mock_whoop", ignore_cooldown=True)
+    assert forced["ok"] is True and "paused" not in forced
+    assert mgr.cooldown("mock_whoop") is None
+    mgr.disable("mock_whoop")
+
+
+def test_an_expired_cooldown_lets_the_next_poll_through(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 3600
+    mgr.sync("mock_whoop")
+    mgr._query("update plugins.configs set blocked_until = now() - interval '1 second' where plugin_id = 'mock_whoop'")
+    assert mgr.cooldown("mock_whoop") is None
+    mock_plugin.fail_pull = False
+    assert mgr.sync("mock_whoop")["ok"] is True
+    row = mgr._query("select blocked_until, blocked_reason from plugins.configs where plugin_id = 'mock_whoop'", fetch=True)[0]
+    assert row == (None, None)
+    mgr.disable("mock_whoop")
+
+
+def test_failures_without_retry_after_never_set_a_cooldown_and_still_probe_health(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, None
+    assert mgr.sync("mock_whoop")["ok"] is False
+    assert mgr.cooldown("mock_whoop") is None and mock_plugin.health_calls == 1
+    mgr.disable("mock_whoop")
+
+
+def test_a_runaway_retry_after_is_capped(omni_db_url, mock_plugin):
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 10**9
+    mgr.sync("mock_whoop")
+    secs = mgr._query(
+        "select extract(epoch from blocked_until - now()) from plugins.configs where plugin_id = 'mock_whoop'",
+        fetch=True)[0][0]
+    assert 0 < float(secs) <= plugins_mod.MAX_COOLDOWN_S
+    mgr._query("update plugins.configs set blocked_until = null where plugin_id = 'mock_whoop'")
+    mgr.disable("mock_whoop")
+
+
+def test_an_enabled_plugin_with_no_recent_good_sync_is_flagged_stale(omni_db_url, mock_plugin, monkeypatch):
+    mgr = _cooldown_manager(omni_db_url)
+    assert mgr.sync("mock_whoop")["ok"] is True
+    fresh = mgr.staleness()["mock_whoop"]
+    assert fresh["stale"] is False and fresh["last_ok_at"] and fresh["stale_after_s"] == 3 * 30 * 60
+
+    # Five hours since the last good sync against a 30 minute schedule.
+    mgr._query("update plugins.sync_runs set ended_at = now() - interval '5 hours' where plugin_id = 'mock_whoop'")
+    assert mgr.staleness()["mock_whoop"]["stale"] is True
+    listed = {i["plugin_id"]: i for i in mgr.list_plugins()}["mock_whoop"]
+    assert listed["stale"] is True and listed["paused"] is False
+
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert cli.main(["plugin", "list", "--check"]) == 1
+    assert "STALE" in buf.getvalue()
+
+    # A per-plugin threshold overrides the default, and a disabled plugin is never stale.
+    mgr.configure("mock_whoop", options={"stale_after_s": 24 * 3600})
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+    mgr.configure("mock_whoop", options={"stale_after_s": 60})
+    assert mgr.staleness()["mock_whoop"]["stale"] is True
+    mgr.disable("mock_whoop")
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+
+    mgr.enable("mock_whoop", storage={"kind": "omni_db"}, consumers=[])
+    assert mgr.sync("mock_whoop")["ok"] is True
+    assert mgr.staleness()["mock_whoop"]["stale"] is False
+    mgr.disable("mock_whoop")
+
+
+def test_cli_reports_a_paused_plugin_and_list_check_fails(omni_db_url, mock_plugin, monkeypatch):
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    monkeypatch.setenv("OMNI_PLUGIN_MOCK_WHOOP_TOKEN", "cli-token")
+    mgr = _cooldown_manager(omni_db_url)
+    mock_plugin.fail_pull, mock_plugin.retry_after_s = True, 600
+    assert cli.main(["plugin", "sync", "mock_whoop"]) == 1
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cli.main(["plugin", "sync", "mock_whoop"])
+    assert rc == 0 and "paused" in buf.getvalue() and "upstream 503" in buf.getvalue()
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert cli.main(["plugin", "list", "--check"]) == 1
+    assert "PAUSED until" in buf.getvalue()
+    mgr._query("update plugins.configs set blocked_until = null, blocked_reason = null where plugin_id = 'mock_whoop'")
+    mgr.disable("mock_whoop")
+
+
+class _GatePlugin:
+    """Offline plugin whose pull fails when it has no token, or when ``fail_pull`` is set."""
+
+    def __init__(self, plugin_id: str = "mock_bare") -> None:
+        self._id = plugin_id
+        self.fail_pull = False
+
+    def manifest(self) -> PluginManifest:
+        return PluginManifest(
+            id=self._id,
+            version="1.0.0",
+            display_name="Gate",
+            description="Offline sync-gate plugin",
+            auth=AuthSpec(kind="oauth2", env_vars=("OMNI_PLUGIN_MOCK_BARE_TOKEN",)),
+            streams=(StreamSpec("files", "document_activity"),),
+            default_schedule="every 30m",
+        )
+
+    def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
+        if not str(env.get("OMNI_PLUGIN_MOCK_BARE_TOKEN", "")).strip():
+            return HealthResult(ok=False, status="auth_missing", detail="missing token")
+        if self.fail_pull:
+            return HealthResult(ok=False, status="error", detail="upstream 503")
+        return HealthResult(ok=True, status="ok", detail="ok")
+
+    def pull(
+        self,
+        config: PluginConfig,
+        env: Mapping[str, str],
+        *,
+        since: Optional[datetime] = None,
+        cursor: Optional[Mapping[str, Any]] = None,
+    ) -> SyncResult:
+        if not str(env.get("OMNI_PLUGIN_MOCK_BARE_TOKEN", "")).strip():
+            return SyncResult(plugin_id=self._id, ok=False, errors=["missing token"])
+        if self.fail_pull:
+            return SyncResult(plugin_id=self._id, ok=False, errors=["upstream 503"])
+        return SyncResult(plugin_id=self._id, ok=True, records=[], next_cursor={}, counts={})
+
+
+def test_unconfigured_plugin_sync_exits_0_and_a_real_error_exits_nonzero(omni_db_url, monkeypatch):
+    plugin = _GatePlugin()
+    register_plugin(plugin, replace=True)
+    monkeypatch.setenv("OMNI_DATABASE_URL", omni_db_url)
+    monkeypatch.delenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", raising=False)
+    try:
+        mgr = PluginManager(omni_db_url, env={}, command_runner=lambda *a, **k: CommandResult(0, "", ""))
+        mgr.enable("mock_bare", storage={"kind": "omni_db"}, consumers=[])
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 0
+        assert "skipped: not configured" in buf.getvalue()
+        assert "failed" not in buf.getvalue()
+        listed = {item["plugin_id"]: item for item in mgr.list_plugins()}["mock_bare"]
+        assert listed["last_sync_status"] == "not_configured"
+        assert listed["last_health_status"] == "not_configured"
+        assert mgr.list_sync_runs("mock_bare") == []
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 0
+        assert buf.getvalue() == ""
+
+        monkeypatch.setenv("OMNI_PLUGIN_MOCK_BARE_TOKEN", "tok")
+        plugin.fail_pull = True
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["plugin", "sync", "mock_bare", "--no-dokim"])
+        assert rc == 1
+        assert "failed" in buf.getvalue()
+        assert mgr.list_sync_runs("mock_bare", limit=1)[0]["status"] == "failed"
+        listed = {item["plugin_id"]: item for item in mgr.list_plugins()}["mock_bare"]
+        assert listed["last_sync_status"] == "failed"
+    finally:
+        try:
+            PluginManager(omni_db_url, env={}).disable("mock_bare")
+        except PluginCoreError:
+            pass
+        unregister_plugin("mock_bare")
+
+
+def test_hook_error_raises_and_closes_core_sync(omni_db_url, mock_plugin):
+    from omnikit.plugins import register_pull_hook, unregister_hook
+
+    def broken(*args):
+        raise ValueError("invalid extension record")
+
+    mgr = PluginManager(omni_db_url, env={})
+    mgr.enable("mock_whoop", consumers=[])
+    register_pull_hook("mock_whoop", "broken", broken)
+    try:
+        with pytest.raises(PluginCoreError, match="extension hook failed: invalid extension record"):
+            mgr.sync("mock_whoop", ignore_cooldown=True, record_core_run=True)
+        run = mgr.list_sync_runs("mock_whoop", limit=1)[0]
+        assert run["status"] == "failed" and run["ended_at"] is not None
+
+        conn = psycopg2.connect(omni_db_url)
+        with conn.cursor() as cur:
+            cur.execute(
+                "select status, ended_at, reason from core.runs "
+                "where job = 'plugin:mock_whoop' order by id desc limit 1"
+            )
+            status, ended_at, reason = cur.fetchone()
+            assert status == "failed"
+            assert ended_at is not None
+            assert "invalid extension record" in (reason or "")
+        conn.close()
+    finally:
+        unregister_hook("mock_whoop", "broken")
+        mgr.disable("mock_whoop")

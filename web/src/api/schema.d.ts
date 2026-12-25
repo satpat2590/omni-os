@@ -55,6 +55,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether password sign-in and pairing are enabled on this bridge */
+        get: operations["authStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with username and password for a scoped web session credential */
+        post: operations["webLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the caller's own connection credential immediately
+         * @description Needs the `read` permission.
+         */
+        post: operations["webLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List web sign-in users (owner-only; never includes password hashes)
+         * @description Needs the `manage,confirm` permission.
+         */
+        get: operations["listWebUsers"];
+        put?: never;
+        /**
+         * Create or update a web sign-in user (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["upsertWebUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users/{username}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a web sign-in user and revoke their active web sessions (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["disableWebUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List granted connections and web sessions without exposing token hashes
+         * @description Needs the `read` permission.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a connection credential (owner-only; use /api/auth/logout for self)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["revokeConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/openapi.json": {
         parameters: {
             query?: never;
@@ -116,6 +258,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dharma calendar and flexible weekly goals
+         * @description Needs the `read` permission.
+         */
+        get: operations["calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a private link that calendar apps subscribe to (owner-only). Revoke it as a connection
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["createCalendarFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dharma as an iCalendar file, by a feed's private link */
+        get: operations["calendarFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -132,7 +331,11 @@ export interface paths {
         get: operations["getTask"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete a task and its history (owner-only). Archive it to keep the history
+         * @description Needs the `manage,confirm` permission.
+         */
+        delete: operations["deleteTask"];
         options?: never;
         head?: never;
         /**
@@ -140,6 +343,28 @@ export interface paths {
          * @description Needs the `manage` permission.
          */
         patch: operations["updateTask"];
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set, clear or re-suggest a task's Soul Tree node, archived tasks too
+         * @description Needs the `manage` permission.
+         */
+        post: operations["reclassifyTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/tasks/{task_id}/archive": {
@@ -592,10 +817,1164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skill-tree/nodes/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Soul Tree credit rollups, active tasks, and recent completions for one tag subtree
+         * @description Needs the `read` permission.
+         */
+        get: operations["getSkillTreeNode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/skill-tree/categories/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Soul Tree credit rollups, active tasks, and recent completions for one category domain
+         * @description Needs the `read` permission.
+         */
+        get: operations["getSkillTreeCategory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared development board cards, every status by default
+         * @description Needs the `read` permission.
+         */
+        get: operations["listBoardCards"];
+        put?: never;
+        /**
+         * File a card as this connection's name; never claim or move one
+         * @description Needs the `manage` permission.
+         */
+        post: operations["addBoardCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One board card with dependencies, blockers and history
+         * @description Needs the `read` permission.
+         */
+        get: operations["getBoardCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board/{card_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Append a comment as this connection's name
+         * @description Needs the `manage` permission.
+         */
+        post: operations["commentOnBoardCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/remainder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks with the hours left on each, soonest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listTimeRemaining"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks past their due date
+         * @description Needs the `read` permission.
+         */
+        get: operations["listOverdueTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/due-soon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks due in the next hours
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDueSoonTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/completions/{completion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Replace the notes on a check-in
+         * @description Needs the `manage` permission.
+         */
+        patch: operations["editCompletionNotes"];
+        trace?: never;
+    };
+    "/api/tags/{tag_id}/parent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a tag, with everything under it, inside its category (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        patch: operations["moveTag"];
+        trace?: never;
+    };
+    "/api/summary/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tasks, check-ins and points per category
+         * @description Needs the `read` permission.
+         */
+        get: operations["getDomainSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/summary/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What needs attention: overdue, due soon, untagged and stale tasks
+         * @description Needs the `read` permission.
+         */
+        get: operations["getMaintenanceSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dokim's rules per Soul Tree subtree
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimRules"];
+        put?: never;
+        /**
+         * Create or replace the rule with this subtree and name
+         * @description Needs the `manage` permission.
+         */
+        post: operations["saveDokimRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a subtree rule
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["deleteDokimRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/precedence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which provider wins when several report the same activity
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimPrecedence"];
+        put?: never;
+        /**
+         * Create or replace the ranking for this subtree and record type
+         * @description Needs the `manage` permission.
+         */
+        post: operations["saveDokimPrecedence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/precedence/{precedence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                precedence_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a provider ranking
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["deleteDokimPrecedence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dokim's check queue, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Host gateway capabilities, release metadata, and installed Omni domains
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Host health, build sync, domain/job/plugin counts, spend, and failure summary
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registered Omni domains on this host (always includes built-in Atma)
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostDomains"];
+        put?: never;
+        /**
+         * Register a new custom Omni domain on this host (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["createHostDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains/raga/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only listening summary for the Raga music domain (degrades cleanly when unconfigured)
+         * @description Needs the `read` permission.
+         */
+        get: operations["getRagaDomainSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/domains/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a custom Omni domain from the host registry (owner-only; refuses built-in atma)
+         * @description Needs the `manage,confirm` permission.
+         */
+        delete: operations["deleteHostDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registered Omni Core jobs with schedule, budget, and latest run status
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/jobs/{name}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger a manual run of a registered Omni Core job (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["runHostJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Omni Core job runs from the run ledger, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listHostLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/host/classifier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Non-secret classifier configuration for this host (never returns raw API keys)
+         * @description Needs the `read` permission.
+         */
+        get: operations["getHostClassifier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        patch: operations["updateHostClassifier"];
+        trace?: never;
+    };
+    "/api/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Level exams, the owner's level in each, and past results
+         * @description Needs the `read` permission.
+         */
+        get: operations["listExams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exams a guide offered, the owner's answers, and the results
+         * @description Needs the `read` permission.
+         */
+        get: operations["listExamOffers"];
+        put?: never;
+        /**
+         * Offer the owner an exam. It replaces an offer still waiting
+         * @description Needs the `manage` permission.
+         */
+        post: operations["offerExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/offers/{offer_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The owner's yes or no. A yes starts the exam
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["replyToExamOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/written": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an exam a guide wrote for a subject Atma has none for
+         * @description Needs the `manage` permission.
+         */
+        post: operations["writeExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an exam, or return the same one if it is already open
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["startExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One exam session, with answers once it is over
+         * @description Needs the `confirm` permission.
+         */
+        get: operations["getExamSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer one question. The first response counts; repeating it is safe.
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["answerExamQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/sessions/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End early; an unfinished level gets no result
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["stopExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CompletionResponse */
+        CompletionResponse: {
+            /**
+             * Check In
+             * @default null
+             */
+            check_in?: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Task Id */
+            task_id: number;
+            /** Task Title */
+            task_title: string;
+            /** Task Category */
+            task_category: string;
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
+            /** Notes */
+            notes: string | null;
+            /** Was Late */
+            was_late: boolean | null;
+            /**
+             * Quality
+             * @default null
+             */
+            quality?: number | null;
+            /** Time Spent Minutes */
+            time_spent_minutes: number | null;
+            /** Points */
+            points: number;
+            /**
+             * Credit State
+             * @default unverified
+             */
+            credit_state?: string;
+            /**
+             * Source
+             * @default self_report
+             */
+            source?: string;
+            /**
+             * Connection Id
+             * @default null
+             */
+            connection_id?: string | null;
+            /**
+             * Connection Name
+             * @default null
+             */
+            connection_name?: string | null;
+            /**
+             * Verdict
+             * @default null
+             */
+            verdict?: string | null;
+            /**
+             * Rationale
+             * @default null
+             */
+            rationale?: string | null;
+        };
+        /** DomainSummaryItem */
+        DomainSummaryItem: {
+            /** Category */
+            category: string;
+            /** Active Tasks */
+            active_tasks: number;
+            /** Overdue Tasks */
+            overdue_tasks: number;
+            /** Due Soon Tasks */
+            due_soon_tasks: number;
+            /** Recurring Tasks */
+            recurring_tasks: number;
+            /** Completed Tasks */
+            completed_tasks: number;
+            /**
+             * Verified Completions
+             * @default 0
+             */
+            verified_completions?: number;
+            /** Total Points */
+            total_points: number;
+            /**
+             * Verified Points
+             * @default 0
+             */
+            verified_points?: number;
+            /**
+             * Self Verified Points
+             * @default 0
+             */
+            self_verified_points?: number;
+            /**
+             * Unverified Points
+             * @default 0
+             */
+            unverified_points?: number;
+            /**
+             * Last Completed At
+             * @default null
+             */
+            last_completed_at?: string | null;
+        };
+        /** DomainSummaryResponse */
+        DomainSummaryResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Due Soon Window Hours */
+            due_soon_window_hours: number;
+            totals: components["schemas"]["DomainSummaryTotals"];
+            /** Domains */
+            domains: components["schemas"]["DomainSummaryItem"][];
+            /** Recent Completions */
+            recent_completions: components["schemas"]["CompletionResponse"][];
+        };
+        /** DomainSummaryTotals */
+        DomainSummaryTotals: {
+            /** Active Tasks */
+            active_tasks: number;
+            /** Overdue Tasks */
+            overdue_tasks: number;
+            /** Due Soon Tasks */
+            due_soon_tasks: number;
+            /** Recurring Tasks */
+            recurring_tasks: number;
+            /** Completed Tasks */
+            completed_tasks: number;
+            /**
+             * Verified Completions
+             * @default 0
+             */
+            verified_completions?: number;
+            /** Total Points */
+            total_points: number;
+            /**
+             * Verified Points
+             * @default 0
+             */
+            verified_points?: number;
+            /**
+             * Self Verified Points
+             * @default 0
+             */
+            self_verified_points?: number;
+            /**
+             * Unverified Points
+             * @default 0
+             */
+            unverified_points?: number;
+        };
+        /** MaintenanceSnapshotResponse */
+        MaintenanceSnapshotResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Due Soon Window Hours */
+            due_soon_window_hours: number;
+            /** Stale After Days */
+            stale_after_days: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Active By Category */
+            active_by_category: {
+                [key: string]: number;
+            };
+            /** Overdue By Category */
+            overdue_by_category: {
+                [key: string]: number;
+            };
+            /** Due Soon By Category */
+            due_soon_by_category: {
+                [key: string]: number;
+            };
+            /** Points By Category */
+            points_by_category: {
+                [key: string]: number;
+            };
+            /** Verified Points By Category */
+            verified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Self Verified Points By Category */
+            self_verified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Unverified Points By Category */
+            unverified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Overdue Tasks */
+            overdue_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Due Soon Tasks */
+            due_soon_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Untagged Active Tasks */
+            untagged_active_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Stale Active Tasks */
+            stale_active_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Recent Completions */
+            recent_completions: components["schemas"]["CompletionResponse"][];
+        };
+        /** Routine */
+        Routine: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "interval" | "weekly";
+            /** Count */
+            count: number;
+            /**
+             * Timezone
+             * @default UTC
+             */
+            timezone?: string;
+            /**
+             * Starts On
+             * @default null
+             */
+            starts_on?: string | null;
+            /**
+             * Ends On
+             * @default null
+             */
+            ends_on?: string | null;
+        };
+        /** TaskRemainderResponse */
+        TaskRemainderResponse: {
+            /**
+             * Progress
+             * @default null
+             */
+            progress?: {
+                [key: string]: unknown;
+            } | null;
+            /** @default null */
+            routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Classification
+             * @default null
+             */
+            classification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Kind
+             * @default null
+             */
+            kind?: string | null;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category */
+            category: string | null;
+            /** Priority */
+            priority: number | null;
+            /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /** Due Date */
+            due_date: string | null;
+            /** Is Recurring */
+            is_recurring: boolean | null;
+            /** Recurrence Pattern */
+            recurrence_pattern: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Needs Completion
+             * @default null
+             */
+            needs_completion?: boolean | null;
+            /**
+             * Last Completed
+             * @default null
+             */
+            last_completed?: string | null;
+            /**
+             * Assigned To
+             * @default null
+             */
+            assigned_to?: number | null;
+            /**
+             * Assigned To Name
+             * @default null
+             */
+            assigned_to_name?: string | null;
+            /**
+             * Created By
+             * @default null
+             */
+            created_by?: number | null;
+            /**
+             * Created By Name
+             * @default null
+             */
+            created_by_name?: string | null;
+            /**
+             * Verification
+             * @default null
+             */
+            verification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Verification Version
+             * @default null
+             */
+            verification_version?: number | null;
+            /**
+             * Time Remaining
+             * @default null
+             */
+            time_remaining?: number | null;
+        };
+        /**
+         * BoardCardCreate
+         * @description The body of ``POST /api/board``. The connection's name is the card's board identity.
+         */
+        BoardCardCreate: {
+            /** Title */
+            title: string;
+            /**
+             * Body
+             * @default
+             */
+            body?: string;
+            /**
+             * Scope
+             * @default base
+             * @enum {string}
+             */
+            scope?: "base" | "instance";
+            /**
+             * Priority
+             * @default 3
+             */
+            priority?: number;
+            /**
+             * Status
+             * @default backlog
+             * @enum {string}
+             */
+            status?: "backlog" | "ready";
+            /**
+             * Domain
+             * @default null
+             */
+            domain?: string | null;
+            /** Labels */
+            labels?: string[];
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * BoardCommentBody
+         * @description The body of ``POST /api/board/{card_id}/comments``.
+         */
+        BoardCommentBody: {
+            /** Text */
+            text: string;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /** CalendarItem */
+        CalendarItem: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "task" | "routine" | "errand";
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** At */
+            at: string | null;
+            /** Weekly */
+            weekly: boolean;
+            /** Current */
+            current: boolean;
+            /** Done */
+            done: number;
+            /** Target */
+            target: number;
+        };
         /**
          * CheckIn
          * @description The body of ``POST /api/tasks/{id}/complete``. Every field is optional.
@@ -677,6 +2056,81 @@ export interface components {
             };
         };
         /**
+         * CompletionNotes
+         * @description The body of ``PATCH /api/completions/{completion_id}``.
+         */
+        CompletionNotes: {
+            /** Notes */
+            notes: string;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * DokimPrecedenceBody
+         * @description The body of ``POST /api/dokim/precedence``: one ranking per subtree and record type.
+         */
+        DokimPrecedenceBody: {
+            /**
+             * Subtree Slug
+             * @default *
+             */
+            subtree_slug?: string;
+            /**
+             * Record Type
+             * @default *
+             */
+            record_type?: string;
+            /** Providers */
+            providers: string[];
+            /**
+             * Mode
+             * @default fallback
+             */
+            mode?: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * DokimRuleBody
+         * @description The body of ``POST /api/dokim/rules``: one rule per subtree and name.
+         */
+        DokimRuleBody: {
+            /** Subtree Slug */
+            subtree_slug: string;
+            /** Name */
+            name: string;
+            /** Rule */
+            rule: {
+                [key: string]: unknown;
+            };
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /**
+             * Priority
+             * @default 100
+             */
+            priority?: number;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
          * DokimRunBody
          * @description The optional body of ``POST /api/dokim/run``.
          */
@@ -711,6 +2165,99 @@ export interface components {
              * @default null
              */
             request_id?: string | null;
+        };
+        /**
+         * ExamAnswer
+         * @description One response. ``null`` means "I don't know".
+         */
+        ExamAnswer: {
+            /** Position */
+            position: number;
+            /**
+             * Response
+             * @default null
+             */
+            response?: string | null;
+        };
+        /**
+         * ExamOfferBody
+         * @description ``POST /api/exams/offers``.
+         */
+        ExamOfferBody: {
+            /** Exam */
+            exam: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "placement" | "level" | "check";
+            /**
+             * Level
+             * @default null
+             */
+            level?: string | null;
+            /**
+             * Skill
+             * @default null
+             */
+            skill?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason?: string;
+            /**
+             * Task Id
+             * @default null
+             */
+            task_id?: number | null;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * ExamOfferReply
+         * @description ``POST /api/exams/offers/{offer_id}/reply``.
+         */
+        ExamOfferReply: {
+            /** Accept */
+            accept: boolean;
+            /**
+             * Audio
+             * @default true
+             */
+            audio?: boolean;
+        };
+        /**
+         * ExamStart
+         * @description ``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.
+         */
+        ExamStart: {
+            /** Exam */
+            exam: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "placement" | "level" | "check";
+            /**
+             * Level
+             * @default null
+             */
+            level?: string | null;
+            /**
+             * Skill
+             * @default null
+             */
+            skill?: string | null;
+            /**
+             * Audio
+             * @description False when this device has no voice for the language: listening is then left out and reported as not tested.
+             * @default true
+             */
+            audio?: boolean;
         };
         /**
          * ExternalActionCreate
@@ -754,6 +2301,98 @@ export interface components {
             request_id?: string | null;
         };
         /**
+         * HostClassifierUpdate
+         * @description Body of ``PATCH /api/host/classifier`` (settings plus optional write-only API key).
+         */
+        HostClassifierUpdate: {
+            /**
+             * Mode
+             * @default null
+             */
+            mode?: ("static" | "local" | "hybrid" | "api") | null;
+            /**
+             * Provider
+             * @default null
+             */
+            provider?: string | null;
+            /**
+             * Endpoint
+             * @default null
+             */
+            endpoint?: string | null;
+            /**
+             * Model
+             * @default null
+             */
+            model?: string | null;
+            /**
+             * Max Calls Per Pass
+             * @default null
+             */
+            max_calls_per_pass?: number | null;
+            /**
+             * Share Growth Context
+             * @default null
+             */
+            share_growth_context?: boolean | null;
+            /**
+             * Api Key
+             * @default null
+             */
+            api_key?: string | null;
+            /**
+             * Clear Api Key
+             * @default null
+             */
+            clear_api_key?: boolean | null;
+        };
+        /**
+         * HostDomainCreate
+         * @description Body of ``POST /api/host/domains``.
+         */
+        HostDomainCreate: {
+            /** Slug */
+            slug: string;
+            /**
+             * Name
+             * @default null
+             */
+            name?: string | null;
+            /**
+             * Path
+             * @default null
+             */
+            path?: string | null;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+        };
+        /**
+         * NewCalendarFeed
+         * @description The body of ``POST /api/calendar/feeds``: a name to know the feed by when revoking it.
+         */
+        NewCalendarFeed: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * NewExam
+         * @description ``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.
+         */
+        NewExam: {
+            /** Exam */
+            exam: {
+                [key: string]: unknown;
+            };
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
          * NewTask
          * @description The body of ``POST /api/tasks``.
          */
@@ -772,6 +2411,16 @@ export interface components {
             kind?: ("auto" | "task" | "routine" | "errand") | null;
             /** @default null */
             routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /**
+             * Due Date
+             * @default null
+             */
+            due_date?: string | null;
             /**
              * Tag Id
              * @default null
@@ -819,6 +2468,35 @@ export interface components {
             enabled?: boolean | null;
         };
         /**
+         * ReclassifyBody
+         * @description The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.
+         *
+         *     set links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the
+         *     current title and description again; accept links the pending suggestion at index.
+         */
+        ReclassifyBody: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "set" | "clear" | "resuggest" | "accept";
+            /**
+             * Tag Id
+             * @default null
+             */
+            tag_id?: number | null;
+            /**
+             * Index
+             * @default 0
+             */
+            index?: number;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
          * Retry
          * @description The optional body of ``POST /api/tasks/{id}/archive``.
          */
@@ -829,20 +2507,13 @@ export interface components {
              */
             request_id?: string | null;
         };
-        /** Routine */
-        Routine: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "interval" | "weekly";
-            /** Count */
-            count: number;
-            /**
-             * Timezone
-             * @default UTC
-             */
-            timezone?: string;
+        /**
+         * TagParent
+         * @description The body of ``PATCH /api/tags/{tag_id}/parent``. ``null`` moves the tag to the top of its category.
+         */
+        TagParent: {
+            /** Parent Tag Id */
+            parent_tag_id: number | null;
         };
         /**
          * TaskFields
@@ -861,6 +2532,16 @@ export interface components {
             description?: string | null;
             /** @default null */
             routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /**
+             * Due Date
+             * @default null
+             */
+            due_date?: string | null;
             /**
              * Tag Id
              * @default null
@@ -897,6 +2578,42 @@ export interface components {
              */
             request_id?: string | null;
         };
+        /**
+         * WebLoginBody
+         * @description The body of ``POST /api/auth/login``.
+         */
+        WebLoginBody: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+            /**
+             * Device
+             * @default null
+             */
+            device?: string | null;
+        };
+        /**
+         * WebUserUpsertBody
+         * @description The body of ``POST /api/auth/users``.
+         */
+        WebUserUpsertBody: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+            /**
+             * Role
+             * @default viewer
+             * @enum {string}
+             */
+            role?: "owner" | "viewer";
+            /**
+             * Display Name
+             * @default
+             */
+            display_name?: string;
+        };
         Error: {
             /** @description What went wrong, for a person to read. */
             error: unknown;
@@ -919,6 +2636,7 @@ export interface components {
             is_active: boolean;
             routine?: components["schemas"]["Routine"] | null;
             progress?: components["schemas"]["RoutineProgress"];
+            scheduled_on?: string | null;
             due_date?: string | null;
             priority?: number | null;
             is_recurring?: boolean;
@@ -934,6 +2652,37 @@ export interface components {
             verification_history?: {
                 [key: string]: unknown;
             }[];
+            /** @description Soul Tree node changes, oldest first. Present on a single-task read. */
+            classification_history?: components["schemas"]["ClassificationChange"][];
+            /** @description The Soul Tree nodes the task links now. Present on a single-task read. */
+            soul_tree_paths?: components["schemas"]["TreePath"][];
+        } & {
+            [key: string]: unknown;
+        };
+        TreePath: {
+            tag_id: number;
+            category: string | null;
+            /** @description Below the root, root first */
+            path: string[];
+        };
+        ClassificationChange: {
+            id: number;
+            /** @enum {string} */
+            kind: "correction" | "confirmation" | "manual" | "category" | "resuggest" | "cleared";
+            /**
+             * @description auto: Atma classified it again; accepted: the owner took Atma's suggestion
+             * @enum {string}
+             */
+            method: "auto" | "accepted" | "manual";
+            actor?: string | null;
+            source?: string;
+            /** Format: date-time */
+            created_at: string;
+            corrected_category?: string | null;
+            /** @description The node after the change */
+            corrected_paths?: components["schemas"]["TreePath"][];
+            /** @description The node before the change */
+            previous_paths?: components["schemas"]["TreePath"][];
         } & {
             [key: string]: unknown;
         };
@@ -971,6 +2720,7 @@ export interface components {
             credit_state: "verified" | "self_verified" | "unverified";
             source: string;
             connection_id?: string | null;
+            connection_name?: string | null;
             check_in?: Record<string, never> | null;
             verdict?: ("accepted" | "rejected" | "needs_owner") | null;
             rationale?: string | null;
@@ -1037,6 +2787,8 @@ export interface components {
             service: string;
             /** @description Discovery document version. This stays 1. */
             version: number;
+            /** @description Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one. */
+            release?: string | null;
             /** @description Git SHA of the checkout serving this bridge. Null when it is not a git checkout. */
             commit?: string | null;
             /** @description Git SHA stamped into the served app (index.html meta name omni-build). Null when the app is not built or has no stamp. */
@@ -1222,8 +2974,9 @@ export interface components {
             [key: string]: unknown;
         };
         SkillTreeNode: {
+            tag_id: number | null;
             name: string;
-            category?: string;
+            category: string | null;
             path?: string;
             points: number;
             verified_points: number;
@@ -1231,6 +2984,8 @@ export interface components {
             unverified_points: number;
             completed_tasks: number;
             verified_completions: number;
+            active_tasks: number;
+            last_completed_at: string | null;
             children: components["schemas"]["SkillTreeNode"][];
         } & {
             [key: string]: unknown;
@@ -1245,7 +3000,537 @@ export interface components {
             unverified_points: number;
             completed_tasks: number;
             verified_completions: number;
+            active_tasks: number;
+            last_completed_at: string | null;
             children: components["schemas"]["SkillTreeNode"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeActiveTask: {
+            id: number;
+            title: string;
+            /** @enum {string} */
+            kind: "task" | "routine" | "errand";
+            is_active: boolean;
+            due_date: string | null;
+            progress: components["schemas"]["RoutineProgress"] | null;
+            soul_tree_paths: components["schemas"]["TreePath"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeRecentCompletion: {
+            id: number;
+            task_id: number;
+            task_title: string;
+            points: number;
+            /** @enum {string} */
+            credit_state: "verified" | "self_verified" | "unverified";
+            verdict: ("accepted" | "rejected" | "needs_owner") | null;
+            /** Format: date-time */
+            completed_at: string;
+            notes: string | null;
+            source: string;
+            connection_name: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SkillTreeNodeDetail: {
+            /** @enum {string} */
+            kind: "tag" | "category";
+            tag_id: number | null;
+            name: string;
+            category: string | null;
+            path: string;
+            /** @enum {string} */
+            credit?: "all" | "trusted" | "verified";
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+            completed_tasks: number;
+            verified_completions: number;
+            last_completed_at: string | null;
+            active_tasks: components["schemas"]["SkillTreeActiveTask"][];
+            recent_completions: components["schemas"]["SkillTreeRecentCompletion"][];
+        } & {
+            [key: string]: unknown;
+        };
+        BoardCard: {
+            id: number;
+            title: string;
+            body: string;
+            /** @enum {string} */
+            status: "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+            /** @enum {string} */
+            scope: "base" | "instance";
+            priority: number;
+            assignee?: string | null;
+            claimed_at?: string | null;
+            branch?: string | null;
+            pr_url?: string | null;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            domain?: string;
+            labels?: string[];
+            metadata?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        BoardEvent: {
+            id: number;
+            card_id: number;
+            /** Format: date-time */
+            at: string;
+            account: string;
+            os_user: string;
+            actor: string;
+            kind: string;
+            data: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        BoardCardDetail: {
+            id: number;
+            title: string;
+            body: string;
+            /** @enum {string} */
+            status: "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+            /** @enum {string} */
+            scope: "base" | "instance";
+            priority: number;
+            assignee?: string | null;
+            claimed_at?: string | null;
+            branch?: string | null;
+            pr_url?: string | null;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            domain?: string;
+            labels?: string[];
+            metadata?: {
+                [key: string]: unknown;
+            };
+            depends_on: number[];
+            blocks: number[];
+            events: components["schemas"]["BoardEvent"][];
+        } & {
+            [key: string]: unknown;
+        };
+        BoardComment: {
+            id: number;
+            comment: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AuthStatus: {
+            password_login_enabled: boolean;
+            pairing_enabled: boolean;
+        };
+        WebLoginResult: {
+            /** Format: uuid */
+            connection_id: string;
+            name: string;
+            permissions: string[];
+            /** @description Shown once. Send it as Authorization: Bearer. */
+            credential: string;
+            username: string;
+            display_name: string;
+            /** @enum {string} */
+            role: "owner" | "viewer";
+            /** Format: date-time */
+            expires_at: string;
+            mcp_url: string;
+            rest_base: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RevokedConnection: {
+            revoked: boolean;
+            /** Format: uuid */
+            connection_id: string;
+        };
+        WebUser: {
+            id: number;
+            username: string;
+            display_name: string;
+            /** @enum {string} */
+            role: "owner" | "viewer";
+            permissions: ("check_in" | "confirm" | "log_external" | "manage" | "read")[];
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            last_login_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        DisabledWebUser: {
+            disabled: boolean;
+            username: string;
+        };
+        ConnectionSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            permissions: ("calendar_feed" | "check_in" | "confirm" | "log_external" | "manage" | "read")[];
+            /** Format: date-time */
+            created_at: string;
+            last_used_at?: string | null;
+            expires_at?: string | null;
+            revoked_at?: string | null;
+            active: boolean;
+            is_current: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        CalendarFeed: {
+            /** Format: uuid */
+            id: string;
+            /** @description The private link to subscribe to. Shown once */
+            url: string;
+        };
+        HostDomainSummary: {
+            slug: string;
+            name: string;
+            builtin: boolean;
+            has_web_view: boolean;
+            desktop_bundle_id: string | null;
+            status: string;
+        } & {
+            [key: string]: unknown;
+        };
+        HostCapabilities: {
+            api_version: number;
+            release: string | null;
+            commit: string | null;
+            min_desktop_version: string;
+            host_name: string;
+            host_platform: string;
+            capabilities: string[];
+            installed_domains: components["schemas"]["HostDomainSummary"][];
+        } & {
+            [key: string]: unknown;
+        };
+        HostOverview: {
+            release: string | null;
+            commit: string | null;
+            web_build: string | null;
+            web_stale: boolean | null;
+            domains_count: number;
+            jobs_count: number;
+            plugins_enabled: number;
+            monthly_spend_usd: number;
+            recent_failures: number;
+            database_ok: boolean;
+            core_configured: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        HostDomain: {
+            slug: string;
+            name: string;
+            description: string;
+            builtin: boolean;
+            path: string;
+            job_count: number;
+            desktop_bundle_id: string | null;
+            status: string;
+        } & {
+            [key: string]: unknown;
+        };
+        HostDomainRemoved: {
+            removed: boolean;
+            slug: string;
+        };
+        HostJob: {
+            name: string;
+            domain: string;
+            harness: string;
+            schedule: string | null;
+            monthly_usd: number | null;
+            enabled: boolean;
+            last_status: string | null;
+            last_run_at: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostJobRunResult: {
+            name: string;
+            status: string;
+            run_id?: number | null;
+            detail?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostLedgerEntry: {
+            id: number;
+            job_name: string;
+            domain: string;
+            status: string;
+            /** Format: date-time */
+            started_at: string;
+            finished_at: string | null;
+            duration_ms: number | null;
+            cost_usd: number | null;
+            summary: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        HostClassifierConfig: {
+            /** @enum {string} */
+            mode: "static" | "local" | "hybrid" | "api";
+            provider: string;
+            endpoint: string;
+            model: string;
+            max_calls_per_pass: number;
+            share_growth_context: boolean;
+            api_key_configured: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaRecentPlay: {
+            track_name: string;
+            artist_name: string;
+            /** Format: date-time */
+            played_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaTopArtist: {
+            name: string;
+            plays: number;
+        } & {
+            [key: string]: unknown;
+        };
+        RagaSummary: {
+            available: boolean;
+            configured: boolean;
+            tracks_count: number;
+            recent_plays: components["schemas"]["RagaRecentPlay"][];
+            top_artists: components["schemas"]["RagaTopArtist"][];
+            last_synced_at: string | null;
+            desktop_bundle_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ExamLevelResult: {
+            level: string;
+            correct: number;
+            total: number;
+            skills: {
+                [key: string]: {
+                    correct: number;
+                    total: number;
+                };
+            };
+            passed: boolean;
+            not_tested: string[];
+            /** Format: date-time */
+            at?: string;
+        };
+        /** @description `levels` for a placement test or level exam, a score for a skill check. */
+        ExamResult: {
+            levels?: components["schemas"]["ExamLevelResult"][];
+            correct?: number;
+            total?: number;
+            skills?: {
+                [key: string]: {
+                    correct: number;
+                    total: number;
+                };
+            };
+        };
+        ExamQuestion: {
+            position: number;
+            level: string;
+            skill: string;
+            /** @enum {string} */
+            type: "typed" | "choice";
+            instruction: string;
+            prompt: string;
+            /** @description The prompt is in the language being tested. */
+            prompt_target: boolean;
+            choices_target?: boolean;
+            hint?: string;
+            passage?: string;
+            /** @description Speak this aloud; don't show it before it is answered. */
+            say?: string;
+            choices?: string[];
+            answered: boolean;
+            response?: string | null;
+            correct?: boolean;
+            answer?: string;
+            /** @description Why the answer is right. Sent only with the answer. */
+            why?: string;
+        };
+        ExamSession: {
+            /** Format: uuid */
+            id: string;
+            exam: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string;
+            skill: string | null;
+            /** @enum {string} */
+            status: "open" | "finished" | "stopped";
+            /** Format: date-time */
+            started_at: string;
+            finished_at: string | null;
+            result: components["schemas"]["ExamResult"] | null;
+            questions: components["schemas"]["ExamQuestion"][];
+        };
+        ExamLevel: {
+            id: string;
+            name: string;
+            description: string;
+            questions: number;
+            skills: string[];
+            latest: components["schemas"]["ExamLevelResult"] | null;
+        };
+        ExamSkill: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            strand: "script" | "vocabulary" | "grammar" | "reading" | "listening" | "speaking" | "writing" | "knowledge";
+            node: string;
+            tested: boolean;
+        };
+        ExamHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string;
+            skill: string | null;
+            status: string;
+            /** Format: date-time */
+            finished_at: string;
+            result: components["schemas"]["ExamResult"] | null;
+        };
+        Exam: {
+            id: string;
+            name: string;
+            node: string;
+            language: string;
+            speech: string;
+            note: string;
+            /** @description The guide that wrote it, unreviewed. Empty when it ships with Atma */
+            author: string;
+            pass_overall: number;
+            pass_skill: number;
+            /** @description The highest level whose latest result is a pass. */
+            level: string | null;
+            tested: boolean;
+            levels: components["schemas"]["ExamLevel"][];
+            skills: components["schemas"]["ExamSkill"][];
+            open_session: string | null;
+            history: components["schemas"]["ExamHistoryEntry"][];
+        };
+        ExamOffer: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "declined" | "replaced" | "expired";
+            from: string;
+            reason: string;
+            exam: string;
+            exam_name: string;
+            /** @description The guide that wrote the exam, unreviewed, or empty */
+            exam_author: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string | null;
+            level_name: string | null;
+            skill: string | null;
+            skill_name: string | null;
+            questions: number;
+            /** @description A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma */
+            self_verifies: boolean;
+            task_id: number | null;
+            task: string | null;
+            session_id: string | null;
+            session_status: string | null;
+            result: components["schemas"]["ExamResult"] | null;
+            /** Format: date-time */
+            created_at: string;
+            answered_at: string | null;
+        };
+        ExamOfferAnswer: {
+            session: components["schemas"]["ExamSession"] | null;
+        };
+        WrittenExam: {
+            exam: string;
+            name: string;
+            revision: number;
+            levels: {
+                id: string;
+                name: string;
+                skills: string[];
+            }[];
+        };
+        TimedTask: components["schemas"]["Task"] & ({
+            time_remaining: number | null;
+        } & {
+            [key: string]: unknown;
+        });
+        CompletionNotesResult: {
+            id: number;
+            notes: string;
+        } & {
+            [key: string]: unknown;
+        };
+        Deleted: {
+            deleted: boolean;
+            id: number;
+        } & {
+            [key: string]: unknown;
+        };
+        MovedTag: {
+            id: number;
+            parent_tag_id: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimRule: {
+            id: number;
+            subtree_slug: string;
+            name: string;
+            rule: {
+                [key: string]: unknown;
+            };
+            enabled: boolean;
+            priority: number;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimPrecedence: {
+            id: number;
+            subtree_slug: string;
+            record_type: string;
+            providers: string[];
+            /** @enum {string} */
+            mode: "fallback" | "strict";
+            enabled: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimCheck: {
+            id: number;
+            task_id: number | null;
+            completion_id?: number | null;
+            provider_id?: string | null;
+            /** @enum {string} */
+            status: "expired" | "failed" | "pending" | "skipped" | "verified";
         } & {
             [key: string]: unknown;
         };
@@ -1317,6 +3602,7 @@ export interface components {
     };
     parameters: {
         TaskId: number;
+        BoardCardId: number;
         /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
         IdempotencyKey: string;
     };
@@ -1393,6 +3679,198 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             429: components["responses"]["TooMany"];
+        };
+    };
+    authStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthStatus"];
+                };
+            };
+        };
+    };
+    webLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebLoginBody"];
+            };
+        };
+        responses: {
+            /** @description Signed in: store the credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLoginResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["TooMany"];
+        };
+    };
+    webLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedConnection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listWebUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebUser"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    upsertWebUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebUserUpsertBody"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebUser"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    disableWebUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisabledWebUser"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     openapi: {
@@ -1488,6 +3966,85 @@ export interface operations {
             422: components["responses"]["Invalid"];
         };
     };
+    calendar: {
+        parameters: {
+            query: {
+                start: string;
+                days?: number;
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarItem"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    createCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCalendarFeed"];
+            };
+        };
+        responses: {
+            /** @description Created: keep the link */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarFeed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    calendarFeed: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description iCalendar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
     getTask: {
         parameters: {
             query?: never;
@@ -1512,6 +4069,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     updateTask: {
         parameters: {
             query?: never;
@@ -1527,6 +4113,40 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TaskFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    reclassifyTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReclassifyBody"];
             };
         };
         responses: {
@@ -2165,6 +4785,1078 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Invalid"];
+        };
+    };
+    getSkillTreeNode: {
+        parameters: {
+            query?: {
+                credit?: "all" | "trusted" | "verified";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillTreeNodeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getSkillTreeCategory: {
+        parameters: {
+            query?: {
+                credit?: "all" | "trusted" | "verified";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillTreeNodeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listBoardCards: {
+        parameters: {
+            query?: {
+                status?: "all" | "open" | "backlog" | "ready" | "in_progress" | "review" | "blocked" | "done" | "dropped";
+                scope?: "base" | "instance";
+                domain?: string;
+                label?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCard"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    addBoardCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardCardCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getBoardCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCardDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    commentOnBoardCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                card_id: components["parameters"]["BoardCardId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardCommentBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listTimeRemaining: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listOverdueTasks: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listDueSoonTasks: {
+        parameters: {
+            query?: {
+                category?: string;
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    editCompletionNotes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionNotes"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionNotesResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    moveTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagParent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedTag"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getDomainSummary: {
+        parameters: {
+            query?: {
+                hours?: number;
+                recent_completion_limit?: number;
+                credit?: "all" | "trusted" | "verified";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSummaryResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getMaintenanceSnapshot: {
+        parameters: {
+            query?: {
+                hours?: number;
+                recent_completion_limit?: number;
+                credit?: "all" | "trusted" | "verified";
+                stale_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceSnapshotResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listDokimRules: {
+        parameters: {
+            query?: {
+                subtree_slug?: string;
+                enabled_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimRule"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    saveDokimRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DokimRuleBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteDokimRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDokimPrecedence: {
+        parameters: {
+            query?: {
+                subtree_slug?: string;
+                enabled_only?: boolean;
+                record_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimPrecedence"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    saveDokimPrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DokimPrecedenceBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimPrecedence"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteDokimPrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                precedence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDokimChecks: {
+        parameters: {
+            query?: {
+                status?: string;
+                task_id?: number;
+                provider_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimCheck"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getHostCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostCapabilities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getHostOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listHostDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomain"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createHostDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostDomainCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getRagaDomainSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagaSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteHostDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDomainRemoved"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listHostJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostJob"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runHostJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostJobRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listHostLedger: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostLedgerEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getHostClassifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostClassifierConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateHostClassifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostClassifierUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostClassifierConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listExams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listExamOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOffer"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    offerExam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamOfferBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOffer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    replyToExamOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamOfferReply"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOfferAnswer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    writeExam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExam"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenExam"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    startExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamStart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getExamSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    answerExamQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    stopExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

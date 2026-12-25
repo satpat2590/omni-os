@@ -96,7 +96,7 @@ def test_versions_are_append_only(clean_db):
 
 
 def test_assessments_cite_the_version_they_used_and_keep_it_after_an_edit(clean_db):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     from utils.data import CompletionData
 
     row = create(TaskCreate(title="Lift", category="physical", verification=SPEC), 1, 1, reporter="cli")
@@ -144,7 +144,7 @@ def test_assessments_cite_the_version_they_used_and_keep_it_after_an_edit(clean_
 
 
 def test_a_check_keeps_the_rule_version_it_was_queued_with(clean_db):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     from utils.data import CompletionData
 
     row = create(
@@ -273,35 +273,27 @@ def test_backfill_is_v1_and_a_rerun_does_not_rewind_or_duplicate(make_database, 
 
 
 @pytest.mark.asyncio
-async def test_cli_fastapi_and_bridge_writes_all_version(clean_db, monkeypatch):
-    """REST, the agent CLI, and the bridge share governance's versioned write."""
+async def test_rest_cli_and_mcp_writes_all_version(clean_db, owner_app, monkeypatch):
+    """REST, the agent CLI and MCP share governance's versioned write."""
     import io
     from contextlib import redirect_stdout
 
     import httpx
-    from fastapi.testclient import TestClient
 
     from atma import cli as atma_cli
-    from main import app as fastapi_app
-    from utils import auth as auth_mod
     from utils import connections
 
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "rule-version-token")
-    auth_mod.load_agent_registry.cache_clear()
-    client = TestClient(fastapi_app)
-    headers = {"Authorization": "Bearer rule-version-token"}
+    client = owner_app
     created = client.post(
         "/api/tasks",
-        headers=headers,
-        json={"title": "Morning lift", "category": "physical", "verification": SPEC},
+        json={"title": "Morning lift", "verification": SPEC},
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     task_id = created.json()["id"]
     assert created.json()["verification_version"] == 1
 
     updated = client.put(
         f"/api/tasks/{task_id}/verification",
-        headers=headers,
         json={"verification": SPEC_TIGHTER},
     )
     assert updated.status_code == 200
@@ -310,7 +302,6 @@ async def test_cli_fastapi_and_bridge_writes_all_version(clean_db, monkeypatch):
 
     same = client.put(
         f"/api/tasks/{task_id}/verification",
-        headers=headers,
         json={"verification": SPEC_TIGHTER},
     )
     assert same.json()["verification_version"] == 2

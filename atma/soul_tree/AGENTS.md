@@ -8,27 +8,28 @@ This file governs every coding agent working inside `atma/soul_tree/` (Codex, Cl
 
 ## Skill Routing Table
 
-Use the matching cross-harness skill (available in `.agents/skills/` and symlinked into `.claude/skills/`, with parity in `.agents/plugins/omni-soul-tree/skills/`):
+Use the matching cross-harness skill (available in `.agents/skills/` and symlinked into `.claude/skills/`, linked into `.agents/plugins/omni-soul-tree/skills/`):
 
 | Task / Trigger | Skill | Primary Command(s) |
 |---|---|---|
 | Probe a sample task across live instant + Odin + semantic backends, diagnose a mis-tag, or file a triage card | `soul-tree-probe` | `atma/bin/atma soul-tree probe "<title>" [--description "..."] [--expected <node_id\|abstain>] [--create-card] [--json]` |
-| Add, split, merge, move, rename, or sharpen Soul Tree nodes, rubrics, examples, and stratified benchmarks | `soul-tree-curate` | `atma/bin/atma soul-tree add\|move\|rename\|remove ...`, `atma/bin/atma soul-tree validate --json` |
+| Add, split, merge, move, rename, or sharpen Soul Tree nodes, rubrics, examples, and stratified benchmarks | `soul-tree-curate` | `atma/bin/atma soul-tree add\|move\|rename\|remove\|import ...`, `atma/bin/atma soul-tree validate --json` |
 | Run independent structural, lexical, dense semantic collision, drift tier, expand-check, and hygiene verification | `soul-tree-audit` | `atma/bin/atma soul-tree audit --strict --semantic --json`, `atma/bin/atma soul-tree drift --against v2-baseline --json`, `atma/bin/atma soul-tree expand-check --against v2-baseline --json` |
 | Execute Tier 0/1/2 classifier refresh, Platt calibration, full encoder retrain, holdout gate, and trained snapshot | `soul-tree-retrain` | `atma/bin/atma soul-tree drift --against v2-baseline --json`, `scripts/atma-train`, `scripts/atma-classify`, `atma/bin/atma soul-tree snapshot --mark-trained` |
 | General Soul Tree schema v2 reference, Soul Tree Packs (`ATMA_SOUL_TREE_PACK`), diff/sync, and CLI reference | `atma-soul-tree` | `atma/bin/atma soul-tree show\|diff\|sync ...` |
 | Cross-domain Kanban board operations, dependencies, delegation, and PR linking | `omni-board` | `core/bin/omni-board list\|claim\|comment\|depend ...` |
 
-## 4-Role Non-Self-Grading Split
+## Non-Self-Grading Role Split
 
 Authorship, triage, independent audit, and model promotion are strictly separated. No role may self-approve its own edits or bypass an independent audit:
 
-| Role | Mirror Contract | Plugin Subagent | Edit Tree | File Cards | Approve Audit | Promote Model |
-|---|---|---|---|---|---|---|
-| `triager` | `.agents/agents/soul-tree/triager.md` | `soul-tree-triager` | No | Yes | No | No |
-| `curator` | `.agents/agents/soul-tree/curator.md` | `soul-tree-curator` | Yes | Yes | No | No |
-| `auditor` | `.agents/agents/soul-tree/auditor.md` | `soul-tree-auditor` | No | Yes | Yes | No |
-| `trainer` | `.agents/agents/soul-tree/trainer.md` | `soul-tree-trainer` | No | Yes | No | Yes |
+| Role | Contract | Edit Tree | File Cards | Approve Audit | Promote Model |
+|---|---|---|---|---|---|
+| `triager` | `.agents/plugins/omni-soul-tree/agents/soul-tree-triager.md` | No | Yes | No | No |
+| `curator` | `.agents/plugins/omni-soul-tree/agents/soul-tree-curator.md` | Yes | Yes | No | No |
+| `auditor` | `.agents/plugins/omni-soul-tree/agents/soul-tree-auditor.md` | No | Yes | Yes | No |
+| `trainer` | `.agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md` | No | Yes | No | Yes |
+| `tester` | `.agents/plugins/omni-soul-tree/agents/soul-tree-tester.md` | No | Yes | No | No |
 
 ## Live Probe & Triage Loop
 
@@ -40,7 +41,7 @@ Whenever a user reports a wrong tag, tests a new task phrasing, or wants to insp
      [--description "..."] \
      [--hint <root>] \
      [--expected <node_id|abstain>] \
-     [--backends instant,local,coarse_to_fine,dual_system,semantic] \
+     [--backends instant,flat_fusion,local,semantic] \
      [--create-card] [--ready] [--json]
    ```
    (`atma/bin/atma soul-tree triage` is an alias for `probe`.)
@@ -99,6 +100,7 @@ atma/bin/atma soul-tree board release <id> --note "<reason>"
 - **Example quality:** every node must have `>= 5` diverse, realistic, non-duplicate `examples` (zero global duplicates, zero within-node near-duplicates `>= 0.75` token Jaccard).
 - **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` naming nearby colliding siblings or cross-branch neighbors.
 - **Dense semantic deduplication (`--semantic`):** embeds **positive node docs only** (`excludes` omitted). Resolve sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) by sharpening boundaries, merging duplicates, or cross-linking distinct concepts via `tag_dependencies`.
+- **Second homes (`also_in`):** a node that truly develops two roots names the node in the other root (yoga is physical, and `also_in` mental mindfulness). Every task on it or under it is linked to both without asking, so use it only when nearly every such task belongs to both; at most one is used per task.
 - **Stratified benchmark anti-leakage (`expand-check`):** every newly added or moved/renamed node requires `>= 2` realistic benchmark cases in `atma/api/utils/classifiers/benchmark_real.json`, stratified across `"split": "dev_cal"` (`>= 1`) and `"split": "holdout"` (`>= 1`), with **zero** copied example-title leakage (exempting `real-*` owner tasks) and zero broken paths.
 
 ## Scope Boundaries, Drift Tiers & Verification

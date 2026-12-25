@@ -14,14 +14,14 @@ Omni OS runs personal growth automations on hardware the user controls. Atma sup
 
 ## Platform boundary
 
-Core owns the job registry, runner and run ledger. Atma owns tasks, tags, evidence and points. They ship in one repository and version together. The runner invokes the domain's command and receives an exit status. Atma owns the interpretation of its data. A future paid Atma suite needs a separate product and licensing decision.
+Core owns the job registry, runner and run ledger. Atma owns tasks, tags, evidence and points. They ship in one repository and version together. The runner invokes the domain's command and receives an exit status. Atma owns the interpretation of its data.
 
 ### Atma's three-pillar architecture
 
 Atma is structured around three decoupled pillars so any person, organization, or group can swap its own taxonomy without coupling personal task history or governance rules to a single fixed tree:
 
 1. **Dharma** — Personal task manager, routines, schedules, and completions (CLI: `atma dharma ...`, aliased with `atma task ...`). Decoupled from the Soul Tree so tasks, schedules, and completion history remain intact even when an organization or user swaps or reorganizes its Soul Tree.
-2. **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling (`atma tree` / `atma soul-tree`), and the classification & training pipeline (`atma-classify`, `atma-distill`, `atma-train`, `atma-bakeoff`).
+2. **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling (`atma tree` / `atma soul-tree`), and the classification & training pipeline (`atma-classify`, `atma-distill`, `atma-train`).
 3. **Dokim** — Governance rules, verification, testing, and validated point awarding. Each completion records its channel, acting connection and credit state, and Dokim keeps evidence and an append-only ledger of verdicts (see the [data model](DATA-MODEL.md#completion-proof-dokim)). Opt-Out Exams are future work.
 
 The installed registry starts with the Atma domain, a script harness and zero jobs. Atma.app owns task capture, history and the Soul Tree. Omni.app owns runtime state, startup preference, domain registration and automation controls. A user-authored Omni agent can be a registered command that calls a provider and uses the Atma API with an explicit token. The provider accepts messages and returns text. Atma validates suggestions before writing. Scripts that call paid APIs need their own usage accounting because the existing script adapter books zero cost. This sprint enables no paid jobs by default.

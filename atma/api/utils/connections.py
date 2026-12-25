@@ -18,6 +18,9 @@ from .db import db
 # log_external: record off-Atma actions performed on external services (calendar, email, notes,
 # reminders, etc.) so the owner can review capability gaps for Atma.
 PERMISSIONS = {"read", "manage", "check_in", "confirm", "log_external"}
+# What a calendar feed's link holds, and all it holds: without read, it opens no other API and no MCP.
+# It can't be granted with anything else, because the link sits on a calendar provider's servers.
+CALENDAR_FEED = "calendar_feed"
 
 
 def owner_id() -> int:
@@ -62,13 +65,23 @@ def _iso(value):
 
 def issue(name, permissions, *, expires_at=None, cursor=None):
     _validate(name, permissions)
+    return _insert(name, {"read", *permissions}, expires_at, cursor)
+
+
+def issue_calendar_feed(name, *, cursor=None):
+    """A key that reads the calendar feed and nothing else. Returns (connection_id, key)."""
+    _validate(name, ())
+    return _insert(name, {CALENDAR_FEED}, None, cursor)
+
+
+def _insert(name, permissions, expires_at, cursor):
     expires = _normalize_expires_at(expires_at)
     token = secrets.token_urlsafe(32)
     connection_id = str(uuid.uuid4())
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("""INSERT INTO atma_connections(id,name,permissions,token_digest,expires_at)
                        VALUES (%s,%s,%s,%s,%s)""",
-                    (connection_id, name.strip(), sorted({"read", *permissions}), digest(token), expires))
+                    (connection_id, name.strip(), sorted(permissions), digest(token), expires))
     return connection_id, token
 
 
@@ -229,6 +242,48 @@ def list_connections(*, cursor=None):
     return result
 
 
+def list_connections_summary(*, cursor=None):
+    """Safe connection summary for UI display (never exposing token digests)."""
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at,
+                              (expires_at IS NOT NULL AND expires_at <= now()) AS is_expired
+                       FROM atma_connections
+                       ORDER BY (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())) DESC,
+                                COALESCE(last_used_at, created_at) DESC,
+                                created_at DESC""")
+        rows = cur.fetchall()
+    return [
+        {
+            "id": str(row["id"]),
+            "name": row["name"],
+            "permissions": sorted(row["permissions"]),
+            "created_at": _iso(row["created_at"]),
+            "last_used_at": _iso(row["last_used_at"]),
+            "expires_at": _iso(row["expires_at"]),
+            "revoked_at": _iso(row["revoked_at"]),
+            "active": bool(row["revoked_at"] is None and not row["is_expired"]),
+        }
+        for row in rows
+    ]
+
+
+def revoke_connection(connection_id, *, cursor=None):
+    """Revoke one connection by UUID. Raises ValueError on bad UUID, LookupError if unknown."""
+    raw = (str(connection_id) if connection_id is not None else "").strip()
+    try:
+        parsed_uuid = str(uuid.UUID(raw))
+    except ValueError as exc:
+        raise ValueError("Invalid connection ID") from exc
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("SELECT id,name,revoked_at FROM atma_connections WHERE id=%s FOR UPDATE", (parsed_uuid,))
+        row = cur.fetchone()
+        if not row:
+            raise LookupError("Unknown connection")
+        if row["revoked_at"] is None:
+            cur.execute("UPDATE atma_connections SET revoked_at=now() WHERE id=%s", (parsed_uuid,))
+    return {"revoked": True, "connection_id": parsed_uuid}
+
+
 def list_invites(*, include_expired=True, cursor=None):
     """List pairing invites (pending, redeemed, expired) without exposing code digests."""
     where = "" if include_expired else " WHERE redeemed_at IS NOT NULL OR expires_at > now()"
@@ -261,6 +316,11 @@ def list_invites(*, include_expired=True, cursor=None):
 def read_identity(token):
     with db.cursor() as cur:
         return authorize(cur, token, "read")
+
+
+def check_calendar_feed(key):
+    with db.cursor() as cur:
+        authorize(cur, key, CALENDAR_FEED)
 
 
 def command(token, permission, request_id, operation, arguments, apply):

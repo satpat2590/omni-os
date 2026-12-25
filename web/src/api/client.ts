@@ -2,12 +2,16 @@
 // a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
 // The app ships with its bridge (served at /app/ from the same checkout), so every route it
 // calls exists; types come from that bridge's OpenAPI document.
+import { platform } from "../platform";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
+export type CalendarItem = Schemas["CalendarItem"];
 export type Task = Schemas["Task"];
 export type NewTask = Schemas["NewTask"];
 export type TaskFields = Schemas["TaskFields"];
+export type Reclassify = Omit<Schemas["ReclassifyBody"], "request_id">;
+export type TreePath = Schemas["TreePath"];
 export type CheckIn = Schemas["CheckIn"];
 export type CompletionReceipt = Schemas["CheckInResult"];
 export type Completion = Schemas["Completion"];
@@ -20,11 +24,26 @@ export type Identity = Schemas["Identity"];
 export type Permission = Identity["permissions"][number];
 export type SkillTree = Schemas["SkillTree"];
 export type SkillTreeNode = Schemas["SkillTreeNode"];
+export type SkillTreeNodeDetail = Schemas["SkillTreeNodeDetail"];
+export type SkillTreeActiveTask = Schemas["SkillTreeActiveTask"];
+export type SkillTreeRecentCompletion = Schemas["SkillTreeRecentCompletion"];
 export type CreditFilter = SkillTree["credit"];
 export type PluginConfig = Schemas["PluginConfig"];
 export type PluginConfigUpdateBody = Schemas["PluginConfigUpdateBody"];
 export type PluginContract = Schemas["PluginContract"];
 export type PluginHealthResult = Schemas["PluginHealthResult"];
+export type Exam = Schemas["Exam"];
+export type ExamSession = Schemas["ExamSession"];
+export type ExamQuestion = Schemas["ExamQuestion"];
+export type ExamStart = Schemas["ExamStart"];
+export type ExamAnswer = Schemas["ExamAnswer"];
+export type ExamOffer = Schemas["ExamOffer"];
+export type AuthStatus = Schemas["AuthStatus"];
+export type WebLoginResult = Schemas["WebLoginResult"];
+export type WebUser = Schemas["WebUser"];
+export type WebUserUpsertBody = Schemas["WebUserUpsertBody"];
+export type ConnectionSummary = Schemas["ConnectionSummary"];
+export type RevokedConnection = Schemas["RevokedConnection"];
 
 export interface Connection {
   bridge: string;
@@ -32,6 +51,12 @@ export interface Connection {
   connectionId: string;
   name: string;
   permissions: Permission[];
+  username?: string;
+  displayName?: string;
+  role?: "owner" | "viewer";
+  profileId?: string;
+  label?: string;
+  caFingerprint?: string;
 }
 
 /** The bridge answered with an error. */
@@ -82,33 +107,32 @@ export function normalizeBridge(input: string): string {
   return `${url.origin}${path}`;
 }
 
-interface Options {
+export interface RequestOptions {
   body?: unknown;
   idempotencyKey?: string;
   timeoutMs?: number;
+  caFingerprint?: string | null;
 }
 
-async function request<T>(
+export async function requestBridge<T>(
   bridge: string,
   credential: string | null,
   method: string,
   path: string,
-  options: Options = {},
+  options: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (credential) headers.Authorization = `Bearer ${credential}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
-  let response: Response;
+  let response: Awaited<ReturnType<typeof platform.fetchJson>>;
   try {
-    response = await fetch(bridge + path, {
+    response = await platform.fetchJson(bridge + path, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      cache: "no-store",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
+      body: options.body,
+      timeoutMs: options.timeoutMs ?? 15000,
+      caFingerprint: options.caFingerprint ?? null,
     });
   } catch {
     throw new Offline();
@@ -116,14 +140,14 @@ async function request<T>(
   if (!response.ok) {
     let message = `The bridge answered ${response.status}.`;
     try {
-      const body = (await response.json()) as { error?: unknown };
+      const body = JSON.parse(response.text) as { error?: unknown };
       if (typeof body.error === "string") message = body.error;
     } catch {
       // not JSON: keep the status message
     }
     throw new ApiError(response.status, message);
   }
-  return (await response.json()) as T;
+  return JSON.parse(response.text) as T;
 }
 
 /** A stable id for one write. Retrying with the same id returns the first result. */
@@ -133,15 +157,63 @@ export function newRequestId(): string {
   return `app:${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export async function pair(bridgeInput: string, code: string): Promise<Connection> {
+export interface ConnectOptions {
+  caFingerprint?: string;
+  label?: string;
+}
+
+export async function authStatus(bridgeInput: string, caFingerprint?: string): Promise<AuthStatus> {
   const bridge = normalizeBridge(bridgeInput);
-  const paired = await request<Paired>(bridge, null, "POST", "/api/pair", { body: { code: code.trim() } });
+  return requestBridge<AuthStatus>(bridge, null, "GET", "/api/auth/status", {
+    timeoutMs: 6000,
+    caFingerprint,
+  });
+}
+
+export async function login(
+  bridgeInput: string,
+  username: string,
+  password: string,
+  device?: string,
+  options?: ConnectOptions,
+): Promise<Connection> {
+  const bridge = normalizeBridge(bridgeInput);
+  const res = await requestBridge<WebLoginResult>(bridge, null, "POST", "/api/auth/login", {
+    body: {
+      username: username.trim(),
+      password,
+      ...(device ? { device } : {}),
+    },
+    caFingerprint: options?.caFingerprint,
+  });
+  return {
+    bridge,
+    credential: res.credential,
+    connectionId: res.connection_id,
+    name: res.name,
+    permissions: res.permissions as Permission[],
+    username: res.username,
+    displayName: res.display_name || undefined,
+    role: res.role,
+    ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+    ...(options?.caFingerprint?.trim() ? { caFingerprint: options.caFingerprint.trim() } : {}),
+  };
+}
+
+export async function pair(bridgeInput: string, code: string, options?: ConnectOptions): Promise<Connection> {
+  const bridge = normalizeBridge(bridgeInput);
+  const paired = await requestBridge<Paired>(bridge, null, "POST", "/api/pair", {
+    body: { code: code.trim() },
+    caFingerprint: options?.caFingerprint,
+  });
   return {
     bridge,
     credential: paired.credential,
     connectionId: paired.connection_id,
     name: paired.name,
     permissions: paired.permissions as Permission[],
+    ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+    ...(options?.caFingerprint?.trim() ? { caFingerprint: options.caFingerprint.trim() } : {}),
   };
 }
 
@@ -149,16 +221,42 @@ export function can(conn: Connection, permission: Permission): boolean {
   return conn.permissions.includes(permission);
 }
 
-const call = <T>(conn: Connection, method: string, path: string, options?: Options) =>
-  request<T>(conn.bridge, conn.credential, method, path, options);
+const call = <T>(conn: Connection, method: string, path: string, options?: RequestOptions) =>
+  requestBridge<T>(conn.bridge, conn.credential, method, path, {
+    ...options,
+    caFingerprint: options?.caFingerprint ?? conn.caFingerprint,
+  });
 
 export const api = {
   whoami: (conn: Connection) => call<Identity>(conn, "GET", "/api/whoami"),
+  logout: (conn: Connection) => call<RevokedConnection>(conn, "POST", "/api/auth/logout"),
+  listWebUsers: (conn: Connection) => call<WebUser[]>(conn, "GET", "/api/auth/users"),
+  upsertWebUser: (conn: Connection, body: WebUserUpsertBody) =>
+    call<WebUser>(conn, "POST", "/api/auth/users", { body }),
+  disableWebUser: (conn: Connection, username: string) =>
+    call<Schemas["DisabledWebUser"]>(conn, "POST", `/api/auth/users/${encodeURIComponent(username)}/disable`),
+  listConnections: (conn: Connection) => call<ConnectionSummary[]>(conn, "GET", "/api/connections"),
+  revokeConnection: (conn: Connection, connectionId: string) =>
+    call<RevokedConnection>(conn, "POST", `/api/connections/${encodeURIComponent(connectionId)}/revoke`),
+  calendar: (conn: Connection, start: string, days: number, zone: string) =>
+    call<CalendarItem[]>(
+      conn,
+      "GET",
+      `/api/calendar?start=${start}&days=${days}&timezone=${encodeURIComponent(zone)}`,
+    ),
+  createCalendarFeed: (conn: Connection, name: string) =>
+    call<Schemas["CalendarFeed"]>(conn, "POST", "/api/calendar/feeds", { body: { name } }),
   listTasks: (conn: Connection) => call<Task[]>(conn, "GET", "/api/tasks"),
   createTask: (conn: Connection, task: NewTask, key: string) =>
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),
   updateTask: (conn: Connection, id: number, fields: TaskFields, key: string) =>
     call<Task>(conn, "PATCH", `/api/tasks/${id}`, { body: fields, idempotencyKey: key }),
+  archiveTask: (conn: Connection, id: number, key: string) =>
+    call<Task>(conn, "POST", `/api/tasks/${id}/archive`, { idempotencyKey: key }),
+  getTask: (conn: Connection, id: number) => call<Task>(conn, "GET", `/api/tasks/${id}`),
+  /** Set, clear or re-suggest a task's Soul Tree node. Archived (completed) tasks too. */
+  reclassifyTask: (conn: Connection, id: number, change: Reclassify, key: string) =>
+    call<Task>(conn, "POST", `/api/tasks/${id}/classification`, { body: change, idempotencyKey: key }),
   completeTask: (conn: Connection, id: number, checkIn: CheckIn, key: string) =>
     call<CompletionReceipt>(conn, "POST", `/api/tasks/${id}/complete`, {
       body: checkIn,
@@ -173,6 +271,29 @@ export const api = {
     call<Confirmation>(conn, "POST", `/api/completions/${completionId}/confirm`, { idempotencyKey: key }),
   getSkillTree: (conn: Connection, credit: CreditFilter = "all") =>
     call<SkillTree>(conn, "GET", `/api/skill-tree?credit=${encodeURIComponent(credit)}`),
+  getSkillTreeNode: (conn: Connection, tagId: number, credit: CreditFilter = "all", limit = 30) =>
+    call<SkillTreeNodeDetail>(
+      conn,
+      "GET",
+      `/api/skill-tree/nodes/${tagId}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
+    ),
+  getSkillTreeCategory: (conn: Connection, category: string, credit: CreditFilter = "all", limit = 30) =>
+    call<SkillTreeNodeDetail>(
+      conn,
+      "GET",
+      `/api/skill-tree/categories/${encodeURIComponent(category)}?credit=${encodeURIComponent(credit)}&limit=${limit}`,
+    ),
+  listExams: (conn: Connection) => call<Exam[]>(conn, "GET", "/api/exams"),
+  listExamOffers: (conn: Connection) => call<ExamOffer[]>(conn, "GET", "/api/exams/offers"),
+  replyToExamOffer: (conn: Connection, id: string, body: Schemas["ExamOfferReply"]) =>
+    call<Schemas["ExamOfferAnswer"]>(conn, "POST", `/api/exams/offers/${id}/reply`, { body }),
+  startExam: (conn: Connection, body: ExamStart) =>
+    call<ExamSession>(conn, "POST", "/api/exams/sessions", { body }),
+  getExam: (conn: Connection, id: string) => call<ExamSession>(conn, "GET", `/api/exams/sessions/${id}`),
+  answerExam: (conn: Connection, id: string, body: ExamAnswer) =>
+    call<ExamSession>(conn, "POST", `/api/exams/sessions/${id}/answers`, { body }),
+  stopExam: (conn: Connection, id: string) =>
+    call<ExamSession>(conn, "POST", `/api/exams/sessions/${id}/stop`),
   listPlugins: (conn: Connection) => call<PluginConfig[]>(conn, "GET", "/api/plugins"),
   listPluginContracts: (conn: Connection) => call<PluginContract[]>(conn, "GET", "/api/plugins/contracts"),
   configurePlugin: (conn: Connection, pluginId: string, body: PluginConfigUpdateBody) =>

@@ -22,6 +22,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
+
 from . import jobstate, schedule
 
 _AGE = re.compile(r"^(\d+)\s*([mhd])$")
@@ -105,8 +110,14 @@ def probe_value(probe: Probe) -> Optional[float]:
         dsn = os.environ.get(probe.postgres or "")
         if not dsn:
             raise ReadinessError(f"{probe.postgres} is not set (run under ~/bin/omni-svc)")
-        conn = psycopg2.connect(dsn, connect_timeout=5,
-                                options="-c default_transaction_read_only=on -c statement_timeout=15000")
+        try:
+            conn = psycopg2.connect(dsn, connect_timeout=5,
+                                    options="-c default_transaction_read_only=on -c statement_timeout=15000")
+        except psycopg2.Error as exc:
+            raise ReadinessError(
+                f"readiness probe {probe.name}: "
+                f"{safe_connect_reason(exc, dsn, env_var=probe.postgres or 'OMNI_DATABASE_URL')}"
+            ) from None
         try:
             with conn.cursor() as cur:
                 cur.execute(probe.query)

@@ -7,6 +7,7 @@ import argparse
 import io
 import json
 import os
+import threading
 import uuid
 from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
@@ -19,6 +20,22 @@ from omni_core import board as board_mod
 from omni_core.board import Board, BoardError
 
 SERVER = os.environ.get("OMNI_TEST_SERVER_URL")
+
+
+def test_dsn_requires_omni_board_url(monkeypatch):
+    """Every entry point uses OMNI_BOARD_URL. The instance database is not a board."""
+    monkeypatch.delenv("OMNI_BOARD_URL", raising=False)
+    monkeypatch.delenv("OMNI_BOARD_OWNER_URL", raising=False)
+    monkeypatch.setenv("OMNI_DATABASE_URL", "postgresql://localhost/omni")
+    with pytest.raises(BoardError, match="^board not configured$"):
+        board_mod.dsn()
+    with pytest.raises(BoardError, match="^board not configured$"):
+        board_mod.owner_dsn()
+    monkeypatch.setenv("OMNI_BOARD_URL", "postgresql://localhost/board")
+    assert board_mod.dsn() == "postgresql://localhost/board"
+    assert board_mod.owner_dsn() == "postgresql://localhost/board"
+    monkeypatch.setenv("OMNI_BOARD_OWNER_URL", "postgresql://localhost/board-owner")
+    assert board_mod.owner_dsn() == "postgresql://localhost/board-owner"
 
 
 @pytest.fixture(scope="module")
@@ -279,8 +296,16 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
         pre_id = _migrate_through_003(dsn)
 
         applied = Board(dsn, actor="test").migrate()
-        assert applied == ["004_domains_and_labels.sql"]
+        assert applied == ["004_domains_and_labels.sql", "005_board_identity.sql"]
         assert Board(dsn, actor="test").migrate() == []
+        pointer = board_mod.load_pointer()
+        con = psycopg2.connect(dsn)
+        try:
+            with con.cursor() as cur:
+                cur.execute("select repo, board_id from board.identity")
+                assert cur.fetchone() == (pointer["repo"], pointer["board_id"])
+        finally:
+            con.close()
 
         card = Board(dsn, actor="test").show(pre_id)
         assert card["domain"] == "platform"
@@ -295,6 +320,9 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
                     cur.execute("SET LOCAL search_path = ''")
                     cur.execute(sql_004)
                     cur.execute(sql_004)
+                    sql_005 = (board_mod.MIGRATIONS / "005_board_identity.sql").read_text(encoding="utf-8")
+                    cur.execute(sql_005)
+                    cur.execute(sql_005)
                     cur.execute(
                         "SELECT indexname FROM pg_catalog.pg_indexes "
                         "WHERE schemaname = 'board' AND tablename = 'cards'"
@@ -318,38 +346,25 @@ def test_migration_004_upgrades_existing_003_db_and_is_idempotent_under_empty_se
         _drop_isolated_db(admin, name)
 
 
-def test_unmigrated_003_db_runs_ordinary_commands_and_gives_actionable_error_for_004_flags():
+def test_unstamped_board_refuses_commands_until_migrate():
+    """A database without this repository's identity is not the shared board."""
     admin, name, dsn = _create_isolated_db()
     try:
         pre_id = _migrate_through_003(dsn)
         b = Board(dsn, actor="antigravity")
-
-        # Ordinary operations must keep working without 004 migrated
-        created = b.add("Ordinary pre-004 card", body="No domain flags", status="ready", priority=2)
-        assert created["title"] == "Ordinary pre-004 card"
-        assert any(c["id"] == pre_id for c in b.list())
-        assert b.show(created["id"])["id"] == created["id"]
-        assert b.edit(created["id"], title="Updated pre-004 card")["title"] == "Updated pre-004 card"
-        assert any(c["id"] == created["id"] for c in b.next_cards())
-        assert created["id"] in b.graph()["order"]
-
-        # Any 004 feature raises a clear actionable error telling the board owner to migrate
         with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Domain card", domain="soul-tree")
+            b.add("Ordinary card")
         with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Label card", labels=["missing-node"])
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.add("Meta card", metadata={"k": "v"})
+            b.show(pre_id)
         with pytest.raises(BoardError, match="omni board migrate"):
             b.list(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.list(label="missing-node")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.next_cards(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.graph(domain="soul-tree")
-        with pytest.raises(BoardError, match="omni board migrate"):
-            b.edit(created["id"], domain="soul-tree")
+
+        applied = b.migrate()
+        assert "005_board_identity.sql" in applied
+        created = b.add("After stamp", body="Now the shared board", status="ready", priority=2)
+        assert created["title"] == "After stamp"
+        assert b.show(created["id"])["id"] == created["id"]
+        assert any(c["id"] == pre_id for c in b.list())
     finally:
         _drop_isolated_db(admin, name)
 
@@ -571,10 +586,9 @@ def test_a_member_cannot_migrate_and_is_told_what_is_pending(roles, monkeypatch,
     with pytest.raises(BoardError, match="only its owner") as refused:
         agent.migrate()
     assert all(v in str(refused.value) for v in pending)
-    card = agent.add("Blocked on the schema")
     with pytest.raises(BoardError, match="behind this checkout") as behind:
-        agent.depend(card["id"], card["id"] + 1)
-    assert pending[0] in str(behind.value)
+        agent.add("Blocked on the schema")
+    assert "005_board_identity" in str(behind.value)
 
     report = agent.doctor()
     assert not report["ok"] and report["pending"] == pending and report["owner"] == roles.owner_role
@@ -582,6 +596,7 @@ def test_a_member_cannot_migrate_and_is_told_what_is_pending(roles, monkeypatch,
 
     applied = owner.migrate()
     assert [p.removesuffix(".sql") for p in applied] == pending
+    card = agent.add("Blocked on the schema")
     other = agent.add("Other")
     assert agent.depend(card["id"], other["id"])["added"] and agent.undepend(card["id"], other["id"])["removed"]
     assert agent.doctor()["ok"] and agent.migrate() == []
@@ -682,18 +697,18 @@ def test_claim_error_includes_blocker_domain_status_and_assignee(url):
     assert f"OMNI-{blocker_unassigned['id']} (odin, ready, unassigned)" in msg
 
 
-def test_claim_and_status_work_on_pre_004_schema():
+def test_claim_and_status_report_unfinished_dependencies():
     admin, name, dsn = _create_isolated_db()
     try:
-        _migrate_through_003(dsn)
+        Board(dsn, actor="antigravity").migrate()
         b = Board(dsn, actor="antigravity")
-        up = b.add("Pre-004 upstream", status="ready", priority=1)
-        down = b.add("Pre-004 downstream", status="ready", priority=2)
+        up = b.add("Upstream", status="ready", priority=1)
+        down = b.add("Downstream", status="ready", priority=2)
         b.depend(down["id"], up["id"])
 
         with pytest.raises(BoardError) as exc_info:
             b.claim(down["id"])
-        assert f"OMNI-{up['id']} (ready, unassigned)" in str(exc_info.value)
+        assert f"OMNI-{up['id']} (platform, ready, unassigned)" in str(exc_info.value)
 
         report = b.status()
         assert report["active_by_tier"] == {}
@@ -783,3 +798,308 @@ def test_status_and_coord_alias_output_and_cross_tier_waiters(monkeypatch):
         assert "Next runnable by tier (top 3 ready):" in text
     finally:
         _drop_isolated_db(admin, name)
+
+
+def test_vocabulary_lists_existing_domains_and_labels(url):
+    b = as_(url, "vocab-agent")
+    tag = uuid.uuid4().hex[:8]
+    domain, label = f"vocab-{tag}", f"vocab-{tag}"
+    b.add("Vocabulary card", domain=domain, labels=[label])
+
+    vocabulary = b.vocabulary()
+    assert "platform" in vocabulary["domains"]
+    assert domain in vocabulary["domains"]
+    assert label in vocabulary["labels"]
+
+
+def test_explicit_actor_names_are_normalized_and_validated(url):
+    card = Board(url, actor="Remote-Agent").add("Explicit actor card")
+    assert card["created_by"] == "remote-agent"
+    with pytest.raises(BoardError, match="OMNI_AGENT"):
+        Board(url, actor="not a valid name").add("Should fail")
+
+
+def _race(calls):
+    """Run callables on threads that start together. Each returns ('ok', value) or ('err', message)."""
+    barrier = threading.Barrier(len(calls))
+    outcomes = []
+    lock = threading.Lock()
+
+    def run(fn):
+        barrier.wait(10)
+        try:
+            value = fn()
+            item = ("ok", value)
+        except BoardError as exc:
+            item = ("err", str(exc))
+        with lock:
+            outcomes.append(item)
+
+    threads = [threading.Thread(target=run, args=(fn,)) for fn in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+        assert not thread.is_alive()
+    return outcomes
+
+
+def _cas_race(calls):
+    """Race compare-and-set writers that have all read the same card version.
+
+    `_race` only aligns the start of each call. A move or edit that commits before
+    the other writer reads is a legal sequential write: the later caller loads the
+    new version and succeeds too. Holding every reader until all have loaded the
+    card forces the version check to pick a single winner.
+    """
+    ready = threading.Barrier(len(calls))
+    original = Board._read_card
+
+    def read_and_hold(self, cur, cid):
+        card = original(self, cur, cid)
+        ready.wait(10)
+        return card
+
+    Board._read_card = read_and_hold
+    try:
+        return _race(calls)
+    finally:
+        Board._read_card = original
+
+
+def test_concurrent_claims_have_one_winner(url):
+    card = Board(url, actor="human").add("One claim", status="ready")
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").claim(card["id"]),
+        lambda: Board(url, actor="beta").claim(card["id"]),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "claimed" in losses[0][1] or "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["assignee"] == wins[0][1]["assignee"]
+    assert stored["status"] == "in_progress"
+
+
+def test_concurrent_moves_do_not_lose_the_winner(url):
+    card = Board(url, actor="alpha").add("One move", status="ready")
+    Board(url, actor="alpha").claim(card["id"])
+    outcomes = _cas_race([
+        lambda: Board(url, actor="alpha").move(card["id"], "review"),
+        lambda: Board(url, actor="alpha").move(card["id"], "blocked"),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["status"] == wins[0][1]["status"]
+    assert stored["status"] in ("review", "blocked")
+
+
+def test_concurrent_edits_keep_the_winning_title(url):
+    card = Board(url, actor="alpha").add("Title race", status="ready")
+    outcomes = _cas_race([
+        lambda: Board(url, actor="alpha").edit(card["id"], title="Title from alpha"),
+        lambda: Board(url, actor="beta").edit(card["id"], title="Title from beta"),
+    ])
+    wins = [item for item in outcomes if item[0] == "ok"]
+    losses = [item for item in outcomes if item[0] == "err"]
+    assert len(wins) == 1 and len(losses) == 1
+    assert "board conflict" in losses[0][1]
+    stored = Board(url, actor="human").show(card["id"])
+    assert stored["title"] == wins[0][1]["title"]
+
+
+def test_concurrent_adds_allocate_distinct_ids(url):
+    outcomes = _race([
+        lambda n=n: Board(url, actor="human").add(f"Parallel card {n}", status="ready")
+        for n in range(8)
+    ])
+    assert [item[0] for item in outcomes] == ["ok"] * 8
+    ids = [item[1]["id"] for item in outcomes]
+    assert len(set(ids)) == 8
+
+
+def test_concurrent_comments_are_both_kept(url):
+    card = Board(url, actor="human").add("Comments", status="ready")
+    outcomes = _race([
+        lambda: Board(url, actor="alpha").comment(card["id"], "note from alpha"),
+        lambda: Board(url, actor="beta").comment(card["id"], "note from beta"),
+    ])
+    assert [item[0] for item in outcomes] == ["ok", "ok"]
+    texts = [event["data"]["text"] for event in Board(url, actor="human").show(card["id"])["events"]
+             if event["kind"] == "commented"]
+    assert texts == ["note from alpha", "note from beta"] or texts == ["note from beta", "note from alpha"]
+
+
+def test_identity_mismatch_is_refused():
+    admin, name, dsn = _create_isolated_db()
+    try:
+        Board(dsn, actor="human").migrate()
+        Board(dsn, actor="human").list()
+        con = psycopg2.connect(dsn)
+        con.autocommit = True
+        with con.cursor() as cur:
+            cur.execute("update board.identity set board_id = 'other-board'")
+        con.close()
+        with pytest.raises(BoardError, match="board identity mismatch"):
+            Board(dsn, actor="human").list()
+        with pytest.raises(BoardError, match="board identity mismatch"):
+            Board(dsn, actor="human").migrate()
+    finally:
+        _drop_isolated_db(admin, name)
+
+
+def test_sync_merged_moves_cards_and_unblocks_dependents(url):
+    author, syncer = as_(url, "antigravity"), as_(url, "opencode/omni-dev")
+    base = "https://github.com/satpat2590/omni-os/pull/"
+    review = author.add("Merged review card", status="ready", priority=1)
+    author.claim(review["id"], branch="agent/antigravity/merged-review")
+    author.link(review["id"], pr=f"{base}990001")
+    author.move(review["id"], "review")
+
+    in_progress = author.add("Merged in-progress card", status="ready", priority=2)
+    author.claim(in_progress["id"], branch="agent/antigravity/merged-ip")
+    author.link(in_progress["id"], pr=f"{base}990002")
+
+    unassigned = author.add("Merged unassigned review card", status="ready", priority=3)
+    author.claim(unassigned["id"])
+    author.move(unassigned["id"], "review")
+    author.release(unassigned["id"])
+    author.link(unassigned["id"], pr=f"{base}990003")
+
+    still_open = author.add("Open PR card", status="ready", priority=4)
+    author.claim(still_open["id"])
+    author.link(still_open["id"], pr=f"{base}990004")
+    author.move(still_open["id"], "review")
+
+    foreign = author.add("Other repository PR", status="ready", priority=5)
+    author.claim(foreign["id"])
+    author.link(foreign["id"], pr="https://github.com/other/project/pull/990001")
+    author.move(foreign["id"], "review")
+
+    downstream = author.add("Blocked on merged review", status="ready", priority=1)
+    author.depend(downstream["id"], review["id"])
+    with pytest.raises(BoardError, match="unfinished dependencies"):
+        author.claim(downstream["id"])
+
+    merged = {f"{base}990001", f"{base}990002", f"{base}990003"}
+    preview = syncer.reconcile_merged(merged, dry_run=True)
+    assert preview["dry_run"] is True and preview["matched"] == 3
+    assert {item["id"] for item in preview["moved"]} == {
+        review["id"], in_progress["id"], unassigned["id"],
+    }
+    assert author.show(review["id"])["status"] == "review"
+    assert author.show(review["id"])["assignee"] == "antigravity"
+
+    with pytest.raises(BoardError, match="held by antigravity"):
+        syncer.reconcile_merged(merged)
+    assert author.show(review["id"])["status"] == "review"
+    assert author.show(unassigned["id"])["status"] == "review"   # transaction rolled back
+
+    result = syncer.reconcile_merged(merged, force=True)
+    assert result["matched"] == 3 and len(result["moved"]) == 3
+    for card_id in (review["id"], in_progress["id"], unassigned["id"]):
+        card = syncer.show(card_id)
+        assert card["status"] == "done"
+        assert card["assignee"] is None and card["claimed_at"] is None
+        last = card["events"][-1]
+        assert last["kind"] == "moved"
+        assert last["data"]["from"] != "done" and last["data"]["to"] == "done"
+        assert "Merged PR #99000" in last["data"]["note"]
+    forced = syncer.show(review["id"])["events"][-1]["data"]["forced"]
+    assert forced is True
+    assert syncer.show(unassigned["id"])["events"][-1]["data"]["forced"] is False
+
+    assert author.show(still_open["id"])["status"] == "review"
+    assert author.show(foreign["id"])["status"] == "review"
+
+    assert syncer.reconcile_merged(merged, force=True)["matched"] == 0
+
+    # Done cards no longer block dependent work.
+    assert author.next_cards(scope="base")
+    assert downstream["id"] in [c["id"] for c in author.next_cards(scope="base")]
+
+
+def test_sync_cli_preview_apply_and_github_lookup(url, monkeypatch):
+    monkeypatch.setenv("OMNI_BOARD_URL", url)
+    monkeypatch.setenv("OMNI_AGENT", "opencode/omni-dev")
+    parser = argparse.ArgumentParser()
+    board_mod.add_arguments(parser)
+
+    def cli(*argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = board_mod.run(parser.parse_args(list(argv)))
+        return code, out.getvalue(), err.getvalue()
+
+    author = as_(url, "antigravity")
+    url_a = "https://github.com/satpat2590/omni-os/pull/990010"
+    card = author.add("CLI sync explicit PR", status="ready")
+    author.claim(card["id"])
+    author.link(card["id"], pr=url_a)
+    author.move(card["id"], "review")
+
+    code, out, err = cli("sync", "--merged-pr", "990010", "--dry-run", "--json")
+    assert code == 0, err
+    preview = json.loads(out)
+    assert preview["dry_run"] is True and preview["matched"] == 1
+    assert author.show(card["id"])["status"] == "review"
+
+    code, out, err = cli("sync", "--merged-pr", url_a, "--force", "--json")
+    assert code == 0, err
+    assert json.loads(out)["matched"] == 1
+    assert author.show(card["id"])["status"] == "done"
+
+    url_b = "https://github.com/satpat2590/omni-os/pull/990011"
+    other = author.add("CLI sync looked-up PR", status="ready")
+    author.claim(other["id"])
+    author.link(other["id"], pr=url_b)
+    author.move(other["id"], "review")
+
+    seen = {}
+    def fake_github(urls, *, runner=None):
+        seen["urls"] = list(urls)
+        return {("satpat2590/omni-os", 990011)}
+
+    monkeypatch.setattr(board_mod, "merged_pr_keys_from_github", fake_github)
+    code, out, err = cli("sync", "--force", "--json")
+    assert code == 0, err
+    assert url_b in seen["urls"]
+    assert json.loads(out)["matched"] == 1
+    assert author.show(other["id"])["status"] == "done"
+
+    code, out, err = cli("sync", "--merged-pr", "990011", "--json")
+    assert code == 0, err
+    assert "no open cards linked to merged pull requests" in cli(
+        "sync", "--merged-pr", "990011"
+    )[1]
+
+
+def test_merged_pr_keys_from_github_uses_gh_state_and_reports_failures():
+    urls = [
+        "https://github.com/satpat2590/omni-os/pull/990021",
+        "https://github.com/satpat2590/omni-os/pull/990022",
+        "not a pull request",
+    ]
+
+    def runner(cmd, **kwargs):
+        assert cmd[:3] == ["gh", "pr", "view"] and "--json" in cmd
+        if cmd[3].endswith("990021"):
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"state": "MERGED", "mergedAt": "2026-12-16T00:00:00Z"}), stderr="")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"state": "OPEN", "mergedAt": None}), stderr="")
+
+    assert board_mod.merged_pr_keys_from_github(urls, runner=runner) == {
+        ("satpat2590/omni-os", 990021),
+    }
+
+    def failing(cmd, **kwargs):
+        return SimpleNamespace(returncode=1, stdout="", stderr="HTTP 404: Not Found\n")
+
+    with pytest.raises(BoardError, match="could not check pull request.*HTTP 404"):
+        board_mod.merged_pr_keys_from_github(urls[:1], runner=failing)
+    with pytest.raises(BoardError, match="not a pull request"):
+        board_mod.pr_ref("nonsense", "satpat2590/omni-os")
+    assert board_mod.parse_pr_url("https://www.github.com/A/B/pull/42/files") == ("a/b", 42)

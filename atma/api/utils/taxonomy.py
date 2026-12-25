@@ -173,7 +173,6 @@ class Catalog:
     source: str | None = None
     resolved: dict[str, tuple[CatalogPath, ...]] = field(default_factory=dict)
     skipped: tuple[str, ...] = ()
-    outcomes: dict[tuple[str, tuple[str, ...]], str] = field(default_factory=dict)
     _exact: dict[str, tuple[Activity, str]] = field(default_factory=dict)
     _tokens: dict[frozenset[str], Activity] = field(default_factory=dict)
 
@@ -343,45 +342,53 @@ def load_document(path: str | Path) -> Any:
     import yaml
 
     with Path(path).open("r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        return yaml.load(fh, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
 
 
 # ---------------------------------------------------------------------------
 # Locating and loading the active catalog
 # ---------------------------------------------------------------------------
 
-def _pack_catalog(pack_dir: str | Path) -> Path | None:
+def _pack_member(pack_dir: str | Path, filename: str, key: str) -> Path | None:
     root = Path(pack_dir).expanduser().resolve()
     manifest = root / PACK_MANIFEST_FILENAME
-    rel = CATALOG_FILENAME
+    rel = filename
     if manifest.is_file():
         try:
             raw = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raw = {}
-        if isinstance(raw, dict) and raw.get("catalog_file"):
-            rel = str(raw["catalog_file"]).strip()
+        if isinstance(raw, dict) and raw.get(key):
+            rel = str(raw[key]).strip()
     candidate = (root / rel).resolve()
     if candidate != root and root not in candidate.parents:
         return None
     return candidate if candidate.is_file() else None
 
 
-def catalog_path(tree_path: str | Path | None = None) -> Path | None:
-    """The catalog file for a Soul Tree (YAML file or pack dir), or the active one; None when off."""
+def companion_path(filename: str, key: str, env: str, tree_path: str | Path | None = None) -> Path | None:
+    """A file that ships with a Soul Tree (YAML file or pack dir), or with the active one; None when off.
+
+    ``key`` names it in a pack's manifest. ``env`` overrides the active one; empty turns it off.
+    """
     if tree_path is None:
-        raw = os.environ.get("ATMA_ACTIVITY_CATALOG")
+        raw = os.environ.get(env)
         if raw is not None:
             return Path(raw.strip()).expanduser() if raw.strip() else None
         pack = os.environ.get("ATMA_SOUL_TREE_PACK", "").strip()
         if pack:
-            return _pack_catalog(pack)
+            return _pack_member(pack, filename, key)
         tree_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or DEFAULT_TREE_PATH
     tree_path = Path(tree_path).expanduser()
     if tree_path.is_dir():
-        return _pack_catalog(tree_path)
-    sibling = tree_path.parent / CATALOG_FILENAME
+        return _pack_member(tree_path, filename, key)
+    sibling = tree_path.parent / filename
     return sibling if sibling.is_file() else None
+
+
+def catalog_path(tree_path: str | Path | None = None) -> Path | None:
+    """The catalog file for a Soul Tree (YAML file or pack dir), or the active one; None when off."""
+    return companion_path(CATALOG_FILENAME, "catalog_file", "ATMA_ACTIVITY_CATALOG", tree_path)
 
 
 _lock = threading.Lock()
@@ -445,11 +452,6 @@ def load() -> Catalog:
                 skipped.append(entry.phrase)
                 continue
             resolved[entry.phrase] = tuple(CatalogPath(n.category, tuple(n.path), n.id) for n in nodes)
-            for node in nodes:  # each tagged node and its ancestors: the tree's own outcome statement
-                for depth in range(1, len(node.path) + 1):
-                    found = tree.find_by_path(node.category, node.path[:depth])
-                    if found is not None and found.outcome:
-                        catalog.outcomes[(node.category, tuple(node.path[:depth]))] = found.outcome
     if skipped:
         print(f"[WARN] activity catalog {path}: {len(skipped)} entr(ies) point at missing Soul Tree "
               f"nodes and are skipped (run `atma soul-tree validate`).")
@@ -494,11 +496,6 @@ def revision() -> int:
 def match(title: str, description: str | None = "", hint: str | None = None, *,
           errands: bool = True) -> Match | None:
     return load().match(title, description, hint, errands=errands)
-
-
-def outcome(root: str, path: Iterable[str]) -> str | None:
-    """The Soul Tree's first-person outcome statement for a catalog path, when it has one."""
-    return load().outcomes.get((root, tuple(path)))
 
 
 def catalog_paths(hint: str | None = None) -> dict[str, dict[tuple[str, ...], tuple[str, ...]]]:

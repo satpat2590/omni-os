@@ -42,6 +42,20 @@ struct ClassifierSettings: Decodable {
     var mode: String, endpoint: String, model: String, limit: Int, daily: Bool, hasKey: Bool
     var currentState: String, idealState: String, shareContext: Bool, nlpReady: Bool
     var report: ClassificationReport
+    var max_calls_per_pass: Int?
+    var share_growth_context: Bool?
+    var canonical_mode: String?
+
+    var resolvedMode: String {
+        let raw = (canonical_mode ?? mode).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch raw {
+        case "offline", "local": return "local"
+        case "compatible", "hybrid": return "hybrid"
+        default: return raw
+        }
+    }
+    var resolvedLimit: Int { max_calls_per_pass ?? limit }
+    var resolvedShareContext: Bool { share_growth_context ?? shareContext }
 }
 private struct WatchRevision: Decodable { let revision: Int }
 struct Snapshot: Decodable {
@@ -369,6 +383,75 @@ struct TaskEditor: View {
     }
 }
 
+struct TaskClassification: View {
+    @ObservedObject var store: Store
+    let task: Item
+
+    var body: some View {
+        if task.labels.isEmpty, let options = task.suggestions, let first = options.first {
+            HStack(spacing: 6) {
+                Label("Suggested: \(first.label) · \(percent(first.confidence))", systemImage: "sparkles")
+                    .font(.caption).foregroundStyle(.orange)
+                Menu {
+                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                        Button("\(option.label) · \(percent(option.confidence))") {
+                            store.request("accept", ["id": task.id, "index": index])
+                        }
+                    }
+                } label: { Text("Accept") } primaryAction: {
+                    store.request("accept", ["id": task.id, "index": 0])
+                }.menuStyle(.borderlessButton).fixedSize().font(.caption)
+                .help(options.count > 1 ? "Accept the first suggestion, or open the menu for the others" : "Tag this task with the suggestion")
+            }
+        } else {
+            Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct ClosedTaskRow: View {
+    @ObservedObject var store: Store
+    let task: Item
+    @State private var picking = false
+    @State private var confirming = false
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(task.title)
+                TaskClassification(store: store, task: task)
+            }
+            Spacer()
+            Menu("Change tag") {
+                Button("Choose tag…") { picking = true }
+                if task.category != "errand" {
+                    Button("Suggest again…") { confirming = true }
+                    if !task.labels.isEmpty || task.suggestions?.isEmpty == false {
+                        Button("Clear tag", role: .destructive) {
+                            store.request("reclassify", ["id": task.id, "action": "clear"])
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .popover(isPresented: $picking) {
+                TagPicker(options: store.data.tag_options ?? []) { option in
+                    picking = false
+                    store.request("reclassify", ["id": task.id, "action": "set", "tag_id": option.id])
+                }
+            }
+            .confirmationDialog("Suggest a new tag?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Suggest again") {
+                    store.request("reclassify", ["id": task.id, "action": "resuggest"])
+                }
+            } message: {
+                Text("This replaces the current classification. If the suggestion needs confirmation, the task contributes no Soul Tree points until you choose a tag.")
+            }
+        }
+    }
+}
+
 struct AtmaView: View {
     @ObservedObject var store: Store
     @State private var section = "Tasks"
@@ -403,7 +486,11 @@ struct AtmaView: View {
                         }
                     }
                     let archived = (store.data.tasks ?? []).filter { !$0.is_active }
-                    if !archived.isEmpty { Section("Closed tasks") { ForEach(archived) { Text($0.title) } } }
+                    if !archived.isEmpty {
+                        Section("Closed tasks") {
+                            ForEach(archived) { task in ClosedTaskRow(store: store, task: task) }
+                        }
+                    }
                 }
             } else {
                 Button { edited=nil; editing=true } label: { Label("New task", systemImage: "plus") }
@@ -412,25 +499,7 @@ struct AtmaView: View {
                     HStack {
                         VStack(alignment:.leading) {
                             Text(task.title)
-                            if task.labels.isEmpty, let options = task.suggestions, let first = options.first {
-                                HStack(spacing: 6) {
-                                    Label("Suggested: \(first.label) · \(percent(first.confidence))", systemImage: "sparkles")
-                                        .font(.caption).foregroundStyle(.orange)
-                                    Menu {
-                                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                                            Button("\(option.label) · \(percent(option.confidence))") {
-                                                store.request("accept", ["id": task.id, "index": index])
-                                            }
-                                        }
-                                    } label: { Text("Accept") } primaryAction: {
-                                        store.request("accept", ["id": task.id, "index": 0])
-                                    }.menuStyle(.borderlessButton).fixedSize().font(.caption)
-                                    .help(options.count > 1 ? "Accept the first suggestion, or open the menu for the others" : "Tag this task with the suggestion")
-                                }
-                            } else {
-                                Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            TaskClassification(store: store, task: task)
                             if let p=task.progress, let r=task.routine {
                                 Text("\(r.label) · \(p.done)/\(p.target) this period · \(task.points) pts").font(.caption)
                             }
@@ -479,32 +548,32 @@ struct ClassifierForm: View {
     init(store: Store, settings: ClassifierSettings) {
         self.store = store
         self.settings = settings
-        _mode = State(initialValue:settings.mode)
+        _mode = State(initialValue:settings.resolvedMode)
         _endpoint = State(initialValue:settings.endpoint)
         _model = State(initialValue:settings.model)
-        _limit = State(initialValue:settings.limit)
+        _limit = State(initialValue:settings.resolvedLimit)
         _daily = State(initialValue:settings.daily)
         _currentState = State(initialValue:settings.currentState)
         _idealState = State(initialValue:settings.idealState)
-        _shareContext = State(initialValue:settings.shareContext)
+        _shareContext = State(initialValue:settings.resolvedShareContext)
     }
 
     var body: some View {
         Section("Atma classification") {
             Picker("Classifier", selection:$mode) {
                 Text("Static activities · offline").tag("static")
-                Text("Local NLP · free").tag("offline")
-                Text("Local NLP + API for uncertain tasks").tag("compatible")
+                Text("Local NLP · free").tag("local")
+                Text("Local NLP + API for uncertain tasks").tag("hybrid")
                 Text("API for all free-form tasks").tag("api")
             }
-            if (mode == "offline" || mode == "compatible") && !settings.nlpReady {
+            if (mode == "local" || mode == "hybrid") && !settings.nlpReady {
                 Button("Download offline NLP models (about 120 MB)") { store.request("installNLP") }
             }
             if mode != "static" {
                 TextField("Current situation (optional)",text:$currentState,axis:.vertical)
                 TextField("What do you want to work toward? (optional)",text:$idealState,axis:.vertical)
             }
-            if mode == "compatible" || mode == "api" {
+            if mode == "hybrid" || mode == "api" {
                 TextField("API base URL",text:$endpoint)
                 TextField("Model ID",text:$model)
                 SecureField(settings.hasKey ? "Replace saved API key" : "API key (optional for local models)",text:$key)
@@ -517,10 +586,12 @@ struct ClassifierForm: View {
             Toggle("Classify daily at 3 AM",isOn:$daily)
             HStack {
                 Button("Save settings") {
-                    store.request("classifierSave",["mode":mode,"endpoint":endpoint,"model":model,"key":key,"forgetKey":forget,"daily":daily,"limit":limit,
-                        "currentState":currentState,"idealState":idealState,"shareContext":shareContext]) {
+                    store.request("classifierSave",["mode":mode,"endpoint":endpoint,"model":model,"key":key,"forgetKey":forget,"daily":daily,
+                        "max_calls_per_pass":limit,"limit":limit,
+                        "currentState":currentState,"idealState":idealState,
+                        "share_growth_context":shareContext,"shareContext":shareContext]) {
                         key=""; forget=false
-                        shareContext=store.data.classifier?.shareContext ?? false
+                        shareContext=store.data.classifier?.resolvedShareContext ?? false
                     }
                 }
                 Button("Classify now") { store.request("classify") }.disabled(!store.data.running)
@@ -535,6 +606,21 @@ struct ClassifierForm: View {
 
 struct OmniView: View {
     @ObservedObject var store: Store
+    private func launchRaga() {
+        let identifier = "org.omnios.raga"
+        let workspace = NSWorkspace.shared
+        let installed = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/Raga.app")
+        let target = Bundle(url: installed)?.bundleIdentifier == identifier
+            ? installed : workspace.urlForApplication(withBundleIdentifier: identifier)
+        guard let target, Bundle(url: target)?.bundleIdentifier == identifier else {
+            store.error = "Install Raga.app in Applications to open the listening room."
+            return
+        }
+        if !workspace.open(target) {
+            store.error = "Raga could not open. Check the app in Applications."
+        }
+    }
     @State private var domain = ""
     @State private var selected = "atma"
     @State private var name = ""
@@ -558,6 +644,9 @@ struct OmniView: View {
                     HStack {
                         Text(entry == "atma" ? "Atma" : entry)
                         Spacer()
+                        if entry == "raga" {
+                            Button("Open Raga", action: launchRaga)
+                        }
                         if entry != "atma" {
                             Button("Remove") { store.request("removeDomain",["name":entry]) { selected="atma" } }
                                 .disabled(store.data.jobs.contains { $0.domain == entry })

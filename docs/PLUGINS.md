@@ -15,12 +15,12 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
     ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery)
     ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
     ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
-    └── spotify.py                  Spotify Web API v1 (v2.0.0: 10 streams, OAuth PKCE, per-stream clocks & retention)
+    └── spotify.py                  Spotify Web API v1 (v2.0.0: 15 streams, OAuth PKCE, per-stream clocks & retention)
 
 core/                               Omni OS full-suite plugin runtime
 ├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
 ├── omni_core/plugins.py            PluginManager, sink builder, Atma CLI handoff, migrate-from-atma
-├── omni_core/registry.py           Optional `plugins:` mapping in registry.yaml
+├── omni_core/registry.py           Scheduled sync jobs and domain consumers
 └── omni_core/cli.py                `omni plugin ...` subcommands
 ```
 
@@ -36,7 +36,7 @@ core/                               Omni OS full-suite plugin runtime
    regardless of wearable.
 3. **Secrets stay out of Git, YAML, and Postgres**: Plugin manifests declare environment variable
    *names* only (`OMNI_PLUGIN_<ID>_*`). Non-secret option validation rejects token/secret/password
-   keys in `PluginConfig.options`, `registry.yaml`, and `storage_config`.
+   keys in `PluginConfig.options` and `storage_config`.
 
 ---
 
@@ -172,14 +172,14 @@ loaded by `omni-svc`.
   `rate_limited`, `unreachable`, `error`; exposes only opaque `id` / `product` in `account_hint`,
   never email or display name)
 - **Schedule & Atma compatibility**: `default_schedule="every 1m"`; `atma_compat=False`
-  (domain-neutral ETL — `consumers` must remain empty until a future domain adapter is added)
+  (domain-neutral ETL: `consumers` may list registry domains with `consume`, never `atma`)
 - **Non-secret options** (`lib/src/omnikit/plugins/providers/spotify_settings.py`):
   `scope_preset` (`history`, `read`, `all`), `scopes`, `stream_intervals`, `store_raw`, `fields`,
   `lookback_days`, `page_limit` / `limit`, `max_pages`, `market`, `time_range`, `api_base_url`,
   `retention_days` (per-stream UTC pruning via `lib/src/omnikit/plugins/retention.py` on
   `PostgresSink`, `JsonlDumpSink`, and `CompositeSink`), `credentials_file`, `snapshot_mode`
   (`latest` | `history`), `request_timeout_s`, `max_retries`, `max_retry_after_s`
-- **Streams & canonical `record_type`s** (10 streams; default enabled: `profile`, `recently_played`):
+- **Streams & canonical `record_type`s** (15 streams; default enabled: `profile`, `recently_played`):
   - `recently_played` -> `listening_event`: `track_id`, `track_name`, `artists`, `album`,
     `duration_ms`, `context_type`, `played_at` (incremental via `after` epoch ms cursor)
   - `saved_episodes` -> `podcast_episode`: `episode_id`, `name`, `show_name`, `duration_ms`,
@@ -190,6 +190,17 @@ loaded by `omni-svc`.
   - `playlists` -> `spotify_playlist`, `followed_artists` -> `spotify_followed_artist`
   - `top_tracks` -> `spotify_top_track`, `top_artists` -> `spotify_top_artist`
   - `playback` -> `spotify_playback`
+  - `saved_shows` -> `spotify_saved_show`, `saved_audiobooks` -> `spotify_saved_audiobook`
+  - `playlist_items` -> `spotify_playlist_item`: `playlist_id`, `playlist_snapshot_id`, `position`,
+    `added_at`, `added_by`, `is_local`, `item_type`, `item_id`, `item`. Fans out over the owner's
+    playlists and re-reads one only when its `snapshot_id` changed (cursor `playlist_snapshots`).
+    Rows are keyed `playlist_items:<playlist>:<position>`, so when a playlist shrinks the old tail
+    rows stay in `plugins.records`: read a playlist's current items by its latest
+    `playlist_snapshot_id`. A playlist the API refuses (403/404) is skipped, listed in the cursor's
+    `playlist_skipped`, and retried next poll; other errors fail the poll as usual. Don't set
+    `retention_days.playlist_items`: unchanged playlists are not re-read, so pruning would delete
+    their current rows.
+  - `queue` -> `spotify_queue` (`currently_playing`, `queue`), `devices` -> `spotify_devices`
 - **CLI** (`core/omni_core/plugins.py`):
   - `omni plugin connect spotify [--client-id ...] [--scope-preset history|read|all] [--enable]`
   - `omni plugin connection spotify` / `omni plugin disconnect spotify`
@@ -225,27 +236,101 @@ omni-svc omni plugin health whoop
 omni-svc omni plugin sync whoop --dry-run
 omni-svc omni plugin sync whoop
 
-# Disable a plugin
+# Disable a plugin for sync --all. Stop any dedicated sync job separately.
 omni-svc omni plugin disable whoop
 ```
 
-### Optional `plugins:` Section in `core/registry.yaml`
+### Schedule a sync job
 
-Instances may declare plugins in `core/registry.yaml` (base ships a commented example in
-`core/registry.example.yaml`):
+Use `omni plugin enable` or `omni plugin config` to save provider settings in
+`plugins.configs`. The `--schedule` option tells Core when to flag stale data.
+To start periodic syncs, add a script job to the existing `jobs` mapping in
+`core/registry.yaml`. If your registry has a top-level `plugins` key, remove it
+before loading the registry. It never configured providers or scheduled syncs.
+
+This WHOOP job matches the 30-minute interval in the enable command above. It uses
+the `script` harness and `atma` domain from `core/registry.example.yaml`.
 
 ```yaml
-plugins:
-  whoop:
-    enabled: true
-    streams: [workouts, cycles, recovery]
+jobs:
+  whoop-sync:
+    domain: atma
+    harness: script
+    launchd: org.omnios.whoop-sync
     schedule: "every 30m"
-    storage: {kind: omni_db}
-    consumers: [atma]
-    options: {lookback_days: 7}
+    command: [omni, plugin, sync, whoop]
 ```
 
+Choose a launchd label unique to this installation. Preview the timer with
+`omni launchd diff whoop-sync`. With the owner's approval, install it with
+`omni launchd apply whoop-sync`. A job naming one provider syncs it even when
+disabled. Use `omni plugin sync --all` for a shared job that polls only enabled
+providers. See [Raga](RAGA.md#setting-it-up-on-an-instance) for Spotify's per-stream intervals.
+
+### Domain consumers
+
+`consumers` names who receives each synced batch. `atma` is built in (ingest + Dokim). Any other
+name must be a registry domain that declares `consume`:
+
+```yaml
+# core/registry.yaml
+domains:
+  raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [OMNI_DATABASE_URL]}
+```
+
+```bash
+omni-svc omni plugin config spotify --consumers raga
+```
+
+After the sink write, core runs `<workdir>/bin/raga ingest --provider spotify` in the domain's
+workdir with the batch as canonical JSONL (`PluginRecord.to_dict()`, `raw` included) on stdin, and
+records the outcome in `plugins.sync_runs.consumer_results.raga`. The consumer's environment holds
+only `PATH`, `HOME`, `USER`, `LOGNAME`, locale, `TZ`, `TMPDIR` and the names in `consume_env`:
+core runs with every machine secret loaded, and none of them reach a domain unless it names them. A non-zero exit fails the sync and
+leaves the cursor where it was, so the next poll re-sends the records: consumers must be idempotent.
+Empty batches are not handed off. Core never imports domain code or reads a domain's database.
+`omni plugin enable|config --consumers` rejects a name that is neither `atma` nor such a domain.
+
 ---
+
+## Rate limits, cooldown and stale data
+
+A provider that answers HTTP 429 with a `Retry-After` (Spotify also sends `QUOTA_EXCEEDED`, with waits
+of many hours) must be left alone, not retried every schedule tick. A failed `pull()` can set
+`SyncResult.retry_after_s`; core then:
+
+- stores `plugins.configs.blocked_until` and `blocked_reason` (capped at two days, so a bad header
+  cannot park a plugin for good) and records the health status `rate_limited` from the pull itself,
+  without a health probe that would spend more of the quota;
+- skips every later `sync` and `health` until `blocked_until` passes, with no request and no run
+  recorded. `omni plugin sync` prints `paused   until <time> (<reason>)` and exits 0, so a scheduled job
+  shows a wait, not a failure. `omni plugin list` shows `PAUSED until <time>`;
+- clears the cooldown on the next successful sync. `--ignore-cooldown` on `sync` or `health` goes
+  ahead anyway, for an operator who knows the limit has lifted.
+
+The Spotify provider reports the `Retry-After` of a 429 on every stream, including the history reader.
+Other providers opt in by setting `retry_after_s` on a failed `SyncResult`.
+
+**Status in the app.** The app reads the status Atma has stored. A good sync records `ok`. The bridge
+usually has no plugin credentials, so its "Check health" reports what the last sync proved instead of
+`auth_missing`; a sync older than 48 hours counts as an error. When Omni core polls a plugin without
+the `atma` consumer (Spotify for Raga, say), it sends Atma the status, streams and schedule with
+`atma plugin health-report --sync-status`, and never a record. The app shows that plugin as managed by
+Omni, with its settings locked.
+
+**Not configured.** An enabled plugin with no credentials (`health_check` status `auth_missing`,
+for example Google Drive on a machine that was never connected) is not a sync failure.
+`atma plugin sync` and `omni plugin sync` store plugin health as `not_configured`, log
+`skipped: not configured` once at info, and exit 0 when every connected plugin succeeded.
+Later ticks stay quiet. A pull that errors while credentials are present, including
+`auth_expired`, still fails that plugin and the job exits non-zero.
+
+**Stale data.** An enabled plugin is stale when no sync has succeeded for three schedule intervals
+(never less than ten minutes). A plugin that never synced is measured from when its config was
+created. Set `options.stale_after_s` to override the threshold. `omni plugin list` marks
+`STALE (last ok sync <time>)`, the JSON has `stale`, `last_ok_at`, `stale_after_s` and `paused`, and
+`omni plugin list --check` exits 1 when an enabled plugin is paused or stale, which is what a monitor
+or scheduled job should call.
 
 ## Upgrading from Standalone Atma to Omni OS
 

@@ -1,0 +1,5 @@
+# The one development board for this repository.
+# OMNI_BOARD_URL (the connection string) stays in the environment. It is not stored here.
+# On connect, the database's board.identity row must match these two fields.
+repo: satpat2590/omni-os
+board_id: omni-os

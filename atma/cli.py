@@ -55,6 +55,7 @@ from atma.soul_tree import (
     save_tree,
     sync_to_db,
     validate_catalog,
+    validate_dokim_groups,
     validate_tree,
 )
 from atma.soul_tree.probe import render_probe_suite_report
@@ -95,6 +96,16 @@ def _owner_id() -> int:
         raise ValueError(f"ATMA_OWNER_ID must be an integer, got {raw!r}.") from exc
 
 
+def _owned_task(task_id: int) -> dict[str, Any]:
+    """One task the current owner may act on, including unassigned legacy rows."""
+    from utils.dharma import fetch_tasks
+
+    rows = fetch_tasks(owner_id=_owner_id(), task_id=task_id)
+    if not rows:
+        raise LookupError(f"Task #{task_id} not found.")
+    return rows[0]
+
+
 def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in row.items():
@@ -122,7 +133,7 @@ def _cmd_tree_show(args: argparse.Namespace) -> int:
             payload["nodes"] = [n for n in payload["nodes"] if n["category"] == args.category]
         _emit_json(payload)
     else:
-        print(render_text(tree, category=args.category))
+        print(render_text(tree, category=args.category, show_governance=bool(getattr(args, "governance", False))))
     return 0
 
 
@@ -137,12 +148,16 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
     catalog = validate_catalog(tree, catalog_file) if catalog_file is not None else None
     if catalog:
         errors = [*errors, *(f"catalog: {err}" for err in catalog["errors"])]
+    dokim = validate_dokim_groups(tree, tree_path=args.file)
+    if dokim:
+        errors = [*errors, *(f"dokim: {err}" for err in dokim["errors"])]
     result = {
         "file": str(path),
         "tree": tree.name,
         "version": tree.version,
         "node_count": len(tree.nodes),
         "catalog": catalog,
+        "dokim": dokim,
         "valid": len(errors) == 0,
         "errors": errors,
     }
@@ -154,8 +169,83 @@ def _cmd_tree_validate(args: argparse.Namespace) -> int:
             print(f"  - {err}", file=sys.stderr)
     else:
         extra = f", catalog r{catalog['revision']} ({catalog['entries']} activities)" if catalog else ""
+        extra += f", {dokim['groups']} Dokim groups" if dokim else ""
         print(f"OK: {tree.name} v{tree.version} ({len(tree.nodes)} nodes{extra})")
     return 0 if not errors else 1
+
+
+def _package_line(entry: dict[str, Any]) -> str:
+    flags = [flag for flag, on in (("active", entry["active"]), ("reference", entry["builtin"])) if on]
+    drift = entry.get("drift") or {}
+    tier = f", tier {drift['tier']} from {drift['from']}" if drift.get("tier") is not None else ""
+    return (f"{entry['ref']:<32} {entry['node_count']:>4} nodes  {entry['owner']}"
+            f"{'  [' + ', '.join(flags) + ']' if flags else ''}{tier}")
+
+
+def _cmd_tree_package(args: argparse.Namespace) -> int:
+    """`atma soul-tree package check|install|list|show|use|remove`: the instance's Soul Tree registry."""
+    from atma.soul_tree import registry
+
+    action = args.package_cmd
+    try:
+        if action == "check":
+            result: Any = registry.check_pack(args.path, strict=not args.lenient)
+            if args.json:
+                _emit_json(result)
+            else:
+                print(f"{'OK' if result['ok'] else 'FAILED'}: {result.get('ref') or args.path}")
+                for line in result["errors"]:
+                    print(f"  error: {line}", file=sys.stderr)
+                for line in result["warnings"]:
+                    print(f"  warning: {line}")
+            return 0 if result["ok"] else 1
+        if action == "install":
+            result = registry.install(args.path, registry=args.registry, strict=not args.lenient)
+            if args.json:
+                _emit_json(result)
+            else:
+                verb = "Installed" if result["installed"] else "Already installed"
+                print(f"{verb}: {_package_line(result['package'])}")
+            return 0
+        if action == "list":
+            entries = [e.to_dict() for e in registry.list_packages(args.registry)]
+            if args.json:
+                _emit_json(entries)
+            else:
+                for entry in entries:
+                    print(_package_line(entry))
+            return 0
+        if action == "show":
+            entry = registry.find_package(args.tree_id, args.version, registry=args.registry).to_dict()
+            if args.json:
+                _emit_json(entry)
+            else:
+                for key in ("ref", "name", "owner", "license", "schema_version", "node_count", "roots",
+                            "content_hash", "package_digest", "installed_at", "path", "active", "builtin"):
+                    print(f"{key + ':':<16}{entry[key]}")
+            return 0
+        if action == "use":
+            entry = registry.use(args.tree_id, args.version, registry=args.registry).to_dict()
+            if args.json:
+                _emit_json(entry)
+            else:
+                print(f"Active: {entry['ref']}")
+            return 0
+        entry = registry.remove(args.tree_id, args.version, registry=args.registry).to_dict()
+        if args.json:
+            _emit_json(entry)
+        else:
+            print(f"Removed: {entry['ref']}")
+        return 0
+    except registry.RegistryError as exc:
+        if args.json:
+            _emit_json({"error": str(exc), "details": exc.details,
+                        "blocked": isinstance(exc, registry.SwitchBlocked)})
+        else:
+            print(f"error: {exc}", file=sys.stderr)
+            for line in exc.details:
+                print(f"  - {line}", file=sys.stderr)
+        return 1
 
 
 def _cmd_tree_audit(args: argparse.Namespace) -> int:
@@ -259,6 +349,31 @@ def _cmd_tree_expand_check(args: argparse.Namespace) -> int:
     else:
         print(render_expand_check_report(report))
     return 0 if report["passed"] else 1
+
+
+def _cmd_tree_import(args: argparse.Namespace) -> int:
+    from atma.soul_tree.drift import DEFAULT_BENCHMARK_REAL_PATH
+    from atma.soul_tree.importer import import_batch, load_batch, write_batch
+
+    path = resolve_tree_path(args.file)
+    bench_path = Path(args.benchmark).expanduser() if args.benchmark else DEFAULT_BENCHMARK_REAL_PATH
+    benchmark = json.loads(bench_path.read_text(encoding="utf-8"))
+    tree, benchmark, report = import_batch(
+        load_tree(path), load_batch(args.batch), benchmark, semantic=args.semantic, nlp_dir=args.nlp_dir
+    )
+    report.update(file=str(path), benchmark=str(bench_path), dry_run=args.dry_run)
+    report["written"] = bool(report["ok"] and not args.dry_run)
+    if report["written"]:
+        write_batch(tree, path, benchmark, bench_path)
+    if args.json:
+        _emit_json(report)
+    else:
+        for item in report["problems"]:
+            print(f"  [{item['code']}] {item['message']}")
+        verdict = "Imported" if report["written"] else "Would import" if report["ok"] else "Refused, nothing written:"
+        print(f"{verdict} {len(report['added'])} nodes and {report['cases_added']} benchmark cases "
+              f"({report['total_nodes']} nodes in total, {len(report['problems'])} problems)")
+    return 0 if report["ok"] else 1
 
 
 def _cmd_tree_add(args: argparse.Namespace) -> int:
@@ -389,7 +504,7 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
 def _cmd_tree_points(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from main import build_skill_tree_payload
+    from utils.skill_tree import build_skill_tree_payload
 
     payload = build_skill_tree_payload(credit=args.credit, owner_id=_owner_id())
     if args.json:
@@ -407,6 +522,33 @@ def _cmd_tree_points(args: argparse.Namespace) -> int:
             f"unverified={cat['unverified_points']:<6} "
             f"({cat['verified_completions']}/{cat['completed_tasks']} verified)"
         )
+    return 0
+
+
+def _cmd_tree_dharma_audit(args: argparse.Namespace) -> int:
+    """Read-only audit of active Dharma growth tasks against the current tree and Odin."""
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils.dharma_audit import aggregate, audit, write_report
+
+    result = audit(limit=args.limit, since=args.since)
+    report = write_report(result, args.report)
+    payload = aggregate(result, report)
+    if args.json:
+        _emit_json(payload)
+        return 0
+    counts = payload["counts"]
+    print(
+        f"Dharma audit: {payload['total_scanned']} active growth tasks; "
+        f"{counts['untagged']} untagged, {counts['stale']} stale, "
+        f"{counts['unresolved']} unresolved, {counts['manual_conflict']} manual conflicts"
+    )
+    for cluster in payload["clusters"][:10]:
+        print(
+            f"  {cluster['count']:>4}  {cluster['bucket']:<18} "
+            f"{cluster['current_path']} -> {cluster['fresh']}"
+        )
+    print(f"Detailed local report: {report}")
     return 0
 
 
@@ -628,8 +770,10 @@ def _prompt_add_task(args: argparse.Namespace) -> Optional[dict[str, Any]]:
     }
 
 
-def _pick_active_task(db: Any, action_label: str) -> Optional[dict[str, Any]]:
-    tasks = db.table("tasks").select("*").eq("is_active", True).order("id").execute().data or []
+def _pick_active_task(action_label: str) -> Optional[dict[str, Any]]:
+    from utils.dharma import fetch_tasks
+
+    tasks = fetch_tasks(active_only=True, owner_id=_owner_id())
     if not tasks:
         print("No active tasks found.")
         return None
@@ -860,15 +1004,11 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
     from utils.db import db
+    from utils.dharma import fetch_tasks, filter_tasks_by_category
 
-    query = db.table("tasks").select("*")
-    if not args.all:
-        query = query.eq("is_active", True)
-    if args.category:
-        query = query.eq("category", args.category)
+    tasks = filter_tasks_by_category(fetch_tasks(active_only=not args.all, owner_id=_owner_id()), args.category)
     if getattr(args, "kind", None):
-        query = query.eq("kind", args.kind)
-    tasks = query.order("id").execute().data or []
+        tasks = [task for task in tasks if task.get("kind") == args.kind]
     tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])
     for task in tasks:
         task["tags"] = tags_by_task.get(task["id"], [])
@@ -899,15 +1039,12 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Inspect")
+        picked = _pick_active_task("Inspect")
         if picked is None:
             return 0
         task_id = picked["id"]
 
-    rows = db.table("tasks").select("*").eq("id", task_id).execute().data
-    if not rows:
-        raise LookupError(f"Task #{task_id} not found.")
-    task = rows[0]
+    task = _owned_task(task_id)
     task["tags"] = _fetch_task_tags(db, [task["id"]]).get(task["id"], [])
     completions = (
         db.table("task_completions")
@@ -920,8 +1057,10 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         or []
     )
     task["completions"] = completions
-    from utils import rule_versions
+    from utils import governance, rule_versions
     task["verification_history"] = rule_versions.history_for_task(task["id"])
+    with db.cursor() as cur:
+        task["classification_history"] = [_normalize_row(dict(r)) for r in governance.history(cur, task["id"])]
 
     if args.json:
         _emit_json(task)
@@ -942,15 +1081,32 @@ def _cmd_task_show(args: argparse.Namespace) -> int:
         if task.get("verification_version"):
             print(f"  Verification version: {task['verification_version']}")
         print(f"  Completions: {len(completions)}")
+        if task["classification_history"]:
+            print("  Classification history:")
+            for change in task["classification_history"]:
+                print(f"    {_describe_change(change)}")
     return 0
+
+
+def _path_text(paths: list[dict[str, Any]], category: Optional[str] = None) -> str:
+    return ", ".join("/".join([p.get("category") or "", *p.get("path", [])]) for p in paths) or (category or "-")
+
+
+def _describe_change(change: dict[str, Any]) -> str:
+    """One classification history row: when, how, who, and the node before and after."""
+    when = str(change.get("created_at") or "")[:16].replace("T", " ")
+    return (f"{when}  {change['method']:<8} {change['kind']:<12} by {change.get('actor') or change.get('source') or '?'}: "
+            f"{_path_text(change.get('previous_paths') or [])} -> "
+            f"{_path_text(change.get('corrected_paths') or [], change.get('corrected_category'))}")
 
 
 def _cmd_task_edit(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from utils.db import db
 
     task_id = args.id
+    if task_id is not None:
+        _owned_task(task_id)
     if task_id is not None and (
         getattr(args, "kind", None)
         or getattr(args, "schedule", None)
@@ -962,16 +1118,13 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
         if args.json:
             raise ValueError("Task ID and fields are required with --json.")
         if task_id is None:
-            picked = _pick_active_task(db, "Edit")
+            picked = _pick_active_task("Edit")
             if picked is None:
                 return 0
             current = picked
             task_id = current["id"]
         else:
-            rows = db.table("tasks").select("*").eq("id", task_id).execute().data
-            if not rows:
-                raise LookupError(f"Task #{task_id} not found.")
-            current = rows[0]
+            current = _owned_task(task_id)
 
         print(f"\n=== Edit Task #{task_id} (press Enter to keep current) ===")
         new_title = _prompt(f"Title [{current['title']}]: ", default=current["title"])
@@ -997,7 +1150,6 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
             if new_cat not in (*_ROOT_CHOICES, "unclassified"):
                 raise ValueError(f"Unknown category {new_cat!r}.")
             update_data["category"] = new_cat
-            update_data["classification"] = None
         if new_prio != cur_prio:
             update_data["priority"] = new_prio
         if not update_data:
@@ -1016,7 +1168,6 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
             update_data["description"] = args.description
         if args.category is not None:
             update_data["category"] = args.category
-            update_data["classification"] = None
         if args.priority is not None:
             if not (1 <= args.priority <= 5):
                 raise ValueError("Priority must be between 1 and 5.")
@@ -1025,10 +1176,13 @@ def _cmd_task_edit(args: argparse.Namespace) -> int:
         if not update_data:
             raise ValueError("Provide at least one field to edit (--title, --description, --category, --priority).")
 
-    result = db.table("tasks").update(update_data).eq("id", task_id).execute().data
-    if not result:
+    # Through governance, like the API: a category change keeps the classification history, and a
+    # new title or description re-suggests a node Atma chose. Archived tasks stay editable here.
+    from utils import governance
+    task = governance.edit(task_id, update_data, reporter="cli")
+    if not task:
         raise LookupError(f"Task #{task_id} not found.")
-    task = result[0]
+    task = _normalize_row(dict(task))
     if args.json:
         _emit_json(task)
     else:
@@ -1069,13 +1223,47 @@ def _edit_task_kind(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_task_reclassify(args: argparse.Namespace) -> int:
+    """`task reclassify ID`: set, clear or re-suggest the Soul Tree node, archived tasks included."""
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import governance, router
+    from utils.db import db
+
+    tag_id = args.tag
+    if args.path:
+        category, *names = [part.strip() for part in args.path.strip("/").split("/") if part.strip()]
+        if not names:
+            raise ValueError('Give a path below a root, e.g. "mental/Reading and Research".')
+        with db.cursor() as cur:
+            tag_id = router.find_tree_tag(cur, category.lower(), names)
+        if tag_id is None:
+            raise LookupError(f"No tag for {args.path!r}. Run `atma tree sync` to add it, or pass --tag.")
+    if tag_id is not None:
+        action = "set"
+    elif args.clear:
+        action = "clear"
+    elif args.accept is not None:
+        action = "accept"
+    else:
+        action = "resuggest"
+    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli")
+    if not task:
+        raise LookupError(f"Task #{args.id} not found.")
+    task = _normalize_row(dict(task))
+    if args.json:
+        _emit_json(task)
+    else:
+        label = _tag_label(task.get("classification")) or task.get("category") or "unclassified"
+        print(f"Reclassified task #{task['id']} ({action}): {label}: {task['title']}")
+    return 0
+
+
 def _cmd_task_complete(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from fastapi import HTTPException
-    from main import complete_task_record
     from utils.data import CompletionData
-    from utils.db import db
+    from utils.dharma import DharmaError, complete_task_record
 
     task_id = args.id
     notes = args.notes
@@ -1083,7 +1271,7 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Complete")
+        picked = _pick_active_task("Complete")
         if picked is None:
             return 0
         task_id = picked["id"]
@@ -1108,8 +1296,9 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
         result = complete_task_record(
             task_id,
             CompletionData(notes=notes or "", quality=quality),
+            owner=_owner_id(),
         )
-    except HTTPException as exc:
+    except DharmaError as exc:
         if exc.status_code == 404:
             raise LookupError(str(exc.detail)) from exc
         raise RuntimeError(str(exc.detail)) from exc
@@ -1125,13 +1314,12 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
 def _cmd_task_archive(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from utils.db import db
 
     task_id = args.id
     if task_id is None:
         if args.json:
             raise ValueError("Task ID is required with --json.")
-        picked = _pick_active_task(db, "Archive")
+        picked = _pick_active_task("Archive")
         if picked is None:
             return 0
         task_id = picked["id"]
@@ -1139,10 +1327,16 @@ def _cmd_task_archive(args: argparse.Namespace) -> int:
             print("Cancelled.")
             return 0
 
-    result = db.table("tasks").update({"is_active": False}).eq("id", task_id).execute().data
-    if not result:
-        raise LookupError(f"Task #{task_id} not found.")
-    task = result[0]
+    from utils import governance
+    from utils.dharma import fetch_tasks
+
+    task = governance.edit(task_id, {"is_active": False}, owner=_owner_id(), reporter="cli")
+    if not task:  # already archived is still a success, so a script can run this twice
+        rows = fetch_tasks(owner_id=_owner_id(), task_id=task_id)
+        if not rows:
+            raise LookupError(f"Task #{task_id} not found.")
+        task = rows[0]
+    task = _normalize_row(dict(task))
     if args.json:
         _emit_json(task)
     else:
@@ -1417,6 +1611,9 @@ def _cmd_plugin_health_report(args: argparse.Namespace) -> int:
         checked_at=args.checked_at,
         owner_id=_owner_id(),
         managed_by=args.managed_by,
+        sync_status=args.sync_status,
+        streams=[s for s in (args.streams or "").split(",") if s] or None,
+        poll_schedule=args.poll_schedule,
     )
     if args.json:
         _emit_json(result)
@@ -1428,6 +1625,9 @@ def _cmd_plugin_health_report(args: argparse.Namespace) -> int:
 def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     from utils import plugins
+
+    if not args.json:
+        plugins.enable_unconfigured_skip_logging()
 
     owner = _owner_id()
     run_dokim = not bool(getattr(args, "no_dokim", False))
@@ -1455,7 +1655,10 @@ def _cmd_plugin_sync(args: argparse.Namespace) -> int:
     else:
         for r in results:
             if r.get("skipped"):
-                print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
+                # not_configured is logged once at info inside the sync. Other skips
+                # (an Omni-managed plugin) still print on every run.
+                if r.get("status") != "not_configured":
+                    print(f"{r['plugin_id']:<16} skipped  ({r.get('reason', '')})")
             else:
                 status = "ok" if r.get("ok") else "failed"
                 dokim_note = ""
@@ -1584,6 +1787,27 @@ def _cmd_dokim_providers(args: argparse.Namespace) -> int:
         h_state = p.get("health_state") or "healthy"
         h_str = f"  [{h_state}:{p.get('last_health_status')}]" if h_state != "healthy" else ""
         print(f"{p['provider_id']:<18} {p['kind']:<17} signals:{sigs:<24} subtrees:{subs}{rank_str}{h_str}")
+    return 0
+
+
+def _cmd_dokim_groups(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import dokim_groups, dokim_rules
+
+    groups = dokim_groups.load()
+    rows = groups.groups
+    if args.node:
+        found = groups.for_node(dokim_rules.normalize_subtree_slug(args.node))
+        rows = (found,) if found else ()
+    if args.json:
+        _emit_json([{"id": g.id, "name": g.name, "proof": g.proof, "nodes": list(g.nodes),
+                     "rule": g.rule, "note": g.note} for g in rows])
+        return 0
+    if not rows:
+        print(f"{args.node} is in no Dokim group; its check-ins stay unverified." if args.node
+              else "No Dokim groups.")
+    for g in rows:
+        print(f"{g.id:<14} {g.proof:<12} {'plugin' if g.rule else 'unverified':<11} {', '.join(g.nodes)}")
     return 0
 
 
@@ -1771,6 +1995,19 @@ def _add_task_edit_args(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=_cmd_task_edit)
 
 
+def _add_task_reclassify_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("id", type=int, help="Task ID, active or archived.")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--tag", type=int, default=None, help="Link this tag id.")
+    which.add_argument("--path", default=None, help='Link this Soul Tree path, e.g. "mental/Reading and Research".')
+    which.add_argument("--clear", action="store_true", help="Remove the Soul Tree node (unclassified).")
+    which.add_argument("--resuggest", action="store_true", help="Classify the current title and description again.")
+    which.add_argument("--accept", type=int, nargs="?", const=0, default=None, metavar="N",
+                       help="Accept pending suggestion N (default 0).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_task_reclassify)
+
+
 def _add_task_complete_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("id", nargs="?", type=int, default=None, help="Task ID (omit for interactive picker).")
     p.add_argument("--notes", default="", help="Optional completion notes.")
@@ -1831,6 +2068,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = tree_sub.add_parser("show", help="Display the Soul Tree hierarchy.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML (default: omni_soul_tree.yaml).")
     p.add_argument("--category", default=None, help="Filter to a single root category.")
+    p.add_argument(
+        "--governance",
+        action="store_true",
+        help="Include Dokim/Dharma governance metadata (progress_mode, modalities, prerequisites).",
+    )
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_show)
 
@@ -1867,6 +2109,38 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_audit)
+
+    pk = tree_sub.add_parser(
+        "package",
+        aliases=["packages"],
+        help="Check, install, list, show, use and remove Soul Tree packages (see atma/soul_tree/PACKAGES.md).",
+    )
+    pk_sub = pk.add_subparsers(dest="package_cmd", required=True)
+    registry_help = "Registry folder (default: $ATMA_SOUL_TREE_REGISTRY or <checkout>/.omni-local/soul-trees)."
+    for name, helptext in (("check", "Run the install checks on a package folder without installing it."),
+                           ("install", "Check a package folder and copy it into the registry.")):
+        p = pk_sub.add_parser(name, help=helptext)
+        p.add_argument("path", help="Package folder holding soul-tree-pack.json (pack_version 2).")
+        p.add_argument("--lenient", action="store_true", help="Let audit warnings through (errors still fail).")
+        if name == "install":
+            p.add_argument("--registry", default=None, help=registry_help)
+        p.add_argument("--json", action="store_true", help="Emit JSON output.")
+        p.set_defaults(func=_cmd_tree_package)
+    p = pk_sub.add_parser("list", help="List the reference tree and installed packages.")
+    p.add_argument("--registry", default=None, help=registry_help)
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_package)
+    for name, helptext in (("show", "Show one package (default: its most recently installed version)."),
+                           ("use", "Make a package this instance's tree. Only the reference tree, until "
+                                   "task mapping (OMNI-214) and per-tree Odin (OMNI-216) land."),
+                           ("remove", "Delete an installed release (not the reference or the active tree).")):
+        p = pk_sub.add_parser(name, help=helptext)
+        p.add_argument("tree_id", help="The package's tree_id.")
+        p.add_argument("version", nargs=None if name == "remove" else "?", default=None,
+                       help="The release version." + ("" if name == "remove" else " Optional."))
+        p.add_argument("--registry", default=None, help=registry_help)
+        p.add_argument("--json", action="store_true", help="Emit JSON output.")
+        p.set_defaults(func=_cmd_tree_package)
 
     p = tree_sub.add_parser("snapshot", help="Record a dual-hash snapshot of the Soul Tree.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
@@ -1911,6 +2185,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_add)
 
+    p = tree_sub.add_parser("import", help="Add a batch of nodes and their benchmark cases, all or nothing.")
+    p.add_argument("batch", help="YAML or JSON file with `nodes` and `cases`.")
+    p.add_argument("--dry-run", action="store_true", help="Run every check and write nothing.")
+    p.add_argument("--no-semantic", dest="semantic", action="store_false", help="Skip the embedding collision check.")
+    p.add_argument("--nlp-dir", default=None, help="Directory with encoder.onnx and tokenizer.json.")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML.")
+    p.add_argument("--benchmark", default=None, help="Path to benchmark JSON (default: benchmark_real.json).")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_import)
+
     p = tree_sub.add_parser("move", help="Move a node (and its subtree) under a new parent.")
     p.add_argument("node_id", help="ID of the node to move.")
     p.add_argument("--parent", required=True, help="Destination parent node ID, or 'root' for top-level.")
@@ -1949,6 +2233,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Credit filter for effective points (default: all).")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_points)
+
+    p = tree_sub.add_parser(
+        "dharma-audit",
+        help="Read-only audit of active Dharma tasks against the current Soul Tree and Odin.",
+    )
+    p.add_argument("--limit", type=int, default=500, help="Maximum tasks to scan (default: 500, max: 5000).")
+    p.add_argument("--since", default=None, help="Only scan tasks created within this window, e.g. 90d, 4w or 12h.")
+    p.add_argument("--report", default=None, help="Detailed local report path (default: ~/.local/state/omni/dharma-audit/latest.json).")
+    p.add_argument("--json", action="store_true", help="Emit aggregate JSON without task text.")
+    p.set_defaults(func=_cmd_tree_dharma_audit)
 
     p = tree_sub.add_parser(
         "probe",
@@ -1993,7 +2287,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run a curated benchmark through Odin backends and triage every failing case onto the Soul Tree board.",
     )
     p.add_argument("benchmark", help="Path to a benchmark JSON (list or {'cases': [...]}).")
-    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,local,coarse_to_fine,dual_system,semantic).")
+    p.add_argument("--backends", default=None, help="Comma-separated backends (default: instant,flat_fusion,local,semantic).")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--nlp-dir", default=None, help="Optional directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--create-card", action="store_true", help="File a deduplicated Soul Tree board card for every failing case.")
@@ -2098,9 +2392,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_task_list_args(task_sub.add_parser("list", help="List Atma tasks."))
     _add_task_show_args(task_sub.add_parser("show", help="Show details, tags, and completions for a task."))
     _add_task_edit_args(task_sub.add_parser("edit", help="Edit fields of an existing task."))
+    _add_task_reclassify_args(task_sub.add_parser(
+        "reclassify", help="Set, clear or re-suggest a task's Soul Tree node, archived tasks included."))
     _add_task_complete_args(task_sub.add_parser("complete", help="Record a task completion and award points."))
     _add_task_archive_args(task_sub.add_parser("archive", help="Archive (deactivate) a task without deleting history."))
-    fb = task_sub.add_parser("feedback", help="List classification corrections (the distillation's gold labels).")
+    fb = task_sub.add_parser("feedback", help="List classification history: owner labels (the distillation's gold labels) and "
+                                 "Atma's re-suggestions and cleared nodes, which are not labels.")
     fb.add_argument("--json", action="store_true", help="Emit JSON output.")
     fb.set_defaults(func=_cmd_task_feedback)
 
@@ -2192,6 +2489,10 @@ def build_parser() -> argparse.ArgumentParser:
     pl_hrep.add_argument("--detail", default=None, help="Human-readable health detail.")
     pl_hrep.add_argument("--checked-at", default=None, help="ISO-8601 UTC check timestamp.")
     pl_hrep.add_argument("--managed-by", choices=["atma", "omni"], default="omni", help="Polling owner (default: omni).")
+    pl_hrep.add_argument("--sync-status", choices=["ok", "failed"], default=None,
+                         help="Result of the sender's own sync; marks the plugin as enabled and managed by the sender.")
+    pl_hrep.add_argument("--streams", default=None, help="Comma-separated streams the sender polls.")
+    pl_hrep.add_argument("--poll-schedule", default=None, help="The sender's schedule, e.g. 'every 30m'.")
     pl_hrep.add_argument("--json", action="store_true", help="Emit JSON output.")
     pl_hrep.set_defaults(func=_cmd_plugin_health_report)
 
@@ -2239,6 +2540,11 @@ def build_parser() -> argparse.ArgumentParser:
     dk_prov.add_argument("--no-builtins", action="store_true", help="Exclude built-in non-plugin verifiers.")
     dk_prov.add_argument("--json", action="store_true", help="Emit JSON output.")
     dk_prov.set_defaults(func=_cmd_dokim_providers)
+
+    dk_groups = dok_sub.add_parser("groups", help="Show the proof that ships with each cluster of Soul Tree nodes.")
+    dk_groups.add_argument("--node", default=None, help="Only the group a node belongs to.")
+    dk_groups.add_argument("--json", action="store_true", help="Emit JSON output.")
+    dk_groups.set_defaults(func=_cmd_dokim_groups)
 
     dk_rules = dok_sub.add_parser("rules", help="Manage declarative Dokim subtree verification rules.")
     dk_rules_sub = dk_rules.add_subparsers(dest="dokim_rules_cmd", required=True)

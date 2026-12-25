@@ -13,10 +13,13 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
 import numpy as np
+
+from utils.router import HISTORY_ONLY_KINDS
 
 from .base import SoulTreeView, slugify
 
@@ -42,6 +45,11 @@ class TextEncoder(Protocol):
         ...
 
 
+@lru_cache(maxsize=1 << 16)
+def _feature_value(feature: str) -> int:
+    return int.from_bytes(hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest(), "little")
+
+
 class HashingTextEncoder:
     """Zero-dependency deterministic feature-hashing encoder (word + char n-grams).
 
@@ -56,8 +64,7 @@ class HashingTextEncoder:
         self.char_ngram_range = char_ngram_range
 
     def _hash_feature(self, feature: str) -> tuple[int, float]:
-        digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
-        val = int.from_bytes(digest, "little")
+        val = _feature_value(feature)
         idx = val % self.dim
         sign = 1.0 if ((val >> 63) & 1) == 0 else -1.0
         return idx, sign
@@ -365,6 +372,8 @@ class FeedbackMemoryStore:
                 continue
             if task_id is not None:
                 seen_task_ids.add(task_id)
+            if row.get("kind") in HISTORY_ONLY_KINDS:
+                continue
 
             title = str(row.get("title") or "").strip()
             if not title:

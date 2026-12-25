@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -16,9 +18,22 @@ function gitBuildId(): string {
   }
 }
 
+// The Omni release (VERSION at the repo root). OMNI_VERSION wins, for builds outside a checkout.
+function releaseVersion(): string {
+  const fromEnv = process.env.OMNI_VERSION?.trim() ?? "";
+  if (/^\d+\.\d+\.\d+$/.test(fromEnv)) return fromEnv;
+  try {
+    const pinned = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
+    return /^\d+\.\d+\.\d+$/.test(pinned) ? pinned : "";
+  } catch {
+    return "";
+  }
+}
+
 function omniBuildMeta(): Plugin {
   const commit = gitBuildId();
   const meta = commit ? `<meta name="omni-build" content="${commit}" />` : "";
+  const version = releaseVersion();
   return {
     name: "omni-build-meta",
     transformIndexHtml(html) {
@@ -29,7 +44,11 @@ function omniBuildMeta(): Plugin {
     },
     generateBundle() {
       if (!commit) return;
-      this.emitFile({ type: "asset", fileName: "build.json", source: `${JSON.stringify({ commit })}\n` });
+      this.emitFile({
+        type: "asset",
+        fileName: "build.json",
+        source: `${JSON.stringify(version ? { commit, version } : { commit })}\n`,
+      });
     },
   };
 }
@@ -37,7 +56,9 @@ function omniBuildMeta(): Plugin {
 // base "./": the same build runs at the bridge's /app/, on any other origin, and inside a Tauri shell.
 export default defineConfig({
   base: "./",
-  plugins: [react(), omniBuildMeta()],
+  // The release this build belongs to: the desktop shell reports it to the host's version check.
+  define: { __OMNI_VERSION__: JSON.stringify(releaseVersion() || "0.0.0") },
+  plugins: [tailwindcss(), react(), omniBuildMeta()],
   build: { outDir: "dist", sourcemap: false, target: "es2022" },
   test: {
     environment: "jsdom",

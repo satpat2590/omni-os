@@ -17,6 +17,7 @@ rank and nDCG. See ``path_closeness`` and ``ranking_metrics``.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
@@ -27,6 +28,7 @@ from .base import SoulTreeClassifier, SoulTreeView
 DEFAULT_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark.json")
 REAL_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark_real.json")
 CURATED_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark_curated.json")
+DEFAULT_SNAPSHOTS_DIR = Path(__file__).resolve().parents[3] / "soul_tree" / "snapshots"
 BENCHMARK_ALIASES = {
     "default": DEFAULT_BENCHMARK_PATH,
     "real": REAL_BENCHMARK_PATH,
@@ -47,11 +49,9 @@ FALSE_ANSWER_PENALTY = -0.5
 RANK_CUTOFFS = (1, 3, 5)
 NDCG_K = 5
 RANKING_DEPTH = 10
-# Trace scopes whose ``scores`` rank candidate nodes across the whole tree (flat, coarse-to-fine
-# and dual-system backends). Without one, the ranking is read off a hierarchical walk instead.
-GLOBAL_RANKING_SCOPES = frozenset(
-    {"dual_decision", "dual_system2", "dual_blend", "flat_multilabel", "coarse_to_fine_rerank"}
-)
+# Trace scopes whose ``scores`` rank candidate nodes across the whole tree (the flat
+# backends). Without one, the ranking is read off a hierarchical walk instead.
+GLOBAL_RANKING_SCOPES = frozenset({"flat_multilabel"})
 
 PathKey = tuple[str, tuple[str, ...]]
 
@@ -612,3 +612,253 @@ def seed_curated_from_live(
             added.append(new_case)
             stats["added"] += 1
     return added, stats
+
+
+def _parse_iso_timestamp(value: Any) -> datetime:
+    if isinstance(value, str) and value.strip():
+        text = value.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            dt = datetime.fromisoformat(text)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+        except ValueError:
+            pass
+    return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _is_marked_trained(snapshot: Mapping[str, Any]) -> bool:
+    manifest = snapshot.get("trained_manifest")
+    return isinstance(manifest, Mapping) and bool(manifest.get("marked_trained"))
+
+
+def _snapshot_sort_key(path: Path, snapshot: Mapping[str, Any]) -> tuple[datetime, datetime, str]:
+    manifest = snapshot.get("trained_manifest")
+    manifest_ts = None
+    if isinstance(manifest, Mapping):
+        manifest_ts = manifest.get("created_at") or manifest.get("marked_at")
+    return (
+        _parse_iso_timestamp(snapshot.get("created_at")),
+        _parse_iso_timestamp(manifest_ts),
+        path.name,
+    )
+
+
+def load_latest_trained_snapshot(
+    snapshots_dir: str | Path | None = None,
+    *,
+    nlp_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Load the trained Soul Tree snapshot defining the model's known node set.
+
+    When ``nlp_dir`` contains a ``manifest.json`` with a ``tree_hash`` that matches a
+    snapshot's ``structure_hash``, that matching snapshot is returned (preferring one
+    marked trained). Otherwise, returns the most recent snapshot in ``snapshots_dir``
+    with ``trained_manifest.marked_trained == True``.
+    """
+    snap_dir = Path(snapshots_dir).expanduser() if snapshots_dir is not None else DEFAULT_SNAPSHOTS_DIR
+    if not snap_dir.is_dir():
+        raise FileNotFoundError(f"Soul Tree snapshots directory not found: {snap_dir}")
+
+    snapshots: list[tuple[Path, dict[str, Any]]] = []
+    for path in sorted(snap_dir.glob("*.json")):
+        if path.name == "latest.json":
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and "nodes" in data and "structure_hash" in data:
+            snapshots.append((path, data))
+
+    if nlp_dir is not None:
+        manifest_path = Path(nlp_dir).expanduser() / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raw_manifest = None
+            tree_hash = (
+                str(raw_manifest.get("tree_hash") or "").strip()
+                if isinstance(raw_manifest, Mapping)
+                else ""
+            )
+            if tree_hash:
+                matching = [
+                    (path, snap)
+                    for path, snap in snapshots
+                    if str(snap.get("structure_hash") or "") == tree_hash
+                ]
+                if matching:
+                    matching.sort(
+                        key=lambda item: (1 if _is_marked_trained(item[1]) else 0, _snapshot_sort_key(*item)),
+                        reverse=True,
+                    )
+                    return matching[0][1]
+
+    trained = [(path, snap) for path, snap in snapshots if _is_marked_trained(snap)]
+    if not trained:
+        raise FileNotFoundError(
+            f"No trained Soul Tree snapshot (trained_manifest.marked_trained=true) found in {snap_dir}"
+        )
+    trained.sort(key=lambda item: _snapshot_sort_key(*item), reverse=True)
+    return trained[0][1]
+
+
+def trained_node_ids_from_snapshot(snapshot: Mapping[str, Any]) -> frozenset[str]:
+    """Return the set of Soul Tree node IDs present in a trained snapshot."""
+    nodes = snapshot.get("nodes")
+    if isinstance(nodes, Mapping):
+        return frozenset(str(node_id) for node_id in nodes.keys())
+    if isinstance(nodes, Sequence) and not isinstance(nodes, (str, bytes)):
+        ids: set[str] = set()
+        for item in nodes:
+            if isinstance(item, Mapping) and item.get("id"):
+                ids.add(str(item["id"]))
+            elif isinstance(item, str) and item:
+                ids.add(item)
+        return frozenset(ids)
+    raise ValueError("Snapshot must contain a 'nodes' mapping or sequence.")
+
+
+def split_cases_by_trained_nodes(
+    cases: Sequence[dict[str, Any]],
+    trained_node_ids: Iterable[str],
+    *,
+    tree: SoulTreeView | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Partition benchmark cases into ``(trained_cases, untrained_cases)``.
+
+    A case belongs to ``trained_cases`` when it expects abstention (OOD/abstention
+    regressions remain gated during expansion) OR every expected path resolves to a node
+    ID present in ``trained_node_ids``. Cases targeting any newly expanded node not in
+    ``trained_node_ids`` go to ``untrained_cases``.
+    """
+    tree = tree or SoulTreeView.load_default()
+    trained_ids = {str(nid) for nid in trained_node_ids}
+
+    trained_cases: list[dict[str, Any]] = []
+    untrained_cases: list[dict[str, Any]] = []
+    for case in cases:
+        if bool(case.get("expect_abstain", False)):
+            trained_cases.append(case)
+            continue
+        expected = expected_set(case)
+        if not expected:
+            untrained_cases.append(case)
+            continue
+        all_trained = True
+        for category, path in expected:
+            node = tree.find_by_path(category, list(path))
+            if node is None or node.id not in trained_ids:
+                all_trained = False
+                break
+        if all_trained:
+            trained_cases.append(case)
+        else:
+            untrained_cases.append(case)
+    return trained_cases, untrained_cases
+
+
+def evaluate_trained_split(
+    classifier: SoulTreeClassifier,
+    *,
+    cases: Sequence[dict[str, Any]],
+    trained_node_ids: Iterable[str],
+    tree: SoulTreeView | None = None,
+    snapshot_tag: str | None = None,
+) -> dict[str, Any]:
+    """Evaluate a classifier separately on trained-node cases vs newly expanded untrained-node cases."""
+    tree = tree or SoulTreeView.load_default()
+    trained_id_set = frozenset(str(nid) for nid in trained_node_ids)
+    trained_cases, untrained_cases = split_cases_by_trained_nodes(
+        cases, trained_id_set, tree=tree
+    )
+    trained_report = evaluate(classifier, tree=tree, cases=trained_cases)
+    untrained_report = evaluate(classifier, tree=tree, cases=untrained_cases)
+    return {
+        "snapshot_tag": snapshot_tag,
+        "trained_node_count": len(trained_id_set),
+        "total_cases": len(cases),
+        "trained_case_count": len(trained_cases),
+        "untrained_case_count": len(untrained_cases),
+        "trained_coverage": (
+            round(trained_report["answered_cases"] / len(trained_cases), 4)
+            if trained_cases
+            else None
+        ),
+        "untrained_coverage": (
+            round(untrained_report["answered_cases"] / len(untrained_cases), 4)
+            if untrained_cases
+            else None
+        ),
+        "trained": trained_report,
+        "untrained": untrained_report,
+    }
+
+
+def check_expansion_regression_gate(
+    split_report: Mapping[str, Any],
+    *,
+    max_wrong_answer_rate: float = 0.07,
+    min_answered_ratio: float = 0.90,
+    min_answered_cases: int = 0,
+) -> list[str]:
+    """Enforce regression thresholds on trained-node cases only; never fail on untrained nodes.
+
+    Returns a list of failure messages (empty when the expansion gate passes).
+    """
+    trained = split_report["trained"]
+    total = int(trained.get("total_cases") or 0)
+    answered = int(trained.get("answered_cases") or 0)
+    wrong_rate = float(trained.get("wrong_answer_rate") or 0.0)
+    failures: list[str] = []
+    if total <= 0:
+        failures.append("Trained-node benchmark split is empty; cannot enforce regression gate.")
+        return failures
+    if answered < min_answered_cases:
+        failures.append(
+            f"Trained-node answered_cases={answered} < minimum {min_answered_cases}"
+        )
+    coverage = answered / total
+    if coverage < min_answered_ratio:
+        failures.append(
+            f"Trained-node coverage={coverage:.4f} ({answered}/{total}) < minimum {min_answered_ratio:.2f}"
+        )
+    if wrong_rate > max_wrong_answer_rate:
+        failures.append(
+            f"Trained-node wrong_answer_rate={wrong_rate:.4f} > maximum {max_wrong_answer_rate:.2f}"
+        )
+    return failures
+
+
+def format_trained_split_summary(split_report: Mapping[str, Any]) -> str:
+    """Render a concise multi-line report comparing trained (gated) vs untrained (report-only) slices."""
+    tag = split_report.get("snapshot_tag") or "unknown"
+    node_count = split_report.get("trained_node_count", 0)
+    trained = split_report["trained"]
+    untrained = split_report["untrained"]
+    t_cov = split_report.get("trained_coverage")
+    u_cov = split_report.get("untrained_coverage")
+    t_cov_str = f"{t_cov:.1%}" if t_cov is not None else "n/a"
+    u_cov_str = f"{u_cov:.1%}" if u_cov is not None else "n/a"
+    lines = [
+        f"Real benchmark expansion split (trained snapshot={tag}, nodes={node_count}):",
+        (
+            f"  Trained (gated):         cases={trained['total_cases']}, "
+            f"answered={trained['answered_cases']} ({t_cov_str}), "
+            f"exact={trained['exact_path_accuracy']:.1%}, "
+            f"wrong_rate={trained['wrong_answer_rate']:.2%}"
+        ),
+        (
+            f"  Untrained (report-only): cases={untrained['total_cases']}, "
+            f"answered={untrained['answered_cases']} ({u_cov_str}), "
+            f"exact={untrained['exact_path_accuracy']:.1%}, "
+            f"wrong_rate={untrained['wrong_answer_rate']:.2%}"
+            if untrained["total_cases"]
+            else "  Untrained (report-only): cases=0 (all benchmark nodes present in trained snapshot)"
+        ),
+    ]
+    return "\n".join(lines)

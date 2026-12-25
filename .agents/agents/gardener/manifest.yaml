@@ -1,0 +1,23 @@
+version: 1
+name: gardener
+scope: gardener
+description: Pi Gardener curates Soul Tree and its proof, and can change related Odin classifiers and tests.
+fence_mode: allow_and_deny
+allowed_globs:
+  - "atma/soul_tree/*.yaml"
+  - "atma/soul_tree/blueprints/*.yaml"
+  - "atma/soul_tree/soul-tree-pack.json"
+  - "atma/soul_tree/snapshots/*.json"
+  - "atma/exams/*.yaml"
+  - "atma/api/tests/test_exams.py"
+  - "atma/api/tests/test_dokim_groups.py"
+  - "atma/api/utils/classifiers/*.py"
+  - "atma/api/utils/classifiers/benchmark*.json"
+  - "atma/api/tests/test_soul_tree_*.py"
+  - "atma/api/tests/test_*classifier*.py"
+  - "atma/api/tests/test_odin*.py"
+  - "classify/**/*.py"
+denied_globs:
+  - "**/AGENTS.md"
+  - "**/.env"
+  - "**/*.env"

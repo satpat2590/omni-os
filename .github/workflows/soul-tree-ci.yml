@@ -98,6 +98,11 @@ jobs:
           PR_BASE_REF: ${{ github.base_ref }}
         run: |
           case "$PR_HEAD_REF" in
+            agent/pi/omni-*-gardener)
+              git diff --no-renames --name-only -z "origin/${PR_BASE_REF}...HEAD" > "$RUNNER_TEMP/gardener-paths"
+              mapfile -d '' -t paths < "$RUNNER_TEMP/gardener-paths"
+              python3 scripts/domain_ops.py fence --domain gardener "${paths[@]}"
+              ;;
             agent/*/omni-*-soul-tree*)
               changed=()
               while IFS= read -r -d '' path; do
@@ -121,4 +126,4 @@ jobs:
           if [ -f atma/api/tests/test_soul_tree_probe.py ]; then
             tests+=(tests/test_soul_tree_probe.py)
           fi
-          cd atma/api && .venv/bin/python -m pytest -q "${tests[@]}"
+          cd atma/api && .venv/bin/python -m pytest -q -n auto --dist loadfile "${tests[@]}"

@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# gardener: standalone Soul Tree Gardener launcher (Pi + OMNI_SCOPE=gardener).
+#
+# Usage:
+#   gardener                          # open/resume persistent interactive Gardener session
+#   gardener --new                    # start a fresh Gardener session
+#   gardener --no-menu                # launch interactive TUI without the startup menu
+#   gardener -p "..."                 # one-shot headless Gardener prompt
+#   gardener --worktree PATH          # override worktree path (default: ~/omni-worktrees/gardener)
+#   gardener --branch NAME            # override branch name (default: agent/pi/gardener-soul-tree)
+#   gardener trace [latest|list|stats|<file>] [--json]  # summarize telemetry/session traces
+set -euo pipefail
+
+# Refuse to run from the owner's personal test instance account (AGENTS.md).
+HOST_ENV="${OMNI_HOST_ENV:-$HOME/.config/omni/host.env}"
+if [ -f "$HOST_ENV" ]; then
+    PERSONAL_USER="$(
+        awk -F= '/^[[:space:]]*(export[[:space:]]+)?OMNI_PERSONAL_USER=/{
+            v=$2; sub(/[[:space:]]*#.*/, "", v); gsub(/["'\''[:space:]]/, "", v); print v; exit
+        }' "$HOST_ENV" 2>/dev/null || true
+    )"
+    CURRENT_USER="$(whoami)"
+    if [ -n "$PERSONAL_USER" ] && [ "$CURRENT_USER" = "$PERSONAL_USER" ]; then
+        echo "gardener: refusing to run on personal test instance account '$CURRENT_USER'." >&2
+        exit 2
+    fi
+fi
+
+DEV_ROOT="${OMNI_DEV_ROOT:-$HOME/omni-main}"
+WORKTREES_DIR="${OMNI_WORKTREES_DIR:-$HOME/omni-worktrees}"
+WORKTREE="${OMNI_GARDENER_WORKTREE:-$WORKTREES_DIR/gardener}"
+BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
+
+NEW_SESSION=0
+NO_MENU=0
+PASSTHROUGH=()
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --new)
+            NEW_SESSION=1
+            shift
+            ;;
+        --no-menu)
+            NO_MENU=1
+            shift
+            ;;
+        --worktree)
+            [ "$#" -ge 2 ] || { echo "gardener: --worktree requires a path" >&2; exit 2; }
+            WORKTREE="$2"
+            shift 2
+            ;;
+        --branch)
+            [ "$#" -ge 2 ] || { echo "gardener: --branch requires a name" >&2; exit 2; }
+            BRANCH="$2"
+            shift 2
+            ;;
+        *)
+            PASSTHROUGH+=("$1")
+            shift
+            ;;
+    esac
+done
+
+# Resolve the installed launcher even when linked into ~/.local/bin.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    target="$(readlink "$SOURCE")"
+    case "$target" in
+        /*) SOURCE="$target" ;;
+        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
+    esac
+done
+SCRIPT_DIR="$(cd "$(dirname "$SOURCE")" && pwd -P)"
+export OMNI_GARDENER_TELEMETRY_DIR="${OMNI_GARDENER_TELEMETRY_DIR:-$HOME/.local/share/omni/gardener/traces}"
+
+# Subcommand: gardener trace [latest|list|stats|<file>] [--json]
+if [ "${#PASSTHROUGH[@]}" -gt 0 ] && [ "${PASSTHROUGH[0]}" = "trace" ]; then
+    case "$WORKTREE" in /*) ;; *) WORKTREE="$PWD/$WORKTREE" ;; esac
+    SESSIONS_DIR=""
+    if [ -e "$WORKTREE" ]; then
+        WT_GIT_DIR="$(git -C "$WORKTREE" rev-parse --absolute-git-dir 2>/dev/null || true)"
+        if [ -n "$WT_GIT_DIR" ] && [ -d "$WT_GIT_DIR/gardener-sessions" ]; then
+            SESSIONS_DIR="$WT_GIT_DIR/gardener-sessions"
+        fi
+    fi
+    if [ -z "$SESSIONS_DIR" ] && [ -d "$DEV_ROOT/.git/worktrees/$(basename "$WORKTREE")/gardener-sessions" ]; then
+        SESSIONS_DIR="$DEV_ROOT/.git/worktrees/$(basename "$WORKTREE")/gardener-sessions"
+    fi
+    TRACE_ARGS=(--telemetry-dir "$OMNI_GARDENER_TELEMETRY_DIR")
+    if [ -n "$SESSIONS_DIR" ]; then
+        TRACE_ARGS+=(--sessions-dir "$SESSIONS_DIR")
+    fi
+    if [ "${#PASSTHROUGH[@]}" -gt 1 ]; then
+        TRACE_ARGS+=("${PASSTHROUGH[@]:1}")
+    fi
+    exec python3 "$SCRIPT_DIR/gardener_trace.py" "${TRACE_ARGS[@]}"
+fi
+
+if [ ! -d "$DEV_ROOT/.git" ] && [ ! -f "$DEV_ROOT/.git" ]; then
+    echo "gardener: base checkout not found at $DEV_ROOT (set OMNI_DEV_ROOT)." >&2
+    exit 2
+fi
+
+# Resolve Pi binary (PI_BIN -> managed ~/.pi/agent/bin/pi -> PATH).
+PI_CMD="${PI_BIN:-}"
+if [ -z "$PI_CMD" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
+    PI_CMD="$HOME/.pi/agent/bin/pi"
+fi
+if [ -z "$PI_CMD" ]; then
+    PI_CMD="$(command -v pi || true)"
+fi
+if [ -z "$PI_CMD" ] || [ ! -x "$PI_CMD" ]; then
+    echo "gardener: pi binary not found (checked PI_BIN, ~/.pi/agent/bin/pi, and PATH)." >&2
+    exit 2
+fi
+
+EXT="$(cd "$SCRIPT_DIR/../.pi/extensions" && pwd -P)"
+for file in gardener.ts omni-scope-fence.ts; do
+    [ -r "$EXT/$file" ] || { echo "gardener: missing $EXT/$file" >&2; exit 2; }
+done
+
+case "$WORKTREE" in /*) ;; *) WORKTREE="$PWD/$WORKTREE" ;; esac
+case "$BRANCH" in main|master|instance/*|"-"*|"") echo "gardener: unsafe branch" >&2; exit 2 ;; esac
+git check-ref-format "refs/heads/$BRANCH" || exit 2
+common_dir() {
+    (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
+}
+if [ -e "$WORKTREE" ]; then
+    if [ ! -f "$WORKTREE/.git" ] ||
+       [ "$(common_dir "$WORKTREE")" != "$(common_dir "$DEV_ROOT")" ] ||
+       [ "$(git -C "$WORKTREE" symbolic-ref -q HEAD)" != "refs/heads/$BRANCH" ]; then
+        echo "gardener: expected a linked worktree of $DEV_ROOT on $BRANCH at $WORKTREE" >&2
+        exit 2
+    fi
+fi
+
+if git -C "$DEV_ROOT" remote get-url origin >/dev/null 2>&1; then
+    GIT_TERMINAL_PROMPT=0 git -C "$DEV_ROOT" fetch origin --quiet ||
+        echo "gardener: offline, using local refs" >&2
+fi
+
+# Prepare or reuse the dedicated Gardener worktree (never edit omni-main in place).
+if [ ! -e "$WORKTREE" ]; then
+    mkdir -p "$(dirname "$WORKTREE")"
+    if git -C "$DEV_ROOT" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+        git -C "$DEV_ROOT" worktree add "$WORKTREE" "$BRANCH" >/dev/null
+    else
+        BASE_REF="origin/main"
+        if ! git -C "$DEV_ROOT" rev-parse --verify --quiet "$BASE_REF" >/dev/null; then
+            BASE_REF="HEAD"
+        fi
+        git -C "$DEV_ROOT" worktree add --no-track -b "$BRANCH" "$WORKTREE" "$BASE_REF" >/dev/null
+    fi
+fi
+
+cd "$WORKTREE"
+dirty="$(git status --porcelain)"
+if [ -z "$dirty" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+    # Clean worktree: fast-forward to origin/main if possible.
+    git merge --ff-only origin/main --quiet ||
+        echo "gardener: branch diverged, review before shipping" >&2
+fi
+
+[ -f atma/soul_tree/omni_soul_tree.yaml ] || { echo "gardener: missing Soul Tree" >&2; exit 2; }
+unset OMNI_GARDENER_SUBAGENT
+export OMNI_AGENT="pi"
+export OMNI_SCOPE="gardener"
+export OMNI_GARDENER_HOME="$(cd "$EXT/../.." && pwd -P)"
+export OMNI_GARDENER_BRANCH="$BRANCH"
+export OMNI_DEV_ROOT="$DEV_ROOT"
+export OMNI_GARDENER_PYTHON="${OMNI_GARDENER_PYTHON:-${ATMA_PYTHON:-$HOME/.local/share/omni/gardener/bin/python}}"
+if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON="$DEV_ROOT/atma/api/.venv/bin/python"; fi
+unset ATMA_SOUL_TREE_PATH ATMA_SOUL_TREE_PACK
+if [ ! -x "$OMNI_GARDENER_PYTHON" ]; then export OMNI_GARDENER_PYTHON=python3; fi
+export ATMA_PYTHON="$OMNI_GARDENER_PYTHON"
+if [ -x "$DEV_ROOT/core/.venv/bin/python" ]; then
+    export OMNI_PYTHON="$DEV_ROOT/core/.venv/bin/python"
+elif [ -n "${OMNI_PYTHON:-}" ] && [ -x "$OMNI_PYTHON" ]; then
+    export OMNI_PYTHON
+elif [ -x "$OMNI_GARDENER_PYTHON" ]; then
+    export OMNI_PYTHON="$OMNI_GARDENER_PYTHON"
+else
+    export OMNI_PYTHON="python3"
+fi
+export OMNI_GARDENER="1"
+
+# Detect non-interactive print mode or explicit session/theme flags so we don't collide.
+IS_PRINT=0
+HAS_SESSION_FLAG=0
+HAS_THEME_FLAG=0
+for arg in "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"; do
+    case "$arg" in
+        -p|--print)
+            IS_PRINT=1
+            ;;
+        -c|--continue|-r|--resume|--session|--session-id|--session-dir|--fork|--no-session)
+            HAS_SESSION_FLAG=1
+            ;;
+        --use-theme|--theme|--no-themes)
+            HAS_THEME_FLAG=1
+            ;;
+    esac
+done
+
+if [ "$NO_MENU" -eq 1 ] || [ "$IS_PRINT" -eq 1 ]; then
+    export OMNI_GARDENER_NO_MENU="1"
+fi
+
+PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
+
+THEME_FILE="$EXT/../themes/gardener.json"
+if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_THEME_FLAG" -eq 0 ] && [ -r "$THEME_FILE" ]; then
+    if [ -r "$WORKTREE/.pi/themes/gardener.json" ] && [ "$THEME_FILE" -ef "$WORKTREE/.pi/themes/gardener.json" ]; then
+        PI_ARGS+=(--use-theme gardener)
+    else
+        PI_ARGS+=(--theme "$THEME_FILE" --use-theme gardener)
+    fi
+fi
+
+if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_SESSION_FLAG" -eq 0 ]; then
+    PI_ARGS+=(--session-dir "$(git rev-parse --absolute-git-dir)/gardener-sessions")
+    if [ "$NEW_SESSION" -eq 0 ]; then PI_ARGS+=(--continue); fi
+fi
+
+exec "$PI_CMD" "${PI_ARGS[@]}" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"

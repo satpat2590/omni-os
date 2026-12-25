@@ -5,6 +5,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Nightly: every engine of the web end-to-end suite, and the Raga desktop checks.
+    - cron: "17 7 * * *"
 
 permissions:
   contents: read
@@ -44,14 +47,35 @@ jobs:
         run: |
           uv venv --python 3.12 core/.venv
           uv pip install --python core/.venv/bin/python -e "core[dev]" -e lib numpy scikit-learn
+          if test -f raga/requirements-host.txt; then
+            uv pip install --python core/.venv/bin/python -r raga/requirements-host.txt
+          fi
           uv venv --python 3.12 atma/api/.venv
           uv pip install --python atma/api/.venv/bin/python -r atma/api/requirements-dev.txt -e lib
       - name: Core (registry, runner, ledger, launchd, board)
         run: cd core && .venv/bin/python -m pytest -q
+      - name: Board CLI without omnikit installed and without lib/src on PYTHONPATH
+        run: |
+          # CI's core venv installs lib, which hides the launcher bug: a host base venv does not.
+          uv venv --python 3.12 "$RUNNER_TEMP/board-cli"
+          uv pip install --python "$RUNNER_TEMP/board-cli/bin/python" -e core
+          if "$RUNNER_TEMP/board-cli/bin/python" -c 'import omnikit'; then
+            echo "board-cli venv unexpectedly has omnikit installed"
+            exit 1
+          fi
+          env -u PYTHONPATH OMNI_PYTHON="$RUNNER_TEMP/board-cli/bin/python" core/bin/omni-board --help
+          env -u PYTHONPATH PYTHONPATH="${PWD}/core" "$RUNNER_TEMP/board-cli/bin/python" -c '
+          import omni_core.board, omni_core.dispatch, omni_core.ledger, omni_core.readiness
+          from omnikit.connect import safe_connect_reason
+          assert callable(safe_connect_reason)
+          '
       - name: Atma API
-        run: cd atma/api && .venv/bin/python -m pytest -q
+        # One worker per core; each worker makes its own databases, and a file stays on one worker.
+        run: cd atma/api && .venv/bin/python -m pytest -q -n auto --dist loadfile --durations=10
       - name: classify, lib, hygiene and root tests
         run: PYTHONPATH=.:lib/src core/.venv/bin/python -m pytest -q classify/tests lib/tests tests
+      - name: Raga domain
+        run: PYTHONPATH=. core/.venv/bin/python -m pytest -q raga/tests
       - name: SDLC tools
         env:
           OMNI_PYTHON: ${{ github.workspace }}/core/.venv/bin/python
@@ -60,8 +84,9 @@ jobs:
           bash omni-sdlc/tests/test_omni_merge_lane.sh
 
   web:
-    # The Atma app (web/): lint, unit tests, build, and end to end on three engines against a
-    # throwaway bridge and database on the job's own Postgres.
+    # The Atma app (web/): lint, unit tests, build, and end to end against a throwaway bridge and
+    # database on the job's own Postgres. Pull requests run Chromium; pushes to main and the nightly
+    # run add Firefox and WebKit.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -112,9 +137,85 @@ jobs:
           npm run check
           npm test
           npm run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - name: End to end (Chromium, Firefox, WebKit)
-        run: npm run e2e
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright browsers
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install --with-deps chromium firefox webkit
+          fi
+      - name: End to end (Chromium on pull requests; Chromium, Firefox and WebKit otherwise)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            npm run e2e -- --project=chromium
+          else
+            npm run e2e
+          fi
+
+  # A pull request runs raga-desktop only when it touches raga/. The decision is
+  # made on Ubuntu so a skipped job never waits for a macOS runner.
+  raga-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      raga: ${{ steps.diff.outputs.raga }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Does this pull request touch Raga?
+        id: diff
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -Eq '^raga/'; then
+            echo "raga=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "raga=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  raga-desktop:
+    needs: raga-changes
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name != 'pull_request' || needs.raga-changes.outputs.raga == 'true')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: hashFiles('raga/desktop/**') != ''
+        with:
+          node-version-file: web/.node-version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            raga/desktop/src-tauri
+            raga/engine
+      - name: Check the desktop frontend and native engine
+        if: hashFiles('raga/desktop/**') != ''
+        working-directory: raga/desktop
+        run: |
+          npm ci
+          npm test
+          npm run build
+          cd src-tauri
+          rustup update stable --no-self-update
+          cargo +stable test --locked
+
+      - name: Verify the Raga sampler and project renderer
+        if: hashFiles('raga/engine/**') != ''
+        working-directory: raga/engine
+        run: |
+          rustup update stable --no-self-update
+          cargo +stable test --locked
 
   hygiene:
     runs-on: ubuntu-latest
@@ -125,6 +226,8 @@ jobs:
         run: python3 scripts/hygiene.py
       - name: Every test file is on a CI suite
         run: python3 scripts/check_test_layout.py
+      - name: The web app and desktop shell carry VERSION
+        run: python3 scripts/version_sync.py --check
 
   traceability:
     if: github.event_name == 'pull_request'

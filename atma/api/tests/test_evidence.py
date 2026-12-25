@@ -5,7 +5,7 @@ import psycopg2
 import pytest
 from psycopg2.extras import Json
 
-from main import complete_task_record
+from utils.dharma import complete_task_record
 from utils import evidence
 
 

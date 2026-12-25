@@ -10,6 +10,11 @@ import socket
 from pathlib import Path
 from typing import Optional
 
+from .omnikit_import import ensure_omnikit
+
+ensure_omnikit()
+from omnikit.connect import safe_connect_reason  # noqa: E402
+
 CORE_DIR = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = CORE_DIR / "migrations"
 DATABASE = "omni"
@@ -34,11 +39,13 @@ class Ledger:
     def _connect(self):
         import psycopg2
 
+        dsn_url = self._dsn or dsn()
         try:
-            conn = psycopg2.connect(self._dsn or dsn(), connect_timeout=CONNECT_TIMEOUT_S)
+            conn = psycopg2.connect(dsn_url, connect_timeout=CONNECT_TIMEOUT_S)
         except psycopg2.Error as exc:
-            # str(exc) can echo the DSN's host and user but not the password; keep it to one line.
-            raise LedgerError(f"cannot connect to the ledger: {str(exc).strip().splitlines()[0]}") from exc
+            raise LedgerError(
+                f"cannot connect to the ledger: {safe_connect_reason(exc, dsn_url)}"
+            ) from None
         conn.autocommit = True
         return conn
 

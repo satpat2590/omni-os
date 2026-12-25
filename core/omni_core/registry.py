@@ -6,7 +6,8 @@ misspelt ``monthly_usd`` would otherwise run a job with no budget at all.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -27,14 +28,16 @@ DEFAULT_PATH = default_path()
 HARNESS_KINDS = ("script", "hermes", "opencode", "pi", "dsh")
 DEFAULT_TIMEOUT_S = 600
 
-_HARNESS_KEYS = {"kind", "bin"}
-_DOMAIN_KEYS = {"workdir"}
-_JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "profile",
+_HARNESS_KEYS = {"kind", "bin", "provider"}
+_DOMAIN_KEYS = {"workdir", "consume", "consume_env"}
+_JOB_KEYS = {"domain", "harness", "enabled", "command", "prompt", "prompt_file", "model", "provider", "profile",
              "agent", "tools", "timeout_s", "monthly_usd", "rules", "schedule", "launchd", "log", "workdir", "hermes_cron"}
 _SERVICE_KEYS = {"domain", "launchd", "port"}
 _PLAN_KEYS = {"description", "stages"}
 _STAGE_KEYS = {"name", "jobs", "needs"}
-_PLUGIN_KEYS = {"enabled", "streams", "schedule", "storage", "consumers", "options"}
+
+
+_ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 
 
 class RegistryError(ValueError):
@@ -46,12 +49,20 @@ class Harness:
     name: str
     kind: str
     bin: Optional[str] = None
+    provider: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class Domain:
     name: str
     workdir: Path
+    # argv that ingests plugin records: canonical JSONL on stdin, `--provider <id>` appended.
+    # Relative paths resolve against ``workdir``. Listing the domain in a plugin's ``consumers``
+    # makes core hand it every synced batch, the way it hands Atma its records.
+    consume: Optional[tuple] = None
+    # Names of environment variables the consumer may see (e.g. its database URL). Everything
+    # else, the machine's secrets included, is withheld; see plugins.CONSUMER_BASE_ENV.
+    consume_env: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -63,6 +74,7 @@ class Job:
     command: Optional[tuple] = None      # script jobs
     prompt: Optional[str] = None         # agent jobs (inline, or read from prompt_file at load)
     model: Optional[str] = None
+    provider: Optional[str] = None
     profile: Optional[str] = None        # hermes profile
     agent: Optional[str] = None          # opencode agent
     tools: Optional[tuple] = None        # pi tool allowlist
@@ -102,18 +114,6 @@ class Plan:
 
 
 @dataclass(frozen=True)
-class PluginEntry:
-    """Declarative plugin configuration in ``registry.yaml`` (non-secret; secrets live in omni-svc)."""
-    name: str
-    enabled: bool = True
-    streams: Optional[tuple] = None
-    schedule: object = None
-    storage: Optional[dict] = None
-    consumers: tuple = ()
-    options: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class Registry:
     path: Path
     sha: str
@@ -123,7 +123,6 @@ class Registry:
     services: dict
     plans: dict
     readiness: object = None             # readiness.Spec, or None
-    plugins: dict = field(default_factory=dict)
 
     def job(self, name: str) -> Job:
         if name not in self.jobs:
@@ -159,7 +158,14 @@ def _harnesses(raw: dict) -> dict:
             raise RegistryError(f"harnesses.{name}.kind must be one of {HARNESS_KINDS}, got {kind!r}")
         if kind != "script" and not entry.get("bin"):
             raise RegistryError(f"harnesses.{name}: a {kind} harness needs `bin`")
-        out[name] = Harness(name=name, kind=kind, bin=entry.get("bin"))
+        provider = entry.get("provider")
+        if provider is not None:
+            if kind == "script":
+                raise RegistryError(f"harnesses.{name}: a script harness takes no provider")
+            if not isinstance(provider, str) or not provider.strip():
+                raise RegistryError(f"harnesses.{name}: provider must be a non-empty string")
+            provider = provider.strip()
+        out[name] = Harness(name=name, kind=kind, bin=entry.get("bin"), provider=provider)
     return out
 
 
@@ -170,7 +176,20 @@ def _domains(raw: dict) -> dict:
         _unknown_keys(entry, _DOMAIN_KEYS, f"domains.{name}")
         if not entry.get("workdir"):
             raise RegistryError(f"domains.{name}: `workdir` is required")
-        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser())
+        consume = entry.get("consume")
+        if consume is not None and not (isinstance(consume, list) and consume
+                                        and all(isinstance(a, str) and a for a in consume)):
+            raise RegistryError(f"domains.{name}: `consume` must be a non-empty list of strings")
+        if consume is not None and name == "atma":
+            raise RegistryError("domains.atma: Atma's handoff is built in; give it no `consume`")
+        consume_env = entry.get("consume_env") or []
+        if not (isinstance(consume_env, list)
+                and all(isinstance(v, str) and _ENV_NAME_RE.match(v) for v in consume_env)):
+            raise RegistryError(f"domains.{name}: `consume_env` must be a list of environment variable names")
+        if consume_env and consume is None:
+            raise RegistryError(f"domains.{name}: `consume_env` needs `consume`")
+        out[name] = Domain(name=name, workdir=Path(str(entry["workdir"])).expanduser(),
+                           consume=tuple(consume) if consume else None, consume_env=tuple(consume_env))
     return out
 
 
@@ -206,6 +225,8 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
             raise RegistryError(f"{where}: a script job needs `command` as a non-empty list of strings")
         if prompt or entry.get("model"):
             raise RegistryError(f"{where}: a script job takes no prompt or model")
+        if entry.get("provider"):
+            raise RegistryError(f"{where}: a script job takes no provider")
     else:
         if command:
             raise RegistryError(f"{where}: `command` is only for script jobs")
@@ -218,6 +239,11 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
     cap = entry.get("monthly_usd")
     if cap is not None and (isinstance(cap, bool) or not isinstance(cap, (int, float)) or cap < 0):
         raise RegistryError(f"{where}: monthly_usd must be a number >= 0")
+    provider = entry.get("provider")
+    if provider is not None:
+        if not isinstance(provider, str) or not provider.strip():
+            raise RegistryError(f"{where}: provider must be a non-empty string")
+        provider = provider.strip()
     tools = entry.get("tools")
     if tools is not None and not (isinstance(tools, list) and all(isinstance(t, str) for t in tools)):
         raise RegistryError(f"{where}: tools must be a list of strings")
@@ -241,7 +267,7 @@ def _job(name: str, entry: dict, harnesses: dict, domains: dict, base: Path) -> 
         name=name, domain=entry["domain"], harness=entry["harness"],
         enabled=entry.get("enabled", True),
         command=tuple(command) if command else None, prompt=prompt,
-        model=entry.get("model"), profile=entry.get("profile"), agent=entry.get("agent"),
+        model=entry.get("model"), provider=provider, profile=entry.get("profile"), agent=entry.get("agent"),
         tools=tuple(tools) if tools is not None else None,
         timeout_s=timeout_s, monthly_usd=None if cap is None else float(cap),
         rules=entry.get("rules", True), schedule=sched, launchd=entry.get("launchd"),
@@ -314,60 +340,6 @@ def _plans(raw: dict, jobs: dict) -> dict:
     return out
 
 
-def _plugins(raw: dict) -> dict:
-    if not raw:
-        return {}
-    from .plugins import PluginCoreError, _sdk, validate_storage_config
-
-    validate_non_secret_options = _sdk().validate_non_secret_options
-
-    out = {}
-    for name, entry in raw.items():
-        where = f"plugins.{name}"
-        entry = _mapping(entry, where)
-        _unknown_keys(entry, _PLUGIN_KEYS, where)
-        if "enabled" in entry and not isinstance(entry["enabled"], bool):
-            raise RegistryError(f"{where}: enabled must be true or false")
-        streams = entry.get("streams")
-        if streams is not None and not (isinstance(streams, list) and all(isinstance(s, str) and s for s in streams)):
-            raise RegistryError(f"{where}: streams must be a list of non-empty strings")
-        sched = entry.get("schedule")
-        if sched is not None:
-            from .schedule import ScheduleError, to_launchd
-            try:
-                to_launchd(sched)
-            except ScheduleError as exc:
-                raise RegistryError(f"{where}: schedule: {exc}") from exc
-            if isinstance(sched, list):
-                sched = tuple(sched)
-        storage = entry.get("storage")
-        if storage is not None:
-            try:
-                storage = validate_storage_config(storage)
-            except PluginCoreError as exc:
-                raise RegistryError(f"{where}: storage: {exc}") from exc
-        consumers = entry.get("consumers") or []
-        if not (isinstance(consumers, list) and all(isinstance(c, str) and c for c in consumers)):
-            raise RegistryError(f"{where}: consumers must be a list of non-empty strings")
-        options = entry.get("options") or {}
-        if not isinstance(options, dict):
-            raise RegistryError(f"{where}: options must be a mapping")
-        try:
-            validate_non_secret_options(options, where=f"{where}.options")
-        except ValueError as exc:
-            raise RegistryError(str(exc)) from exc
-        out[name] = PluginEntry(
-            name=name,
-            enabled=entry.get("enabled", True),
-            streams=tuple(streams) if streams is not None else None,
-            schedule=sched,
-            storage=storage,
-            consumers=tuple(consumers),
-            options=dict(options),
-        )
-    return out
-
-
 def load(path: Optional[Path] = None) -> Registry:
     path = Path(path) if path else default_path()
     try:
@@ -379,7 +351,13 @@ def load(path: Optional[Path] = None) -> Registry:
     except yaml.YAMLError as exc:
         raise RegistryError(f"registry {path} is not valid YAML: {exc}") from exc
     raw = _mapping(raw, "registry")
-    _unknown_keys(raw, {"version", "harnesses", "domains", "jobs", "services", "plans", "readiness", "plugins"}, "registry")
+    if "plugins" in raw:
+        raise RegistryError(
+            "registry: remove the unsupported top-level `plugins:` section. "
+            "Use `omni plugin enable` or `omni plugin config` for settings and "
+            "schedule `omni plugin sync` under `jobs:` (see docs/PLUGINS.md)."
+        )
+    _unknown_keys(raw, {"version", "harnesses", "domains", "jobs", "services", "plans", "readiness"}, "registry")
     if raw.get("version") != 1:
         raise RegistryError(f"registry version must be 1, got {raw.get('version')!r}")
 
@@ -391,5 +369,4 @@ def load(path: Optional[Path] = None) -> Registry:
                     harnesses=harnesses, domains=domains, jobs=jobs,
                     services=_services(_mapping(raw.get("services"), "services"), domains),
                     plans=_plans(_mapping(raw.get("plans"), "plans"), jobs),
-                    readiness=_readiness(raw.get("readiness"), domains, path.parent),
-                    plugins=_plugins(_mapping(raw.get("plugins"), "plugins")))
+                    readiness=_readiness(raw.get("readiness"), domains, path.parent))

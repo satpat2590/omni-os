@@ -1,0 +1,54 @@
+#!/bin/bash
+# raga ARGS...: the Raga domain's CLI, with machine settings loaded.
+#
+#   raga/bin/raga status
+#   raga/bin/raga ingest --provider spotify < records.jsonl   # what core runs after each sync
+#
+# The database is RAGA_DATABASE_URL, else OMNI_DATABASE_URL, from the env files omni-svc loads,
+# unless the caller sets one explicitly (tests, a local database).
+set -euo pipefail
+source_path="$0"
+while [ -L "$source_path" ]; do
+    link_dir="$(cd -P "$(dirname "$source_path")" && pwd)"
+    target="$(readlink "$source_path")"
+    case "$target" in
+        /*) source_path="$target" ;;
+        *)  source_path="$link_dir/$target" ;;
+    esac
+done
+raga_dir="$(cd -P "$(dirname "$source_path")/.." && pwd)"
+repo_root="$(cd -P "$raga_dir/.." && pwd)"
+
+if [ -n "${OMNI_SVC:-}" ]; then svc="$OMNI_SVC"
+elif [ -x "$HOME/bin/omni-svc" ]; then svc="$HOME/bin/omni-svc"
+else svc="$repo_root/core/bin/omni-svc"; fi
+
+py="${RAGA_PYTHON:-${OMNI_PYTHON:-}}"
+common_root=""
+if git_common="$(git -C "$repo_root" rev-parse --git-common-dir 2>/dev/null)"; then
+    case "$git_common" in
+        /*) common_root="$(dirname "$git_common")" ;;
+        *)  common_root="$(cd "$repo_root/$git_common/.." 2>/dev/null && pwd || true)" ;;
+    esac
+fi
+# Raga needs psycopg2 and Python 3.11+ (for -P): core's interpreter has both.
+for candidate in \
+    "$repo_root/core/.venv/bin/python" \
+    "$repo_root/.omni-local/base/bin/python" \
+    "${common_root:+$common_root/core/.venv/bin/python}" \
+    "${common_root:+$common_root/.omni-local/base/bin/python}"; do
+    [ -n "$py" ] && break
+    [ -n "$candidate" ] && [ -x "$candidate" ] && py="$candidate"
+done
+[ -n "$py" ] || {
+    echo "raga: no Python with Raga's dependencies (create core/.venv; see .agents/skills/omni-test)" >&2
+    exit 2
+}
+
+# A caller that already names a database (core's handoff, tests) runs without omni-svc, so Raga never
+# loads the machine's other secrets (provider tokens among them). Otherwise load settings the way
+# services do, keeping any explicit override.
+if [ -n "${RAGA_DATABASE_URL:-}" ] || [ -n "${OMNI_DATABASE_URL:-}" ]; then
+    exec env PYTHONPATH="$repo_root" "$py" -P -m raga.cli "$@"
+fi
+exec "$svc" env PYTHONPATH="$repo_root" "$py" -P -m raga.cli "$@"

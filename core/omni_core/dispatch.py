@@ -259,7 +259,13 @@ def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
                 "python3 scripts/check_trailers.py origin/main..HEAD",
             ],
         }
-    if repo_root is None:
+    if (
+        repo_root is None
+        or not canonical
+        or "/" in canonical
+        or "\\" in canonical
+        or canonical in (".", "..")
+    ):
         return fallback
     manifest_path = Path(repo_root).expanduser() / ".agents" / "agents" / canonical / "manifest.yaml"
     if not manifest_path.is_file():
@@ -277,6 +283,18 @@ def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
 
 def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
     return _load_profile_manifest("soul-tree", repo_root)
+
+
+def _resolve_unfenced_folder_rules(domain: Optional[str], repo_root: Optional[Path]) -> Optional[str]:
+    """Discover folder_rules for an unfenced domain from its manifest, falling back to _UNFENCED_FOLDER_RULES."""
+    canon_dom = _canonical_domain(domain)
+    if not canon_dom or canon_dom in FENCED_PROFILES:
+        return None
+    manifest = _load_profile_manifest(canon_dom, repo_root)
+    manifest_rules = manifest.get("folder_rules")
+    if isinstance(manifest_rules, str) and manifest_rules.strip():
+        return manifest_rules.strip()
+    return _UNFENCED_FOLDER_RULES.get(canon_dom)
 
 
 def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None) -> str:
@@ -301,7 +319,7 @@ def build_scoped_profile_section(profile: str, repo_root: Optional[Path] = None)
     if canonical == "soul-tree":
         drift_policy = manifest.get("drift_policy") or "atma/soul_tree/drift_policy.yaml"
         lines.extend([
-            "- Role contracts: `.agents/agents/soul-tree/{triager,curator,auditor,trainer}.md` (mirror of `.agents/plugins/omni-soul-tree/`).",
+            "- Role contracts: `.agents/plugins/omni-soul-tree/agents/soul-tree-{tester,triager,curator,auditor,trainer}.md`.",
             "- Live probe & Soul Tree board commands: `atma/bin/atma soul-tree probe \"<title>\" --json` (alias `triage`) and `atma/bin/atma soul-tree board <list|next|show|add|claim|comment|move|release>`.",
             "- **NO artificial global node count cap:** enforce local neighborhood hygiene (`max_depth <= 3`, zero 1-child chains, `>= 5` diverse examples/node, contrastive `includes`/`excludes`), lexical + dense `--semantic` collision/cross-branch duplicate checks (`>= 0.78` sibling / `>= 0.75` cross-branch), and `tag_dependencies` cross-linking.",
             f"- **3-Tier Drift Policy:** follow `{drift_policy}` (Tier 0 re-embed, Tier 1 prototype/Platt refresh, Tier 2 full retrain + holdout promotion gate).",
@@ -378,6 +396,10 @@ def resolve_harness_bin(
         local_bin = home_dir / ".local" / "bin" / "claude"
         if _is_executable(local_bin):
             return str(local_bin)
+    elif harness == "pi":
+        managed_bin = home_dir / ".pi" / "agent" / "bin" / "pi"
+        if _is_executable(managed_bin):
+            return str(managed_bin)
 
     return None
 
@@ -472,10 +494,11 @@ def unfinished_dependencies(cur, cid: int) -> list[int]:
 
 
 def _connect(board_url: Optional[str]):
+    """Open the shared board. The same resolver and identity check as ``omni board``."""
     try:
-        return psycopg2.connect(board_url or board.dsn(), connect_timeout=5)
-    except psycopg2.Error as exc:
-        raise DispatchError(f"board unreachable: {str(exc).splitlines()[0]}") from None
+        return board.Board(board_url)._connect()
+    except BoardError as exc:
+        raise DispatchError(str(exc)) from None
 
 
 def delegate(
@@ -502,7 +525,7 @@ def delegate(
     try:
         with con:
             with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute("SELECT * FROM board.cards WHERE id = %s FOR UPDATE", (cid,))
+                cur.execute("SELECT * FROM board.cards WHERE id = %s", (cid,))
                 card = cur.fetchone()
                 if not card:
                     raise DispatchError(f"no card OMNI-{cid}")
@@ -513,18 +536,22 @@ def delegate(
                         f"OMNI-{cid} is claimed by {card['assignee']}; coordinate there before delegating"
                     )
                 if review_tier is not None:
-                    cur.execute(
-                        "UPDATE board.cards SET target_harness = %s, review_tier = %s, updated_at = now() "
-                        "WHERE id = %s RETURNING *",
-                        (harness, review_tier, cid),
-                    )
+                    assignment = "target_harness = %s, review_tier = %s"
+                    params = (harness, review_tier, cid, card["version"], me)
                 else:
-                    cur.execute(
-                        "UPDATE board.cards SET target_harness = %s, updated_at = now() "
-                        "WHERE id = %s RETURNING *",
-                        (harness, cid),
-                    )
-                updated = dict(cur.fetchone())
+                    assignment = "target_harness = %s"
+                    params = (harness, cid, card["version"], me)
+                cur.execute(
+                    f"UPDATE board.cards SET {assignment}, version = version + 1, updated_at = now() "
+                    "WHERE id = %s AND version = %s "
+                    "AND status NOT IN ('done', 'dropped') "
+                    "AND (assignee IS NULL OR assignee = %s) RETURNING *",
+                    params,
+                )
+                updated_row = cur.fetchone()
+                if updated_row is None:
+                    raise DispatchError(f"board conflict: OMNI-{cid} changed; retry")
+                updated = dict(updated_row)
                 event_data = {
                     "target_harness": harness,
                     "review_tier": updated.get("review_tier"),
@@ -720,7 +747,7 @@ def build_prompt(
         lines.extend(["", build_scoped_profile_section(resolved_profile, repo_root)])
     else:
         canon_dom = _canonical_domain(domain)
-        rules_path = _UNFENCED_FOLDER_RULES.get(canon_dom) if canon_dom else None
+        rules_path = _resolve_unfenced_folder_rules(canon_dom, repo_root)
         if rules_path:
             lines.extend([
                 "",
@@ -737,6 +764,7 @@ def build_launch(
     worktree: Path,
     agent_id: Optional[str] = None,
     model: Optional[str] = None,
+    provider: Optional[str] = None,
     repo_root: Optional[Path] = None,
     env: Optional[dict] = None,
     home: Optional[Path] = None,
@@ -805,9 +833,13 @@ def build_launch(
         argv.append(prompt)
     elif harness == "pi":
         # Auto-approve is opt-in, same as running the harness (`--execute --approve`).
+        if provider and not model:
+            raise DispatchError("--provider requires --model for pi")
         argv = [cmd, "-p"]
         if approve:
             argv.append("--approve")
+        if provider and model:
+            argv += ["--provider", provider]
         if model:
             argv += ["--model", model]
         argv.append(prompt)
@@ -920,6 +952,7 @@ def dispatch_card(
     board_url: Optional[str] = None,
     agent_id: Optional[str] = None,
     model: Optional[str] = None,
+    provider: Optional[str] = None,
     base_ref: str = "origin/main",
     dry_run: bool = True,
     execute: bool = False,
@@ -997,6 +1030,7 @@ def dispatch_card(
         worktree=worktree,
         agent_id=resolved_agent,
         model=model,
+        provider=provider,
         repo_root=repo,
         home=home,
         profile=resolved_profile,
@@ -1082,6 +1116,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
         sp.add_argument("--harness", choices=DISPATCH_HARNESSES, default=None)
         sp.add_argument("--agent", default=None, help="override OMNI_AGENT identity")
         sp.add_argument("--model", default=None, help="optional model override")
+        sp.add_argument("--provider", default=None, help="optional provider override (requires --model for pi)")
         sp.add_argument(
             "--profile",
             default=None,
@@ -1171,6 +1206,7 @@ def run(opts) -> int:
                 worktrees_dir=wt_dir,
                 agent_id=opts.agent,
                 model=opts.model,
+                provider=opts.provider,
                 base_ref=opts.base_ref,
                 dry_run=not do_execute,
                 execute=do_execute,

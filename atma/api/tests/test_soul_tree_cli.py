@@ -438,7 +438,7 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
     # Add a node
     add_node(
         new_tree,
-        name="Calligraphy",
+        name="Letter Journaling",
         category="mental",
         parent="mental/writing",
         description="Handwriting and brush calligraphy practice.",
@@ -446,27 +446,36 @@ def test_diff_trees_detects_added_removed_moved_and_modified():
         examples=["Practice calligraphy"],
     )
     # Remove a leaf
-    new_tree = remove_node(new_tree, "social/family/parenting")
+    new_tree = remove_node(new_tree, "social/family/co-parenting-coordination")
     # Move a leaf under another parent in the same category
     new_tree = move_node(new_tree, "mental/languages/japanese/grammar", "mental/languages")
     # Modify a node's description and includes rubric
-    piano = new_tree.get("mental/music/piano")
+    piano = new_tree.get("mental/music/djing-and-live-electronic-sets")
     assert piano is not None
     piano.description = "Updated piano practice description."
     piano.includes.append("Jazz chord voicings")
 
     diff = diff_trees(old_tree, new_tree)
-    assert [n["id"] for n in diff["added"]] == ["mental/writing/calligraphy"]
-    assert [n["id"] for n in diff["removed"]] == ["social/family/parenting"]
+    assert [n["id"] for n in diff["added"]] == ["mental/writing/letter-journaling"]
+    assert [n["id"] for n in diff["removed"]] == ["social/family/co-parenting-coordination"]
     assert any(
         m["old_id"] == "mental/languages/japanese/grammar" and m["new_id"] == "mental/languages/grammar"
         for m in diff["moved"]
     )
     assert any(
-        m["id"] == "mental/music/piano" and "description" in m["changes"] and "includes" in m["changes"]
+        m["id"] == "mental/music/djing-and-live-electronic-sets" and "description" in m["changes"] and "includes" in m["changes"]
         for m in diff["modified"]
     )
-    assert diff["summary"] == {"added": 1, "removed": 1, "moved": 1, "modified": 1}
+    # Moving grammar also rewrites governance.prerequisites on japanese, reading, and writing.
+    gov_rewritten = {
+        m["id"] for m in diff["modified"] if set(m["changes"]) == {"governance"}
+    }
+    assert gov_rewritten == {
+        "mental/languages/japanese",
+        "mental/languages/japanese/reading",
+        "mental/languages/japanese/writing",
+    }
+    assert diff["summary"] == {"added": 1, "removed": 1, "moved": 1, "modified": 4}
 
 
 def test_save_tree_deterministic_yaml_roundtrip(tmp_path):
@@ -1012,7 +1021,7 @@ def test_cli_task_lifecycle_end_to_end(atma_db, clean_db):
     assert res.returncode == 0, res.stderr
     comp = json.loads(res.stdout)
     assert comp["task_id"] == t1["id"]
-    assert comp["points_earned"] == 40  # priority 4 * 10
+    assert comp["points_earned"] == 10  # priority does not change points
 
     # Verify completion persisted and non-recurring task deactivated
     res = _run_atma_bin(["task", "show", str(t1["id"]), "--json"], env_extra=env_db)
@@ -1203,7 +1212,7 @@ def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
 
     res = _run_atma_bin(["dharma", "complete", str(created["id"]), "--notes", "Steady", "--json"], env_extra=env_db)
     assert res.returncode == 0, res.stderr
-    assert json.loads(res.stdout)["points_earned"] == 30
+    assert json.loads(res.stdout)["points_earned"] == 10
 
     res = _run_atma_bin(["dharma", "archive", str(created["id"]), "--json"], env_extra=env_db)
     assert res.returncode == 0, res.stderr
@@ -1217,7 +1226,6 @@ def test_cli_dharma_alias_parser_and_lifecycle(atma_db, clean_db):
 def test_wrapper_scripts_resolve_venv_via_git_common_dir(tmp_path):
     wrappers = {
         "atma-train": "utils.classifiers.training",
-        "atma-bakeoff": "utils.classifiers.bakeoff",
         "atma-distill": "utils.classifiers.distill",
         "atma-classify": "utils.classifiers.cli",
     }
@@ -1417,3 +1425,77 @@ def test_cli_probe_suite_formats_bucket_and_min_closeness(monkeypatch, tmp_path,
         )
         assert rc_bad == 2
         assert "--min-closeness must be between 0.0 and 1.0" in capsys.readouterr().err
+
+
+def test_governance_schema_validation_audit_and_cli_show(capsys):
+    """Typed SoulNode.governance validates contracts, cycles, ungraded mastery, and CLI --governance."""
+    tree = load_tree(DEFAULT_TREE_PATH)
+    assert validate_tree(tree) == []
+
+    # All 10 Japanese nodes have typed governance populated and valid
+    jp_nodes = [n for n in tree.nodes if n.id == "mental/languages/japanese" or n.id.startswith("mental/languages/japanese/")]
+    assert len(jp_nodes) == 10
+    for n in jp_nodes:
+        assert isinstance(n.governance, dict)
+        assert n.governance["progress_mode"] == "dual"
+        assert n.governance["modalities"]
+        assert n.governance["dokim"]["mastery_requires_assessment"] is True
+
+    # Invalid governance cases are rejected by validate_tree
+    bad_unknown = tree.copy()
+    bad_unknown.get("mental/languages/japanese/hiragana").governance["bogus_key"] = 1
+    assert any("unknown key(s): bogus_key" in e for e in validate_tree(bad_unknown))
+
+    bad_mode = tree.copy()
+    bad_mode.get("mental/languages/japanese/hiragana").governance["progress_mode"] = "invalid"
+    assert any("progress_mode" in e for e in validate_tree(bad_mode))
+
+    bad_modalities = tree.copy()
+    bad_modalities.get("mental/languages/japanese/hiragana").governance["modalities"] = []
+    assert any("modalities must be a non-empty list" in e for e in validate_tree(bad_modalities))
+
+    bad_mra = tree.copy()
+    bad_mra.get("mental/languages/japanese/hiragana").governance["dokim"]["mastery_requires_assessment"] = False
+    assert any("mastery_requires_assessment must be true" in e for e in validate_tree(bad_mra))
+
+    bad_missing_prereq = tree.copy()
+    bad_missing_prereq.get("mental/languages/japanese/katakana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/nonexistent", "kind": "recommended"}
+    ]
+    assert any("unknown node" in e for e in validate_tree(bad_missing_prereq))
+
+    bad_self_prereq = tree.copy()
+    bad_self_prereq.get("mental/languages/japanese/katakana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/katakana", "kind": "recommended"}
+    ]
+    assert any("cannot reference itself" in e for e in validate_tree(bad_self_prereq))
+
+    # Prerequisite cycle detection (hiragana -> katakana -> hiragana)
+    bad_cycle = tree.copy()
+    bad_cycle.get("mental/languages/japanese/hiragana").governance["prerequisites"] = [
+        {"node": "mental/languages/japanese/katakana", "kind": "recommended"}
+    ]
+    assert any("Prerequisite cycle detected" in e for e in validate_tree(bad_cycle))
+
+    # Strict audit rejects mastery/dual node whose evidence_modes lack any graded assessment mode
+    bad_ungraded = tree.copy()
+    bad_ungraded.get("mental/languages/japanese/listening").governance["dokim"]["evidence_modes"] = [
+        "audio_immersion",
+        "self_report",
+    ]
+    rep = audit_tree(bad_ungraded)
+    assert rep["passed"] is False
+    assert any(e["code"] == "governance_ungraded_mastery" for e in rep["errors"])
+
+    # Clean tree audit includes informational governance summary
+    clean_rep = audit_tree(tree)
+    assert clean_rep["strict_passed"] is True
+    assert clean_rep["summary"]["governance"]["annotated_nodes"] >= 10
+    assert clean_rep["summary"]["governance"]["prerequisite_edges"] >= 10
+
+    # CLI `soul-tree show --governance` renders mode, modalities, and prereqs
+    rc = cli_main(["soul-tree", "show", "--category", "mental", "--governance"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "mental/languages/japanese/hiragana]  (mode=dual; modalities=visual_reading,handwriting)" in out
+    assert "prereqs=hiragana(recommended)" in out

@@ -171,6 +171,15 @@ def test_unfinished_dependencies_graceful_without_table_and_blocks_dispatch_when
                     cur.execute("SELECT pg_catalog.to_regclass('board.card_dependencies')")
                     assert cur.fetchone()[0] is None
                     assert dispatch.unfinished_dependencies(cur, pre_id) == []
+                    # Identity is required before any board command. It does not create the
+                    # dependency table, so dispatch can still run without one.
+                    cur.execute("SET LOCAL search_path = ''")
+                    cur.execute((board_mod.MIGRATIONS / "005_board_identity.sql").read_text(encoding="utf-8"))
+                    pointer = board_mod.load_pointer()
+                    cur.execute(
+                        "insert into board.identity (singleton, repo, board_id) values (true, %s, %s)",
+                        (pointer["repo"], pointer["board_id"]),
+                    )
         finally:
             con.close()
 
@@ -650,7 +659,9 @@ print(json.dumps({{
     info = json.loads(probe.stdout)
     assert info["board_url"] == "postgresql:///board_test"
     assert info["has_secret"] is False
-    assert Path(info["pythonpath"]).resolve() == CORE_DIR.resolve()
+    pythonpath = [Path(part).resolve() for part in info["pythonpath"].split(os.pathsep)]
+    assert pythonpath == [CORE_DIR.resolve(), (REPO_DIR / "lib" / "src").resolve()]
+    assert decoy.resolve() not in pythonpath
 
 
 def test_dispatch_profile_soul_tree_across_all_harnesses(tmp_path):
@@ -1005,3 +1016,205 @@ def test_fetch_sibling_context_savepoint_does_not_abort_transaction(db_url):
     finally:
         con.close()
 
+
+def test_unfenced_domain_folder_rules_discovered_from_manifest_with_fallback(tmp_path):
+    repo = tmp_path / "repo"
+    wt = tmp_path / "wt" / "omni-208"
+    wt.mkdir(parents=True)
+
+    # 1. Temporary custom unfenced domain manifest is discovered automatically
+    custom_dir = repo / ".agents" / "agents" / "kriya"
+    custom_dir.mkdir(parents=True)
+    (custom_dir / "manifest.yaml").write_text(
+        "version: 1\n"
+        "name: kriya\n"
+        "scope: kriya\n"
+        "folder_rules: kriya/AGENTS.md\n"
+        "fence_mode: none\n",
+        encoding="utf-8",
+    )
+    assert "kriya" in dispatch.discover_profiles(repo)
+    assert dispatch.resolve_profile({"domain": "kriya"}, repo_root=repo) == "default"
+
+    custom_prompt = dispatch.build_prompt(
+        {"id": 208, "title": "Custom domain work", "body": "Do work.", "domain": "kriya"},
+        worktree=wt,
+        branch="agent/codex/omni-208-custom-domain-work",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "## Domain Guidance (`kriya`, unfenced)" in custom_prompt
+    assert "Read `kriya/AGENTS.md`" in custom_prompt
+
+    custom_launch = dispatch.build_launch(
+        "codex",
+        custom_prompt,
+        worktree=wt,
+        repo_root=repo,
+        home=tmp_path,
+        profile=dispatch.resolve_profile({"domain": "kriya"}, repo_root=repo),
+    )
+    assert custom_launch.profile == "default"
+    assert "OMNI_SCOPE" not in custom_launch.env
+
+    # 2. Manifest folder_rules overrides _UNFENCED_FOLDER_RULES when present
+    atma_dir = repo / ".agents" / "agents" / "atma"
+    atma_dir.mkdir(parents=True)
+    (atma_dir / "manifest.yaml").write_text(
+        "version: 1\nname: atma\nscope: atma\nfolder_rules: custom_atma/AGENTS.md\n",
+        encoding="utf-8",
+    )
+    atma_override_prompt = dispatch.build_prompt(
+        {"id": 209, "title": "Atma override", "body": "Body.", "domain": "atma"},
+        worktree=wt,
+        branch="agent/codex/omni-209-atma-override",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "## Domain Guidance (`atma`, unfenced)" in atma_override_prompt
+    assert "Read `custom_atma/AGENTS.md`" in atma_override_prompt
+
+    # 3. Missing manifest falls back to _UNFENCED_FOLDER_RULES (including alias omni -> platform)
+    platform_prompt = dispatch.build_prompt(
+        {"id": 210, "title": "Platform fallback", "body": "Body.", "domain": "omni"},
+        worktree=wt,
+        branch="agent/codex/omni-210-platform-fallback",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "## Domain Guidance (`platform`, unfenced)" in platform_prompt
+    assert "Read `core/AGENTS.md`" in platform_prompt
+
+    # 4. Manifest without folder_rules falls back for known domain and omits guidance for custom domain
+    (atma_dir / "manifest.yaml").write_text("version: 1\nname: atma\nscope: atma\n", encoding="utf-8")
+    atma_fallback_prompt = dispatch.build_prompt(
+        {"id": 211, "title": "Atma fallback", "body": "Body.", "domain": "atma"},
+        worktree=wt,
+        branch="agent/codex/omni-211-atma-fallback",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "## Domain Guidance (`atma`, unfenced)" in atma_fallback_prompt
+    assert "Read `atma/AGENTS.md`" in atma_fallback_prompt
+
+    no_rules_dir = repo / ".agents" / "agents" / "empty-dom"
+    no_rules_dir.mkdir(parents=True)
+    (no_rules_dir / "manifest.yaml").write_text(
+        "version: 1\nname: empty-dom\nscope: empty-dom\nfolder_rules: \"   \"\n",
+        encoding="utf-8",
+    )
+    empty_prompt = dispatch.build_prompt(
+        {"id": 212, "title": "No rules", "body": "Body.", "domain": "empty-dom"},
+        worktree=wt,
+        branch="agent/codex/omni-212-no-rules",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "Domain Guidance" not in empty_prompt
+
+    # 5. Fenced domain overridden to profile="default" does not render unfenced Domain Guidance
+    fenced_override = dispatch.build_prompt(
+        {"id": 213, "title": "Fenced override", "body": "Body.", "domain": "soul-tree"},
+        worktree=wt,
+        branch="agent/codex/omni-213-fenced-override",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+        profile="default",
+    )
+    assert "Domain Guidance" not in fenced_override
+
+    # 6. Path-traversal domain names are ignored safely
+    traversal_prompt = dispatch.build_prompt(
+        {"id": 214, "title": "Bad domain", "body": "Body.", "domain": "../kriya"},
+        worktree=wt,
+        branch="agent/codex/omni-214-bad-domain",
+        repo_root=repo,
+        agent_id="codex",
+    )
+    assert "Domain Guidance" not in traversal_prompt
+
+    # 7. Real repo raga manifest is discovered by build_prompt without fencing
+    assert "raga" in dispatch.discover_profiles(REPO_DIR)
+    assert dispatch.resolve_profile({"domain": "raga"}, repo_root=REPO_DIR) == "default"
+    raga_prompt = dispatch.build_prompt(
+        {
+            "id": 203,
+            "title": "Add Raga MVP rhythm jobs",
+            "body": "Ship MVP scheduled rhythm jobs for Raga.",
+            "scope": "base",
+            "domain": "raga",
+            "priority": 3,
+            "review_tier": "auto",
+        },
+        worktree=wt,
+        branch="agent/codex/omni-203-add-raga-mvp-rhythm-jobs",
+        repo_root=REPO_DIR,
+        agent_id="codex",
+    )
+    assert "## Domain Guidance (`raga`, unfenced)" in raga_prompt
+    assert "Read `raga/AGENTS.md`" in raga_prompt
+    assert "OMNI_SCOPE=raga" not in raga_prompt
+
+
+def test_dispatch_raga_domain_discovers_real_manifest_without_scope_fence(db_url, tmp_path):
+    wt_dir = tmp_path / "worktrees"
+
+    b = Board(db_url, actor="antigravity")
+    raga_card = b.add(
+        "Raga rhythm job",
+        body="Consume Spotify telemetry cleanly.",
+        status="ready",
+        domain="raga",
+    )
+    dispatch.delegate(db_url, raga_card["id"], "codex", actor="antigravity")
+
+    plan = dispatch.dispatch_card(
+        raga_card["id"],
+        repo_root=REPO_DIR,
+        worktrees_dir=wt_dir,
+        board_url=db_url,
+        dry_run=True,
+        home=tmp_path,
+    )
+    assert plan.domain == "raga"
+    assert plan.profile == "default"
+    assert plan.env == {"OMNI_AGENT": "codex"}
+    assert "OMNI_SCOPE" not in plan.env
+    assert "## Domain Guidance (`raga`, unfenced)" in plan.prompt
+    assert "Read `raga/AGENTS.md`" in plan.prompt
+
+
+def test_resolve_harness_bin_pi_falls_back_to_managed_agent_bin(tmp_path):
+    managed = _make_executable(tmp_path / ".pi" / "agent" / "bin" / "pi")
+    resolved = dispatch.resolve_harness_bin("pi", env={"PATH": ""}, home=tmp_path)
+    assert resolved == str(managed)
+
+
+def test_build_launch_pi_provider_with_and_without_model(tmp_path):
+    _make_executable(tmp_path / ".pi" / "agent" / "bin" / "pi")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    plan = dispatch.build_launch(
+        "pi",
+        "triage",
+        worktree=wt,
+        model="deepseek/deepseek-v4.1-flash-1214",
+        provider="openrouter",
+        env={"PATH": ""},
+        home=tmp_path,
+        profile="soul-tree",
+        approve=True,
+    )
+    assert plan.env == {"OMNI_AGENT": "pi", "OMNI_SCOPE": "soul-tree"}
+    assert plan.argv[-5:] == [
+        "--approve",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash-1214",
+        "triage",
+    ][-5:]
+    assert "--approve" in plan.argv
+
+    with pytest.raises(dispatch.DispatchError, match="--provider requires --model"):
+        dispatch.build_launch("pi", "triage", worktree=wt, provider="openrouter", env={"PATH": ""}, home=tmp_path)

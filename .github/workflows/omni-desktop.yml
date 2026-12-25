@@ -1,0 +1,195 @@
+name: Omni desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omni-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundle: app
+          - os: windows-latest
+            bundle: nsis
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    # The signing key lives only in the "release" environment, whose policy (set by the owner in
+    # GitHub, not in this file) admits only v* tags and waits for the owner's approval. A branch
+    # that edits this workflow still can't read the key: GitHub refuses the environment to its ref.
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Update stable Rust toolchain
+        run: rustup update stable --no-self-update
+      - name: Install, check, test, and build web frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      - name: Check and test Tauri shell
+        run: |
+          cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo +stable clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo +stable test --manifest-path src-tauri/Cargo.toml --locked
+      - name: A release tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          if [ "v$(tr -d '[:space:]' < ../VERSION)" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $(cat ../VERSION)"
+            exit 1
+          fi
+      # The updater needs signed bundles and a public key built into the app. A release tag signs
+      # with the owner's key (the release environment's secret TAURI_SIGNING_PRIVATE_KEY, optional
+      # _PASSWORD, and the public half in its variable TAURI_UPDATER_PUBKEY). Every other build
+      # signs with a throwaway key made here and points at an address that serves no updates, so
+      # pull requests prove the signed-update pipeline without the real key and their builds never
+      # offer an update. A release without the key still ships, with the updater off.
+      - name: Updater signing
+        id: updater
+        shell: bash
+        env:
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          RELEASE_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          HAS_RELEASE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          conf="$RUNNER_TEMP/updater.conf.json"
+          if [ "$IS_RELEASE" = "true" ]; then
+            if [ "$HAS_RELEASE_KEY" != "true" ] || [ -z "$RELEASE_PUBKEY" ]; then
+              echo "::warning::No updater key (secret TAURI_SIGNING_PRIVATE_KEY, variable TAURI_UPDATER_PUBKEY): this release's desktop apps won't update themselves."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            pub="$RELEASE_PUBKEY"
+          else
+            npx tauri signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
+            pub="$(cat "$RUNNER_TEMP/throwaway.key.pub")"
+            echo "throwaway_key=$RUNNER_TEMP/throwaway.key" >> "$GITHUB_OUTPUT"
+          fi
+          node -e '
+            const [pub, repo, out, release] = process.argv.slice(1);
+            const endpoint = release === "true"
+              ? `https://github.com/${repo}/releases/latest/download/latest.json`
+              : `https://github.com/${repo}/releases/download/no-updates-for-test-builds/latest.json`;
+            const updater = { pubkey: pub, endpoints: [endpoint], requireSignedVersion: true,
+                              windows: { installMode: "passive" } };
+            require("fs").writeFileSync(out, JSON.stringify({ bundle: { createUpdaterArtifacts: true },
+                                                              plugins: { updater } }));
+          ' "$pub" "$REPO" "$conf" "$IS_RELEASE"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "args=--config $conf" >> "$GITHUB_OUTPUT"
+      - name: Package desktop bundle
+        run: npx tauri build --bundles ${{ matrix.bundle }} ${{ steps.updater.outputs.args }}
+        env:
+          RUSTUP_TOOLCHAIN: stable
+          # A path (the throwaway key) or the key itself (a release); empty when the updater is off.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.updater.outputs.enabled == 'true' && (startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || steps.updater.outputs.throwaway_key) || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater.outputs.enabled == 'true' && startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Verify and archive macOS application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=src-tauri/target/release/bundle/macos/Omni.app
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" Omni-mac.zip
+      - name: Collect installers and signed update bundles
+        shell: bash
+        env:
+          UPDATER: ${{ steps.updater.outputs.enabled }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p release-out
+          bundle=src-tauri/target/release/bundle
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cp Omni-mac.zip release-out/
+            updates=("$bundle"/macos/*.app.tar.gz "$bundle"/macos/*.app.tar.gz.sig)
+          else
+            cp "$bundle"/nsis/*.exe release-out/
+            updates=("$bundle"/nsis/*.exe.sig)
+          fi
+          if [ "$UPDATER" = "true" ]; then
+            if [ "${#updates[@]}" -eq 0 ]; then
+              echo "::error::The updater is on but tauri build wrote no signed update bundle"
+              exit 1
+            fi
+            cp "${updates[@]}" release-out/
+          fi
+          ls -l release-out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Omni-${{ matrix.os }}-${{ runner.arch }}
+          path: web/release-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download built installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p release-artifacts
+          gh run download "${GITHUB_RUN_ID}" --dir release-artifacts
+      - name: Build the updater manifest
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          signed=(release-artifacts/*/*.sig)
+          if [ "${#signed[@]}" -eq 0 ]; then
+            echo "::warning::No signed update bundles: this release has no latest.json. It becomes the latest release, so installed desktop apps find no update until the next signed one."
+            exit 0
+          fi
+          python3 scripts/updater_manifest.py --tag "$GITHUB_REF_NAME" --repo "$GH_REPO" \
+            --dir release-artifacts --out release-artifacts/latest.json
+      - name: Attach installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "Omni $tag" --generate-notes
+          fi
+          shopt -s nullglob
+          assets=(release-artifacts/*/*.zip release-artifacts/*/*.exe release-artifacts/*/*.tar.gz
+                  release-artifacts/*/*.sig)
+          [ -f release-artifacts/latest.json ] && assets+=(release-artifacts/latest.json)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "No release installers found to upload" >&2
+            exit 1
+          fi
+          gh release upload "$tag" "${assets[@]}" --clobber

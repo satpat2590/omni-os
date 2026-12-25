@@ -1,0 +1,1141 @@
+# CFA Level I practice bank. Original questions, not CFA Institute material. Format: README.md.
+# `calc` recomputes a numeric answer; atma/api/tests/test_exams.py checks it against the right choice.
+version: 1
+id: cfa
+name: CFA
+revision: 2
+language: en
+node: financial/investing
+pass: {overall: 70, skill: 50}
+note: >-
+  Original practice questions, not from CFA Institute, which neither endorses nor reviews them. A pass here is
+  not a prediction of the real exam: that has 180 questions, and its passing score isn't published.
+
+skills:
+  - {id: ethics, name: Ethics, strand: knowledge, node: financial/investing/investment-ethics-and-standards}
+  - {id: quant, name: Quantitative methods, strand: knowledge, node: mental/mathematics/probability-and-statistics}
+  - {id: economics, name: Economics, strand: knowledge, node: mental/science/economics-and-decision-science}
+  - {id: corporate, name: Corporate issuers, strand: knowledge, node: financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a}
+  - {id: statements, name: Financial statement analysis, strand: knowledge, node: financial/accounting-and-corporate-finance/financial-accounting-and-statements}
+  - {id: equity, name: Equity, strand: knowledge, node: financial/investing/equities-and-index-funds}
+  - {id: fixed-income, name: Fixed income, strand: knowledge, node: financial/investing/fixed-income-and-real-estate}
+  - {id: derivatives, name: Derivatives, strand: knowledge, node: financial/investing/derivatives-and-risk-management}
+  - {id: alternatives, name: Alternative investments, strand: knowledge, node: financial/investing/alternative-investments}
+  - {id: portfolio, name: Portfolio management, strand: knowledge, node: financial/investing/portfolio-management-and-asset-allocation}
+
+levels:
+  - id: level-1
+    name: CFA Level I
+    description: Sixty questions across all ten topics, weighted roughly like the real exam.
+    draw: {ethics: 9, quant: 5, economics: 5, corporate: 5, statements: 7, equity: 7, fixed-income: 7, derivatives: 5, alternatives: 5, portfolio: 5}
+
+bank:
+  level-1:
+    ethics:
+      - instruction: Choose the best answer under the CFA Institute Code and Standards.
+        target: false
+        choices:
+          - q: "Local law is less strict than the Code and Standards. Which must a member follow?"
+            a: ["The Code and Standards", "Local law only", "Whichever the employer prefers", "Whichever the client selects"]
+            why: "Members follow the strictest of the applicable law, regulation, and the Code and Standards."
+          - q: "An analyst combines public filings with nonmaterial nonpublic details from suppliers and concludes a stock is overvalued. The analyst may:"
+            a: ["Trade and recommend on the conclusion", "Trade only after telling the issuer", "Publish but never trade", "Do neither until the details are public"]
+            why: "This is the mosaic theory: public information plus nonmaterial nonpublic information may be used."
+          - q: "A CFO privately tells an analyst that earnings, due next week, will badly miss forecasts. The analyst should first:"
+            a: ["Refrain from trading on it and encourage public disclosure", "Sell clients' shares before the release", "Tell only the largest clients", "Issue a sell report without naming the source"]
+            why: "The information is material and nonpublic. Acting on it, or causing others to, breaks Standard II(A)."
+          - q: "A manager buys shares for their own account shortly before placing a large client order in the same stock. This violates:"
+            a: ["Priority of transactions", "Record retention", "Performance presentation", "Referral fees"]
+            why: "Standard VI(B): client and employer trades come before personal trades. This is front-running."
+          - q: "A member earns a fee for sending clients to a tax adviser. The member must:"
+            a: ["Disclose the arrangement before clients engage the adviser", "Decline every such fee", "Disclose it only when asked", "Pass the whole fee on to the clients"]
+            why: "Standard VI(C) allows referral fees when they are disclosed to clients, prospects and the employer."
+          - q: "A client, pleased with last year's results, offers the manager a holiday trip. The manager should:"
+            a: ["Disclose it to the employer, beforehand if possible", "Refuse, since all client gifts are banned", "Accept without telling anyone", "Accept if it is worth less than the fees paid"]
+            why: "Gifts from clients may be accepted, but must be disclosed because they could lead to favouring that client."
+          - q: "An adviser resigns to join a competitor. Before leaving, the adviser may:"
+            a: ["Make arrangements to start the new job", "Copy the client list", "Ask clients to move with them", "Take the models they built at work"]
+            why: "Preparing to leave is allowed. Client lists and work done for the employer belong to the employer."
+          - q: "Before recommending an investment to an advisory client, a member must first:"
+            a: ["Understand the client's objectives, constraints and experience", "Confirm that other clients have bought it", "Get the issuer's approval", "Guarantee a minimum return"]
+            why: "Suitability, Standard III(C), starts with the client's own circumstances, usually in a policy statement."
+          - q: "Which statement about future results is acceptable?"
+            a: ["This Treasury bill pays its face value at maturity if the issuer does not default", "Our stock fund is guaranteed to beat the index", "You cannot lose money in this strategy", "We promise 12% a year from equities"]
+            why: "Describing an instrument's stated terms is factual. Guaranteeing returns on volatile investments is misrepresentation."
+          - q: "Someone who has passed Level I and is registered for Level II may say they are:"
+            a: ["A Level II candidate in the CFA Program", "A CFA, Level I", "A partial CFA charterholder", "CFA (expected)"]
+            why: "There is no partial designation. Candidates may state facts about their participation in the program."
+          - q: "After the exam, a candidate posts online which topics and formulas were tested. This is:"
+            a: ["A violation, because exam content is confidential", "Allowed once results are out", "Allowed if no exact wording is used", "Allowed among candidates only"]
+            why: "Standard VII(A) bars disclosing questions, and also the broad topics or formulas tested or not tested."
+          - q: "Soft-dollar benefits generated by a client's brokerage should be used to:"
+            a: ["Benefit that client", "Pay the manager's office rent", "Fund the firm's marketing", "Reward the broker's staff"]
+            why: "Client brokerage is the client's asset, so research bought with it must help the investment process for clients."
+          - q: "A new share issue is oversubscribed. The fairest allocation is to:"
+            a: ["Prorate among all clients for whom it is suitable", "Fill the largest accounts first", "Give it to family members' accounts", "Use it to win back unhappy clients"]
+            why: "Standard III(B) requires fair dealing. Oversubscribed issues are prorated among suitable accounts."
+          - q: "Information about a former client may be disclosed when:"
+            a: ["The law requires it", "The relationship has ended", "A colleague is curious", "The client was unprofitable"]
+            why: "Confidentiality covers former clients. Exceptions are illegal activity, legal requirement, or the client's permission."
+          - q: "A company offers to pay for a research report on itself. The analyst may accept:"
+            a: ["A flat fee, disclosed in the report", "A fee that rises with the share price", "Shares in the company, undisclosed", "A bonus for a buy rating"]
+            why: "Issuer-paid research is acceptable for a flat fee not linked to the conclusion, with full disclosure."
+          - q: "A member is offered a supervisor role, but the firm's compliance system is inadequate. The member should:"
+            a: ["Decline in writing until adequate procedures are in place", "Accept and supervise as well as possible", "Accept but disclose it to clients", "Report the firm to the exchange at once"]
+            why: "Guidance for Standard IV(C): without an adequate system, a member should decline supervision in writing."
+          - q: "An analyst repeats another firm's estimates in a report without naming the source. This is:"
+            a: ["Plagiarism, a form of misrepresentation", "Acceptable for numerical data", "Acceptable inside the firm", "A breach of client confidentiality"]
+            why: "Standard I(C): using others' work, including their data and charts, needs attribution."
+          - q: "A client offers a member a bonus, on top of salary, if the account beats its benchmark. The member needs:"
+            a: ["Written consent from all parties involved, including the employer", "No consent, as the client agreed", "Oral approval from a colleague", "Approval from CFA Institute"]
+            why: "Standard IV(B): additional compensation that may conflict with the employer's interest needs written consent."
+          - q: "A trader posts false rumours to push down a stock and then buys it. This is mainly a breach of:"
+            a: ["Market manipulation", "Suitability", "Loyalty to the employer", "Preservation of confidentiality"]
+            why: "Standard II(B) bars practices that distort prices or mislead market participants, including false information."
+          - q: "A member finds that a colleague is falsifying valuations. After reporting it with no result, the member should:"
+            a: ["Dissociate from the activity, resigning if necessary", "Wait for the next audit", "Correct the figures quietly", "Say nothing, since it was reported"]
+            why: "Standard I(A): members must not knowingly take part or assist, and must dissociate from the violation."
+          - q: "Who can claim compliance with the GIPS standards?"
+            a: ["An investment firm, on a firm-wide basis", "An individual manager", "A single composite or fund", "Any CFA charterholder"]
+            why: "GIPS compliance is voluntary and is claimed by a firm for the whole firm, never for one product or person."
+          - q: "Proxy votes on shares held for clients should be cast:"
+            a: ["In the clients' best interests", "Always with management", "In the way that wins the firm new business", "Only when a fee is paid for voting"]
+            why: "Proxies have economic value to clients, so voting them is part of loyalty, prudence and care."
+          - q: "A member's firm asks for a glowing report on a banking client. The member believes the shares are overpriced. The firm should:"
+            a: ["Put the company on a restricted list and give only facts", "Publish a neutral rating instead", "Publish the report under another analyst's name", "Delay the report until the deal closes"]
+            why: "Standard I(B): when a firm won't publish an adverse opinion, a restricted list avoids a misleading one."
+          - q: "A manager uses a third-party research report. Before relying on it, the manager must:"
+            a: ["Make reasonable efforts to check that it is sound", "Rewrite it in their own words", "Get the author's permission", "Wait until it is a month old"]
+            why: "Standard V(A): members need a reasonable basis, and that includes checking the quality of others' research."
+          - q: "In a client report, an analyst must clearly separate:"
+            a: ["Fact from opinion", "Stocks from bonds", "Past from present tense", "Buy ratings from sell ratings"]
+            why: "Standard V(B) requires distinguishing fact from opinion and disclosing the process and its main limits."
+          - q: "An adviser changes a recommendation from buy to sell. The adviser should tell:"
+            a: ["All clients who received the first advice, fairly", "The largest clients first", "Only clients who ask", "Only clients who still hold it, after selling their own"]
+            why: "Standard III(B): changes in advice should reach clients fairly, before or at the same time as others."
+          - q: "A manager follows a client's directed brokerage instruction that costs the client best execution. The manager should:"
+            a: ["Tell the client about the likely effect", "Ignore the instruction", "Hide the extra cost", "End the relationship"]
+            why: "The client may direct brokerage, but should know they may not get best execution."
+          - q: "An analyst owns shares in a company they cover. The analyst must:"
+            a: ["Disclose the holding prominently", "Never write about the company", "Sell only after publishing", "Mention it only to the issuer"]
+            why: "Standard VI(A): members disclose matters that could reasonably impair independence or objectivity."
+          - q: "Outside working hours, a member is convicted of fraud unrelated to work. This is:"
+            a: ["Misconduct under the Standards", "Not covered, as it was outside work", "A breach only if clients complain", "A breach only of local law"]
+            why: "Standard I(D) covers any act involving dishonesty, fraud or deceit that reflects badly on professional integrity."
+          - q: "A manager shows performance only for accounts still open, leaving out closed ones. This is most clearly a problem of:"
+            a: ["Misleading performance presentation", "Referral fees", "Priority of transactions", "Client confidentiality"]
+            why: "Standard III(D): performance should be fair, accurate and complete. Dropping closed accounts creates survivorship bias."
+          - q: "A pension fund's manager owes a duty of loyalty mainly to the:"
+            a: ["Plan's beneficiaries", "Company that sponsors the plan", "Trustee who hired the manager", "Broker who executes trades"]
+            why: "The client is the plan and its beneficiaries, not the person or firm that appointed the manager."
+          - q: "A member believes a government will soon change a rule, based on their own analysis of public speeches. They may:"
+            a: ["Trade on that analysis", "Trade only after the rule changes", "Trade only for clients", "Not trade, as it is inside information"]
+            why: "Conclusions from public information are not material nonpublic information."
+          - q: "A firm's compliance officer finds a violation by an employee. The supervisor's first step should be to:"
+            a: ["Investigate promptly and limit the employee's activities", "Wait for the annual review", "Warn the employee verbally and close the matter", "Transfer the employee to another office"]
+            why: "Standard IV(C): respond promptly, investigate thoroughly, and restrict the wrongdoer until it is resolved."
+          - q: "A member's supervisor asks them to sign a client report they know is false. The member should:"
+            a: ["Refuse to sign and dissociate from the report", "Sign, as the supervisor is responsible", "Sign, but keep a private note", "Sign once a colleague has signed"]
+            why: "Standards I(A) and I(C): members must not knowingly take part in a violation or misrepresentation, whoever asks."
+          - q: "An analyst visits a company's remote mine. To protect independence, travel should ideally be:"
+            a: ["Paid for by the analyst's own firm", "Paid for by the mine's owner", "Paid for by a client", "Upgraded by the issuer as thanks"]
+            why: "Standard I(B). Modest issuer-paid transport is tolerated only when commercial travel isn't available."
+          - q: "How should an IPO share allocation for a manager's spouse, who is a regular fee-paying client, be treated?"
+            a: ["Like any other client's account", "Always last", "Always first", "Banned in every case"]
+            why: "Family accounts that are ordinary client accounts should be neither favoured nor disadvantaged."
+          - q: "The research records that support a member's recommendations belong to the:"
+            a: ["Firm", "Analyst who wrote them", "Client", "Issuer being studied"]
+            why: "Standard V(C). An analyst who leaves can't take them without the employer's permission."
+
+    quant:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "What is the present value of $10,000 due in 5 years at 6% a year, compounded annually?"
+            a: ["$7,473", "$7,692", "$7,050", "$13,382"]
+            calc: "10000 / 1.06**5"
+            why: "PV = FV / (1 + r)^n = 10,000 / 1.06^5."
+          - q: "A stated annual rate of 8% is compounded quarterly. The effective annual rate is closest to:"
+            a: ["8.24%", "8.00%", "8.16%", "8.33%"]
+            calc: "((1 + 0.08/4)**4 - 1) * 100"
+            why: "EAR = (1 + 0.08/4)^4 - 1. The 8.16% choice is semiannual and 8.33% is continuous compounding."
+          - q: "Annual returns are +20%, -10% and +5%. The geometric mean return is closest to:"
+            a: ["4.28%", "5.00%", "4.47%", "13.40%"]
+            calc: "((1.2 * 0.9 * 1.05)**(1/3) - 1) * 100"
+            why: "(1.20 x 0.90 x 1.05)^(1/3) - 1. The arithmetic mean, 5%, overstates compound growth."
+          - q: "Which return measure is not affected by the timing and size of client cash flows?"
+            a: ["Time-weighted", "Money-weighted", "Internal rate of return", "Holding period gain in dollars"]
+            why: "Time-weighted return links subperiod returns, so it suits judging managers who don't control cash flows."
+          - q: "A perpetuity pays $5 a year, starting in one year. At a required return of 8%, its value is:"
+            a: ["$62.50", "$40.00", "$67.50", "$57.87"]
+            calc: "5 / 0.08"
+            why: "Value of a perpetuity = payment / rate."
+          - q: "The economy expands with probability 60%. A firm beats forecasts with probability 70% in an expansion and 20% otherwise. Given a beat, the probability of an expansion is:"
+            a: ["84%", "70%", "60%", "42%"]
+            calc: "0.6*0.7 / (0.6*0.7 + 0.4*0.2) * 100"
+            why: "Bayes' formula: 0.42 / (0.42 + 0.08)."
+          - q: "A fund has a mean return of 8% and a standard deviation of 12%. Its coefficient of variation is:"
+            a: ["1.50", "0.67", "0.96", "4.00"]
+            calc: "12 / 8"
+            why: "CV = standard deviation / mean: risk per unit of return."
+          - q: "A sample of 100 has a standard deviation of 20. The standard error of the mean is:"
+            a: ["2.0", "0.2", "20.0", "4.5"]
+            calc: "20 / 100**0.5"
+            why: "Standard error = s / square root of n."
+          - q: "A sample mean is 8% with a standard error of 2%. Using z = 1.96, the 95% confidence interval is:"
+            a: ["4.08% to 11.92%", "6.00% to 10.00%", "6.04% to 9.96%", "2.84% to 13.16%"]
+            why: "8% plus or minus 1.96 x 2%."
+          - q: "A Type I error is:"
+            a: ["Rejecting a true null hypothesis", "Failing to reject a false null", "Using too small a sample", "Choosing the wrong test statistic"]
+            why: "Its probability is the significance level. Failing to reject a false null is a Type II error."
+          - q: "A test gives a p-value of 0.03. At the 5% significance level, you should:"
+            a: ["Reject the null hypothesis", "Fail to reject the null", "Accept the null as true", "Raise the significance level to 10%"]
+            why: "Reject when the p-value is below the significance level. At 1% you would not reject."
+          - q: "Holding the significance level constant, a larger sample:"
+            a: ["Raises the power of the test", "Raises the Type I error rate", "Raises the Type II error rate", "Has no effect on power"]
+            why: "A larger sample cuts the chance of a Type II error, and power is 1 minus that chance."
+          - q: "In a unimodal distribution with positive skew:"
+            a: ["Mean > median > mode", "Mode > median > mean", "Mean = median = mode", "Median > mean > mode"]
+            why: "A long right tail pulls the mean furthest to the right."
+          - q: "Two assets have a covariance of 0.012 and standard deviations of 20% and 10%. Their correlation is:"
+            a: ["0.60", "0.24", "0.06", "0.36"]
+            calc: "0.012 / (0.2 * 0.1)"
+            why: "Correlation = covariance / product of the standard deviations."
+          - q: "A regression explains 60 of a total sum of squares of 80. Its R-squared is:"
+            a: ["0.75", "0.25", "0.60", "1.33"]
+            calc: "60 / 80"
+            why: "R-squared = explained variation / total variation."
+          - q: "A stock rises from 100 to 110. Its continuously compounded return is closest to:"
+            a: ["9.53%", "10.00%", "9.09%", "10.52%"]
+            calc: "log(110/100) * 100"
+            why: "ln(110/100)."
+          - q: "A portfolio has an expected return of 9% and a standard deviation of 12%. With a threshold of 3%, its safety-first ratio is:"
+            a: ["0.50", "0.75", "0.25", "2.00"]
+            calc: "(9 - 3) / 12"
+            why: "Roy's ratio = (expected return - threshold) / standard deviation. Higher is safer."
+          - q: "A nonparametric test is most suitable when:"
+            a: ["The data are ranks", "The population is normal", "The sample is very large", "Population variance is known"]
+            why: "Nonparametric tests make few assumptions about distributions, so they suit ranks, outliers and small non-normal samples."
+          - q: "You invest $1,000 at the end of each year for 3 years at 5%. Just after the last deposit you have:"
+            a: ["$3,152.50", "$3,000.00", "$3,310.13", "$3,150.00"]
+            calc: "1000 * (1.05**3 - 1) / 0.05"
+            why: "Future value of an ordinary annuity. The $3,310 choice treats deposits as made at the start of each year."
+          - q: "A $200,000 loan is repaid with 10 equal annual payments at 6%. Each payment is closest to:"
+            a: ["$27,174", "$20,000", "$32,000", "$25,635"]
+            calc: "200000 * 0.06 / (1 - 1.06**-10)"
+            why: "Payment = PV x r / (1 - (1 + r)^-n). The $25,635 choice assumes payments at the start of each year."
+          - q: "An interest rate can be broken into the real risk-free rate plus:"
+            a: ["Premiums for inflation, default, liquidity and maturity", "The dividend yield and growth", "Beta times the market return", "Taxes and transaction costs"]
+            why: "Each premium pays the lender for one kind of risk or loss."
+          - q: "A share bought at $40 pays a $2 dividend and is sold at $43. The holding period return is:"
+            a: ["12.5%", "7.5%", "5.0%", "11.6%"]
+            calc: "(43 - 40 + 2) / 40 * 100"
+            why: "(Price change + income) / opening price."
+          - q: "The harmonic mean is most suitable for averaging:"
+            a: ["The price paid per share when investing equal sums", "Annual returns on a fund over time", "Test scores", "Correlations"]
+            why: "Equal money buys more shares when prices are low, which the harmonic mean captures."
+          - q: "For the same set of unequal positive numbers, which order is right?"
+            a: ["Harmonic < geometric < arithmetic", "Arithmetic < geometric < harmonic", "Geometric < harmonic < arithmetic", "All three are equal"]
+            why: "The gap widens as the numbers vary more. They are equal only when all values are the same."
+          - q: "Compared with a normal distribution, a leptokurtic one has:"
+            a: ["Fatter tails", "Thinner tails", "No skew by definition", "A lower peak"]
+            why: "Excess kurtosis above zero means more extreme outcomes than a normal model predicts."
+          - q: "Events A and B are independent with probabilities 0.4 and 0.5. The probability that at least one happens is:"
+            a: ["0.70", "0.90", "0.20", "0.50"]
+            calc: "0.4 + 0.5 - 0.4*0.5"
+            why: "P(A or B) = P(A) + P(B) - P(A and B)."
+          - q: "A share returns 20% with probability 0.3, 10% with probability 0.5 and -10% with probability 0.2. Its expected return is:"
+            a: ["9.0%", "6.7%", "11.0%", "13.0%"]
+            calc: "0.3*20 + 0.5*10 + 0.2*-10"
+            why: "Weight each outcome by its probability."
+          - q: "In a normal distribution, about what share of outcomes lies within one standard deviation of the mean?"
+            a: ["68%", "50%", "90%", "95%"]
+            why: "About 95% lies within two standard deviations and 99% within 2.58."
+          - q: "The central limit theorem says that, for large samples, the sample mean is approximately:"
+            a: ["Normal, whatever the population's shape", "Normal, only if the population is", "Uniform", "Equal to the median"]
+            why: "Its variance is the population variance / n. A sample of 30 is often treated as large enough."
+          - q: "With a small sample and unknown population variance, a confidence interval for a normal mean uses the:"
+            a: ["t-distribution", "z-distribution", "Chi-square distribution", "F-distribution"]
+            why: "The t-distribution has fatter tails, which allows for the uncertainty in the estimated variance."
+          - q: "Which test compares the variances of two normal populations?"
+            a: ["F-test", "Paired t-test", "z-test", "Rank correlation test"]
+            why: "The F-statistic is a ratio of sample variances. A chi-square test is for one variance."
+          - q: "A regression gives: return = 1.0 + 0.8 x market return. If the market returns 10%, the predicted return is:"
+            a: ["9.0%", "8.0%", "11.0%", "18.0%"]
+            calc: "1.0 + 0.8*10"
+            why: "Intercept + slope x the independent variable."
+          - q: "In a linear regression, error variance that changes across observations is called:"
+            a: ["Heteroskedasticity", "Autocorrelation", "Multicollinearity", "Stationarity"]
+            why: "It breaks the constant-variance assumption, so standard errors become unreliable."
+          - q: "Testing many trading rules on one data set until one appears to work is called:"
+            a: ["Data snooping", "Look-ahead bias", "Time-period bias", "Stratified sampling"]
+            why: "Some rule will fit by luck. Testing on new, out-of-sample data exposes it."
+          - q: "A model does very well on its training data but poorly on new data. It is most likely:"
+            a: ["Overfitted", "Underfitted", "Unbiased", "Unsupervised"]
+            why: "It learned noise. Simpler models and cross-validation help."
+
+    economics:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "In the short run, a firm should shut down when price falls below:"
+            a: ["Average variable cost", "Average total cost", "Average fixed cost", "Marginal revenue"]
+            why: "Between AVC and ATC, operating still covers some fixed cost. Below AVC every unit adds to the loss."
+          - q: "In long-run equilibrium under perfect competition, firms earn:"
+            a: ["Zero economic profit", "Zero accounting profit", "Positive economic profit", "Negative economic profit"]
+            why: "Free entry and exit drive economic profit to zero. Accounting profit still covers opportunity cost."
+          - q: "A monopolist maximises profit where:"
+            a: ["Marginal revenue equals marginal cost", "Price equals marginal cost", "Price equals average total cost", "Total revenue is highest"]
+            why: "Every profit-maximising firm sets MR = MC. A monopolist's price is then above marginal cost."
+          - q: "Price rises 5% and the quantity demanded falls 10%. Own-price elasticity is:"
+            a: ["-2.0", "-0.5", "-5.0", "-15.0"]
+            calc: "-10 / 5"
+            why: "Percentage change in quantity / percentage change in price. Demand here is elastic."
+          - q: "Nominal GDP is 660 and real GDP is 600. The GDP deflator is:"
+            a: ["110", "91", "106", "160"]
+            calc: "660 / 600 * 100"
+            why: "Deflator = nominal GDP / real GDP x 100."
+          - q: "A country has a comparative advantage in a good when it has the lower:"
+            a: ["Opportunity cost of producing it", "Wage rate", "Labour hours per unit", "Money price of the good"]
+            why: "Fewer inputs per unit is absolute advantage. Trade gains come from differences in opportunity cost."
+          - q: "Which central bank action is expansionary?"
+            a: ["Buying government bonds", "Raising the policy rate", "Raising reserve requirements", "Selling government bonds"]
+            why: "Buying bonds adds reserves to the banking system and lowers short-term rates."
+          - q: "The crowding-out effect says that government borrowing:"
+            a: ["Raises interest rates and cuts private investment", "Lowers interest rates and lifts investment", "Lowers taxes in the long run", "Shrinks the money supply directly"]
+            why: "More demand for loanable funds pushes rates up, offsetting part of a fiscal stimulus."
+          - q: "A fixed-basket consumer price index overstates inflation partly because consumers:"
+            a: ["Switch to cheaper substitutes", "Save more as prices rise", "Buy only imported goods", "Ignore changes in relative prices"]
+            why: "Substitution bias. New products and quality improvements push the same way."
+          - q: "Unemployment caused by a recession is called:"
+            a: ["Cyclical", "Frictional", "Structural", "Voluntary"]
+            why: "Frictional is normal job search, structural is a skills or location mismatch. Neither depends on the cycle."
+          - q: "One euro goes from $1.10 to $1.21. Against the dollar, the euro has:"
+            a: ["Appreciated 10%", "Appreciated 11%", "Depreciated 9%", "Depreciated 11%"]
+            calc: "(1.21/1.10 - 1) * 100"
+            why: "It takes more dollars to buy a euro: 1.21 / 1.10 - 1. The dollar fell about 9%."
+          - q: "Spot is $1.20 per euro. One-year rates are 4% in dollars and 2% in euros. The no-arbitrage one-year forward is closest to:"
+            a: ["$1.2235", "$1.1769", "$1.2240", "$1.2000"]
+            calc: "1.2 * 1.04 / 1.02"
+            why: "Covered interest parity: 1.20 x 1.04 / 1.02. The low-rate currency trades at a forward premium."
+          - q: "Four firms have market shares of 40%, 30%, 20% and 10%. The Herfindahl-Hirschman Index, using whole percentages, is:"
+            a: ["3,000", "2,500", "10,000", "90"]
+            calc: "40**2 + 30**2 + 20**2 + 10**2"
+            why: "Sum the squared market shares: 1,600 + 900 + 400 + 100."
+          - q: "A small country imposes a tariff on imports. In that country:"
+            a: ["Consumer surplus falls and producer surplus rises", "Consumer surplus rises and producer surplus falls", "Both rise", "Both are unchanged"]
+            why: "The domestic price rises. Some of the consumer loss goes to producers and government; the rest is deadweight loss."
+          - q: "Which is a leading economic indicator?"
+            a: ["Building permits", "Unemployment duration", "Industrial production", "Outstanding commercial loans"]
+            why: "Permits come before construction. Production is coincident; unemployment duration and loans lag."
+          - q: "The cross-price elasticity of demand between two goods is positive. The goods are:"
+            a: ["Substitutes", "Complements", "Inferior goods", "Unrelated"]
+            why: "When one gets dearer, demand for the other rises."
+          - q: "When marginal cost is below average total cost, average total cost is:"
+            a: ["Falling", "Rising", "At its minimum", "Constant"]
+            why: "Each extra unit costs less than the average, pulling it down. They cross at the minimum of average total cost."
+          - q: "Economies of scale mean that, as output grows in the long run:"
+            a: ["Cost per unit falls", "Total cost falls", "Marginal revenue rises", "Fixed cost per unit rises"]
+            why: "Causes include specialisation and spreading fixed costs. Past some size, diseconomies can set in."
+          - q: "Many firms sell differentiated products and entry is easy. This market structure is:"
+            a: ["Monopolistic competition", "Perfect competition", "Oligopoly", "Monopoly"]
+            why: "Each firm has some pricing power from its brand, but entry removes economic profit in the long run."
+          - q: "In a prisoner's dilemma between two firms, the Nash equilibrium is one where:"
+            a: ["Neither gains by changing its choice alone", "Both earn the highest joint profit", "One firm leaves the market", "Prices equal zero"]
+            why: "Each acts best given the other's choice, even though both would do better by cooperating."
+          - q: "GDP measured by spending equals:"
+            a: ["C + I + G + (X - M)", "C + S + T", "C + I + G - (X - M)", "Wages + profits + imports"]
+            why: "Consumption, investment, government spending and net exports."
+          - q: "Consumption is 700, investment 150, government spending 200, exports 100 and imports 130. GDP is:"
+            a: ["1,020", "1,280", "1,080", "1,150"]
+            calc: "700 + 150 + 200 + 100 - 130"
+            why: "Imports are subtracted because they were made abroad."
+          - q: "The marginal propensity to consume is 0.8, with no taxes or imports. The fiscal multiplier is:"
+            a: ["5.0", "1.25", "0.8", "4.0"]
+            calc: "1 / (1 - 0.8)"
+            why: "1 / (1 - MPC)."
+          - q: "Stagflation is a combination of:"
+            a: ["High inflation and high unemployment", "Low inflation and high growth", "Falling prices and low unemployment", "High growth and high inflation"]
+            why: "It usually follows a fall in aggregate supply, such as an oil price shock."
+          - q: "The nominal policy rate is 5% and expected inflation is 3%. By the Fisher effect, the real rate is about:"
+            a: ["2%", "8%", "15%", "4%"]
+            calc: "5 - 3"
+            why: "Nominal rate = real rate + expected inflation, approximately."
+          - q: "Monetary policy is contractionary when the policy rate is:"
+            a: ["Above the neutral rate", "Below the neutral rate", "Equal to inflation", "Equal to the neutral rate"]
+            why: "The neutral rate neither speeds nor slows the economy: trend real growth + target inflation."
+          - q: "Which is an automatic stabiliser?"
+            a: ["Unemployment benefits", "A new highway programme", "A one-off tax rebate law", "Central bank bond purchases"]
+            why: "Benefits rise and tax receipts fall in a recession without any new decision."
+          - q: "A country that lets capital move freely and fixes its exchange rate must give up:"
+            a: ["Independent monetary policy", "Foreign trade", "Fiscal policy", "Membership of trade agreements"]
+            why: "This is the impossible trinity: only two of the three can be had together."
+          - q: "A country runs a current account deficit. Its financial account must show:"
+            a: ["Net inflows of foreign capital", "Net outflows of capital", "A balance of zero", "A fall in foreign ownership"]
+            why: "The balance of payments must balance: the deficit is funded by selling assets or borrowing abroad."
+          - q: "One dollar buys 150 yen and one euro buys 1.10 dollars. One euro buys:"
+            a: ["165 yen", "136 yen", "151 yen", "149 yen"]
+            calc: "150 * 1.10"
+            why: "Cross rate: yen per dollar x dollars per euro."
+          - q: "Which trading bloc also lets labour and capital move freely but keeps separate economic policies?"
+            a: ["Common market", "Free trade area", "Customs union", "Monetary union"]
+            why: "A customs union adds common external tariffs. A common market then frees labour and capital."
+          - q: "A firm lays off workers late in a slowdown and rehires late in a recovery. Unemployment is therefore a:"
+            a: ["Lagging indicator", "Leading indicator", "Coincident indicator", "Random series"]
+            why: "Firms cut hours before staff, and add overtime before hiring."
+
+    corporate:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A firm is 60% equity costing 12% and 40% debt costing 6% before tax. The tax rate is 25%. Its WACC is:"
+            a: ["9.0%", "9.6%", "8.4%", "7.2%"]
+            calc: "(0.6*0.12 + 0.4*0.06*(1-0.25)) * 100"
+            why: "0.60 x 12% + 0.40 x 6% x (1 - 0.25). The 9.6% choice forgets the tax shield."
+          - q: "A project costs 1,000 today and pays 600 at the end of each of the next two years. At 10%, its NPV is closest to:"
+            a: ["41", "200", "91", "-41"]
+            calc: "-1000 + 600/1.1 + 600/1.1**2"
+            why: "-1,000 + 600/1.10 + 600/1.10^2."
+          - q: "For mutually exclusive projects, NPV and IRR give different rankings. The firm should follow:"
+            a: ["NPV", "IRR", "Payback period", "The average of the two ranks"]
+            why: "NPV measures the value added and assumes reinvestment at the required return, which is more realistic."
+          - q: "Inventory is held 50 days, receivables are collected in 40 days and suppliers are paid in 30 days. The cash conversion cycle is:"
+            a: ["60 days", "120 days", "20 days", "40 days"]
+            calc: "50 + 40 - 30"
+            why: "Days of inventory + days of receivables - days of payables."
+          - q: "Under Modigliani-Miller with no taxes or other frictions, higher leverage:"
+            a: ["Leaves firm value unchanged", "Raises firm value", "Lowers firm value", "Lowers the cost of equity"]
+            why: "The cost of equity rises just enough to offset the cheaper debt, so WACC and value don't move."
+          - q: "An unlevered firm is worth 500. It adds 200 of permanent debt at a 25% tax rate. By Modigliani-Miller with taxes, it is worth:"
+            a: ["550", "500", "700", "450"]
+            calc: "500 + 0.25*200"
+            why: "Levered value = unlevered value + tax rate x debt."
+          - q: "The principal-agent conflict in a listed company is mainly between:"
+            a: ["Shareholders and managers", "Suppliers and customers", "Auditors and regulators", "Employees and unions"]
+            why: "Managers (agents) run the firm for shareholders (principals) and may put their own interests first."
+          - q: "Contribution margin is 400 and operating income is 100. The degree of operating leverage is:"
+            a: ["4.0", "0.25", "3.0", "5.0"]
+            calc: "400 / 100"
+            why: "DOL = contribution margin / operating income. A 1% rise in units lifts operating income 4%."
+          - q: "The risk-free rate is 3%, beta is 1.2 and the equity risk premium is 5%. By the CAPM, the cost of equity is:"
+            a: ["9.0%", "5.4%", "8.0%", "9.6%"]
+            calc: "3 + 1.2*5"
+            why: "3% + 1.2 x 5%. The premium is already net of the risk-free rate."
+          - q: "Which should be left out of a project's cash flows?"
+            a: ["Market research already paid for", "Lost sales of an existing product", "The after-tax sale value of old equipment", "Extra working capital"]
+            why: "Sunk costs can't be changed by the decision. Cannibalised sales and opportunity costs do count."
+          - q: "Pecking order theory says firms prefer to raise funds in this order:"
+            a: ["Internal funds, debt, equity", "Equity, debt, internal funds", "Debt, equity, internal funds", "Debt, internal funds, equity"]
+            why: "Managers choose the source that sends the weakest signal, and issuing equity may suggest overvaluation."
+          - q: "A key weakness of the simple payback period is that it ignores:"
+            a: ["The time value of money", "The initial outlay", "Early cash flows", "The project's size"]
+            why: "It also ignores every cash flow after the payback date. Discounted payback fixes only the first problem."
+          - q: "The right to stop a project early and sell its assets is best described as:"
+            a: ["An abandonment option", "A sunk cost", "A growth option", "A financing decision"]
+            why: "Real options add value. Overall NPV = NPV without the option + option value - option cost."
+          - q: "Cash is 50, marketable securities 30, receivables 70, inventory 60 and current liabilities 100. The quick ratio is:"
+            a: ["1.5", "2.1", "0.8", "1.2"]
+            calc: "(50 + 30 + 70) / 100"
+            why: "The quick ratio leaves out inventory. Including it gives the current ratio, 2.1."
+          - q: "Which is a disadvantage of the corporate form in many countries?"
+            a: ["Profits can be taxed twice", "Owners have unlimited liability", "Shares can't be transferred", "Life ends with the founder"]
+            why: "Profit is taxed at the company and again when paid out as dividends."
+          - q: "An audit committee protects shareholders best when its members are:"
+            a: ["Independent directors", "Senior executives", "Chosen by the CFO", "Partners of the audit firm"]
+            why: "Independence from management lets the committee oversee reporting and the external auditor."
+          - q: "A company's bonds yield 7% and its tax rate is 30%. Its after-tax cost of debt is:"
+            a: ["4.9%", "7.0%", "2.1%", "9.1%"]
+            calc: "7 * (1 - 0.30)"
+            why: "Yield x (1 - tax rate). Use the market yield, not the coupon."
+          - q: "Preferred shares pay a $4 dividend and trade at $50. The cost of preferred equity is:"
+            a: ["8.0%", "12.5%", "4.0%", "6.0%"]
+            calc: "4 / 50 * 100"
+            why: "Dividend / price, with no tax adjustment, as preferred dividends aren't deductible."
+          - q: "A project's internal rate of return is the discount rate at which:"
+            a: ["NPV is zero", "NPV is highest", "Payback is one year", "Cash flows are all positive"]
+            why: "Accept an independent project if its IRR is above the required return."
+          - q: "Cash flows that change sign more than once can give a project:"
+            a: ["Several IRRs", "Several NPVs at one rate", "No payback period", "A negative cost of capital"]
+            why: "NPV has a single value at any given discount rate, so it stays reliable."
+          - q: "After-tax operating profit is 90 and average invested capital is 600. Return on invested capital is:"
+            a: ["15.0%", "6.7%", "12.5%", "54.0%"]
+            calc: "90 / 600 * 100"
+            why: "Value is created when ROIC is above the cost of capital."
+          - q: "Operating income is 100 and interest expense is 20. With no preferred dividends, the degree of financial leverage is:"
+            a: ["1.25", "5.00", "0.80", "1.20"]
+            calc: "100 / (100 - 20)"
+            why: "Operating income / (operating income - interest)."
+          - q: "Fixed costs are 300,000. Each unit sells for $25 and costs $15 to make. The operating breakeven is:"
+            a: ["30,000 units", "12,000 units", "20,000 units", "7,500 units"]
+            calc: "300000 / (25 - 15)"
+            why: "Fixed costs / contribution per unit."
+          - q: "Supplier terms are 2/10, net 30. Skipping the discount and paying on day 30 costs, per year, closest to:"
+            a: ["44.6%", "36.7%", "24.0%", "2.0%"]
+            calc: "((1 + 0.02/0.98)**(365/20) - 1) * 100"
+            why: "(1 + 2/98)^(365/20) - 1. You pay 2/98 to borrow for 20 days."
+          - q: "The static trade-off theory balances the tax benefit of debt against:"
+            a: ["The costs of financial distress", "The cost of issuing dividends", "Inventory holding costs", "The risk-free rate"]
+            why: "The best capital structure is where the extra tax shield just equals the extra expected distress cost."
+          - q: "Which usually gives a company the most control to a small group of owners?"
+            a: ["Dual-class shares", "One share, one vote", "Cumulative voting", "Independent chair"]
+            why: "Super-voting shares let founders keep control with a minority of the equity."
+          - q: "Cumulative voting for directors mainly helps:"
+            a: ["Minority shareholders", "The chief executive", "Bondholders", "The external auditor"]
+            why: "Shareholders may put all their votes on one candidate, which makes a minority seat more likely."
+          - q: "Lenders worry that, after borrowing, shareholders will choose projects that are:"
+            a: ["Too risky", "Too safe", "Too small", "Fully hedged"]
+            why: "Shareholders keep the upside while lenders share the downside. Covenants limit this conflict."
+          - q: "In a limited partnership, limited partners:"
+            a: ["Can lose only what they invested", "Run the business day to day", "Have unlimited liability", "Must be employees"]
+            why: "The general partner runs the business and carries unlimited liability."
+          - q: "Which source of short-term funds depends most on the firm's credit quality?"
+            a: ["Commercial paper", "Factoring receivables", "Secured bank loan", "Trade credit"]
+            why: "Commercial paper is unsecured and mostly issued by large, highly rated firms."
+
+    statements:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "Prices are rising and inventory is stable. Compared with LIFO, FIFO reports:"
+            a: ["Higher net income", "Higher cost of goods sold", "Lower ending inventory", "Lower income taxes"]
+            why: "FIFO expenses the older, cheaper units, so cost of sales is lower and profit and inventory are higher."
+          - q: "Net income is 100, depreciation 30, receivables rose 20 and payables rose 10. Cash flow from operations is:"
+            a: ["120", "140", "100", "160"]
+            calc: "100 + 30 - 20 + 10"
+            why: "Add back noncash expenses, subtract increases in operating assets, add increases in operating liabilities."
+          - q: "Net margin is 5%, asset turnover 1.2 and the equity multiplier 2.5. Return on equity is:"
+            a: ["15.0%", "8.7%", "6.0%", "12.5%"]
+            calc: "5 * 1.2 * 2.5"
+            why: "DuPont: margin x turnover x leverage."
+          - q: "Net income is 500, preferred dividends are 50 and the weighted average of common shares is 150. Basic EPS is:"
+            a: ["3.00", "3.33", "3.67", "2.50"]
+            calc: "(500 - 50) / 150"
+            why: "Only income available to common shareholders counts: (500 - 50) / 150."
+          - q: "Under US GAAP, interest paid is classified as a cash flow from:"
+            a: ["Operating activities", "Financing activities", "Investing activities", "Either operating or financing"]
+            why: "US GAAP fixes it as operating. IFRS has allowed operating or financing."
+          - q: "In the first year, capitalising a cost instead of expensing it gives:"
+            a: ["Higher net income and higher operating cash flow", "Lower net income and higher operating cash flow", "Higher net income and lower operating cash flow", "Lower net income and lower total assets"]
+            why: "The cost moves to the balance sheet and to investing cash flow, then is depreciated over time."
+          - q: "Cost of goods sold is 800 and average inventory is 160. Inventory turnover is:"
+            a: ["5.0", "0.2", "73.0", "6.4"]
+            calc: "800 / 160"
+            why: "Cost of goods sold / average inventory. That is about 73 days of inventory on hand."
+          - q: "Tax depreciation runs faster than book depreciation in an asset's early years. This creates a:"
+            a: ["Deferred tax liability", "Deferred tax asset", "Permanent difference", "Tax loss carryforward"]
+            why: "Taxable income is below accounting income now and above it later, so tax is owed in the future."
+          - q: "Which inventory method do IFRS standards prohibit?"
+            a: ["LIFO", "FIFO", "Weighted average cost", "Specific identification"]
+            why: "US GAAP permits LIFO, so analysts adjust with the LIFO reserve when comparing firms."
+          - q: "Under the current standards, revenue is recognised when:"
+            a: ["A performance obligation is satisfied", "Cash is received", "The contract is signed", "The invoice is sent"]
+            why: "Control of the good or service passes to the customer at a point in time or over time."
+          - q: "Equipment costs $100,000, has a residual value of $10,000 and lasts 9 years. Annual straight-line depreciation is:"
+            a: ["$10,000", "$11,111", "$12,222", "$9,000"]
+            calc: "(100000 - 10000) / 9"
+            why: "(Cost - residual value) / useful life."
+          - q: "Cash flow from operations is 200 after paying interest of 40, capital spending is 90 and the tax rate is 25%. Under US GAAP, free cash flow to the firm is:"
+            a: ["140", "110", "150", "80"]
+            calc: "200 + 40*(1-0.25) - 90"
+            why: "CFO + after-tax interest - fixed capital investment."
+          - q: "Which audit opinion says the statements are fairly presented?"
+            a: ["Unqualified", "Qualified", "Adverse", "Disclaimer"]
+            why: "Qualified means fair except for a stated matter, adverse means not fair, and a disclaimer gives no opinion."
+          - q: "An impairment loss on equipment held for use may later be reversed under:"
+            a: ["IFRS, but not US GAAP", "US GAAP, but not IFRS", "Both", "Neither"]
+            why: "IFRS permits reversal up to the carrying amount without the impairment. Goodwill is never reversed."
+          - q: "At the start of a finance lease, the lessee records:"
+            a: ["A right-of-use asset and a lease liability", "Only rent expense", "Only a lease liability", "Lease income"]
+            why: "Both are recorded at about the present value of the lease payments."
+          - q: "Converting a bond would raise earnings per share. In diluted EPS, that bond is:"
+            a: ["Left out, as it is antidilutive", "Included, as all convertibles are", "Included at half weight", "Treated as preferred stock"]
+            why: "Diluted EPS counts only securities that lower EPS, so it is never above basic EPS."
+          - q: "Which is the strongest warning sign of low-quality earnings?"
+            a: ["Net income rising while operating cash flow falls", "Steady margins in a stable industry", "Dividends growing with earnings", "Receivables growing in line with sales"]
+            why: "A widening gap suggests that aggressive accruals, rather than cash, are driving profit."
+          - q: "EBIT is 240, interest expense 60 and taxes 45. The interest coverage ratio is:"
+            a: ["4.0", "3.0", "3.3", "5.0"]
+            calc: "240 / 60"
+            why: "EBIT / interest payments. A higher ratio means more room to service debt."
+          - q: "Assets are 900 and liabilities are 550. Equity is:"
+            a: ["350", "1,450", "550", "450"]
+            calc: "900 - 550"
+            why: "Assets = liabilities + equity."
+          - q: "A customer pays 12 months of service in advance. On receiving the cash, the seller records:"
+            a: ["A liability for unearned revenue", "Revenue for the full amount", "A receivable", "An expense"]
+            why: "The seller owes the service. Revenue is recognised as each month is delivered."
+          - q: "A bond held to collect its cash flows until maturity is measured under IFRS at:"
+            a: ["Amortised cost", "Fair value through profit or loss", "Historical cost without interest", "Liquidation value"]
+            why: "The business model and the cash flow characteristics together decide the classification."
+          - q: "A US company holds trading securities that rise in value. The unrealised gain is reported in:"
+            a: ["Net income", "Other comprehensive income", "Retained earnings directly", "The notes only"]
+            why: "Unrealised gains on available-for-sale debt go to other comprehensive income instead."
+          - q: "Beginning inventory is 100, purchases are 500 and ending inventory is 140. Cost of goods sold is:"
+            a: ["460", "540", "500", "740"]
+            calc: "100 + 500 - 140"
+            why: "Beginning inventory + purchases - ending inventory."
+          - q: "Ending LIFO inventory is 300 and the LIFO reserve is 50. Inventory under FIFO would be:"
+            a: ["350", "250", "300", "325"]
+            calc: "300 + 50"
+            why: "FIFO inventory = LIFO inventory + LIFO reserve."
+          - q: "Under IFRS, inventory is carried at the lower of cost and:"
+            a: ["Net realisable value", "Replacement cost", "Fair value plus costs", "Original selling price"]
+            why: "Net realisable value = estimated selling price - costs to complete and sell."
+          - q: "Double-declining balance is used on a $50,000 asset with a 5-year life. First-year depreciation is:"
+            a: ["$20,000", "$10,000", "$25,000", "$16,667"]
+            calc: "50000 * 2 / 5"
+            why: "Twice the straight-line rate x opening book value. Residual value isn't subtracted at first."
+          - q: "Average receivables are 80 and annual revenue is 730. Days of sales outstanding is:"
+            a: ["40 days", "9 days", "58 days", "33 days"]
+            calc: "80 / 730 * 365"
+            why: "Average receivables / revenue x 365. A rising figure may mean slow-paying customers."
+          - q: "Buying a delivery truck for cash appears in the cash flow statement under:"
+            a: ["Investing activities", "Operating activities", "Financing activities", "Noncash disclosures"]
+            why: "Purchases and sales of long-term assets are investing cash flows."
+          - q: "Goodwill arises when a buyer:"
+            a: ["Pays more than the fair value of net identifiable assets", "Builds a strong brand itself", "Buys land below market price", "Revalues its own equipment"]
+            why: "It isn't amortised by listed companies, but is tested for impairment at least yearly."
+          - q: "Research spending that can't be capitalised under IFRS is the kind spent on:"
+            a: ["The research phase", "Development that meets set criteria", "A patent bought from another firm", "Software purchased for use"]
+            why: "Research is always expensed. Development is capitalised once feasibility and other criteria are met."
+          - q: "Common-size income statements express each line as a percentage of:"
+            a: ["Revenue", "Total assets", "Net income", "Equity"]
+            why: "Balance sheets use total assets. This lets analysts compare companies of different size."
+          - q: "Total debt is 400 and total equity is 500. The debt-to-equity ratio is:"
+            a: ["0.80", "1.25", "0.44", "0.20"]
+            calc: "400 / 500"
+            why: "The 0.44 choice is debt to total capital."
+          - q: "A company sells receivables to boost operating cash flow this quarter. An analyst should treat it as:"
+            a: ["Likely not sustainable", "Proof of rising demand", "Higher quality earnings", "An investing inflow"]
+            why: "It pulls future collections forward, much like short-term borrowing."
+
+    equity:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "Next year's dividend is $2.00, growth is 4% forever and the required return is 9%. The share is worth:"
+            a: ["$40.00", "$41.60", "$22.22", "$50.00"]
+            calc: "2 / (0.09 - 0.04)"
+            why: "Gordon growth: D1 / (r - g). The dividend given is already next year's."
+          - q: "A company just paid a $3.00 dividend that will grow 5% forever. The required return is 11%. The share is worth:"
+            a: ["$52.50", "$50.00", "$28.64", "$27.27"]
+            calc: "3 * 1.05 / (0.11 - 0.05)"
+            why: "Grow the dividend first: D1 = 3.15. Then 3.15 / 0.06."
+          - q: "A non-callable perpetual preferred share pays $6 a year. At a required return of 8%, it is worth:"
+            a: ["$75.00", "$48.00", "$69.44", "$81.00"]
+            calc: "6 / 0.08"
+            why: "It is a perpetuity: dividend / required return."
+          - q: "The payout ratio is 40%, the required return 10% and growth 5%. The justified forward P/E is:"
+            a: ["8.0", "8.4", "4.0", "12.0"]
+            calc: "0.4 / (0.10 - 0.05)"
+            why: "Forward P/E = payout ratio / (r - g). The trailing version, 8.4, multiplies by (1 + g)."
+          - q: "If markets are semi-strong efficient, which should earn no abnormal return?"
+            a: ["Trading on published financial statements", "Trading on secret merger plans", "Holding shares for a normal risk premium", "Trading on insider knowledge"]
+            why: "Prices already reflect all public information. Private information could still earn abnormal returns."
+          - q: "Weak-form efficiency implies that investors can't profit consistently from:"
+            a: ["Past prices and volume", "Private information", "Company fundamentals", "Analysis of industry structure"]
+            why: "Weak form covers only market data, so technical analysis should not work."
+          - q: "In a price-weighted index, the most influential shares are those with the:"
+            a: ["Highest price", "Largest market value", "Highest trading volume", "Largest free float"]
+            why: "Weights depend on share price alone, so a stock split changes a company's weight."
+          - q: "Which index weighting needs the most rebalancing?"
+            a: ["Equal", "Market capitalisation", "Float-adjusted capitalisation", "Price"]
+            why: "Any price move breaks equal weights. Capitalisation weights adjust by themselves."
+          - q: "You buy a share at $50 with 50% initial margin. Maintenance margin is 25%. Ignoring interest, a margin call comes just below:"
+            a: ["$33.33", "$25.00", "$37.50", "$12.50"]
+            calc: "50 * (1 - 0.5) / (1 - 0.25)"
+            why: "P x (1 - initial margin) / (1 - maintenance margin)."
+          - q: "Rivalry in an industry tends to be most intense when:"
+            a: ["Growth is slow and fixed costs are high", "Products are highly differentiated", "One firm dominates", "Customers can't easily switch"]
+            why: "Firms must take share from each other and cut prices to fill capacity."
+          - q: "A company has a market capitalisation of $800m, debt of $300m and cash of $100m. Its enterprise value is:"
+            a: ["$1,000m", "$1,200m", "$600m", "$1,100m"]
+            calc: "800 + 300 - 100"
+            why: "EV = equity + debt - cash: what it would cost to take over the whole business."
+          - q: "An investor wants to buy a share now at $60, but only at $57 or less. The right order is a:"
+            a: ["Limit buy at $57", "Market buy", "Stop buy at $57", "Stop sell at $57"]
+            why: "A limit sets the worst acceptable price. It may never fill."
+          - q: "While a share is sold short, a dividend it pays is:"
+            a: ["Owed by the short seller to the lender", "Kept by the short seller", "Kept by the exchange", "Cancelled"]
+            why: "The short seller must make the lender whole, which is called a payment in lieu of dividends."
+          - q: "Return on equity is 15% and the payout ratio is 40%. The sustainable growth rate is:"
+            a: ["9.0%", "6.0%", "15.0%", "10.7%"]
+            calc: "15 * (1 - 0.4)"
+            why: "Growth = ROE x retention rate."
+          - q: "Unpaid dividends on cumulative preference shares:"
+            a: ["Must be paid before any common dividend", "Are lost if skipped", "Become debt of the company", "Are paid to common shareholders"]
+            why: "They accrue. On non-cumulative shares, skipped dividends are lost."
+          - q: "Shares sold to the public for the first time by the issuing company trade in the:"
+            a: ["Primary market", "Secondary market", "Dealer market", "Futures market"]
+            why: "In the primary market the issuer receives the money. Later trades are between investors."
+          - q: "Near the bottom of a recession, a cyclical company's trailing P/E is often:"
+            a: ["High, because earnings are depressed", "Low, because earnings are at a peak", "Zero", "Equal to its long-run average"]
+            why: "This is the Molodovsky effect. Analysts use normalised earnings for cyclical firms."
+          - q: "A share is expected to pay $1.50 in one year and then sell for $42. At a required return of 10%, it is worth today:"
+            a: ["$39.55", "$43.50", "$38.18", "$40.50"]
+            calc: "(1.5 + 42) / 1.10"
+            why: "Discount the dividend and the expected price together."
+          - q: "A share trades at $30 with earnings per share of $2. Similar companies trade at 18 times earnings. On that basis the share looks:"
+            a: ["Undervalued", "Overvalued", "Fairly valued", "Impossible to judge"]
+            why: "Its P/E is 15. At 18 times it would be worth $36, provided growth and risk really are similar."
+          - q: "Book value per share is $20 and the share price is $50. The price-to-book ratio is:"
+            a: ["2.5", "0.4", "1.5", "30.0"]
+            calc: "50 / 20"
+            why: "Price / book value per share. It suits firms with mostly liquid assets, such as banks."
+          - q: "Enterprise value is 1,200 and EBITDA is 150. EV/EBITDA is:"
+            a: ["8.0", "12.5", "7.0", "10.5"]
+            calc: "1200 / 150"
+            why: "It compares firms with different capital structures, as EBITDA is before interest."
+          - q: "The free cash flow to equity model values shares using cash left after:"
+            a: ["Capital spending and debt payments", "Paying dividends", "Operating costs only", "Share buybacks"]
+            why: "FCFE is what could be paid to shareholders, whether or not it is."
+          - q: "The Gordon growth model is least suitable for a company that:"
+            a: ["Is young, growing fast and pays no dividend", "Is a mature utility", "Has a stable payout ratio", "Grows at the pace of the economy"]
+            why: "It needs a stable growth rate below the required return. Multistage models suit younger firms."
+          - q: "A price-weighted index holds shares priced at $10, $20 and $60. Its value, with a divisor of 3, is:"
+            a: ["30", "20", "90", "45"]
+            calc: "(10 + 20 + 60) / 3"
+            why: "Sum of the prices / divisor. The divisor is adjusted for splits and changes in membership."
+          - q: "A total return index differs from a price return index because it includes:"
+            a: ["Reinvested income", "Transaction costs", "Only the largest shares", "Taxes on gains"]
+            why: "Over time, a total return index of dividend-paying shares rises above the price index."
+          - q: "In which stage of an industry's life cycle do weak competitors usually exit and price wars peak?"
+            a: ["Shakeout", "Embryonic", "Growth", "Mature"]
+            why: "Demand growth slows, capacity overshoots, and weaker firms fail or merge."
+          - q: "Which most weakens an industry's pricing power?"
+            a: ["Low barriers to entry", "Few substitutes", "Fragmented customers", "High switching costs"]
+            why: "New entrants compete away profits. The other three support pricing power."
+          - q: "A stop-loss order to sell at $45 on a share trading at $50 becomes active when:"
+            a: ["The price falls to $45 or lower", "The price rises to $55", "The market closes", "The price stays above $45"]
+            why: "It then becomes a market order, so the sale may happen below $45."
+          - q: "With 40% initial margin and no other costs, the maximum leverage ratio is:"
+            a: ["2.5", "1.4", "4.0", "0.4"]
+            calc: "1 / 0.4"
+            why: "Position value / equity invested = 1 / initial margin."
+          - q: "Shares that carry the right to be exchanged for common stock are:"
+            a: ["Convertible preferred shares", "Callable common shares", "Treasury shares", "Participating bonds"]
+            why: "Holders get the preferred dividend and can share in gains if the common stock rises."
+          - q: "A depositary receipt lets investors:"
+            a: ["Trade a foreign company's shares on a local market", "Store gold with a bank", "Borrow shares to sell short", "Avoid all currency risk"]
+            why: "The value still moves with the foreign share price and the exchange rate."
+          - q: "Average returns are higher in January, especially for small companies. This is an example of a:"
+            a: ["Calendar anomaly", "Momentum effect", "Value effect", "Closed-end fund discount"]
+            why: "Many anomalies shrink after they are published or once costs are counted."
+
+    fixed-income:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A bond's coupon rate is higher than its yield to maturity. The bond trades at:"
+            a: ["A premium", "A discount", "Par", "Its call price"]
+            why: "Investors pay more than par for above-market coupons."
+          - q: "A 3-year bond pays a 5% annual coupon and yields 4%. Its price per 100 of par is closest to:"
+            a: ["102.78", "97.28", "103.00", "100.96"]
+            calc: "5/1.04 + 5/1.04**2 + 105/1.04**3"
+            why: "Discount each cash flow at 4%: 4.81 + 4.62 + 93.34."
+          - q: "A bond has a modified duration of 7. If its yield rises 50 basis points, its price changes by about:"
+            a: ["-3.5%", "+3.5%", "-0.35%", "-7.0%"]
+            calc: "-7 * 0.005 * 100"
+            why: "Change is about -modified duration x change in yield."
+          - q: "A bond has a modified duration of 8 and a convexity of 100. If its yield rises 1%, its price changes by about:"
+            a: ["-7.5%", "-8.0%", "-8.5%", "-7.0%"]
+            calc: "(-8*0.01 + 0.5*100*0.01**2) * 100"
+            why: "-8 x 0.01 + 0.5 x 100 x 0.01^2. Convexity softens the loss."
+          - q: "The one-year spot rate is 3% and the two-year spot rate is 4%, both annual. The one-year rate one year forward is closest to:"
+            a: ["5.01%", "3.50%", "4.00%", "7.12%"]
+            calc: "(1.04**2 / 1.03 - 1) * 100"
+            why: "1.04^2 / 1.03 - 1: the rate that makes both paths equal."
+          - q: "When yields fall, the price of a callable bond rises:"
+            a: ["Less than a similar option-free bond's", "More than a similar option-free bond's", "Exactly as much", "Without any limit"]
+            why: "The issuer may call it, which caps the price. This is negative convexity."
+          - q: "Compared with an otherwise identical option-free bond, a putable bond offers:"
+            a: ["A lower yield", "A higher yield", "The same yield", "No interest rate risk"]
+            why: "The put benefits the investor, who pays more for the bond and so accepts a lower yield."
+          - q: "A bond with a 6% coupon trades at 96. Its current yield is:"
+            a: ["6.25%", "6.00%", "5.76%", "10.42%"]
+            calc: "6 / 96 * 100"
+            why: "Annual coupon / price. It ignores the gain as the bond moves to par."
+          - q: "The probability of default is 2% and the loss given default is 60%. The expected loss is:"
+            a: ["1.2%", "0.8%", "2.6%", "3.3%"]
+            calc: "0.02 * 0.60 * 100"
+            why: "Probability of default x loss given default."
+          - q: "An annual-pay bond has a Macaulay duration of 5.25 and a yield of 5%. Its modified duration is:"
+            a: ["5.00", "5.25", "5.51", "4.99"]
+            calc: "5.25 / 1.05"
+            why: "Modified duration = Macaulay duration / (1 + yield per period)."
+          - q: "Other things equal, which bond's price is most sensitive to interest rates?"
+            a: ["20-year zero-coupon", "20-year with a 6% coupon", "5-year zero-coupon", "5-year with a 6% coupon"]
+            why: "Longer maturity and lower coupons both raise duration."
+          - q: "An investor's horizon is shorter than the bond's Macaulay duration. If yields rise once, the bigger effect is the:"
+            a: ["Fall in the bond's price", "Gain on reinvested coupons", "Change in the coupon rate", "Drop in credit risk"]
+            why: "Price risk dominates for short horizons and reinvestment risk for long ones. They offset at the duration."
+          - q: "In a default, who is usually repaid first?"
+            a: ["Senior secured creditors", "Senior unsecured creditors", "Subordinated creditors", "Preferred shareholders"]
+            why: "Priority runs from secured to unsecured to subordinated debt, then to equity."
+          - q: "When interest rates fall, holders of mortgage pass-through securities mainly face:"
+            a: ["Contraction risk", "Extension risk", "Currency risk", "Call protection"]
+            why: "Homeowners refinance, so principal comes back early and must be reinvested at lower rates."
+          - q: "In a securitisation, subordination protects senior tranches because:"
+            a: ["Junior tranches absorb losses first", "Senior tranches pay higher coupons", "The government guarantees them", "Losses are shared equally"]
+            why: "Junior tranches take the first losses and are paid a higher yield for it."
+          - q: "A repurchase agreement is best described as a:"
+            a: ["Short-term loan secured by a security", "Long-term unsecured loan", "Permanent sale of a security", "Swap of two currencies"]
+            why: "The seller agrees to buy the security back at a higher price. The difference is interest."
+          - q: "Compared with a fixed-rate bond of the same maturity, a floating-rate note has:"
+            a: ["Lower interest rate risk", "Higher interest rate risk", "The same duration", "No credit risk"]
+            why: "Its coupon resets to the market, so duration is only about the time to the next reset."
+          - q: "Which is a negative bond covenant?"
+            a: ["A limit on issuing more debt", "A promise to pay taxes", "A duty to insure assets", "A duty to file reports"]
+            why: "Negative covenants restrict what the issuer may do. Affirmative ones say what it must do."
+          - q: "A 10-year zero-coupon bond with a par value of $1,000 yields 5%, compounded annually. Its price is closest to:"
+            a: ["$613.91", "$500.00", "$952.38", "$644.61"]
+            calc: "1000 / 1.05**10"
+            why: "Par / (1 + yield)^10."
+          - q: "Yield to maturity equals an investor's realised return only if the bond is held to maturity and:"
+            a: ["Coupons are reinvested at that same yield", "Interest rates rise", "The bond was bought at par", "Coupons are spent"]
+            why: "It also assumes that no payment is missed."
+          - q: "The price a buyer actually pays, including accrued interest, is the:"
+            a: ["Full price", "Flat price", "Par value", "Call price"]
+            why: "Full (dirty) price = flat (clean) price + accrued interest. Quotes use the flat price."
+          - q: "A corporate bond yields 6.2% and a government bond of the same maturity yields 4.5%. The spread is:"
+            a: ["170 basis points", "17 basis points", "1,070 basis points", "138 basis points"]
+            calc: "(6.2 - 4.5) * 100"
+            why: "One basis point is 0.01%. The spread pays for credit, liquidity and tax differences."
+          - q: "Bond A has a duration of 4 and Bond B 9. A portfolio is 70% A and 30% B by value. Its duration is:"
+            a: ["5.5", "6.5", "7.5", "13.0"]
+            calc: "0.7*4 + 0.3*9"
+            why: "The market-value weighted average of the bonds' durations."
+          - q: "A $2 million bond position has a modified duration of 6. The loss for a one basis point rise in yield is about:"
+            a: ["$1,200", "$12,000", "$120", "$333"]
+            calc: "2000000 * 6 * 0.0001"
+            why: "Price value of a basis point = modified duration x value x 0.0001."
+          - q: "For an option-free bond, a given fall in yield changes the price:"
+            a: ["More than an equal rise in yield does", "Less than an equal rise in yield does", "By exactly the same amount", "Only if it trades at par"]
+            why: "Positive convexity: gains are larger than losses for equal yield changes."
+          - q: "For a callable bond, interest rate risk is best measured by:"
+            a: ["Effective duration", "Macaulay duration", "Modified duration", "Years to maturity"]
+            why: "Its cash flows change when yields change, so duration must be measured from the benchmark curve."
+          - q: "Yields on short maturities are higher than on long ones. The yield curve is:"
+            a: ["Inverted", "Upward sloping", "Flat", "Humped"]
+            why: "It often reflects expectations of falling rates and has come before some recessions."
+          - q: "Which credit rating is the lowest that still counts as investment grade?"
+            a: ["BBB-", "BB+", "A-", "B+"]
+            why: "On Moody's scale the cut-off is Baa3. Anything lower is high yield."
+          - q: "In the four Cs of credit analysis, assets pledged to back a loan are:"
+            a: ["Collateral", "Capacity", "Covenants", "Character"]
+            why: "Capacity is the ability to pay, covenants are the terms and character is management's quality."
+          - q: "General obligation municipal bonds are backed by:"
+            a: ["The issuer's taxing power", "Revenue from one project", "Mortgage payments", "Equipment as collateral"]
+            why: "Revenue bonds depend on the income of a specific project, such as a toll road."
+          - q: "An amortising loan differs from a bullet bond because it:"
+            a: ["Repays principal over its life", "Pays no interest", "Repays all principal at maturity", "Has no maturity date"]
+            why: "Spreading out principal lowers both credit risk at maturity and duration."
+          - q: "A covered bond gives investors a claim on:"
+            a: ["The issuer and a separate pool of assets", "The pool of assets only", "The issuer only", "A government guarantee"]
+            why: "This dual recourse, with assets staying on the issuer's books, sets it apart from asset-backed securities."
+
+    derivatives:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A stock is at $50. A one-year European put with a $50 strike costs $4 and the risk-free rate is 5%. By put-call parity the matching call costs:"
+            a: ["$6.38", "$4.00", "$1.62", "$6.50"]
+            calc: "4 + 50 - 50/1.05"
+            why: "Call = put + stock - PV of the strike."
+          - q: "An asset with no income or storage cost trades at 100. The risk-free rate is 5%. The one-year forward price is:"
+            a: ["105.00", "100.00", "95.24", "110.25"]
+            calc: "100 * 1.05"
+            why: "Spot x (1 + r)^T. Any other price allows arbitrage."
+          - q: "A stock trades at $55. A call with a $50 strike costs $7. The call's time value is:"
+            a: ["$2", "$5", "$7", "$0"]
+            calc: "7 - max(0, 55 - 50)"
+            why: "Time value = premium - intrinsic value. The intrinsic value is $5."
+          - q: "Unlike most forwards, exchange-traded futures are:"
+            a: ["Marked to market daily", "Customised for each client", "Free of margin requirements", "Settled only at expiry"]
+            why: "Daily settlement and margin through a clearinghouse keep counterparty risk low."
+          - q: "The most the buyer of a call option can lose is:"
+            a: ["The premium paid", "The strike price", "The price of the share", "An unlimited amount"]
+            why: "The buyer can let the option expire. The writer of an uncovered call has unlimited risk."
+          - q: "Owning a share and buying a put on it is called a:"
+            a: ["Protective put", "Covered call", "Bull spread", "Short straddle"]
+            why: "The put sets a floor under the position, like insurance, while keeping the upside."
+          - q: "An investor who writes a covered call gives up:"
+            a: ["Gains above the strike price", "The premium received", "All dividends", "Protection below zero"]
+            why: "The investor earns the premium, but the share is called away if it rises above the strike."
+          - q: "Higher volatility in the underlying asset:"
+            a: ["Raises both call and put values", "Raises calls and lowers puts", "Lowers calls and raises puts", "Lowers both"]
+            why: "Option holders gain from large moves one way and lose only the premium the other way."
+          - q: "You write a put with a strike of $40 for a premium of $3. Your largest possible loss is:"
+            a: ["$37", "$40", "$3", "$43"]
+            calc: "40 - 3"
+            why: "If the stock goes to zero you pay $40 for it, less the premium kept."
+          - q: "An interest rate swap is equivalent to a series of:"
+            a: ["Forward contracts", "Share purchases", "Call options", "Zero-coupon bonds bought at par"]
+            why: "Each exchange of fixed for floating is like a forward rate agreement."
+          - q: "A stock at 100 will be 120 or 90 in one year. The risk-free rate is 5%. A one-year call with a strike of 100 is worth:"
+            a: ["9.52", "10.00", "20.00", "6.35"]
+            calc: "((1.05 - 0.9)/(1.2 - 0.9)) * 20 / 1.05"
+            why: "The risk-neutral probability is (1.05 - 0.90) / (1.20 - 0.90) = 0.5. Then 0.5 x 20 / 1.05."
+          - q: "Exercising an American call early on a share that pays no dividends is:"
+            a: ["Never worthwhile", "Always worthwhile if in the money", "Worthwhile when volatility is high", "Required at the strike"]
+            why: "Early exercise throws away time value. Selling the option is better."
+          - q: "A share trades at 100 and will pay dividends with a present value of 2 before a one-year forward expires. At a 5% risk-free rate the forward price is:"
+            a: ["102.90", "105.00", "103.00", "107.10"]
+            calc: "(100 - 2) * 1.05"
+            why: "The forward buyer doesn't get the dividends: (spot - PV of income) x (1 + r)."
+          - q: "Arbitrage is best described as:"
+            a: ["A riskless profit with no net investment", "A high return for high risk", "Buying undervalued shares", "Hedging a currency exposure"]
+            why: "Derivatives are priced so that such profits are not available."
+          - q: "At the start of a fairly priced forward contract, its value to each side is:"
+            a: ["Zero", "The forward price", "The spot price", "Positive to the buyer"]
+            why: "The forward price is set so that neither side pays. Value appears as the underlying price moves."
+          - q: "In centrally cleared trading, each side's counterparty is the:"
+            a: ["Clearinghouse", "Other trader", "Issuer of the asset", "Regulator"]
+            why: "The central counterparty steps between buyer and seller, and collects margin."
+          - q: "A forward contract differs from an option because a forward:"
+            a: ["Obliges both sides to trade", "Gives the buyer a choice", "Always needs a premium upfront", "Can't be settled in cash"]
+            why: "An option buyer pays a premium for the right to walk away."
+          - q: "You buy a put with a strike of $60 for $4. The share ends at $51. Your profit is:"
+            a: ["$5", "$9", "$13", "-$4"]
+            calc: "max(0, 60 - 51) - 4"
+            why: "Payoff of $9 less the $4 premium."
+          - q: "You buy a call with a strike of $80 for $6. The breakeven share price at expiry is:"
+            a: ["$86", "$74", "$80", "$92"]
+            calc: "80 + 6"
+            why: "Strike + premium. For a put it is strike - premium."
+          - q: "You enter a long forward at $100. At expiry the asset is worth $93. Your payoff is:"
+            a: ["-$7", "$7", "$0", "-$93"]
+            calc: "93 - 100"
+            why: "Spot at expiry - forward price. Unlike an option buyer, you can't walk away."
+          - q: "A futures contract covers 1,000 barrels. The price falls from $75.00 to $73.50. A long position loses:"
+            a: ["$1,500", "$1,000", "$750", "$73,500"]
+            calc: "(75 - 73.5) * 1000"
+            why: "Price change x contract size, taken from the margin account that day."
+          - q: "When a futures margin account falls below the maintenance level, the trader must top it up to the:"
+            a: ["Initial margin", "Maintenance margin", "Contract's full value", "Previous day's balance"]
+            why: "The extra deposit is called variation margin. Without it, the position is closed."
+          - q: "For a commodity, storage costs make the forward price:"
+            a: ["Higher", "Lower", "Unchanged", "Equal to the spot price"]
+            why: "Costs of carry raise it. Income or a convenience yield lowers it."
+          - q: "A European call can't be worth more than the:"
+            a: ["Current price of the asset", "Strike price", "Put with the same strike", "Risk-free bond"]
+            why: "No one would pay more for the right to buy a share than for the share itself."
+          - q: "A higher risk-free rate usually makes call options worth:"
+            a: ["More, and puts less", "Less, and puts more", "More, and puts more", "Less, and puts less"]
+            why: "It lowers the present value of the strike, which call holders pay and put holders receive."
+          - q: "A company with floating-rate debt fears rising rates. It should enter a swap to:"
+            a: ["Pay fixed and receive floating", "Pay floating and receive fixed", "Pay floating and receive equity returns", "Exchange principal in two currencies"]
+            why: "The floating receipt offsets its loan interest, leaving a fixed cost."
+          - q: "The buyer of a credit default swap:"
+            a: ["Pays a premium for protection against default", "Receives a premium and bears default risk", "Lends money to the reference company", "Must own the reference bond"]
+            why: "The seller pays if a credit event happens, so the seller takes on the credit risk."
+          - q: "By put-call parity, a share plus a put equals:"
+            a: ["A call plus a risk-free bond", "A call minus a risk-free bond", "A short call plus cash", "Two calls"]
+            why: "Fiduciary call = protective put. Both pay the higher of the share price and the strike."
+          - q: "In the one-period binomial model, the option's value does not depend on the:"
+            a: ["Actual probability of an up move", "Size of the up and down moves", "Risk-free rate", "Strike price"]
+            why: "Hedging removes risk, so pricing uses risk-neutral probabilities instead."
+
+    alternatives:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "A hedge fund grows from $100m to $120m before fees. It charges 2% of opening assets, and 20% of the gain left after that fee, with no hurdle. Total fees are:"
+            a: ["$5.6m", "$6.0m", "$4.4m", "$6.4m"]
+            calc: "2 + 0.2*(20 - 2)"
+            why: "Management fee $2.0m + 20% x ($20m - $2m)."
+          - q: "A high-water mark means that a manager earns performance fees only:"
+            a: ["On gains above the fund's previous peak value", "When the market falls", "After the lock-up ends", "On returns above the risk-free rate"]
+            why: "Investors don't pay twice for recovering the same loss."
+          - q: "With a hard hurdle rate, performance fees apply to:"
+            a: ["Only the return above the hurdle", "The whole return once the hurdle is passed", "The hurdle amount only", "Assets under management"]
+            why: "A soft hurdle charges on the whole return once the hurdle is passed."
+          - q: "A leveraged buyout is mainly financed with:"
+            a: ["Debt secured on the target", "The target's retained dividends", "Government grants", "Venture capital"]
+            why: "The target's cash flows service the debt, so steady cash flow makes a good candidate."
+          - q: "A property has net operating income of $500,000. Similar properties trade at a 6.25% capitalisation rate. It is worth:"
+            a: ["$8,000,000", "$3,125,000", "$5,312,500", "$31,250,000"]
+            calc: "500000 / 0.0625"
+            why: "Value = NOI / cap rate."
+          - q: "A long-only investor keeps rolling commodity futures while the curve is in contango. The roll return is:"
+            a: ["Negative", "Positive", "Zero", "Equal to the collateral return"]
+            why: "In contango the investor sells a cheaper expiring contract and buys a dearer later one."
+          - q: "Survivorship bias in hedge fund indexes tends to:"
+            a: ["Overstate returns", "Understate returns", "Overstate risk", "Have no effect"]
+            why: "Failed funds stop reporting, so their poor results drop out."
+          - q: "Using appraisals instead of market prices for private assets tends to make reported volatility:"
+            a: ["Too low", "Too high", "Accurate", "Equal to that of public shares"]
+            why: "Appraisals lag and smooth prices. That also makes correlations with other assets look too low."
+          - q: "A clawback provision lets limited partners:"
+            a: ["Recover excess performance fees already paid", "Withdraw capital at any time", "Replace the auditor", "Avoid management fees"]
+            why: "If later losses mean the general partner was overpaid, the excess is returned."
+          - q: "The J-curve effect describes private equity funds whose returns are:"
+            a: ["Negative early and higher later", "High early and negative later", "Constant over time", "Identical to public markets"]
+            why: "Fees and investment costs come first. Exits and distributions come later."
+          - q: "Investors paid in $50m. They have received $30m and their remaining holding is worth $45m. The multiple of invested capital is:"
+            a: ["1.5x", "0.9x", "0.6x", "2.5x"]
+            calc: "(30 + 45) / 50"
+            why: "(Distributions + remaining value) / paid-in capital. It ignores timing, unlike IRR."
+          - q: "Compared with a brownfield asset, a greenfield infrastructure project usually has:"
+            a: ["Higher risk and expected return", "Lower risk and expected return", "Immediate stable income", "No construction risk"]
+            why: "Greenfield assets still have to be built. Brownfield assets already operate."
+          - q: "The total return on a fully collateralised commodity futures position is the sum of:"
+            a: ["Price, roll and collateral returns", "Dividends, interest and rent", "Price and storage costs only", "Management and performance fees"]
+            why: "Futures move with spot, are rolled at expiry, and the cash collateral earns interest."
+          - q: "A period in which hedge fund investors can't redeem their money is a:"
+            a: ["Lock-up", "Drawdown", "Vesting schedule", "Haircut"]
+            why: "It gives the manager time to run illiquid positions. A notice period applies after it."
+          - q: "Compared with public markets, alternative investments usually have:"
+            a: ["Less liquidity and higher fees", "More liquidity and lower fees", "More regulation and disclosure", "Daily market prices"]
+            why: "They also need specialised managers, and past data on returns can be unreliable."
+          - q: "Which way of investing gives the investor the most control over an asset?"
+            a: ["Direct investing", "Fund investing", "Co-investing", "A fund of funds"]
+            why: "It also needs the most skill and capital, but avoids fund fees."
+          - q: "A fund's committed capital that has not yet been called is known as:"
+            a: ["Dry powder", "Carried interest", "Hurdle capital", "Paid-in capital"]
+            why: "In private equity, management fees are often charged on committed capital."
+          - q: "In a deal-by-deal (American) waterfall, compared with a whole-of-fund one, the general partner is paid:"
+            a: ["Earlier", "Later", "Only at the end of the fund", "Never on winning deals"]
+            why: "Whole-of-fund (European) waterfalls return investors' capital first, which favours limited partners."
+          - q: "A fund earns 15% in a year. It has an 8% hard hurdle and a 20% performance fee. Ignoring other fees, the performance fee is:"
+            a: ["1.4%", "3.0%", "1.6%", "7.0%"]
+            calc: "0.20 * (15 - 8)"
+            why: "20% of the 7% above the hurdle. With a soft hurdle and full catch-up it would be 3%."
+          - q: "A fund's peak value is $120m. It fell to $100m last year and ends this year at $115m. With a high-water mark, the performance fee is:"
+            a: ["Zero", "20% of $15m", "20% of $115m", "20% of $5m"]
+            why: "The fund is still under its earlier peak, so no new profit has been made for investors."
+          - q: "Funding a start-up that has a product but little revenue is best described as:"
+            a: ["Venture capital", "Leveraged buyout", "Mezzanine debt", "Distressed debt"]
+            why: "Venture investors take minority stakes in young firms and expect many to fail."
+          - q: "Mezzanine debt ranks:"
+            a: ["Below senior debt and above equity", "Above senior debt", "Below common equity", "Equal to secured debt"]
+            why: "It pays more, and often comes with warrants or conversion rights."
+          - q: "A hedge fund buys the target's shares and sells the acquirer's after a stock deal is announced. The strategy is:"
+            a: ["Merger arbitrage", "Global macro", "Equity market neutral", "Managed futures"]
+            why: "It is an event-driven strategy. The main risk is that the deal fails."
+          - q: "A real estate investment trust that is publicly traded offers investors, compared with direct ownership:"
+            a: ["Greater liquidity", "Full control over properties", "No link to the stock market", "Higher minimum investment"]
+            why: "The price is that returns move more with the stock market in the short run."
+          - q: "When commodity spot prices are above futures prices, the market is in:"
+            a: ["Backwardation", "Contango", "Equilibrium", "Default"]
+            why: "Rolling long futures then earns a positive roll return. A high convenience yield is a common cause."
+          - q: "Farmland and timberland returns share which feature?"
+            a: ["Income from what grows on the land", "Daily exchange trading", "No exposure to weather", "Fixed contractual coupons"]
+            why: "Timber can also be left to grow when prices are low, unlike most crops."
+          - q: "Most cryptocurrencies differ from shares because they:"
+            a: ["Have no underlying cash flows", "Trade only once a day", "Are guaranteed by central banks", "Pay fixed dividends"]
+            why: "Valuation by discounted cash flow doesn't apply, and prices have been very volatile."
+          - q: "A property is bought for $10m with $6m of debt. The loan-to-value ratio is:"
+            a: ["60%", "40%", "167%", "150%"]
+            calc: "6 / 10 * 100"
+            why: "Higher ratios raise both the return on equity and the risk to lender and owner."
+          - q: "Comparing funds by IRR alone can mislead because IRR:"
+            a: ["Is sensitive to the timing of cash flows", "Ignores the timing of cash flows", "Can't be computed for funds", "Always understates returns"]
+            why: "An early win can lift it for years. Pair it with the multiple of invested capital."
+
+    portfolio:
+      - instruction: Choose the best answer.
+        target: false
+        choices:
+          - q: "Half a portfolio is in an asset with a 20% standard deviation and half in one with 10%. Their correlation is zero. Portfolio standard deviation is closest to:"
+            a: ["11.2%", "15.0%", "10.0%", "12.5%"]
+            calc: "((0.5*0.2)**2 + (0.5*0.1)**2)**0.5 * 100"
+            why: "Square root of (0.10^2 + 0.05^2). With perfect correlation it would be 15%."
+          - q: "The risk-free rate is 2%, the market's expected return 8% and a share's beta 1.5. The CAPM expected return is:"
+            a: ["11.0%", "14.0%", "9.0%", "12.0%"]
+            calc: "2 + 1.5*(8 - 2)"
+            why: "2% + 1.5 x (8% - 2%)."
+          - q: "A portfolio returns 10% with a standard deviation of 16%. The risk-free rate is 2%. Its Sharpe ratio is:"
+            a: ["0.50", "0.63", "0.75", "2.00"]
+            calc: "(10 - 2) / 16"
+            why: "Excess return / total risk."
+          - q: "A portfolio returns 12% with a beta of 1.5. The risk-free rate is 3%. Its Treynor ratio, in percent, is:"
+            a: ["6.0", "8.0", "4.5", "7.5"]
+            calc: "(12 - 3) / 1.5"
+            why: "Excess return / beta. It suits portfolios that are part of a larger diversified one."
+          - q: "According to capital market theory, investors are rewarded for bearing:"
+            a: ["Systematic risk", "Unsystematic risk", "All volatility", "Company-specific risk"]
+            why: "Company-specific risk can be diversified away, so it earns no premium."
+          - q: "A share's covariance with the market is 0.048 and the market's standard deviation is 20%. The share's beta is:"
+            a: ["1.20", "0.24", "0.83", "2.40"]
+            calc: "0.048 / 0.2**2"
+            why: "Beta = covariance / market variance, and the variance is 0.04."
+          - q: "Which line applies to every security, not only to efficient portfolios?"
+            a: ["Security market line", "Capital market line", "Capital allocation line", "Efficient frontier"]
+            why: "The SML plots return against beta. The CML plots return against total risk for efficient portfolios."
+          - q: "A share's expected return plots above the security market line. The share is:"
+            a: ["Undervalued", "Overvalued", "Fairly valued", "Risk-free"]
+            why: "It offers more return than its beta requires, so buying pushes the price up."
+          - q: "Diversification lowers risk the most when the correlation between two assets is:"
+            a: ["-1", "0", "+0.5", "+1"]
+            why: "At -1 a suitable mix has no risk. At +1 there is no diversification benefit."
+          - q: "Which document sets out a client's objectives and constraints?"
+            a: ["Investment policy statement", "Prospectus", "Trade confirmation", "Audit report"]
+            why: "It covers return, risk, liquidity, time horizon, tax, legal and unique needs, and is reviewed regularly."
+          - q: "A client can afford high risk but is very uneasy about losses. The adviser should set risk tolerance at:"
+            a: ["The lower level, and educate the client", "The higher level, as they can afford it", "The average of the two", "The adviser's own tolerance"]
+            why: "When ability and willingness differ, the more conservative one governs."
+          - q: "Selling winners too early and holding losers too long is best explained by:"
+            a: ["Loss aversion", "Overconfidence", "Hindsight bias", "Framing by the media"]
+            why: "Losses hurt more than equal gains please, which leads to this disposition effect."
+          - q: "An analyst looks only for news that supports an existing view. This is:"
+            a: ["Confirmation bias", "Mental accounting", "Status quo bias", "Regret aversion"]
+            why: "It is a belief-perseverance bias. Seeking out opposing evidence helps."
+          - q: "A one-day 5% value at risk of $1m means that:"
+            a: ["On 5% of days, losses should be at least $1m", "The largest possible loss is $1m", "Losses average $1m a day", "There is a 95% chance of losing $1m"]
+            why: "VaR is a minimum loss in the worst cases. It says nothing about how large the loss could be."
+          - q: "Which investor usually has the longest horizon and the highest ability to take risk?"
+            a: ["A university endowment", "A bank's trading liquidity book", "A family saving for next year's house", "A property insurer"]
+            why: "Endowments aim to last forever with modest spending. The others need liquidity or have near-term claims."
+          - q: "The global minimum-variance portfolio is the:"
+            a: ["Leftmost point on the minimum-variance frontier", "Portfolio with the highest return", "Market portfolio in every case", "Portfolio with the highest beta"]
+            why: "It has the lowest risk of any mix of risky assets. The efficient frontier starts there and goes up."
+          - q: "A portfolio is 60% shares expected to return 9% and 40% bonds expected to return 4%. Its expected return is:"
+            a: ["7.0%", "6.5%", "13.0%", "5.4%"]
+            calc: "0.6*9 + 0.4*4"
+            why: "Expected return is always the weighted average, whatever the correlation."
+          - q: "Two perfectly correlated assets have standard deviations of 20% and 10%. An equal mix has a standard deviation of:"
+            a: ["15.0%", "11.2%", "30.0%", "7.5%"]
+            calc: "0.5*20 + 0.5*10"
+            why: "With a correlation of +1, risk is just the weighted average, so there is no diversification benefit."
+          - q: "On the capital allocation line, an investor who borrows at the risk-free rate holds:"
+            a: ["More than 100% in the risky portfolio", "Only the risk-free asset", "Less than 100% in the risky portfolio", "An inefficient portfolio"]
+            why: "Points to the right of the risky portfolio use leverage, raising both risk and return."
+          - q: "The capital market line's risky portfolio is the:"
+            a: ["Market portfolio", "Minimum-variance portfolio", "Highest-return share", "Client's current portfolio"]
+            why: "With shared expectations, everyone holds the same risky mix and differs only in how much is risk-free."
+          - q: "A portfolio returns 11% with a beta of 1.2. The risk-free rate is 3% and the market returned 9%. Jensen's alpha is:"
+            a: ["0.8%", "2.0%", "0.2%", "3.8%"]
+            calc: "11 - (3 + 1.2*(9 - 3))"
+            why: "Return - CAPM return: 11% - 10.2%."
+          - q: "A portfolio is 50% in shares with a beta of 1.4, 30% with a beta of 0.8 and 20% in cash. Its beta is:"
+            a: ["0.94", "1.10", "1.17", "0.73"]
+            calc: "0.5*1.4 + 0.3*0.8"
+            why: "The weighted average of betas. Cash has a beta of zero."
+          - q: "As more shares are added at random to a portfolio, its risk falls towards:"
+            a: ["Systematic risk", "Zero", "The risk-free rate", "Average company risk"]
+            why: "Company-specific risk averages out. Market risk can't be diversified away."
+          - q: "Which is a constraint, rather than an objective, in an investment policy statement?"
+            a: ["Liquidity needs", "Risk tolerance", "Required return", "Desired return"]
+            why: "The usual constraints are liquidity, time horizon, tax, legal and unique circumstances."
+          - q: "Setting long-term target weights for each asset class is called:"
+            a: ["Strategic asset allocation", "Tactical asset allocation", "Security selection", "Market timing"]
+            why: "Tactical allocation makes short-term departures from those targets."
+          - q: "Judging a fund manager as skilled because of one good year is an example of:"
+            a: ["Representativeness bias", "Endowment bias", "Status quo bias", "Loss aversion"]
+            why: "It treats a small sample as typical and neglects the base rate of skilled managers."
+          - q: "An investor holds an inherited share only because it is theirs and values it above the market price. This is:"
+            a: ["Endowment bias", "Availability bias", "Anchoring", "Hindsight bias"]
+            why: "Asking whether they would buy it today with cash is a useful check."
+          - q: "A firm's risk budget is best described as:"
+            a: ["How much risk to take, and where", "The cost of its insurance", "The size of its compliance team", "A ban on all risk"]
+            why: "Risk management aims to take the right risks in the right amounts, not to remove them."
+          - q: "Which is a non-financial risk?"
+            a: ["Operational risk", "Market risk", "Credit risk", "Liquidity risk"]
+            why: "It comes from failures of people, processes and systems. Legal and model risk are others."
+          - q: "Buying put options to protect a share portfolio is an example of:"
+            a: ["Risk transfer", "Risk acceptance", "Risk avoidance", "Self-insurance"]
+            why: "The option seller takes on the loss in return for a premium."
+          - q: "Compared with an open-end mutual fund, an exchange-traded fund:"
+            a: ["Trades throughout the day at market prices", "Trades once a day at net asset value", "Can't track an index", "Has no market price"]
+            why: "Creation and redemption by large dealers keeps the price near net asset value."

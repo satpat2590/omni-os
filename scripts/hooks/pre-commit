@@ -70,14 +70,14 @@ fi
 SOUL_TREE_SCOPE=0
 if [ -n "$ACTIVE_SCOPE" ]; then
     case "$ACTIVE_SCOPE" in
-        soul-tree)
+        soul-tree|gardener)
             SOUL_TREE_SCOPE=1
             ;;
         odin)
             ;;
         *)
             echo "pre-commit: unknown or non-fenced OMNI_SCOPE='$ACTIVE_SCOPE'." >&2
-            echo "  Valid fenced scopes: soul-tree, odin." >&2
+            echo "  Valid fenced scopes: soul-tree, odin, gardener." >&2
             echo "  Clear it with 'unset OMNI_SCOPE' (or set OMNI_ALLOW_OUT_OF_SCOPE=1 for cross-cutting commits)." >&2
             exit 1
             ;;

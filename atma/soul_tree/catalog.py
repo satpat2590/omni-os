@@ -3,7 +3,8 @@
 The catalog (``activity_catalog.yaml``, or a Soul Tree Pack's ``catalog_file``) pre-tags everyday
 activities onto Soul Tree node ids so capture can tag them with no model. Its parser and matcher
 live with capture in ``atma/api/utils/taxonomy.py``; this module finds the catalog for a tree and
-checks it, so ``atma soul-tree validate`` fails when an entry points at a node the tree lacks.
+checks it, so ``atma soul-tree validate`` fails when an entry points at a node the tree lacks. The
+Dokim groups (``dokim_groups.yaml``, or a pack's ``dokim_file``) are checked the same way.
 """
 from __future__ import annotations
 
@@ -80,3 +81,26 @@ def validate_catalog(tree: SoulTree, catalog_path: Union[str, Path]) -> dict[str
     report["entries"] = len(catalog.entries)
     report["errors"] = taxonomy.validate(doc, (node.id for node in tree.nodes))
     return report
+
+
+def validate_dokim_groups(tree: SoulTree, path: Optional[Union[str, Path]] = None,
+                          *, tree_path: Optional[Union[str, Path]] = None) -> Optional[dict[str, Any]]:
+    """Check the Dokim groups in ``path``, or those shipped with ``tree_path``; None when there are none."""
+    try:
+        taxonomy = _taxonomy()
+        from utils import dokim_groups
+    except ImportError as exc:
+        if path is None:
+            return None
+        return {"file": str(path), "revision": None, "groups": 0,
+                "errors": [f"Cannot check Dokim groups: Atma's API package is missing ({exc})."]}
+    path = Path(path) if path is not None else dokim_groups.groups_path(tree_path)
+    if path is None:
+        return None
+    try:
+        doc = taxonomy.load_document(path)
+    except Exception as exc:
+        return {"file": str(path), "revision": None, "groups": 0, "errors": [f"Dokim groups unreadable ({path}): {exc}"]}
+    groups, _ = dokim_groups.parse(doc)
+    return {"file": str(path), "revision": groups.revision, "groups": len(groups.groups),
+            "errors": dokim_groups.validate(doc, (node.id for node in tree.nodes))}

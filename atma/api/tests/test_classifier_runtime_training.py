@@ -387,3 +387,234 @@ def test_train_cli_and_script_invocation(tmp_path: Path, capsys: pytest.CaptureF
         check=True,
     )
     assert json.loads(proc.stdout)["device"]["kind"] == "cpu"
+
+
+def test_pytorch_encoder_trainer_multifacet_seed_and_onnx_export(tmp_path: Path) -> None:
+    """Offline end-to-end test of PyTorchEncoderTrainer multi-facet bank, excludes, and ONNX export."""
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    tokenizers = pytest.importorskip("tokenizers")
+    onnxruntime = pytest.importorskip("onnxruntime")
+
+    # Build a tiny offline local BERT backbone + fast WordLevel tokenizer (zero network access).
+    model_dir = tmp_path / "tiny-bert"
+    model_dir.mkdir()
+    vocab = {
+        "[PAD]": 0, "[UNK]": 1, "[CLS]": 2, "[SEP]": 3,
+        "walk": 4, "hike": 5, "trail": 6, "python": 7, "pytest": 8,
+        "sql": 9, "postgres": 10, "tax": 11, "return": 12, "buy": 13, "milk": 14,
+    }
+    tok_backend = tokenizers.Tokenizer(tokenizers.models.WordLevel(vocab=vocab, unk_token="[UNK]"))
+    tok_backend.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
+    tok_backend.post_processor = tokenizers.processors.TemplateProcessing(
+        single="[CLS] $A [SEP]",
+        special_tokens=[("[CLS]", 2), ("[SEP]", 3)],
+    )
+    fast_tok = transformers.PreTrainedTokenizerFast(
+        tokenizer_object=tok_backend,
+        unk_token="[UNK]",
+        pad_token="[PAD]",
+        cls_token="[CLS]",
+        sep_token="[SEP]",
+    )
+    fast_tok.save_pretrained(str(model_dir))
+    cfg_bert = transformers.BertConfig(
+        vocab_size=len(vocab),
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=32,
+        max_position_embeddings=64,
+    )
+    transformers.BertModel(cfg_bert).save_pretrained(str(model_dir))
+
+    tree = _mini_tree()
+    examples = [
+        TrainingExample(title="Write pytest tests in python", node_ids=("mental/cs/python",)),
+        TrainingExample(title="Tune postgres sql query", node_ids=("mental/cs/databases",)),
+        TrainingExample(title="Hike mountain trail", node_ids=("physical/movement/hiking",)),
+        TrainingExample(title="File tax return", node_ids=("financial/taxes",)),
+        TrainingExample(title="Buy milk", expect_abstain=True),
+    ]
+
+    out_dir = tmp_path / "pt-out"
+    trainer = PyTorchEncoderTrainer(base_model=str(model_dir))
+    result = trainer.train(
+        tree,
+        examples,
+        out_dir,
+        TrainingConfig(
+            device="cpu",
+            epochs=2,
+            batch_size=4,
+            learning_rate=1e-3,
+            calibrate_head=False,
+            export_onnx=True,
+        ),
+    )
+
+    assert result.manifest.backend_type == "pytorch_encoder"
+    assert result.manifest.matches_tree(tree)
+    assert result.manifest.node_ids == [n.id for n in tree.nodes]
+    assert result.metrics["num_examples"] == len(examples)
+    assert result.metrics["num_tree_seed_examples"] >= len(tree.nodes)
+    assert (out_dir / "model.pt").is_file()
+    assert (out_dir / "model.onnx").is_file()
+    assert (out_dir / "tokenizer" / "tokenizer.json").is_file()
+
+    # Verify exported ONNX runs cleanly with onnxruntime and emits finite (1, num_nodes) logits.
+    rt_tok = tokenizers.Tokenizer.from_file(str(out_dir / "tokenizer" / "tokenizer.json"))
+    rt_tok.enable_truncation(max_length=128)
+    enc = rt_tok.encode("Write pytest tests in python")
+    sess = onnxruntime.InferenceSession(str(out_dir / "model.onnx"), providers=["CPUExecutionProvider"])
+    (logits,) = sess.run(
+        ["logits"],
+        {
+            "input_ids": np.array([enc.ids], dtype=np.int64),
+            "attention_mask": np.array([enc.attention_mask], dtype=np.int64),
+        },
+    )
+    assert logits.shape == (1, len(tree.nodes))
+    assert np.isfinite(logits).all()
+    assert torch.load(out_dir / "model.pt", map_location="cpu", weights_only=False)["node_ids"] == [
+        n.id for n in tree.nodes
+    ]
+
+
+def test_prototype_head_trainer_balanced_under_high_class_imbalance(tmp_path: Path) -> None:
+    """Verify PrototypeHeadTrainer does not collapse under 60:1+ class imbalance."""
+    nodes: list[TreeNode] = []
+    examples: list[TrainingExample] = []
+    domains = [
+        ("physical", "athletics", ["sprinting", "hurdles", "javelin", "swimming", "rowing"]),
+        ("physical", "gymnastics", ["rings", "vault", "pommel", "handstand", "splits"]),
+        ("mental", "algebra", ["polynomials", "matrices", "eigenvalues", "vectors", "factoring"]),
+        ("mental", "biology", ["mitosis", "genetics", "enzymes", "ecology", "botany"]),
+        ("mental", "computing", ["compilers", "networking", "cryptography", "kubernetes", "rustlang"]),
+        ("financial", "banking", ["mortgages", "checking", "treasuries", "annuities", "auditing"]),
+        ("financial", "trading", ["options", "futures", "dividends", "bonds", "commodities"]),
+        ("social", "civic", ["mentoring", "fundraising", "debating", "hosting", "mediating"]),
+    ]
+    for root, pillar, leaves in domains:
+        pid = f"{root}/{pillar}"
+        nodes.append(TreeNode(pid, pillar.title(), root, None, (pillar.title(),), f"{pillar} domain."))
+        for leaf in leaves:
+            lid = f"{pid}/{leaf}"
+            nodes.append(
+                TreeNode(
+                    lid,
+                    leaf.title(),
+                    root,
+                    pid,
+                    (pillar.title(), leaf.title()),
+                    f"Dedicated practice in {leaf} under {pillar}.",
+                    examples=(f"Practice {leaf} drills for {pillar}",),
+                )
+            )
+            examples.append(
+                TrainingExample(
+                    title=f"Study {leaf} fundamentals and solve {leaf} exercises",
+                    node_ids=(lid,),
+                )
+            )
+    # Add abstain negatives
+    for vague in ("drop off dry cleaning", "pick up spare house key", "remember to do it later"):
+        examples.append(TrainingExample(title=vague, node_ids=(), expect_abstain=True))
+
+    tree = SoulTreeView(
+        name="imbalance-48-node-tree",
+        roots=("physical", "mental", "financial", "social"),
+        nodes=nodes,
+    )
+    assert tree.total_nodes == 48  # ~48:1 negative-to-positive ratio per leaf!
+
+    enc = HashingTextEncoder(dim=256)
+    trainer = PrototypeHeadTrainer(encoder=enc)
+    out_dir = tmp_path / "balanced-proto"
+    res = trainer.train(
+        tree,
+        examples,
+        out_dir,
+        TrainingConfig(device="cpu", epochs=100, learning_rate=0.30, max_pos_weight=48.0),
+    )
+    assert res.manifest.matches_tree(tree)
+    model = PrototypeHeadModel.load(out_dir, encoder=enc)
+    assert model.weights is not None and model.biases is not None
+
+    # Verify linear head itself did NOT collapse to near-zero on true positives!
+    q_vec = enc.encode(["Solve eigenvalues and eigenvectors exercises"])[0]
+    eig_idx = model.node_ids.index("mental/algebra/eigenvalues")
+    head_prob_eig = float(1.0 / (1.0 + np.exp(-(model.weights[eig_idx] @ q_vec + model.biases[eig_idx]))))
+    assert head_prob_eig > 0.55
+
+    scores = model.predict_scores("Solve eigenvalues and eigenvectors exercises", tree=tree)
+    assert scores["mental/algebra/eigenvalues"] > 0.55
+    assert scores["mental/algebra/eigenvalues"] > scores["mental/biology/mitosis"] + 0.25
+
+    # Verify C-HMCNN coherence invariant across all 48 nodes.
+    for node in tree.nodes:
+        if node.parent is not None:
+            assert scores[node.parent] >= scores[node.id] - 1e-6
+
+    # Verify backwards-compatibility loading legacy prototypes.npz without facet/calibration arrays.
+    legacy_dir = tmp_path / "legacy-proto"
+    legacy_dir.mkdir()
+    (legacy_dir / "manifest.json").write_text((out_dir / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+    np.savez(
+        legacy_dir / "prototypes.npz",
+        node_ids=np.asarray(model.node_ids),
+        prototypes=model.prototypes,
+        has_linear_head=np.asarray([1], dtype=np.int8),
+        prototype_blend=np.asarray([0.5], dtype=np.float32),
+        weights=model.weights,
+        biases=model.biases,
+    )
+    legacy_model = PrototypeHeadModel.load(legacy_dir, encoder=enc)
+    legacy_scores = legacy_model.predict_scores("Solve eigenvalues exercises", tree=tree)
+    assert legacy_scores["mental/algebra/eigenvalues"] > legacy_scores["mental/biology/mitosis"]
+
+
+def test_select_oof_logit_shift_maximizes_min_safety_margin() -> None:
+    """OOF logit-shift selector centers safely between >=90% coverage and <=7% wrong gates."""
+    from utils.classifiers.training import _select_oof_logit_shift
+
+    # High-headroom curve: 0.75 hugs 90% cliff (cov=0.904, wrong=0.040 -> margin 0.004)
+    # while 1.375 centers cleanly (cov=0.936, wrong=0.044 -> min(0.036, 0.039) = 0.036).
+    high_headroom = [
+        (0.75, 0.904, 0.040, 0.893),
+        (1.00, 0.920, 0.042, 0.905),
+        (1.375, 0.936, 0.044, 0.916),
+        (1.875, 0.952, 0.064, 0.910),
+    ]
+    picked = _select_oof_logit_shift(high_headroom)
+    assert picked is not None
+    assert picked[0] == pytest.approx(1.375)
+
+    # Tighter curve: preserves balanced operating point rather than pushing near 7% wrong cliff.
+    tighter = [
+        (1.50, 0.910, 0.054, 0.890),
+        (1.625, 0.928, 0.048, 0.924),
+        (1.875, 0.940, 0.066, 0.912),
+    ]
+    picked2 = _select_oof_logit_shift(tighter)
+    assert picked2 is not None
+    assert picked2[0] == pytest.approx(1.625)
+
+    # Fallback when no candidate clears 90% coverage: picks highest safe coverage.
+    low_cov = [
+        (0.50, 0.84, 0.03, 0.82),
+        (1.00, 0.88, 0.05, 0.85),
+        (1.50, 0.92, 0.09, 0.86),
+    ]
+    picked3 = _select_oof_logit_shift(low_cov)
+    assert picked3 is not None
+    assert picked3[0] == pytest.approx(1.50)  # best_cov_floor (cov >= 0.90)
+
+    # Fallback when no candidate reaches 90% coverage at all: picks highest safe coverage.
+    all_low = [
+        (0.50, 0.84, 0.03, 0.82),
+        (1.00, 0.88, 0.05, 0.85),
+    ]
+    picked4 = _select_oof_logit_shift(all_low)
+    assert picked4 is not None
+    assert picked4[0] == pytest.approx(1.00)

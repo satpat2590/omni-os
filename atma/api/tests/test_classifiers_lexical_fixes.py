@@ -1,5 +1,5 @@
 """Regression tests for OMNI-55 (Card E): LocalHybridScorer lexical fixes,
-stop_prob inflation guard, semantic.py CoreML int8 guard, and _onnx_boosts caching.
+stop_prob inflation guard, and _onnx_boosts caching.
 """
 
 from __future__ import annotations
@@ -7,7 +7,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import utils.semantic as sem
+from utils.classifiers import flat_discriminative
+from utils.classifiers.eval import gold_slots
+from utils.classifiers.flat_fusion import FlatFusionClassifier
 from utils.classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView
 from utils.classifiers.backends import (
     _CONCEPT_SYNONYMS,
@@ -132,6 +134,40 @@ def test_single_node_leaf_pillar_is_not_capped_below_multi_child_siblings():
     assert scores["mental/reading-and-research"] > scores["mental/languages"]
 
 
+def test_label_idf_not_diluted_by_descendant_hint_dumps():
+    """Growing unrelated sibling subtrees with generic verbs in local_hints must not crush a pillar's label match."""
+    scorer = LocalHybridScorer()
+    target = Choice(
+        id="mental/reading-and-research",
+        label="Reading and Research",
+        description="Reading books, classics, history, and research.",
+        examples=("Read a book", "Finish two chapters of a biography"),
+        child_names=("Literary Fiction", "History"),
+        local_hints=("Literary Fiction Read a classic novel", "History Read historical primary sources"),
+    )
+    siblings = [target]
+    for i in range(16):
+        siblings.append(
+            Choice(
+                id=f"mental/pillar-{i}",
+                label=f"Specialty Pillar {i}",
+                description=f"Domain {i} fundamentals and practice.",
+                examples=(f"Practice specialty {i} technique",),
+                child_names=(f"Subtopic {i}",),
+                local_hints=(f"Subtopic {i} Read a reference manual and chapter on specialty {i}",),
+            )
+        )
+    scores = scorer.score_choices(
+        "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky",
+        siblings,
+        context={"level": 1, "scope": "mental", "title": "Read Chapter 1 of Crime and Punishment by Fyodor Dostoevsky"},
+    )
+    assert scores["mental/reading-and-research"] >= 0.35
+    assert scores["mental/reading-and-research"] > max(
+        v for k, v in scores.items() if k != "mental/reading-and-research"
+    )
+
+
 def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserved():
     tree = SoulTreeView.load_default()
     clf = HierarchicalClassifier("local", multi_root=True)
@@ -143,7 +179,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
     )
     assert "Mathematics" not in r_title.path
     assert all("Mathematics" not in s.path for s in r_title.secondary)
-    assert r_title.method == "needs_context" or r_title.path == ["Reading and Research"]
+    assert r_title.method == "needs_context" or r_title.path[0] == "Reading and Research"
 
     # 2. Short description "Read book": must NOT route to Mathematics or clear gate wrongly.
     r_short = clf.classify(
@@ -153,7 +189,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
     )
     assert "Mathematics" not in r_short.path
     assert all("Mathematics" not in s.path for s in r_short.secondary)
-    assert r_short.method == "needs_context" or r_short.path == ["Reading and Research"]
+    assert r_short.method == "needs_context" or r_short.path[0] == "Reading and Research"
 
     # 3. Literary description: routes cleanly to Reading and Research.
     r_lit = clf.classify(
@@ -172,7 +208,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
         tree=tree,
     )
     assert r_hint.category == "mental"
-    assert r_hint.path == ["Reading and Research"]
+    assert r_hint.path[:1] == ["Reading and Research"]
 
     # 5. Domain-specific reading MUST still route to Computer Science -> Algorithms.
     r_algo = clf.classify(
@@ -180,7 +216,7 @@ def test_crime_and_punishment_never_routes_to_mathematics_and_algorithms_preserv
         tree=tree,
     )
     assert r_algo.category == "mental"
-    assert r_algo.path == ["Computer Science", "Algorithms"]
+    assert r_algo.path[:2] == ["Computer Science", "Algorithms"]
     assert r_algo.confidence >= 0.65
     assert r_algo.secondary == ()
 
@@ -286,60 +322,8 @@ def test_secondary_min_ratio_suppresses_weak_phantom_secondary_tags():
 
 
 # ---------------------------------------------------------------------------
-# 5. semantic.py CoreML dynamic-int8 guard & LocalHybridScorer _onnx_boosts cache
+# 5. LocalHybridScorer _onnx_boosts cache
 # ---------------------------------------------------------------------------
-
-def test_semantic_coreml_dynamic_int8_guard(tmp_path, monkeypatch):
-    int8_model = tmp_path / "encoder_int8.onnx"
-    int8_model.write_bytes(b"\x08\x07headerDynamicQuantizeLinearfooter")
-    matmul_int8 = tmp_path / "verifier_int8.onnx"
-    matmul_int8.write_bytes(b"prefixMatMulIntegersuffix")
-    fp32_model = tmp_path / "encoder_fp32.onnx"
-    fp32_model.write_bytes(b"standard_fp32_matmul_graph")
-
-    assert sem._is_dynamic_int8_onnx(int8_model) is True
-    assert sem._is_dynamic_int8_onnx(matmul_int8) is True
-    assert sem._is_dynamic_int8_onnx(fp32_model) is False
-    assert sem._is_dynamic_int8_onnx(tmp_path / "missing.onnx") is False
-
-    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
-    avail = ["CoreMLExecutionProvider", "CPUExecutionProvider"]
-
-    # Auto mode strips CoreML on dynamic-int8 ONNX graphs, keeps it on fp32.
-    assert sem.resolve_onnx_providers(avail, model_path=int8_model) == ["CPUExecutionProvider"]
-    assert sem.resolve_onnx_providers(avail, model_path=matmul_int8) == ["CPUExecutionProvider"]
-    assert sem.resolve_onnx_providers(avail, model_path=fp32_model) == [
-        "CoreMLExecutionProvider",
-        "CPUExecutionProvider",
-    ]
-
-    # Explicit ATMA_ONNX_PROVIDERS override is still respected.
-    monkeypatch.setenv("ATMA_ONNX_PROVIDERS", "CoreMLExecutionProvider")
-    assert sem.resolve_onnx_providers(avail, model_path=int8_model) == ["CoreMLExecutionProvider"]
-
-    # Network.__init__ skips CoreML directly on dynamic-int8 weights without failing first.
-    monkeypatch.delenv("ATMA_ONNX_PROVIDERS", raising=False)
-    seen_providers: list[list[str]] = []
-
-    class DummyTokenizer:
-        def enable_padding(self, **_kw):
-            pass
-
-        def enable_truncation(self, **_kw):
-            pass
-
-    def fake_session(_path, _options, providers):
-        seen_providers.append(list(providers))
-        return object()
-
-    monkeypatch.setattr(sem.Tokenizer, "from_file", lambda _p: DummyTokenizer())
-    monkeypatch.setattr(sem.ort, "get_available_providers", lambda: avail)
-    monkeypatch.setattr(sem.ort, "InferenceSession", fake_session)
-
-    net = sem.Network(tmp_path, "encoder_int8.onnx", "tokenizer.json")
-    assert seen_providers == [["CPUExecutionProvider"]]
-    assert net.providers == ["CPUExecutionProvider"]
-
 
 def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch):
     encode_calls: list[list[str]] = []
@@ -357,7 +341,7 @@ def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch
                 vecs.append(v / np.linalg.norm(v))
             return np.stack(vecs)
 
-    monkeypatch.setattr(sem, "SemanticClassifier", RecordingEncoder)
+    monkeypatch.setattr(flat_discriminative, "ONNXTextEncoder", RecordingEncoder)
     (tmp_path / "encoder.onnx").write_bytes(b"stub")
 
     scorer = LocalHybridScorer(nlp_dir=tmp_path)
@@ -395,24 +379,22 @@ def test_local_hybrid_scorer_caches_onnx_choice_embeddings(tmp_path, monkeypatch
 # 6. Holdout auto-tag precision regression gate on benchmark_real.json
 # ---------------------------------------------------------------------------
 
-def test_hier_local_holdout_auto_tag_precision_meets_target():
+def test_default_backend_holdout_auto_tag_precision_meets_target_without_a_model():
+    """What an install with no model links on its own must be right at least 80% of the time.
+
+    A tag under the expected node counts as right: cases written before a node had children name
+    the node, and its more specific child is a better answer.
+    """
     tree = SoulTreeView.load_default()
-    cases = [c for c in load_benchmark(REAL_BENCHMARK_PATH) if c.get("split") == "holdout"]
-    assert len(cases) >= 100
-
-    clf = HierarchicalClassifier("local", multi_root=True)
-    report = evaluate(clf, tree=tree, cases=cases)
-
-    gated = [
-        c
-        for c in report["cases"]
-        if c["method"] != "needs_context" and c["predicted_path"] and c["confidence"] >= 0.65
-    ]
-    assert len(gated) >= 50, f"Unexpectedly low coverage @ 0.65: {len(gated)}/{len(cases)}"
-
-    strict_prec = sum(1 for c in gated if c["strict_exact_ok"] is True) / len(gated)
-    assert strict_prec >= 0.75, (
-        f"hier:local holdout auto-tag strict precision @ 0.65 regressed: "
-        f"{strict_prec:.3f} ({len(gated)} gated)"
-    )
-    assert report["exact_path_accuracy"] >= 0.75
+    cases = [c for c in load_benchmark(REAL_BENCHMARK_PATH) if c.get("split") == "holdout" and not c.get("expect_abstain")]
+    assert len(cases) >= 900
+    clf = FlatFusionClassifier()
+    gated = []
+    for case in cases:
+        result = clf.classify(case["title"], case.get("description") or "", tree=tree)
+        if result.path and result.confidence >= 0.65:
+            gated.append(any(result.category == cat and tuple(result.path[: len(path)]) == tuple(path)
+                             for slot in gold_slots(case) for cat, path in slot))
+    assert len(gated) >= 0.40 * len(cases), f"Unexpectedly low coverage @ 0.65: {len(gated)}/{len(cases)}"
+    precision = sum(gated) / len(gated)
+    assert precision >= 0.80, f"auto-tag precision @ 0.65 regressed: {precision:.3f} ({len(gated)} gated)"

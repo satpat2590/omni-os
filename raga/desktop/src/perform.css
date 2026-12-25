@@ -1,0 +1,246 @@
+.perform {
+  padding: 22px clamp(16px, 3vw, 58px) 48px;
+  overflow: auto;
+  background: radial-gradient(ellipse at top, #18201c, transparent 65%);
+}
+.perfTop,
+.turntable,
+.blend,
+.perform label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.perform h1 {
+  font-size: 28px;
+  letter-spacing: -1px;
+  margin: 0 10px 0 0;
+}
+.perform small,
+.perform span,
+.perform p,
+.perform label,
+.perform output {
+  font: 11px/1.6 var(--mono);
+  color: var(--muted);
+}
+.perform small {
+  letter-spacing: 1px;
+  color: var(--lime);
+  margin-right: auto;
+}
+.perform output {
+  color: #ffbf86;
+}
+.console,
+.rig {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.turntable,
+.rig > div {
+  padding: 20px;
+  border: 1px solid #383d38;
+  background: #171a18;
+  border-radius: 12px;
+}
+.turntable {
+  flex-wrap: nowrap;
+  gap: 22px;
+}
+.side1 {
+  --lime: #80e3d5;
+}
+.record {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  flex: 0 0 33%;
+  background:
+    repeating-radial-gradient(#0000 0 2px, #8882 2px 3px),
+    conic-gradient(
+      #101110,
+      #434843,
+      #101110 30%,
+      #111 49%,
+      #414641,
+      #101110 80%
+    );
+  box-shadow:
+    0 6px 18px #0009,
+    inset 0 0 0 5px #0b0d0c;
+}
+.record b {
+  background: var(--lime);
+  color: #101110;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+}
+.record:after {
+  content: "";
+  position: absolute;
+  height: 22%;
+  top: 5%;
+  width: 2px;
+  background: var(--lime);
+}
+.channel {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.perform :is(button, select, textarea) {
+  padding: 8px 10px;
+  background: #252a26;
+  border: 1px solid #363e38;
+  border-radius: 5px;
+  color: var(--fg);
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+}
+.perform button.hit {
+  background: var(--lime);
+  color: #101110;
+}
+.perform button:hover {
+  border-color: var(--lime);
+}
+.perform button:disabled {
+  opacity: 0.45;
+}
+.perform input {
+  accent-color: var(--lime);
+  min-width: 0;
+  margin: 0;
+  flex: 1;
+}
+.blend {
+  grid-column: 1/-1;
+  width: 55%;
+  justify-self: center;
+}
+.rig textarea {
+  resize: vertical;
+  width: 100%;
+  height: 166px;
+  margin-top: 15px;
+  font: 15px/1.7 var(--mono);
+  letter-spacing: 2px;
+  background: #0d110e;
+  color: #bfe896;
+  padding: 14px;
+}
+.triggers {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 20px 0;
+}
+.triggers button {
+  height: 75px;
+}
+.perform p {
+  margin-bottom: 0;
+}
+@media (max-width: 1120px) {
+  .record {
+    flex-basis: 22%;
+  }
+  .turntable {
+    gap: 10px;
+    padding: 12px;
+  }
+  .rig {
+    grid-template-columns: 1fr;
+  }
+  .perform button {
+    padding: 6px;
+  }
+}
+
+.engines button[aria-pressed="true"] {
+  background: #314328;
+  color: var(--lime);
+  border-color: #76944f;
+}
+.bloom {
+  padding: 20px;
+  border: 1px solid #38403a;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #202620, #101311);
+}
+.notes,
+.tones {
+  display: grid;
+  gap: 8px;
+}
+.notes span {
+  display: block;
+  margin-top: 5px;
+}
+.bloom {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24% 1fr;
+  gap: 22px;
+  margin-top: 10px;
+  background: radial-gradient(ellipse at 10% 60%, #24362c, #101613 60%);
+}
+.bloom svg {
+  width: 100%;
+  max-height: 224px;
+  fill: none;
+  stroke-width: 0.65;
+  stroke-opacity: 0.65;
+}
+.bloom g {
+  animation: chord 0.7s ease-out;
+}
+@keyframes chord {
+  from {
+    transform: rotate(-20deg) scale(0.73);
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bloom g {
+    animation: none;
+  }
+}
+.tones {
+  grid-template-columns: 1fr 1fr;
+  margin: 14px 0;
+  gap: 24px;
+}
+.notes {
+  grid-template-columns: repeat(8, 1fr);
+}
+.notes button {
+  height: 86px;
+  border-bottom: 4px solid #496153;
+  background: linear-gradient(#333f38, #1b211c);
+}
+.notes button.hit span {
+  color: #283427;
+}
+@media (max-width: 1000px) {
+  .bloom {
+    padding: 12px;
+    gap: 10px;
+    grid-template-columns: 18% 1fr;
+  }
+  .notes {
+    gap: 3px;
+  }
+}

@@ -251,3 +251,142 @@ def test_jsonl_retention_preserves_other_plugins_and_streams(tmp_path):
     sink.write(rows)
     assert prune_records(sink, "spotify", {"recently_played": NOW-timedelta(days=7)}) == 1
     assert {r.external_id for r in sink.read_records()} == {"new", "saved", "foreign"}
+
+
+def test_library_shows_audiobooks_queue_and_devices():
+    env = {PREFIX+"ACCESS_TOKEN": "test-access"}
+    def api(method, url, headers, timeout):
+        if "/me/shows" in url:
+            return 200, {"items": [{"added_at": "2026-01-02T00:00:00Z",
+                                    "show": {"id": "show1", "name": "A show", "publisher": "P", "languages": ["ja"]}}],
+                         "next": None}
+        if "/me/audiobooks" in url:
+            # Saved audiobooks may come unwrapped.
+            return 200, {"items": [{"id": "book1", "name": "A book", "authors": [{"name": "Writer"}]}, {"name": "no id"}],
+                         "next": None}
+        if url.endswith("/me/player/queue"):
+            return 200, {"currently_playing": {"id": "t0", "type": "track"}, "queue": [{"id": "t1"}, {"id": "t2"}]}
+        if url.endswith("/me/player/devices"):
+            return 200, {"devices": [{"id": "d1", "name": "Speaker", "type": "Speaker", "is_active": True}]}
+        raise AssertionError(url)
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW).pull(
+        cfg(("saved_shows", "saved_audiobooks", "queue", "devices")), env)
+    assert result.ok, result.errors
+    assert result.counts == {"saved_shows": 1, "saved_audiobooks": 1, "queue": 1, "devices": 1}
+    by_stream = {r.stream: r for r in result.records}
+    assert by_stream["saved_shows"].external_id == "saved_shows:show1"
+    assert by_stream["saved_shows"].normalized["added_at"] == "2026-01-02T00:00:00Z"
+    assert by_stream["saved_shows"].normalized["languages"] == ["ja"]
+    assert by_stream["saved_audiobooks"].external_id == "saved_audiobooks:book1"
+    assert [i["id"] for i in by_stream["queue"].normalized["queue"]] == ["t1", "t2"]
+    assert by_stream["queue"].external_id == "queue:current"
+    assert by_stream["devices"].normalized["devices"][0]["name"] == "Speaker"
+
+
+def test_queue_needs_both_playback_scopes():
+    store_env = {PREFIX+"ACCESS_TOKEN": "test-access", PREFIX+"SCOPES": "user-read-playback-state"}
+    result = SpotifyPlugin(transport=lambda *a: (200, {}), clock=lambda: NOW).pull(cfg(("queue",)), store_env)
+    assert not result.ok and "user-read-currently-playing" in result.errors[0]
+
+
+def test_playlist_items_fan_out_and_skip_unchanged_snapshots():
+    calls = []
+    snapshots = {"pl1": "s1", "pl2": "s2"}
+    def api(method, url, headers, timeout):
+        calls.append(url)
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": pid, "name": pid, "snapshot_id": snap} for pid, snap in snapshots.items()],
+                         "next": None}
+        if "/playlists/pl1/items" in url and "offset=1" not in url:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            assert query["additional_types"] == ["track,episode"]
+            return 200, {"items": [{"added_at": "2026-01-01T00:00:00Z", "added_by": {"id": "owner"},
+                                    "item": {"id": "t1", "type": "track", "name": "One"}}],
+                         "next": "https://api.spotify.com/v1/playlists/pl1/items?offset=1"}
+        if "/playlists/pl1/items" in url:
+            # Older payloads name the entity `track`.
+            return 200, {"items": [{"added_at": None, "track": {"id": "e1", "type": "episode"}}], "next": None}
+        if "/playlists/pl2/items" in url:
+            return 200, {"items": [], "next": None}
+        raise AssertionError(url)
+    env = {PREFIX+"ACCESS_TOKEN": "test-access"}
+    plugin = SpotifyPlugin(transport=api, clock=lambda: NOW)
+    first = plugin.pull(cfg(("playlist_items",)), env)
+    assert first.ok, first.errors
+    assert [(r.external_id, r.normalized["item_id"], r.normalized["item_type"]) for r in first.records] == [
+        ("playlist_items:pl1:0", "t1", "track"), ("playlist_items:pl1:1", "e1", "episode")]
+    assert first.records[0].normalized["added_by"] == "owner"
+    assert first.records[0].normalized["playlist_snapshot_id"] == "s1"
+    assert first.next_cursor["playlist_snapshots"] == {"pl1": "s1", "pl2": "s2"}
+
+    # An hour later only the playlist whose snapshot changed is re-read.
+    snapshots["pl2"] = "s2b"
+    calls.clear()
+    later = SpotifyPlugin(transport=api, clock=lambda: NOW + timedelta(hours=1, seconds=1))
+    second = later.pull(cfg(("playlist_items",)), env, cursor=first.next_cursor)
+    assert second.ok and second.records == []
+    assert not any("/playlists/pl1/items" in u for u in calls)
+    assert any("/playlists/pl2/items" in u for u in calls)
+    assert second.next_cursor["playlist_snapshots"] == {"pl1": "s1", "pl2": "s2b"}
+
+
+def test_failed_playlist_read_keeps_the_previous_snapshots():
+    def api(method, url, headers, timeout):
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": "pl1", "snapshot_id": "new"}], "next": None}
+        return 500, {}
+    prior = {"playlist_snapshots": {"pl1": "old"}}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW).pull(
+        cfg(("playlist_items",)), {PREFIX+"ACCESS_TOKEN": "test-access"}, cursor=prior)
+    assert not result.ok and result.next_cursor == prior
+
+
+def test_a_refused_playlist_is_skipped_without_failing_other_streams():
+    def api(method, url, headers, timeout):
+        if "/me/player/recently-played" in url:
+            return 200, {"items": [play()], "next": None}
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": "mine", "snapshot_id": "m1"}, {"id": "theirs", "snapshot_id": "t2"},
+                                   {"id": "gone", "snapshot_id": "g1"}], "next": None}
+        if "/playlists/mine/items" in url:
+            return 200, {"items": [{"item": {"id": "t1", "type": "track"}}], "next": None}
+        if "/playlists/theirs/items" in url:
+            return 403, {}
+        if "/playlists/gone/items" in url:
+            return 404, {}
+        raise AssertionError(url)
+    prior = {"playlist_snapshots": {"theirs": "t1"}}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW).pull(
+        cfg(("recently_played", "playlist_items")), {PREFIX+"ACCESS_TOKEN": "test-access"}, cursor=prior)
+    assert result.ok, result.errors
+    assert result.counts == {"recently_played": 1, "playlist_items": 1}
+    # Refused playlists keep their last good snapshot (or none) so they are retried next poll.
+    assert result.next_cursor["playlist_snapshots"] == {"mine": "m1", "theirs": "t1"}
+    assert result.next_cursor["playlist_skipped"] == {"theirs": 403, "gone": 404}
+
+
+def test_a_rate_limited_playlist_still_fails_the_poll():
+    def api(method, url, headers, timeout):
+        if "/me/playlists" in url:
+            return 200, {"items": [{"id": "p", "snapshot_id": "s"}], "next": None}
+        return 429, {"retry-after": "120"}, {}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+        cfg(("playlist_items",)), {PREFIX+"ACCESS_TOKEN": "test-access"})
+    assert not result.ok and "429" in result.errors[0]
+
+
+def test_a_quota_429_tells_core_how_long_to_wait():
+    def api(method, url, headers, timeout):
+        return 429, {"Retry-After": "42475"}, {"reason": "QUOTA_EXCEEDED"}
+    for streams in (("profile",), ("recently_played",)):  # direct client path and the history reader
+        result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+            cfg(streams), {PREFIX+"ACCESS_TOKEN": "test-access"})
+        assert not result.ok and result.retry_after_s == 42475, streams
+
+
+def test_other_failures_do_not_ask_core_to_wait():
+    def api(method, url, headers, timeout):
+        return 500, {}
+    result = SpotifyPlugin(transport=api, clock=lambda: NOW, sleep=lambda s: None).pull(
+        cfg(("profile",)), {PREFIX+"ACCESS_TOKEN": "test-access"})
+    assert not result.ok and result.retry_after_s is None

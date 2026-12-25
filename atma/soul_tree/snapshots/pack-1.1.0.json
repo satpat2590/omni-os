@@ -1,0 +1,3500 @@
+{
+  "schema_version": 1,
+  "tag": "pack-1.1.0",
+  "created_at": "2026-12-19T08:40:07+00:00",
+  "tree_name": "omni-soul-tree",
+  "tree_version": 2,
+  "roots": [
+    "physical",
+    "mental",
+    "financial",
+    "social"
+  ],
+  "node_count": 247,
+  "structure_hash": "92d65419ed4a15fa8ec7089fb642068ffefe72da094fd75fa7265b65c606244e",
+  "content_hash": "5ce3a0bea1b8fba383c83e50c04a8247a341a151f4b36eda43e874d61438ca5e",
+  "root_descriptions_hash": "8ddea8f2815532d894baa9aadb4e5082b1dacd2165ea7869909be65fdbd579be",
+  "trained_manifest": {
+    "marked_trained": true,
+    "manifest_file": "manifest.json",
+    "backend_type": "pytorch_encoder",
+    "model_id": "BAAI/bge-small-en-v1.5",
+    "tree_hash": "92d65419ed4a15fa8ec7089fb642068ffefe72da094fd75fa7265b65c606244e",
+    "hardware_target": "mps",
+    "created_at": "2026-12-19T08:39:49+00:00",
+    "metrics": {
+      "num_examples": 250,
+      "num_tree_seed_examples": 2095,
+      "num_nodes": 247,
+      "train_bce_loss": 0.19299,
+      "calibration_enabled": true,
+      "oof_coverage": 0.936,
+      "oof_wrong_answer_rate": 0.052,
+      "oof_exact_path_accuracy": 0.9132,
+      "holdout": {
+        "cases": 250,
+        "answered": 230,
+        "wrong_answer_rate": 0.036,
+        "coverage": 0.92,
+        "exact_path_accuracy": 0.9132,
+        "trained_coverage": 0.9011,
+        "trained_wrong": 0.038
+      }
+    }
+  },
+  "nodes": {
+    "physical/culinary-arts": {
+      "id": "physical/culinary-arts",
+      "name": "Culinary Arts",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Culinary Arts"
+      ],
+      "depth": 1,
+      "rubric_hash": "43416721181a68fc25fd8941847953f3e824917ff0b7659a8939c840f3aa5f43",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a2cc9031d650dbd68eb1878d3fd24957d7feb2305a6af670527ca165a9abbf4c"
+    },
+    "physical/culinary-arts/baking-and-pastry": {
+      "id": "physical/culinary-arts/baking-and-pastry",
+      "name": "Baking and Pastry",
+      "category": "physical",
+      "parent": "physical/culinary-arts",
+      "path": [
+        "Culinary Arts",
+        "Baking and Pastry"
+      ],
+      "depth": 2,
+      "rubric_hash": "5263abcdc841853591117d78a6c9a62415ff807eaca1696b223790dcfe93e369",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f0715021c38fe93fef4f7f79c95a3a05f1ab49fc7c15be46917da43cc9c77f07"
+    },
+    "physical/culinary-arts/bread-and-sourdough": {
+      "id": "physical/culinary-arts/bread-and-sourdough",
+      "name": "Bread and Sourdough",
+      "category": "physical",
+      "parent": "physical/culinary-arts",
+      "path": [
+        "Culinary Arts",
+        "Bread and Sourdough"
+      ],
+      "depth": 2,
+      "rubric_hash": "c659ee4bfd6ff933a9f73b11f1bdcb3f13999ebc2c64a039d3d0a42a8724bce1",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "05fdf3324911d8d4e23a34c859dafbb10b462c4792fd09c321042e721fc88fdc"
+    },
+    "physical/culinary-arts/coffee-and-espresso-craft": {
+      "id": "physical/culinary-arts/coffee-and-espresso-craft",
+      "name": "Coffee and Espresso Craft",
+      "category": "physical",
+      "parent": "physical/culinary-arts",
+      "path": [
+        "Culinary Arts",
+        "Coffee and Espresso Craft"
+      ],
+      "depth": 2,
+      "rubric_hash": "c8eb2238c8b156de42b48927c09fd8a06669f4a1742d598cc42a1ce47dd76afa",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8612185db9c18311a2e0ad39d73fd9797ae4ee5a32f35d2cf8ffb06ff712750e"
+    },
+    "physical/culinary-arts/fermentation-and-pickling": {
+      "id": "physical/culinary-arts/fermentation-and-pickling",
+      "name": "Fermentation and Pickling",
+      "category": "physical",
+      "parent": "physical/culinary-arts",
+      "path": [
+        "Culinary Arts",
+        "Fermentation and Pickling"
+      ],
+      "depth": 2,
+      "rubric_hash": "1b32d9f84ed22dca03c2d96fb7ea00c6328b25cebef7e3c65d14dc087368c249",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7b77b850727be61d54a34773d4453d79914000cd73122604ae2bd23591f47bc5"
+    },
+    "physical/endurance": {
+      "id": "physical/endurance",
+      "name": "Endurance",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Endurance"
+      ],
+      "depth": 1,
+      "rubric_hash": "b28a53b87b77709bb13f172f9572e69962577d92e009c4b7b0c049c2f4d76e5b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "83fee7444c8d7af0614ef2fc3691336b9bf276e8e0800df935c5f34131f25a11"
+    },
+    "physical/endurance/cycling": {
+      "id": "physical/endurance/cycling",
+      "name": "Cycling",
+      "category": "physical",
+      "parent": "physical/endurance",
+      "path": [
+        "Endurance",
+        "Cycling"
+      ],
+      "depth": 2,
+      "rubric_hash": "016dab7487d4114b2c50e32817dc6ddec4392012a68187d01beaa9b1a0ae3ff5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c3dc0a001ff62e7f0fce43115a223a3e0f6c0efbd0329ca363e321c910c012ea"
+    },
+    "physical/endurance/running": {
+      "id": "physical/endurance/running",
+      "name": "Running",
+      "category": "physical",
+      "parent": "physical/endurance",
+      "path": [
+        "Endurance",
+        "Running"
+      ],
+      "depth": 2,
+      "rubric_hash": "5786679b9c4c46ffeb6abfd5f1b5fd32d4af4f04b2285afefc224fd93af3f7c5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "27b4eb569ab7930aa4f748466b37cdcd5db5046569bc5f3c7beb562612fb82ca"
+    },
+    "physical/endurance/swimming-and-rowing": {
+      "id": "physical/endurance/swimming-and-rowing",
+      "name": "Swimming and Rowing",
+      "category": "physical",
+      "parent": "physical/endurance",
+      "path": [
+        "Endurance",
+        "Swimming and Rowing"
+      ],
+      "depth": 2,
+      "rubric_hash": "a3a0f61640de944d6dfebb03c1c5c4991d066d600f151c9d29937d22350c1b7e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7da723b3999bd9f4a7480a6e375b46b9e922f947a47f225e9c60fc49c588f87c"
+    },
+    "physical/movement": {
+      "id": "physical/movement",
+      "name": "Movement",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Movement"
+      ],
+      "depth": 1,
+      "rubric_hash": "d9c3429cedaafd9dafafe0f42b0ef40b505e72c8a7aad6e0ef3890066ae8b78b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "da673a4f905087ac222ff5612ab642fd19e448ca79fe90cc965862a1abbb9eca"
+    },
+    "physical/movement/dance": {
+      "id": "physical/movement/dance",
+      "name": "Dance",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Dance"
+      ],
+      "depth": 2,
+      "rubric_hash": "d03837331b59e80d22ac81c6deb0e76b990c9f2dd4ffea5b8361f24f3b89f057",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1d588868799227fa98b9a49154ae2ba3b7d28be02ad179f781e645ea31954324"
+    },
+    "physical/movement/hiking": {
+      "id": "physical/movement/hiking",
+      "name": "Hiking",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Hiking"
+      ],
+      "depth": 2,
+      "rubric_hash": "45fc0da79d4f473bdec417039fd39e8fe3093a1c3f7a386a780e10a0a21f2feb",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b8af0cc1be743de6e7bdef8643650f071ed302943600d25c874c6cb459b6fa3e"
+    },
+    "physical/movement/mobility-and-stretching": {
+      "id": "physical/movement/mobility-and-stretching",
+      "name": "Mobility and Stretching",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Mobility and Stretching"
+      ],
+      "depth": 2,
+      "rubric_hash": "92ab57d3792da6186429d18c2414b74e258f00fa812427c8d5cc6b3f5eaddc36",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "171b969a7bce4f751e572377b3eca35c55e5dbc19dedc18431f31df62c60234a"
+    },
+    "physical/movement/pilates": {
+      "id": "physical/movement/pilates",
+      "name": "Pilates",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Pilates"
+      ],
+      "depth": 2,
+      "rubric_hash": "9638044229e4aa1d83cda3ef737e786679c9c6d0a70049e91f8463dcc1c3df7c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2dc834115dab05625a70c2ade6c7cd8f271d8b4e504d69334b5edf58d18fcadf"
+    },
+    "physical/movement/walking": {
+      "id": "physical/movement/walking",
+      "name": "Walking",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Walking"
+      ],
+      "depth": 2,
+      "rubric_hash": "ce47d0974ae3c070b85530d865261b88c375761aba1442ab44d0f95fd3132172",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c7fb46b12fc487be137aace601536d0a61d51d9f982cdda7767dedb75cac0e30"
+    },
+    "physical/movement/yoga": {
+      "id": "physical/movement/yoga",
+      "name": "Yoga",
+      "category": "physical",
+      "parent": "physical/movement",
+      "path": [
+        "Movement",
+        "Yoga"
+      ],
+      "depth": 2,
+      "rubric_hash": "a94ecfc036abeb18fcad63fd465a98ec492f93607c3408a21db09d27bf906545",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "617eaa2a7cc8b28b95e2f406b5b3c1b0375e8b3990e981028a36c3e0bfd2290e"
+    },
+    "physical/nutrition": {
+      "id": "physical/nutrition",
+      "name": "Nutrition",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Nutrition"
+      ],
+      "depth": 1,
+      "rubric_hash": "14ebff706944bb48a4f10d63d9aa22c7d3e552a6cd490c7073fdd07463ebe3a4",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "03c50af668b031fc3c9dd644a63f0866eafc1ad77b989fc58cee9a8c060f0bce"
+    },
+    "physical/nutrition/cooking-and-meal-prep": {
+      "id": "physical/nutrition/cooking-and-meal-prep",
+      "name": "Cooking and Meal Prep",
+      "category": "physical",
+      "parent": "physical/nutrition",
+      "path": [
+        "Nutrition",
+        "Cooking and Meal Prep"
+      ],
+      "depth": 2,
+      "rubric_hash": "8283c37d4de60ed9ec2cc469eb52ca59ff2d21d87782e08954d976f1299bf622",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e6ee1a6eb61e02f52d404c66ba831d57a30e04ed9fb804d4bc509be53fb012b5"
+    },
+    "physical/nutrition/macros-and-hydration": {
+      "id": "physical/nutrition/macros-and-hydration",
+      "name": "Macros and Hydration",
+      "category": "physical",
+      "parent": "physical/nutrition",
+      "path": [
+        "Nutrition",
+        "Macros and Hydration"
+      ],
+      "depth": 2,
+      "rubric_hash": "4d60952ced70b398f1b30ddfed46fb48bce8f33fd404645e9883496ece2e68cf",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d3c5c24b3b7f42852706c1e3c0731e0638f04af67c4bc68f06ccf71775337fb7"
+    },
+    "physical/nutrition/sports-and-performance-nutrition": {
+      "id": "physical/nutrition/sports-and-performance-nutrition",
+      "name": "Sports and Performance Nutrition",
+      "category": "physical",
+      "parent": "physical/nutrition",
+      "path": [
+        "Nutrition",
+        "Sports and Performance Nutrition"
+      ],
+      "depth": 2,
+      "rubric_hash": "15729bff63d592655fa9bd5ba1c9eae357c65930f65f6eb19c2e81e7672ed060",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2b81b284305cd9a4a7c75b386a53bd2da634b20aa808c6fa91d2d9224c0a6ab2"
+    },
+    "physical/outdoor-and-adventure": {
+      "id": "physical/outdoor-and-adventure",
+      "name": "Outdoor and Adventure",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Outdoor and Adventure"
+      ],
+      "depth": 1,
+      "rubric_hash": "8117681ca42441d38568d0722f4160d253b9860fc1d4928f38cd9926a08e9a4b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b4ef0c2f97b837317cb1754b642c19917942252a60bb63ece82ad86990869f25"
+    },
+    "physical/outdoor-and-adventure/backpacking-and-thru-hiking": {
+      "id": "physical/outdoor-and-adventure/backpacking-and-thru-hiking",
+      "name": "Backpacking and Thru-Hiking",
+      "category": "physical",
+      "parent": "physical/outdoor-and-adventure",
+      "path": [
+        "Outdoor and Adventure",
+        "Backpacking and Thru-Hiking"
+      ],
+      "depth": 2,
+      "rubric_hash": "b0ae99cf57a8dfceb35ad532a5d21744f3129303baf5283696fa52eba1cc222f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9c0331653fa39ea9b72e866f9cbc76f6ec4eb39fa025484b50f7b052e1a04708"
+    },
+    "physical/outdoor-and-adventure/camping-and-bushcraft": {
+      "id": "physical/outdoor-and-adventure/camping-and-bushcraft",
+      "name": "Camping and Bushcraft",
+      "category": "physical",
+      "parent": "physical/outdoor-and-adventure",
+      "path": [
+        "Outdoor and Adventure",
+        "Camping and Bushcraft"
+      ],
+      "depth": 2,
+      "rubric_hash": "54b82791cb41f3bd05430866c1349501874584d85990e816b04b7cc80d104b2d",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "31b19b567b9c8d4ac8bfb1f9c88d7436635a8b3c0a81660bebfc51d2b371441a"
+    },
+    "physical/outdoor-and-adventure/fishing-and-angling": {
+      "id": "physical/outdoor-and-adventure/fishing-and-angling",
+      "name": "Fishing and Angling",
+      "category": "physical",
+      "parent": "physical/outdoor-and-adventure",
+      "path": [
+        "Outdoor and Adventure",
+        "Fishing and Angling"
+      ],
+      "depth": 2,
+      "rubric_hash": "69ff31bf86cadd0c8da7985e46d13e3adc14deb2d2ad9c369f9173aedf7fecd9",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9950ad411d178218406fea9f49bbd79a88dbc8058c4859ca3f651e955e307e3b"
+    },
+    "physical/outdoor-and-adventure/mountaineering-and-alpinism": {
+      "id": "physical/outdoor-and-adventure/mountaineering-and-alpinism",
+      "name": "Mountaineering and Alpinism",
+      "category": "physical",
+      "parent": "physical/outdoor-and-adventure",
+      "path": [
+        "Outdoor and Adventure",
+        "Mountaineering and Alpinism"
+      ],
+      "depth": 2,
+      "rubric_hash": "e107e20bce93663c870cddcbec665e6f36a5ce8a463c7b90cca9d903f77599ac",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "0cb5aee856dc1e6f6b095a34553153d7eade3e8659a3d2e7ec1a30132726b33e"
+    },
+    "physical/outdoor-and-adventure/orienteering-and-trail-navigation": {
+      "id": "physical/outdoor-and-adventure/orienteering-and-trail-navigation",
+      "name": "Orienteering and Trail Navigation",
+      "category": "physical",
+      "parent": "physical/outdoor-and-adventure",
+      "path": [
+        "Outdoor and Adventure",
+        "Orienteering and Trail Navigation"
+      ],
+      "depth": 2,
+      "rubric_hash": "66e5d4c7b007ecc36decda0e62ad331c87390dce864706b3721c79d5e29fefb6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "fe159a6b6cf111da429168e2a92a44feb4030c359c70667119a99934d3a14e20"
+    },
+    "physical/preventive-health": {
+      "id": "physical/preventive-health",
+      "name": "Preventive Health",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Preventive Health"
+      ],
+      "depth": 1,
+      "rubric_hash": "bb9a13be77b2792d0c005b1f8ab18a73d4e27ceb616e6039ad8d440afe1346e7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7df6703193ac658d0ddf6941a8ffbacca9a04408919d1d8f9b19333fbaf8d5b6"
+    },
+    "physical/preventive-health/medical-and-dental": {
+      "id": "physical/preventive-health/medical-and-dental",
+      "name": "Medical and Dental",
+      "category": "physical",
+      "parent": "physical/preventive-health",
+      "path": [
+        "Preventive Health",
+        "Medical and Dental"
+      ],
+      "depth": 2,
+      "rubric_hash": "94aa4012dc38647cfc99a74f98e87c38d6ee32633fa542ec34c357fd7aa09a20",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6691d279223cb27637eedafeb9e36281a51b1cc73077fd169cd6a83d07817f28"
+    },
+    "physical/preventive-health/posture-and-ergonomics": {
+      "id": "physical/preventive-health/posture-and-ergonomics",
+      "name": "Posture and Ergonomics",
+      "category": "physical",
+      "parent": "physical/preventive-health",
+      "path": [
+        "Preventive Health",
+        "Posture and Ergonomics"
+      ],
+      "depth": 2,
+      "rubric_hash": "7b18658183fb7a29c0081ea8235f8ed88b7878548e7f1ec68b3cdd1b10deec04",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1fbbdc4d4dffed529ad59e453f6843ae041970953f65a0d0f3d69353a72374e6"
+    },
+    "physical/sleep-and-recovery": {
+      "id": "physical/sleep-and-recovery",
+      "name": "Sleep and Recovery",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Sleep and Recovery"
+      ],
+      "depth": 1,
+      "rubric_hash": "d100de86137d96012aaaf1e9e60916257177b0dd2778b2975de19b2b4e41845c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6dde5dc07b4797ebb7fe196e2c9731754020492e9123cdeed072ab2b16e357b4"
+    },
+    "physical/sleep-and-recovery/injury-prevention-and-prehab": {
+      "id": "physical/sleep-and-recovery/injury-prevention-and-prehab",
+      "name": "Injury Prevention and Prehab",
+      "category": "physical",
+      "parent": "physical/sleep-and-recovery",
+      "path": [
+        "Sleep and Recovery",
+        "Injury Prevention and Prehab"
+      ],
+      "depth": 2,
+      "rubric_hash": "e8707340e37f4b4d67ff18cdec67af806463d2711d3b1f73f4bc6aab555c4c23",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4a962daf2aa9396567820c25d209963393124c14ca43d0231cab09531fbe24ef"
+    },
+    "physical/sleep-and-recovery/rest-and-rehab": {
+      "id": "physical/sleep-and-recovery/rest-and-rehab",
+      "name": "Rest and Rehab",
+      "category": "physical",
+      "parent": "physical/sleep-and-recovery",
+      "path": [
+        "Sleep and Recovery",
+        "Rest and Rehab"
+      ],
+      "depth": 2,
+      "rubric_hash": "d35f4a3bd68e6e37f5fde98782cc2e734d6612e4aef34ff6346814e138ad2632",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "01669493ad880a67b33ba1be87b87dcb6f7901b8a94083f841c07408bf801bbc"
+    },
+    "physical/sleep-and-recovery/sauna-and-heat-therapy": {
+      "id": "physical/sleep-and-recovery/sauna-and-heat-therapy",
+      "name": "Sauna and Heat Therapy",
+      "category": "physical",
+      "parent": "physical/sleep-and-recovery",
+      "path": [
+        "Sleep and Recovery",
+        "Sauna and Heat Therapy"
+      ],
+      "depth": 2,
+      "rubric_hash": "24a5ba8106b85890870f1c6e5d4394f4d9d0662c25ca6060c0b7edc113a0092b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4f8823d5e9e228df0bb5bb97de9d63e735b8fe25f2996588df25897b6eaac4cb"
+    },
+    "physical/sleep-and-recovery/sleep-hygiene": {
+      "id": "physical/sleep-and-recovery/sleep-hygiene",
+      "name": "Sleep Hygiene",
+      "category": "physical",
+      "parent": "physical/sleep-and-recovery",
+      "path": [
+        "Sleep and Recovery",
+        "Sleep Hygiene"
+      ],
+      "depth": 2,
+      "rubric_hash": "e57715be4b7b9306596fa3784827270389bcaeb655f89e5e3fb63e38d00f1b04",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5ad4c242d257a47de8cbd7ac8e694fd7234cd40ec201800785aa209a3904733e"
+    },
+    "physical/sports-and-athletics": {
+      "id": "physical/sports-and-athletics",
+      "name": "Sports and Athletics",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Sports and Athletics"
+      ],
+      "depth": 1,
+      "rubric_hash": "f1c93fbbabd3345a5d31a3163860e33ac226c4107a2239965ad058b42c302fbe",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "da9745604038f3eed65a6fbc3112915e87171bdb0f9c317365aa1952d14e014f"
+    },
+    "physical/sports-and-athletics/martial-arts-and-climbing": {
+      "id": "physical/sports-and-athletics/martial-arts-and-climbing",
+      "name": "Martial Arts and Climbing",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics",
+      "path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing"
+      ],
+      "depth": 2,
+      "rubric_hash": "f9f3c5ba7e8bae83d850d06ec755921b7fc085b489f5ca98213348eca2a79b11",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "be65d68b2b74435c225c7cffa5d4ae88684f8e7d8cd421b3a7803e24c2eb6d48"
+    },
+    "physical/sports-and-athletics/martial-arts-and-climbing/bouldering": {
+      "id": "physical/sports-and-athletics/martial-arts-and-climbing/bouldering",
+      "name": "Bouldering",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics/martial-arts-and-climbing",
+      "path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Bouldering"
+      ],
+      "depth": 3,
+      "rubric_hash": "7d5ceacf8c8f14d4df43da9b737d083f50cf3547877323c317fc8c56d24f73fe",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "912ea095c2e668dccfa1f5299e572e58fff29bec7d1706e083ea0d40833f6595"
+    },
+    "physical/sports-and-athletics/martial-arts-and-climbing/boxing": {
+      "id": "physical/sports-and-athletics/martial-arts-and-climbing/boxing",
+      "name": "Boxing",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics/martial-arts-and-climbing",
+      "path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Boxing"
+      ],
+      "depth": 3,
+      "rubric_hash": "17fd31bb0a6ba0d95fb427556b4b59ba26891aeaadf5dcb195e29d79cf205736",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6c58186cf0e43b9638a57221a3d841b7afd351b18dc35a852765f810bbdd213a"
+    },
+    "physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu": {
+      "id": "physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu",
+      "name": "Brazilian Jiu-Jitsu",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics/martial-arts-and-climbing",
+      "path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Brazilian Jiu-Jitsu"
+      ],
+      "depth": 3,
+      "rubric_hash": "d510643739f3e355ce882bf293591f7eaac611e857646e3aea392b1389f6a3be",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "142ba2b83da87889796da4b75eb6926aba49452eb5bc9615ec7ebc21e183bd03"
+    },
+    "physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing": {
+      "id": "physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing",
+      "name": "Sport and Trad Climbing",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics/martial-arts-and-climbing",
+      "path": [
+        "Sports and Athletics",
+        "Martial Arts and Climbing",
+        "Sport and Trad Climbing"
+      ],
+      "depth": 3,
+      "rubric_hash": "6e73044686ffe9c1382deb93d785d25798a97103ca64d18fe4c5742425a77785",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2faf58bbe9cbd9aae955fed91dedf07a907d3631e58cd3a3d590bc1d45849f40"
+    },
+    "physical/sports-and-athletics/team-and-racket-sports": {
+      "id": "physical/sports-and-athletics/team-and-racket-sports",
+      "name": "Team and Racket Sports",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics",
+      "path": [
+        "Sports and Athletics",
+        "Team and Racket Sports"
+      ],
+      "depth": 2,
+      "rubric_hash": "c445feb2fcf1af533790fb9c00162b64788b522e23ccb759a0bdce9da7b96cdb",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2b94ba45d32460a9770b3eaf0d67d69381dcd1c27dcd6efeb186de587f8b59d3"
+    },
+    "physical/sports-and-athletics/track-and-field": {
+      "id": "physical/sports-and-athletics/track-and-field",
+      "name": "Track and Field",
+      "category": "physical",
+      "parent": "physical/sports-and-athletics",
+      "path": [
+        "Sports and Athletics",
+        "Track and Field"
+      ],
+      "depth": 2,
+      "rubric_hash": "4d732b332f15964c444f3fbc62574fc69c77450e8b9f6a0627627a06172fd04e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b2d0a701b7261441c5ecf128431541d3c793bc9933b5f3abe2b3f65e567bfeab"
+    },
+    "physical/strength-training": {
+      "id": "physical/strength-training",
+      "name": "Strength Training",
+      "category": "physical",
+      "parent": null,
+      "path": [
+        "Strength Training"
+      ],
+      "depth": 1,
+      "rubric_hash": "4bfe8b1198a4daaf783030e583d79cecbd8bd7daf0308efa55869ce7b46db83f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b43c9170a64bc0445689c0cbb1f488e37fc622b9c67e9b9a46f30096a3382de6"
+    },
+    "physical/strength-training/bench-press": {
+      "id": "physical/strength-training/bench-press",
+      "name": "Bench Press",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Bench Press"
+      ],
+      "depth": 2,
+      "rubric_hash": "d419d2370006aeb200961dbf149dfa1f70bff90eb41eb4c3c03e624e33e33226",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "55efc11aae9c2b3e69305ea8c103fab4b91883e64b1f1e1c1c5a981df5b54588"
+    },
+    "physical/strength-training/core-and-calisthenics": {
+      "id": "physical/strength-training/core-and-calisthenics",
+      "name": "Core and Calisthenics",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Core and Calisthenics"
+      ],
+      "depth": 2,
+      "rubric_hash": "dbae2c67c29bdc133b14777dc6dda29a208b640dc75aba6a1812c725169185c6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "be975910a7ffd06f5bf546804c9a89249430b7a45a3d1dd0a7288c952957bb72"
+    },
+    "physical/strength-training/deadlifts": {
+      "id": "physical/strength-training/deadlifts",
+      "name": "Deadlifts",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Deadlifts"
+      ],
+      "depth": 2,
+      "rubric_hash": "e69e95e1e335e7aec039b00e027a82ca70297ddc37e6ecab15eb6ceaeccc6720",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "3f3916ce8c32c891b732ef8524ffa37d86734eb006bad3a51b14be06018394d1"
+    },
+    "physical/strength-training/pulling-and-back": {
+      "id": "physical/strength-training/pulling-and-back",
+      "name": "Pulling and Back",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Pulling and Back"
+      ],
+      "depth": 2,
+      "rubric_hash": "42d77ec02ecb2710ba57d0f9546227113beb95d5aa0b330c5f34fae9f81be206",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5f38a9105139f48e87205304e61d31979ef85cf1ceffafd5ba6b645470d6d0f9"
+    },
+    "physical/strength-training/push-ups": {
+      "id": "physical/strength-training/push-ups",
+      "name": "Push-ups",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Push-ups"
+      ],
+      "depth": 2,
+      "rubric_hash": "124c482559bb8488c23a81541a9f328cb62f26062e60f55633de629a35206f1c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5a2a36c48c2465ac8230fc98e333594bb739469071ff0189728790c7562e3af6"
+    },
+    "physical/strength-training/squats": {
+      "id": "physical/strength-training/squats",
+      "name": "Squats",
+      "category": "physical",
+      "parent": "physical/strength-training",
+      "path": [
+        "Strength Training",
+        "Squats"
+      ],
+      "depth": 2,
+      "rubric_hash": "b1b9b9e56083094abbab443268bf34df66d27098b6eab2f6454395ba9e980c41",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "700d11693749df7c03f8f7beccca21341ca09db6d3d6e563f06e9e654100fa80"
+    },
+    "mental/arts-and-visual-craft": {
+      "id": "mental/arts-and-visual-craft",
+      "name": "Arts and Visual Craft",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Arts and Visual Craft"
+      ],
+      "depth": 1,
+      "rubric_hash": "3507f044ce7fe1322ac84d2288628c5a9c1cab261582b3fca44d087ee2cf7793",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "fa14caf40437eb9e5bc6a4360aa103958a8fbaa89068be7c2fb5532cc6654872"
+    },
+    "mental/arts-and-visual-craft/digital-illustration": {
+      "id": "mental/arts-and-visual-craft/digital-illustration",
+      "name": "Digital Illustration",
+      "category": "mental",
+      "parent": "mental/arts-and-visual-craft",
+      "path": [
+        "Arts and Visual Craft",
+        "Digital Illustration"
+      ],
+      "depth": 2,
+      "rubric_hash": "6a37e83345a5d2b3c82dbdf0bb52a36108112ad4a64bc9c0624aba72d079a5ad",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "cfc14e0b281c92b576f1212ddcb6abce5f99edee9f546a1287e0aaf5dc2ed2dc"
+    },
+    "mental/arts-and-visual-craft/drawing-and-sketching": {
+      "id": "mental/arts-and-visual-craft/drawing-and-sketching",
+      "name": "Drawing and Sketching",
+      "category": "mental",
+      "parent": "mental/arts-and-visual-craft",
+      "path": [
+        "Arts and Visual Craft",
+        "Drawing and Sketching"
+      ],
+      "depth": 2,
+      "rubric_hash": "636e2ac958bbeacaf0f984d55f47461c11412ba64ff5adf7ae539ebde374fc94",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "94cd06742d4bcf4317c5c99802731f3354759e8cf11c6ca2e8ceda7efb58b5db"
+    },
+    "mental/arts-and-visual-craft/painting": {
+      "id": "mental/arts-and-visual-craft/painting",
+      "name": "Painting",
+      "category": "mental",
+      "parent": "mental/arts-and-visual-craft",
+      "path": [
+        "Arts and Visual Craft",
+        "Painting"
+      ],
+      "depth": 2,
+      "rubric_hash": "b126eb2ee37759303682d039332a87b0339ba63483545cef049cae094c9bb44b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8c44b1eb49f7a3275d0828fe93178881ae09a54c755151ca69de549ef38ef1ef"
+    },
+    "mental/chemistry": {
+      "id": "mental/chemistry",
+      "name": "Chemistry",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Chemistry"
+      ],
+      "depth": 1,
+      "rubric_hash": "ef0dce92ca8c9141fabbb9131eda1e7018870805adee713704d1337e3efa902a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "cba8b055fd065439f487e5010b631e9f99126e75904e4f3d68f7bd52f8bbae9b"
+    },
+    "mental/chemistry/biochemistry": {
+      "id": "mental/chemistry/biochemistry",
+      "name": "Biochemistry",
+      "category": "mental",
+      "parent": "mental/chemistry",
+      "path": [
+        "Chemistry",
+        "Biochemistry"
+      ],
+      "depth": 2,
+      "rubric_hash": "63cd92777644665511f8896ef1e0ff472392bb5bb27d42d4fb3fd2676b7a31b7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "0dbe3dcb25e52ed8bd9ac0c945f2f949e48230b10833988b626f34dfaaa9276f"
+    },
+    "mental/chemistry/general-chemistry": {
+      "id": "mental/chemistry/general-chemistry",
+      "name": "General Chemistry",
+      "category": "mental",
+      "parent": "mental/chemistry",
+      "path": [
+        "Chemistry",
+        "General Chemistry"
+      ],
+      "depth": 2,
+      "rubric_hash": "ec6bf79c4f75a762cbd4eb1fa1924934019bd58b9918238928c36d7095b150f8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "333d243c5972e53da3b1ec8fe9ba18ccd4505400c75ef9762046273689ba5579"
+    },
+    "mental/chemistry/organic-chemistry": {
+      "id": "mental/chemistry/organic-chemistry",
+      "name": "Organic Chemistry",
+      "category": "mental",
+      "parent": "mental/chemistry",
+      "path": [
+        "Chemistry",
+        "Organic Chemistry"
+      ],
+      "depth": 2,
+      "rubric_hash": "3b80ece168d97dc1ca64229e9293618e598d4f819ad47699d8910a0de7542004",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "cfa90296875c1e0f8e48cfa01beb837d083f563329d583d22bf9860385e46e27"
+    },
+    "mental/chemistry/physical-chemistry": {
+      "id": "mental/chemistry/physical-chemistry",
+      "name": "Physical Chemistry",
+      "category": "mental",
+      "parent": "mental/chemistry",
+      "path": [
+        "Chemistry",
+        "Physical Chemistry"
+      ],
+      "depth": 2,
+      "rubric_hash": "f6570b2be3865a66005eb7b709ff8b8800302f1c57856cab1291643e16a64392",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "89f84a13e8b2d147d8c3bb67cc4e33e9ad35a32ac29cdfd533f55556bae84817"
+    },
+    "mental/computer-science": {
+      "id": "mental/computer-science",
+      "name": "Computer Science",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Computer Science"
+      ],
+      "depth": 1,
+      "rubric_hash": "170c300dd87209a4779c745fb57eb679c137e164952e9d7108207dbc2f9bfd68",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "005e4f1b1e101209d23fd22b9599b8dff574419840db3025df640d923d399d56"
+    },
+    "mental/computer-science/algorithms": {
+      "id": "mental/computer-science/algorithms",
+      "name": "Algorithms",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Algorithms"
+      ],
+      "depth": 2,
+      "rubric_hash": "d51c7ade2f18e00230a8cb681983e1efb5bc52bd375ef8c8d732fbd71dc01ecc",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2cf68f1db22a2fb0d2a665f036ce5d85b0a18b58542da3b14c817d8439491b77"
+    },
+    "mental/computer-science/cybersecurity-and-cryptography": {
+      "id": "mental/computer-science/cybersecurity-and-cryptography",
+      "name": "Cybersecurity and Cryptography",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Cybersecurity and Cryptography"
+      ],
+      "depth": 2,
+      "rubric_hash": "be4b0b1cca9084b073a214fff3f73f43cd2b455d85978a96a309ceeff1fc443c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8c0ddb088d9fbdd9575b5334b21184010341dbee014dc93af3b90d8bfb5f3430"
+    },
+    "mental/computer-science/data-science-and-analytics": {
+      "id": "mental/computer-science/data-science-and-analytics",
+      "name": "Data Science and Analytics",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Data Science and Analytics"
+      ],
+      "depth": 2,
+      "rubric_hash": "3bccf90e17a83030153a25fa2bd0a4af2c5adb26e98dd6b61b71f456f85aa884",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d9eb7f750a5c8e441a5b5f2930df7c67063244ac5bd63ade092858a368290812"
+    },
+    "mental/computer-science/databases": {
+      "id": "mental/computer-science/databases",
+      "name": "Databases",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Databases"
+      ],
+      "depth": 2,
+      "rubric_hash": "72a64f03a35d9d199cd5ee31f4f658ab470d60ff4acf214628444fc2c4c9afce",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2d1a50c22d611dcdb3a1176870a7326f7274fbf454200aaff9534c0027f22c10"
+    },
+    "mental/computer-science/distributed-systems": {
+      "id": "mental/computer-science/distributed-systems",
+      "name": "Distributed Systems",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Distributed Systems"
+      ],
+      "depth": 2,
+      "rubric_hash": "88090c8199d6448399b2187ba9dc6130b70c2010194f33382ad25ca2dec84f4e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "427bf6027636d682fe7095f713eca76862935537d64d7b36e7b2318e194f38a2"
+    },
+    "mental/computer-science/hardware-and-electronics": {
+      "id": "mental/computer-science/hardware-and-electronics",
+      "name": "Hardware and Electronics",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Hardware and Electronics"
+      ],
+      "depth": 2,
+      "rubric_hash": "eeb66c6263b2cfbbc7bd31fea718242c9fc58916c7d2cbbf46066fbdfbf9c33e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9eadec6ad714d6af12e9970bc68cb11a31b72ad0e7220d41e16cbeb50f606ed4"
+    },
+    "mental/computer-science/javascript": {
+      "id": "mental/computer-science/javascript",
+      "name": "JavaScript",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "JavaScript"
+      ],
+      "depth": 2,
+      "rubric_hash": "3785cf13777e0eae1874a56422f32488261e64d1a1052c2cdf4949d28c941f7e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "56f88e62b23ddbbee5a9002e04ecb2d992836777e6ac031d13046fa684a5dfda"
+    },
+    "mental/computer-science/machine-learning": {
+      "id": "mental/computer-science/machine-learning",
+      "name": "Machine Learning",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Machine Learning"
+      ],
+      "depth": 2,
+      "rubric_hash": "267580727507394c7ea7e204f62769333cfb90648d22324d9c257374675d8eb3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a6a22204ec9617cd4dba4d81da557c34540d25679dd549c725dfa06f04a32e4e"
+    },
+    "mental/computer-science/python": {
+      "id": "mental/computer-science/python",
+      "name": "Python",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Python"
+      ],
+      "depth": 2,
+      "rubric_hash": "5789fcd11bd448b5cc8411a6e85a1aee06753c13ecec3f422111c73fd39e605b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5feb10527da677236217cdfa9c5a7e69aacea09d53c8d5081b45bd7acd5272a9"
+    },
+    "mental/computer-science/software-engineering": {
+      "id": "mental/computer-science/software-engineering",
+      "name": "Software Engineering",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Software Engineering"
+      ],
+      "depth": 2,
+      "rubric_hash": "7eae11c246b7a2a9174f0358ff8964ee23a37637f1a19654e272c44667364253",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "86be5af856db43029892c22036a85953929ef12e3a8869d0fbf957d875f02c45"
+    },
+    "mental/computer-science/software-engineering/architecture": {
+      "id": "mental/computer-science/software-engineering/architecture",
+      "name": "Architecture",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "Architecture"
+      ],
+      "depth": 3,
+      "rubric_hash": "9c7613108b26512c96dd3d8fa562854afb3bce7a0db29855715bb70d2d9f2ef7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f54fe628bb6c5992752c3ec4829b9a7a524ae9c6d9a65a20e9df427db4c67a3c"
+    },
+    "mental/computer-science/software-engineering/backend-and-apis": {
+      "id": "mental/computer-science/software-engineering/backend-and-apis",
+      "name": "Backend and APIs",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "Backend and APIs"
+      ],
+      "depth": 3,
+      "rubric_hash": "aebc922bf7eb2c650c943618ba393aeff079b74f05aee9bbdef924f0ca34b39c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9d7fc62d945dd164781c3af8a1bf945d5a10182c64253a8dac495bbbb8cff142"
+    },
+    "mental/computer-science/software-engineering/data-and-ml-systems": {
+      "id": "mental/computer-science/software-engineering/data-and-ml-systems",
+      "name": "Data and ML Systems",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "Data and ML Systems"
+      ],
+      "depth": 3,
+      "rubric_hash": "67e57924c98edba9d47bcdd02b32f730448fd6615ef6ee128a4874f75a0c2177",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ccacbf8bb6c0d95eb639cdd8b4352617a5edfb0752494517ce0b3c0893af14e7"
+    },
+    "mental/computer-science/software-engineering/debugging-and-testing": {
+      "id": "mental/computer-science/software-engineering/debugging-and-testing",
+      "name": "Debugging and Testing",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "Debugging and Testing"
+      ],
+      "depth": 3,
+      "rubric_hash": "48de47985c8f92f9bce2952e3451e09c6597b7b2530e94412d68d80f707a4dbc",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "63ff9c9d112d552ffd96491c828beb82883a1f4da52556199a574738112e2317"
+    },
+    "mental/computer-science/software-engineering/devops-and-tooling": {
+      "id": "mental/computer-science/software-engineering/devops-and-tooling",
+      "name": "DevOps and Tooling",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "DevOps and Tooling"
+      ],
+      "depth": 3,
+      "rubric_hash": "d150fd8815f15e227d770cf0545d9cfe29b8fb2ac53fdb481d0b3c7a77b5863c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "51f88e21f1234c0b3520e4ab851a834f8188f807391e5360285f63b935971a64"
+    },
+    "mental/computer-science/software-engineering/frontend-and-ui": {
+      "id": "mental/computer-science/software-engineering/frontend-and-ui",
+      "name": "Frontend and UI",
+      "category": "mental",
+      "parent": "mental/computer-science/software-engineering",
+      "path": [
+        "Computer Science",
+        "Software Engineering",
+        "Frontend and UI"
+      ],
+      "depth": 3,
+      "rubric_hash": "1a9ecd955bb211dcb43269f0e790c675f41fbebb1c9afc3e444a95db5e814f36",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "772f6ce396231e1f9283b2a5186ba3dfe8b2ce4a8efbf779cc0046c82430117b"
+    },
+    "mental/computer-science/systems": {
+      "id": "mental/computer-science/systems",
+      "name": "Systems",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Systems"
+      ],
+      "depth": 2,
+      "rubric_hash": "9c1501f96217b9734ba210d0366ba4b124cf3292b63d4ff605278568fba97f6f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "75fb024c649426ce45598ad082d6f4c59d7042f4ac5a6b23d7ce38199ca350b6"
+    },
+    "mental/computer-science/systems/concurrency": {
+      "id": "mental/computer-science/systems/concurrency",
+      "name": "Concurrency",
+      "category": "mental",
+      "parent": "mental/computer-science/systems",
+      "path": [
+        "Computer Science",
+        "Systems",
+        "Concurrency"
+      ],
+      "depth": 3,
+      "rubric_hash": "cca8026750499d819b5f793eceb32fc6d215e9c5a52184c1504b56cd50b38a74",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ee64fa99cb379c767b50a2b96d84558dd823ec6e8b9e3ea7b29931a49d1a4f38"
+    },
+    "mental/computer-science/systems/linux": {
+      "id": "mental/computer-science/systems/linux",
+      "name": "Linux",
+      "category": "mental",
+      "parent": "mental/computer-science/systems",
+      "path": [
+        "Computer Science",
+        "Systems",
+        "Linux"
+      ],
+      "depth": 3,
+      "rubric_hash": "501e12290072c81b0b581a8c6798bcdce7efdaf3aeeef1b4e0bcc62d7b3916fd",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ef1dbdea5b20cec82d27d99e83b601fd61a602239718c5c7b571b4bbf58e01c1"
+    },
+    "mental/computer-science/systems/networking": {
+      "id": "mental/computer-science/systems/networking",
+      "name": "Networking",
+      "category": "mental",
+      "parent": "mental/computer-science/systems",
+      "path": [
+        "Computer Science",
+        "Systems",
+        "Networking"
+      ],
+      "depth": 3,
+      "rubric_hash": "1e9ff8dc6794211e071404215b88a38dcff9dde8d9d393be85925eb08fa653d5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "163c4c8811bba3e7e4a90422e95b2ce3fb06c1ee7d7ad11dfc817cf9692dce68"
+    },
+    "mental/computer-science/systems/storage": {
+      "id": "mental/computer-science/systems/storage",
+      "name": "Storage",
+      "category": "mental",
+      "parent": "mental/computer-science/systems",
+      "path": [
+        "Computer Science",
+        "Systems",
+        "Storage"
+      ],
+      "depth": 3,
+      "rubric_hash": "e3df02a9d369c2b1592efc3d0d31482107fa34a1480d9a823fab3166d6c81739",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f4448fd330059a2e7a4d04ae727f15db86226a71e7c42b7964eeb39034e3ed23"
+    },
+    "mental/computer-science/systems-programming": {
+      "id": "mental/computer-science/systems-programming",
+      "name": "Systems Programming",
+      "category": "mental",
+      "parent": "mental/computer-science",
+      "path": [
+        "Computer Science",
+        "Systems Programming"
+      ],
+      "depth": 2,
+      "rubric_hash": "1c1d75c77de46cd6561c11700eab0c31964ddd656aa1b750dbae00f57a37215c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2dc6a1a0e9687db753383f1812c6902cb9e232cb30c57827564bea2d7608327b"
+    },
+    "mental/crafts-and-making": {
+      "id": "mental/crafts-and-making",
+      "name": "Crafts and Making",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Crafts and Making"
+      ],
+      "depth": 1,
+      "rubric_hash": "6a7a5f4323e26c6f97d2c1a428fa8ec207d10c34ad0e05d640183a296a694d9d",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "bc4cde77df2628d58235d8282704ce027d84dbffb1c7e7684dadac3db7e49615"
+    },
+    "mental/crafts-and-making/3d-printing-and-cad-modeling": {
+      "id": "mental/crafts-and-making/3d-printing-and-cad-modeling",
+      "name": "3D Printing and CAD Modeling",
+      "category": "mental",
+      "parent": "mental/crafts-and-making",
+      "path": [
+        "Crafts and Making",
+        "3D Printing and CAD Modeling"
+      ],
+      "depth": 2,
+      "rubric_hash": "4b50ee7fc406af6f5ea709fae8cd763e1914ab64d24d539f66d8289d5ffebc47",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ea1d2fb3cb36a2c702f94eb88062077061a32aaf1728381ce8f88764352f6c01"
+    },
+    "mental/crafts-and-making/home-repair-and-restoration-craft": {
+      "id": "mental/crafts-and-making/home-repair-and-restoration-craft",
+      "name": "Home Repair and Restoration Craft",
+      "category": "mental",
+      "parent": "mental/crafts-and-making",
+      "path": [
+        "Crafts and Making",
+        "Home Repair and Restoration Craft"
+      ],
+      "depth": 2,
+      "rubric_hash": "1bf575fe277c46d2f507488b41055775356ba104bc14c79ce233d15082a9d265",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "baea40119ddf4935d28731cba5fef45e5fde24d6a033452ebb462888976eb782"
+    },
+    "mental/crafts-and-making/sewing-and-tailoring": {
+      "id": "mental/crafts-and-making/sewing-and-tailoring",
+      "name": "Sewing and Tailoring",
+      "category": "mental",
+      "parent": "mental/crafts-and-making",
+      "path": [
+        "Crafts and Making",
+        "Sewing and Tailoring"
+      ],
+      "depth": 2,
+      "rubric_hash": "94fbce4c08bbdc1f3b2bc9c626c98f0f7774a88701bad9bb0f42be7706d6bf43",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "49c26c47af4ed031584974e0cae4120cdab141dd99fbc6b97847bcf2214c9831"
+    },
+    "mental/crafts-and-making/woodworking-and-carpentry": {
+      "id": "mental/crafts-and-making/woodworking-and-carpentry",
+      "name": "Woodworking and Carpentry",
+      "category": "mental",
+      "parent": "mental/crafts-and-making",
+      "path": [
+        "Crafts and Making",
+        "Woodworking and Carpentry"
+      ],
+      "depth": 2,
+      "rubric_hash": "ba1d9459df4d4d90854c6eff7fdeb6acff8f1447a054e2d54f41518c3ae719b5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4f7291cb92326d144dee8828cb4fe9b7b9130e0373229b5395fc4cb9cb7a2062"
+    },
+    "mental/design": {
+      "id": "mental/design",
+      "name": "Design",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Design"
+      ],
+      "depth": 1,
+      "rubric_hash": "cdda71629877236491744ab416cacefe6d7dde01359251a0f6f82c2cfc07e56a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6bff8684884f47a0f7d78ea0269bf6ee7018fd0efe69d57ceff6e1787a7a7080"
+    },
+    "mental/design/graphic-design": {
+      "id": "mental/design/graphic-design",
+      "name": "Graphic Design",
+      "category": "mental",
+      "parent": "mental/design",
+      "path": [
+        "Design",
+        "Graphic Design"
+      ],
+      "depth": 2,
+      "rubric_hash": "7283811bb65e77c883bf6211a55d36e7f0e104ccc79966ab5632f4c66f7cf2b3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "26fae5bb7020a41a76c13cd06fa1398042ae96eaeaf4d66108e4845541d33ddc"
+    },
+    "mental/design/ui-and-ux-design": {
+      "id": "mental/design/ui-and-ux-design",
+      "name": "UI and UX Design",
+      "category": "mental",
+      "parent": "mental/design",
+      "path": [
+        "Design",
+        "UI and UX Design"
+      ],
+      "depth": 2,
+      "rubric_hash": "8451a5eb42caee135661cd6958738c612d090d0952396007bcf93646fab39e94",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "0d2e982c8eca5b2cad74ee2a34297e45c69f358853c9d13880e27b7df2232d89"
+    },
+    "mental/earth-and-astronomy": {
+      "id": "mental/earth-and-astronomy",
+      "name": "Earth and Astronomy",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Earth and Astronomy"
+      ],
+      "depth": 1,
+      "rubric_hash": "81d239c0bfc34d09c48954ee4eb307ea5d2fe4a2d7a404fd8d8e9e18a00a2d7f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a18008a2bd4f3e488331b43c76e2538b779c859e9e5d7ddd555445f64b28c88c"
+    },
+    "mental/earth-and-astronomy/astronomy-and-astrophysics": {
+      "id": "mental/earth-and-astronomy/astronomy-and-astrophysics",
+      "name": "Astronomy and Astrophysics",
+      "category": "mental",
+      "parent": "mental/earth-and-astronomy",
+      "path": [
+        "Earth and Astronomy",
+        "Astronomy and Astrophysics"
+      ],
+      "depth": 2,
+      "rubric_hash": "5e5693530a44760ae8cdb72fca622fa719f7b11b76ccd3eb2dfebb0cd093309c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9f46f0ab77097b2e1c3fdf35476a57bcaf8fd59a4399c09976706ca7369dbd03"
+    },
+    "mental/earth-and-astronomy/climate-and-atmospheric-science": {
+      "id": "mental/earth-and-astronomy/climate-and-atmospheric-science",
+      "name": "Climate and Atmospheric Science",
+      "category": "mental",
+      "parent": "mental/earth-and-astronomy",
+      "path": [
+        "Earth and Astronomy",
+        "Climate and Atmospheric Science"
+      ],
+      "depth": 2,
+      "rubric_hash": "f3ae60ddefc17a1e30c6d28d9f1826a27f7e550d8a68bcb5e40189e945f1cb48",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d995a2417b03c24d43fcb8b7d6f0e72be10fe9f8865d0efff91adc5e48e47500"
+    },
+    "mental/earth-and-astronomy/geology-and-earth-science": {
+      "id": "mental/earth-and-astronomy/geology-and-earth-science",
+      "name": "Geology and Earth Science",
+      "category": "mental",
+      "parent": "mental/earth-and-astronomy",
+      "path": [
+        "Earth and Astronomy",
+        "Geology and Earth Science"
+      ],
+      "depth": 2,
+      "rubric_hash": "4dcb86b950f1eeb36c0ecf96d144d7e81746880994b328a30d4d774fa4634238",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "497768fd174318c9d88f7385b6f226bc0ad3b6c99701a311a45b7b465ad2513b"
+    },
+    "mental/languages": {
+      "id": "mental/languages",
+      "name": "Languages",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Languages"
+      ],
+      "depth": 1,
+      "rubric_hash": "1b133ddaed5227d5afcc4537ff40ae0d2cbfe67bc14b4d3e893ddd3ed71f208f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e90ff3d585a986631824a2367379c9719df7ec327f4d3ba46486f213a2d77dc6"
+    },
+    "mental/languages/french": {
+      "id": "mental/languages/french",
+      "name": "French",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "French"
+      ],
+      "depth": 2,
+      "rubric_hash": "08b3e509d364075e88100cc93e097c673f716a73911f05a2749b21512804d06a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7004b6db4bba7bd2585a8672d1f4e0034e03d8f26be421afebb9e4dbd0a864e9"
+    },
+    "mental/languages/german": {
+      "id": "mental/languages/german",
+      "name": "German",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "German"
+      ],
+      "depth": 2,
+      "rubric_hash": "76a08f184aa41aced4abca26441cddfd245593f4b21a9ad30402d6891792ae17",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "644b734c0b22f1fa17b7bc2a9ea5bb73d82c27be83ebda31af7704bf6a179ff7"
+    },
+    "mental/languages/japanese": {
+      "id": "mental/languages/japanese",
+      "name": "Japanese",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "Japanese"
+      ],
+      "depth": 2,
+      "rubric_hash": "3c6b9eb59db59d236fd9b7835c2293ba07cfdc9497554ef32c94fc38d000b1d1",
+      "governance_hash": "001509bd9a0e9746435dca24d74a03ac5596b8684b7b45f5800b43116764e623",
+      "content_hash": "d42e18c24bc00438df1fde6690f9efdc8bde0177d5dd00149a5c42c27fe75585"
+    },
+    "mental/languages/japanese/grammar": {
+      "id": "mental/languages/japanese/grammar",
+      "name": "Grammar",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Grammar"
+      ],
+      "depth": 3,
+      "rubric_hash": "7f0ea6ef29ac5bfb849d9ac50db742891657dcdd999455216c01afec2e5675eb",
+      "governance_hash": "36ca37a53250277908afc2f4b10efb1c1a47b1a1ad134f71c227fba91ad22471",
+      "content_hash": "e530f7add4f92adb59a6752ec5e7055f93ec2f66dcbe947dc710dc5a72aa4997"
+    },
+    "mental/languages/japanese/hiragana": {
+      "id": "mental/languages/japanese/hiragana",
+      "name": "Hiragana",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Hiragana"
+      ],
+      "depth": 3,
+      "rubric_hash": "d0643c1598b5bd14cdfeb70e9d233c2307247b136c67a7d2eb18ec6840b1a649",
+      "governance_hash": "fcf66e7337a762eb4c71e6047edf983408388bb92d451991ec4b593f170afde9",
+      "content_hash": "eaeeb0d5153752add25d7d51dafe04451b541e8233d56933ccd88a02c53cfcb0"
+    },
+    "mental/languages/japanese/kanji": {
+      "id": "mental/languages/japanese/kanji",
+      "name": "Kanji",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Kanji"
+      ],
+      "depth": 3,
+      "rubric_hash": "5fb0705e3dddee57492f0ddacd8a236473d982335884b31cfcc9fb834fe861e4",
+      "governance_hash": "ed240b99ff25a24a09b68d3e904a860d2516bcdd0c1337b55c5d23692f01755e",
+      "content_hash": "6219d156b1814be4fe0fdba2f0d5aee36a9a7513bea81c6874125e517f08f29f"
+    },
+    "mental/languages/japanese/katakana": {
+      "id": "mental/languages/japanese/katakana",
+      "name": "Katakana",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Katakana"
+      ],
+      "depth": 3,
+      "rubric_hash": "3caa8cbf2a7252ad08b0d1579b3dbdb7dd866760c947c3b18d988c0a0a6236e3",
+      "governance_hash": "eb1a7b06653cfa3ba1675134695957a67538cdc4cf3993d9f755ae05c89f59a8",
+      "content_hash": "70f71229382d1464719b6adc6c7958e6f23b0c5c0a63a96f76e2898d524258ca"
+    },
+    "mental/languages/japanese/listening": {
+      "id": "mental/languages/japanese/listening",
+      "name": "Listening",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Listening"
+      ],
+      "depth": 3,
+      "rubric_hash": "abc5ef30024620c40f3f38a3f2ab249cfdc3d089b05e436eaa034d882f7ee46f",
+      "governance_hash": "f1f43d3de18c537fd30ed95f8f6bc8e08a71142fd604a1a549b8e7e177603041",
+      "content_hash": "0c5566a885d858df03190a9995d5acd81515e8715435705edfcebe6b1bb46bae"
+    },
+    "mental/languages/japanese/reading": {
+      "id": "mental/languages/japanese/reading",
+      "name": "Reading",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Reading"
+      ],
+      "depth": 3,
+      "rubric_hash": "40a428f801d8cd321c78c7b238936bb37b3e1c3f8c488477d317923e9c95f66b",
+      "governance_hash": "4155943917870a1896982525614ecf4948be1beb62dcfa780ab8584aa8a22b20",
+      "content_hash": "f214056a96eb3c4943bed3af9991d8b32a83578986a052d359e664b3a27be5c3"
+    },
+    "mental/languages/japanese/speaking": {
+      "id": "mental/languages/japanese/speaking",
+      "name": "Speaking",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Speaking"
+      ],
+      "depth": 3,
+      "rubric_hash": "7972ac6e36d8afdf251372c33168a3d88bced6e1075ef36d2294e2fffdf18e21",
+      "governance_hash": "13038a7120675db22c5da194f0b3c51f1481eea4cf732c3d094bbba7a4f674cc",
+      "content_hash": "048266638984c7c79eb523c33ad313fb1dc9819ae518141ebb4930f605e151fd"
+    },
+    "mental/languages/japanese/vocabulary": {
+      "id": "mental/languages/japanese/vocabulary",
+      "name": "Vocabulary",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Vocabulary"
+      ],
+      "depth": 3,
+      "rubric_hash": "da17edb80c48880e049fb385656c0afd6e75f98344628bb6638010ceceb8e316",
+      "governance_hash": "fa165b6d865450f7af7ac28e4ce5224b6c3fb012ffebd69f40294de73baec3ee",
+      "content_hash": "8b7ded99bb212c104a11f796cf9e8132504a7c5b27fe53277dbb1c7b2f8f8aeb"
+    },
+    "mental/languages/japanese/writing": {
+      "id": "mental/languages/japanese/writing",
+      "name": "Writing",
+      "category": "mental",
+      "parent": "mental/languages/japanese",
+      "path": [
+        "Languages",
+        "Japanese",
+        "Writing"
+      ],
+      "depth": 3,
+      "rubric_hash": "e136cb37e54e80ed73f5d0c646b725671a268c6331e9b26621166adb9aa78fcb",
+      "governance_hash": "cd5a67818d2c39140ac30060295b294855349a5061be610b1164a3eae4b11054",
+      "content_hash": "913ac459eaf8cc3a58b3ac7c574e7a7b6ea7077b554138e4eb0399f7a7d0343b"
+    },
+    "mental/languages/linguistics-and-phonetics": {
+      "id": "mental/languages/linguistics-and-phonetics",
+      "name": "Linguistics and Phonetics",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "Linguistics and Phonetics"
+      ],
+      "depth": 2,
+      "rubric_hash": "06fb0652254dc964cf6a46df71699ee7eeb1c6da20c4509ea39dcdb15e3df40a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ee63698f853a42871b1a6fa45785b77d9e4deb0e0dfe7ff741ab72c35d4463b9"
+    },
+    "mental/languages/mandarin-chinese": {
+      "id": "mental/languages/mandarin-chinese",
+      "name": "Mandarin Chinese",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "Mandarin Chinese"
+      ],
+      "depth": 2,
+      "rubric_hash": "84d6e77f99be96003e75e6fe51808ed111d1a0aa0be72805f6305871545c207c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "bbdee9035cb54a9f1a624758ebe68f439356da37e69258aa97ef1833b77b4847"
+    },
+    "mental/languages/spanish": {
+      "id": "mental/languages/spanish",
+      "name": "Spanish",
+      "category": "mental",
+      "parent": "mental/languages",
+      "path": [
+        "Languages",
+        "Spanish"
+      ],
+      "depth": 2,
+      "rubric_hash": "9dc12dc9b1f3c17b438307a72bbdcedeaf77562984eed890c2acafa65889b640",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "bdc165693ffe98d84702cd0f8f46616348512b6b82081166377792ef45fe3eac"
+    },
+    "mental/law-and-legal-studies": {
+      "id": "mental/law-and-legal-studies",
+      "name": "Law and Legal Studies",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Law and Legal Studies"
+      ],
+      "depth": 1,
+      "rubric_hash": "fd317fd4bcab041c4bd1039c41bfd11923950843f9e7b48bc4d63e5736aaac7a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8937f089c33888bdaae4d08b7aff2430d70201bf7f2d0c277966454d9d4c8ddf"
+    },
+    "mental/law-and-legal-studies/constitutional-law": {
+      "id": "mental/law-and-legal-studies/constitutional-law",
+      "name": "Constitutional Law",
+      "category": "mental",
+      "parent": "mental/law-and-legal-studies",
+      "path": [
+        "Law and Legal Studies",
+        "Constitutional Law"
+      ],
+      "depth": 2,
+      "rubric_hash": "2998dcf31558474f367b65fec79b2ba9247a4feb9570d4d91f7fbaab80784956",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "0c0e3098edf625925db945da230b30636b48555c5d9d3bfca0c90b684be35155"
+    },
+    "mental/law-and-legal-studies/contract-and-commercial-law": {
+      "id": "mental/law-and-legal-studies/contract-and-commercial-law",
+      "name": "Contract and Commercial Law",
+      "category": "mental",
+      "parent": "mental/law-and-legal-studies",
+      "path": [
+        "Law and Legal Studies",
+        "Contract and Commercial Law"
+      ],
+      "depth": 2,
+      "rubric_hash": "cb86c0e853318380ecca3145d491db3173404f85451d1641aadd903968f8cde4",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a08a648a2dff5f80ddedeb9b04a2a025363028c800dd05ca8e5b23c7e2505442"
+    },
+    "mental/law-and-legal-studies/intellectual-property-law": {
+      "id": "mental/law-and-legal-studies/intellectual-property-law",
+      "name": "Intellectual Property Law",
+      "category": "mental",
+      "parent": "mental/law-and-legal-studies",
+      "path": [
+        "Law and Legal Studies",
+        "Intellectual Property Law"
+      ],
+      "depth": 2,
+      "rubric_hash": "bbb0596f07ee3a08b0bdca76a37fa5d592c85074ca4f6673ea21c102db7ed86a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7f7d316af35973cca8ff23b9de9bd1b5435cef7b233d683448c526287dd62fc8"
+    },
+    "mental/learning": {
+      "id": "mental/learning",
+      "name": "Learning",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Learning"
+      ],
+      "depth": 1,
+      "rubric_hash": "5a080c61386f1db3cf77fd3ce47717603e3af5165e265704661a49cd7a221229",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "06dbc3929c2844a49387d1dd63be7bf290f36fadfac2ca1d8dfc06bc25481b24"
+    },
+    "mental/learning/active-recall-and-study-craft": {
+      "id": "mental/learning/active-recall-and-study-craft",
+      "name": "Active Recall and Study Craft",
+      "category": "mental",
+      "parent": "mental/learning",
+      "path": [
+        "Learning",
+        "Active Recall and Study Craft"
+      ],
+      "depth": 2,
+      "rubric_hash": "f6106536a2750bb4c4f9d0cf94e71b9198ab66f9d1adb65e3dd73342cb29771f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "275e9b3c0e436b1a0a31a05c91434fea0ddb6590be237122cf6c11c2edafaf80"
+    },
+    "mental/learning/exam-and-certification-prep": {
+      "id": "mental/learning/exam-and-certification-prep",
+      "name": "Exam and Certification Prep",
+      "category": "mental",
+      "parent": "mental/learning",
+      "path": [
+        "Learning",
+        "Exam and Certification Prep"
+      ],
+      "depth": 2,
+      "rubric_hash": "5c31d93ac081e9adce7e3d071bd87ba696d0b10e2271bf9d22e1523b25ba9a11",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d702d49c2a38acdea1c5ac3c73eb4332f8de002d01d15dc64a6acb10d2b61304"
+    },
+    "mental/mathematics": {
+      "id": "mental/mathematics",
+      "name": "Mathematics",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Mathematics"
+      ],
+      "depth": 1,
+      "rubric_hash": "f50acaa3b8cab16c2c2997365c280f8acd8bb9ec7f6651ee7158dc5debf947c3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2e466fbb62774d1724483ffe41f23fca3b2e47c1c41a40262666f95a0b46a882"
+    },
+    "mental/mathematics/algebra": {
+      "id": "mental/mathematics/algebra",
+      "name": "Algebra",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Algebra"
+      ],
+      "depth": 2,
+      "rubric_hash": "078c20df17f1bd6800219941426aa25a079c3bd2aa359403f6f4fc37ff4bc220",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "51a92ee953b6044435197a3eb47c3af32aaaef1d94d30333047dccfec5a6a825"
+    },
+    "mental/mathematics/arithmetic-and-number-sense": {
+      "id": "mental/mathematics/arithmetic-and-number-sense",
+      "name": "Arithmetic and Number Sense",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Arithmetic and Number Sense"
+      ],
+      "depth": 2,
+      "rubric_hash": "4d69fd288c32353e6dc4c7b3f7a5c41e42e14a9ade259c1f233f161d9eae55b4",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "180772c2e8afae9ae07778fd460ca4cf0aeb786788d942540c27bb51738c98a0"
+    },
+    "mental/mathematics/calculus": {
+      "id": "mental/mathematics/calculus",
+      "name": "Calculus",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Calculus"
+      ],
+      "depth": 2,
+      "rubric_hash": "ffa147ad1c7d894a33854c859e686328146227a08bb3b9a1c6abdefb5e70d3f3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5c1577431164c8d43a9db7bdb262e6b5e3e0de94e0da4b9aa75872016e88402d"
+    },
+    "mental/mathematics/discrete-mathematics": {
+      "id": "mental/mathematics/discrete-mathematics",
+      "name": "Discrete Mathematics",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Discrete Mathematics"
+      ],
+      "depth": 2,
+      "rubric_hash": "e6adaa2cba87d1f867c165218f2403d588d1924773361ac2979a5a724acceef2",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9e1f681b9709d4fcfa27608152db792e8d4cffbdbd4779cd90e344470ea5fb6f"
+    },
+    "mental/mathematics/geometry-and-trigonometry": {
+      "id": "mental/mathematics/geometry-and-trigonometry",
+      "name": "Geometry and Trigonometry",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Geometry and Trigonometry"
+      ],
+      "depth": 2,
+      "rubric_hash": "68319b1e82b3d6a6ef38daae3c5369ba97819a110026ecba71cc384e895d479d",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "aea2fa8a53a9ad837868267068c720f0df0fbd34d45d5183737bb1d8fd464853"
+    },
+    "mental/mathematics/linear-algebra": {
+      "id": "mental/mathematics/linear-algebra",
+      "name": "Linear Algebra",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Linear Algebra"
+      ],
+      "depth": 2,
+      "rubric_hash": "79af69bed498d03a78938ec8ddff149fd025f8d4903e737374d223cf46164dca",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b7d28dd3f14e1ed4ee2a223ed3ae9d181ac344c2b77031dcfb5db9bed1ae790d"
+    },
+    "mental/mathematics/probability-and-statistics": {
+      "id": "mental/mathematics/probability-and-statistics",
+      "name": "Probability and Statistics",
+      "category": "mental",
+      "parent": "mental/mathematics",
+      "path": [
+        "Mathematics",
+        "Probability and Statistics"
+      ],
+      "depth": 2,
+      "rubric_hash": "727c6df3d615d6a403b03acad775a1aa907925fb5b7041b1d33ae291701aea31",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "92272e5c9ea3faa76e0e1e7e8967a6309f9237ce7c9af4b386482524e1442853"
+    },
+    "mental/mindfulness-and-focus": {
+      "id": "mental/mindfulness-and-focus",
+      "name": "Mindfulness and Focus",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Mindfulness and Focus"
+      ],
+      "depth": 1,
+      "rubric_hash": "934f1c6843b02e3b31b67fc1560b9c0373f3cd38ef6275a9f41bfc84cd1d23d3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "310a42aaa1a977770ffdd45cfc3c2bbb30cdeffaec9f67c0bf1c7ab2a2aea992"
+    },
+    "mental/mindfulness-and-focus/deep-work-and-focus": {
+      "id": "mental/mindfulness-and-focus/deep-work-and-focus",
+      "name": "Deep Work and Focus",
+      "category": "mental",
+      "parent": "mental/mindfulness-and-focus",
+      "path": [
+        "Mindfulness and Focus",
+        "Deep Work and Focus"
+      ],
+      "depth": 2,
+      "rubric_hash": "58a7975b50a213adc1e4cf6bba1cf8df98482238296f5c52a403a1c81b6e1361",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e519b58bf8a81418b912b0389f7734626adcf7e714fa9f10bf864fb49286ce77"
+    },
+    "mental/mindfulness-and-focus/meditation-and-reflection": {
+      "id": "mental/mindfulness-and-focus/meditation-and-reflection",
+      "name": "Meditation and Reflection",
+      "category": "mental",
+      "parent": "mental/mindfulness-and-focus",
+      "path": [
+        "Mindfulness and Focus",
+        "Meditation and Reflection"
+      ],
+      "depth": 2,
+      "rubric_hash": "30cadea80391121999b959e718ed3fe47719b005cdbb644b7e866f04fd1abd26",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "101ba502125c9dc1db6df76b2444a37079f23bbebf98da53baba64a7bbc1aa44"
+    },
+    "mental/music": {
+      "id": "mental/music",
+      "name": "Music",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Music"
+      ],
+      "depth": 1,
+      "rubric_hash": "2438cc6948426c4f6ed35f2846fe6371f7cd1709f742aadbf027ee01f13e5ede",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "fb4f84a737f852dda21d59b74e0dfacfb02c9ab6bf0a12bac8af8252f3edc58b"
+    },
+    "mental/music/guitar": {
+      "id": "mental/music/guitar",
+      "name": "Guitar",
+      "category": "mental",
+      "parent": "mental/music",
+      "path": [
+        "Music",
+        "Guitar"
+      ],
+      "depth": 2,
+      "rubric_hash": "3faff0ea54103230ecf2836e2d7e98f6539c34a83b4ef5ea85563f5221e81494",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "86589dbe046b49c26f1999b29fb82f96f0470007e7fbaa63f486fdab78089458"
+    },
+    "mental/music/music-theory": {
+      "id": "mental/music/music-theory",
+      "name": "Music Theory",
+      "category": "mental",
+      "parent": "mental/music",
+      "path": [
+        "Music",
+        "Music Theory"
+      ],
+      "depth": 2,
+      "rubric_hash": "c03d1b4fcaa60b2b1a43ba5fe2f3206e84c5f334ceae3f6864adbcea6d135199",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5b32656e5e38b20c20e25cbe49c4744a4605f81dbf1ec7abb58403c0683c1fad"
+    },
+    "mental/music/piano": {
+      "id": "mental/music/piano",
+      "name": "Piano",
+      "category": "mental",
+      "parent": "mental/music",
+      "path": [
+        "Music",
+        "Piano"
+      ],
+      "depth": 2,
+      "rubric_hash": "4e25018fcd70a7916b959ee0f04a0eecfba2f843fbded58f59320e39d8405f31",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "60824965ef64d9c06ec53cbe46ec16f4c682320283fd3613407d63ef4c8e0ed6"
+    },
+    "mental/music/singing": {
+      "id": "mental/music/singing",
+      "name": "Singing",
+      "category": "mental",
+      "parent": "mental/music",
+      "path": [
+        "Music",
+        "Singing"
+      ],
+      "depth": 2,
+      "rubric_hash": "5a2dac3922812cb02b9d0891253dbe6404cf870f1af200a64327f837fdd297e3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1343249aeb59ed981629fab226b712fd10c1b81d222e27a23efcc268e042e83a"
+    },
+    "mental/music/violin": {
+      "id": "mental/music/violin",
+      "name": "Violin",
+      "category": "mental",
+      "parent": "mental/music",
+      "path": [
+        "Music",
+        "Violin"
+      ],
+      "depth": 2,
+      "rubric_hash": "9bd245f2e62088289d6a3ef30146d0b5825d3592568e50d13c9624cad64703ef",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2bc9e87fcdb41eddedbe4096793abef117adf62e747aea174d9f521dfeef10ee"
+    },
+    "mental/photography-and-film": {
+      "id": "mental/photography-and-film",
+      "name": "Photography and Film",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Photography and Film"
+      ],
+      "depth": 1,
+      "rubric_hash": "635a315ac09a496c7bca605a4d778c0cda3708477c31aec28fb65ad41b63dbf5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "66c3638678a660d6cd8ecab3961cb7cff0965a26c9887961148346e63dc99e21"
+    },
+    "mental/photography-and-film/photography-fundamentals": {
+      "id": "mental/photography-and-film/photography-fundamentals",
+      "name": "Photography Fundamentals",
+      "category": "mental",
+      "parent": "mental/photography-and-film",
+      "path": [
+        "Photography and Film",
+        "Photography Fundamentals"
+      ],
+      "depth": 2,
+      "rubric_hash": "9fbc6a94ce37eac54f331cc52aeee36e5176bdaf1394b222edf4e1be8e92c09d",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "bce4ede96b41aae2f81d0bec03a8f8ea04e75ccc86265570ada97617e6bd871a"
+    },
+    "mental/photography-and-film/video-editing-and-color-grading": {
+      "id": "mental/photography-and-film/video-editing-and-color-grading",
+      "name": "Video Editing and Color Grading",
+      "category": "mental",
+      "parent": "mental/photography-and-film",
+      "path": [
+        "Photography and Film",
+        "Video Editing and Color Grading"
+      ],
+      "depth": 2,
+      "rubric_hash": "c7197e319b4218d6ea444c5cdfc90708c01b08c9b10b12a2ad76d7b820814629",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "454f130b7a7cd846a121004232e5e1dcf7d3fff44e018fb15da8ea0c0f10cd25"
+    },
+    "mental/reading-and-research": {
+      "id": "mental/reading-and-research",
+      "name": "Reading and Research",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Reading and Research"
+      ],
+      "depth": 1,
+      "rubric_hash": "862d7a15065cce716f1872b2815e80d02d4019971525d560caae1e40aeb123f3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "098b199aa591cee42137d3382866c15e6025202d3e8a92cc9a6ddbca8f1fc4ad"
+    },
+    "mental/reading-and-research/genre-fiction": {
+      "id": "mental/reading-and-research/genre-fiction",
+      "name": "Genre Fiction",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Genre Fiction"
+      ],
+      "depth": 2,
+      "rubric_hash": "84723122d7129ea561a9238075cd5e85bcf38ac2b97ddba44c6a3583fd36f491",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ecadece5224bbf1d434249f37ee2e00e7cb38b92ed311fe6b8eb46016666443e"
+    },
+    "mental/reading-and-research/history-and-biography": {
+      "id": "mental/reading-and-research/history-and-biography",
+      "name": "History and Biography",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "History and Biography"
+      ],
+      "depth": 2,
+      "rubric_hash": "3a0b4cdeb44f0431735f2ec1b7de3d655540be6ac1c8c877b0f8789e86cc2952",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "59d44e0d89a8d168f1e073e832f392f02c5fc7a5dad1f9ae3cc77f3a9c7f5d48"
+    },
+    "mental/reading-and-research/literary-fiction": {
+      "id": "mental/reading-and-research/literary-fiction",
+      "name": "Literary Fiction",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Literary Fiction"
+      ],
+      "depth": 2,
+      "rubric_hash": "640b6ef487ae0f24017acf2710f91efe17e4051d93b86ce420d2a37198551231",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6ba6a19d34191e2643e0dcd452a28bacf23d4ab556fec7dd41f1a748be1e7ac8"
+    },
+    "mental/reading-and-research/philosophy-and-ethics": {
+      "id": "mental/reading-and-research/philosophy-and-ethics",
+      "name": "Philosophy and Ethics",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Philosophy and Ethics"
+      ],
+      "depth": 2,
+      "rubric_hash": "c784aedce7b9086402c7b3488b2d5efe86e742d3fcf1d63feadbd5aeaef1a9e6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "95003365491639db147e43d6bcb161fdfe3d401ffd0e947ce9ab39c1d1fcbac1"
+    },
+    "mental/reading-and-research/poetry-and-drama": {
+      "id": "mental/reading-and-research/poetry-and-drama",
+      "name": "Poetry and Drama",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Poetry and Drama"
+      ],
+      "depth": 2,
+      "rubric_hash": "eac26948acf95e003e912af3b71e2cf40a219761445a0dac70b47d7f6b7a49f8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7028437847c84dae8dfbfcf0f4012d0a31c981443f5352607850865c628c1a19"
+    },
+    "mental/reading-and-research/research-and-synthesis": {
+      "id": "mental/reading-and-research/research-and-synthesis",
+      "name": "Research and Synthesis",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Research and Synthesis"
+      ],
+      "depth": 2,
+      "rubric_hash": "1a239e0baec2578a2b02a238d6f32e117c5ca32e5954337e86c365cc09fa8f59",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "37d3fefd7168da450162e3250edcfe7c913112bf58236e90f56ad5e681cce336"
+    },
+    "mental/reading-and-research/science-and-nature-reading": {
+      "id": "mental/reading-and-research/science-and-nature-reading",
+      "name": "Science and Nature Reading",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Science and Nature Reading"
+      ],
+      "depth": 2,
+      "rubric_hash": "e8779eb8933c416be4e47598edccbbce88f4a0c8087189cc2e3a46ea2236205f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c4127a0e54eb6fdfa54df9d343bea6185507f2fd12ccb9240be68a20aea16f46"
+    },
+    "mental/reading-and-research/self-improvement-and-psychology": {
+      "id": "mental/reading-and-research/self-improvement-and-psychology",
+      "name": "Self-Improvement and Psychology",
+      "category": "mental",
+      "parent": "mental/reading-and-research",
+      "path": [
+        "Reading and Research",
+        "Self-Improvement and Psychology"
+      ],
+      "depth": 2,
+      "rubric_hash": "9be5ad06ce854243a4f5e9d0e1d884db65f0d172cea3d6a89ee0cd6d46d2d913",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "fbed59106dee36db86e3d19e1b94310255130c2e83095711fcb2f4a2beee7807"
+    },
+    "mental/science": {
+      "id": "mental/science",
+      "name": "Science",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Science"
+      ],
+      "depth": 1,
+      "rubric_hash": "b0427f2413c4d9e6b2648d6f7902e270c257c461a95ee2b4a0f76e1059121afe",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7727db6687455d5cd7671a0e37b736d1534ce81e12ef9681996a45fab1dfda16"
+    },
+    "mental/science/biology-and-neuroscience": {
+      "id": "mental/science/biology-and-neuroscience",
+      "name": "Biology and Neuroscience",
+      "category": "mental",
+      "parent": "mental/science",
+      "path": [
+        "Science",
+        "Biology and Neuroscience"
+      ],
+      "depth": 2,
+      "rubric_hash": "69bc1e21f808897fa1c7635f90d338d4eefe85ae443fdf99619f07c9ce5922c3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5e83d49839809185ca306f262c765938e6cce3a1f682d0a7bb5373ed48d22dca"
+    },
+    "mental/science/biology-and-neuroscience/anatomy-and-physiology": {
+      "id": "mental/science/biology-and-neuroscience/anatomy-and-physiology",
+      "name": "Anatomy and Physiology",
+      "category": "mental",
+      "parent": "mental/science/biology-and-neuroscience",
+      "path": [
+        "Science",
+        "Biology and Neuroscience",
+        "Anatomy and Physiology"
+      ],
+      "depth": 3,
+      "rubric_hash": "c52efbf00714485f0a95c367b08c04fecc121f163db9a646e3431655cb59aeac",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ebb5f94e9238f76a106bef41601f108ab0e8e7bb6df10d21b5be68cff38f9946"
+    },
+    "mental/science/biology-and-neuroscience/cell-and-molecular-biology": {
+      "id": "mental/science/biology-and-neuroscience/cell-and-molecular-biology",
+      "name": "Cell and Molecular Biology",
+      "category": "mental",
+      "parent": "mental/science/biology-and-neuroscience",
+      "path": [
+        "Science",
+        "Biology and Neuroscience",
+        "Cell and Molecular Biology"
+      ],
+      "depth": 3,
+      "rubric_hash": "f675900a3e4f8239f412b49294a4a94372e83312816f39e0a1f651aa9fca662c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8dc4e943d2c7b50c790642a33f97058923a1d5ff1e3e410b0d6e31be07dd4119"
+    },
+    "mental/science/biology-and-neuroscience/genetics-and-evolution": {
+      "id": "mental/science/biology-and-neuroscience/genetics-and-evolution",
+      "name": "Genetics and Evolution",
+      "category": "mental",
+      "parent": "mental/science/biology-and-neuroscience",
+      "path": [
+        "Science",
+        "Biology and Neuroscience",
+        "Genetics and Evolution"
+      ],
+      "depth": 3,
+      "rubric_hash": "1aa0ae1197f642feb3d8cbaeb9bcbc83bd3482e921fc3a06c600ac1dfd979b55",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c1422b10f205624ad614cdc4b1fbab63202d6b443a34672ee0bbc62742db19de"
+    },
+    "mental/science/biology-and-neuroscience/neuroscience": {
+      "id": "mental/science/biology-and-neuroscience/neuroscience",
+      "name": "Neuroscience",
+      "category": "mental",
+      "parent": "mental/science/biology-and-neuroscience",
+      "path": [
+        "Science",
+        "Biology and Neuroscience",
+        "Neuroscience"
+      ],
+      "depth": 3,
+      "rubric_hash": "541d184077b12da02f79c4a007bfe30ad482178665c51dc6e5aada95d8467f02",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d5b944535b84ce88047c5bb7cd2dd4b2a8726aa7647272d1eb3bc104e62f1d8c"
+    },
+    "mental/science/economics-and-decision-science": {
+      "id": "mental/science/economics-and-decision-science",
+      "name": "Economics and Decision Science",
+      "category": "mental",
+      "parent": "mental/science",
+      "path": [
+        "Science",
+        "Economics and Decision Science"
+      ],
+      "depth": 2,
+      "rubric_hash": "dd496f9c3c1301c9c5ea830c29262ee46c308f16da16c90fef04c825eee231a2",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "49d84cb0d37247fed85e606ff0aca5dcd5c18985d9db7773c08537572998dc5c"
+    },
+    "mental/science/economics-and-decision-science/behavioral-and-decision-science": {
+      "id": "mental/science/economics-and-decision-science/behavioral-and-decision-science",
+      "name": "Behavioral and Decision Science",
+      "category": "mental",
+      "parent": "mental/science/economics-and-decision-science",
+      "path": [
+        "Science",
+        "Economics and Decision Science",
+        "Behavioral and Decision Science"
+      ],
+      "depth": 3,
+      "rubric_hash": "efcda1fd9c62a6ad47316b08c459909f72798c57bcc7576ee6d84f8e38b62d2c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "576a4f20c2619a48f08faa0e99ab4b403d9a3ca55d24f21a161e22d13beda0f3"
+    },
+    "mental/science/economics-and-decision-science/econometrics": {
+      "id": "mental/science/economics-and-decision-science/econometrics",
+      "name": "Econometrics",
+      "category": "mental",
+      "parent": "mental/science/economics-and-decision-science",
+      "path": [
+        "Science",
+        "Economics and Decision Science",
+        "Econometrics"
+      ],
+      "depth": 3,
+      "rubric_hash": "50f54ffd3c73e29b329be5ace66f61f321823594e398a144f3899f12d4f60a04",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "db16cbacaa5b1bf23fbaa5e9554c5713f983d21e93399d2d67b7f16c947ead5f"
+    },
+    "mental/science/economics-and-decision-science/macroeconomics": {
+      "id": "mental/science/economics-and-decision-science/macroeconomics",
+      "name": "Macroeconomics",
+      "category": "mental",
+      "parent": "mental/science/economics-and-decision-science",
+      "path": [
+        "Science",
+        "Economics and Decision Science",
+        "Macroeconomics"
+      ],
+      "depth": 3,
+      "rubric_hash": "1371a6521621e3fd2a6c4112d4ee7e934bd188e7558eff2e9a5159a1c5bdb051",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e49324bbe470aaa6c5270c35d1b2682849f2240dfa205508ac0c1d4045d7ae34"
+    },
+    "mental/science/economics-and-decision-science/microeconomics": {
+      "id": "mental/science/economics-and-decision-science/microeconomics",
+      "name": "Microeconomics",
+      "category": "mental",
+      "parent": "mental/science/economics-and-decision-science",
+      "path": [
+        "Science",
+        "Economics and Decision Science",
+        "Microeconomics"
+      ],
+      "depth": 3,
+      "rubric_hash": "a78e64997735d204b1fbfd7e902d47f00ea401a01e3bf8c390c22a6c8f5612c7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4e43f67dba8d303403e627ce2f4ed7e2dea05509cf606e3ab741e696674989e6"
+    },
+    "mental/science/physics": {
+      "id": "mental/science/physics",
+      "name": "Physics",
+      "category": "mental",
+      "parent": "mental/science",
+      "path": [
+        "Science",
+        "Physics"
+      ],
+      "depth": 2,
+      "rubric_hash": "58d290fb5d3bbdcfec9017166c587733b94e8d49bb759507330480d09ed28d98",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d3f455439e3edb0d6cfb9022b1c5ea1652177108ddb49345fea3b5f3902b9f33"
+    },
+    "mental/science/physics/classical-mechanics": {
+      "id": "mental/science/physics/classical-mechanics",
+      "name": "Classical Mechanics",
+      "category": "mental",
+      "parent": "mental/science/physics",
+      "path": [
+        "Science",
+        "Physics",
+        "Classical Mechanics"
+      ],
+      "depth": 3,
+      "rubric_hash": "309db6522391b219a759ad482db2147e8b6075cd355f05f70a2544dc100f9eb3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2413b982c264e17fa9f2aec5bc9e5fd533386ac41a5ed482d5b62b9c337e360b"
+    },
+    "mental/science/physics/electromagnetism": {
+      "id": "mental/science/physics/electromagnetism",
+      "name": "Electromagnetism",
+      "category": "mental",
+      "parent": "mental/science/physics",
+      "path": [
+        "Science",
+        "Physics",
+        "Electromagnetism"
+      ],
+      "depth": 3,
+      "rubric_hash": "2d400505fc737902bb296e7175cbfba364b1d224c75fdf97902683180ce6b1b6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5a100b02065669e81b3e28f73e273c6c679ad3403fd9a3d1f4cc0c01d0bfc33b"
+    },
+    "mental/science/physics/quantum-and-modern-physics": {
+      "id": "mental/science/physics/quantum-and-modern-physics",
+      "name": "Quantum and Modern Physics",
+      "category": "mental",
+      "parent": "mental/science/physics",
+      "path": [
+        "Science",
+        "Physics",
+        "Quantum and Modern Physics"
+      ],
+      "depth": 3,
+      "rubric_hash": "e5c778a4ea10372f61daae01b55da930b013fe25c95c481358fdd290ba6bde5d",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f6f5cdd1ff53fdb04d74001ea5119083270fb4055c062891ca5e15ef2dbebff3"
+    },
+    "mental/science/physics/thermodynamics-and-optics": {
+      "id": "mental/science/physics/thermodynamics-and-optics",
+      "name": "Thermodynamics and Optics",
+      "category": "mental",
+      "parent": "mental/science/physics",
+      "path": [
+        "Science",
+        "Physics",
+        "Thermodynamics and Optics"
+      ],
+      "depth": 3,
+      "rubric_hash": "12bcba6103448b736a34efbf2b8c2b619c4fa610d4fb42411078c2966793355e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a0d0d62379087f5abdd51c6b574451a810c710dbc45e30ed77bfd046c16fbd5d"
+    },
+    "mental/social-sciences": {
+      "id": "mental/social-sciences",
+      "name": "Social Sciences",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Social Sciences"
+      ],
+      "depth": 1,
+      "rubric_hash": "43f0d4b671baf5adefd21bc8a23231ce8867341c1b3f044f43d5065c9afb8490",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "99165758ce760e6b0b96ef8996740d791b0977ee08e487d340ac647eac042cbb"
+    },
+    "mental/social-sciences/political-science": {
+      "id": "mental/social-sciences/political-science",
+      "name": "Political Science",
+      "category": "mental",
+      "parent": "mental/social-sciences",
+      "path": [
+        "Social Sciences",
+        "Political Science"
+      ],
+      "depth": 2,
+      "rubric_hash": "ffa92c9834f95965311196e42e6ec9197a524f5eff8425d4243a28675359357c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "dae73a35085bcb6f6b26434fd41f73dacfe47b09ff991b5bfe235996d6604858"
+    },
+    "mental/social-sciences/psychology": {
+      "id": "mental/social-sciences/psychology",
+      "name": "Psychology",
+      "category": "mental",
+      "parent": "mental/social-sciences",
+      "path": [
+        "Social Sciences",
+        "Psychology"
+      ],
+      "depth": 2,
+      "rubric_hash": "7f73be5798797fe9be08db0fe5c027dedb55e52ddda4526a584746186a1103cd",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f723a7ebf00542e753cbd3162f8c9274c6c08a26a1a560c671ad046e8bfb1161"
+    },
+    "mental/social-sciences/sociology": {
+      "id": "mental/social-sciences/sociology",
+      "name": "Sociology",
+      "category": "mental",
+      "parent": "mental/social-sciences",
+      "path": [
+        "Social Sciences",
+        "Sociology"
+      ],
+      "depth": 2,
+      "rubric_hash": "7b84276416307f2faf0e23463c5dd07a35c80e28c0cc02cb22df57b8d966a61e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4f80c12e7e7fb3a014d762f1e033b65635eabb9b1e3552ba9ad6afaa2b4ad1f5"
+    },
+    "mental/writing": {
+      "id": "mental/writing",
+      "name": "Writing",
+      "category": "mental",
+      "parent": null,
+      "path": [
+        "Writing"
+      ],
+      "depth": 1,
+      "rubric_hash": "e79ae92d8be4da33da0d7a3a6c54055e266950e3aabb22915e3071e9a7eabc4c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6a7eb86f0754c923c4f81338f777b650a0a68a9b04900b278dc049dbd8aba097"
+    },
+    "mental/writing/creative-writing": {
+      "id": "mental/writing/creative-writing",
+      "name": "Creative Writing",
+      "category": "mental",
+      "parent": "mental/writing",
+      "path": [
+        "Writing",
+        "Creative Writing"
+      ],
+      "depth": 2,
+      "rubric_hash": "b0f7c9a44b7372c42db7d54aa00607b9fafa95f2c49d9429adab8074ab603a64",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "372365c8d69c3147d771314580de1560fa57f709408e343eb8870028efe106d9"
+    },
+    "mental/writing/essays-and-articles": {
+      "id": "mental/writing/essays-and-articles",
+      "name": "Essays and Articles",
+      "category": "mental",
+      "parent": "mental/writing",
+      "path": [
+        "Writing",
+        "Essays and Articles"
+      ],
+      "depth": 2,
+      "rubric_hash": "26f51e67ee890411d1dff7ff1125612a69ef6fe657e14e5c7afca4e1827a3f3a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "10c6f25ccc38f1887d48a26d1db74fa5bf97b8a785007985e5e1f6133b64087e"
+    },
+    "mental/writing/technical-writing": {
+      "id": "mental/writing/technical-writing",
+      "name": "Technical Writing",
+      "category": "mental",
+      "parent": "mental/writing",
+      "path": [
+        "Writing",
+        "Technical Writing"
+      ],
+      "depth": 2,
+      "rubric_hash": "424feabf15d4a18db8de50467d64b4ce4d19fc19752c118dd074f398a2a7f4b8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "74c530c6969bbf2a5f24908c50afc9b709ea5984f990197674f06a3a3f59bbcc"
+    },
+    "financial/accounting-and-corporate-finance": {
+      "id": "financial/accounting-and-corporate-finance",
+      "name": "Accounting and Corporate Finance",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Accounting and Corporate Finance"
+      ],
+      "depth": 1,
+      "rubric_hash": "07b8295316536e458df6fc29c1b5bd2c516e1b55d7d880e1c43a71faf3566b9c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "84c83c9ef6882d8a6ca5d26bb8285c389df019bce239f0d0fc1aeb4db685335b"
+    },
+    "financial/accounting-and-corporate-finance/auditing-and-internal-controls": {
+      "id": "financial/accounting-and-corporate-finance/auditing-and-internal-controls",
+      "name": "Auditing and Internal Controls",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Auditing and Internal Controls"
+      ],
+      "depth": 2,
+      "rubric_hash": "349bb877fb8531594d897e752d34aef75347e32480e3c054c8464307f6ce3326",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2f2a0a2211ea7e47663b02e055787627a359bdb013bc1137579eef53e00020de"
+    },
+    "financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a": {
+      "id": "financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a",
+      "name": "Corporate Valuation and M and A",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Corporate Valuation and M and A"
+      ],
+      "depth": 2,
+      "rubric_hash": "56267dd63fbc6763de72e669bdf7bfb5a8cc841bf65428c63818d6c5c480d071",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ae130f209cd60905af650ffd41756fc0d58a2cc95bcb89096b8541828851c315"
+    },
+    "financial/accounting-and-corporate-finance/financial-accounting-and-statements": {
+      "id": "financial/accounting-and-corporate-finance/financial-accounting-and-statements",
+      "name": "Financial Accounting and Statements",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Financial Accounting and Statements"
+      ],
+      "depth": 2,
+      "rubric_hash": "b96c50b26a988ded7ebe56ca67fcab5d99da0140137a0d0bb2d0ad7c6a85a1b1",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "19728afe661c899e20ce859d19427e6dd53328638f91fcbf471dfbf930d8504e"
+    },
+    "financial/accounting-and-corporate-finance/financial-planning-and-analysis": {
+      "id": "financial/accounting-and-corporate-finance/financial-planning-and-analysis",
+      "name": "Financial Planning and Analysis",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Financial Planning and Analysis"
+      ],
+      "depth": 2,
+      "rubric_hash": "9b638ef2a006efaccd022d69f8c2b5b210420a5ab2410a898ebd2432b928a61a",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f93b961ea2b9fa5c0d69d31fca155494601b46f1fef47f29fc5ed14428970ba2"
+    },
+    "financial/accounting-and-corporate-finance/managerial-and-cost-accounting": {
+      "id": "financial/accounting-and-corporate-finance/managerial-and-cost-accounting",
+      "name": "Managerial and Cost Accounting",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Managerial and Cost Accounting"
+      ],
+      "depth": 2,
+      "rubric_hash": "c35762dbf077fa75832ecd6f3fe0c45e08bd2db52c9648c973a22ee6bd933eae",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "33c5af2f959d656454f320c9baf6ef44989f9ed7f6ef121a9ea7877b88469416"
+    },
+    "financial/accounting-and-corporate-finance/treasury-and-working-capital": {
+      "id": "financial/accounting-and-corporate-finance/treasury-and-working-capital",
+      "name": "Treasury and Working Capital",
+      "category": "financial",
+      "parent": "financial/accounting-and-corporate-finance",
+      "path": [
+        "Accounting and Corporate Finance",
+        "Treasury and Working Capital"
+      ],
+      "depth": 2,
+      "rubric_hash": "8caf60a6ecfe3cb163acf66b73bffd7137c1d961fce42df4b8a230fd5663baa5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "538f047191125e08af883b033e26e76b72cd793953ef72c248cb29fe904d59ca"
+    },
+    "financial/bills-and-obligations": {
+      "id": "financial/bills-and-obligations",
+      "name": "Bills and Obligations",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Bills and Obligations"
+      ],
+      "depth": 1,
+      "rubric_hash": "cdc738990f91d636e550f0d71da2d0f52dbec8b4ffd1fde9c1566dcb01f5f8d2",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1cab21a50442c3e4cdcecf864d26d897c5d1fdb48c0cbab598ad9c2cd8261204"
+    },
+    "financial/budgeting-and-cashflow": {
+      "id": "financial/budgeting-and-cashflow",
+      "name": "Budgeting and Cashflow",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Budgeting and Cashflow"
+      ],
+      "depth": 1,
+      "rubric_hash": "baae82e3200178537844b8008b96950da3cf16599d66e161f1800e4d59ad6b5e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4d1aaab6bc07a0f9287616344a3a17328769b1147013c63c92dec16d966a25b1"
+    },
+    "financial/debt-and-credit": {
+      "id": "financial/debt-and-credit",
+      "name": "Debt and Credit",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Debt and Credit"
+      ],
+      "depth": 1,
+      "rubric_hash": "ecba306f139df907a335fb4c7321ff1bb92e924578bcd24ef131141a79544fbd",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "22be271ee1c548129acdaf6b3711bc704ec2e4a7ecd34ea7e286a44b3856e20e"
+    },
+    "financial/debt-and-credit/credit-health": {
+      "id": "financial/debt-and-credit/credit-health",
+      "name": "Credit Health",
+      "category": "financial",
+      "parent": "financial/debt-and-credit",
+      "path": [
+        "Debt and Credit",
+        "Credit Health"
+      ],
+      "depth": 2,
+      "rubric_hash": "87413688cc3a8437b42c81c4ee44c3c23a9eb67f5c20d3088511829a996ce4f7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "743bea89c1d7fd1d0b8fc03f42b60b9b7a6a36e208b8ba9fd0878760bd900eac"
+    },
+    "financial/debt-and-credit/debt-payoff": {
+      "id": "financial/debt-and-credit/debt-payoff",
+      "name": "Debt Payoff",
+      "category": "financial",
+      "parent": "financial/debt-and-credit",
+      "path": [
+        "Debt and Credit",
+        "Debt Payoff"
+      ],
+      "depth": 2,
+      "rubric_hash": "baad366102177194ff33f5dac17576a3a954654f5dcc17bd5b8ee4899b555487",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "80a3677f4e3b7f9a2b3a9285322ac4df53c0c904933f33366a84316489690730"
+    },
+    "financial/entrepreneurship-and-business": {
+      "id": "financial/entrepreneurship-and-business",
+      "name": "Entrepreneurship and Business",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Entrepreneurship and Business"
+      ],
+      "depth": 1,
+      "rubric_hash": "08308c0ef46490c54b0d23fa0f800c368dc1edd2d5c135fdb291b3928d08ccb8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "d5da6ca3f8ff5456949054f254120b35b983c5f431a2889e5449fb8646d9ea06"
+    },
+    "financial/entrepreneurship-and-business/business-formation-and-registration": {
+      "id": "financial/entrepreneurship-and-business/business-formation-and-registration",
+      "name": "Business Formation and Registration",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Business Formation and Registration"
+      ],
+      "depth": 2,
+      "rubric_hash": "28b24547b434622c4b050ff6a3c8c4fa07c1153bb1192a89e263a836bc8360e9",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c24fd2d3b7fec8907219bff162229c1eb087b6bf33ea0bf9d5d8c7499d0712d9"
+    },
+    "financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables": {
+      "id": "financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables",
+      "name": "Co-Founder Equity and Cap Tables",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Co-Founder Equity and Cap Tables"
+      ],
+      "depth": 2,
+      "rubric_hash": "781e60a3fff060108111f4a422e3e89289e45bce1a7cfc681e2691145a47ecfb",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9abd4aa96fcdbd210c5ed4ce119d1d3db0e1a6989acf0f0f64108300150b5f77"
+    },
+    "financial/entrepreneurship-and-business/e-commerce-and-digital-revenue": {
+      "id": "financial/entrepreneurship-and-business/e-commerce-and-digital-revenue",
+      "name": "E-Commerce and Digital Revenue",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "E-Commerce and Digital Revenue"
+      ],
+      "depth": 2,
+      "rubric_hash": "6eacae32a9bb5c3bcf5902b892a0890b623ce98ae2c1ab1e89f96ee07b9eb204",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "322f7acd2e8a6059cc292949a9834ac4418ba82868ad6eccb5627e532018b856"
+    },
+    "financial/entrepreneurship-and-business/grants-and-non-dilutive-funding": {
+      "id": "financial/entrepreneurship-and-business/grants-and-non-dilutive-funding",
+      "name": "Grants and Non-Dilutive Funding",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Grants and Non-Dilutive Funding"
+      ],
+      "depth": 2,
+      "rubric_hash": "f3059ee82efd5288cd13009ddd03ea5ae01e193f11c19647cd04057be93ae9e7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "39edef1cb63fbe77f8ddb9da975c5d7de58b7b737ed1aae11cce3d8417bd6a37"
+    },
+    "financial/entrepreneurship-and-business/pricing-and-unit-economics": {
+      "id": "financial/entrepreneurship-and-business/pricing-and-unit-economics",
+      "name": "Pricing and Unit Economics",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Pricing and Unit Economics"
+      ],
+      "depth": 2,
+      "rubric_hash": "27896a5c86df508527dbe8a6b68be06f6f448953d5c46a6dfe4f21d9dd00ab11",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4504f70926bfcaf65f525c84cc1a95eb64a96bf8293e4dd4662a3613e24d63cd"
+    },
+    "financial/entrepreneurship-and-business/procurement-and-vendor-negotiation": {
+      "id": "financial/entrepreneurship-and-business/procurement-and-vendor-negotiation",
+      "name": "Procurement and Vendor Negotiation",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Procurement and Vendor Negotiation"
+      ],
+      "depth": 2,
+      "rubric_hash": "98f6e76b5039bde5142357ccc94703ea8339a2f2b88671630a78da6d61c4a5da",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "fee7029bda941df04cff632be0f70aaeb16e068e2825cdd8c97aae4fee9a90ca"
+    },
+    "financial/entrepreneurship-and-business/sales-pipeline-and-closing": {
+      "id": "financial/entrepreneurship-and-business/sales-pipeline-and-closing",
+      "name": "Sales Pipeline and Closing",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Sales Pipeline and Closing"
+      ],
+      "depth": 2,
+      "rubric_hash": "fa06420dacc1da4993aec1f178d6d51cd11f3a2760ccd1a66b2438744c4d15af",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4e9a68b0603d159fb06ade1a3fb066aeff969e2d32b6906dc166d6e44d07c79a"
+    },
+    "financial/entrepreneurship-and-business/small-business-operations": {
+      "id": "financial/entrepreneurship-and-business/small-business-operations",
+      "name": "Small Business Operations",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Small Business Operations"
+      ],
+      "depth": 2,
+      "rubric_hash": "2ecb385d2f8ac6afd486b1f45e5f2e7d73420265216a537c1c68f57ae0897b5f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5d8fd96a885dd8960a924e3705ddeb277979a6be86ecaf730950ba63b0ec7e7c"
+    },
+    "financial/entrepreneurship-and-business/venture-fundraising-and-pitching": {
+      "id": "financial/entrepreneurship-and-business/venture-fundraising-and-pitching",
+      "name": "Venture Fundraising and Pitching",
+      "category": "financial",
+      "parent": "financial/entrepreneurship-and-business",
+      "path": [
+        "Entrepreneurship and Business",
+        "Venture Fundraising and Pitching"
+      ],
+      "depth": 2,
+      "rubric_hash": "2afd303b077367484bcc7e3c809fe3ac7616895d37dc827611ce8699a7a54c61",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "55143ae75a1e87fab7263e30ab18a97144e8385be99cb02fea46d70bb7cedb22"
+    },
+    "financial/estate-planning": {
+      "id": "financial/estate-planning",
+      "name": "Estate Planning",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Estate Planning"
+      ],
+      "depth": 1,
+      "rubric_hash": "a082486fb96664daaacdc867b5c245ebafdde8e688a1b3506be5fb3da9364ba5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e52a53cb17bd7404b3dc104476f758c9c1e6a455266740750b7be86c335414cc"
+    },
+    "financial/income-and-career": {
+      "id": "financial/income-and-career",
+      "name": "Income and Career",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Income and Career"
+      ],
+      "depth": 1,
+      "rubric_hash": "604a6ed2fe69b889bb3fc0c9db0da9d69d1ec2c39e040068e1425669d11eb92b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e8df4672f3086e95ef72da14f221b4a5c27503088981b72b07c723371d294315"
+    },
+    "financial/income-and-career/career-and-interviews": {
+      "id": "financial/income-and-career/career-and-interviews",
+      "name": "Career and Interviews",
+      "category": "financial",
+      "parent": "financial/income-and-career",
+      "path": [
+        "Income and Career",
+        "Career and Interviews"
+      ],
+      "depth": 2,
+      "rubric_hash": "d5c8f99ff22150c72b891393c81236c8fa137f801d5d3241fa52d8ae1738e4ab",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1444e5670838fc4c53c8f1028d453e501b645a2678a7d68f16af817eb1803d8c"
+    },
+    "financial/income-and-career/compensation-and-negotiation": {
+      "id": "financial/income-and-career/compensation-and-negotiation",
+      "name": "Compensation and Negotiation",
+      "category": "financial",
+      "parent": "financial/income-and-career",
+      "path": [
+        "Income and Career",
+        "Compensation and Negotiation"
+      ],
+      "depth": 2,
+      "rubric_hash": "4d8deaf2501702791f860e5f71ab1c46e0ccaa582aa04225c7082c581fc704c8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "82b517b56af61d748dde3691b45cd74032db2dfc59dc4519ab5792c22c924dff"
+    },
+    "financial/income-and-career/freelance-and-consulting-admin": {
+      "id": "financial/income-and-career/freelance-and-consulting-admin",
+      "name": "Freelance and Consulting Admin",
+      "category": "financial",
+      "parent": "financial/income-and-career",
+      "path": [
+        "Income and Career",
+        "Freelance and Consulting Admin"
+      ],
+      "depth": 2,
+      "rubric_hash": "6e9a40c2dc55083548cb2334f5a7be5abab41b3dc9715bac761d00a1a39b8246",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9750d2b62899eeb629c3bb999aaab7783524302f1f18611e2f8dccf722940cfe"
+    },
+    "financial/insurance-and-risk": {
+      "id": "financial/insurance-and-risk",
+      "name": "Insurance and Risk",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Insurance and Risk"
+      ],
+      "depth": 1,
+      "rubric_hash": "1a50d2dbb930c164880b5e59af50840deef87ea3828687d0919668bd9469fcbf",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5705e134293dce747e8b885115b059a83324dba9443649f8aa62208e27f0f2e2"
+    },
+    "financial/insurance-and-risk/business-and-professional-insurance": {
+      "id": "financial/insurance-and-risk/business-and-professional-insurance",
+      "name": "Business and Professional Insurance",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Business and Professional Insurance"
+      ],
+      "depth": 2,
+      "rubric_hash": "8f16825315e6a961e1d81b99ede536148636234a8069de26b8347e19ff789305",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8dc3eb59f483c6f76965aef27531b2732ade1155be1314414cdd7b0a0631babb"
+    },
+    "financial/insurance-and-risk/disability-insurance": {
+      "id": "financial/insurance-and-risk/disability-insurance",
+      "name": "Disability Insurance",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Disability Insurance"
+      ],
+      "depth": 2,
+      "rubric_hash": "1d002f659678d36246cb3f1abc452453c4b2ed9a9057c405e14c780ad49f1a73",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "e83be670d859a1d893468a0af73d8c4ca7a4d033dd0447db6eb1b5652c9a2bdc"
+    },
+    "financial/insurance-and-risk/health-insurance-navigation": {
+      "id": "financial/insurance-and-risk/health-insurance-navigation",
+      "name": "Health Insurance Navigation",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Health Insurance Navigation"
+      ],
+      "depth": 2,
+      "rubric_hash": "7dd57ee98ff38c5babe23f4ccdb6baca6f5839dd8baec95a695e903f8b6d6e1c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "91bb64e3253302c62466a527eec6dcb35a316b5dcbac934a85905f96beb31b40"
+    },
+    "financial/insurance-and-risk/insurance-claims-and-appeals": {
+      "id": "financial/insurance-and-risk/insurance-claims-and-appeals",
+      "name": "Insurance Claims and Appeals",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Insurance Claims and Appeals"
+      ],
+      "depth": 2,
+      "rubric_hash": "936f2fcf0e406f7ff5f7c10d88e6cfff1ef619428ccdd0e8a1a14fe38df1005e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "225e913b62acdc17f2fa205f7b1e3b7fd62617dc8a2fe5a6b91f05700562c906"
+    },
+    "financial/insurance-and-risk/life-insurance-planning": {
+      "id": "financial/insurance-and-risk/life-insurance-planning",
+      "name": "Life Insurance Planning",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Life Insurance Planning"
+      ],
+      "depth": 2,
+      "rubric_hash": "828cf4e021e9ad645cc48f18f0ede48c3eb4655d685988c8e4f40475cbde6c49",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8d2d8792a5d1bb33e71d0f4ea33a4a3732ed17e69ed8c23672a9e10e4b11e05c"
+    },
+    "financial/insurance-and-risk/property-and-auto-insurance": {
+      "id": "financial/insurance-and-risk/property-and-auto-insurance",
+      "name": "Property and Auto Insurance",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Property and Auto Insurance"
+      ],
+      "depth": 2,
+      "rubric_hash": "40bc259270595a1f91de6a965163dd32ce30e4456cfe1037f51b71a50c06cf64",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "3392ee446a7fd8d3b46ef0cad352ef673f3c8cece25a18d762f871ae8f4b5b6c"
+    },
+    "financial/insurance-and-risk/umbrella-and-liability-coverage": {
+      "id": "financial/insurance-and-risk/umbrella-and-liability-coverage",
+      "name": "Umbrella and Liability Coverage",
+      "category": "financial",
+      "parent": "financial/insurance-and-risk",
+      "path": [
+        "Insurance and Risk",
+        "Umbrella and Liability Coverage"
+      ],
+      "depth": 2,
+      "rubric_hash": "94353d3719e84a04bbeae8c9c531d25f334f294526b28e2c304501a0a83ff476",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "1777fd2f443781e124748e72c693fe790eca63b74cd6285260d75c82ffce2164"
+    },
+    "financial/investing": {
+      "id": "financial/investing",
+      "name": "Investing",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Investing"
+      ],
+      "depth": 1,
+      "rubric_hash": "e1781745b13ac7db3d658375189990f06f6ce4f555db8204cc6adc1610a48ba5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7fac54618926bd5410799341de61a9938d16f98bf160785863a4ce9e23ae7249"
+    },
+    "financial/investing/alternative-investments": {
+      "id": "financial/investing/alternative-investments",
+      "name": "Alternative Investments",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Alternative Investments"
+      ],
+      "depth": 2,
+      "rubric_hash": "66fe3416ee60b196ba7836df420858c6c6cdf6ba64d55ede646a96b941c73c27",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f67b7999f62905ef817bae9e05896120f427b26e57e8240d7c3c4fadfaee99b7"
+    },
+    "financial/investing/derivatives-and-risk-management": {
+      "id": "financial/investing/derivatives-and-risk-management",
+      "name": "Derivatives and Risk Management",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Derivatives and Risk Management"
+      ],
+      "depth": 2,
+      "rubric_hash": "7b4f62f8c09d007b27a0d84d5b8463399cb0b7e0d602a2907982421b8c04c08e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "11620c631c8359db12435b6f64ea999a3736d13b6a0a78a8bea1ea52268a13be"
+    },
+    "financial/investing/equities-and-index-funds": {
+      "id": "financial/investing/equities-and-index-funds",
+      "name": "Equities and Index Funds",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Equities and Index Funds"
+      ],
+      "depth": 2,
+      "rubric_hash": "b276179d8649ffb34f24c73eea297fa03255f65001275ce16ecb89e9bffd5eb3",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5ca96822337011284318b9c37df73fa5b9c62d5d1903dc9908ba1329f26094ac"
+    },
+    "financial/investing/fixed-income-and-real-estate": {
+      "id": "financial/investing/fixed-income-and-real-estate",
+      "name": "Fixed Income and Real Estate",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Fixed Income and Real Estate"
+      ],
+      "depth": 2,
+      "rubric_hash": "3315dc3160e75c760539c059f0c15465d533bc632222a3b08b831fa2af68b6be",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "416d145419e32568fdb3a9488654aba790c558da94a880b2361e0c04b53dbbc2"
+    },
+    "financial/investing/investment-ethics-and-standards": {
+      "id": "financial/investing/investment-ethics-and-standards",
+      "name": "Investment Ethics and Standards",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Investment Ethics and Standards"
+      ],
+      "depth": 2,
+      "rubric_hash": "bce70b99682621ceac359a884b943ce5e9e1f533ebb58d01e26e899cf3926763",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9900d65d0c6c714a22193ebcdee91405d8a97e1b6a1d0686f6c41a92a0637242"
+    },
+    "financial/investing/portfolio-management-and-asset-allocation": {
+      "id": "financial/investing/portfolio-management-and-asset-allocation",
+      "name": "Portfolio Management and Asset Allocation",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Portfolio Management and Asset Allocation"
+      ],
+      "depth": 2,
+      "rubric_hash": "ad2cdc9df39f32e3bfdb3c0033815ddf4d77418b88b1bae5e7e18257e49f0373",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b36de44671d879575ef0030f341ed4fa51d2c37cb25589bb109b1d3205548754"
+    },
+    "financial/investing/retirement-accounts": {
+      "id": "financial/investing/retirement-accounts",
+      "name": "Retirement Accounts",
+      "category": "financial",
+      "parent": "financial/investing",
+      "path": [
+        "Investing",
+        "Retirement Accounts"
+      ],
+      "depth": 2,
+      "rubric_hash": "64e6f0db9dac3c6251bda26a4538f59970b3be026181a61e121a266aed19800e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "8dfeee3dfc0f67d0fdc80d90ac8140f5b2e564ef25229e76d2b0162e01ac820f"
+    },
+    "financial/saving-and-emergency-fund": {
+      "id": "financial/saving-and-emergency-fund",
+      "name": "Saving and Emergency Fund",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Saving and Emergency Fund"
+      ],
+      "depth": 1,
+      "rubric_hash": "c2a4f9bc22515159b3d1d5b513904a083c51b161504b55b833bf5a537062efd8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f2af718a7d3059ee0e706af48ac5522fd21c0a043a5f89cff6fd57c3e26fa26c"
+    },
+    "financial/taxes-and-compliance": {
+      "id": "financial/taxes-and-compliance",
+      "name": "Taxes and Compliance",
+      "category": "financial",
+      "parent": null,
+      "path": [
+        "Taxes and Compliance"
+      ],
+      "depth": 1,
+      "rubric_hash": "d6180b721326768eec89a2609b64d66f28b063e4fd417c8c2ad0f12fdd0c0019",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6288aa9e0ab2d904eb9d83abac4c69a3ceace36a529e95ac8390a1ca87695e37"
+    },
+    "social/communication-and-mentorship": {
+      "id": "social/communication-and-mentorship",
+      "name": "Communication and Mentorship",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Communication and Mentorship"
+      ],
+      "depth": 1,
+      "rubric_hash": "593cf76fbf0e9c994f32bd9d94fd2519a3d75d0874129393a8e84d146cdd231b",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "41d3b449cf5b4c002130911f7e97c3805724bcd31a73b041d23954b1de8ce7f0"
+    },
+    "social/communication-and-mentorship/conversational-skill": {
+      "id": "social/communication-and-mentorship/conversational-skill",
+      "name": "Conversational Skill",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Conversational Skill"
+      ],
+      "depth": 2,
+      "rubric_hash": "c91da3b4e7698fb4c45651fd36d69f2591410bcb673ad5ddb90975ff9003680c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ecadf1009571968079371e2acd8efbb32038fcaf6c58d27afe096224944d3788"
+    },
+    "social/communication-and-mentorship/cross-cultural-communication": {
+      "id": "social/communication-and-mentorship/cross-cultural-communication",
+      "name": "Cross-Cultural Communication",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Cross-Cultural Communication"
+      ],
+      "depth": 2,
+      "rubric_hash": "fc76261f3f395a66dd71bb3fe68f0fd272767d2fdfefc913a5b54f414ca54f24",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6b0be79aa531df683e818e4d827132b6e64c06b95a45e0fa76da562ded739ef4"
+    },
+    "social/communication-and-mentorship/interpersonal-and-conflict": {
+      "id": "social/communication-and-mentorship/interpersonal-and-conflict",
+      "name": "Interpersonal and Conflict",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict"
+      ],
+      "depth": 2,
+      "rubric_hash": "ed885e0ffa53fe0b099226fe74c5341eeaec56751fa67ebce8f7a719f0866111",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c9b368840cae70fea20d657fac7e18a78c9314108b24f4709214e1f20a1d8180"
+    },
+    "social/communication-and-mentorship/interpersonal-and-conflict/active-listening": {
+      "id": "social/communication-and-mentorship/interpersonal-and-conflict/active-listening",
+      "name": "Active Listening",
+      "category": "social",
+      "parent": "social/communication-and-mentorship/interpersonal-and-conflict",
+      "path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Active Listening"
+      ],
+      "depth": 3,
+      "rubric_hash": "8c4432dd25fd7e75c3b747423f00fe7f45256485d47929eb2a4601c140a29a37",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "da845f9c4173c049d57ce7cdeb9380dc46e113198d92d293da04110728efec0e"
+    },
+    "social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting": {
+      "id": "social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting",
+      "name": "Boundary Setting",
+      "category": "social",
+      "parent": "social/communication-and-mentorship/interpersonal-and-conflict",
+      "path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Boundary Setting"
+      ],
+      "depth": 3,
+      "rubric_hash": "cb0577f390eeeb42b0717bae1ae6c689c66379b68aa4bcab3ae95081d79199bc",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5eaedd3371085ed53e2171891b8fdfceaf1a7fa8af46f1ee676202bf42398f50"
+    },
+    "social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback": {
+      "id": "social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback",
+      "name": "Giving and Receiving Feedback",
+      "category": "social",
+      "parent": "social/communication-and-mentorship/interpersonal-and-conflict",
+      "path": [
+        "Communication and Mentorship",
+        "Interpersonal and Conflict",
+        "Giving and Receiving Feedback"
+      ],
+      "depth": 3,
+      "rubric_hash": "0025e0c38a63d599ff0c452388ef0f1d8e6e5505c5546b7c3f95c27346dafc07",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "05a1821b8796ac747a409a9142995ea0c708a2b1da4d80dd879890bfbdf03033"
+    },
+    "social/communication-and-mentorship/mentoring-and-coaching": {
+      "id": "social/communication-and-mentorship/mentoring-and-coaching",
+      "name": "Mentoring and Coaching",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching"
+      ],
+      "depth": 2,
+      "rubric_hash": "08d63f9528c162ee00a77c1bdf2256218f0209614634010dbec636d75cb2565e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6b9abc3c0ce385fb865b78b176dc23b3cd47ac4a9163d5bc0c788ee793e0e15d"
+    },
+    "social/communication-and-mentorship/persuasion-and-rhetoric": {
+      "id": "social/communication-and-mentorship/persuasion-and-rhetoric",
+      "name": "Persuasion and Rhetoric",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Persuasion and Rhetoric"
+      ],
+      "depth": 2,
+      "rubric_hash": "bdb2f30e24af6af52cb6f8485927d103d3bff7839909a14db66442c6b91067ec",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7daf17824fc4db511b85da2637a4d1da043708a54608cc971b31ba9a9e97de99"
+    },
+    "social/communication-and-mentorship/public-speaking": {
+      "id": "social/communication-and-mentorship/public-speaking",
+      "name": "Public Speaking",
+      "category": "social",
+      "parent": "social/communication-and-mentorship",
+      "path": [
+        "Communication and Mentorship",
+        "Public Speaking"
+      ],
+      "depth": 2,
+      "rubric_hash": "c0ba028b13467aa501307a8efb81f1c12ae47193a3d5959beb05d25794a73cfa",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "212ec5f4c1da508d7e60eee46bc6961aceeea24b0d1e296f815212f479b3da9c"
+    },
+    "social/community-and-volunteering": {
+      "id": "social/community-and-volunteering",
+      "name": "Community and Volunteering",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Community and Volunteering"
+      ],
+      "depth": 1,
+      "rubric_hash": "b5d0d5e0ec42753f87396979245c0b4d0a73d522ff70553288b52782b59632d7",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "3226660b1a83254f2fa8eb3cde43408196ee80e05891dca41b9de021be2a0e71"
+    },
+    "social/community-and-volunteering/civic-and-local-groups": {
+      "id": "social/community-and-volunteering/civic-and-local-groups",
+      "name": "Civic and Local Groups",
+      "category": "social",
+      "parent": "social/community-and-volunteering",
+      "path": [
+        "Community and Volunteering",
+        "Civic and Local Groups"
+      ],
+      "depth": 2,
+      "rubric_hash": "d2dfa14cd2e34db3f45d6d6929e3af94d4f720142d91a202c7800aaed80418f9",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2e30f92bc14731f0b1d14dd4190ba818f8379e0f84761b300aaaddcdf30325f7"
+    },
+    "social/community-and-volunteering/environmental-stewardship": {
+      "id": "social/community-and-volunteering/environmental-stewardship",
+      "name": "Environmental Stewardship",
+      "category": "social",
+      "parent": "social/community-and-volunteering",
+      "path": [
+        "Community and Volunteering",
+        "Environmental Stewardship"
+      ],
+      "depth": 2,
+      "rubric_hash": "bf09e1e6043a784e89c35b361b445ed8e1e37817839b0c1e659e71fc0b7f5c61",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "f1d280b5d88b80629c0e737f094a30a6696efe18b3e08eb59b606c709c0e1c95"
+    },
+    "social/community-and-volunteering/fundraising-and-charity-drives": {
+      "id": "social/community-and-volunteering/fundraising-and-charity-drives",
+      "name": "Fundraising and Charity Drives",
+      "category": "social",
+      "parent": "social/community-and-volunteering",
+      "path": [
+        "Community and Volunteering",
+        "Fundraising and Charity Drives"
+      ],
+      "depth": 2,
+      "rubric_hash": "7b9aa665d7105327fd3758f269a8db0d6b6b5ea4de899a28c5ffbef717a6cb79",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "4816d3fe4a328b0f9629846e1299c02a3c038d1a337a878f4d99ad319f09ed3d"
+    },
+    "social/community-and-volunteering/neighborhood-and-mutual-aid": {
+      "id": "social/community-and-volunteering/neighborhood-and-mutual-aid",
+      "name": "Neighborhood and Mutual Aid",
+      "category": "social",
+      "parent": "social/community-and-volunteering",
+      "path": [
+        "Community and Volunteering",
+        "Neighborhood and Mutual Aid"
+      ],
+      "depth": 2,
+      "rubric_hash": "03c2f8cbd1c1105815210345b8269964244e3af2e725d0a9e4c9f91778206589",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "22a8be4b3de7116a9bafb4ab5f9493ac86ea48e8f305dde5ed3c75cc4122e6d0"
+    },
+    "social/community-and-volunteering/volunteering-and-service": {
+      "id": "social/community-and-volunteering/volunteering-and-service",
+      "name": "Volunteering and Service",
+      "category": "social",
+      "parent": "social/community-and-volunteering",
+      "path": [
+        "Community and Volunteering",
+        "Volunteering and Service"
+      ],
+      "depth": 2,
+      "rubric_hash": "2baa7a3ffc023ef0cac0dccd4b93a07675cca282159b1595c9a623fce179a47e",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7d23a48f3c7d078d1eb2697f0d07a7c86d820ace022ae6691beeeef252df351a"
+    },
+    "social/family": {
+      "id": "social/family",
+      "name": "Family",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Family"
+      ],
+      "depth": 1,
+      "rubric_hash": "18a134bac560ba313a74f4f1a0384d24e857b84e5bae24e8639d9abeb10ca880",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "5c044d827e5398636a108251f77b0bfa9db2db868850a49dece4b090e0f87c96"
+    },
+    "social/family/aging-parent-caregiving": {
+      "id": "social/family/aging-parent-caregiving",
+      "name": "Aging Parent Caregiving",
+      "category": "social",
+      "parent": "social/family",
+      "path": [
+        "Family",
+        "Aging Parent Caregiving"
+      ],
+      "depth": 2,
+      "rubric_hash": "aa2ff2e682e04428b7361f2795e8c833930680486fe3490b9676895a0449e8e0",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "a7bb03b2d32b6c7d2e659ce49450f117b4fe912605f49b02d5dbd8e720f654fe"
+    },
+    "social/family/extended-family": {
+      "id": "social/family/extended-family",
+      "name": "Extended Family",
+      "category": "social",
+      "parent": "social/family",
+      "path": [
+        "Family",
+        "Extended Family"
+      ],
+      "depth": 2,
+      "rubric_hash": "8554ad073b836ba2664fd6ac9b155d7bb855ede33c8118a2f7c0716022248f12",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "756a297914eb17f585ebda353e1063c009debd7091a384f6d7a8c19d85ea376c"
+    },
+    "social/family/family-traditions-and-rituals": {
+      "id": "social/family/family-traditions-and-rituals",
+      "name": "Family Traditions and Rituals",
+      "category": "social",
+      "parent": "social/family",
+      "path": [
+        "Family",
+        "Family Traditions and Rituals"
+      ],
+      "depth": 2,
+      "rubric_hash": "160bef0c46064d34a9093aeb74c5413023823d012c2c2780e7d004155a3cf182",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "42989e242b8e9faa3bc95744acb02e5ef7725cedafcb8d05e845b4be589993fa"
+    },
+    "social/family/parenting": {
+      "id": "social/family/parenting",
+      "name": "Parenting",
+      "category": "social",
+      "parent": "social/family",
+      "path": [
+        "Family",
+        "Parenting"
+      ],
+      "depth": 2,
+      "rubric_hash": "8a97e254918883f64f01fccec05afe1aed7cfc6376ea435cda38507dcea22db8",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "81a49d72fe7ff3da3e5b24a3b6a743a28ec698c6c3f264164a5d86eeeeb136ad"
+    },
+    "social/friendships": {
+      "id": "social/friendships",
+      "name": "Friendships",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Friendships"
+      ],
+      "depth": 1,
+      "rubric_hash": "13e340f7a270e41de5ea24241abb85df7bf070f11c73d84eebb08526aaa6fbf1",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "b7e94cac2b569d1b88eaf40a64b2790cbb8b851b13d756a5ef913b81a09cb854"
+    },
+    "social/friendships/group-outings-and-shared-hobbies": {
+      "id": "social/friendships/group-outings-and-shared-hobbies",
+      "name": "Group Outings and Shared Hobbies",
+      "category": "social",
+      "parent": "social/friendships",
+      "path": [
+        "Friendships",
+        "Group Outings and Shared Hobbies"
+      ],
+      "depth": 2,
+      "rubric_hash": "b816763cab2c9c699c9be781c57c1efb666fe9bb11c9fb8eaa20fffb7297e513",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "303a16c5fa7ae0b41cb2507ccd7aa03f2923baa35405c10aca77184bdb935e82"
+    },
+    "social/friendships/making-new-friends": {
+      "id": "social/friendships/making-new-friends",
+      "name": "Making New Friends",
+      "category": "social",
+      "parent": "social/friendships",
+      "path": [
+        "Friendships",
+        "Making New Friends"
+      ],
+      "depth": 2,
+      "rubric_hash": "941834ef0e8da8a50358beaeb93587521923267031229f1a815ea9c7807471d6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "bc6755cfa161bcc75b84769e3415f53787a528edcbe637c44b11fecabcdad8d0"
+    },
+    "social/professional-network": {
+      "id": "social/professional-network",
+      "name": "Professional Network",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Professional Network"
+      ],
+      "depth": 1,
+      "rubric_hash": "797927439f10a8ce0a69373344f038e1c88480a8f63d7d7e164eaccbce374206",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "db4cd7e45b938e9b1e2373f3f4d0f41b297fa3aa3344802ea616a85657d468d2"
+    },
+    "social/professional-network/alumni-and-cohort-communities": {
+      "id": "social/professional-network/alumni-and-cohort-communities",
+      "name": "Alumni and Cohort Communities",
+      "category": "social",
+      "parent": "social/professional-network",
+      "path": [
+        "Professional Network",
+        "Alumni and Cohort Communities"
+      ],
+      "depth": 2,
+      "rubric_hash": "584df88b51646ba3cf4f499eccb174953f7350b59d5c4d0e14027877112c3ff5",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "40d16493e22b0a8a660090e1c24b037deedeb4e33c69244ec99f72347a9e8547"
+    },
+    "social/professional-network/client-and-stakeholder-relations": {
+      "id": "social/professional-network/client-and-stakeholder-relations",
+      "name": "Client and Stakeholder Relations",
+      "category": "social",
+      "parent": "social/professional-network",
+      "path": [
+        "Professional Network",
+        "Client and Stakeholder Relations"
+      ],
+      "depth": 2,
+      "rubric_hash": "87fc745ef6e650ed9ba426d0f01e02ec679a0df2adb01dcb8e4413e75de8ae7f",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "9c9c573a7c92f8cdc00ec9394c9a6d1bcae38e49995944aa235f6d60bb68542d"
+    },
+    "social/professional-network/events-and-meetups": {
+      "id": "social/professional-network/events-and-meetups",
+      "name": "Events and Meetups",
+      "category": "social",
+      "parent": "social/professional-network",
+      "path": [
+        "Professional Network",
+        "Events and Meetups"
+      ],
+      "depth": 2,
+      "rubric_hash": "d66cdfbfaf3df7139a1393d7ef3b20fcd28f1c1ba3cc487784c0bd173644a29c",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "2beaacc5aa6abab26008d9e4d6bc94db7975a585069db0b01c009f6a10aa2c44"
+    },
+    "social/professional-network/peer-outreach": {
+      "id": "social/professional-network/peer-outreach",
+      "name": "Peer Outreach",
+      "category": "social",
+      "parent": "social/professional-network",
+      "path": [
+        "Professional Network",
+        "Peer Outreach"
+      ],
+      "depth": 2,
+      "rubric_hash": "1bfc669c2f9a854aab9fce9a22dddc8fbec8b5a392d648a07a698d46e8cca7b6",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "ae94308825216ae96e75beec4231fba97aa06287493becbbbefdbcab5f24d101"
+    },
+    "social/professional-network/warm-introductions-and-referrals": {
+      "id": "social/professional-network/warm-introductions-and-referrals",
+      "name": "Warm Introductions and Referrals",
+      "category": "social",
+      "parent": "social/professional-network",
+      "path": [
+        "Professional Network",
+        "Warm Introductions and Referrals"
+      ],
+      "depth": 2,
+      "rubric_hash": "c9917b2ca39c8263d52e3ef82b5c38481c07b6dbd0094a9403b29c9e7fda66dc",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "c8d7fe2c38966b00750e64280fad079cfe247476da52d31282daa0c71c1addab"
+    },
+    "social/romantic-and-partner": {
+      "id": "social/romantic-and-partner",
+      "name": "Romantic and Partner",
+      "category": "social",
+      "parent": null,
+      "path": [
+        "Romantic and Partner"
+      ],
+      "depth": 1,
+      "rubric_hash": "b73c8ffdeda56a3d9239cf27faf3b9b64cb9f4fa00e1bf98809f3caa8bed6480",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "6468277f1ce5c710b4947af157568e6c33122f5863cd74d940f13a43f72dadff"
+    },
+    "social/romantic-and-partner/date-nights-and-quality-time": {
+      "id": "social/romantic-and-partner/date-nights-and-quality-time",
+      "name": "Date Nights and Quality Time",
+      "category": "social",
+      "parent": "social/romantic-and-partner",
+      "path": [
+        "Romantic and Partner",
+        "Date Nights and Quality Time"
+      ],
+      "depth": 2,
+      "rubric_hash": "9e00a27ac58d446139921d44892805e443219d988dedacbc9af3b34f61fb24ed",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "7e25e67ccb8b6958072f1c0c09f59b02a24473eca721391e6c89a7a783eeedd4"
+    },
+    "social/romantic-and-partner/shared-life-and-goals-alignment": {
+      "id": "social/romantic-and-partner/shared-life-and-goals-alignment",
+      "name": "Shared Life and Goals Alignment",
+      "category": "social",
+      "parent": "social/romantic-and-partner",
+      "path": [
+        "Romantic and Partner",
+        "Shared Life and Goals Alignment"
+      ],
+      "depth": 2,
+      "rubric_hash": "6ce3a5c5161ea31752a0ae258608b0afb2cb5f8a12b66c0053c9d8bd87a65992",
+      "governance_hash": "58b87ad33cdead7ba5c289d6f125e6197336989bbe35bb831e2ad08b65f43b8d",
+      "content_hash": "0d422f050f76e459c8826484db4006b546d79aad8732bbce6eef6e0805ee830a"
+    }
+  }
+}

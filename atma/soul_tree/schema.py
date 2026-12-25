@@ -6,26 +6,60 @@ mutate, diff, and swap Soul Trees independently of `public.tasks` and `public.ta
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
 import re
-from typing import Any, Iterable, Mapping, Optional, Union
+from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
 import yaml
 
+# libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 DEFAULT_TREE_PATH = Path(__file__).resolve().parent / "omni_soul_tree.yaml"
 PACK_MANIFEST_FILENAME = "soul-tree-pack.json"
+# Pack format 2 adds identity: tree_id, version, owner, schema_version (and optional license and
+# governance). Format 1 packs still load; only format 2 packs can be installed in the registry.
+PACK_FORMAT_VERSION = 2
+SUPPORTED_PACK_VERSIONS = (1, 2)
+TREE_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+MAX_TREE_ID_LEN = 64
+SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$")
 DEFAULT_PACK_TREE_FILE = "tree.yaml"
 DEFAULT_PACK_SNAPSHOTS_DIR = "snapshots"
 DEFAULT_PACK_DRIFT_POLICY_FILE = "drift_policy.yaml"
 DEFAULT_PACK_CATALOG_FILE = "activity_catalog.yaml"
+DEFAULT_PACK_DOKIM_FILE = "dokim_groups.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
 SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 MAX_TAG_NAME_LEN = 50
 SLUG_SEGMENT_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+MODALITY_SLUG_RE = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)*$")
+
+VALID_PROGRESS_MODES = ("accumulating", "mastery", "dual")
+VALID_PREREQ_KINDS = ("recommended", "required_for_milestone")
+VALID_DHARMA_KINDS = ("routine", "task", "milestone")
+VALID_EVIDENCE_MODES = (
+    "quiz_session",
+    "study_app",
+    "audio_immersion",
+    "rubric_review",
+    "wearable_telemetry",
+    "self_report",
+)
+GRADED_EVIDENCE_MODES = frozenset({"quiz_session", "study_app", "rubric_review"})
+ALLOWED_GOVERNANCE_KEYS = frozenset(
+    {"progress_mode", "modalities", "dokim", "dharma", "prerequisites", "curriculum_refs"}
+)
+ALLOWED_DOKIM_KEYS = frozenset(
+    {"evidence_modes", "participation_signals", "mastery_requires_assessment", "production_rubric_required"}
+)
+ALLOWED_DHARMA_KEYS = frozenset({"recommended_kind", "supports_micro_goal_session"})
+ALLOWED_PREREQ_KEYS = frozenset({"node", "kind"})
 
 
 def slugify(name: str) -> str:
@@ -49,6 +83,9 @@ class SoulNode:
     includes: list[str] = field(default_factory=list)
     excludes: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
+    tag_dependencies: list[str] = field(default_factory=list)
+    # Homes in other roots that a task here also belongs to (Yoga: physical, and mental).
+    also_in: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -64,6 +101,10 @@ class SoulNode:
             payload["includes"] = list(self.includes)
             payload["excludes"] = list(self.excludes)
         payload["examples"] = list(self.examples)
+        if self.tag_dependencies:
+            payload["tag_dependencies"] = list(self.tag_dependencies)
+        if self.also_in:
+            payload["also_in"] = list(self.also_in)
         payload["governance"] = self.governance
         return payload
 
@@ -95,6 +136,18 @@ class SoulNode:
         else:
             raise ValueError(f"Node {raw.get('id')!r} excludes must be a list.")
 
+        deps_raw = raw.get("tag_dependencies")
+        if deps_raw is None:
+            tag_dependencies: list[str] = []
+        elif isinstance(deps_raw, list):
+            tag_dependencies = [str(dep) for dep in deps_raw]
+        else:
+            raise ValueError(f"Node {raw.get('id')!r} tag_dependencies must be a list.")
+
+        also_raw = raw.get("also_in")
+        if also_raw is not None and not isinstance(also_raw, list):
+            raise ValueError(f"Node {raw.get('id')!r} also_in must be a list.")
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -105,6 +158,8 @@ class SoulNode:
             includes=includes,
             excludes=excludes,
             examples=examples,
+            tag_dependencies=tag_dependencies,
+            also_in=[str(item) for item in also_raw or ()],
             governance=raw.get("governance"),
         )
 
@@ -119,7 +174,9 @@ class SoulNode:
             includes=list(self.includes),
             excludes=list(self.excludes),
             examples=list(self.examples),
-            governance=dict(self.governance) if isinstance(self.governance, dict) else self.governance,
+            tag_dependencies=list(self.tag_dependencies),
+            also_in=list(self.also_in),
+            governance=deepcopy(self.governance) if isinstance(self.governance, dict) else self.governance,
         )
 
 
@@ -232,18 +289,39 @@ class SoulTreePack:
     drift_policy_path: Optional[Path] = None
     manifest: dict[str, Any] = field(default_factory=dict)
     catalog_path: Optional[Path] = None
+    dokim_path: Optional[Path] = None
+    # Identity (pack format 2). tree_id names the tree across versions; (tree_id, version) names one
+    # immutable release; schema_version is the tree YAML's schema.
+    tree_id: Optional[str] = None
+    version: Optional[str] = None
+    owner: Optional[str] = None
+    schema_version: Optional[int] = None
+    license: Optional[str] = None
+    governance: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def ref(self) -> Optional[str]:
+        """``tree_id@version``, or None for a format 1 pack."""
+        return f"{self.tree_id}@{self.version}" if self.tree_id and self.version else None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "pack_dir": str(self.pack_dir),
             "name": self.name,
             "pack_version": self.pack_version,
+            "tree_id": self.tree_id,
+            "version": self.version,
+            "owner": self.owner,
+            "schema_version": self.schema_version,
+            "license": self.license,
+            "governance": dict(self.governance),
             "description": self.description,
             "manifest_path": str(self.manifest_path),
             "tree_path": str(self.tree_path),
             "snapshots_dir": str(self.snapshots_dir) if self.snapshots_dir is not None else None,
             "drift_policy_path": str(self.drift_policy_path) if self.drift_policy_path is not None else None,
             "catalog_path": str(self.catalog_path) if self.catalog_path is not None else None,
+            "dokim_path": str(self.dokim_path) if self.dokim_path is not None else None,
         }
 
 
@@ -257,6 +335,48 @@ def _resolve_pack_member(pack_root: Path, rel_path: str, *, field_name: str) -> 
             f"Soul Tree Pack {field_name!r} ({rel_path!r}) must stay within pack directory {resolved_root}."
         )
     return candidate
+
+
+def _pack_identity(raw: Mapping[str, Any], manifest_path: Path) -> dict[str, Any]:
+    """The identity fields of a format 2 manifest, checked; raises ValueError naming the field."""
+    def text(key: str, *, required: bool) -> Optional[str]:
+        value = raw.get(key)
+        if value is None and not required:
+            return None
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{manifest_path}: {key} must be a non-empty string.")
+        return value.strip()
+
+    tree_id = text("tree_id", required=True)
+    if len(tree_id) > MAX_TREE_ID_LEN or not TREE_ID_RE.match(tree_id):
+        raise ValueError(
+            f"{manifest_path}: tree_id {tree_id!r} must be a lowercase slug (a-z, 0-9, hyphens), "
+            f"at most {MAX_TREE_ID_LEN} characters."
+        )
+    version = text("version", required=True)
+    if not SEMVER_RE.match(version):
+        raise ValueError(f"{manifest_path}: version {version!r} must be semantic, e.g. 1.0.0.")
+    schema_version = raw.get("schema_version")
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS or isinstance(schema_version, bool):
+        supported = ", ".join(str(v) for v in SUPPORTED_SCHEMA_VERSIONS)
+        raise ValueError(f"{manifest_path}: schema_version must be one of ({supported}).")
+    governance = raw.get("governance") or {}
+    if not isinstance(governance, Mapping):
+        raise ValueError(f"{manifest_path}: governance must be a JSON object.")
+    forked = governance.get("forked_from")
+    if forked is not None and not (
+        isinstance(forked, Mapping)
+        and isinstance(forked.get("tree_id"), str)
+        and TREE_ID_RE.match(forked["tree_id"])
+        and (forked.get("version") is None or SEMVER_RE.match(str(forked.get("version"))))
+    ):
+        raise ValueError(f"{manifest_path}: governance.forked_from must be {{tree_id, version}}.")
+    for key in ("review", "contact"):
+        if governance.get(key) is not None and not isinstance(governance[key], str):
+            raise ValueError(f"{manifest_path}: governance.{key} must be a string.")
+    return dict(tree_id=tree_id, version=version, owner=text("owner", required=True),
+                schema_version=schema_version, license=text("license", required=False),
+                governance=dict(governance))
 
 
 def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
@@ -279,6 +399,10 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     pack_version_raw = raw_manifest.get("pack_version", 1)
     if not isinstance(pack_version_raw, int) or isinstance(pack_version_raw, bool) or pack_version_raw < 1:
         raise ValueError(f"{manifest_path}: pack_version must be a positive integer.")
+    if pack_version_raw not in SUPPORTED_PACK_VERSIONS:
+        supported = ", ".join(str(v) for v in SUPPORTED_PACK_VERSIONS)
+        raise ValueError(f"{manifest_path}: pack_version {pack_version_raw} is not supported ({supported}).")
+    identity = _pack_identity(raw_manifest, manifest_path) if pack_version_raw >= 2 else {}
 
     name = str(raw_manifest.get("name") or root.name).strip()
     if not name:
@@ -319,6 +443,14 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     elif (root / DEFAULT_PACK_CATALOG_FILE).is_file():
         catalog_path = (root / DEFAULT_PACK_CATALOG_FILE).resolve()
 
+    dokim_path: Optional[Path] = None
+    if raw_manifest.get("dokim_file"):
+        dokim_path = _resolve_pack_member(root, str(raw_manifest["dokim_file"]), field_name="dokim_file")
+        if not dokim_path.is_file():
+            raise FileNotFoundError(f"Soul Tree Pack dokim_file not found: {dokim_path}")
+    elif (root / DEFAULT_PACK_DOKIM_FILE).is_file():
+        dokim_path = (root / DEFAULT_PACK_DOKIM_FILE).resolve()
+
     return SoulTreePack(
         pack_dir=root,
         name=name,
@@ -330,6 +462,8 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
         drift_policy_path=drift_policy_path,
         manifest=dict(raw_manifest),
         catalog_path=catalog_path,
+        dokim_path=dokim_path,
+        **identity,
     )
 
 
@@ -377,7 +511,7 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
     target = resolve_tree_path(path)
     try:
         with target.open("r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh)
+            data = yaml.load(fh, Loader=SAFE_LOADER)
     except yaml.YAMLError as exc:
         raise ValueError(f"Invalid YAML in {target}: {exc}") from exc
     if not isinstance(data, Mapping):
@@ -526,6 +660,13 @@ def validate_tree(tree: SoulTree) -> list[str]:
         ):
             errors.append(f"Node {label!r} examples must be a list of non-empty strings.")
 
+        if not isinstance(node.tag_dependencies, list) or any(
+            not isinstance(dep, str) or not dep.strip() for dep in node.tag_dependencies
+        ):
+            errors.append(f"Node {label!r} tag_dependencies must be a list of non-empty node ids.")
+        elif len(set(node.tag_dependencies)) != len(node.tag_dependencies):
+            errors.append(f"Node {label!r} tag_dependencies contains duplicate entries.")
+
         if node.governance is not None and not isinstance(node.governance, dict):
             errors.append(f"Node {label!r} governance must be null or a mapping.")
 
@@ -580,7 +721,7 @@ def validate_tree(tree: SoulTree) -> list[str]:
         else:
             siblings[sibling_key] = node.id
 
-    # Cycle detection
+    # Cycle detection (parent hierarchy)
     reported_cycles: set[str] = set()
     for node in tree.nodes:
         visited: list[str] = []
@@ -601,6 +742,234 @@ def validate_tree(tree: SoulTree) -> list[str]:
                 break
             current = cur_node.parent
 
+    # Tag dependency targets must exist and must not self-reference
+    for node in tree.nodes:
+        for dep in node.tag_dependencies:
+            if dep == node.id:
+                errors.append(f"Node {node.id!r} tag_dependencies cannot reference itself.")
+            elif dep not in nodes_by_id:
+                errors.append(f"Node {node.id!r} tag_dependencies references unknown node {dep!r}.")
+        if len(set(node.also_in)) != len(node.also_in):
+            errors.append(f"Node {node.id!r} also_in contains duplicate entries.")
+        for other in node.also_in:
+            home = nodes_by_id.get(other)
+            if home is None:
+                errors.append(f"Node {node.id!r} also_in references unknown node {other!r}.")
+            elif home.category == node.category:
+                errors.append(f"Node {node.id!r} also_in {other!r} is in the same root; it must name another root.")
+
+    # Typed governance validation and prerequisite DAG acyclicity
+    prereq_edges: dict[str, list[str]] = {}
+    for node in tree.nodes:
+        if isinstance(node.governance, dict):
+            gov_errors, node_prereqs = _validate_governance(node, nodes_by_id)
+            errors.extend(gov_errors)
+            if node_prereqs:
+                prereq_edges[node.id] = node_prereqs
+
+    if prereq_edges:
+        errors.extend(_detect_prerequisite_cycles(prereq_edges))
+
+    return errors
+
+
+def _validate_governance(
+    node: SoulNode,
+    nodes_by_id: Mapping[str, SoulNode],
+) -> tuple[list[str], list[str]]:
+    """Validate optional typed `SoulNode.governance` contract (v2 backward-compatible)."""
+    errors: list[str] = []
+    prereq_targets: list[str] = []
+    label = node.id or node.name or "<node>"
+    gov = node.governance
+    if not isinstance(gov, dict):
+        return [f"Node {label!r} governance must be null or a mapping."], []
+
+    unknown_top = sorted(set(gov.keys()) - ALLOWED_GOVERNANCE_KEYS)
+    if unknown_top:
+        errors.append(
+            f"Node {label!r} governance has unknown key(s): {', '.join(unknown_top)}."
+        )
+
+    progress_mode = gov.get("progress_mode")
+    if progress_mode not in VALID_PROGRESS_MODES:
+        errors.append(
+            f"Node {label!r} governance.progress_mode must be one of {', '.join(VALID_PROGRESS_MODES)} "
+            f"(got {progress_mode!r})."
+        )
+
+    requires_mastery = progress_mode in ("mastery", "dual")
+
+    modalities = gov.get("modalities")
+    if modalities is not None:
+        if not isinstance(modalities, list) or any(
+            not isinstance(m, str) or not MODALITY_SLUG_RE.match(m.strip())
+            for m in modalities
+        ):
+            errors.append(
+                f"Node {label!r} governance.modalities must be a list of lowercase slug strings."
+            )
+        elif len(set(modalities)) != len(modalities):
+            errors.append(f"Node {label!r} governance.modalities contains duplicate entries.")
+    if requires_mastery and (not isinstance(modalities, list) or len(modalities) == 0):
+        errors.append(
+            f"Node {label!r} governance.modalities must be a non-empty list when progress_mode is {progress_mode!r}."
+        )
+
+    dokim = gov.get("dokim")
+    if dokim is not None:
+        if not isinstance(dokim, dict):
+            errors.append(f"Node {label!r} governance.dokim must be a mapping.")
+        else:
+            unknown_dokim = sorted(set(dokim.keys()) - ALLOWED_DOKIM_KEYS)
+            if unknown_dokim:
+                errors.append(
+                    f"Node {label!r} governance.dokim has unknown key(s): {', '.join(unknown_dokim)}."
+                )
+            ev_modes = dokim.get("evidence_modes")
+            if ev_modes is not None:
+                if not isinstance(ev_modes, list) or not ev_modes or any(
+                    not isinstance(m, str) or m not in VALID_EVIDENCE_MODES for m in ev_modes
+                ):
+                    errors.append(
+                        f"Node {label!r} governance.dokim.evidence_modes must be a non-empty list of "
+                        f"({', '.join(VALID_EVIDENCE_MODES)})."
+                    )
+            signals = dokim.get("participation_signals")
+            if signals is not None:
+                if not isinstance(signals, list) or any(
+                    not isinstance(s, str) or not MODALITY_SLUG_RE.match(s.strip()) for s in signals
+                ):
+                    errors.append(
+                        f"Node {label!r} governance.dokim.participation_signals must be a list of lowercase slug strings."
+                    )
+            mra = dokim.get("mastery_requires_assessment")
+            if mra is not None and not isinstance(mra, bool):
+                errors.append(
+                    f"Node {label!r} governance.dokim.mastery_requires_assessment must be a boolean."
+                )
+            prr = dokim.get("production_rubric_required")
+            if prr is not None and not isinstance(prr, bool):
+                errors.append(
+                    f"Node {label!r} governance.dokim.production_rubric_required must be a boolean."
+                )
+            if requires_mastery and mra is not True:
+                errors.append(
+                    f"Node {label!r} governance.dokim.mastery_requires_assessment must be true "
+                    f"when progress_mode is {progress_mode!r}."
+                )
+    elif requires_mastery:
+        errors.append(
+            f"Node {label!r} governance.dokim is required with mastery_requires_assessment: true "
+            f"when progress_mode is {progress_mode!r}."
+        )
+
+    dharma = gov.get("dharma")
+    if dharma is not None:
+        if not isinstance(dharma, dict):
+            errors.append(f"Node {label!r} governance.dharma must be a mapping.")
+        else:
+            unknown_dharma = sorted(set(dharma.keys()) - ALLOWED_DHARMA_KEYS)
+            if unknown_dharma:
+                errors.append(
+                    f"Node {label!r} governance.dharma has unknown key(s): {', '.join(unknown_dharma)}."
+                )
+            rec_kind = dharma.get("recommended_kind")
+            if rec_kind is not None and rec_kind not in VALID_DHARMA_KINDS:
+                errors.append(
+                    f"Node {label!r} governance.dharma.recommended_kind must be one of "
+                    f"{', '.join(VALID_DHARMA_KINDS)} (got {rec_kind!r})."
+                )
+            micro = dharma.get("supports_micro_goal_session")
+            if micro is not None and not isinstance(micro, bool):
+                errors.append(
+                    f"Node {label!r} governance.dharma.supports_micro_goal_session must be a boolean."
+                )
+
+    prereqs = gov.get("prerequisites")
+    if prereqs is not None:
+        if not isinstance(prereqs, list):
+            errors.append(f"Node {label!r} governance.prerequisites must be a list.")
+        else:
+            seen_targets: set[str] = set()
+            for idx, item in enumerate(prereqs):
+                if not isinstance(item, dict):
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites[{idx}] must be a mapping with 'node' and 'kind'."
+                    )
+                    continue
+                unknown_p = sorted(set(item.keys()) - ALLOWED_PREREQ_KEYS)
+                if unknown_p:
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites[{idx}] has unknown key(s): {', '.join(unknown_p)}."
+                    )
+                target = item.get("node")
+                kind = item.get("kind")
+                if not isinstance(target, str) or not target.strip():
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites[{idx}].node must be a non-empty node id."
+                    )
+                elif target == node.id:
+                    errors.append(f"Node {label!r} governance.prerequisites cannot reference itself.")
+                elif target not in nodes_by_id:
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites references unknown node {target!r}."
+                    )
+                elif target in seen_targets:
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites contains duplicate target {target!r}."
+                    )
+                else:
+                    seen_targets.add(target)
+                    prereq_targets.append(target)
+                if kind not in VALID_PREREQ_KINDS:
+                    errors.append(
+                        f"Node {label!r} governance.prerequisites[{idx}].kind must be one of "
+                        f"{', '.join(VALID_PREREQ_KINDS)} (got {kind!r})."
+                    )
+
+    crefs = gov.get("curriculum_refs")
+    if crefs is not None:
+        if not isinstance(crefs, list) or any(
+            not isinstance(ref, str) or not ref.strip() for ref in crefs
+        ):
+            errors.append(
+                f"Node {label!r} governance.curriculum_refs must be a list of non-empty strings."
+            )
+        elif len(set(crefs)) != len(crefs):
+            errors.append(f"Node {label!r} governance.curriculum_refs contains duplicate entries.")
+
+    return errors, prereq_targets
+
+
+def _detect_prerequisite_cycles(prereq_edges: Mapping[str, Sequence[str]]) -> list[str]:
+    """Detect any cycle across `governance.prerequisites` directed edges."""
+    errors: list[str] = []
+    reported: set[tuple[str, ...]] = set()
+    state: dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=done
+    stack: list[str] = []
+
+    def dfs(nid: str) -> None:
+        state[nid] = 1
+        stack.append(nid)
+        for dep in prereq_edges.get(nid, ()):
+            dep_state = state.get(dep, 0)
+            if dep_state == 1:
+                cycle = stack[stack.index(dep):] + [dep]
+                sig = tuple(sorted(set(cycle)))
+                if sig not in reported:
+                    reported.add(sig)
+                    errors.append(
+                        f"Prerequisite cycle detected involving nodes: {' -> '.join(cycle)}."
+                    )
+            elif dep_state == 0 and dep in prereq_edges:
+                dfs(dep)
+        stack.pop()
+        state[nid] = 2
+
+    for nid in sorted(prereq_edges):
+        if state.get(nid, 0) == 0:
+            dfs(nid)
     return errors
 
 
@@ -615,6 +984,7 @@ def add_node(
     examples: Iterable[str] = (),
     includes: Iterable[str] = (),
     excludes: Iterable[str] = (),
+    tag_dependencies: Iterable[str] = (),
     governance: Optional[dict[str, Any]] = None,
 ) -> SoulNode:
     """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
@@ -661,6 +1031,7 @@ def add_node(
     clean_examples = [str(ex).strip() for ex in examples if str(ex).strip()]
     clean_includes = [str(item).strip() for item in includes if str(item).strip()]
     clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
+    clean_deps = [str(dep).strip() for dep in tag_dependencies if str(dep).strip()]
     node = SoulNode(
         id=node_id,
         name=clean_name,
@@ -671,6 +1042,7 @@ def add_node(
         includes=clean_includes,
         excludes=clean_excludes,
         examples=clean_examples,
+        tag_dependencies=clean_deps,
         governance=governance,
     )
     tree.nodes.append(node)
@@ -691,6 +1063,64 @@ def _descendant_ids(tree: SoulTree, root_id: str) -> set[str]:
         descendants.add(current)
         stack.extend(by_parent.get(current, ()))
     return descendants
+
+
+def _rewrite_governance_prereqs(tree: SoulTree, id_map: Mapping[str, str]) -> None:
+    """Rewrite `governance.prerequisites[*].node` references after move/rename."""
+    if not id_map:
+        return
+    for node in tree.nodes:
+        if not isinstance(node.governance, dict):
+            continue
+        prereqs = node.governance.get("prerequisites")
+        if not isinstance(prereqs, list):
+            continue
+        for item in prereqs:
+            if isinstance(item, dict) and item.get("node") in id_map:
+                item["node"] = id_map[item["node"]]
+
+
+def _rewrite_tag_dependencies(tree: SoulTree, id_map: Mapping[str, str]) -> None:
+    """Rewrite node `tag_dependencies` references after move/rename."""
+    if not id_map:
+        return
+    for node in tree.nodes:
+        if node.tag_dependencies:
+            node.tag_dependencies = [id_map.get(dep, dep) for dep in node.tag_dependencies]
+        if node.also_in:
+            node.also_in = [id_map.get(other, other) for other in node.also_in]
+
+
+def _prune_tag_dependencies(tree: SoulTree, drop_ids: set[str]) -> None:
+    """Prune node `tag_dependencies` references to removed node IDs."""
+    if not drop_ids:
+        return
+    for node in tree.nodes:
+        if node.tag_dependencies:
+            node.tag_dependencies = [dep for dep in node.tag_dependencies if dep not in drop_ids]
+        if node.also_in:
+            node.also_in = [other for other in node.also_in if other not in drop_ids]
+
+
+def _prune_governance_prereqs(tree: SoulTree, drop_ids: set[str]) -> None:
+    """Prune `governance.prerequisites` references to removed node IDs."""
+    if not drop_ids:
+        return
+    for node in tree.nodes:
+        if not isinstance(node.governance, dict):
+            continue
+        prereqs = node.governance.get("prerequisites")
+        if not isinstance(prereqs, list):
+            continue
+        kept = [
+            item for item in prereqs
+            if not (isinstance(item, dict) and item.get("node") in drop_ids)
+        ]
+        if len(kept) != len(prereqs):
+            if kept:
+                node.governance["prerequisites"] = kept
+            else:
+                node.governance.pop("prerequisites", None)
 
 
 def move_node(tree: SoulTree, node_id: str, new_parent_id: Optional[str]) -> SoulTree:
@@ -741,17 +1171,22 @@ def move_node(tree: SoulTree, node_id: str, new_parent_id: Optional[str]) -> Sou
     old_prefix = f"{node_id}/"
     new_prefix = f"{new_id}/"
     updated_tree = tree.copy()
+    id_map: dict[str, str] = {node_id: new_id}
     for node in updated_tree.nodes:
         if node.id == node_id:
             node.id = new_id
             node.parent = clean_parent
         elif node.id in descendants:
-            node.id = new_prefix + node.id[len(old_prefix):]
+            rewritten = new_prefix + node.id[len(old_prefix):]
+            id_map[node.id] = rewritten
+            node.id = rewritten
             if node.parent == node_id:
                 node.parent = new_id
             elif node.parent and node.parent.startswith(old_prefix):
                 node.parent = new_prefix + node.parent[len(old_prefix):]
 
+    _rewrite_governance_prereqs(updated_tree, id_map)
+    _rewrite_tag_dependencies(updated_tree, id_map)
     updated_tree.nodes = updated_tree.sorted_nodes()
     errors = validate_tree(updated_tree)
     if errors:
@@ -793,18 +1228,25 @@ def rename_node(tree: SoulTree, node_id: str, new_name: str) -> SoulTree:
     old_prefix = f"{node_id}/"
     new_prefix = f"{new_id}/"
     updated_tree = tree.copy()
+    id_map: dict[str, str] = {}
+    if new_id != node_id:
+        id_map[node_id] = new_id
     for node in updated_tree.nodes:
         if node.id == node_id:
             node.name = clean_name
             node.id = new_id
         elif node.id in descendants:
             if new_id != node_id:
-                node.id = new_prefix + node.id[len(old_prefix):]
+                rewritten = new_prefix + node.id[len(old_prefix):]
+                id_map[node.id] = rewritten
+                node.id = rewritten
                 if node.parent == node_id:
                     node.parent = new_id
                 elif node.parent and node.parent.startswith(old_prefix):
                     node.parent = new_prefix + node.parent[len(old_prefix):]
 
+    _rewrite_governance_prereqs(updated_tree, id_map)
+    _rewrite_tag_dependencies(updated_tree, id_map)
     updated_tree.nodes = updated_tree.sorted_nodes()
     errors = validate_tree(updated_tree)
     if errors:
@@ -827,12 +1269,17 @@ def remove_node(tree: SoulTree, node_id: str, *, recursive: bool = False) -> Sou
     drop_ids = {node_id} | descendants
     updated_tree = tree.copy()
     updated_tree.nodes = [n for n in updated_tree.nodes if n.id not in drop_ids]
+    _prune_governance_prereqs(updated_tree, drop_ids)
+    _prune_tag_dependencies(updated_tree, drop_ids)
     return updated_tree
 
 
 def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[str, Any]]:
     changes: dict[str, dict[str, Any]] = {}
-    for attr in ("name", "category", "description", "outcome", "includes", "excludes", "examples", "governance"):
+    for attr in (
+        "name", "category", "description", "outcome", "includes", "excludes",
+        "examples", "tag_dependencies", "governance",
+    ):
         old_val = getattr(old_node, attr)
         new_val = getattr(new_node, attr)
         if old_val != new_val:
@@ -926,7 +1373,7 @@ def diff_trees(old_tree: SoulTree, new_tree: SoulTree) -> dict[str, Any]:
     }
 
 
-def render_text(tree: SoulTree, category: Optional[str] = None) -> str:
+def render_text(tree: SoulTree, category: Optional[str] = None, *, show_governance: bool = False) -> str:
     """Render a clean ASCII hierarchy view of the Soul Tree."""
     if category is not None:
         if category not in tree.roots:
@@ -942,7 +1389,27 @@ def render_text(tree: SoulTree, category: Optional[str] = None) -> str:
         for idx, child in enumerate(children):
             is_last = idx == len(children) - 1
             branch = "└── " if is_last else "├── "
-            lines.append(f"{prefix}{branch}{child.name} [{child.id}]")
+            gov_suffix = ""
+            if show_governance and isinstance(child.governance, dict):
+                parts: list[str] = []
+                pmode = child.governance.get("progress_mode")
+                if pmode:
+                    parts.append(f"mode={pmode}")
+                mods = child.governance.get("modalities")
+                if isinstance(mods, list) and mods:
+                    parts.append(f"modalities={','.join(mods)}")
+                prereqs = child.governance.get("prerequisites")
+                if isinstance(prereqs, list) and prereqs:
+                    prereq_labels = [
+                        f"{p['node'].split('/')[-1]}({p['kind']})"
+                        for p in prereqs
+                        if isinstance(p, dict) and p.get("node")
+                    ]
+                    if prereq_labels:
+                        parts.append(f"prereqs={','.join(prereq_labels)}")
+                if parts:
+                    gov_suffix = f"  ({'; '.join(parts)})"
+            lines.append(f"{prefix}{branch}{child.name} [{child.id}]{gov_suffix}")
             child_prefix = prefix + ("    " if is_last else "│   ")
             walk(cat, child.id, child_prefix)
 

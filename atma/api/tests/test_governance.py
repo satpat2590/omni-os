@@ -4,26 +4,22 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 
 import pytest
-from fastapi.testclient import TestClient
-from main import app
-from utils import auth, governance
+from utils import governance
+from utils.classifiers import SoulTreeView
 from utils.data import TaskCreate
 
 
 @pytest.fixture
-def owner(clean_db, monkeypatch):
+def owner(owner_app, monkeypatch):
     monkeypatch.setenv("ATMA_GOVERNANCE", "1")
     monkeypatch.setenv("OMNI_AI_PROVIDER", "offline")
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "owner-test")
-    auth.load_agent_registry.cache_clear()
-    yield TestClient(app, headers={"Authorization": "Bearer owner-test"})
-    auth.load_agent_registry.cache_clear()
+    return owner_app
 
 
 def test_title_only_concurrent_creation_and_reparent(owner, clean_db):
     def add(_):
-        res = owner.post("/api/agent/tasks", json={"title": "Learn piano"})
-        assert res.status_code == 200, res.text
+        res = owner.post("/api/tasks", json={"title": "Learn piano"})
+        assert res.status_code == 201, res.text
         return res.json()["classification"]["tag_id"]
     with ThreadPoolExecutor(2) as pool:
         tag, same = pool.map(add, range(2))
@@ -90,6 +86,8 @@ def test_catalog_capture(owner,title,category,path):
     row = owner.post("/api/tasks",json={"title":title}).json()
     assert row["category"] == category
     assert row["classification"]["path"] == path
+    node = SoulTreeView.load_default().find_by_path(category, path) if path else None
+    assert row["classification"]["node_id"] == (node.id if node else None)
 
 
 def test_refine_old_languages_link_after_base_moved(owner,clean_db):
@@ -184,7 +182,6 @@ def test_existing_catalog_id_reused(owner,clean_db):
 
 
 @pytest.mark.parametrize("title,description", [
-    ("Cancel the gym membership", None),
     ("Meet my sister at the gym to reconnect", None),
     ("Don't practice Hiragana Alphabet", None),
     ("Book it", None),
@@ -196,6 +193,12 @@ def test_incidental_words_do_not_assign_tags(owner, clean_db, title, description
     assert task["classification"]["method"] == "pending"
     assert task["category"] == "unclassified"
     assert not clean_db.query("select id from tags")
+
+
+def test_cancelling_a_gym_membership_is_money_not_exercise(owner, clean_db):
+    task = owner.post("/api/tasks", json={"title": "Cancel the gym membership"}).json()
+    assert task["category"] == "financial"
+    assert task["classification"]["path"][-1] == "Subscription and Cost Audits"
 
 
 def test_unclear_intent_waits_for_context_then_routes_once(owner, clean_db):
@@ -231,7 +234,7 @@ def test_missing_evidence_source_keeps_task_pending(owner, clean_db):
 def test_revisits_legacy_incidental_match(owner, clean_db):
     from utils.daily import run
     task = owner.post("/api/tasks", json={"title":"Going to the gym"}).json()
-    title = "Cancel my gym membership"
+    title = "Meet my sister at the gym to reconnect"
     clean_db.query("""update tasks set title=%s,
         classification=classification || jsonb_build_object('catalog_revision',2,'input_title',%s::text)
         where id=%s""", (title, title, task["id"]))
@@ -271,6 +274,43 @@ def test_daily_respects_atma_owner_id(clean_db, monkeypatch):
     assert rows[unassigned_task["id"]]["category"] == "mental"
     assert rows[other_task["id"]]["category"] == "unclassified"
     assert rows[other_task["id"]]["classification"]["method"] == "pending"
+
+
+def test_daily_records_relink_history(owner, clean_db):
+    from utils.daily import run
+
+    task = owner.post("/api/tasks", json={"title": "Practice Hiragana Alphabet"}).json()
+    old_tag = clean_db.query("select tag_id from task_tags where task_id=%s", (task["id"],))[0]["tag_id"]
+    assert not clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))
+
+    # A title edit changes the catalog node; the job's relink becomes history.
+    clean_db.query("update tasks set title=%s where id=%s", ("Practice writing katakana", task["id"]))
+    assert run()["classified"] == 1
+
+    new_tag = clean_db.query("select tag_id from task_tags where task_id=%s", (task["id"],))[0]["tag_id"]
+    assert new_tag != old_tag
+    change, = clean_db.query(
+        "select kind,actor,source,corrected_paths,previous_paths,predicted "
+        "from classification_feedback where task_id=%s", (task["id"],))
+    assert change["kind"] == "resuggest"
+    assert change["actor"] == "daily" and change["source"] == "daily"
+    assert [part["path"] for part in change["corrected_paths"]] == [["Languages", "Japanese", "Katakana"]]
+    assert [part["path"] for part in change["previous_paths"]] == [["Languages", "Japanese", "Hiragana"]]
+    assert change["predicted"]["method"] == "catalog"
+
+    # Running the pass again changes nothing and adds no second history row.
+    run()
+    assert len(clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))) == 1
+
+
+def test_daily_rewrites_without_relinking_record_no_history(owner, clean_db):
+    from utils.daily import run
+
+    task = owner.post("/api/tasks", json={"title": "Practice Hiragana Alphabet"}).json()
+    clean_db.query("update tasks set classification = classification || '{\"method\":\"pending\"}' where id=%s",
+                   (task["id"],))
+    run()
+    assert not clean_db.query("select id from classification_feedback where task_id=%s", (task["id"],))
 
 
 def test_local_seed_owner_uses_explicit_atma_owner_id(clean_db, monkeypatch):

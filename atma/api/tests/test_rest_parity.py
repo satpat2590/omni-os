@@ -14,10 +14,12 @@ from utils import connections
 MCP = Path(__file__).resolve().parents[2] / "mcp"
 BASE = "http://127.0.0.1:8765"
 
-# Each MCP tool and its REST twin. A new tool without a twin fails test_every_mcp_tool_has_a_rest_twin.
+# The contract clients rely on: each MCP tool and its REST twin. The bridge builds both from one
+# registry row, so this is only here to catch a tool that is renamed, moved or dropped by accident.
 TWINS = {
     "atma_whoami": ("GET", "/api/whoami"),
     "atma_list_active_tasks": ("GET", "/api/tasks"),
+    "atma_calendar": ("GET", "/api/calendar"),
     "atma_list_tags": ("GET", "/api/tags"),
     "atma_get_task": ("GET", "/api/tasks/{task_id}"),
     "atma_list_completed_tasks": ("GET", "/api/completions"),
@@ -25,6 +27,7 @@ TWINS = {
     "atma_create_task": ("POST", "/api/tasks"),
     "atma_update_task": ("PATCH", "/api/tasks/{task_id}"),
     "atma_archive_task": ("POST", "/api/tasks/{task_id}/archive"),
+    "atma_reclassify_task": ("POST", "/api/tasks/{task_id}/classification"),
     "atma_complete_task": ("POST", "/api/tasks/{task_id}/complete"),
     "atma_wait_for_progress": ("GET", "/api/progress"),
     "atma_confirm_completion": ("POST", "/api/completions/{completion_id}/confirm"),
@@ -32,11 +35,18 @@ TWINS = {
     "atma_list_external_actions": ("GET", "/api/external-actions"),
     "atma_list_plugins": ("GET", "/api/plugins"),
     "atma_list_plugin_records": ("GET", "/api/plugins/{plugin_id}/records"),
+    "atma_list_exams": ("GET", "/api/exams"),
     "atma_list_dokim_providers": ("GET", "/api/dokim/providers"),
     "atma_list_assessments": ("GET", "/api/completions/{completion_id}/assessments"),
     "atma_set_task_verification": ("PUT", "/api/tasks/{task_id}/verification"),
     "atma_run_dokim_check": ("POST", "/api/dokim/run"),
     "atma_get_skill_tree": ("GET", "/api/skill-tree"),
+    "atma_get_skill_tree_node": ("GET", "/api/skill-tree/nodes/{tag_id}"),
+    "atma_get_skill_tree_category": ("GET", "/api/skill-tree/categories/{category}"),
+    "board_list": ("GET", "/api/board"),
+    "board_show": ("GET", "/api/board/{card_id}"),
+    "board_add": ("POST", "/api/board"),
+    "board_comment": ("POST", "/api/board/{card_id}/comments"),
 }
 
 
@@ -74,11 +84,13 @@ def conforms(document, name, value):
 async def test_every_mcp_tool_has_a_rest_twin(bridge):
     server = bridge.build_server()
     tools = {tool.name for tool in await server.list_tools()}
-    assert tools == set(TWINS)
+    assert set(TWINS) <= tools
+    rows = {op.tool: (op.method, op.document_path) for op in bridge.operations() if op.tool}
+    assert set(rows) == tools and {name: rows[name] for name in TWINS} == TWINS
     served = {(method, route.path.replace(":int", "")) for route in bridge.rest_routes()
               for method in route.methods if method != "HEAD"}
     document = bridge.openapi_document()
-    for method, path in TWINS.values():
+    for method, path in rows.values():
         assert (method, path) in served
         assert method.lower() in document["paths"][path]
     # and the document describes exactly what is routed
@@ -292,6 +304,8 @@ async def test_openapi_document_is_public_valid_and_true(clean_db, bridge):
             conforms(document, "DokimAssessment", assess_row)
         conforms(document, "DokimRunResult", (await http.post("/api/dokim/run", json={"proactive": False}, headers=h)).json())
         conforms(document, "SkillTree", (await http.get("/api/skill-tree", headers=h)).json())
+        conforms(document, "SkillTreeNodeDetail", (await http.get(f"/api/skill-tree/nodes/{tag}", headers=h)).json())
+        conforms(document, "SkillTreeNodeDetail", (await http.get("/api/skill-tree/categories/mental", headers=h)).json())
         conforms(document, "Error", (await http.get("/api/tasks/999999", headers=h)).json())
         conforms(document, "Discovery", (await http.get("/.well-known/atma")).json())
 
@@ -341,3 +355,153 @@ def test_cors_origins_must_be_exact(bridge):
                 "a.example.test", "https://user@a.example.test", "https://a.example.test?x=1"):
         with pytest.raises(ValueError):
             bridge.cors_origins(bad)
+
+
+# ---------------------------------------------------------------- the registry
+
+@pytest.mark.asyncio
+async def test_one_row_makes_the_tool_the_route_and_the_document(clean_db, bridge, monkeypatch):
+    """Adding an operation is one handler and one row."""
+    from bridge_registry import Operation, QueryModel
+
+    class EchoQuery(QueryModel):
+        times: int = 1
+
+    def echo(credential, task_id: int, times: int = 1, *, channel: str = "mcp") -> dict[str, object]:
+        """Say it back."""
+        connections.read_identity(credential)
+        return {"task_id": task_id, "times": times, "channel": channel}
+
+    row = Operation("echo", "GET", "/api/echo/{task_id:int}", echo, "Say it back", "read", "Task",
+                    tool="atma_echo", query=EchoQuery, rest={"channel": "rest"})
+    monkeypatch.setattr(bridge, "OPERATIONS", [*bridge.OPERATIONS, row])
+    _, read = connections.issue("observer", ["read"])
+    server, client = connect(bridge)
+    async with server.session_manager.run(), client as http:
+        answer = await http.get("/api/echo/7", params={"times": 2}, headers=auth(read))
+        assert answer.json() == {"task_id": 7, "times": 2, "channel": "rest"}
+        assert (await http.get("/api/echo/7", params={"loud": 1}, headers=auth(read))).status_code == 422
+        called = await http.post("/mcp", json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "atma_echo", "arguments": {"task_id": 7}},
+        }, headers={"Accept": "application/json, text/event-stream", **auth(read)})
+        assert called.json()["result"]["structuredContent"] == {"task_id": 7, "times": 1, "channel": "mcp"}
+    tool = next(t for t in await server.list_tools() if t.name == "atma_echo")
+    assert tool.description == "Say it back." and set(tool.inputSchema["properties"]) == {"task_id", "times"}
+    documented = bridge.openapi_document()["paths"]["/api/echo/{task_id}"]
+    assert documented["get"]["operationId"] == "echo" and documented["get"]["parameters"][0]["name"] == "times"
+
+
+def test_every_row_can_be_called_with_what_its_route_sends(bridge):
+    """A handler parameter that no path, query, body or request ID fills would fail only when called."""
+    import inspect
+
+    for op in bridge.operations():
+        if op.handler is None:
+            assert op.endpoint, op.name
+            continue
+        sent = set(op.rest) | set(op.query.model_fields) | {
+            part.split("}")[0] for part in op.document_path.split("{")[1:]}
+        if op.body:
+            sent |= {op.body_as} if op.body_as else set(op.body.model_fields) - {"request_id"}
+        if op.retry:
+            sent.add("request_id")
+        _credential, *parameters = inspect.signature(op.handler).parameters.values()
+        assert sent <= {p.name for p in parameters}, op.name
+        assert {p.name for p in parameters if p.default is p.empty} <= sent, op.name
+
+
+@pytest.mark.asyncio
+async def test_dharma_calendar(clean_db, bridge):
+    _, read = connections.issue("calendar reader", ["read"])
+    _, writer = connections.issue("planner", ["manage", "check_in"])
+    server, client = connect(bridge)
+    path = "/api/calendar?start=2027-03-08&timezone=America%2FNew_York"
+    async with server.session_manager.run(), client as http:
+        assert (await http.get(path)).status_code == 401
+        assert (await http.get(path + "&days=43", headers=auth(read))).status_code == 422
+        assert (await http.get(path.replace("New_York", "Invalid"), headers=auth(read))).status_code == 400
+        async def add(title, **fields):
+            r = await http.post("/api/tasks", headers=auth(writer), json=dict(title=title, **fields))
+            assert r.status_code == 201, r.text
+            return r.json()["id"]
+
+        called = await http.post("/mcp", json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "atma_create_task", "arguments": {
+                "request_id": "parcel", "title": "Collect parcel", "kind": "errand", "scheduled_on": "2027-03-09"}},
+        }, headers={"Accept": "application/json, text/event-stream", **auth(writer)})
+        errand = called.json()["result"]["structuredContent"]["id"]
+        await add("Read", kind="task", due_date="2027-03-11T01:00:00Z")
+        await add("Unscheduled", kind="task")
+        await add("Gym", kind="routine", routine=dict(kind="interval", count=1, timezone="America/New_York",
+                                                       starts_on="2027-03-08", ends_on="2027-03-14"))
+        await add("Practice", kind="routine", routine=dict(kind="weekly", count=3, starts_on="2027-03-08"))
+        other = clean_db.query("insert into users(name) values ('other') returning id")[0]["id"]
+        clean_db.query("insert into tasks(title, assigned_to, scheduled_on) values ('private', %s, '2027-03-09')",
+                       (other,))
+        result = await http.get(path, headers=auth(read))
+        assert result.status_code == 200, result.text
+        items = result.json()
+        assert len(items) == 10
+        for item in items:
+            conforms(bridge.openapi_document(), "CalendarItem", item)
+        assert [i["day"] for i in items if i["title"] == "Gym"] == [f"2027-03-{d:02}" for d in range(8, 15)]
+        assert next(i for i in items if i["weekly"])["target"] == 3
+        assert next(i for i in items if i["at"])["day"] == "2027-03-10"
+        assert next(i for i in items if i["kind"] == "errand")["at"] is None
+        assert not any(i["title"] == "Gym" for i in
+                       (await http.get(path.replace("03-08", "03-15"), headers=auth(read))).json())
+        edit = f"/api/tasks/{errand}"
+        conflict = await http.patch(edit, headers=auth(writer), json={"due_date": "2027-03-09T09:00:00Z"})
+        assert conflict.status_code == 400
+        for _ in range(2):
+            response = await http.patch(edit, headers=auth(writer, "move-parcel"), json={"scheduled_on":"2027-03-12"})
+            assert response.status_code == 200, response.text
+        done = await http.post(edit + "/complete", headers=auth(writer))
+        assert done.json()["points_earned"] == 0
+        item = next(i for i in (await http.get(path, headers=auth(read))).json() if i["task_id"] == errand)
+        assert item["done"] == 1 and item["day"] == "2027-03-12"
+
+
+@pytest.mark.asyncio
+async def test_calendar_feed_link_opens_only_the_calendar(clean_db, bridge):
+    from datetime import datetime, timezone
+    from utils.data import TaskCreate
+    from utils.governance import create
+    _, owner = connections.issue("app", ["manage", "confirm"])
+    _, writer = connections.issue("planner", ["manage"])
+    today = datetime.now(timezone.utc).date()
+    create(TaskCreate(title="Parcel", description="Private details", kind="errand", scheduled_on=today), 1, 1)
+    server, client = connect(bridge)
+    feeds = "/api/calendar/feeds"
+    async with server.session_manager.run(), client as http:
+        assert (await http.post(feeds, json={"name": "Phone"})).status_code == 401
+        assert (await http.post(feeds, json={"name": "Phone"}, headers=auth(writer))).status_code == 403
+        assert (await http.post(feeds, json={"name": ""}, headers=auth(owner))).status_code == 422
+        made = await http.post(feeds, json={"name": "Phone"}, headers=auth(owner))
+        assert made.status_code == 201 and made.headers["cache-control"] == "no-store"
+        conforms(bridge.openapi_document(), "CalendarFeed", made.json())
+        path = "/api/calendar.ics?" + made.json()["url"].partition("?")[2]
+        feed = await http.get(path)
+        assert feed.status_code == 200 and feed.headers["content-type"].startswith("text/calendar")
+        assert "SUMMARY:Parcel" in feed.text and "Private details" not in feed.text
+        # the link's key is not a credential for anything else, and other credentials are not feed keys
+        key = path.partition("key=")[2]
+        for other in ("/api/whoami", "/api/tasks", "/api/calendar?start=2027-01-04", "/mcp"):
+            assert (await http.get(other, headers=auth(key))).status_code == 401
+        assert (await http.get("/api/calendar.ics?key=" + owner)).status_code == 404
+        assert (await http.get("/api/calendar.ics")).status_code == 404
+        listed = (await http.get("/api/connections", headers=auth(owner))).json()
+        row = next(c for c in listed if c["id"] == made.json()["id"])
+        conforms(bridge.openapi_document(), "ConnectionSummary", row)
+        assert row["name"] == "Calendar: Phone" and row["permissions"] == ["calendar_feed"]
+        assert (await http.post(f"/api/connections/{row['id']}/revoke", headers=auth(owner))).status_code == 200
+        assert (await http.get(path)).status_code == 404
+
+
+def test_access_log_hides_feed_keys(bridge):
+    import logging
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("127.0.0.1:1", "GET", "/api/calendar.ics?key=s3cret-_x", "1.1", 200), None)
+    assert bridge.HideFeedKeys().filter(record)
+    assert "s3cret" not in record.getMessage() and "/api/calendar.ics?key=…" in record.getMessage()

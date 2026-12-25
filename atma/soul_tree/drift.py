@@ -60,8 +60,12 @@ def compute_structure_hash(tree: SoulTree) -> str:
 
 def render_canonical_yaml(tree: SoulTree) -> str:
     """Render deterministic canonical YAML identical to ``save_tree``."""
+    return _render_yaml(tree.to_dict())
+
+
+def _render_yaml(payload: dict[str, Any]) -> str:
     return yaml.dump(
-        tree.to_dict(),
+        payload,
         Dumper=_IndentedSafeDumper,
         sort_keys=False,
         allow_unicode=True,
@@ -70,12 +74,26 @@ def render_canonical_yaml(tree: SoulTree) -> str:
     )
 
 
+_content_hashes: dict[str, str] = {}
+
+
 def compute_content_hash(tree: SoulTree) -> str:
     """Compute canonical YAML SHA-256 covering structure, descriptions, rubrics, and examples."""
-    return hashlib.sha256(render_canonical_yaml(tree).encode("utf-8")).hexdigest()
+    payload = tree.to_dict()
+    # Rendering a large tree takes seconds, so the hash is remembered per exact content.
+    key = hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()
+    known = _content_hashes.get(key)
+    if known is None:
+        known = hashlib.sha256(_render_yaml(payload).encode("utf-8")).hexdigest()
+        if len(_content_hashes) >= 64:
+            _content_hashes.clear()
+        _content_hashes[key] = known
+    return known
 
 
 def _node_rubric_hash(node: SoulNode) -> str:
+    # Keep "governance": None fixed so rubric_hash remains 100% backward-compatible with
+    # historical snapshots while decoupling Dokim/Dharma governance metadata from Odin churn.
     return _sha256_json(
         {
             "description": node.description,
@@ -83,9 +101,16 @@ def _node_rubric_hash(node: SoulNode) -> str:
             "includes": list(node.includes),
             "excludes": list(node.excludes),
             "examples": list(node.examples),
-            "governance": node.governance,
+            "governance": None,
         }
     )
+
+
+def _node_governance_hash(governance: Any) -> str:
+    return _sha256_json({"governance": governance})
+
+
+_NULL_GOVERNANCE_HASH = _node_governance_hash(None)
 
 
 def _node_full_hash(node: SoulNode, path_names: list[str]) -> str:
@@ -102,6 +127,8 @@ def _node_full_hash(node: SoulNode, path_names: list[str]) -> str:
             "excludes": list(node.excludes),
             "examples": list(node.examples),
             "governance": node.governance,
+            # Only when set, so snapshots taken before the field existed still match.
+            **({"also_in": list(node.also_in)} if node.also_in else {}),
         }
     )
 
@@ -133,6 +160,7 @@ def build_snapshot(
             "path": path_names,
             "depth": len(path_names),
             "rubric_hash": _node_rubric_hash(node),
+            "governance_hash": _node_governance_hash(node.governance),
             "content_hash": _node_full_hash(node, path_names),
         }
 
@@ -314,6 +342,7 @@ def diff_snapshots(
 
     moved_or_renamed: list[dict[str, Any]] = []
     rubric_edited: list[str] = []
+    governance_edited: list[str] = []
 
     for nid in shared_ids:
         old_n = old_nodes[nid]
@@ -330,6 +359,10 @@ def diff_snapshots(
             )
         if old_n.get("rubric_hash") != new_n.get("rubric_hash"):
             rubric_edited.append(nid)
+        old_gov_hash = old_n.get("governance_hash", _NULL_GOVERNANCE_HASH)
+        new_gov_hash = new_n.get("governance_hash", _NULL_GOVERNANCE_HASH)
+        if old_gov_hash != new_gov_hash:
+            governance_edited.append(nid)
 
     matched_old: set[str] = set()
     matched_new: set[str] = set()
@@ -399,6 +432,7 @@ def diff_snapshots(
     added = sorted(nid for nid in only_new_ids if nid not in matched_new)
     moved_or_renamed.sort(key=lambda item: (item["old_id"], item["new_id"]))
     rubric_edited = sorted(set(rubric_edited))
+    governance_edited = sorted(set(governance_edited))
 
     new_l1_subtrees = sorted(
         nid for nid in added if new_nodes[nid].get("parent") is None
@@ -432,6 +466,7 @@ def diff_snapshots(
         "removed": removed,
         "moved_or_renamed": moved_or_renamed,
         "rubric_edited": rubric_edited,
+        "governance_edited": governance_edited,
         "new_l1_subtrees": new_l1_subtrees,
         "structural_churn_count": structural_churn_count,
         "content_churn_count": content_churn_count,
@@ -627,6 +662,7 @@ def expand_check(
     *,
     baseline_snapshot: Mapping[str, Any],
     benchmark_path: Optional[Union[str, Path]] = None,
+    benchmark_cases: Optional[Sequence[Mapping[str, Any]]] = None,
     min_cases_per_node: int = 2,
     required_splits: Sequence[str] = ("dev_cal", "holdout"),
 ) -> dict[str, Any]:
@@ -645,7 +681,7 @@ def expand_check(
     )
 
     bench_path = Path(benchmark_path).expanduser() if benchmark_path is not None else DEFAULT_BENCHMARK_REAL_PATH
-    cases = _load_benchmark_cases(bench_path)
+    cases = [dict(c) for c in benchmark_cases] if benchmark_cases is not None else _load_benchmark_cases(bench_path)
 
     # Map canonical (category, path_tuple) -> node_id
     path_to_id: dict[tuple[str, tuple[str, ...]], str] = {}

@@ -1,0 +1,238 @@
+# Changelog
+
+Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+**Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
+
+## v0.0.18 — 2026-12-25
+
+Covers everything merged since v0.0.17 (`fb6e4be`).
+
+### Atma learning and exams
+- Music theory question pack: 108 original questions and three Dokim proof groups (#206, OMNI-332)
+- Hindi is a full Soul Tree subtree with seven skill children (#208, OMNI-338)
+- Hindi level exam: 414 questions and its Dokim proof groups (#209, OMNI-339)
+- A learning guide can offer an exam, and write one where Atma has none. A pass on a guide-written exam is self-verified, never verified. Migration 029 adds `exam_packs` and `exam_offers` (#218, OMNI-350)
+
+### Dharma
+- Day and week calendars, with optional Google Calendar publication. Migration 028 adds the floating `tasks.scheduled_on` date (#207, OMNI-327)
+- Subscribe to Dharma from any calendar app with a private link. The link opens only the feed, and the bridge access log hides the key (#215, OMNI-349)
+
+### Atma web app
+- Soul Tree foliage clouds, 2D rosette clusters, semantic zoom, and an Atma-only sidebar that drops the Domains/Raga rail (#220, OMNI-351)
+
+### Bridge, MCP, and plugins
+- Plugin sync lifecycle shared across Core and Atma (#210, OMNI-337)
+- Dharma domain logic moved out of the legacy FastAPI app (#211, OMNI-333)
+- CLI, desktop, and bridge read and archive tasks one way (#212, OMNI-335)
+- Bridge tools, routes, and OpenAPI built from one registry (#213, OMNI-336)
+- Remaining legacy HTTP operations moved onto the bridge (#214, OMNI-334)
+- Atma MCP initialization fixed across stdio and HTTP clients (#216, OMNI-343)
+- `/api/agent/*` mirrors and the legacy remote MCP server retired (#219, OMNI-344)
+- One vocabulary and writer for `classifier.json` (#217, OMNI-345)
+
+### Docs
+- README copy rewritten in the owner voice (#221, OMNI-352)
+
+## v0.0.17 — 2026-12-24
+
+Covers everything merged since v0.0.16 (`462c4f8`).
+
+### Atma learning and exams
+- A check-in is verified only when the exam was passed: a skill needs the pack's pass mark with at least five answered questions, a failed exam doesn't use up the check-in's retries, and check-ins made before any exam wait for later verification (#200, OMNI-324)
+- CFA Level I exam pack: 171 original questions over ten topics, a 60-question level exam and ten-question skill checks, with explanations shown after answering. Exam packs no longer have to be languages (`speech` optional, new `knowledge` strand) (#201, OMNI-325)
+- CFA Level I bank grows to 320 questions (pack revision 2); equities, probability and statistics, economics, corporate valuation and alternative investments now name their CFA topic, so CFA study tasks file under the right skill (#202, OMNI-328)
+- The Gardener now grows proof along with skills: it reports how each node is proved, may edit exam packs and their tests (the proof engine stays blocked), and its release step also runs the exam and Dokim group tests (#203, OMNI-330)
+
+### Atma web app
+- Soul Tree UI scales to 10,000+ nodes: subtree drill-down with breadcrumbs and sibling switcher, progressive canopy with `+N` cluster buds, quadtree culling and zoom-level detail on the canvas with a minimap, a virtualized canopy list, and a shared pre-indexed catalog for fast search. Also fixes the d3-zoom teardown jump and per-keystroke layout rebuilds (#204, OMNI-329)
+
+## v0.0.16 — 2026-12-23
+
+Covers everything merged since v0.0.15 (`e9d9d23`).
+
+### Atma learning and exams
+- Level exams, with Japanese as the first language: a placement test finds the level, a level exam passes or fails one, and a ten-question check covers one skill. Exam packs are data (`atma/exams`); sitting an exam needs the confirm permission. Migration 027 adds `exam_sessions` and `exam_answers` (#198, OMNI-320)
+- Check-ins now earn 10 x path level x streak instead of flat points; a missed week costs one step, and a late task earns half instead of losing points. Existing completions are unchanged (#196, OMNI-319)
+
+### Soul Tree and Odin
+- 55 new nodes for everyday gaps (pets, driving, therapy, quitting habits, languages and more), for 1,052 nodes net; examples moved down from 38 parents to their children, and 31 cut-off rubrics rewritten (#190, OMNI-311)
+- "Quit X" goals now reach a node about ending X; "never miss" and "don't forget" count as yes. Stored tasks are re-routed once by the daily pass (#191, OMNI-312)
+- Removed Odin's unused routers (coarse_to_fine, dual_system, hybrid_sparse), bakeoff and the old daily word-similarity pass; an install set to a removed backend falls back to flat_fusion with a warning (#192, OMNI-313)
+- Shared Dokim proofs per cluster of Soul Tree nodes: workouts can confirm physical-cluster check-ins when the sport fits (#194, OMNI-317)
+- The preview daemon test waits up to 30s for a slow index build, fixing a flake on main (#194, OMNI-317)
+
+### Raga
+- Standalone Raga studio: voice takes become editable parts, on-device microphone analysis, portable projects, longer arrangements, and optional loopback or remote Omni setup (#193, OMNI-316)
+- Studio keeps note edits on the intended notes and recovers broken drafts (#197, OMNI-321)
+
+### CI
+- Pull requests skip the macOS Raga desktop job unless they touch `raga/` (it still runs on main and nightly), with Rust caching; Omni desktop packages build only on `v*` tags and manual runs; Playwright browsers are cached and PRs run Chromium only, with one retry in CI (#195, OMNI-318)
+
+## v0.0.15 — 2026-12-23
+
+Covers everything merged since v0.0.14 (`e53cea8`).
+
+### Plugins
+- The app shows the real plugin status: a good sync records `ok`, a bridge health check without credentials no longer overwrites a working plugin, a sync older than 48 hours is an error, and Omni core reports the status of plugins it polls (e.g. Spotify) to Atma. The Plugins screen shows the last sync and locks settings of Omni-managed plugins (#185, OMNI-307)
+
+### Soul Tree and Odin
+- Soul Tree grows from 247 to 999 nodes, with 1,504 new benchmark cases; `atma soul-tree import` adds a batch of nodes and cases whole or not at all (#188, OMNI-308)
+- Flat fusion is the default classifier backend (`ATMA_CLASSIFIER_BACKEND` overrides it): fewer automatic links, about half as many wrong links. Optional local decision model for close calls, off by default (#188, OMNI-308)
+- Two homes: a node can name a second home in another root (`also_in`, set on 11 nodes), and its tasks are linked to both; stored routes are refreshed when second homes or the decision model change (#188, OMNI-308)
+- The tree loads about 8x faster and is cached while unchanged; Atma API tests run in parallel in CI (#188, OMNI-308)
+- Known gap: the 752 new nodes do not yet meet the release gate (66.8% linked, 9.7% wrong), and no trained pack or snapshot ships with them (#188, OMNI-308)
+
+## v0.0.14 — 2026-12-22
+
+Covers everything merged since v0.0.13 (`ade960c`).
+
+### Atma web app, bridge and desktop
+- Desktop `lan_fetch` and CA bootstrap responses are streamed with size caps (16 MiB and 64 KiB), so oversized responses are aborted instead of buffered in full (#162)
+- Classifier API key and growth-context consent are cleared when the endpoint or provider changes; Studio gains write-only key rotation/removal and model ID, and accepts the legacy `local`/`hybrid` mode names (#161)
+- Read-only Dharma classification audit (`atma soul-tree dharma-audit`) and stale Odin detection: classification snapshots record tree and model fingerprints, and automatic routes are revisited when they change (#164)
+
+### Board
+- `omni board sync` moves open cards linked to merged pull requests to `done`, with `--dry-run`, `--merged-pr` and `--force` (#163)
+
+### Soul Tree and Odin
+- Soul Tree v3 expansion, 167 -> 247 nodes across all four roots; stratified benchmark grows to 500 cases (#175)
+- Odin Tier 2 retrain snapshot `pack-1.1.0` (holdout gate passed: 92.00% coverage, 3.60% wrong); candidate model artifacts stay local, no production activation (#175)
+
+### Raga
+- Ensemble Producer view: keyboard-first piano, synths and a drum machine, with song mode chaining up to eight bars for stereo WAV export (#180)
+
+### Docs
+- README rebuilt for end users, with a new logo and screenshots; agent role files consolidated and stale docs updated (#184)
+
+## v0.0.13 — 2026-12-19
+
+Covers everything merged since v0.0.12 (`35a6c97`). First release whose desktop apps update themselves; apps installed from earlier releases need one manual reinstall.
+
+### Omni Desktop and web app
+- Desktop app updates itself from signed GitHub releases: update banner, `latest.json` manifest, signing key in a tag-only `release` environment (#182)
+- `VERSION` is stamped into every web and desktop package, and CI fails on drift; installers now carry the release number, and the desktop version check works (#181)
+- Desktop sends every bridge request through the native client, so pairing works without CORS settings; clearer certificate hints when pairing fails (#179)
+- Offline check-ins and saved reads are kept per host, so switching hosts on desktop never sends one host's check-ins to another (#178)
+
+### Odin classifier and Soul Tree
+- Hierarchical and lexical scaling fixes, and BM25+ scale invariance, for larger Soul Trees (#176)
+- Tier 2: fix the train/eval mismatch and observer false abstains (#174), use a max-min safety margin in OOF logit-shift calibration (#173), fix `PyTorchEncoderTrainer` convergence and the Gardener ONNX gate (#172)
+
+### Gardener (Pi)
+- Interactive TUI startup menu, Atma target auto-detection and a custom green footer (#171)
+
+### Raga
+- Play, record and edit the Ensemble from the keyboard (#177)
+
+## v0.0.12 — 2026-12-18
+
+Covers everything merged since v0.0.11 (`eb8ea22`).
+
+### Gardener (Pi)
+- Fix Gardener TUI startup crash (`currentGitBranch` ReferenceError) and cache header info in `refreshStatus` so `render()` performs zero per-frame disk or git I/O (#168)
+
+### Raga
+- Raga Ensemble: play, edit and record a two-bar groove with a bundled CC0 sound bank and native WAV export (#169)
+
+## v0.0.11 — 2026-12-17
+
+Covers everything merged since v0.0.10 (`84ec894`).
+
+### Atma web app and bridge
+- Bridge web sign-in with scrypt passwords, revocable sessions, owner and viewer accounts, and a connections list; migration 026 (#143)
+- `/api/skill-tree` gains node ids, recency, active-task counts and drill-down endpoints (#144)
+- Legacy `static/mindmap.html` and `mindmap.py` retired in favor of the Atma web app at `/app/` (#150)
+- Atma UI overhaul: Twilight Sanctuary design and living organic Soul Tree (#151)
+- Unified Omni Host Gateway API under `/api/host/*` (#157)
+- Omni Studio UI redesign: Raga-aligned design system, Domain Rail, Host Control and PlatformBridge (#158)
+- Omni Desktop app: Tauri 2 shell for Mac and Windows (#159)
+
+### Board
+- Bridge, MCP board tools and core CLI use one repository board via `OMNI_BOARD_URL`, with compare-and-set card writes (#139, fixes #136)
+
+### Gardener (Pi)
+- Structured, secret-redacted telemetry and `gardener trace`; scope fence guardrails and retrain routing fixes (#142)
+- Green Gardener Pi theme, ASCII header and read-only `dharma_tasks` tool (#165)
+
+### Raga
+- Desktop listening room and local audio engine (#145); desktop tests registered in CI (#146)
+- Authenticated Raga host library, streaming and project revisions; migration 002 (#147)
+- Scoped foreground Spotify Connect actions in the provider (#148)
+- Glass Garden rendered with a deterministic sampler and synth (#149), editable in Sound Lab and Studio (#154)
+- Five audio-reactive scenes with per-scene controls (#152)
+- Launch Raga from Omni and package the three desktop targets (#153)
+- One Raga installation kept across local Mac builds (#160)
+- Two local decks, live rhythm coding and Mixxx crate export (#156)
+- Pairing with private Raga hosts; Spotify links open externally (#155)
+- Local DJ bridges for djay (MIDI) and VirtualDJ (loopback), partner app launchers, and Bloom glass keys in Perform (#166)
+
+## v0.0.10 — 2026-12-15
+
+Covers everything merged since v0.0.9 (`48a9916`).
+
+### Agents and board tooling
+- `omni-board`, `omni-job` and `omni-dispatch` run on a plain checkout again: launchers add this checkout's `lib/src`, and board, dispatch, ledger and readiness fall back to it when `omnikit` is not installed; CI checks the board CLI in a venv without `omnikit` (#138, fixes #125)
+
+### Plugins and Spotify
+- Plugin sync skips plugins with no credentials as `not_configured` instead of `failed`, and exits 0 when every configured plugin succeeded; a pull that errors with credentials present still fails (#140, fixes #135)
+
+## v0.0.9 — 2026-12-14
+
+Covers everything merged since v0.0.8 (`a5d5418`).
+
+### Atma tasks and classification
+- Manual accepts and tag choices store the tree path and Soul Tree node id; migration 025 backfills empty paths (#118)
+- Daily re-linking is recorded in classification history (#117)
+
+### Soul Tree
+- CFA and institutional finance expansion: accounting and corporate finance subtree, investment ethics, derivatives, portfolio management, study craft and exam prep; `tag_dependencies` schema field (#121)
+- Review gate counts Soul Tree package releases as expansion diffs (#116)
+
+### Gardener (Pi)
+- Standalone Gardener launcher and Pi extension for Soul Tree curation (#122)
+- Gardener scope may edit related Odin code; gated "sync Odin" release PRs with independent read-only review (#123)
+- Pi 1.10.0 harness, OpenRouter provider config, Soul Tree/Odin fence (#120)
+
+### Plugins and Spotify
+- Plugins honor a provider cooldown and flag stale syncs; core migration 005 (#114)
+
+### Platform and security
+- Database connect errors redacted in board, dispatch, readiness and Atma migrate (#119)
+
+### Agents and board tooling
+- Board tools for remote agents over the Atma bridge: list, show, add, comment (#115)
+
+## v0.0.8 — 2026-12-13
+
+First versioned UAT build. Covers everything merged since `36492517`.
+
+### Atma tasks and reclassification
+- Reclassify completed (archived) tasks: endpoint, CLI and History panel; points follow the node, every change logged (#106)
+
+### Soul Tree
+- Typed SoulNode governance contract, Japanese Dokim/Dharma metadata (#104)
+- Pluggable community Soul Trees: package format and registry (#107)
+- Soul Tree v3 coverage blueprint, 996 nodes (#112)
+- Probe suite: caching and granularity ratings (#98)
+
+### Odin classifier
+- Real-benchmark gate scores trained nodes only during expansion (#111)
+
+### Dokim and language learning
+- Japanese practice and Dokim mastery progression spec (#99)
+
+### Raga and Spotify
+- Raga: music and listening domain on Spotify telemetry (#102)
+- Spotify plugin: saved shows, audiobooks, playlist items, queue, devices (#101)
+- Core hands plugin records to registry domain consumers (#100)
+
+### Platform and security
+- Ledger and plugins never echo a malformed `OMNI_DATABASE_URL` (#109)
+- Release number: `VERSION` file; `/.well-known/atma` reports `release`, MCP `serverInfo.version` and `web/dist/build.json` carry it (#113)
+
+### Agents and board tooling
+- omni-board: multi-tier coordination status, blocker-owner visibility (#96)
+- Three-tier agentic configs, manifests, dispatch profiles (#97)
+- Unfenced domains discover `folder_rules` from the manifest (#110)
+- Docs: unfenced domains never set `OMNI_SCOPE` (#105); `domain=atma` role scope (#108)

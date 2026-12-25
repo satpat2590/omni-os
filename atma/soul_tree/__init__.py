@@ -1,4 +1,6 @@
-"""Atma Soul Tree: declarative tag hierarchy schema, auditing, drift/snapshots, packs, and DB sync."""
+"""Atma Soul Tree: declarative tag hierarchy schema, auditing, drift/snapshots, packs, and DB sync.
+
+Installed Soul Tree packages live in ``atma.soul_tree.registry`` (see PACKAGES.md)."""
 from .audit import (
     DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
     DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
@@ -7,7 +9,7 @@ from .audit import (
     node_positive_doc,
     render_audit_report,
 )
-from .catalog import resolve_catalog_path, validate_catalog
+from .catalog import resolve_catalog_path, validate_catalog, validate_dokim_groups
 from .board_facade import (
     BOARD_STATUSES,
     KIND_TO_LABELS,
@@ -59,8 +61,10 @@ from .probe import (
 )
 from .schema import (
     DEFAULT_TREE_PATH,
+    PACK_FORMAT_VERSION,
     PACK_MANIFEST_FILENAME,
     SCHEMA_VERSION,
+    SUPPORTED_PACK_VERSIONS,
     SUPPORTED_SCHEMA_VERSIONS,
     VALID_ROOTS,
     SoulNode,
@@ -97,10 +101,12 @@ __all__ = [
     "FAILURE_MODE_TO_OWNER_ROLE",
     "GENERIC_ACTION_TOKENS",
     "KIND_TO_LABELS",
+    "PACK_FORMAT_VERSION",
     "PACK_MANIFEST_FILENAME",
     "SCHEMA_VERSION",
     "SNAPSHOT_SCHEMA_VERSION",
     "SOUL_TREE_BOARD_DOMAIN",
+    "SUPPORTED_PACK_VERSIONS",
     "SUPPORTED_SCHEMA_VERSIONS",
     "VALID_BOARD_KINDS",
     "VALID_ROOTS",
@@ -155,5 +161,6 @@ __all__ = [
     "slugify",
     "sync_to_db",
     "validate_catalog",
+    "validate_dokim_groups",
     "validate_tree",
 ]

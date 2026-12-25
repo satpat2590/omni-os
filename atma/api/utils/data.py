@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, Dict, List, Literal, Optional
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 import zoneinfo
 from . import dokim_rules
@@ -18,6 +18,7 @@ class TaskCreate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     priority: int = 3
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime] = None
     is_recurring: bool = False
     recurrence_pattern: Optional[str] = None
@@ -50,10 +51,11 @@ class TaskResponse(BaseModel):
     id: int
     title: str
     description: Optional[str]
-    category: str
-    priority: int
+    category: Optional[str]
+    priority: Optional[int]
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime]
-    is_recurring: bool
+    is_recurring: Optional[bool]
     recurrence_pattern: Optional[str]
     is_active: bool
     created_at: datetime
@@ -77,6 +79,7 @@ class TaskUpdate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     priority: Optional[int] = None
+    scheduled_on: Optional[date] = None
     due_date: Optional[datetime] = None
     is_recurring: Optional[bool] = None
     recurrence_pattern: Optional[str] = None
@@ -132,13 +135,14 @@ class CompletionResponse(BaseModel):
     task_category: str
     completed_at: datetime
     notes: Optional[str]
-    was_late: bool
+    was_late: Optional[bool]
     quality: Optional[int] = None
     time_spent_minutes: Optional[int]
     points: int
     credit_state: str = "unverified"
     source: str = "self_report"
     connection_id: Optional[UUID] = None
+    connection_name: Optional[str] = None
     verdict: Optional[str] = None      # Dokim's latest: accepted, rejected or needs_owner
     rationale: Optional[str] = None
 

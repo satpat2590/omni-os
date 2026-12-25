@@ -1,85 +1,136 @@
-# Omni OS
+<p align="center">
+  <img src="docs/assets/omni-logo.svg" alt="Omni" width="640">
+</p>
 
-Omni OS is a self-hostable platform for personal growth. It combines two things:
+<h3 align="center">Color your soul.</h3>
 
-- **Atma**, which lets you "color your soul". Enter what you do, and Atma maps each task onto a Soul Tree of subjects and skills, so completed tasks earn points that roll up the tree.
-- The subsystems that run **domains**: workspaces that automate parts of your life to help that tree grow.
+<p align="center">
+  Omni turns what you do every day into a living tree of who you're becoming.<br>
+  It runs on your own computer, and your data stays there.
+</p>
 
-[docs/OMNI-OS.md](docs/OMNI-OS.md) explains how the pieces fit and what is still to build.
+<p align="center">
+  <a href="https://github.com/satpat2590/omni-os/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/satpat2590/omni-os?style=flat-square&color=c8fa84&labelColor=101110"></a>
+  <a href="https://github.com/satpat2590/omni-os/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/satpat2590/omni-os/ci.yml?branch=main&style=flat-square&label=ci&labelColor=101110"></a>
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-fb923c?style=flat-square&labelColor=101110">
+</p>
 
-Today Omni OS installs on a Mac. A fresh installation has one domain, Atma, and an empty automation registry. Your tasks, tags, completions and settings belong to your local installation.
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="#the-soul-tree">The Soul Tree</a> ·
+  <a href="#release-notes">Release notes</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
 
-## Install on macOS
+![A Soul Tree in Omni: four glowing branches, Mental, Physical, Social and Financial, growing from one root, with points on each skill](docs/assets/soul-tree.jpg)
 
-Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` for prerequisites and `./install.sh` to install. The installer builds two native applications in your user Applications folder and provisions a private PostgreSQL cluster inside the checkout's ignored `.omni-local` directory. The apps use that installation's code and data. After moving a checkout, rerun the installer from its new location.
+## Why I built this
 
-### Build a release, or uninstall
+I wanted software that treated my attention as something to grow, not something to harvest. So I wrote one: a place to write down what I intend to do, watch it land on a tree that is mine, and see the shape of who I am becoming — branch by branch, point by point.
 
-`./install.sh build` packages the committed tree into `dist/omni-os-<version>.tar.gz` and `.zip`, with the Atma app in `web/` prebuilt and stamped with that commit's git SHA (Node 22+ is needed for that step only; `--skip-web` leaves it out) and a `SHA256SUMS` file beside them. Each bundle lists every file's checksum in its `MANIFEST.json`, and two builds of one commit are identical. Unpack a bundle where it will stay and run `./install.sh` inside it.
+It runs on your own machine and your data stays there, because a thing about your life should not live on someone else's server.
 
-After `git pull` on an existing checkout, rebuild the app the bridge serves:
+## The Soul Tree
+
+Write down what you want to do. Omni works out which skill it grows and files it on your **Soul Tree**, which has four branches:
+
+| Branch | Grows when you… |
+|---|---|
+| 🔵 **Mental** | practice piano, study Japanese, read, write, meditate |
+| 🟢 **Physical** | run, lift, stretch, cook well, sleep on time |
+| 🟠 **Social** | call family, see friends, volunteer, speak in public |
+| 🟡 **Financial** | budget, save, invest, move your career forward |
+
+Finish "Practice Für Elise" and **Piano** gains points. Those points also count toward **Music** and **Mental**. Over time, the balance of colors in your tree shows where your time has really gone.
+
+Select any leaf to see its history, what's active, and how much of your credit is verified:
+
+![The Piano leaf opened in Omni, showing its points, verified credit, active routine and recent check-ins](docs/assets/soul-tree-node.jpg)
+
+## What it does
+
+Write down what you intend to do, in your own words. Omni works out what kind of thing it is: a **task** happens once and grows the tree, a **routine** happens on a schedule so practice compounds, and an **errand** keeps life running — tracked and completed, but it never colors your soul.
+
+Then comes the question that everything else rests on: how do you know a thing you marked done is actually real? Every check-in here carries a mark — verified, self-verified, unverified — because a point is only worth what is behind it, and a tree you cannot trust is just a prettier to-do list.
+
+Omni suggests the skill for each task and asks when it isn't sure — and that guess runs locally by default, so it works offline and there is no AI bill. Take it with you: the browser, your phone, or the desktop app for Mac and Windows, with offline check-ins sent when you reconnect. Hand an assistant a scoped key over MCP, and take it back whenever you like. And Raga lives beside all of it, for listening, performing and making music.
+
+![The Today view in Omni, listing routines with progress for this period](docs/assets/today.jpg)
+
+<sub>Screenshots show the real app with sample data.</sub>
+
+## Get started
+
+Omni has two parts: a **host**, which stores your data, and the **apps** that connect to it.
+
+**1. Install the host.** The backend services (Atma, Dharma, Dokim, Core, and the MCP/REST bridge) are platform-agnostic Python and PostgreSQL. The automated `./install.sh` script currently targets macOS (automated Linux and Windows host installers are planned); on macOS you need Xcode Command Line Tools, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 or later, and Node 22 or later for the web app.
 
 ```bash
-./install.sh update
+git clone https://github.com/satpat2590/omni-os.git
+cd omni-os
+./install.sh check
+./install.sh
 ```
 
-`omni deploy` does the same rebuild. It runs when `web/` sources or `web/package-lock.json` changed since the SHA in `web/dist/index.html`, and it exits non-zero if the build fails instead of leaving a stale bundle as the result of a finished update. First-time `./install.sh` does not build the app.
+This adds the **Atma** and **Omni** apps to your Applications folder. Open **Atma**, choose **New task**, and you're growing.
 
-`./install.sh uninstall` removes what this checkout installed: the daily schedule, the apps built from it, the `atma` command when it points here, and the runtimes and models in `.omni-local`. It stops the database but keeps it and your settings, so installing again picks them up. `--purge` also deletes them, after backing up each database (`pg_dump`) and the settings to a new folder in your home folder (`--backup-dir` to choose). `--dry-run` lists the steps without doing them. The checkout itself is never deleted.
+**2. Add the desktop app (optional).** Download it from the [latest release](https://github.com/satpat2590/omni-os/releases/latest), then connect it to your host:
 
-Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **Soul Tree** shows the current tag hierarchy.
+- **Mac (Apple silicon):** `Omni-mac.zip`
+- **Windows (64-bit):** the `x64-setup.exe` installer
 
-Open **Omni** to start or stop the platform, choose whether opening Atma starts it, and configure domains and automations. An automation runs an executable you choose under your own account. Use **Run** to start it on demand. Its status comes from the Omni run ledger. Closing a window leaves the platform available. **Stop Omni** shuts down this installation's database.
+The desktop builds aren't notarized or code-signed yet, so your system will warn you the first time you open one.
 
-## Atma classification
+The [user guide](docs/USER-GUIDE.md) covers connecting devices, choosing how tasks are classified, updating and uninstalling.
 
-Open **Omni → Atma classification** to choose how the daily pass handles free-form tasks. Recognized whole activity titles still work immediately in every mode.
+## Release notes
 
-| Mode | What happens | API cost |
-|---|---|---|
-| Static activities | Recognizes complete catalog activities and leaves other tasks pending. Runs without a model. | None |
-| Local NLP (default) | Retrieves similar activities and checks whether the task supports a proposed tag. Uncertain tasks wait for context. | None |
-| Local NLP + API | Sends unresolved tasks to the selected model after the local check. | Up to the configured calls per pass |
-| API for all free-form tasks | Sends each queued free-form task to the selected model, subject to the same limit. | Depends on provider and model |
+### v0.0.13 (December 19, 2026)
 
-The installer downloads about 120 MB of checksum-verified English NLP model files once. Local inference then works offline. For a model-free installation use `./install.sh install --static-only`. You can download the models later in Omni.
+- **The desktop app updates itself.** Apps from earlier releases need one last manual install.
+- **Pairing is easier.** The desktop app connects without extra network settings and explains certificate problems more clearly.
+- **Hosts stay separate.** Offline check-ins always go to the host they were made on.
+- **Tagging handles bigger trees.** Omni is less likely to leave a clear task untagged.
+- **Raga has keyboard controls.** Play, record and edit the Ensemble without a mouse.
 
-Optional **Current situation** and **What do you want to work toward?** settings help rank close matches. These fields stay on the Mac unless you enable sharing with your chosen endpoint. Changing the endpoint clears that permission and the previous API key. Enter an OpenAI-compatible base URL, model ID and optional API key for the API modes. The key is stored in the installing account’s private, mode-600 settings file.
+<details>
+<summary><strong>Earlier releases</strong></summary>
 
-Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means the classifier abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
+**v0.0.12 (December 18, 2026)**
+- Raga Ensemble: play, edit and record a two-bar groove, then export it as WAV.
 
-As you type a new task, Atma suggests Soul Tree tags with their confidence. A suggestion below the automatic-tagging threshold is shown, not applied: pick it to confirm it, choose any tag with **Choose…**, or leave **Automatic** for the daily pass. A pending task in the list shows its suggestion with **Accept**. Confirmed suggestions are recorded as classification feedback.
+**v0.0.11 (December 17, 2026)**
+- The living Soul Tree and a redesigned Omni app.
+- Desktop app for Mac and Windows.
+- Password sign-in, with owner and viewer accounts.
+- Raga's listening room, two-deck mixing and audio-reactive scenes.
 
-## CLI-first Atma & Soul Tree
+**v0.0.9 (December 14, 2026)**
+- A larger finance branch, covering accounting, investing and exam prep.
 
-Atma's backend is runnable directly from the CLI (for both humans and agents) alongside the native Mac apps. Install the `atma` command onto your `PATH` from any checkout:
+**v0.0.8 (December 13, 2026)**
+- First versioned release.
 
-```bash
-atma/bin/atma install-cli          # symlinks ~/.local/bin/atma -> atma/bin/atma
-atma migrate                       # apply pending Atma database migrations
-atma add-task                      # opens an interactive menu (title, outcome, category, priority)
-atma add-task "Practice katakana" --priority 2 --json
-atma list-tasks
-atma complete-task                 # interactive picker, or pass a task ID
-```
+</details>
 
-Atma's tag hierarchy is the **Soul Tree**, maintained declaratively in [`atma/soul_tree/omni_soul_tree.yaml`](atma/soul_tree/omni_soul_tree.yaml) separately from your tasks so trees and classifiers can be swapped without touching task history:
+Every change is in the [changelog](CHANGELOG.md). Downloads are on the [releases page](https://github.com/satpat2590/omni-os/releases).
 
-```bash
-atma tree show                     # view the Soul Tree hierarchy
-atma tree validate                 # verify schema, roots, slugs, and acyclicity
-atma tree sync                     # idempotently sync Soul Tree nodes into public.tags
-scripts/atma-classify eval         # benchmark the swappable hierarchical classifier
-scripts/atma-classify classify --title "Draft a short essay on measurement error" --json
-```
+## Why it lives on your machine
 
-## Development
+- Your tasks, history and settings live in a database on your own machine — nothing here is ours to hold.
+- Classification runs locally by default. Task text only leaves for a model if you turn that on and choose who gets it.
+- There are no feeds, no guilt streaks and nothing built to keep you scrolling. The point was never to hold your attention; it was to give it back.
 
-- Atma API: `atma/api`. Soul Tree: `atma/soul_tree`. CLI: `atma/cli.py` (`atma/bin/atma`). Classifier: `atma/api/utils/classifiers`.
-- SwiftUI apps: `mac/`, through `scripts/desktop.py`. Routine Mac use needs no HTTP listener.
-- Core: script runner, run ledger, board graph (`core/omni_core/board_graph.py`), dispatch (`core/omni_core/dispatch.py`).
-- Hooks and review gate: `scripts/install_hooks.py`, `scripts/review_gate.py`, `omni-sdlc/`.
-- An instance owner can add registries, harnesses, and other domains. Those stay off base `main`.
-- Roles and the card loop: [`AGENTS.md`](AGENTS.md). Checkout and test sketch: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
-- What Omni OS is, product and data model: [`docs/OMNI-OS.md`](docs/OMNI-OS.md), [`docs/PRODUCT.md`](docs/PRODUCT.md), [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md).
-- After install, `./install.sh test`. Rebuild the app after Swift changes. Locally compiled macOS alpha. A distribution license is not selected yet.
+## Project status
+
+Omni is in **alpha**. The backend services are platform-agnostic Python and PostgreSQL; the automated `./install.sh` host installer currently targets macOS (Linux and Windows host installers are planned), and the web and desktop apps run on macOS, Windows, and modern browsers. Expect rough edges, and keep backups of anything you'd miss.
+
+## Contributing
+
+Found a bug or have an idea? [Open an issue](https://github.com/satpat2590/omni-os/issues). To work on the code, start with the [development guide](docs/DEVELOPMENT.md). Coding agents follow [AGENTS.md](AGENTS.md).
+
+No license has been chosen yet, so no reuse rights are granted for now — ask if you would like to use it.
+
+---
+
+*The glories of the universe are ours to admire. Go grow something.*

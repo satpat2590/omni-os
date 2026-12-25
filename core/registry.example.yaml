@@ -3,6 +3,14 @@ harnesses:
   script: {kind: script}
 domains:
   atma: {workdir: ~/omni/atma}
+  # A domain that consumes plugin records declares `consume`: an argv (relative to its workdir)
+  # that reads canonical JSONL on stdin. Core appends `--provider <plugin_id>` and runs it after
+  # each sync of a plugin that lists the domain in `consumers` (docs/PLUGINS.md). It sees only PATH,
+  # HOME, locale and the variables named in `consume_env`.
+  # Raga, the music and listening domain, is off until an instance enables it (docs/RAGA.md):
+  #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [RAGA_DATABASE_URL, OMNI_DATABASE_URL]}
+# Replace jobs: {} with jobs: when enabling an example. Configure providers with
+# omni plugin enable or config, then schedule a sync job (docs/PLUGINS.md).
 jobs: {}
 # Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
 # short-circuiting as a no-op when no active tasks or pending checks need evaluation):
@@ -12,19 +20,17 @@ jobs: {}
 #     schedule: "every 30m"
 #     command: ["bin/atma", "dokim", "run", "--json"]
 #     enabled: true
+#   spotify-sync:              # Raga: poll Spotify every minute; each stream keeps its own interval
+#     domain: raga
+#     harness: script
+#     launchd: org.omnios.spotify-sync
+#     schedule: "every 1m"
+#     timeout_s: 120
+#     command: ["../core/.venv/bin/python", "-m", "omni_core.cli", "plugin", "sync", "spotify", "--no-dokim"]
+#     enabled: false
 #   dokim-agentic-sweep:
 #     domain: atma
 #     harness: script
 #     schedule: "every 1h"
 #     command: ["bin/atma", "dokim", "run", "--tier", "agentic", "--json"]
 #     enabled: false
-
-# Optional declarative plugin configuration (secrets live in ~/.config/omni/*.env via omni-svc):
-# plugins:
-#   whoop:
-#     enabled: true
-#     streams: [workouts, cycles, recovery]
-#     schedule: "every 30m"
-#     storage: {kind: omni_db}
-#     consumers: [atma]
-#     options: {lookback_days: 7}

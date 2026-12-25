@@ -13,7 +13,7 @@
     omni launchd apply JOB..  write those plists and reload them (needs sudo; waits for idle jobs)
     omni migrate              create or update the ledger tables
     omni deploy [--force]     rebuild web/dist when web sources or the lockfile changed
-    omni board ...            the shared development board (cards, claims, history)
+    omni board ...            the one repository board (OMNI_BOARD_URL; see docs/DEVELOPMENT.md)
     omni dispatch ...         delegate and dispatch board cards across coding harnesses
     omni plugin ...           manage data plugins (list, enable, disable, config, health, sync, migrate-from-atma)
 """
@@ -240,7 +240,12 @@ def main(argv=None) -> int:
     launchd_p.add_argument("--wait", type=int, default=900, help="seconds to wait for a running job")
     launchd_p.add_argument("--interrupt", action="store_true",
                            help="reload a job still running after --wait (only for jobs that resume safely)")
-    board_p = sub.add_parser("board", help="the shared development board (cards, claims, history)")
+    board_p = sub.add_parser(
+        "board",
+        help="the one repository board (OMNI_BOARD_URL; no instance fallback)",
+        description="The one kanban board for this repository. It lives on the development machine. "
+                    "Requires OMNI_BOARD_URL. See docs/DEVELOPMENT.md.",
+    )
     board.add_arguments(board_p)
     dispatch_p = sub.add_parser("dispatch", help="delegate and dispatch cards across coding harnesses")
     dispatch.add_arguments(dispatch_p)

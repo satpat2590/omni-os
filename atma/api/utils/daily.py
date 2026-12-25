@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from . import governance, router
+from .classifiers.identity import classification_fingerprint
 from .db import db
 from . import taxonomy
 from .taxonomy import catalog_paths, words
@@ -90,29 +91,59 @@ def assisted(row, hint, complete, choices, profile=None):
     return Selection(root, path, source)
 
 
-def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=None, share_context=False):
+NEURAL_BACKENDS = ("flat_fusion", "flat-fusion")
+
+
+def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_context=False):
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
     owner = owner_id()
     router_sig = router._backend() if router.enabled() else "catalog"
     if router.enabled() and router.errands_enabled():
         router_sig += "+errands"  # turning errand detection on or off revisits waiting tasks
+    identity = classification_fingerprint()
     policy = hashlib.sha256(
-        json.dumps([mode, profile, model, share_context, router_sig], sort_keys=True).encode()
+        json.dumps(
+            [
+                mode,
+                profile,
+                model,
+                share_context,
+                router_sig,
+                taxonomy.revision(),
+                identity["tree_hash"],
+                identity["tree_content_hash"],
+                identity["model_id"],
+                identity["model_hash"],
+            ],
+            sort_keys=True,
+        ).encode()
     ).hexdigest()
     stats = dict(classified=0,pending=0,errands=0,calls=0,errors=0,skipped=0)
-    # Revisit legacy/pending tasks, or tasks whose policy/Odin backend/title/description changed.
-    revisit_nlp = semantic is not None or router_sig in ("dual-system", "dual_system", "coarse_to_fine", "coarse-to-fine")
+    # Revisit pending tasks, or any automatic task whose policy, tree, model, title or description
+    # changed. Hierarchical/provider routes are compared by tree/model fingerprint (not the whole
+    # policy) so a model string or catalog revision change does not re-call the LLM provider.
+    # Tasks tagged by the word-similarity pass removed in OMNI-313 are routed again.
+    revisit_nlp = router.enabled() and router._backend() in NEURAL_BACKENDS
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR
           (classification->>'method'='default' AND category='mental') OR
           (classification->>'policy_version'='2' AND classification->>'method' <> 'manual' AND
-            (classification->>'method'='pending' OR
-             ((classification->>'method'='needs_context' OR (%s AND classification->>'method'='nlp')) AND classification->>'policy' IS DISTINCT FROM %s)
-             OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s) OR title IS DISTINCT FROM classification->>'input_title'
+            (classification->>'method'='pending'
+             OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s)
+             OR (classification->>'method'='needs_context' AND classification->>'policy' IS DISTINCT FROM %s)
+             OR (%s AND classification->>'method'='nlp' AND classification->>'policy' IS DISTINCT FROM %s)
+             OR (classification->>'method' IN ('hierarchical','provider') AND (
+                  classification->>'tree_hash' IS DISTINCT FROM %s
+                  OR classification->>'tree_content_hash' IS DISTINCT FROM %s
+                  OR classification->>'model_id' IS DISTINCT FROM %s
+                  OR classification->>'model_hash' IS DISTINCT FROM %s))
+             OR title IS DISTINCT FROM classification->>'input_title'
              OR description IS DISTINCT FROM classification->>'input_description')))
-        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",(owner,revisit_nlp,policy,str(taxonomy.revision())))
+        ORDER BY classification->>'attempted_at' NULLS FIRST,id""",
+        (owner, str(taxonomy.revision()), policy, revisit_nlp, policy,
+         identity["tree_hash"], identity["tree_content_hash"], identity["model_id"], identity["model_hash"]))
     for row in rows:
         # A task captured outside governance has no snapshot; its chosen category is the hint.
         old = row["classification"] or {"hint": row["category"] if row["category"] in taxonomy.roots() else None}
@@ -127,16 +158,17 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
         hit = taxonomy.match(text, row["description"], hint, errands=router.errands_enabled())
         selection = None
         existing = None
-        support = None
         tags = []
         routed = {}
         route_paths = []
         errand = False
+        node_id = None
         if hit is not None:
             # The activity catalog: a known everyday activity, tagged (or filed as an errand) as is.
             root, path, method = governance.catalog_target(hit)
             errand = hit.is_errand
             routed = governance.catalog_snapshot(hit)
+            node_id = hit.paths[0].node_id if hit.paths else None
             if len(hit.paths) > 1:
                 route_paths = hit.items()
         else:
@@ -150,20 +182,9 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 elif result.confident:
                     root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
                     route_paths = result.paths
-        if not path and not errand and (semantic or complete):
+                    node_id = result.paths[0].get("node_id")
+        if not path and not errand and complete:
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
-        if not path and not errand and semantic:
-            from .semantic import candidates
-            ranked = semantic.rank(row, candidates(tags, hint))
-            tags_by_id = {t["id"]: t for t in tags}
-            tags = [tags_by_id[item.tag_id] for item, *_ in ranked if item.tag_id is not None]
-            result = semantic.choose(row, ranked)
-            if result:
-                item, support = result
-                root, path, existing = item.root, list(item.path), item.tag_id
-                method = "nlp"
-            elif not complete:
-                method = "needs_context"
         if not path and not errand and complete and stats["calls"] < limit:
             stats["calls"] += 1
             try:
@@ -171,6 +192,7 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 if selection:
                     root, path, existing = selection.category, selection.path, selection.tag_id
                     method = "provider"
+                    node_id = governance.tree_node_id(root, path)
                 else:
                     method = "needs_context"
             except Exception:
@@ -205,24 +227,30 @@ def run(complete=None, model="", limit=10, *, semantic=None, mode=None, profile=
                 tag = existing or (governance.resolve_tag(cur,root,path) if path else None)
                 new_tags = [tag] if tag else []
             tag = new_tags[0] if new_tags else None
-            if set(new_tags) != links:
+            relinked = set(new_tags) != links
+            if relinked:
                 for stale in links - set(new_tags):
                     cur.execute("DELETE FROM task_tags WHERE task_id=%s AND tag_id=%s",(row["id"],stale))
                 for fresh in new_tags:
                     if fresh not in links:
                         cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)",(row["id"],fresh))
-            decision = dict(policy_version=2,policy=policy,catalog_revision=taxonomy.revision(),method=method,tag_id=tag,path=path,hint=hint,
+            decision = dict(policy_version=2,policy=policy,catalog_revision=taxonomy.revision(),method=method,tag_id=tag,node_id=node_id,path=path,hint=hint,
                             assigned_category=root,input_title=row["title"],input_description=row["description"],
                             attempted_at=datetime.now(timezone.utc).isoformat(), **routed)
+            decision.update(identity)
             if len(new_tags) > 1:
                 decision["tag_ids"] = new_tags
             decision["kind"] = "errand" if errand else "task"
-            if support is not None:
-                decision.update(encoder="all-MiniLM-L6-v2", verifier="nli-deberta-v3-xsmall", entailment=support)
             if complete and method in ("provider", "needs_context"):
                 decision["model"] = model
             if selection:
                 decision["evidence_source"] = selection.evidence_source
             cur.execute("UPDATE tasks SET classification=%s,category=%s WHERE id=%s",(json.dumps(decision),root,row["id"]))
+            if relinked:
+                router.record_feedback(
+                    cur, row["id"], current["classification"], kind="resuggest",
+                    corrected_tag_ids=new_tags, corrected_category=None if new_tags else root,
+                    source="daily", actor="daily", previous_tag_ids=sorted(links),
+                )
             stats["errands" if errand else ("classified" if tag else "pending")] += 1
     return stats
