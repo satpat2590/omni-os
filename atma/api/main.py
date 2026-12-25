@@ -2,8 +2,10 @@
 """The legacy FastAPI surface over Dharma: HTTP adapters only. Add nothing here.
 
 The bridge (``atma/mcp/local_server.py``) is Atma's HTTP API. This stays only for installs that still
-run it, or ``atma_remote_server.py``, which calls it. What it can do that the bridge can't: set a
-task's category, priority, due date or assignee, and let a named agent act as its own user.
+run it. What it can do that the bridge can't: set a task's category, priority, due date or assignee,
+and let a named agent act as its own user. Named-agent callers use the same owner-scoped ``/api/*``
+handlers as the owner principal; ``_task_owned_by`` is the single ownership check (404 for a missing
+row or one owned by someone else).
 
 The domain logic is in ``utils/dharma.py`` and ``utils/skill_tree.py``. Import it from there, not
 from here: importing this module builds an app and loads ``.env``.
@@ -18,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from dotenv import load_dotenv
-from utils.auth import AgentPrincipal, principal_scope, require_read_agent, require_write_agent, user_for_agent
+from utils.auth import AgentPrincipal, principal_scope, require_read_agent, require_write_agent
 from utils.data import (
     CompletionActionResponse,
     CompletionData,
@@ -246,15 +248,6 @@ async def head_root():
     This is often used for health checks.
     """
     return  # Returning nothing (or an empty string) is sufficient for HEAD (exquisite dome)
-
-
-@app.get("/api/agent/me")
-async def get_authenticated_agent(agent: AgentPrincipal = Depends(require_read_agent)):
-    """Return the authenticated agent principal for integration testing."""
-    return {
-        "agent": agent.name,
-        "scopes": sorted(agent.scopes),
-    }
 
 
 @app.get("/api/tasks", response_model=List[TaskResponse])
@@ -590,176 +583,6 @@ async def get_skill_tree_category(
     if detail is None:
         raise HTTPException(status_code=404, detail="Category not found")
     return detail
-
-
-######## Agent-only API surface for Hermes / MCP wrappers
-
-@app.get("/api/agent/tasks", response_model=List[TaskResponse])
-async def agent_get_active_tasks(
-    category: Optional[str] = None,
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-scoped active task listing. Filters by agent's assigned tasks."""
-    tasks = fetch_tasks(active_only=True, assigned_to=user_for_agent(agent.name))
-    tasks = filter_tasks_by_category(tasks, category)
-    tasks.sort(key=lambda t: t.get("id", 0))
-    return tasks
-
-
-@app.get("/api/agent/tasks/remainder", response_model=List[TaskRemainderResponse])
-async def agent_get_tasks_with_remainder(
-    category: Optional[str] = None,
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-scoped active tasks with time remaining."""
-    now = datetime.now(timezone.utc)
-    tasks = fetch_tasks(active_only=True, assigned_to=user_for_agent(agent.name))
-    tasks = filter_tasks_by_category(tasks, category)
-    tasks.sort(key=due_sort_key)
-    return [with_time_remaining(task, now) for task in tasks]
-
-
-@app.get("/api/agent/tasks/overdue", response_model=List[TaskRemainderResponse])
-async def agent_get_overdue_tasks(
-    category: Optional[str] = None,
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-scoped overdue task view."""
-    now = datetime.now(timezone.utc)
-    tasks = fetch_tasks(active_only=True, assigned_to=user_for_agent(agent.name))
-    tasks = filter_tasks_by_category(tasks, category)
-    overdue_tasks, _, _ = classify_active_tasks(tasks, DEFAULT_DUE_SOON_HOURS, now)
-    return [with_time_remaining(task, now) for task in overdue_tasks]
-
-
-@app.get("/api/agent/tasks/due-soon", response_model=List[TaskRemainderResponse])
-async def agent_get_due_soon_tasks(
-    hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
-    category: Optional[str] = None,
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-scoped near-due task view."""
-    now = datetime.now(timezone.utc)
-    tasks = fetch_tasks(active_only=True, assigned_to=user_for_agent(agent.name))
-    tasks = filter_tasks_by_category(tasks, category)
-    _, due_soon_tasks, _ = classify_active_tasks(tasks, hours, now)
-    return [with_time_remaining(task, now) for task in due_soon_tasks]
-
-
-@app.post("/api/agent/tasks", response_model=TaskResponse)
-async def agent_create_task(
-    task: TaskCreate,
-    agent: AgentPrincipal = Depends(require_write_agent),
-):
-    """Agent-safe task creation endpoint. Auto-sets created_by to agent's user mapping."""
-    if not task.created_by:
-        task.created_by = user_for_agent(agent.name)
-    if not task.assigned_to:
-        task.assigned_to = user_for_agent(agent.name)
-    return await create_task(task, agent)
-
-
-def _agent_owns_task(task_id: int, agent: AgentPrincipal) -> Dict:
-    """Load a task and enforce that it is owned by the agent's mapped user."""
-    mapped_user = user_for_agent(agent.name)
-    resp = db.table("tasks").select("*").eq("id", task_id).execute()
-    if not resp.data:
-        raise HTTPException(status_code=404, detail="Task not found")
-    task_row = resp.data[0]
-
-    # Ownership: the task's assigned user must resolve to the agent's mapped user.
-    assigned_id = task_row.get("assigned_to")
-    owner_name = _resolve_user_name(assigned_id) if assigned_id else None
-    if mapped_user and owner_name and owner_name != mapped_user:
-        raise HTTPException(
-            status_code=403,
-            detail=f"Agent '{agent.name}' may not modify a task owned by '{owner_name}'",
-        )
-    return task_row
-
-
-@app.patch("/api/agent/tasks/{task_id}", response_model=TaskResponse)
-async def agent_update_task(
-    task_id: int,
-    task: TaskUpdate,
-    agent: AgentPrincipal = Depends(require_write_agent),
-):
-    """Agent-safe task update endpoint."""
-    _agent_owns_task(task_id, agent)
-    return await update_task(task_id, task, agent)
-
-
-@app.post("/api/agent/tasks/{task_id}/complete", response_model=CompletionActionResponse)
-async def agent_complete_task(
-    task_id: int,
-    completion_data: Optional[CompletionData] = None,
-    agent: AgentPrincipal = Depends(require_write_agent),
-):
-    """Agent-safe task completion endpoint."""
-    _agent_owns_task(task_id, agent)
-    return await complete_task(task_id, completion_data, agent)
-
-
-@app.get("/api/agent/completed", response_model=List[CompletionResponse])
-async def agent_get_completed_tasks(
-    limit: int = 50,
-    offset: int = 0,
-    task_id: Optional[int] = Query(None, ge=1),
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-safe completed task history endpoint, scoped to the agent's ownership.
-
-    ``task_id`` keeps one task's history inside that same scope.
-    """
-    return _scoped_completion_history(agent, limit=limit, offset=offset, task_id=task_id)
-
-
-@app.patch("/api/agent/completed/{completion_id}")
-async def agent_update_completion_notes(
-    completion_id: int,
-    update: CompletionUpdate,
-    agent: AgentPrincipal = Depends(require_write_agent),
-):
-    """Agent-safe completion note update endpoint."""
-    _completion_owned_by(completion_id, agent)
-    return await update_completion_notes(completion_id, update, agent)
-
-
-@app.get("/api/agent/summary/domains", response_model=DomainSummaryResponse)
-async def agent_get_domain_summary(
-    hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
-    recent_completion_limit: int = Query(10, ge=1, le=50),
-    credit: CreditFilter = Query("all"),
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-safe domain summary endpoint."""
-    return await get_domain_summary(hours=hours, recent_completion_limit=recent_completion_limit, credit=credit)
-
-
-@app.get("/api/agent/summary/maintenance", response_model=MaintenanceSnapshotResponse)
-async def agent_get_maintenance_snapshot(
-    hours: int = Query(DEFAULT_DUE_SOON_HOURS, ge=1, le=168),
-    stale_days: int = Query(DEFAULT_STALE_DAYS, ge=1, le=90),
-    recent_completion_limit: int = Query(10, ge=1, le=50),
-    credit: CreditFilter = Query("all"),
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-safe maintenance snapshot endpoint."""
-    return await get_maintenance_snapshot(
-        hours=hours,
-        stale_days=stale_days,
-        recent_completion_limit=recent_completion_limit,
-        credit=credit,
-    )
-
-
-@app.get("/api/agent/skill-tree")
-async def agent_get_skill_tree(
-    credit: CreditFilter = Query("all"),
-    agent: AgentPrincipal = Depends(require_read_agent),
-):
-    """Agent-safe skill tree endpoint."""
-    return await get_skill_tree(credit=credit)
 
 
 ######## Dokim Verification Engine API (OMNI-126)

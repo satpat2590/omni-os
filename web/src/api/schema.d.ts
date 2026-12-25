@@ -1397,6 +1397,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exams a guide offered, the owner's answers, and the results
+         * @description Needs the `read` permission.
+         */
+        get: operations["listExamOffers"];
+        put?: never;
+        /**
+         * Offer the owner an exam. It replaces an offer still waiting
+         * @description Needs the `manage` permission.
+         */
+        post: operations["offerExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/offers/{offer_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The owner's yes or no. A yes starts the exam
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["replyToExamOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/written": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an exam a guide wrote for a subject Atma has none for
+         * @description Needs the `manage` permission.
+         */
+        post: operations["writeExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/sessions": {
         parameters: {
             query?: never;
@@ -2114,6 +2180,57 @@ export interface components {
             response?: string | null;
         };
         /**
+         * ExamOfferBody
+         * @description ``POST /api/exams/offers``.
+         */
+        ExamOfferBody: {
+            /** Exam */
+            exam: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "placement" | "level" | "check";
+            /**
+             * Level
+             * @default null
+             */
+            level?: string | null;
+            /**
+             * Skill
+             * @default null
+             */
+            skill?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason?: string;
+            /**
+             * Task Id
+             * @default null
+             */
+            task_id?: number | null;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * ExamOfferReply
+         * @description ``POST /api/exams/offers/{offer_id}/reply``.
+         */
+        ExamOfferReply: {
+            /** Accept */
+            accept: boolean;
+            /**
+             * Audio
+             * @default true
+             */
+            audio?: boolean;
+        };
+        /**
          * ExamStart
          * @description ``POST /api/exams/sessions``. ``level`` for a level exam; ``level`` and ``skill`` for a skill check.
          */
@@ -2259,6 +2376,21 @@ export interface components {
         NewCalendarFeed: {
             /** Name */
             name: string;
+        };
+        /**
+         * NewExam
+         * @description ``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.
+         */
+        NewExam: {
+            /** Exam */
+            exam: {
+                [key: string]: unknown;
+            };
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
         /**
          * NewTask
@@ -3290,6 +3422,8 @@ export interface components {
             language: string;
             speech: string;
             note: string;
+            /** @description The guide that wrote it, unreviewed. Empty when it ships with Atma */
+            author: string;
             pass_overall: number;
             pass_skill: number;
             /** @description The highest level whose latest result is a pass. */
@@ -3299,6 +3433,48 @@ export interface components {
             skills: components["schemas"]["ExamSkill"][];
             open_session: string | null;
             history: components["schemas"]["ExamHistoryEntry"][];
+        };
+        ExamOffer: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "declined" | "replaced" | "expired";
+            from: string;
+            reason: string;
+            exam: string;
+            exam_name: string;
+            /** @description The guide that wrote the exam, unreviewed, or empty */
+            exam_author: string;
+            /** @enum {string} */
+            kind: "placement" | "level" | "check";
+            level: string | null;
+            level_name: string | null;
+            skill: string | null;
+            skill_name: string | null;
+            questions: number;
+            /** @description A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma */
+            self_verifies: boolean;
+            task_id: number | null;
+            task: string | null;
+            session_id: string | null;
+            session_status: string | null;
+            result: components["schemas"]["ExamResult"] | null;
+            /** Format: date-time */
+            created_at: string;
+            answered_at: string | null;
+        };
+        ExamOfferAnswer: {
+            session: components["schemas"]["ExamSession"] | null;
+        };
+        WrittenExam: {
+            exam: string;
+            name: string;
+            revision: number;
+            levels: {
+                id: string;
+                name: string;
+                skills: string[];
+            }[];
         };
         TimedTask: components["schemas"]["Task"] & ({
             time_remaining: number | null;
@@ -5454,6 +5630,121 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listExamOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOffer"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    offerExam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamOfferBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOffer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    replyToExamOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamOfferReply"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOfferAnswer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    writeExam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExam"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenExam"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
         };
     };
     startExam: {

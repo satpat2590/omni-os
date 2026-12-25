@@ -258,6 +258,7 @@ PATH_PARAMETERS = {
         "username": {"type": "string"},
         "connection_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "offer_id": {"type": "string", "format": "uuid"},
         "completion_id": {"type": "integer"},
         "plugin_id": {"type": "string"},
         "tag_id": {"type": "integer", "minimum": 1},

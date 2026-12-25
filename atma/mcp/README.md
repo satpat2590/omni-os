@@ -46,11 +46,15 @@ python3 atma_pair.py https://my-mac.local:8766 K7QW2-M9XRT --fingerprint SHA256:
 How the pieces fit:
 
 - A code is single-use and expires. Only its SHA-256 is stored (migration 013), and the invite stays on record with the connection it created.
-- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. It also returns `commit` (the checkout git SHA), `web_build` (the SHA stamped into the served app), and `web_stale` (true when that app does not match `web/`). `version` stays `1`. The OpenAPI document's version stays `1.0.0`. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
+- `POST /api/pair`, `GET /.well-known/atma` and `GET /api/openapi.json` need no credential. Discovery returns the MCP URL, the REST base, the OpenAPI URL, the auth scheme, the pairing endpoint and the CA fingerprint, and no owner data. MCP clients that probe OAuth after a 401 can read `GET /.well-known/oauth-protected-resource` without a credential; that document names this bridge as a bearer resource and does not list an authorization server. `GET /.well-known/oauth-authorization-server` and `GET /.well-known/openid-configuration` answer 404 JSON: this bridge does not offer OAuth. It also returns `commit` (the checkout git SHA), `web_build` (the SHA stamped into the served app), and `web_stale` (true when that app does not match `web/`). `version` stays `1`. The OpenAPI document's version stays `1.0.0`. The CA itself is at `/.well-known/atma/ca.pem` (`ATMA_TLS_CA`, or `ca.pem` beside `ATMA_TLS_CERT`). Every other path still needs a bearer credential.
 - A wrong, expired or used code gets the same answer. After 10 failures from one address, or 60 in total, within a minute, pairing answers 429 for a minute.
 - A client that loses the pairing response needs a new code. Revoke the connection with `revoke` as usual.
 
 For a trusted client running on the same Mac account, copy the command and environment from [the client configuration](client.example.json) and replace both paths. The launcher starts a stdio MCP server. A client running arbitrary code as the Mac owner already has that account's filesystem permissions.
+
+`atma/mcp/run_atma_mcp.sh` starts the installed bridge for `stdio` (the default) and `streamable-http`. It looks for Python at `.omni-local/api/bin/python`, then `atma/api/.venv/bin/python`, then `atma/mcp/.venv/bin/python`, then `python3` on `PATH`. Stdio needs `ATMA_CONNECTION_FILE` (preferred) or `ATMA_TOKEN` (the secret printed by `atma_agent.py export --format env`). A missing credential, unreadable file, or unreachable database exits with one line on stderr and writes nothing to stdout. `ATMA_TRANSPORT=sse` is rejected; use `stdio` or `streamable-http`.
+
+A leftover `atma/mcp/.env` or `ATMA_BASE_URL` does not select a different server. The launcher always starts the installed bridge.
 
 ## Telegram phone pilot
 
@@ -205,7 +209,7 @@ For an agent running elsewhere, the Mac owner can start the authenticated Stream
 
 The installer does not publish an endpoint.
 
-Grok Bot documents both a command that runs on the bot's computer and a remote HTTPS MCP server with custom headers. For a hosted bot, configure the external URL and a dedicated grant. Start with read access and call `atma_whoami`. Bearer credentials, pre-issued or obtained by pairing, are supported. Clients that onboard only through an interactive OAuth flow need an authorization service with dynamic client registration and consent (planned). [Grok Bot connection options](https://docs.x.ai/grok-bot/computer-and-apps) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+Grok Bot documents both a command that runs on the bot's computer and a remote HTTPS MCP server with custom headers. For a hosted bot, configure the external URL and a dedicated grant. Start with read access and call `atma_whoami`. Bearer credentials, pre-issued or obtained by pairing, are supported. Clients that onboard only through an interactive OAuth flow need an authorization service with dynamic client registration and consent (planned). Until then, configure the bearer header; a 401 still means "send Authorization: Bearer", and the OAuth well-known URLs stay public so discovery does not itself demand a credential. [Grok Bot connection options](https://docs.x.ai/grok-bot/computer-and-apps) · [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 
 ## Write and refresh contract
 
@@ -227,5 +231,3 @@ When an activity came from a device or service, say so. Pass `evidence` to `atma
 Whether the completion counts as verified depends on the task's trust policy (`verification` on the task, see `docs/DATA-MODEL.md`): an agent's check-in with evidence that meets the policy is `verified`; without a policy, or without matching evidence, it stays `unverified` until the owner confirms it. A task whose policy does not accept agents refuses the check-in with 403.
 
 Call `atma_wait_for_progress` without a cursor for the active-task snapshot. Save its `revision` after processing the snapshot. Pass that revision as `after` on subsequent calls. A changed revision returns a new snapshot. An unchanged timeout returns only the cursor and `changed: false`. Reconnect using the last processed revision and reread history or tags when needed. Several committed changes may be covered by one snapshot. Consumers that need an individual record of every side effect will need a separate durable event log.
-
-The optional legacy launcher accepts `ATMA_BASE_URL` and the existing REST credentials for a trusted stdio client. Its tool contract predates the installed bridge. Use the installed bridge for scoped agents and remote clients.
