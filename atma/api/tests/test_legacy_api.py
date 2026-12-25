@@ -67,7 +67,7 @@ def test_completed_honors_task_id_and_rejects_unknown_params(api, clean_db):
     assert http.get("/api/completed", params={"task_id": 0}, headers=headers).status_code == 422
 
 
-def test_agent_completed_task_id_stays_inside_ownership(api, clean_db):
+def test_completed_task_id_stays_inside_ownership(api, clean_db):
     http, headers = api
     clean_db.query("insert into users (id, name, user_type) values (2, 'alice', 'agent')")
     owner_task, _other = _two_completions(http, headers, clean_db)
@@ -77,18 +77,33 @@ def test_agent_completed_task_id_stays_inside_ownership(api, clean_db):
     )[0]["id"]
     clean_db.query("insert into task_completions (task_id, notes) values (%s, 'alice notes')", (alice_task,))
 
-    owner = http.get("/api/agent/completed", params={"task_id": owner_task}, headers=headers)
+    owner = http.get("/api/completed", params={"task_id": owner_task}, headers=headers)
     assert owner.status_code == 200
     assert [row["task_id"] for row in owner.json()] == [owner_task]
 
-    alice = http.get("/api/agent/completed", params={"task_id": owner_task}, headers={"Authorization": "Bearer alice-token"})
+    alice = http.get("/api/completed", params={"task_id": owner_task}, headers={"Authorization": "Bearer alice-token"})
     assert alice.status_code == 200 and alice.json() == []
 
-    own = http.get("/api/agent/completed", params={"task_id": alice_task}, headers={"Authorization": "Bearer alice-token"})
+    own = http.get("/api/completed", params={"task_id": alice_task}, headers={"Authorization": "Bearer alice-token"})
     assert [row["task_id"] for row in own.json()] == [alice_task]
 
-    refused = http.get("/api/agent/completed", params={"stream": "cycles"}, headers=headers)
+    refused = http.get("/api/completed", params={"stream": "cycles"}, headers=headers)
     assert refused.status_code == 422 and [e["loc"][-1] for e in refused.json()["detail"]] == ["stream"]
+
+
+def test_retired_agent_routes_are_gone(api):
+    http, headers = api
+    for method, path in (
+        ("GET", "/api/agent/me"),
+        ("GET", "/api/agent/tasks"),
+        ("GET", "/api/agent/tasks/remainder"),
+        ("POST", "/api/agent/tasks"),
+        ("GET", "/api/agent/completed"),
+        ("GET", "/api/agent/summary/domains"),
+        ("GET", "/api/agent/skill-tree"),
+    ):
+        response = http.request(method, path, headers=headers, json={"title": "Nope"} if method == "POST" else None)
+        assert response.status_code == 404, f"{method} {path} -> {response.status_code}"
 
 
 def test_cors_origins_defaults_and_env(monkeypatch):
