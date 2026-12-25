@@ -920,10 +920,6 @@ def get_host_overview(
                 enabled_plugin_ids.add(str(item.get("plugin_id")))
     except Exception:
         pass
-    if registry is not None and getattr(registry, "plugins", None):
-        for plugin_id, plugin_entry in registry.plugins.items():
-            if getattr(plugin_entry, "enabled", False):
-                enabled_plugin_ids.add(str(plugin_id))
 
     ledger_ok, monthly_spend_usd, recent_failures = _ledger_overview_metrics(env)
     return {

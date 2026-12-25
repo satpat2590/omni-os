@@ -321,6 +321,22 @@ async def test_domains_crud_raga_mapping_and_traversal_blocking(clean_db, bridge
         assert "DELETE" in preflight.headers["access-control-allow-methods"]
 
 
+@pytest.mark.asyncio
+async def test_overview_counts_enabled_configs_only(clean_db, bridge, tmp_path):
+    from utils import plugins
+
+    _, viewer = connections.issue("viewer", ["read"])
+    env = _isolated_env(tmp_path)
+    Path(env["OMNI_HOST_REGISTRY_PATH"]).write_text(
+        "version: 1\nplugins: {spotify: {enabled: true}}\n"
+    )
+    plugins.enable_plugin("whoop", owner_id=connections.owner_id())
+    server, client = _connect(bridge, env)
+    async with server.session_manager.run(), client as http:
+        overview = await http.get("/api/host/overview", headers=_auth(viewer))
+        assert overview.json()["plugins_enabled"] == 1
+
+
 # ---------------------------------------------------------------- jobs & run ledger
 
 
