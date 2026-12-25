@@ -153,10 +153,14 @@ test("a check-in queued offline lands on its original routine day", async ({
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(page.getByRole("status").filter({ hasText: `Added “${title}”` })).toBeVisible();
 
-  // Control the clock: queue the check-in on Saturday, then replay on Monday across the boundary.
-  await page.clock.install({ time: new Date("2026-12-05T15:00:00Z") });
+  // The success message precedes the task refresh. Wait for the cached routine before going offline.
+  const complete = page.getByRole("button", { name: `Complete ${title}` });
+  await expect(complete).toBeVisible();
+
+  // Queue on Saturday, then replay on Monday across the week boundary.
+  await page.clock.setFixedTime(new Date("2026-12-05T15:00:00Z"));
   await context.setOffline(true);
-  await page.getByRole("button", { name: `Complete ${title}` }).click();
+  await complete.click();
   await page.getByLabel("Notes").fill("Saturday practice");
   await page.getByRole("button", { name: "Check in" }).click();
   await expect(page.getByRole("status").filter({ hasText: "You're offline" }).first()).toBeVisible();
