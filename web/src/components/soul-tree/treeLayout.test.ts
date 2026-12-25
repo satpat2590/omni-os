@@ -389,4 +389,288 @@ describe("buildSoulTreeLayout", () => {
       expect(Number.isFinite(edge.minX)).toBe(true);
     }
   });
+
+  it("clusters dense leaf siblings into a compact 2D golden-angle phyllotaxis rosette", () => {
+    let nextTagId = 100;
+    const leaves: SkillTreeNode[] = Array.from({ length: 30 }, (_, i) => {
+      const id = nextTagId++;
+      const isLit = i < 12;
+      return makeNode({
+        tag_id: id,
+        name: `Exercise ${String(i + 1).padStart(2, "0")}`,
+        category: "physical",
+        points: isLit ? (i + 1) * 10 : 0,
+        verified_points: isLit && i < 6 ? (i + 1) * 5 : 0,
+        active_tasks: i === 15 ? 1 : 0,
+        last_completed_at: isLit ? "2026-12-15T12:00:00Z" : null,
+      });
+    });
+
+    const tree = makeTree(
+      [
+        makeNode({
+          name: "Physical",
+          category: "physical",
+          points: 780,
+          verified_points: 105,
+          children: [
+            makeNode({
+              tag_id: 1,
+              name: "Strength",
+              category: "physical",
+              points: 780,
+              verified_points: 105,
+              last_completed_at: "2026-12-15T12:00:00Z",
+              children: leaves,
+            }),
+          ],
+        }),
+        makeNode({ name: "Mental", category: "mental" }),
+      ],
+      { points: 780, verified_points: 105 },
+    );
+
+    const nowMs = Date.parse("2026-12-16T00:00:00Z");
+    const layout = buildSoulTreeLayout(tree, "full", nowMs);
+
+    expect(layout.nodes.length).toBe(1 + 2 + 1 + 30);
+    expect(layout.edges.length).toBe(layout.nodes.length - 1);
+
+    const host = layout.byTagId.get(1);
+    expect(host).toBeDefined();
+    expect(host?.isLeaf).toBe(false);
+    expect(host?.isRosetteLeaf).toBe(false);
+    expect(host?.rosetteCenterId).toBeNull();
+
+    const rosetteLeaves = layout.nodes.filter((n) => n.isRosetteLeaf);
+    expect(rosetteLeaves.length).toBe(30);
+    for (const leaf of rosetteLeaves) {
+      expect(leaf.rosetteCenterId).toBe("tag:1");
+      expect(leaf.depth).toBe((host?.depth ?? 2) + 1);
+      expect(leaf.y).toBeLessThan(0);
+      expect(Number.isFinite(leaf.x)).toBe(true);
+      expect(Number.isFinite(leaf.angle)).toBe(true);
+      expect(leaf.x).toBeGreaterThanOrEqual(layout.bounds.minX);
+      expect(leaf.x).toBeLessThanOrEqual(layout.bounds.maxX);
+      expect(leaf.y).toBeGreaterThanOrEqual(layout.bounds.minY);
+      expect(leaf.y).toBeLessThanOrEqual(layout.bounds.maxY);
+    }
+
+    const rosetteEdges = layout.edges.filter((e) => e.isRosetteEdge);
+    expect(rosetteEdges.length).toBe(30);
+    for (const edge of rosetteEdges) {
+      expect(edge.sourceId).toBe("tag:1");
+      expect(edge.widthStart).toBeGreaterThanOrEqual(edge.widthEnd);
+      expect(edge.minX).toBeLessThanOrEqual(edge.maxX);
+      expect(edge.minY).toBeLessThanOrEqual(edge.maxY);
+    }
+
+    const nonRosetteEdges = layout.edges.filter((e) => !e.isRosetteEdge);
+    expect(nonRosetteEdges.length).toBe(3);
+
+    // Compact 2D spread (both X and Y span well above a 1D line and well under a huge arc).
+    const xs = rosetteLeaves.map((n) => n.x);
+    const ys = rosetteLeaves.map((n) => n.y);
+    const spanX = Math.max(...xs) - Math.min(...xs);
+    const spanY = Math.max(...ys) - Math.min(...ys);
+    expect(spanX).toBeGreaterThan(30);
+    expect(spanX).toBeLessThan(160);
+    expect(spanY).toBeGreaterThan(30);
+    expect(spanY).toBeLessThan(160);
+  });
+
+  it("generates volumetric foliage crowns with finite radii and deterministic sparks", () => {
+    let nextTagId = 500;
+    const rosetteLeaves: SkillTreeNode[] = Array.from({ length: 10 }, (_, i) =>
+      makeNode({
+        tag_id: nextTagId++,
+        name: `Skill ${i + 1}`,
+        category: "physical",
+        points: i < 5 ? 20 : 0,
+        verified_points: i < 2 ? 10 : 0,
+        last_completed_at: i === 0 ? "2026-12-15T08:00:00Z" : null,
+      }),
+    );
+
+    const tree = makeTree(
+      [
+        makeNode({
+          name: "Physical",
+          category: "physical",
+          points: 100,
+          verified_points: 20,
+          children: [
+            makeNode({
+              tag_id: 50,
+              name: "Strength",
+              category: "physical",
+              points: 100,
+              verified_points: 20,
+              children: rosetteLeaves,
+            }),
+          ],
+        }),
+        makeNode({
+          name: "Mental",
+          category: "mental",
+          points: 40,
+          children: [
+            makeNode({ tag_id: 60, name: "Focus", category: "mental", points: 25 }),
+            makeNode({ tag_id: 61, name: "Memory", category: "mental", points: 15 }),
+          ],
+        }),
+      ],
+      { points: 140, verified_points: 20 },
+    );
+
+    const nowMs = Date.parse("2026-12-16T00:00:00Z");
+    const layoutA = buildSoulTreeLayout(tree, "full", nowMs);
+    const layoutB = buildSoulTreeLayout(tree, "full", nowMs);
+
+    expect(layoutA.crowns.length).toBeGreaterThanOrEqual(2);
+    // Physical has a depth-2 rosette crown, so depth-1 Physical should not double-stack.
+    expect(layoutA.crowns.some((c) => c.nodeId === "tag:50" && c.isRosette)).toBe(true);
+    expect(layoutA.crowns.some((c) => c.nodeId === "cat:physical")).toBe(false);
+    // Mental has only depth-2 leaf children (no depth-2 crowns), so depth-1 Mental gets a crown.
+    expect(layoutA.crowns.some((c) => c.nodeId === "cat:mental" && !c.isRosette)).toBe(true);
+
+    const rosetteCrown = layoutA.crowns.find((c) => c.nodeId === "tag:50");
+    expect(rosetteCrown?.hasHotDescendant).toBe(true);
+
+    for (const crown of layoutA.crowns) {
+      expect(Number.isFinite(crown.x)).toBe(true);
+      expect(Number.isFinite(crown.y)).toBe(true);
+      expect(Number.isFinite(crown.radius)).toBe(true);
+      expect(crown.radius).toBeGreaterThanOrEqual(26);
+      expect(crown.radius).toBeLessThanOrEqual(125);
+      expect(crown.sparks.length).toBeGreaterThanOrEqual(4);
+      expect(crown.sparks.length).toBeLessThanOrEqual(18);
+      for (const spark of crown.sparks) {
+        expect(Number.isFinite(spark.dx)).toBe(true);
+        expect(Number.isFinite(spark.dy)).toBe(true);
+        expect(Math.hypot(spark.dx, spark.dy)).toBeLessThanOrEqual(crown.radius * 0.78 + 1e-6);
+      }
+    }
+
+    // Deterministic sparks across runs.
+    expect(layoutB.crowns).toEqual(layoutA.crowns);
+  });
+
+  it("applies active horizon bonsai pruning on mature trees with 150+ lit nodes", () => {
+    const nowMs = Date.parse("2026-12-16T00:00:00Z");
+    const hotTs = "2026-12-14T00:00:00Z"; // 2 days ago (hot)
+    const calmTs = "2026-08-01T00:00:00Z"; // > 90 days ago (calm)
+
+    let nextTagId = 1000;
+    const hotIds: number[] = [];
+    const activeTaskIds: number[] = [];
+    const topCalmIds: number[] = [];
+    const droppedCalmIds: number[] = [];
+
+    const branches: SkillTreeNode[] = Array.from({ length: 4 }, (_, bIdx) => {
+      const children: SkillTreeNode[] = [];
+      let branchPts = 0;
+
+      // 5 hot leaves per branch (20 total)
+      for (let i = 0; i < 5; i += 1) {
+        const id = nextTagId++;
+        hotIds.push(id);
+        branchPts += 20;
+        children.push(
+          makeNode({
+            tag_id: id,
+            name: `hot-${bIdx}-${i}`,
+            category: "physical",
+            points: 20,
+            last_completed_at: hotTs,
+          }),
+        );
+      }
+
+      // 2 active-task calm leaves per branch (8 total)
+      for (let i = 0; i < 2; i += 1) {
+        const id = nextTagId++;
+        activeTaskIds.push(id);
+        branchPts += 10;
+        children.push(
+          makeNode({
+            tag_id: id,
+            name: `active-${bIdx}-${i}`,
+            category: "physical",
+            points: 10,
+            active_tasks: 1,
+            last_completed_at: calmTs,
+          }),
+        );
+      }
+
+      // 35 calm leaves per branch (140 total) — only top 3 highest-point kept per branch!
+      for (let i = 0; i < 35; i += 1) {
+        const id = nextTagId++;
+        const pts = 100 - i;
+        branchPts += pts;
+        if (i < 3) topCalmIds.push(id);
+        else droppedCalmIds.push(id);
+        children.push(
+          makeNode({
+            tag_id: id,
+            name: `calm-${bIdx}-${String(i).padStart(2, "0")}`,
+            category: "physical",
+            points: pts,
+            last_completed_at: calmTs,
+          }),
+        );
+      }
+
+      return makeNode({
+        tag_id: 900 + bIdx,
+        name: `Branch ${bIdx}`,
+        category: "physical",
+        points: branchPts,
+        last_completed_at: hotTs,
+        children,
+      });
+    });
+
+    const totalPts = branches.reduce((sum, b) => sum + b.points, 0);
+    const matureTree = makeTree(
+      [
+        makeNode({
+          name: "Physical",
+          category: "physical",
+          points: totalPts,
+          last_completed_at: hotTs,
+          children: branches,
+        }),
+      ],
+      { points: totalPts, last_completed_at: hotTs },
+    );
+
+    const living = buildSoulTreeLayout(matureTree, "living", nowMs);
+    expect(living.edges.length).toBe(living.nodes.length - 1);
+
+    // Every hot leaf and active-task leaf is preserved.
+    for (const id of hotIds) {
+      expect(living.byTagId.has(id)).toBe(true);
+    }
+    for (const id of activeTaskIds) {
+      expect(living.byTagId.has(id)).toBe(true);
+    }
+    // Top 3 highest-point calm leaves per branch are preserved.
+    for (const id of topCalmIds) {
+      expect(living.byTagId.has(id)).toBe(true);
+    }
+    // Remaining 32 calm leaves per branch are folded into hiddenChildren.
+    for (const id of droppedCalmIds) {
+      expect(living.byTagId.has(id)).toBe(false);
+    }
+
+    // Each branch becomes a cluster crown folding its 32 dropped calm leaves.
+    for (let bIdx = 0; bIdx < 4; bIdx += 1) {
+      const branchNode = living.byTagId.get(900 + bIdx);
+      expect(branchNode?.isCluster).toBe(true);
+      expect(branchNode?.hiddenChildren).toBe(32);
+      expect(living.crowns.some((c) => c.nodeId === `tag:${900 + bIdx}`)).toBe(true);
+    }
+  });
 });

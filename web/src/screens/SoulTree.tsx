@@ -888,6 +888,21 @@ export function SoulTree({
                   </span>
                 </li>
                 <li className="flex items-center gap-2.5">
+                  <span
+                    className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(52, 211, 153, 0.55) 0%, rgba(52, 211, 153, 0.14) 68%, transparent 100%)",
+                    }}
+                  >
+                    <span className="h-1 w-1 rounded-full bg-emerald-200" />
+                  </span>
+                  <span>
+                    <strong style={{ color: "var(--ink-primary)" }}>Foliage cloud &amp; stars:</strong>{" "}
+                    grouped skill constellation — hover to bloom or zoom in to part the canopy
+                  </span>
+                </li>
+                <li className="flex items-center gap-2.5">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-emerald-400/50 bg-emerald-400/20" />
                   <span>
                     <strong style={{ color: "var(--ink-primary)" }}>Faint bud:</strong> dormant growth
