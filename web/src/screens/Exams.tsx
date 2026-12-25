@@ -40,9 +40,22 @@ function sessionTitle(exam: Exam, s: { kind: string; level: string; skill?: stri
 }
 
 /** Level exams: find your level in a subject, sit one level, or check one skill. */
-export function Exams({ conn, onFinished }: { conn: Connection; onFinished: () => void }) {
+export function Exams({
+  conn,
+  onFinished,
+  onSitting,
+}: {
+  conn: Connection;
+  onFinished: () => void;
+  onSitting?: (sitting: boolean) => void;
+}) {
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [session, setSession] = useState<ExamSession | null>(null);
+  const sitting = session !== null;
+  useEffect(() => {
+    onSitting?.(sitting);
+    return () => onSitting?.(false);
+  }, [sitting, onSitting]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

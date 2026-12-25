@@ -3318,6 +3318,8 @@ export interface components {
             skill: string | null;
             skill_name: string | null;
             questions: number;
+            /** @description A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma */
+            self_verifies: boolean;
             task_id: number | null;
             task: string | null;
             session_id: string | null;

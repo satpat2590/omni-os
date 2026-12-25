@@ -35,7 +35,12 @@ where they say yes or no.
 - `placement` when they have no level yet. `check` for one skill after practice. `level` when they are ready
   to move up; Atma refuses a level until the one before it is passed.
 - Give one honest sentence as the reason. Pass `task_id` when it is for something in their Dharma.
-- Tell them the offer is waiting in Atma, then wait. A no is final for today: carry on teaching.
+- For an exam you wrote, `self_verifies` in the reply says whether a pass will count for the task. If it is
+  false because the task isn't filed, ask where it belongs and file it with `atma_reclassify_task`.
+- Tell them the offer is waiting in Atma, then wait. A no covers the whole subject for today: carry on teaching. They can
+  still take any exam from the Exams screen.
+- If they fail, teach what they missed. A retake from the Exams screen within a day still counts for the task.
+- For a routine, the exam counts for the check-in made the same day, before or after it.
 - Never ask for, guess or discuss answers to an exam that is open. Afterwards, read the scores with
   `atma_list_exam_offers` and teach the weak skills.
 

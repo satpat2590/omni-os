@@ -12,7 +12,7 @@ send it again with a new `request_id`.
   "note": "What this covers and what it leaves out.",
   "skills": [{"id": "greetings", "name": "Greetings", "node": "mental/languages", "strand": "vocabulary"}],
   "levels": [{"id": "level-1", "name": "First words", "description": "Greet someone and say thank you.",
-              "draw": {"greetings": 5}}],
+              "draw": {"greetings": 10}}],
   "bank": {"level-1": {"greetings": [
     {"instruction": "Choose the meaning.", "target": true,
      "choices": [{"q": "ሰላም", "a": ["Hello", "Water", "House", "Bread"], "choices_target": false,
@@ -24,10 +24,11 @@ send it again with a new `request_id`.
 - **node** is the closest existing Soul Tree node, such as `mental/languages` when the language has none.
 - **strand** is one of script, vocabulary, grammar, reading, listening, speaking, writing, or knowledge (the
   default, for anything that isn't a language). List speaking and writing with `"tested": false`.
-- **draw** is how many questions a level asks per skill. Each skill needs at least 10 questions in each level
-  that asks it, and at least twice what the level draws.
+- **draw** is how many questions a level asks per skill. A level asks at least 10 in all. The bank needs at
+  least 10 for each skill in each level, and at least twice what the level draws, so a retake differs.
 - **choices**: four answers, the right one first. Atma shuffles them. `target` says the question is in the
   language being learned; `choices_target` says the same of the answers.
+- Every answer is 1 to 200 characters of text.
 - Atma sets the pass mark: 80% overall and 60% in every skill.
 
 Good questions:

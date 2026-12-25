@@ -9393,6 +9393,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "self_verifies": {
+            "type": "boolean",
+            "description": "A pass can self-verify the task's check-in. Only for an exam a guide wrote; Dokim decides for one that ships with Atma"
+          },
           "task_id": {
             "anyOf": [
               {
@@ -9474,6 +9478,7 @@
           "skill",
           "skill_name",
           "questions",
+          "self_verifies",
           "task_id",
           "task",
           "session_id",

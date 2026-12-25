@@ -86,8 +86,9 @@ def offer_exam(credential, request_id: RequestId, exam: Slug, kind: Kind, level:
     """Offer the owner an exam. It opens in their Atma app, where they say yes or no and answer the
     questions; you never ask or grade them. Get exam, level and skill IDs from atma_list_exams.
     kind is placement (find their level), level (name the level) or check (ten questions; name the level
-    and skill). Give a one-sentence reason, and the task_id it is for. Read the answer and the result
-    with atma_list_exam_offers."""
+    and skill). Give a one-sentence reason, and the task_id it is for. For an exam you wrote,
+    self_verifies says whether a pass will count for that task: it must be filed under a mental node
+    (atma_reclassify_task). Read the answer and the result with atma_list_exam_offers."""
     fields = dict(exam=exam, kind=kind, level=level, skill=skill, reason=reason, task_id=task_id)
     return _guide(credential, request_id, "offer_exam", fields,
                   lambda cur, owner, author: guide_exams.offer(cur, owner, author, exam, kind, level=level,
@@ -99,11 +100,11 @@ def write_exam(credential, request_id: RequestId, exam: dict[str, Any]) -> dict[
     wrote it and that nobody has reviewed it. exam is:
     {"id": "amharic", "name": "Amharic", "language": "am", "node": "mental/languages",
      "skills": [{"id": "greetings", "name": "Greetings", "node": "mental/languages"}],
-     "levels": [{"id": "level-1", "name": "First words", "description": "...", "draw": {"greetings": 5}}],
+     "levels": [{"id": "level-1", "name": "First words", "description": "...", "draw": {"greetings": 10}}],
      "bank": {"level-1": {"greetings": [{"instruction": "Choose the meaning.", "target": true,
        "choices": [{"q": "ሰላም", "a": ["Hello", "Water", "House", "Thank you"], "why": "..."}]}]}}}
-    The right answer comes first; Atma shuffles them. Each skill needs at least 10 questions per level, and
-    twice what the level draws. node is the closest existing Soul Tree node. Writing the same id again
+    The right answer comes first; Atma shuffles them. A level asks at least 10 questions in
+    all, and the bank holds twice what each skill draws. node is the closest existing Soul Tree node. Writing the same id again
     makes a new revision. Problems come back as a list: fix them all and send it again."""
     return _guide(credential, request_id, "write_exam", {"exam": exam},
                   lambda cur, owner, author: guide_exams.write(cur, owner, author, exam))
@@ -226,7 +227,10 @@ EXAM_RESPONSE_SCHEMAS = {
         "from": _TEXT, "reason": _TEXT, "exam": _TEXT, "exam_name": _TEXT,
         "exam_author": {"type": "string", "description": "The guide that wrote the exam, unreviewed, or empty"},
         "kind": _KIND, "level": nullable(_TEXT), "level_name": nullable(_TEXT), "skill": nullable(_TEXT),
-        "skill_name": nullable(_TEXT), "questions": _COUNT, "task_id": nullable({"type": "integer"}),
+        "skill_name": nullable(_TEXT), "questions": _COUNT,
+        "self_verifies": {"type": "boolean", "description": "A pass can self-verify the task's check-in. Only for an exam a "
+                                                          "guide wrote; Dokim decides for one that ships with Atma"},
+        "task_id": nullable({"type": "integer"}),
         "task": nullable(_TEXT), "session_id": nullable({"type": "string", "format": "uuid"}),
         "session_status": nullable(_TEXT), "result": nullable(ref("ExamResult")), "created_at": _TIME,
         "answered_at": nullable(_TIME)}),

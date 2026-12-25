@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS public.exam_offers (
     owner_id    INTEGER     NOT NULL REFERENCES public.users(id),
     author      TEXT        NOT NULL,
     exam        TEXT        NOT NULL,
+    revision    INTEGER     NOT NULL,          -- what the owner said yes to, even if the exam is rewritten
     kind        TEXT        NOT NULL CHECK (kind IN ('placement', 'level', 'check')),
     level       TEXT,
     skill       TEXT,

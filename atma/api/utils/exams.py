@@ -409,9 +409,10 @@ def sitting(pack: Pack, kind: str, level: Optional[str], skill: Optional[str]) -
 
 
 def start(cur, owner_id: int, exam_id: str, kind: str, *, level: Optional[str] = None, skill: Optional[str] = None,
-          audio: bool = True, rng: Optional[random.Random] = None) -> Dict[str, Any]:
-    """Start a session, or return the open one when it is the same request again."""
-    pack = get_pack(exam_id, cur, owner_id)
+          audio: bool = True, rng: Optional[random.Random] = None, revision: Optional[int] = None) -> Dict[str, Any]:
+    """Start a session, or return the open one when it is the same request again. ``revision`` picks one
+    revision of an exam a guide wrote; the latest is the default."""
+    pack = get_pack(exam_id, cur, owner_id, revision)
     chosen, wanted = sitting(pack, kind, level, skill)
 
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"exam:{int(owner_id)}:{pack.id}",))
