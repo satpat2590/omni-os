@@ -5,7 +5,13 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import type { SoulTreePulse } from "../../screens/SoulTree";
 import { type AtmaAura, type DomainPalette, domainPalette } from "../../theme/domains";
 import { formatCompactCount, formatRecency } from "./treeIndex";
-import { type LayoutEdge, type LayoutNode, seededJitter, type TreeLayout } from "./treeLayout";
+import {
+  type CrownSpark,
+  type LayoutEdge,
+  type LayoutNode,
+  seededJitter,
+  type TreeLayout,
+} from "./treeLayout";
 
 export interface TreeCanvasHandle {
   zoomIn: () => void;
@@ -65,10 +71,12 @@ interface LabelRect {
 }
 
 const GLOW_SPRITE_SIZE = 64;
+const FOLIAGE_SPRITE_SIZE = 96;
 const PULSE_DURATION_MS = 2200;
 const MINIMAP_W = 148;
 const MINIMAP_H = 104;
 const spriteCache = new Map<string, HTMLCanvasElement>();
+const foliageSpriteCache = new Map<string, HTMLCanvasElement>();
 const textWidthCache = new Map<string, number>();
 
 const AMBIENT_MOTES: AmbientMote[] = Array.from({ length: 28 }, (_, i) => ({
@@ -116,6 +124,67 @@ function getGlowSprite(
   ctx.fillRect(0, 0, GLOW_SPRITE_SIZE, GLOW_SPRITE_SIZE);
   spriteCache.set(key, canvas);
   return canvas;
+}
+
+function getFoliageSprite(
+  palette: DomainPalette,
+  theme: "dark" | "light",
+  isLit: boolean,
+): HTMLCanvasElement | null {
+  const key = `${palette.key}:${theme}:${isLit ? "lit" : "dormant"}`;
+  const cached = foliageSpriteCache.get(key);
+  if (cached) return cached;
+  if (typeof document === "undefined") return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = FOLIAGE_SPRITE_SIZE;
+  canvas.height = FOLIAGE_SPRITE_SIZE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const half = FOLIAGE_SPRITE_SIZE / 2;
+  const [r, g, b] = palette.rgb;
+  const [cr, cg, cb] = palette.coreRgb;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+
+  if (theme === "dark") {
+    if (isLit) {
+      grad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.28)`);
+      grad.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, 0.24)`);
+      grad.addColorStop(0.58, `rgba(${r}, ${g}, ${b}, 0.11)`);
+      grad.addColorStop(0.82, `rgba(${r}, ${g}, ${b}, 0.035)`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    } else {
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.12)`);
+      grad.addColorStop(0.36, `rgba(${r}, ${g}, ${b}, 0.085)`);
+      grad.addColorStop(0.7, `rgba(${r}, ${g}, ${b}, 0.03)`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    }
+  } else if (isLit) {
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.19)`);
+    grad.addColorStop(0.36, `rgba(${r}, ${g}, ${b}, 0.14)`);
+    grad.addColorStop(0.72, `rgba(${r}, ${g}, ${b}, 0.055)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  } else {
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.085)`);
+    grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.045)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  }
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, FOLIAGE_SPRITE_SIZE, FOLIAGE_SPRITE_SIZE);
+  foliageSpriteCache.set(key, canvas);
+  return canvas;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  if (edge1 === edge0) return x >= edge1 ? 1 : 0;
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 function measureTextCached(ctx: CanvasRenderingContext2D, font: string, text: string): number {
@@ -253,10 +322,6 @@ function rectsOverlap(a: LabelRect, b: LabelRect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
-
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -346,6 +411,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
   const pulseRef = useRef<ActivePulse | null>(null);
   const lastPulseIdRef = useRef<number | null>(null);
   const sizeRef = useRef<{ width: number; height: number }>({ width: 960, height: 680 });
+  const fitKRef = useRef<number>(1);
   const hoveredNodeRef = useRef<LayoutNode | null>(null);
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const didInitialFitRef = useRef(false);
@@ -405,6 +471,29 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     return map;
   }, [layout]);
 
+  const directChildrenByParentId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const node of layout.nodes) {
+      if (node.parentId) {
+        let list = map.get(node.parentId);
+        if (!list) {
+          list = [];
+          map.set(node.parentId, list);
+        }
+        list.push(node.id);
+      }
+      if (node.rosetteCenterId && node.rosetteCenterId !== node.parentId) {
+        let list = map.get(node.rosetteCenterId);
+        if (!list) {
+          list = [];
+          map.set(node.rosetteCenterId, list);
+        }
+        list.push(node.id);
+      }
+    }
+    return map;
+  }, [layout]);
+
   const minimapBackdrop = useMemo(() => {
     if (layout.nodes.length < 20) return null;
     return buildMinimapBackdrop(layout, theme);
@@ -440,6 +529,10 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
   const computeFitTransformRef = useRef(computeFitTransform);
   computeFitTransformRef.current = computeFitTransform;
+
+  useEffect(() => {
+    fitKRef.current = Math.max(0.05, computeFitTransform().k);
+  }, [computeFitTransform]);
 
   const applyTransform = useCallback((next: ZoomTransform) => {
     transformRef.current = next;
@@ -577,6 +670,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
       }
+      fitKRef.current = Math.max(0.05, computeFitTransformRef.current().k);
       drawFrameRef.current(performance.now());
     };
 
@@ -613,6 +707,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     if (!didInitialFitRef.current) {
       didInitialFitRef.current = true;
       const initial = computeFitTransformRef.current();
+      fitKRef.current = Math.max(0.05, initial.k);
       transformRef.current = initial;
       sel.call(behavior.transform, initial);
     }
@@ -857,13 +952,217 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       }
       ctx.restore();
 
-      // Highlighted lineage (hovered or selected node + ancestors).
+      // Semantic zoom ratios: foliage clouds part smoothly as you zoom in while deep twigs fade in.
+      const zoomRatio = k / Math.max(0.05, fitKRef.current);
+      const crownOpacity = 1 - smoothstep(1.25, 2.35, zoomRatio);
+      const deepTwigAlpha = smoothstep(1.1, 2.0, zoomRatio);
+
+      // Highlighted lineage & hover/focus bloom subtree (node + ancestors + direct/rosette children).
       const focusNode =
         hoveredNodeRef.current ?? (selectedNodeId ? (layout.byId.get(selectedNodeId) ?? null) : null);
       const lineageSet = new Set<string>();
+      const focusSubtreeSet = new Set<string>();
       if (focusNode) {
         lineageSet.add(focusNode.id);
-        for (const anc of focusNode.ancestorIds) lineageSet.add(anc);
+        focusSubtreeSet.add(focusNode.id);
+        for (const anc of focusNode.ancestorIds) {
+          lineageSet.add(anc);
+          focusSubtreeSet.add(anc);
+        }
+        const directChildren = directChildrenByParentId.get(focusNode.id);
+        if (directChildren) {
+          for (const childId of directChildren) {
+            focusSubtreeSet.add(childId);
+          }
+        }
+      }
+      const hasBranchFocus = Boolean(focusNode && focusNode.depth > 0);
+      const focusCrownSet = new Set<string>();
+      if (focusNode && layout.crowns.length > 0) {
+        if (focusNode.rosetteCenterId) {
+          focusCrownSet.add(focusNode.rosetteCenterId);
+        }
+        for (const crown of layout.crowns) {
+          if (
+            focusSubtreeSet.has(crown.nodeId) ||
+            crown.nodeId === focusNode.id ||
+            crown.nodeId === focusNode.rosetteCenterId
+          ) {
+            focusCrownSet.add(crown.id);
+            focusCrownSet.add(crown.nodeId);
+          }
+        }
+      }
+
+      // --- Layer 1B: Bioluminescent Foliage Clouds & Constellation Clusters ---
+      if (crownOpacity > 0.03 && layout.crowns.length > 0) {
+        ctx.save();
+        for (const crown of layout.crowns) {
+          const cullR = crown.radius * 1.45;
+          if (
+            crown.x + cullR < viewMinX ||
+            crown.x - cullR > viewMaxX ||
+            crown.y + cullR < viewMinY ||
+            crown.y - cullR > viewMaxY
+          ) {
+            continue;
+          }
+
+          const palette = paletteCache.get(crown.category) ?? domainPalette(crown.category);
+          const [r, g, b] = palette.rgb;
+          const [cr, cg, cb] = palette.coreRgb;
+          const isLit = crown.litDescendants > 0 || crown.points > 0;
+          const sprite = getFoliageSprite(palette, theme, isLit);
+          const isFocusedCrown = focusCrownSet.has(crown.id) || focusCrownSet.has(crown.nodeId);
+          const focusMul = hasBranchFocus ? (isFocusedCrown ? 1.15 : 0.35) : 1;
+          const crownAlpha = clamp(crownOpacity * focusMul, 0, 1);
+          const phase = seededJitter(crown.id, 37) * Math.PI;
+          const crownBreath = reducedMotionRef.current
+            ? 1
+            : crown.hasHotDescendant
+              ? 0.96 + 0.06 * Math.sin(tSec * 1.7 + phase)
+              : 0.985 + 0.025 * Math.sin(tSec * 0.95 + phase);
+          const lobeScale = crown.isRosette ? 1.06 : 0.92;
+
+          if (sprite) {
+            ctx.save();
+            if (isDark) ctx.globalCompositeOperation = "lighter";
+
+            const mainDiam = crown.radius * 2.45 * lobeScale * crownBreath;
+            ctx.globalAlpha = crownAlpha * (isLit ? 0.92 : 0.72);
+            ctx.drawImage(sprite, crown.x - mainDiam * 0.5, crown.y - mainDiam * 0.5, mainDiam, mainDiam);
+
+            const angleA = seededJitter(crown.id, 53) * Math.PI;
+            const offsetDistA = crown.radius * 0.34;
+            const lobeDiamA = crown.radius * 1.82 * lobeScale * crownBreath;
+            const lxA = crown.x + Math.cos(angleA) * offsetDistA;
+            const lyA = crown.y + Math.sin(angleA) * offsetDistA;
+            ctx.globalAlpha = crownAlpha * (isLit ? 0.76 : 0.54);
+            ctx.drawImage(sprite, lxA - lobeDiamA * 0.5, lyA - lobeDiamA * 0.5, lobeDiamA, lobeDiamA);
+
+            const angleB = angleA + 2.15 + seededJitter(crown.id, 71) * 0.5;
+            const offsetDistB = crown.radius * 0.31;
+            const lobeDiamB = crown.radius * 1.65 * lobeScale * crownBreath;
+            const lxB = crown.x + Math.cos(angleB) * offsetDistB;
+            const lyB = crown.y + Math.sin(angleB) * offsetDistB;
+            ctx.globalAlpha = crownAlpha * (isLit ? 0.68 : 0.48);
+            ctx.drawImage(sprite, lxB - lobeDiamB * 0.5, lyB - lobeDiamB * 0.5, lobeDiamB, lobeDiamB);
+
+            ctx.restore();
+          }
+
+          if (crown.sparks.length > 0) {
+            const litSparks: Array<{ spark: CrownSpark; x: number; y: number }> = [];
+            for (const spark of crown.sparks) {
+              if (spark.lit) {
+                litSparks.push({
+                  spark,
+                  x: crown.x + spark.dx * crownBreath,
+                  y: crown.y + spark.dy * crownBreath,
+                });
+              }
+            }
+
+            // Delicate constellation starlight filaments connecting nearby lit sparks.
+            if (litSparks.length >= 2) {
+              const maxLinkDist = crown.radius * 0.78;
+              const maxLinkDistSq = maxLinkDist * maxLinkDist;
+              const drawnPairs = new Set<string>();
+
+              ctx.save();
+              if (isDark) ctx.globalCompositeOperation = "lighter";
+              ctx.strokeStyle = isDark ? `rgba(${cr}, ${cg}, ${cb}, 0.85)` : `rgba(${r}, ${g}, ${b}, 0.72)`;
+              ctx.lineWidth = 0.65 / Math.sqrt(Math.max(0.05, k));
+              ctx.globalAlpha = crownAlpha * (isDark ? 0.3 : 0.22);
+              ctx.beginPath();
+
+              for (let i = 0; i < litSparks.length; i += 1) {
+                const a = litSparks[i];
+                if (!a) continue;
+                let best1Idx = -1;
+                let best1Dist = maxLinkDistSq;
+                let best2Idx = -1;
+                let best2Dist = maxLinkDistSq;
+
+                for (let j = 0; j < litSparks.length; j += 1) {
+                  if (i === j) continue;
+                  const bSpark = litSparks[j];
+                  if (!bSpark) continue;
+                  const ddx = bSpark.x - a.x;
+                  const ddy = bSpark.y - a.y;
+                  const d2 = ddx * ddx + ddy * ddy;
+                  if (d2 > maxLinkDistSq || d2 < 0.01) continue;
+                  if (d2 < best1Dist) {
+                    best2Idx = best1Idx;
+                    best2Dist = best1Dist;
+                    best1Idx = j;
+                    best1Dist = d2;
+                  } else if (d2 < best2Dist) {
+                    best2Idx = j;
+                    best2Dist = d2;
+                  }
+                }
+
+                for (const neighborIdx of [best1Idx, best2Idx]) {
+                  if (neighborIdx < 0) continue;
+                  const pairKey = i < neighborIdx ? `${i}:${neighborIdx}` : `${neighborIdx}:${i}`;
+                  if (drawnPairs.has(pairKey)) continue;
+                  const target = litSparks[neighborIdx];
+                  if (!target) continue;
+                  drawnPairs.add(pairKey);
+                  ctx.moveTo(a.x, a.y);
+                  ctx.lineTo(target.x, target.y);
+                }
+              }
+
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            // Crisp constellation star-sparks inside the foliage cloud.
+            ctx.save();
+            const invSqrtK = 1 / Math.sqrt(Math.max(0.05, k));
+            for (let i = 0; i < crown.sparks.length; i += 1) {
+              const spark = crown.sparks[i];
+              if (!spark) continue;
+              const sx = crown.x + spark.dx * crownBreath;
+              const sy = crown.y + spark.dy * crownBreath;
+
+              if (spark.verified) {
+                const twinkle = reducedMotionRef.current
+                  ? 1
+                  : 0.86 + 0.14 * Math.sin(tSec * 2.1 + i * 1.7 + phase);
+                ctx.globalAlpha = crownAlpha * (isDark ? 0.96 : 0.85) * twinkle;
+                ctx.save();
+                ctx.translate(sx, sy);
+                drawVerifiedStar(
+                  ctx,
+                  Math.max(spark.size * 1.45, 2.5 * invSqrtK),
+                  isDark ? "#ffffff" : palette.deep,
+                );
+                ctx.restore();
+              } else if (spark.lit) {
+                const twinkle = reducedMotionRef.current
+                  ? 1
+                  : 0.82 + 0.18 * Math.sin(tSec * 1.6 + i * 2.3 + phase);
+                ctx.globalAlpha = crownAlpha * (isDark ? 0.88 : 0.72) * twinkle;
+                ctx.fillStyle = isDark ? palette.core : palette.base;
+                ctx.beginPath();
+                ctx.arc(sx, sy, Math.max(spark.size * 0.78, 1.35 * invSqrtK), 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.globalAlpha = crownAlpha * (isDark ? 0.36 : 0.28);
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 1)`;
+                ctx.beginPath();
+                ctx.arc(sx, sy, Math.max(spark.size * 0.55, 1.0 * invSqrtK), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
       }
 
       // --- Layer 2: Tapered bark & luminous sap veins (using precomputed edge AABBs) ---
@@ -879,17 +1178,45 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
 
         const onLineage = lineageSet.has(edge.targetId);
-        if (isUltraMacro && edge.depth >= 2 && !edge.isLit && !onLineage) continue;
-        if (isMacro && edge.depth >= 3 && !edge.isLit && !onLineage) continue;
+        const onFocus = focusSubtreeSet.has(edge.targetId);
+        const offFocusDim = hasBranchFocus && !onFocus ? 0.35 : 1;
+
+        if (edge.isRosetteEdge) {
+          if (deepTwigAlpha < 0.06 && !onFocus) continue;
+          const palette = paletteCache.get(edge.category) ?? domainPalette(edge.category);
+          const [r, g, b] = palette.rgb;
+          ctx.save();
+          ctx.globalAlpha = (onFocus ? 0.9 : deepTwigAlpha * 0.65) * offFocusDim;
+          ctx.beginPath();
+          ctx.moveTo(edge.x1, edge.y1);
+          ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
+          ctx.strokeStyle =
+            onFocus || edge.isLit
+              ? `rgba(${r}, ${g}, ${b}, ${onFocus ? (isDark ? 0.78 : 0.72) : isDark ? 0.54 : 0.46})`
+              : dormantEdgeStroke;
+          ctx.lineWidth = Math.max(0.55, edge.width * (onFocus ? 0.9 : 0.72));
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        if (isUltraMacro && edge.depth >= 2 && !edge.isLit && !onFocus) continue;
+        if (isMacro && edge.depth >= 3 && !edge.isLit && !onFocus) continue;
+
+        const twigZoomAlpha =
+          layout.crowns.length > 0 && edge.depth >= 3 && !onFocus ? Math.max(0.08, deepTwigAlpha) : 1;
+        const edgeAlpha = twigZoomAlpha * offFocusDim;
+        if (edgeAlpha <= 0.02) continue;
 
         const palette = paletteCache.get(edge.category) ?? domainPalette(edge.category);
+        ctx.globalAlpha = edgeAlpha;
 
         if (edge.depth === 1) {
           drawTaperedBranch(ctx, edge, barkColor, 10);
         } else {
           ctx.beginPath();
           ctx.moveTo(edge.x1, edge.y1);
-          if (isUltraMacro && !onLineage) {
+          if (isUltraMacro && !onFocus) {
             ctx.lineTo(edge.x2, edge.y2);
           } else {
             ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
@@ -899,11 +1226,11 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
           ctx.stroke();
         }
 
-        if (edge.isLit || onLineage) {
+        if (edge.isLit || onLineage || (onFocus && focusNode !== null && edge.sourceId === focusNode.id)) {
           const [r, g, b] = palette.rgb;
           ctx.beginPath();
           ctx.moveTo(edge.x1, edge.y1);
-          if (isUltraMacro && !onLineage) {
+          if (isUltraMacro && !onFocus) {
             ctx.lineTo(edge.x2, edge.y2);
           } else {
             ctx.bezierCurveTo(edge.cx1, edge.cy1, edge.cx2, edge.cy2, edge.x2, edge.y2);
@@ -912,18 +1239,23 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
             ? isDark
               ? 0.92
               : 0.85
-            : edge.depth === 1
+            : onFocus
               ? isDark
-                ? 0.52
-                : 0.45
-              : isDark
-                ? 0.44
-                : 0.36;
+                ? 0.78
+                : 0.72
+              : edge.depth === 1
+                ? isDark
+                  ? 0.52
+                  : 0.45
+                : isDark
+                  ? 0.44
+                  : 0.36;
           ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${sapAlpha})`;
-          ctx.lineWidth = Math.max(0.95, edge.width * (onLineage ? 0.52 : 0.34));
+          ctx.lineWidth = Math.max(0.95, edge.width * (onLineage ? 0.52 : onFocus ? 0.46 : 0.34));
           ctx.stroke();
         }
       }
+      ctx.globalAlpha = 1;
 
       // Query ONLY nodes intersecting the current world viewport via O(log N + K) quadtree!
       const visibleNodes = visibleNodesScratchRef.current;
@@ -962,7 +1294,14 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         }
         if (isFocused) alpha = Math.min(1, alpha + 0.25);
 
-        const glowDiameter = node.radius * (node.hasVerified ? 6.4 : 5.2) * (isFocused ? 1.18 : 1);
+        const inFocus = focusSubtreeSet.has(node.id);
+        const isRosetteMacroSpark =
+          node.isRosetteLeaf && zoomRatio < 1.15 && !inFocus && node.recency !== "hot";
+        if (hasBranchFocus && !inFocus) alpha *= 0.35;
+        if (isRosetteMacroSpark) alpha *= 0.48;
+
+        const glowDiameter =
+          node.radius * (isRosetteMacroSpark ? 3.2 : node.hasVerified ? 6.4 : 5.2) * (isFocused ? 1.18 : 1);
         ctx.globalAlpha = alpha;
         ctx.drawImage(
           sprite,
@@ -981,6 +1320,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         const isFocused = isSelected || isHovered;
 
         if (node.depth === 0) {
+          ctx.globalAlpha = 1;
           const heartR = node.radius * (isFocused ? 1.14 : 1);
           const heartGrad = ctx.createRadialGradient(-3, -4, 1, 0, 0, heartR);
           if (scopePalette) {
@@ -1018,8 +1358,33 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         const palette = paletteCache.get(node.category) ?? domainPalette(node.category);
         const [r, g, b] = palette.rgb;
         const [cr, cg, cb] = palette.coreRgb;
+        const inFocus = focusSubtreeSet.has(node.id);
+        ctx.globalAlpha = hasBranchFocus && !inFocus ? 0.35 : 1;
         const radius = node.radius * (isFocused ? 1.18 : 1);
         const screenRadius = radius * k;
+
+        // Rosette leaves appear as compact luminous star/berry sparks at macro zoom inside their foliage cloud.
+        if (node.isRosetteLeaf && zoomRatio < 1.15 && !inFocus && node.recency !== "hot") {
+          const sparkR = Math.max(radius * 0.72, 1.3 / k);
+          if (node.hasVerified) {
+            ctx.save();
+            ctx.translate(node.x, node.y);
+            drawVerifiedStar(ctx, Math.max(sparkR * 1.35, 2.2 / k), isDark ? "#ffffff" : palette.deep);
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, sparkR, 0, Math.PI * 2);
+            ctx.fillStyle = node.isLit
+              ? isDark
+                ? palette.core
+                : palette.base
+              : node.activeTasks > 0
+                ? `rgba(${r}, ${g}, ${b}, 0.58)`
+                : `rgba(${r}, ${g}, ${b}, 0.32)`;
+            ctx.fill();
+          }
+          continue;
+        }
 
         // LOD 1 (Macro / Sub-pixel): fast crisp circle without transform or gradient allocation.
         if (screenRadius < 2.2 && !isFocused && !node.isCluster) {
@@ -1119,6 +1484,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
         ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
       // --- Layer 4: Live Check-In Celebration Ripple + Climbing Sap Motes ---
       const activePulse = pulseRef.current;
@@ -1338,7 +1704,17 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
 
       drawMinimap(transform, width, height);
     },
-    [aura, drawMinimap, hitIndex, labelOrder, layout, paletteCache, selectedNodeId, theme],
+    [
+      aura,
+      directChildrenByParentId,
+      drawMinimap,
+      hitIndex,
+      labelOrder,
+      layout,
+      paletteCache,
+      selectedNodeId,
+      theme,
+    ],
   );
 
   drawFrameRef.current = drawFrame;

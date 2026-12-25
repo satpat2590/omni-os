@@ -59,9 +59,9 @@ Each L1 Atma domain keeps its dedicated bioluminescent hue on the Soul Tree canv
 
 - **70px Studio Header**: Omni geometric wordmark + active workspace breadcrumb + `⌘K` Command Palette trigger + Multi-Host Profile switcher (on Desktop) + compact live Atma Aura pill + `Today` drawer toggle & `+ Add` action when in Atma.
 - **Left Omni Domain Rail** (`~220px` collapsible on desktop, drawer/bottom bar on mobile):
-  - `ATMA`: **Soul Tree**, **Dharma**, **History**
-  - `DOMAINS`: dynamically populated from `/api/host/capabilities` (including **Raga**)
+  - `ATMA`: **Soul Tree**, **Dharma**, **History**, **Exams**
   - `OMNI HOST`: **Host Overview**, **Jobs & Ledger**, **Plugins**, **Classifier**, **Settings & Access**
+  - Standalone domain workspaces like **Raga** live in the dedicated Omni UI.
 - **Living Organic Soul Tree Canvas**: Full-bleed upward-growing organic tree with tapered bark, luminous sap veins, pre-rendered glow sprites, Dokim inner stars, central iridescent Atma Aura, live check-in ripples, and crisp hairline HUD overlays integrated directly into `#101110`.
 - **Command Palette (`⌘K` / `Ctrl+K`)**: Keyboard-first switcher to jump to any workspace, Soul Tree leaf, or studio action.
 - **PlatformBridge (`web/src/platform/`)**: Single frontend codebase serving Browser PWA (IndexedDB + `fetch`) and Tauri 2 Desktop (OS Keychain, multi-host profiles, pinned LAN CA `lan_fetch`, and native domain app launching).

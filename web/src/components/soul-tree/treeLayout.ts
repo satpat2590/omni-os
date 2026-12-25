@@ -54,6 +54,38 @@ export interface LayoutNode {
   hiddenChildren: number;
   /** True when this node folds unrendered descendants and can be drilled into. */
   isCluster: boolean;
+  /** True when positioned in a 2D golden-angle phyllotaxis rosette around its parent branch tip. */
+  isRosetteLeaf: boolean;
+  /** Parent node id when `isRosetteLeaf` is true, else `null`. */
+  rosetteCenterId: string | null;
+}
+
+export interface CrownSpark {
+  /** Offset relative to crown center (world coordinates). */
+  dx: number;
+  dy: number;
+  size: number;
+  lit: boolean;
+  verified: boolean;
+}
+
+export interface CanopyCrown {
+  id: string;
+  nodeId: string;
+  category: string;
+  depth: number;
+  x: number;
+  y: number;
+  radius: number;
+  points: number;
+  verifiedPoints: number;
+  totalDescendants: number;
+  litDescendants: number;
+  hasHotDescendant: boolean;
+  /** True when this crown wraps a 2D phyllotaxis rosette of leaf siblings. */
+  isRosette: boolean;
+  /** Deterministic star-sparks inside the foliage cloud (up to 18 per crown). */
+  sparks: CrownSpark[];
 }
 
 export interface LayoutEdge {
@@ -81,6 +113,8 @@ export interface LayoutEdge {
   hasVerified: boolean;
   depth: number;
   points: number;
+  /** True for short radial stem connecting a rosette parent to an `isRosetteLeaf` child. */
+  isRosetteEdge: boolean;
 }
 
 export interface TreeBounds {
@@ -110,6 +144,7 @@ export interface TreeLayout {
   collapsedNodeCount: number;
   litNodeCount: number;
   crownY: number;
+  crowns: CanopyCrown[];
 }
 
 export interface BuildLayoutOptions {
@@ -132,6 +167,14 @@ interface WorkingNode {
 
 const LIVING_BUD_LIMIT_L1 = 3;
 const LIVING_BUD_LIMIT_DEEP = 2;
+const ACTIVE_HORIZON_LIT_THRESHOLD = 45;
+const ACTIVE_HORIZON_KEEP_OLD = 3;
+const ROSETTE_MIN_CHILDREN = 6;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
 
 /** Default interactive canopy budget when exploring massive (>450-node) scopes in Full mode. */
 export const PROGRESSIVE_CANOPY_BUDGET = 420;
@@ -164,6 +207,7 @@ function pruneForLiving(
   node: CatalogNode,
   relDepth: number,
   scopeHasActivity: boolean,
+  activeHorizon: boolean,
 ): WorkingNode {
   const childCatalogs: CatalogNode[] = [];
   for (const childId of node.childIds) {
@@ -176,7 +220,9 @@ function pruneForLiving(
     return {
       catalog: node,
       hiddenChildren: 0,
-      children: childCatalogs.map((child) => pruneForLiving(index, child, 1, scopeHasActivity)),
+      children: childCatalogs.map((child) =>
+        pruneForLiving(index, child, 1, scopeHasActivity, activeHorizon),
+      ),
     };
   }
 
@@ -191,19 +237,48 @@ function pruneForLiving(
     }
   }
 
+  let keptActive: CatalogNode[];
+  let droppedActive: CatalogNode[] = [];
+
+  if (activeHorizon && relDepth >= 2) {
+    const hotOrWorking: CatalogNode[] = [];
+    const olderActive: CatalogNode[] = [];
+    for (const child of activeChildren) {
+      if (child.recency === "hot" || child.activeTasks > 0) {
+        hotOrWorking.push(child);
+      } else {
+        olderActive.push(child);
+      }
+    }
+    olderActive.sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.litDescendantCount !== a.litDescendantCount) {
+        return b.litDescendantCount - a.litDescendantCount;
+      }
+      return a.name.localeCompare(b.name);
+    });
+    keptActive = [...hotOrWorking, ...olderActive.slice(0, ACTIVE_HORIZON_KEEP_OLD)];
+    droppedActive = olderActive.slice(ACTIVE_HORIZON_KEEP_OLD);
+  } else {
+    keptActive = activeChildren;
+  }
+
   const allowBuds = relDepth === 1 || node.subtreeActive || !scopeHasActivity;
   const budLimit = relDepth === 1 ? LIVING_BUD_LIMIT_L1 : LIVING_BUD_LIMIT_DEEP;
   const keptDormant = allowBuds ? dormantChildren.slice(0, budLimit) : [];
   const droppedDormant = allowBuds ? dormantChildren.slice(budLimit) : dormantChildren;
 
   let hiddenChildren = 0;
+  for (const dropped of droppedActive) {
+    hiddenChildren += 1 + dropped.descendantCount;
+  }
   for (const dropped of droppedDormant) {
     hiddenChildren += 1 + dropped.descendantCount;
   }
 
   const nextChildren: WorkingNode[] = [];
-  for (const active of activeChildren) {
-    nextChildren.push(pruneForLiving(index, active, relDepth + 1, scopeHasActivity));
+  for (const active of keptActive) {
+    nextChildren.push(pruneForLiving(index, active, relDepth + 1, scopeHasActivity, activeHorizon));
   }
   for (const bud of keptDormant) {
     nextChildren.push({
@@ -386,6 +461,105 @@ function edgeStrokeWidths(depth: number, points: number): { start: number; end: 
   return { start: 1.7 + boost * 0.2, end: 1.15 + boost * 0.14 };
 }
 
+function extractRosettes(root: WorkingNode): {
+  skeletonRoot: WorkingNode;
+  rosetteChildrenByHostId: Map<string, WorkingNode[]>;
+} {
+  const rosetteChildrenByHostId = new Map<string, WorkingNode[]>();
+
+  const visit = (node: WorkingNode, depth: number): WorkingNode => {
+    if (
+      depth >= 1 &&
+      node.children.length >= ROSETTE_MIN_CHILDREN &&
+      node.children.every((child) => child.children.length === 0)
+    ) {
+      const sorted = [...node.children].sort((a, b) => {
+        if (a.catalog.isLit !== b.catalog.isLit) return a.catalog.isLit ? -1 : 1;
+        const aActive = a.catalog.activeTasks > 0;
+        const bActive = b.catalog.activeTasks > 0;
+        if (aActive !== bActive) return aActive ? -1 : 1;
+        if (b.catalog.points !== a.catalog.points) return b.catalog.points - a.catalog.points;
+        if (b.hiddenChildren !== a.hiddenChildren) return b.hiddenChildren - a.hiddenChildren;
+        return a.catalog.name.localeCompare(b.catalog.name);
+      });
+      rosetteChildrenByHostId.set(node.catalog.id, sorted);
+      return {
+        catalog: node.catalog,
+        hiddenChildren: node.hiddenChildren,
+        children: [],
+      };
+    }
+
+    return {
+      catalog: node.catalog,
+      hiddenChildren: node.hiddenChildren,
+      children: node.children.map((child) => visit(child, depth + 1)),
+    };
+  };
+
+  return {
+    skeletonRoot: visit(root, 0),
+    rosetteChildrenByHostId,
+  };
+}
+
+function collectVisibleDescendants(
+  root: LayoutNode,
+  childrenByParentId: Map<string, LayoutNode[]>,
+): LayoutNode[] {
+  const result: LayoutNode[] = [];
+  const stack: LayoutNode[] = [];
+  const direct = childrenByParentId.get(root.id);
+  if (direct) {
+    for (const child of direct) stack.push(child);
+  }
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur) continue;
+    result.push(cur);
+    const kids = childrenByParentId.get(cur.id);
+    if (kids) {
+      for (const kid of kids) stack.push(kid);
+    }
+  }
+  return result;
+}
+
+function buildCrownSparks(node: LayoutNode, radius: number): CrownSpark[] {
+  const totalDesc = Math.max(node.totalDescendantCount, node.hiddenChildren);
+  const sparkCount = Math.min(18, Math.max(4, Math.round(Math.log1p(totalDesc) * 3.5)));
+  const litRatio =
+    node.totalDescendantCount > 0 ? node.litDescendantCount / node.totalDescendantCount : node.isLit ? 1 : 0;
+  const litSparkCount = Math.min(sparkCount, Math.round(litRatio * sparkCount));
+  const verifiedRatio = node.points > 0 ? node.verifiedPoints / node.points : 0;
+  const verifiedSparkCount = Math.min(litSparkCount, Math.round(verifiedRatio * sparkCount));
+
+  const sparks: CrownSpark[] = [];
+  for (let i = 0; i < sparkCount; i += 1) {
+    const jR = seededJitter(node.id, 300 + i * 7);
+    const jA = seededJitter(node.id, 500 + i * 11);
+    const baseFrac = Math.sqrt((i + 0.5) / sparkCount);
+    const rFrac = clamp(baseFrac * 0.78 + jR * 0.08, 0.1, 0.78);
+    const theta = i * GOLDEN_ANGLE + jA * 0.35;
+    const dist = rFrac * radius;
+    const lit = i < litSparkCount;
+    const verified = lit && i < verifiedSparkCount;
+    const size = clamp(
+      (lit ? 1.8 : 1.15) + Math.abs(seededJitter(node.id, 700 + i * 13)) * (lit ? 1.5 : 0.9),
+      1.0,
+      3.6,
+    );
+    sparks.push({
+      dx: dist * Math.cos(theta),
+      dy: dist * Math.sin(theta),
+      size,
+      lit,
+      verified,
+    });
+  }
+  return sparks;
+}
+
 /**
  * Build the pure organic botanical Soul Tree layout.
  * - Focus root (default global "root") sits at (0, 0); the canopy grows upward toward negative Y.
@@ -406,18 +580,22 @@ export function buildSoulTreeLayout(
   }
 
   const scopeCatalogNodes = 1 + focusCatalog.descendantCount;
+  const scopeLitCount = focusCatalog.litDescendantCount + (focusCatalog.isLit ? 1 : 0);
   const maxVisible = options.maxVisibleNodes ?? Number.POSITIVE_INFINITY;
 
   let workingRoot: WorkingNode;
   if (mode === "living") {
-    workingRoot = pruneForLiving(index, focusCatalog, 0, focusCatalog.subtreeActive);
+    const activeHorizon = scopeLitCount > ACTIVE_HORIZON_LIT_THRESHOLD;
+    workingRoot = pruneForLiving(index, focusCatalog, 0, focusCatalog.subtreeActive, activeHorizon);
   } else if (Number.isFinite(maxVisible) && scopeCatalogNodes > maxVisible) {
     workingRoot = pruneForBudget(index, focusCatalog, maxVisible);
   } else {
     workingRoot = buildFullWorkingTree(index, focusCatalog);
   }
 
-  const hRoot = hierarchy<WorkingNode>(workingRoot, (d) => d.children);
+  const { skeletonRoot, rosetteChildrenByHostId } = extractRosettes(workingRoot);
+
+  const hRoot = hierarchy<WorkingNode>(skeletonRoot, (d) => d.children);
   const descendants = hRoot.descendants();
   const visibleCount = descendants.length;
   const leafCount = Math.max(1, hRoot.leaves().length);
@@ -436,7 +614,12 @@ export function buildSoulTreeLayout(
       const sameParent = a.parent === b.parent;
       const activityPad = a.data.catalog.points > 0 || b.data.catalog.points > 0 ? 0.24 : 0;
       const clusterPad = a.data.hiddenChildren > 0 || b.data.hiddenChildren > 0 ? 0.16 : 0;
-      const base = (sameParent ? 1.0 : 1.75) + activityPad + clusterPad;
+      const aRosetteCount = rosetteChildrenByHostId.get(a.data.catalog.id)?.length ?? 0;
+      const bRosetteCount = rosetteChildrenByHostId.get(b.data.catalog.id)?.length ?? 0;
+      const rosettePad =
+        (aRosetteCount > 0 ? Math.min(1.4, Math.sqrt(aRosetteCount) * 0.22) : 0) +
+        (bRosetteCount > 0 ? Math.min(1.4, Math.sqrt(bRosetteCount) * 0.22) : 0);
+      const base = (sameParent ? 1.0 : 1.75) + activityPad + clusterPad + rosettePad;
       return base / Math.max(1, a.depth * 0.55);
     });
 
@@ -572,6 +755,7 @@ export function buildSoulTreeLayout(
       hasVerified: targetCat.hasVerified,
       depth: hNode.depth,
       points: targetCat.points,
+      isRosetteEdge: false,
     });
   }
 
@@ -593,6 +777,7 @@ export function buildSoulTreeLayout(
 
     const hiddenChildren = hNode.data.hiddenChildren;
     const isCluster = hiddenChildren > 0;
+    const isRosetteHost = rosetteChildrenByHostId.has(cat.id);
     const radius = computeLeafRadius(cat, hNode.depth, isCluster);
     if (cat.isLit && hNode.depth > 0) litNodeCount += 1;
 
@@ -621,7 +806,7 @@ export function buildSoulTreeLayout(
       recency: cat.recency,
       isLit: cat.isLit,
       hasVerified: cat.hasVerified,
-      isLeaf: !hNode.children || hNode.children.length === 0,
+      isLeaf: (!hNode.children || hNode.children.length === 0) && !isRosetteHost,
       parentId: hNode.parent ? hNode.parent.data.catalog.id : null,
       ancestorIds: cat.ancestorIds,
       directChildCount: cat.childIds.length,
@@ -629,6 +814,8 @@ export function buildSoulTreeLayout(
       litDescendantCount: cat.litDescendantCount,
       hiddenChildren,
       isCluster,
+      isRosetteLeaf: false,
+      rosetteCenterId: null,
     };
 
     nodes.push(layoutNode);
@@ -645,6 +832,250 @@ export function buildSoulTreeLayout(
     if (layoutNode.x + pad > maxX) maxX = layoutNode.x + pad;
     if (layoutNode.y - pad < minY) minY = layoutNode.y - pad;
     if (layoutNode.y + pad > maxY) maxY = layoutNode.y + pad;
+  }
+
+  // Place 2D golden-angle phyllotaxis rosettes around each rosette host branch tip.
+  const rosetteMetaByHostId = new Map<string, { cx: number; cy: number; maxLeafDist: number }>();
+
+  for (const [hostId, rosetteChildren] of rosetteChildrenByHostId) {
+    const parentNode = byId.get(hostId);
+    if (!parentNode) continue;
+
+    const px = parentNode.x;
+    const py = parentNode.y;
+    const pTan = outgoingTangentById.get(hostId) ?? {
+      tx: Math.cos(parentNode.angle),
+      ty: Math.sin(parentNode.angle),
+    };
+    const tx = pTan.tx;
+    const ty = pTan.ty;
+    const baseTheta = Math.atan2(ty, tx);
+
+    const n = rosetteChildren.length;
+    const blossomOffset = 14 + Math.min(26, Math.sqrt(n) * 3.8);
+    const cx = px + tx * blossomOffset;
+    const cy = Math.min(-18, py + ty * blossomOffset);
+    const spacing = n > 28 ? 8.2 : 9.6;
+    const leafDepth = parentNode.depth + 1;
+    if (leafDepth > maxDepth) maxDepth = leafDepth;
+
+    let maxLeafDist = 0;
+
+    for (let i = 0; i < n; i += 1) {
+      const childWork = rosetteChildren[i];
+      if (!childWork) continue;
+      const childCat = childWork.catalog;
+      const hiddenChildren = childWork.hiddenChildren;
+      const isCluster = hiddenChildren > 0;
+
+      const r = spacing * Math.sqrt(i + 0.65);
+      const theta = i * GOLDEN_ANGLE + baseTheta;
+      const x = cx + r * Math.cos(theta);
+      const y = Math.min(-6, cy + r * Math.sin(theta));
+      const leafDist = Math.hypot(x - cx, y - cy);
+      if (leafDist > maxLeafDist) maxLeafDist = leafDist;
+
+      const radius = computeLeafRadius(childCat, leafDepth, isCluster);
+      if (childCat.isLit) litNodeCount += 1;
+
+      const leafNode: LayoutNode = {
+        id: childCat.id,
+        kind: childCat.kind,
+        tagId: childCat.tagId,
+        category: childCat.category,
+        name: childCat.name,
+        path: childCat.path,
+        pathSegments: childCat.pathSegments,
+        x,
+        y,
+        depth: leafDepth,
+        catalogDepth: childCat.depth,
+        angle: Math.atan2(y - cy, x - cx),
+        radius,
+        points: childCat.points,
+        verifiedPoints: childCat.verifiedPoints,
+        selfVerifiedPoints: childCat.selfVerifiedPoints,
+        unverifiedPoints: childCat.unverifiedPoints,
+        completedTasks: childCat.completedTasks,
+        verifiedCompletions: childCat.verifiedCompletions,
+        activeTasks: childCat.activeTasks,
+        lastCompletedAt: childCat.lastCompletedAt,
+        recency: childCat.recency,
+        isLit: childCat.isLit,
+        hasVerified: childCat.hasVerified,
+        isLeaf: true,
+        parentId: hostId,
+        ancestorIds: childCat.ancestorIds,
+        directChildCount: childCat.childIds.length,
+        totalDescendantCount: childCat.descendantCount,
+        litDescendantCount: childCat.litDescendantCount,
+        hiddenChildren,
+        isCluster,
+        isRosetteLeaf: true,
+        rosetteCenterId: hostId,
+      };
+
+      nodes.push(leafNode);
+      byId.set(leafNode.id, leafNode);
+      if (leafNode.tagId !== null && !byTagId.has(leafNode.tagId)) {
+        byTagId.set(leafNode.tagId, leafNode);
+      }
+      if (leafNode.kind === "category" && !byCategory.has(leafNode.category)) {
+        byCategory.set(leafNode.category, leafNode);
+      }
+
+      const pad = radius + 28;
+      if (leafNode.x - pad < minX) minX = leafNode.x - pad;
+      if (leafNode.x + pad > maxX) maxX = leafNode.x + pad;
+      if (leafNode.y - pad < minY) minY = leafNode.y - pad;
+      if (leafNode.y + pad > maxY) maxY = leafNode.y + pad;
+
+      const dx = x - px;
+      const dy = y - py;
+      const dist = Math.hypot(dx, dy) || 1;
+      const perpX = -dy / dist;
+      const perpY = dx / dist;
+      const sway = seededJitter(childCat.id, 173) * Math.min(5, dist * 0.14);
+      const cx1 = px + dx * 0.34 + perpX * sway * 0.6;
+      const cy1 = py + dy * 0.34 + perpY * sway * 0.6;
+      const cx2 = px + dx * 0.72 + perpX * sway * 0.35;
+      const cy2 = py + dy * 0.72 + perpY * sway * 0.35;
+
+      const baseWidths = edgeStrokeWidths(leafDepth, childCat.points);
+      const widthStart = Math.max(1.2, baseWidths.start * 0.62);
+      const widthEnd = Math.min(widthStart, Math.max(0.85, baseWidths.end * 0.62));
+
+      edges.push({
+        id: `${hostId}->${childCat.id}`,
+        sourceId: hostId,
+        targetId: childCat.id,
+        category: childCat.category,
+        x1: px,
+        y1: py,
+        cx1,
+        cy1,
+        cx2,
+        cy2,
+        x2: x,
+        y2: y,
+        minX: Math.min(px, cx1, cx2, x),
+        maxX: Math.max(px, cx1, cx2, x),
+        minY: Math.min(py, cy1, cy2, y),
+        maxY: Math.max(py, cy1, cy2, y),
+        widthStart,
+        widthEnd,
+        width: (widthStart + widthEnd) * 0.5,
+        isLit: childCat.isLit,
+        hasVerified: childCat.hasVerified,
+        depth: leafDepth,
+        points: childCat.points,
+        isRosetteEdge: true,
+      });
+    }
+
+    rosetteMetaByHostId.set(hostId, { cx, cy, maxLeafDist });
+  }
+
+  // Build volumetric foliage crowns at depth 1 and 2 without double-stacking depth-1 over depth-2 crowns.
+  const childrenByParentId = new Map<string, LayoutNode[]>();
+  for (const node of nodes) {
+    if (node.parentId === null) continue;
+    let bucket = childrenByParentId.get(node.parentId);
+    if (!bucket) {
+      bucket = [];
+      childrenByParentId.set(node.parentId, bucket);
+    }
+    bucket.push(node);
+  }
+
+  const isCrownEligible = (node: LayoutNode): boolean =>
+    rosetteMetaByHostId.has(node.id) || node.isCluster || node.totalDescendantCount >= 2;
+
+  const depth1WithDepth2Crown = new Set<string>();
+  const crownCandidates: LayoutNode[] = [];
+
+  for (const node of nodes) {
+    if (node.depth === 2 && isCrownEligible(node)) {
+      crownCandidates.push(node);
+      if (node.parentId !== null) depth1WithDepth2Crown.add(node.parentId);
+    }
+  }
+  for (const node of nodes) {
+    if (
+      node.depth === 1 &&
+      isCrownEligible(node) &&
+      (!depth1WithDepth2Crown.has(node.id) || node.isCluster || rosetteMetaByHostId.has(node.id))
+    ) {
+      crownCandidates.push(node);
+    }
+  }
+
+  const crowns: CanopyCrown[] = [];
+  for (const node of crownCandidates) {
+    const rosetteMeta = rosetteMetaByHostId.get(node.id);
+    const isRosette = rosetteMeta !== undefined;
+    const visDesc = collectVisibleDescendants(node, childrenByParentId);
+    let hasHotDescendant = node.recency === "hot";
+    if (!hasHotDescendant) {
+      for (const desc of visDesc) {
+        if (desc.recency === "hot") {
+          hasHotDescendant = true;
+          break;
+        }
+      }
+    }
+
+    let crownX: number;
+    let crownY: number;
+    let radius: number;
+
+    if (rosetteMeta) {
+      crownX = rosetteMeta.cx;
+      crownY = rosetteMeta.cy;
+      radius = clamp(rosetteMeta.maxLeafDist + 18, 28, 115);
+    } else if (node.isCluster) {
+      crownX = node.x;
+      crownY = node.y;
+      radius = clamp(24 + Math.log1p(node.hiddenChildren) * 11, 26, 95);
+    } else if (visDesc.length > 0) {
+      let sumX = 0;
+      let sumY = 0;
+      for (const desc of visDesc) {
+        sumX += desc.x;
+        sumY += desc.y;
+      }
+      const avgDescX = sumX / visDesc.length;
+      const avgDescY = sumY / visDesc.length;
+      crownX = node.x * 0.35 + avgDescX * 0.65;
+      crownY = node.y * 0.35 + avgDescY * 0.65;
+      let maxDistToCenter = Math.hypot(node.x - crownX, node.y - crownY);
+      for (const desc of visDesc) {
+        const d = Math.hypot(desc.x - crownX, desc.y - crownY);
+        if (d > maxDistToCenter) maxDistToCenter = d;
+      }
+      radius = clamp(maxDistToCenter * 0.72 + 16, 28, 125);
+    } else {
+      crownX = node.x;
+      crownY = node.y;
+      radius = 28;
+    }
+
+    crowns.push({
+      id: `crown:${node.id}`,
+      nodeId: node.id,
+      category: node.category,
+      depth: node.depth,
+      x: crownX,
+      y: crownY,
+      radius,
+      points: node.points,
+      verifiedPoints: node.verifiedPoints,
+      totalDescendants: node.totalDescendantCount,
+      litDescendants: node.litDescendantCount,
+      hasHotDescendant,
+      isRosette,
+      sparks: buildCrownSparks(node, radius),
+    });
   }
 
   minX = Math.min(minX, -110);
@@ -680,5 +1111,6 @@ export function buildSoulTreeLayout(
     collapsedNodeCount: Math.max(0, scopeCatalogNodes - nodes.length),
     litNodeCount,
     crownY: -trunkHeight * 0.86,
+    crowns,
   };
 }
