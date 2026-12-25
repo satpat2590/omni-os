@@ -50,7 +50,7 @@ def _auth(token):
 def test_confirm_settles_a_needs_owner_completion_once(clean_db, bridge):
     tid = _task(clean_db, verification=POLICY)
     _, app = connections.issue("app", ["check_in", "confirm"])
-    done = bridge.complete_task(app, "c-1", tid, "ran it", "rest")
+    done = bridge.complete_task(app, "c-1", tid, "ran it", source="rest")
     assert done["credit_state"] == "unverified"
     cid = done["completion_id"]
     assert dokim.latest_assessment(cid)["verdict"] == "needs_owner"
@@ -70,13 +70,13 @@ def test_confirm_settles_a_needs_owner_completion_once(clean_db, bridge):
 def test_confirm_needs_the_permission_and_a_pending_completion(clean_db, bridge):
     tid = _task(clean_db, verification=POLICY)
     _, agent = connections.issue("agent", ["check_in"])
-    cid = bridge.complete_task(agent, "c-1", tid, "", "rest")["completion_id"]
+    cid = bridge.complete_task(agent, "c-1", tid, source="rest")["completion_id"]
     with pytest.raises(PermissionError):
         bridge.confirm_completion(agent, "k-1", cid)
     _, owner_app = connections.issue("app", ["confirm"])
     plain = _task(clean_db, title="Read")
     _, checker = connections.issue("checker", ["check_in"])
-    other = bridge.complete_task(checker, "c-2", plain, "", "rest")["completion_id"]
+    other = bridge.complete_task(checker, "c-2", plain, source="rest")["completion_id"]
     with pytest.raises(dokim.NotPending):            # never assessed: nothing waits for the owner
         bridge.confirm_completion(owner_app, "k-2", other)
     with pytest.raises(LookupError):
