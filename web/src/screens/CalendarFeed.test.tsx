@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("creates a link once and offers it to Apple Calendar", async () => {
+it("creates a link once and offers a Calendar app link", async () => {
   const url = "https://bridge.example.test/api/calendar.ics?key=k";
   const fetched = vi.fn(async () => new Response(JSON.stringify({ id: "f", url }), { status: 201 }));
   vi.stubGlobal("fetch", fetched);
@@ -25,7 +25,7 @@ it("creates a link once and offers it to Apple Calendar", async () => {
   await userEvent.type(screen.getByLabelText("Calendar app"), "Phone");
   await userEvent.click(screen.getByRole("button", { name: "Create link" }));
   expect(await screen.findByDisplayValue(url)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open in Apple Calendar" }).getAttribute("href")).toBe(
+  expect(screen.getByRole("link", { name: "Open in Calendar app" }).getAttribute("href")).toBe(
     "webcal://bridge.example.test/api/calendar.ics?key=k",
   );
   expect(onCreated).toHaveBeenCalledOnce();

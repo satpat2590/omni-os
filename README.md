@@ -63,7 +63,7 @@ Omni suggests the skill for each task and asks when it isn't sure — and that g
 
 Omni has two parts: a **host**, which stores your data, and the **apps** that connect to it.
 
-**1. Install the host on a Mac.** You need Xcode Command Line Tools, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 or later, and Node 22 or later for the web app.
+**1. Install the host.** The backend services (Atma, Dharma, Dokim, Core, and the MCP/REST bridge) are platform-agnostic Python and PostgreSQL. The automated `./install.sh` script currently targets macOS (automated Linux and Windows host installers are planned); on macOS you need Xcode Command Line Tools, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 or later, and Node 22 or later for the web app.
 
 ```bash
 git clone https://github.com/satpat2590/omni-os.git
@@ -123,7 +123,7 @@ Every change is in the [changelog](CHANGELOG.md). Downloads are on the [releases
 
 ## Project status
 
-Omni is in **alpha**. The host runs on macOS; Linux and Windows hosts aren't supported yet. Expect rough edges, and keep backups of anything you'd miss.
+Omni is in **alpha**. The backend services are platform-agnostic Python and PostgreSQL; the automated `./install.sh` host installer currently targets macOS (Linux and Windows host installers are planned), and the web and desktop apps run on macOS, Windows, and modern browsers. Expect rough edges, and keep backups of anything you'd miss.
 
 ## Contributing
 
