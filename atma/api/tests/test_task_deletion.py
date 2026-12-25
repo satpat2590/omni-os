@@ -3,25 +3,11 @@ from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 
 import pytest
-from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
-from main import app
 from utils.dharma import complete_task_record
-from utils import auth, dokim
+from utils import dokim
 from utils.data import CompletionData, CompletionEvidence
-
-
-@pytest.fixture
-def owner_client(monkeypatch):
-    token = "task-delete-test"
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", token)
-    auth.load_agent_registry.cache_clear()
-    try:
-        with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as client:
-            yield client
-    finally:
-        auth.load_agent_registry.cache_clear()
 
 
 @pytest.fixture
@@ -49,14 +35,14 @@ def _history(db):
     }
 
 
-def test_rejected_delete_keeps_task_and_completion_history(clean_db, owner_client, completed_task):
+def test_rejected_delete_keeps_task_and_completion_history(clean_db, owner_app, completed_task):
     clean_db.query(
         "INSERT INTO self_assessments (task_id, decision, had_gap) VALUES (%s, 'practice', false)",
         (completed_task,),
     )
     before = _history(clean_db)
 
-    response = owner_client.delete(f"/api/tasks/{completed_task}")
+    response = owner_app.delete(f"/api/tasks/{completed_task}")
 
     assert response.status_code == 400
     assert clean_db.query("SELECT is_active FROM tasks WHERE id=%s", (completed_task,)) == [{"is_active": True}]
@@ -64,10 +50,10 @@ def test_rejected_delete_keeps_task_and_completion_history(clean_db, owner_clien
     assert _history(clean_db) == before
 
 
-def test_successful_delete_removes_dependents_and_keeps_evidence(clean_db, owner_client, completed_task):
+def test_successful_delete_removes_dependents_and_keeps_evidence(clean_db, owner_app, completed_task):
     locked_evidence = _history(clean_db)["evidence"][0]
 
-    response = owner_client.delete(f"/api/tasks/{completed_task}")
+    response = owner_app.delete(f"/api/tasks/{completed_task}")
 
     assert response.status_code == 200
     assert clean_db.query("SELECT id FROM tasks WHERE id=%s", (completed_task,)) == []
@@ -79,17 +65,17 @@ def test_successful_delete_removes_dependents_and_keeps_evidence(clean_db, owner
         "notifications": [],
         "tags": [],
     }
-    assert owner_client.delete(f"/api/tasks/{completed_task}").status_code == 404
+    assert owner_app.delete(f"/api/tasks/{completed_task}").status_code == 404
 
 
-def test_delete_allows_an_in_flight_assessment_to_finish(clean_db, owner_client, completed_task):
+def test_delete_allows_an_in_flight_assessment_to_finish(clean_db, owner_app, completed_task):
     completion_id = clean_db.query("SELECT id FROM task_completions")[0]["id"]
     with ThreadPoolExecutor(max_workers=1) as executor:
         with clean_db.cursor() as cur:
             cur.execute("SELECT id FROM task_completions WHERE id=%s FOR UPDATE", (completion_id,))
             cur.execute("SELECT pg_backend_pid() AS pid")
             pid = cur.fetchone()["pid"]
-            deletion = executor.submit(owner_client.delete, f"/api/tasks/{completed_task}")
+            deletion = executor.submit(owner_app.delete, f"/api/tasks/{completed_task}")
             deadline = monotonic() + 5
             while monotonic() < deadline:
                 blocked, = clean_db.query(
@@ -114,10 +100,10 @@ def test_delete_allows_an_in_flight_assessment_to_finish(clean_db, owner_client,
     assert clean_db.query("SELECT id FROM dokim_assessments") == []
 
 
-def test_archive_keeps_completion_history(clean_db, owner_client, completed_task):
+def test_archive_keeps_completion_history(clean_db, owner_app, completed_task):
     before = _history(clean_db)
 
-    response = owner_client.patch(f"/api/tasks/{completed_task}", json={"is_active": False})
+    response = owner_app.post(f"/api/tasks/{completed_task}/archive")
 
     assert response.status_code == 200
     assert clean_db.query("SELECT is_active FROM tasks WHERE id=%s", (completed_task,)) == [{"is_active": False}]

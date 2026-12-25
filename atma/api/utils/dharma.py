@@ -12,6 +12,7 @@ from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Literal, Optional
 
+from psycopg2 import IntegrityError
 from psycopg2.extras import Json
 
 from utils import connections, dokim, dokim_rules, dokim_runner, evidence as evidence_store, governance, routines
@@ -552,6 +553,30 @@ def _actor_label(who: Dict, source: str) -> str:
     return who.get("kind") or source
 
 
+def delete_task(cur, task_id: int, *, owner: Optional[int] = None) -> bool:
+    """Permanently delete a task and its removable dependents. False when there is no such task, or
+    it isn't ``owner``'s. Evidence outlives the task."""
+    # An in-flight assessment may hold a completion lock and need to check its task FK.
+    cur.execute("SELECT id FROM tasks WHERE id=%s AND (%s::int IS NULL OR assigned_to=%s OR assigned_to IS NULL)"
+                " FOR NO KEY UPDATE", (task_id, owner, owner))
+    if cur.fetchone() is None:
+        return False
+    try:
+        for table in ("notifications", "task_completions", "task_tags"):
+            cur.execute(f"DELETE FROM {table} WHERE task_id=%s", (task_id,))
+        cur.execute("DELETE FROM tasks WHERE id=%s", (task_id,))
+    except IntegrityError as exc:
+        raise DharmaError(400, "This task has records that can't be deleted. Archive it instead.") from exc
+    return True
+
+
+def update_completion_notes(cur, completion_id: int, notes: str, *, owner: int) -> bool:
+    """Replace a check-in's notes. False when it doesn't exist or isn't ``owner``'s."""
+    cur.execute("UPDATE task_completions c SET notes=%s FROM tasks t WHERE c.id=%s AND t.id=c.task_id"
+                " AND (t.assigned_to=%s OR t.assigned_to IS NULL) RETURNING c.id", (notes, completion_id, owner))
+    return cur.fetchone() is not None
+
+
 def collect_category_set(tasks: List[Dict], completion_rows: List[Dict]) -> List[str]:
     categories = set(DEFAULT_CATEGORIES)
     categories.update(task.get("category") for task in tasks if task.get("category"))
@@ -565,14 +590,16 @@ def build_domain_summary_payload(
     due_soon_hours: int = DEFAULT_DUE_SOON_HOURS,
     recent_completion_limit: int = 10,
     credit: CreditFilter = "all",
+    *,
+    owner_id: Optional[int] = None,
 ) -> Dict:
     if credit not in VALID_CREDIT_FILTERS:
         raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
     now = datetime.now(timezone.utc)
-    tasks = fetch_tasks(active_only=False)
+    tasks = fetch_tasks(active_only=False, owner_id=owner_id)
     active_tasks = [task for task in tasks if task.get("is_active")]
     overdue_tasks, due_soon_tasks, _ = classify_active_tasks(active_tasks, due_soon_hours, now)
-    completion_rows = fetch_completion_rows()
+    completion_rows = fetch_completion_rows(owner_id=owner_id)
     categories = collect_category_set(tasks, completion_rows)
     credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in tasks}
 
@@ -671,11 +698,13 @@ def build_maintenance_snapshot_payload(
     stale_after_days: int = DEFAULT_STALE_DAYS,
     recent_completion_limit: int = 10,
     credit: CreditFilter = "all",
+    *,
+    owner_id: Optional[int] = None,
 ) -> Dict:
     if credit not in VALID_CREDIT_FILTERS:
         raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
     now = datetime.now(timezone.utc)
-    all_tasks = fetch_tasks(active_only=False)
+    all_tasks = fetch_tasks(active_only=False, owner_id=owner_id)
     active_tasks = [task for task in all_tasks if task.get("is_active")]
     credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in all_tasks}
     overdue_tasks, due_soon_tasks, no_due_date_tasks = classify_active_tasks(active_tasks, due_soon_hours, now)
@@ -690,7 +719,7 @@ def build_maintenance_snapshot_payload(
         if parse_datetime(task.get("updated_at")) and parse_datetime(task.get("updated_at")) < stale_cutoff
     ]
 
-    completion_rows = fetch_completion_rows()
+    completion_rows = fetch_completion_rows(owner_id=owner_id)
     points_by_category = Counter()
     verified_points_by_category = Counter()
     self_verified_points_by_category = Counter()

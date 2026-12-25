@@ -4,27 +4,22 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 
 import pytest
-from fastapi.testclient import TestClient
-from main import app
-from utils import auth, governance
+from utils import governance
 from utils.classifiers import SoulTreeView
 from utils.data import TaskCreate
 
 
 @pytest.fixture
-def owner(clean_db, monkeypatch):
+def owner(owner_app, monkeypatch):
     monkeypatch.setenv("ATMA_GOVERNANCE", "1")
     monkeypatch.setenv("OMNI_AI_PROVIDER", "offline")
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "owner-test")
-    auth.load_agent_registry.cache_clear()
-    yield TestClient(app, headers={"Authorization": "Bearer owner-test"})
-    auth.load_agent_registry.cache_clear()
+    return owner_app
 
 
 def test_title_only_concurrent_creation_and_reparent(owner, clean_db):
     def add(_):
-        res = owner.post("/api/agent/tasks", json={"title": "Learn piano"})
-        assert res.status_code == 200, res.text
+        res = owner.post("/api/tasks", json={"title": "Learn piano"})
+        assert res.status_code == 201, res.text
         return res.json()["classification"]["tag_id"]
     with ThreadPoolExecutor(2) as pool:
         tag, same = pool.map(add, range(2))

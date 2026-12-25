@@ -14,11 +14,9 @@ for _p in (str(ROOT), str(ROOT / "lib" / "src"), str(ROOT / "scripts")):
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
 from atma import cli as atma_cli
-from main import app as fastapi_app
 from utils import connections
 
 MCP = ROOT / "atma" / "mcp"
@@ -103,9 +101,9 @@ def _find_child(node, name):
     return next(c for c in node["children"] if c["name"] == name)
 
 
-def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db):
+def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db, owner_app):
     ids = _seed_credit_tree(clean_db)
-    client = TestClient(fastapi_app)
+    client = owner_app
 
     # credit=all: t_gated (15 self_verified) contributes 0 effective points due to verified_only,
     # while still appearing in self_verified_points!
@@ -179,7 +177,7 @@ def test_skill_tree_credit_filters_rollups_and_verified_only_gating(clean_db):
     ],
 )
 def test_skill_tree_rolls_up_distinct_tags_with_the_same_path(
-    clean_db, credit, total, physical_total, physical_focus, balance, mental_total,
+    clean_db, owner_app, credit, total, physical_total, physical_focus, balance, mental_total,
 ):
     leaves = {}
     for category in ("physical", "mental"):
@@ -210,7 +208,7 @@ def test_skill_tree_rolls_up_distinct_tags_with_the_same_path(
             (task_id, points, state),
         )
 
-    response = TestClient(fastapi_app).get("/api/skill-tree", params={"credit": credit})
+    response = owner_app.get("/api/skill-tree", params={"credit": credit})
     assert response.status_code == 200
     root = response.json()
     physical = _find_child(root, "Physical")
@@ -319,7 +317,7 @@ def test_completion_earns_points_uses_book_credit_sign():
     assert not _completion_earns_points("nope")
 
 
-def test_zero_point_completions_are_excluded_from_counters(clean_db):
+def test_zero_point_completions_are_excluded_from_counters(clean_db, owner_app):
     """Errands, test tasks, and penalties do not move completed_tasks or verified_completions.
 
     A completion counts when its stored points are strictly positive. That is the
@@ -384,7 +382,7 @@ def test_zero_point_completions_are_excluded_from_counters(clean_db):
     complete(task("Return the library books", "errand"), 0, "verified")
     complete(task("Pick up the dry cleaning", "errand"), 0, "unverified")
 
-    client = TestClient(fastapi_app)
+    client = owner_app
 
     def counters(node):
         return node["completed_tasks"], node["verified_completions"]

@@ -261,6 +261,8 @@ PATH_PARAMETERS = {
         "completion_id": {"type": "integer"},
         "plugin_id": {"type": "string"},
         "tag_id": {"type": "integer", "minimum": 1},
+        "rule_id": {"type": "integer"},
+        "precedence_id": {"type": "integer"},
         "category": {"type": "string", "minLength": 1},
     }.items()},
 }
