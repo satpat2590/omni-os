@@ -59,7 +59,7 @@ export function CalendarFeed({ conn, onCreated }: { conn: Connection; onCreated:
               className="sanctuary-input w-full"
               value={name}
               maxLength={80}
-              placeholder="Apple Calendar"
+              placeholder="Work Calendar"
               onChange={(event) => setName(event.target.value)}
             />
           </label>
@@ -89,7 +89,7 @@ export function CalendarFeed({ conn, onCreated }: { conn: Connection; onCreated:
                 {copied ? "Copied" : "Copy link"}
               </button>
               <a className="sanctuary-btn-ghost" href={url.replace(/^https?:/, "webcal:")}>
-                Open in Apple Calendar
+                Open in Calendar app
               </a>
             </div>
             <p style={{ color: "var(--ink-secondary)" }}>
