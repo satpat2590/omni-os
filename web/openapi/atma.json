@@ -3466,8 +3466,15 @@
             "title": "Notes"
           },
           "was_late": {
-            "title": "Was Late",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was Late"
           },
           "quality": {
             "anyOf": [
@@ -3969,12 +3976,26 @@
             "title": "Description"
           },
           "category": {
-            "title": "Category",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "priority": {
-            "title": "Priority",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
           },
           "due_date": {
             "anyOf": [
@@ -3989,8 +4010,15 @@
             "title": "Due Date"
           },
           "is_recurring": {
-            "title": "Is Recurring",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Recurring"
           },
           "recurrence_pattern": {
             "anyOf": [
@@ -4540,6 +4568,8 @@
           },
           "priority": {
             "default": 100,
+            "maximum": 2147483647,
+            "minimum": -2147483648,
             "title": "Priority",
             "type": "integer"
           },

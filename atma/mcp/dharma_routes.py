@@ -81,6 +81,7 @@ class TagParent(BaseModel):
 class DokimRuleBody(SubtreeRuleCreate):
     """The body of ``POST /api/dokim/rules``: one rule per subtree and name."""
     model_config = ConfigDict(extra="forbid")
+    priority: Annotated[int, Field(ge=-2**31, le=2**31 - 1)] = 100      # a Postgres integer
     request_id: RequestId | None = None
 
 

@@ -123,6 +123,7 @@ def test_dokim_rules_and_precedence(owner_app, clean_db):
     assert owner_app.get("/api/dokim/rules", params={"enabled_only": "true"}).json() == []
     assert owner_app.post("/api/dokim/rules", json={**body, "rule": {"clauses": "no"}}).status_code == 422
     assert owner_app.post("/api/dokim/rules", json={**body, "owner_id": 2}).status_code == 422
+    assert owner_app.post("/api/dokim/rules", json={**body, "priority": 3_000_000_000}).status_code == 422
     hers = clean_db.query("update dokim_subtree_rules set owner_id=2 returning id")[0]["id"]
     assert owner_app.get("/api/dokim/rules").json() == []
     assert owner_app.delete(f"/api/dokim/rules/{hers}").status_code == 404
@@ -137,3 +138,45 @@ def test_dokim_rules_and_precedence(owner_app, clean_db):
     assert owner_app.delete(path).json()["deleted"] is True
     assert owner_app.delete(path).status_code == 404
     assert owner_app.get("/api/dokim/checks", params={"status": "lost"}).status_code == 400
+
+
+def test_summaries_accept_old_rows_with_nulls(owner_app, rows, clean_db):
+    clean_db.query("update tasks set priority=null, is_recurring=null")
+    clean_db.query("update task_completions set was_late=null")
+    for path, schema in (("/api/summary/domains", "DomainSummaryResponse"),
+                         ("/api/summary/maintenance", "MaintenanceSnapshotResponse")):
+        response = owner_app.get(path)
+        assert response.status_code == 200, response.text
+        conforms(owner_app, schema, response.json())
+
+
+def test_every_operation_enforces_the_permission_it_documents(owner_app):
+    """A row's permission is only documentation; its handler does the check. Call every handler with each
+    grant, stopping at the check, so a row that promises more than its handler asks for is caught."""
+    import asyncio
+    import inspect
+
+    import local_server
+
+    grants = {frozenset(p): connections.issue("+".join(p), list(p))[1] for p in (
+        ("read",), ("manage",), ("confirm",), ("check_in",), ("log_external",), ("manage", "confirm"))}
+
+    def call(operation, credential):
+        arguments = {name: "1" for name, p in inspect.signature(operation.handler).parameters.items()
+                     if p.default is p.empty}
+        arguments.pop(next(iter(inspect.signature(operation.handler).parameters)))
+        if operation.body_as:
+            arguments[operation.body_as] = operation.body(title="1")
+        result = operation.handler(credential, **arguments)
+        return asyncio.run(result) if inspect.iscoroutine(result) else result
+
+    for operation in local_server.operations():
+        if operation.handler is None or operation.permission is None:
+            continue
+        needs = set(operation.permission.split(","))
+        for held, credential in {**grants, frozenset(): "bogus"}.items():
+            allowed = bool(held) and (needs == {"read"} or needs <= held)
+            if allowed:
+                continue                    # what it does when allowed is each operation's own test
+            with pytest.raises(PermissionError):
+                call(operation, credential)

@@ -1455,7 +1455,7 @@ export interface components {
             /** Notes */
             notes: string | null;
             /** Was Late */
-            was_late: boolean;
+            was_late: boolean | null;
             /**
              * Quality
              * @default null
@@ -1687,13 +1687,13 @@ export interface components {
             /** Description */
             description: string | null;
             /** Category */
-            category: string;
+            category: string | null;
             /** Priority */
-            priority: number;
+            priority: number | null;
             /** Due Date */
             due_date: string | null;
             /** Is Recurring */
-            is_recurring: boolean;
+            is_recurring: boolean | null;
             /** Recurrence Pattern */
             recurrence_pattern: string | null;
             /** Is Active */

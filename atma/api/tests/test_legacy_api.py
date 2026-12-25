@@ -156,3 +156,17 @@ def test_legacy_autotag_is_opt_in(api, monkeypatch):
     task = http.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "category": "mental"}, headers=headers).json()
     assert task["classification"]["method"] == "hierarchical"
     assert calls == []
+
+
+def test_refusals_keep_their_status(api, clean_db):
+    """A DharmaError keeps its own status: archived is 409, and a delete the database refuses is 400."""
+    http, headers = api
+    archived, kept = (clean_db.query(
+        "insert into tasks (title, category, assigned_to, is_active) values (%s, 'mental', 1, %s) returning id", row
+    )[0]["id"] for row in (("Archived", False), ("Kept", True)))
+    for method, path in (("POST", f"/api/tasks/{archived}/complete"), ("PATCH", f"/api/tasks/disable/{archived}")):
+        assert http.request(method, path, headers=headers).status_code == 409
+    clean_db.query("insert into self_assessments (task_id, decision, had_gap) values (%s, 'practice', false)", (kept,))
+    refused = http.delete(f"/api/tasks/{kept}", headers=headers)
+    assert refused.status_code == 400 and "Archive it instead" in refused.json()["detail"]
+    assert clean_db.query("select id from tasks where id=%s", (kept,)) == [{"id": kept}]
