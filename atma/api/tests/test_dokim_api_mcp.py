@@ -327,7 +327,7 @@ def test_gym_whoop_e2e_cli_and_plugin_sync_post_hook(clean_db, mock_whoop, monke
     assert rc == 0 and json.loads(out)["verification"] == {"accept": ["owner", "agent", "verifier"]}
 
     # 4. Agent logs an unverified check-in (without telemetry proof)
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     from utils.data import CompletionData
 
     checkin = complete_task_record(task["id"], CompletionData(notes="squats and deadlifts"), source="mcp", at=now)

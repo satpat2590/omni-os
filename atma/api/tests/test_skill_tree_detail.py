@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from psycopg2.extras import Json
 
 from main import app as fastapi_app
-from main import build_skill_tree_node_detail, build_skill_tree_payload
+from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 from utils import connections
 
 MCP = Path(__file__).resolve().parents[2] / "mcp"

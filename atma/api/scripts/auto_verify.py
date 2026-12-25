@@ -22,19 +22,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import psycopg2  # noqa: E402
-from fastapi import HTTPException  # noqa: E402
 
 from utils import dokim, dokim_runner  # noqa: E402
 from utils.data import CompletionData, CompletionEvidence  # noqa: E402
 from utils.db import Database, db  # noqa: E402
 
 # Reuse the existing completion rules — import, don't copy.
-import main as main_module  # noqa: E402
+from utils import dharma  # noqa: E402
 from utils.verifiers import VERIFIERS  # noqa: E402
 
 
 def get_client() -> Database:
-    """Atma's database (ATMA_DATABASE_URL), the same layer main.py uses."""
+    """Atma's database (ATMA_DATABASE_URL), the same layer the API uses."""
     return Database()
 
 
@@ -100,7 +99,7 @@ def period_window(task, on_date):
     to on_date, the window anchors on the due date's period instead.
     """
     pattern = (task.get("recurrence_pattern") or "").strip().lower()
-    due = main_module.parse_datetime(task.get("due_date"))
+    due = dharma.parse_datetime(task.get("due_date"))
     due_day = due.astimezone().date() if due else None
 
     anchor = on_date
@@ -150,11 +149,11 @@ def record_verified_completion(task, verifier_name, quality, summary, evidence, 
         evidence=CompletionEvidence.model_validate(evidence) if evidence else None,
     )
     with db.cursor() as cur:
-        result = main_module.complete_task_record(
+        result = dharma.complete_task_record(
             task["id"],
             data,
             cursor=cur,
-            source=main_module.VERIFIER,
+            source=dharma.VERIFIER,
             at=at,
             actor={"kind": "verifier", "verifier": verifier_name},
         )
@@ -224,7 +223,7 @@ def run(client, on_date, dry_run=False, record=None):
                     evidence,
                     completion_time(window_start, window_end),
                 )
-            except HTTPException as refused:  # archived meanwhile, or the policy refuses verifiers
+            except dharma.DharmaError as refused:  # archived meanwhile, or the policy refuses verifiers
                 results.append({"task": task, "status": "skipped", "detail": str(refused.detail)})
                 continue
             if outcome["message"].startswith("Already recorded"):

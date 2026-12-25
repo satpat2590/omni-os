@@ -62,19 +62,19 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from main import (
-    build_skill_tree_node_detail,
-    build_skill_tree_payload,
+from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
+from fastapi import HTTPException
+from utils.data import CompletionData, CompletionEvidence, TaskCreate
+from utils.dharma import (
+    DharmaError,
     complete_task_record,
     fetch_completion_rows,
     fetch_tasks,
     transform_completion_rows,
 )
-from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
-from fastapi import HTTPException
-from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.router import tag_paths_for
 from utils.routines import Routine
+from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
@@ -1288,7 +1288,7 @@ async def _respond(call, *args, status=200):
             result = await asyncio.to_thread(call, *args)
     except PermissionError as exc:
         return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
-    except HTTPException as exc:
+    except (HTTPException, DharmaError) as exc:
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
     except ValidationError as exc:
         return _invalid("Invalid request", exc)
