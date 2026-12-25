@@ -238,104 +238,15 @@ def test_task_writes_are_scoped_per_owner(registry, two_owners, clean_db):
     ) == []
 
 
-def test_agent_task_alias_uses_the_same_ownership(registry, two_owners, clean_db):
-    """The agent write alias delegates to the same handlers, so it inherits the scope.
-
-    The owner principal is what the desktop agent client authenticates as. A named agent
-    still cannot reach an unassigned legacy row through the alias.
-    """
-    client = TestClient(app)
-    body = {"title": "Alias rewrite"}
-    legacy = two_owners["legacy_task"]
-
-    assert client.patch(
-        f"/api/agent/tasks/{legacy}", json=body, headers=_headers(ALICE_TOKEN)
-    ).status_code == 404
-    assert client.post(
-        f"/api/agent/tasks/{legacy}/complete", headers=_headers(ALICE_TOKEN)
-    ).status_code == 404
-    assert clean_db.query("select title, is_active from tasks where id=%s", (legacy,)) == [
-        {"title": "Legacy task", "is_active": True}
-    ]
-
-    assert client.patch(
-        f"/api/agent/tasks/{legacy}", json=body, headers=_headers(OWNER_TOKEN)
-    ).status_code == 200
-    assert client.patch(
-        f"/api/agent/tasks/{two_owners['alice_task']}", json=body, headers=_headers(ALICE_TOKEN)
-    ).status_code == 200
-
-
 # ---------------------------------------------------------------- completion history
-
-def test_completion_history_is_scoped(registry, two_owners):
-    client = TestClient(app)
-
-    owner = client.get("/api/agent/completed", headers=_headers(OWNER_TOKEN))
-    assert owner.status_code == 200
-    assert {c["id"] for c in owner.json()} == {
-        two_owners["owner_completion"], two_owners["legacy_completion"]
-    }
-
-    alice = client.get("/api/agent/completed", headers=_headers(ALICE_TOKEN))
-    assert alice.status_code == 200
-    assert [c["id"] for c in alice.json()] == [two_owners["alice_completion"]]
-
-    assert client.get("/api/agent/completed").status_code == 401
-
 
 def test_owner_history_matches_scoped_bridge(registry, two_owners):
     client = TestClient(app)
     bridge = transform_completion_rows(
         fetch_completion_rows(owner_id=connections.owner_id())
     )
-    legacy = client.get("/api/agent/completed", headers=_headers(OWNER_TOKEN)).json()
+    legacy = client.get("/api/completed", headers=_headers(OWNER_TOKEN)).json()
     assert {c["id"] for c in legacy} == {c["id"] for c in bridge}
-
-
-# ---------------------------------------------------------------- completion notes
-
-def test_notes_ownership_and_denied_mutation(registry, two_owners, clean_db):
-    client = TestClient(app)
-    path = f"/api/agent/completed/{two_owners['owner_completion']}"
-
-    # Unauthenticated and read-only writes are refused.
-    assert client.patch(path, json={"notes": "x"}).status_code == 401
-    assert client.patch(path, json={"notes": "x"}, headers=_headers(READONLY_TOKEN)).status_code == 403
-
-    # Alice cannot edit the owner's completion, nor the unassigned legacy completion.
-    assert client.patch(path, json={"notes": "hacked"}, headers=_headers(ALICE_TOKEN)).status_code == 404
-    assert client.patch(
-        f"/api/agent/completed/{two_owners['legacy_completion']}",
-        json={"notes": "hacked"},
-        headers=_headers(ALICE_TOKEN),
-    ).status_code == 404
-
-    # The denied mutations left the rows unchanged.
-    assert clean_db.query(
-        "select notes from task_completions where id=%s", (two_owners["owner_completion"],)
-    ) == [{"notes": "owner notes"}]
-    assert clean_db.query(
-        "select notes from task_completions where id=%s", (two_owners["legacy_completion"],)
-    ) == [{"notes": "legacy notes"}]
-
-    # The owner can edit their own completion and the unassigned legacy completion.
-    assert client.patch(path, json={"notes": "updated"}, headers=_headers(OWNER_TOKEN)).status_code == 200
-    assert client.patch(
-        f"/api/agent/completed/{two_owners['legacy_completion']}",
-        json={"notes": "updated legacy"},
-        headers=_headers(OWNER_TOKEN),
-    ).status_code == 200
-
-    # The owner cannot edit Alice's completion.
-    assert client.patch(
-        f"/api/agent/completed/{two_owners['alice_completion']}",
-        json={"notes": "hacked"},
-        headers=_headers(OWNER_TOKEN),
-    ).status_code == 404
-
-    # A missing completion is a 404 for everyone.
-    assert client.patch("/api/agent/completed/999999", json={"notes": "x"}, headers=_headers(OWNER_TOKEN)).status_code == 404
 
 
 # ---------------------------------------------------------------- Dokim assessment reads
@@ -426,15 +337,8 @@ def test_legacy_completion_reads_are_scoped(registry, two_owners):
     assert alice.status_code == 200
     assert [c["id"] for c in alice.json()] == [two_owners["alice_completion"]]
 
-    # The legacy list matches the already-scoped agent list for each principal.
-    for token in (OWNER_TOKEN, READONLY_TOKEN, ALICE_TOKEN):
-        legacy = {c["id"] for c in client.get("/api/completed", headers=_headers(token)).json()}
-        agent = {c["id"] for c in client.get("/api/agent/completed", headers=_headers(token)).json()}
-        assert legacy == agent
-
-
 def test_legacy_completion_notes_are_owned(registry, two_owners, clean_db):
-    """PATCH /api/completed/{id} follows the same ownership scope as the agent notes route."""
+    """PATCH /api/completed/{id} follows the caller's ownership scope."""
     client = TestClient(app)
     owner_path = f"/api/completed/{two_owners['owner_completion']}"
     alice_path = f"/api/completed/{two_owners['alice_completion']}"
@@ -581,7 +485,7 @@ def test_task_create_is_attributed_to_the_caller(registry, two_owners, clean_db)
     assert named.status_code == 200, named.text
     assert named.json()["assigned_to"] == 2 and named.json()["created_by"] == 2
 
-    # The owner can still name an assignee. The agent alias attributes the caller on both sides.
+    # The owner can still name an assignee.
     delegated = client.post(
         "/api/tasks",
         json={"title": "For Alice", "category": "mental", "assigned_to": "alice", "created_by": "Me"},
@@ -589,18 +493,6 @@ def test_task_create_is_attributed_to_the_caller(registry, two_owners, clean_db)
     )
     assert delegated.status_code == 200, delegated.text
     assert delegated.json()["assigned_to"] == 2 and delegated.json()["created_by"] == 1
-
-    alias = client.post(
-        "/api/agent/tasks", json={"title": "Alice alias", "category": "mental"}, headers=_headers(ALICE_TOKEN)
-    )
-    assert alias.status_code == 200, alias.text
-    assert alias.json()["assigned_to"] == 2 and alias.json()["created_by"] == 2
-
-    owner_alias = client.post(
-        "/api/agent/tasks", json={"title": "Owner alias", "category": "mental"}, headers=_headers(OWNER_TOKEN)
-    )
-    assert owner_alias.status_code == 200, owner_alias.text
-    assert owner_alias.json()["assigned_to"] == 1 and owner_alias.json()["created_by"] == 1
 
     owner_ids = {t["id"] for t in client.get("/api/tasks", headers=_headers(OWNER_TOKEN)).json()}
     alice_ids = {t["id"] for t in client.get("/api/tasks", headers=_headers(ALICE_TOKEN)).json()}

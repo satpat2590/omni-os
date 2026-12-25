@@ -184,6 +184,7 @@ describe("SoulTree screen", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Toggle Soul Tree legend" }));
     expect(screen.getByText("Reading Your Canopy")).toBeInTheDocument();
+    expect(screen.getByText(/Foliage cloud/)).toBeInTheDocument();
   });
 
   it("switches to Canopy List, opens NodeInspector on click, loads node detail, and allows completing an active task", async () => {

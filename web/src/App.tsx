@@ -6,10 +6,8 @@ import {
   Command,
   Cpu,
   GraduationCap,
-  Layers,
   Menu,
   Moon,
-  Music2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
@@ -35,7 +33,7 @@ import {
   type SkillTree,
   type Task,
 } from "./api/client";
-import { type HostCapabilities, type HostInstalledDomain, hostApi } from "./api/host";
+import { type HostCapabilities, hostApi } from "./api/host";
 import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { type HostProfile, platform } from "./platform";
@@ -148,7 +146,6 @@ export function App() {
   const [skillTree, setSkillTree] = useState<SkillTree | null>(null);
   const [pulseSignal, setPulseSignal] = useState<SoulTreePulse | null>(null);
   const [hostCaps, setHostCaps] = useState<HostCapabilities | null | undefined>(undefined);
-  const [ragaInstalled, setRagaInstalled] = useState(false);
 
   const [queued, setQueued] = useState<QueuedCheckIn[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -193,12 +190,6 @@ export function App() {
   useEffect(() => {
     loadConnection().then((saved) => setConn(saved ?? null));
     void reloadProfiles();
-    if (platform.capabilities.nativeLauncher) {
-      platform
-        .checkDomainApp("org.omnios.raga")
-        .then((res) => setRagaInstalled(res.installed))
-        .catch(() => setRagaInstalled(false));
-    }
   }, [reloadProfiles]);
 
   // Global ⌘K / Ctrl+K shortcut for Command Palette
@@ -339,24 +330,6 @@ export function App() {
     [completions],
   );
 
-  const installedDomains = useMemo<HostInstalledDomain[]>(() => {
-    const fromHost = (hostCaps?.installed_domains ?? []).filter((d) => d.slug !== "atma");
-    if (ragaInstalled && !fromHost.some((d) => d.slug === "raga")) {
-      return [
-        ...fromHost,
-        {
-          slug: "raga",
-          name: "Raga",
-          builtin: false,
-          has_web_view: true,
-          desktop_bundle_id: "org.omnios.raga",
-          status: "installed",
-        },
-      ];
-    }
-    return fromHost;
-  }, [hostCaps, ragaInstalled]);
-
   const navigate = useCallback((route: StudioRoute) => {
     setView({ name: route });
     setMobileRailOpen(false);
@@ -442,11 +415,6 @@ export function App() {
     } catch (err) {
       setFlash(err instanceof Error ? err.message : "Could not remove host profile.");
     }
-  }
-
-  async function launchRagaNative() {
-    const res = await platform.launchDomainApp("org.omnios.raga", conn?.bridge);
-    setFlash(res.detail || (res.launched ? "Opened Raga Studio." : "Could not launch Raga Studio."));
   }
 
   function checkedIn(result: CheckInResult, task: Task, returnTo: "tree" | "today") {
@@ -544,7 +512,7 @@ export function App() {
   const mobileBottomNav: Array<{ id: StudioRoute; label: string; icon: typeof Trees }> = [
     { id: "tree", label: "Tree", icon: Trees },
     { id: "today", label: "Dharma", icon: CheckCircle2 },
-    { id: "raga", label: "Raga", icon: Music2 },
+    { id: "history", label: "History", icon: Clock },
     { id: "host-overview", label: "Host", icon: Server },
   ];
 
@@ -577,44 +545,6 @@ export function App() {
             </button>
           );
         })}
-      </div>
-
-      {/* Section: DOMAINS */}
-      {!compactIcons && <div className="studio-cap mt-6 px-2 pb-2">Domains</div>}
-      <div
-        className={`space-y-0.5 ${compactIcons ? "mt-4 border-t pt-4" : ""}`}
-        style={compactIcons ? { borderColor: "var(--border-subtle)" } : undefined}
-      >
-        {installedDomains.length === 0
-          ? !compactIcons && (
-              <p className="px-2.5 py-1.5 text-xs" style={{ color: "var(--ink-muted)" }}>
-                No extra domains
-              </p>
-            )
-          : installedDomains.map((dom) => {
-              const isRaga = dom.slug === "raga";
-              const active = isRaga && activeRoute === "raga";
-              const Icon = isRaga ? Music2 : Layers;
-              return (
-                <button
-                  key={dom.slug}
-                  type="button"
-                  data-active={active ? "true" : "false"}
-                  aria-current={active ? "page" : undefined}
-                  title={compactIcons ? dom.name : undefined}
-                  onClick={() => navigate(isRaga ? "raga" : "host-overview")}
-                  className={`studio-rail-item ${compactIcons ? "justify-center px-2" : ""}`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {!compactIcons && <span className="truncate">{dom.name}</span>}
-                  {!compactIcons && dom.desktop_bundle_id && (
-                    <span className="ml-auto font-mono text-[10px]" style={{ color: "var(--ink-muted)" }}>
-                      app
-                    </span>
-                  )}
-                </button>
-              );
-            })}
       </div>
 
       {/* Section: OMNI HOST */}
@@ -1198,9 +1128,7 @@ export function App() {
           setView({ name: "tree" });
           setJumpToNodeId(nodeId);
         }}
-        domains={installedDomains}
-        onLaunchRaga={() => void launchRagaNative()}
-        ragaInstalled={ragaInstalled}
+        domains={[]}
       />
     </div>
   );
