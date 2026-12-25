@@ -386,6 +386,32 @@ VERIFIER = "verifier"        # a device or data verifier (scripts/auto_verify.py
 _FUTURE_SKEW = timedelta(minutes=5)
 
 
+def _aware_utc(stamp: datetime) -> datetime:
+    if stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def _matching_recorded_completion(rows, now: datetime, zone) -> Optional[Dict]:
+    """The completion an Already recorded receipt should name for this occurrence.
+
+    Prefer a completion on the same local day as ``now``. Otherwise use the latest
+    completion in ``rows`` (the matching routine period, or the recurrence window).
+    """
+    if not rows:
+        return None
+    day = now.astimezone(zone).date()
+    same_day = []
+    for row in rows:
+        stamp = row["completed_at"]
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        if stamp.astimezone(zone).date() == day:
+            same_day.append(row)
+    pool = same_day or list(rows)
+    return max(pool, key=lambda row: (_aware_utc(row["completed_at"]), row["id"]))
+
+
 def complete_task_record(task_id: int, completion_data: Optional[CompletionData], *, cursor=None, owner=None,
                          source: str = SELF_REPORT, connection_id=None, actor: Optional[Dict] = None,
                          at: Optional[datetime] = None) -> Dict:
@@ -435,10 +461,13 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                 return dict(message="Already recorded: this evidence already completed the task", task_id=task_id,
                             completed_at=backed["completed_at"], points_earned=0, is_recurring=recurring,
                             next_due=due, completion_id=backed["id"], evidence_id=known["id"])
-        cur.execute("SELECT completed_at,points FROM task_completions WHERE task_id=%s ORDER BY completed_at DESC LIMIT 1",
+        cur.execute("SELECT id,completed_at,points FROM task_completions WHERE task_id=%s ORDER BY completed_at DESC LIMIT 1",
                     (task_id,))
         last = cur.fetchone()
         already = False
+        start = end = None
+        window_rows = []
+        cutoff = None
         if not task["is_active"]:
             if recurring or not last:
                 raise DharmaError(409, "This task is archived")
@@ -447,9 +476,11 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
             if not routines.in_range(rule, now):
                 raise DharmaError(409, "Outside this routine’s scheduled dates")
             start, end, _ = routines.window(rule, task["created_at"], now)
-            cur.execute("SELECT completed_at FROM task_completions WHERE task_id=%s AND completed_at >= %s AND completed_at < %s",
+            cur.execute("""SELECT id, completed_at FROM task_completions
+                           WHERE task_id=%s AND completed_at >= %s AND completed_at < %s""",
                         (task_id, start, end))
-            state = routines.progress(rule, task["created_at"], now, (r["completed_at"] for r in cur.fetchall()))
+            window_rows = cur.fetchall()
+            state = routines.progress(rule, task["created_at"], now, (r["completed_at"] for r in window_rows))
             already = not state["can_check_in"]
         elif recurring and last:
             days = {"daily":1, "weekly":7, "monthly":31, "yearly":366}.get((task["recurrence_pattern"] or "").lower(), 2)
@@ -458,8 +489,21 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                 cutoff = min(cutoff, due - timedelta(hours=1))
             already = last["completed_at"] >= cutoff
         if already:
-            return dict(message="Already recorded", task_id=task_id, completed_at=last["completed_at"],
-                        points_earned=0, is_recurring=recurring, next_due=due)
+            recorded = last
+            if rule:
+                recorded = _matching_recorded_completion(window_rows, now, start.tzinfo) or last
+            elif recurring:
+                cur.execute("SELECT id, completed_at FROM task_completions WHERE task_id=%s", (task_id,))
+                candidates = []
+                occurrence_day = now.astimezone(timezone.utc).date()
+                for row in cur.fetchall():
+                    stamp = _aware_utc(row["completed_at"])
+                    if stamp.date() == occurrence_day or (cutoff is not None and cutoff <= stamp <= now):
+                        candidates.append(row)
+                recorded = _matching_recorded_completion(candidates, now, timezone.utc) or last
+            return dict(message="Already recorded", task_id=task_id, completed_at=recorded["completed_at"],
+                        points_earned=0, is_recurring=recurring, next_due=due,
+                        completion_id=recorded["id"] if recorded else None)
         quality = completion_data.quality if completion_data and completion_data.quality is not None else 3
         notes = completion_data.notes if completion_data else ""
         late = bool(not rule and due and now > due)
