@@ -444,6 +444,8 @@ def complete_task_record(task_id: int, completion_data: Optional[CompletionData]
                 raise DharmaError(409, "This task is archived")
             already = True
         elif rule:
+            if not routines.in_range(rule, now):
+                raise DharmaError(409, "Outside this routine’s scheduled dates")
             start, end, _ = routines.window(rule, task["created_at"], now)
             cur.execute("SELECT completed_at FROM task_completions WHERE task_id=%s AND completed_at >= %s AND completed_at < %s",
                         (task_id, start, end))

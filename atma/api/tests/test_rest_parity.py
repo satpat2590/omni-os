@@ -19,6 +19,7 @@ BASE = "http://127.0.0.1:8765"
 TWINS = {
     "atma_whoami": ("GET", "/api/whoami"),
     "atma_list_active_tasks": ("GET", "/api/tasks"),
+    "atma_calendar": ("GET", "/api/calendar"),
     "atma_list_tags": ("GET", "/api/tags"),
     "atma_get_task": ("GET", "/api/tasks/{task_id}"),
     "atma_list_completed_tasks": ("GET", "/api/completions"),
@@ -408,3 +409,55 @@ def test_every_row_can_be_called_with_what_its_route_sends(bridge):
         _credential, *parameters = inspect.signature(op.handler).parameters.values()
         assert sent <= {p.name for p in parameters}, op.name
         assert {p.name for p in parameters if p.default is p.empty} <= sent, op.name
+
+
+@pytest.mark.asyncio
+async def test_dharma_calendar(clean_db, bridge):
+    _, read = connections.issue("calendar reader", ["read"])
+    _, writer = connections.issue("planner", ["manage", "check_in"])
+    server, client = connect(bridge)
+    path = "/api/calendar?start=2027-03-08&timezone=America%2FNew_York"
+    async with server.session_manager.run(), client as http:
+        assert (await http.get(path)).status_code == 401
+        assert (await http.get(path + "&days=43", headers=auth(read))).status_code == 422
+        assert (await http.get(path.replace("New_York", "Invalid"), headers=auth(read))).status_code == 400
+        async def add(title, **fields):
+            r = await http.post("/api/tasks", headers=auth(writer), json=dict(title=title, **fields))
+            assert r.status_code == 201, r.text
+            return r.json()["id"]
+
+        called = await http.post("/mcp", json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "atma_create_task", "arguments": {
+                "request_id": "parcel", "title": "Collect parcel", "kind": "errand", "scheduled_on": "2027-03-09"}},
+        }, headers={"Accept": "application/json, text/event-stream", **auth(writer)})
+        errand = called.json()["result"]["structuredContent"]["id"]
+        await add("Read", kind="task", due_date="2027-03-11T01:00:00Z")
+        await add("Unscheduled", kind="task")
+        await add("Gym", kind="routine", routine=dict(kind="interval", count=1, timezone="America/New_York",
+                                                       starts_on="2027-03-08", ends_on="2027-03-14"))
+        await add("Practice", kind="routine", routine=dict(kind="weekly", count=3, starts_on="2027-03-08"))
+        other = clean_db.query("insert into users(name) values ('other') returning id")[0]["id"]
+        clean_db.query("insert into tasks(title, assigned_to, scheduled_on) values ('private', %s, '2027-03-09')",
+                       (other,))
+        result = await http.get(path, headers=auth(read))
+        assert result.status_code == 200, result.text
+        items = result.json()
+        assert len(items) == 10
+        for item in items:
+            conforms(bridge.openapi_document(), "CalendarItem", item)
+        assert [i["day"] for i in items if i["title"] == "Gym"] == [f"2027-03-{d:02}" for d in range(8, 15)]
+        assert next(i for i in items if i["weekly"])["target"] == 3
+        assert next(i for i in items if i["at"])["day"] == "2027-03-10"
+        assert next(i for i in items if i["kind"] == "errand")["at"] is None
+        assert not any(i["title"] == "Gym" for i in
+                       (await http.get(path.replace("03-08", "03-15"), headers=auth(read))).json())
+        edit = f"/api/tasks/{errand}"
+        conflict = await http.patch(edit, headers=auth(writer), json={"due_date": "2027-03-09T09:00:00Z"})
+        assert conflict.status_code == 400
+        for _ in range(2):
+            response = await http.patch(edit, headers=auth(writer, "move-parcel"), json={"scheduled_on":"2027-03-12"})
+            assert response.status_code == 200, response.text
+        done = await http.post(edit + "/complete", headers=auth(writer))
+        assert done.json()["points_earned"] == 0
+        item = next(i for i in (await http.get(path, headers=auth(read))).json() if i["task_id"] == errand)
+        assert item["done"] == 1 and item["day"] == "2027-03-12"

@@ -114,3 +114,58 @@ recalculated. Whether the points are verified is Dokim's decision. The numbers l
 * `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
 * `api/` — domain logic, append-only SQL migrations (`000`–`013`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
 * `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).
+
+## Dharma calendar
+
+Open **Dharma → Day** or **Week**. Select the plus beside a date to plan an item. A date
+without a time stays on that day in every time zone. A due time represents a local deadline.
+The List view retains unscheduled items. Errands can repeat and still earn no points.
+
+For seven gym visits, select Routine, choose **Every day or every few days**, leave the interval
+at 1 and set Monday through Sunday as the inclusive start and end. For three visits at any
+point during the week, choose **Weekly target** and enter 3. The calendar shows one flexible
+goal with that week's progress. Seven days per week appears on every day. Check-ins use the
+existing Dharma completion flow. A calendar event cannot award points.
+
+The bridge exposes `GET /api/calendar?start=2027-01-04&days=7&timezone=UTC` (MCP:
+`atma_calendar`) to connections with read access. The range starts on the requested date and covers 1–42 days. Timed deadlines
+use the requested IANA zone. Routines stay on their home dates. Weekly goals have
+`weekly=true` and use Monday as the week key. The schedule uses current rules, including
+inclusive `starts_on` and `ends_on`, and completion records. Use History for past activity
+after changing or archiving a routine. Legacy recurrence without a structured rule shows
+its stored next deadline. The task bridge accepts `scheduled_on` for a date or `due_date`
+for a timestamp with offset. To switch between them, clear the old field with null.
+
+### Optional Google Calendar publication
+
+The host can publish the same dated items to one or more writable calendars. No connection is
+required for Dharma itself. Use a dedicated private calendar. Anyone who can read the target
+can see titles, dates, times and completion marks. Task notes, evidence and tags stay
+local. Untimed items are all-day events marked free. A flexible weekly goal is one all-day event
+across its week, titled with progress such as `(1/3 this week)`. Timed deadlines appear
+as 15-minute markers marked free.
+
+Enable the Calendar API in a Google Cloud project. Use Google's
+[OAuth authorization flow with offline access](https://developers.google.com/identity/protocols/oauth2/web-server#offline)
+to obtain a refresh token with the `https://www.googleapis.com/auth/calendar.events` scope.
+Set the following in the host's private `~/.config/omni/*.env` file, loaded through `omni-svc`.
+
+| Variable | Value |
+| --- | --- |
+| `ATMA_CALENDAR_SOURCE` | A stable unique identifier for this installation and owner, such as a fresh UUID. Keep it unchanged. |
+| `ATMA_CALENDAR_TIMEZONE` | IANA calendar zone, for example `UTC` |
+| `ATMA_GOOGLE_CALENDARS` | Comma-separated writable calendar IDs for the authorized account |
+| `ATMA_GOOGLE_CLIENT_ID`, `ATMA_GOOGLE_CLIENT_SECRET`, `ATMA_GOOGLE_REFRESH_TOKEN` | OAuth client and grant from that project |
+
+With the usual Atma database settings, run from the repository root using the Atma interpreter.
+
+```sh
+core/bin/omni-svc atma/api/.venv/bin/python atma/api/scripts/calendar_sync.py --watch
+```
+
+Omit `--watch` for one pass. Run a single publisher per source. It refreshes every five minutes,
+including after a failed pass. Each pass reconciles six whole weeks, starting last Monday. It lists only events carrying this source's private property, matches each by task
+and local date, updates changed entries and removes obsolete managed entries in the window.
+Edits made downstream can be overwritten. Stopping the process or removing a destination leaves
+existing events in place. To add another writable provider, implement the `Calendar.reconcile`
+interface in `api/utils/calendar_sync.py` and pass it to `publish`. Keep credentials on the host.

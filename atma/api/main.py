@@ -318,7 +318,7 @@ async def create_task(task: TaskCreate, agent: AgentPrincipal = Depends(require_
         # Governed capture is the default. ATMA_LEGACY_AUTOTAG=1 restores the old background LLM
         # tagger for a category-only task; it can invent tags, so it is opt-in.
         legacy = os.getenv("ATMA_LEGACY_AUTOTAG") == "1" and os.getenv("ATMA_GOVERNANCE") != "1"
-        if not legacy or not task.category or task.routine or task.tag_id is not None:
+        if not legacy or not task.category or task.routine or task.scheduled_on or task.tag_id is not None:
             result = await asyncio.to_thread(governance.create, task, assigned, creator)
             result["assigned_to_name"] = _resolve_user_name(result.get("assigned_to"))
             result["created_by_name"] = _resolve_user_name(result.get("created_by"))
@@ -406,6 +406,8 @@ async def update_task(
             update_data["classification"] = None  # A manual category supersedes automatic routing.
         if "priority" in provided:
             update_data["priority"] = task.priority
+        if "scheduled_on" in provided:
+            update_data["scheduled_on"] = task.scheduled_on
         if "due_date" in provided:
             update_data["due_date"] = task.due_date.isoformat() if task.due_date else None
         if "is_recurring" in provided:

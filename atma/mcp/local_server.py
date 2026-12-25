@@ -19,7 +19,7 @@ import threading
 import time
 from collections import deque
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import date, datetime
 from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic.json_schema import models_json_schema
 from starlette.datastructures import QueryParams
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -82,7 +82,7 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
+from utils import agenda, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.dharma import (
     complete_task_record,
@@ -158,6 +158,8 @@ class TaskFields(BaseModel):
     title: Title | None = None
     description: str | None = None
     routine: Routine | None = None
+    scheduled_on: date | None = None
+    due_date: AwareDatetime | None = None
     tag_id: int | None = None
     kind: Literal["task", "routine", "errand"] | None = None
     verification: dict[str, Any] | None = None
@@ -175,6 +177,8 @@ class NewTask(BaseModel):
     description: str | None = None
     kind: Kind | None = None
     routine: Routine | None = None
+    scheduled_on: date | None = None
+    due_date: AwareDatetime | None = None
     tag_id: int | None = None
     verification: dict[str, Any] | None = None
     request_id: RequestId | None = None
@@ -201,6 +205,13 @@ class CheckIn(BaseModel):
 class Retry(BaseModel):
     """The optional body of ``POST /api/tasks/{id}/archive``."""
     request_id: RequestId | None = None
+
+
+class CalendarQuery(QueryModel):
+    """``GET /api/calendar``: local dates from ``start``, in an IANA time zone."""
+    start: date
+    days: Annotated[int, Field(ge=1, le=42)] = 7
+    timezone: str = "UTC"
 
 
 class CompletionsQuery(QueryModel):
@@ -408,15 +419,20 @@ def token():
 
 
 def create_task(credential, request_id: RequestId, title: Title, description: str | None = None,
-                routine: Routine | None = None, tag_id: int | None = None, kind: Kind | None = None, *,
+                routine: Routine | None = None, tag_id: int | None = None, kind: Kind | None = None,
+                scheduled_on: date | None = None, due_date: AwareDatetime | None = None, *,
                 verification: dict[str, Any] | None = None) -> dict[str, Any]:
     """Create an owner task. Leave kind unset (auto) to let Atma decide task, routine or errand:
     schedule words like "3x a week" make a routine, and chores or logistics become errands,
-    which get no Soul Tree tag or points. Pass kind to decide yourself, or tag_id to pick a tag."""
+    which get no Soul Tree tag or points. Pass kind to decide yourself, or tag_id to pick a tag.
+    Pass scheduled_on for something to do on a day at any time, or due_date for a timed deadline."""
     draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id, kind=kind,
-                       verification=verification)
+                       scheduled_on=scheduled_on, due_date=due_date, verification=verification)
     owner = connections.owner_id()
-    return connections.command(credential, "manage", request_id, "create", draft.model_dump(mode="json"),
+    args = draft.model_dump(mode="json")
+    if args["scheduled_on"] is None:
+        del args["scheduled_on"]  # Keep pre-calendar idempotency fingerprints.
+    return connections.command(credential, "manage", request_id, "create", args,
                                lambda cur, identity: governance.create(
                                    draft, owner, owner, cursor=cur,
                                    reporter=f"connection:{identity['id']}"))
@@ -477,6 +493,15 @@ def list_tasks(credential) -> list[dict[str, Any]]:
     return fetch_tasks(active_only=True, owner_id=connections.owner_id())
 
 
+def calendar(credential, start: date, days: Annotated[int, Field(ge=1, le=42)] = 7,
+             timezone: str = "UTC") -> list[agenda.CalendarItem]:
+    """What is due on each day from start: dated tasks, errands and routines. An item without a time
+    (at is null) can be done whenever that day. weekly items are flexible goals for the whole week
+    starting on day, with done of target so far."""
+    connections.read_identity(credential)
+    return agenda.schedule(connections.owner_id(), start, days, timezone)
+
+
 def list_tags(credential) -> list[dict[str, Any]]:
     """List available tags with their category and path for selecting an existing tag."""
     from utils.daily import tag_paths
@@ -525,7 +550,7 @@ def edit_task(credential, request_id, task_id, changes, operation):
     args = {"task_id":task_id, **changes}
     if changes.get("routine"):
         args["routine"] = changes["routine"].model_dump()
-    return connections.command(credential, "manage", request_id, operation, args, apply)
+    return connections.command(credential, "manage", request_id, operation, jsonable_encoder(args), apply)
 
 
 def update_task(credential, request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
@@ -1312,6 +1337,7 @@ RESPONSE_SCHEMAS = {
         "category": nullable({"type": "string"}), "is_active": {"type": "boolean"},
         "routine": nullable(ref("Routine")),
         "progress": ref("RoutineProgress"),
+        "scheduled_on": nullable({"type": "string", "format": "date"}),
         "due_date": nullable({"type": "string", "format": "date-time"}), "priority": nullable({"type": "integer"}),
         "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
@@ -1710,7 +1736,7 @@ RESPONSE_SCHEMAS = {
 
 def openapi_document(base_url=""):
     rows = operations()
-    models = [*request_models(rows), *host_routes.HOST_REQUEST_MODELS]
+    models = [agenda.CalendarItem, *request_models(rows), *host_routes.HOST_REQUEST_MODELS]
     _, defs = models_json_schema([(model, "validation") for model in models],
                                  ref_template="#/components/schemas/{model}")
     schemas = {**dharma_routes.SUMMARY_SCHEMAS, **defs["$defs"], **RESPONSE_SCHEMAS}
@@ -1836,6 +1862,8 @@ OPERATIONS = [
     Operation("createTask", "POST", "/api/tasks", create_task,
               "Create a task. Leave kind unset to let Atma decide", "manage", "Task", tool="atma_create_task",
               status=201, body=NewTask, invalid="Invalid task", retry=True, errors=("400", "422")),
+    Operation("calendar", "GET", "/api/calendar", calendar, "Dharma calendar and flexible weekly goals", "read",
+              ["CalendarItem"], tool="atma_calendar", query=CalendarQuery, errors=("400", "422")),
     Operation("getTask", "GET", "/api/tasks/{task_id:int}", get_task, "One task, including an archived one",
               "read", "Task", tool="atma_get_task", errors=("404",)),
     # PATCH semantics are TaskFields': omitted fields stay, an explicit null clears.

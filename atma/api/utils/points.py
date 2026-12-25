@@ -20,6 +20,8 @@ from math import ceil
 from typing import Any, Dict, Iterable, Mapping, Optional
 from zoneinfo import ZoneInfo
 
+from . import routines
+
 BASE = 10
 MAX_LEVEL = 10
 LEVEL_STEP = 0.2      # level 10 earns 2.8x
@@ -70,7 +72,7 @@ def streak(rule: Mapping[str, Any], created: datetime, now: datetime, stamps: It
     shortest run of whole periods that covers a week, and 80% of them keeps it.
     """
     zone = ZoneInfo(rule["timezone"])
-    anchor = created.astimezone(zone).date()
+    anchor = routines.anchor_day(rule, created)
     if rule["kind"] == "weekly":
         anchor -= timedelta(days=anchor.weekday())
         period, per_week, need = 1, 7, rule["count"]
@@ -79,7 +81,7 @@ def streak(rule: Mapping[str, Any], created: datetime, now: datetime, stamps: It
         per_week = ceil(7 / period)
         need = ceil(per_week * KEPT)
     # periods checked in, numbered from the routine's start
-    done = {(stamp.astimezone(zone).date() - anchor).days // period for stamp in stamps}
+    done = {(stamp.astimezone(zone).date() - anchor).days // period for stamp in stamps if routines.in_range(rule, stamp)}
     steps = 0
     for week in range((now.astimezone(zone).date() - anchor).days // (period * per_week)):
         kept = sum(1 for n in range(week * per_week, (week + 1) * per_week) if n in done) >= need
