@@ -383,6 +383,75 @@ struct TaskEditor: View {
     }
 }
 
+struct TaskClassification: View {
+    @ObservedObject var store: Store
+    let task: Item
+
+    var body: some View {
+        if task.labels.isEmpty, let options = task.suggestions, let first = options.first {
+            HStack(spacing: 6) {
+                Label("Suggested: \(first.label) · \(percent(first.confidence))", systemImage: "sparkles")
+                    .font(.caption).foregroundStyle(.orange)
+                Menu {
+                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                        Button("\(option.label) · \(percent(option.confidence))") {
+                            store.request("accept", ["id": task.id, "index": index])
+                        }
+                    }
+                } label: { Text("Accept") } primaryAction: {
+                    store.request("accept", ["id": task.id, "index": 0])
+                }.menuStyle(.borderlessButton).fixedSize().font(.caption)
+                .help(options.count > 1 ? "Accept the first suggestion, or open the menu for the others" : "Tag this task with the suggestion")
+            }
+        } else {
+            Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct ClosedTaskRow: View {
+    @ObservedObject var store: Store
+    let task: Item
+    @State private var picking = false
+    @State private var confirming = false
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(task.title)
+                TaskClassification(store: store, task: task)
+            }
+            Spacer()
+            Menu("Change tag") {
+                Button("Choose tag…") { picking = true }
+                if task.category != "errand" {
+                    Button("Suggest again…") { confirming = true }
+                    if !task.labels.isEmpty || task.suggestions?.isEmpty == false {
+                        Button("Clear tag", role: .destructive) {
+                            store.request("reclassify", ["id": task.id, "action": "clear"])
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .popover(isPresented: $picking) {
+                TagPicker(options: store.data.tag_options ?? []) { option in
+                    picking = false
+                    store.request("reclassify", ["id": task.id, "action": "set", "tag_id": option.id])
+                }
+            }
+            .confirmationDialog("Suggest a new tag?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Suggest again") {
+                    store.request("reclassify", ["id": task.id, "action": "resuggest"])
+                }
+            } message: {
+                Text("This replaces the current classification. If the suggestion needs confirmation, the task contributes no Soul Tree points until you choose a tag.")
+            }
+        }
+    }
+}
+
 struct AtmaView: View {
     @ObservedObject var store: Store
     @State private var section = "Tasks"
@@ -417,7 +486,11 @@ struct AtmaView: View {
                         }
                     }
                     let archived = (store.data.tasks ?? []).filter { !$0.is_active }
-                    if !archived.isEmpty { Section("Closed tasks") { ForEach(archived) { Text($0.title) } } }
+                    if !archived.isEmpty {
+                        Section("Closed tasks") {
+                            ForEach(archived) { task in ClosedTaskRow(store: store, task: task) }
+                        }
+                    }
                 }
             } else {
                 Button { edited=nil; editing=true } label: { Label("New task", systemImage: "plus") }
@@ -426,25 +499,7 @@ struct AtmaView: View {
                     HStack {
                         VStack(alignment:.leading) {
                             Text(task.title)
-                            if task.labels.isEmpty, let options = task.suggestions, let first = options.first {
-                                HStack(spacing: 6) {
-                                    Label("Suggested: \(first.label) · \(percent(first.confidence))", systemImage: "sparkles")
-                                        .font(.caption).foregroundStyle(.orange)
-                                    Menu {
-                                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                                            Button("\(option.label) · \(percent(option.confidence))") {
-                                                store.request("accept", ["id": task.id, "index": index])
-                                            }
-                                        }
-                                    } label: { Text("Accept") } primaryAction: {
-                                        store.request("accept", ["id": task.id, "index": 0])
-                                    }.menuStyle(.borderlessButton).fixedSize().font(.caption)
-                                    .help(options.count > 1 ? "Accept the first suggestion, or open the menu for the others" : "Tag this task with the suggestion")
-                                }
-                            } else {
-                                Text(task.labels.isEmpty ? (task.classification_method == "needs_context" ? "Needs context" : task.category.capitalized) : task.labels.joined(separator:", "))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            TaskClassification(store: store, task: task)
                             if let p=task.progress, let r=task.routine {
                                 Text("\(r.label) · \(p.done)/\(p.target) this period · \(task.points) pts").font(.caption)
                             }
