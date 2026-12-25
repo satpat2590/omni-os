@@ -243,6 +243,8 @@ export const api = {
       "GET",
       `/api/calendar?start=${start}&days=${days}&timezone=${encodeURIComponent(zone)}`,
     ),
+  createCalendarFeed: (conn: Connection, name: string) =>
+    call<Schemas["CalendarFeed"]>(conn, "POST", "/api/calendar/feeds", { body: { name } }),
   listTasks: (conn: Connection) => call<Task[]>(conn, "GET", "/api/tasks"),
   createTask: (conn: Connection, task: NewTask, key: string) =>
     call<Task>(conn, "POST", "/api/tasks", { body: task, idempotencyKey: key }),

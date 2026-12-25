@@ -461,3 +461,47 @@ async def test_dharma_calendar(clean_db, bridge):
         assert done.json()["points_earned"] == 0
         item = next(i for i in (await http.get(path, headers=auth(read))).json() if i["task_id"] == errand)
         assert item["done"] == 1 and item["day"] == "2027-03-12"
+
+
+@pytest.mark.asyncio
+async def test_calendar_feed_link_opens_only_the_calendar(clean_db, bridge):
+    from datetime import datetime, timezone
+    from utils.data import TaskCreate
+    from utils.governance import create
+    _, owner = connections.issue("app", ["manage", "confirm"])
+    _, writer = connections.issue("planner", ["manage"])
+    today = datetime.now(timezone.utc).date()
+    create(TaskCreate(title="Parcel", description="Private details", kind="errand", scheduled_on=today), 1, 1)
+    server, client = connect(bridge)
+    feeds = "/api/calendar/feeds"
+    async with server.session_manager.run(), client as http:
+        assert (await http.post(feeds, json={"name": "Phone"})).status_code == 401
+        assert (await http.post(feeds, json={"name": "Phone"}, headers=auth(writer))).status_code == 403
+        assert (await http.post(feeds, json={"name": ""}, headers=auth(owner))).status_code == 422
+        made = await http.post(feeds, json={"name": "Phone"}, headers=auth(owner))
+        assert made.status_code == 201 and made.headers["cache-control"] == "no-store"
+        conforms(bridge.openapi_document(), "CalendarFeed", made.json())
+        path = "/api/calendar.ics?" + made.json()["url"].partition("?")[2]
+        feed = await http.get(path)
+        assert feed.status_code == 200 and feed.headers["content-type"].startswith("text/calendar")
+        assert "SUMMARY:Parcel" in feed.text and "Private details" not in feed.text
+        # the link's key is not a credential for anything else, and other credentials are not feed keys
+        key = path.partition("key=")[2]
+        for other in ("/api/whoami", "/api/tasks", "/api/calendar?start=2027-01-04", "/mcp"):
+            assert (await http.get(other, headers=auth(key))).status_code == 401
+        assert (await http.get("/api/calendar.ics?key=" + owner)).status_code == 404
+        assert (await http.get("/api/calendar.ics")).status_code == 404
+        listed = (await http.get("/api/connections", headers=auth(owner))).json()
+        row = next(c for c in listed if c["id"] == made.json()["id"])
+        conforms(bridge.openapi_document(), "ConnectionSummary", row)
+        assert row["name"] == "Calendar: Phone" and row["permissions"] == ["calendar_feed"]
+        assert (await http.post(f"/api/connections/{row['id']}/revoke", headers=auth(owner))).status_code == 200
+        assert (await http.get(path)).status_code == 404
+
+
+def test_access_log_hides_feed_keys(bridge):
+    import logging
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("127.0.0.1:1", "GET", "/api/calendar.ics?key=s3cret-_x", "1.1", 200), None)
+    assert bridge.HideFeedKeys().filter(record)
+    assert "s3cret" not in record.getMessage() and "/api/calendar.ics?key=…" in record.getMessage()

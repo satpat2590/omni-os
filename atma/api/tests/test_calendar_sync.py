@@ -85,3 +85,20 @@ def test_timed_deadline_compares_instants_after_google_normalizes_offset():
     assert event["end"]["dateTime"] == "2027-01-04T14:15:00+00:00"
     assert sync._same(dict(event, start={"dateTime": at.isoformat()}), event)
     assert not sync._same(dict(event, summary="changed"), event)
+
+
+def test_ics_escapes_folds_and_keeps_an_occurrences_uid():
+    now = datetime(2027, 1, 4, 9, tzinfo=timezone.utc)
+    title = "Read; think, write \\ " + "日本語" * 20 + "\r\nEND:VEVENT"
+    text = sync.ics([item(title=title), item(title="Climb", weekly=True, done=1, target=3),
+                     item(title="Call", at=datetime.fromisoformat("2027-01-04T09:00:00-05:00"))], now)
+    lines = text.split("\r\n")
+    assert text.endswith("END:VCALENDAR\r\n") and "\n" not in text.replace("\r\n", "")
+    assert all(len(line.encode()) <= 75 for line in lines)
+    whole = text.replace("\r\n ", "").split("\r\n")
+    assert "SUMMARY:Read\\; think\\, write \\\\ " + "日本語" * 20 + "\\nEND:VEVENT" in whole
+    assert whole.count("BEGIN:VEVENT") == whole.count("END:VEVENT") == 3    # a title can't end its event
+    assert "SUMMARY:Climb (1/3 this week)" in whole and "DTEND;VALUE=DATE:20270111" in whole
+    assert "DTSTART:20270104T140000Z" in whole and "DTEND:20270104T141500Z" in whole
+    uid = next(line for line in whole if line.startswith("UID"))
+    assert uid in sync.ics([item(title="Renamed", done=1)], now)

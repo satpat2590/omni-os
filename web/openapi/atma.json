@@ -538,6 +538,84 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/calendar/feeds": {
+      "post": {
+        "operationId": "createCalendarFeed",
+        "summary": "Create a private link that calendar apps subscribe to (owner-only). Revoke it as a connection",
+        "responses": {
+          "201": {
+            "description": "Created: keep the link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCalendarFeed"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar.ics": {
+      "get": {
+        "operationId": "calendarFeed",
+        "summary": "Dharma as an iCalendar file, by a feed's private link",
+        "responses": {
+          "200": {
+            "description": "iCalendar",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
     "/api/tasks/{task_id}": {
       "parameters": [
         {
@@ -5193,6 +5271,23 @@
         "title": "HostDomainCreate",
         "type": "object"
       },
+      "NewCalendarFeed": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/calendar/feeds``: a name to know the feed by when revoking it.",
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewCalendarFeed",
+        "type": "object"
+      },
       "NewTask": {
         "additionalProperties": false,
         "description": "The body of ``POST /api/tasks``.",
@@ -8135,6 +8230,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "calendar_feed",
                 "check_in",
                 "confirm",
                 "log_external",
@@ -8188,6 +8284,23 @@
           }
         },
         "additionalProperties": true
+      },
+      "CalendarFeed": {
+        "type": "object",
+        "required": [
+          "id",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The private link to subscribe to. Shown once"
+          }
+        }
       },
       "HostDomainSummary": {
         "type": "object",

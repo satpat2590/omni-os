@@ -18,6 +18,9 @@ from .db import db
 # log_external: record off-Atma actions performed on external services (calendar, email, notes,
 # reminders, etc.) so the owner can review capability gaps for Atma.
 PERMISSIONS = {"read", "manage", "check_in", "confirm", "log_external"}
+# What a calendar feed's link holds, and all it holds: without read, it opens no other API and no MCP.
+# It can't be granted with anything else, because the link sits on a calendar provider's servers.
+CALENDAR_FEED = "calendar_feed"
 
 
 def owner_id() -> int:
@@ -62,13 +65,23 @@ def _iso(value):
 
 def issue(name, permissions, *, expires_at=None, cursor=None):
     _validate(name, permissions)
+    return _insert(name, {"read", *permissions}, expires_at, cursor)
+
+
+def issue_calendar_feed(name, *, cursor=None):
+    """A key that reads the calendar feed and nothing else. Returns (connection_id, key)."""
+    _validate(name, ())
+    return _insert(name, {CALENDAR_FEED}, None, cursor)
+
+
+def _insert(name, permissions, expires_at, cursor):
     expires = _normalize_expires_at(expires_at)
     token = secrets.token_urlsafe(32)
     connection_id = str(uuid.uuid4())
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("""INSERT INTO atma_connections(id,name,permissions,token_digest,expires_at)
                        VALUES (%s,%s,%s,%s,%s)""",
-                    (connection_id, name.strip(), sorted({"read", *permissions}), digest(token), expires))
+                    (connection_id, name.strip(), sorted(permissions), digest(token), expires))
     return connection_id, token
 
 
@@ -303,6 +316,11 @@ def list_invites(*, include_expired=True, cursor=None):
 def read_identity(token):
     with db.cursor() as cur:
         return authorize(cur, token, "read")
+
+
+def check_calendar_feed(key):
+    with db.cursor() as cur:
+        authorize(cur, key, CALENDAR_FEED)
 
 
 def command(token, permission, request_id, operation, arguments, apply):
