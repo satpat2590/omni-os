@@ -16,6 +16,7 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
     builder
+        .manage(lan_http::LanClients::default())
         .manage(profiles::ProfileLock::default())
         .manage(updater::UpdaterEnabled(can_update))
         .invoke_handler(tauri::generate_handler![
