@@ -91,21 +91,6 @@ def load_agent_registry() -> Dict[str, AgentPrincipal]:
 OWNER_PRINCIPALS = ("atma-agent", "atma-readonly")
 
 
-def owner_name() -> str:
-    """ATMA_OWNER, else the name of user ATMA_OWNER_ID (default 1) in the database."""
-    name = os.getenv("ATMA_OWNER")
-    if name:
-        return name
-    from utils.db import db
-    rows = db.table("users").select("name").eq("id", int(os.getenv("ATMA_OWNER_ID", "1"))).execute().data
-    return rows[0]["name"] if rows else "owner"
-
-
-def user_for_agent(principal: str) -> str:
-    """The users.name an agent's task queries are scoped to."""
-    return owner_name() if principal in OWNER_PRINCIPALS else principal
-
-
 def principal_scope(principal: AgentPrincipal) -> tuple[Optional[int], bool]:
     """Resolve a principal to ``(user_id, is_owner)``.
 

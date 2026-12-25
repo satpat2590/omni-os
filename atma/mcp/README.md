@@ -54,7 +54,7 @@ For a trusted client running on the same Mac account, copy the command and envir
 
 `atma/mcp/run_atma_mcp.sh` starts the installed bridge for `stdio` (the default) and `streamable-http`. It looks for Python at `.omni-local/api/bin/python`, then `atma/api/.venv/bin/python`, then `atma/mcp/.venv/bin/python`, then `python3` on `PATH`. Stdio needs `ATMA_CONNECTION_FILE` (preferred) or `ATMA_TOKEN` (the secret printed by `atma_agent.py export --format env`). A missing credential, unreadable file, or unreachable database exits with one line on stderr and writes nothing to stdout. `ATMA_TRANSPORT=sse` is rejected; use `stdio` or `streamable-http`.
 
-The legacy `atma_remote_server.py` launcher runs only when `ATMA_LEGACY_REMOTE_MCP=1`. A leftover `atma/mcp/.env` or `ATMA_BASE_URL` does not select it.
+A leftover `atma/mcp/.env` or `ATMA_BASE_URL` does not select a different server. The launcher always starts the installed bridge.
 
 ## Telegram phone pilot
 
@@ -229,5 +229,3 @@ When an activity came from a device or service, say so. Pass `evidence` to `atma
 Whether the completion counts as verified depends on the task's trust policy (`verification` on the task, see `docs/DATA-MODEL.md`): an agent's check-in with evidence that meets the policy is `verified`; without a policy, or without matching evidence, it stays `unverified` until the owner confirms it. A task whose policy does not accept agents refuses the check-in with 403.
 
 Call `atma_wait_for_progress` without a cursor for the active-task snapshot. Save its `revision` after processing the snapshot. Pass that revision as `after` on subsequent calls. A changed revision returns a new snapshot. An unchanged timeout returns only the cursor and `changed: false`. Reconnect using the last processed revision and reread history or tags when needed. Several committed changes may be covered by one snapshot. Consumers that need an individual record of every side effect will need a separate durable event log.
-
-The optional legacy launcher (`ATMA_LEGACY_REMOTE_MCP=1`) accepts `ATMA_BASE_URL` and the existing REST credentials for a trusted stdio client. Its tool contract predates the installed bridge. Use the installed bridge for scoped agents and remote clients.
