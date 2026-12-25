@@ -127,8 +127,8 @@ point during the week, choose **Weekly target** and enter 3. The calendar shows 
 goal with that week's progress. Seven days per week appears on every day. Check-ins use the
 existing Dharma completion flow. A calendar event cannot award points.
 
-The bridge exposes `GET /api/calendar?start=2027-01-04&days=7&timezone=UTC` to connections
-with read access. The range starts on the requested date and covers 1–42 days. Timed deadlines
+The bridge exposes `GET /api/calendar?start=2027-01-04&days=7&timezone=UTC` (MCP:
+`atma_calendar`) to connections with read access. The range starts on the requested date and covers 1–42 days. Timed deadlines
 use the requested IANA zone. Routines stay on their home dates. Weekly goals have
 `weekly=true` and use Monday as the week key. The schedule uses current rules, including
 inclusive `starts_on` and `ends_on`, and completion records. Use History for past activity
@@ -140,8 +140,9 @@ for a timestamp with offset. To switch between them, clear the old field with nu
 
 The host can publish the same dated items to one or more writable calendars. No connection is
 required for Dharma itself. Use a dedicated private calendar. Anyone who can read the target
-can see titles, dates, times and completion marks. Task notes, evidence, tags, and flexible
-weekly goals stay local. Untimed items are all-day events marked free. Timed deadlines appear
+can see titles, dates, times and completion marks. Task notes, evidence and tags stay
+local. Untimed items are all-day events marked free. A flexible weekly goal is one all-day event
+across its week, titled with progress such as `(1/3 this week)`. Timed deadlines appear
 as 15-minute markers marked free.
 
 Enable the Calendar API in a Google Cloud project. Use Google's
@@ -163,8 +164,7 @@ core/bin/omni-svc atma/api/.venv/bin/python atma/api/scripts/calendar_sync.py --
 ```
 
 Omit `--watch` for one pass. Run a single publisher per source. It refreshes every five minutes,
-including after a failed pass. Each pass reconciles the previous seven days, today and the next
-34 days. It lists only events carrying this source's private property, matches each by task
+including after a failed pass. Each pass reconciles six whole weeks, starting last Monday. It lists only events carrying this source's private property, matches each by task
 and local date, updates changed entries and removes obsolete managed entries in the window.
 Edits made downstream can be overwritten. Stopping the process or removing a destination leaves
 existing events in place. To add another writable provider, implement the `Calendar.reconcile`

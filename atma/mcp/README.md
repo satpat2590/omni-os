@@ -112,13 +112,14 @@ Any other harness that speaks Streamable HTTP MCP takes the URL and the `Authori
 
 ### REST
 
-The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin, and a write records the same receipt either way:
+The same listener answers plain HTTP for scripts, harnesses and app clients without MCP, with the same credentials and permissions. Every MCP tool has a REST twin (both come from one row in `OPERATIONS`; see `bridge_registry.py` to add one), and a write records the same receipt either way:
 
 | Request | MCP tool | Permission | Does |
 |---|---|---|---|
 | `GET /api/whoami` | `atma_whoami` | read | The connection's name and permissions |
 | `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
 | `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
+| `GET /api/calendar?start=DATE&days=7&timezone=ZONE` | `atma_calendar` | read | What is due each day, and flexible weekly goals with progress (`days` 1–42) |
 | `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
 | `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100). Optional `task_id` keeps one task. Each row has `credit_state` and Dokim's latest `verdict` and `rationale` |
 | `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
@@ -132,6 +133,18 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `GET /api/board/{id}` | `board_show` | read | One card with its dependencies, blockers and event history |
 | `POST /api/board` | `board_add` | manage | File a card: `{"title", "body"?, "scope"?, "priority"?, "status"?, "domain"?, "labels"?, "metadata"?}`; returns 201. The connection's name is the actor |
 | `POST /api/board/{id}/comments` | `board_comment` | manage | Append a comment: `{"text"}`; returns 201 |
+
+These are REST only, in `dharma_routes.py`:
+
+| Request | Permission | Does |
+|---|---|---|
+| `GET /api/tasks/remainder`, `/api/tasks/overdue`, `/api/tasks/due-soon` | read | Active tasks with the hours left on each |
+| `GET /api/summary/domains`, `/api/summary/maintenance` | read | Points per category; what needs attention |
+| `PATCH /api/completions/{id}` | manage | Replace a check-in's notes |
+| `DELETE /api/tasks/{id}` | manage and confirm | Permanently delete a task and its history |
+| `PATCH /api/tags/{id}/parent` | manage and confirm | Move a tag and everything under it |
+| `/api/dokim/rules`, `/api/dokim/precedence` | read; manage to change | Dokim's rules per subtree and provider rankings (`GET`, `POST`, `DELETE /{id}`) |
+| `GET /api/dokim/checks` | read | Dokim's check queue |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, or a query parameter the route does not declare). A 422 names the parameter in `error` and lists field errors in `detail`. `GET /api/plugins/{id}/records` accepts `stream` (the provider stream, such as `cycles` or `workouts`) along with `record_type`, `since`, and `limit`.
 

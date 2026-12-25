@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from main import complete_task_record
+from utils.dharma import complete_task_record
 from utils import dokim, dokim_groups, dokim_rules, dokim_runner, taxonomy
 from utils.data import CompletionData
 
@@ -108,6 +108,9 @@ def test_every_strength_endurance_and_japanese_node_has_its_cluster_group():
         elif node.startswith("mental/languages/japanese"):
             assert group.id.startswith("japanese") and group.proof in ("study", "self_report"), node
             assert (group.rule is None) == node.endswith(("/speaking", "/writing")), node
+        elif node.startswith("mental/languages/hindi"):
+            assert group.id.startswith("hindi") and group.proof in ("study", "self_report"), node
+            assert (group.rule is None) == node.endswith(("/speaking", "/writing", "/listening")), node
         elif node.startswith("mental/languages"):
             assert (group.id, group.rule) == ("languages", None), node
         elif not node.startswith("physical/"):

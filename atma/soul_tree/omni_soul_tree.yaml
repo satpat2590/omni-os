@@ -9744,20 +9744,156 @@ nodes:
     name: Hindi
     category: mental
     parent: mental/languages
-    description: Devanagari script, Hindi postpositions, verb agreement, Bollywood/news listening, and conversation.
-    outcome: I intend to communicate in Hindi.
+    description: 'General Hindi study spanning several skills at once: courses, classes, app lessons and textbooks.'
+    outcome: I intend to learn the Hindi language.
     includes:
-      - Devanagari script, Hindi postpositions and verb agreement
-      - Bollywood/news listening and conversation
+      - Mixed Hindi lessons, classes and course-app units
+      - Planning or starting Hindi study from scratch
     excludes:
-      - Devanagari reading and Sandhi rules (use mental/languages/sanskrit)
-      - Japanese sentence syntax and particles (use mental/languages/japanese/grammar)
+      - Single-skill work in script, vocabulary, grammar, reading, listening, speaking or writing (use the dedicated child)
+      - Reading or grammar work in Sanskrit (use mental/languages/sanskrit)
+      - Gujarati study (use mental/languages/gujarati)
+    examples:
+      - Learn Hindi
+      - Finish a Duolingo Hindi unit
+      - Work through a chapter of a Hindi textbook
+      - Take an online Hindi course for beginners
+      - Plan how to learn Hindi this year
+    governance: null
+  - id: mental/languages/hindi/devanagari-script
+    name: Devanagari Script
+    category: mental
+    parent: mental/languages/hindi
+    description: Reading and handwriting the Devanagari alphabet for Hindi, its vowels, consonants, matras and conjuncts.
+    outcome: I intend to read and write the Hindi alphabet.
+    includes:
+      - Hindi vowels, consonants, matras and conjunct letters
+      - Letter recognition drills and handwriting Devanagari under the headline
+    excludes:
+      - Composing sentences or messages in Hindi (use mental/languages/hindi/writing)
+      - Sanskrit declensions, sandhi and shlokas (use mental/languages/sanskrit)
+      - The Gujarati alphabet (use mental/languages/gujarati)
     examples:
       - Learn Devanagari vowels
+      - Write the Hindi consonants ka to nga from memory
+      - Drill matras on Hindi letters
+      - Match Gujarati letters to their Hindi equivalents
+      - Practice Hindi conjunct letters like क्ष and त्र
+      - Learn the Hindi alphabet
+    governance: null
+  - id: mental/languages/hindi/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi postpositions, noun gender, verb agreement, tenses, and the ne construction.
+    outcome: I intend to use Hindi grammar correctly.
+    includes:
+      - Postpositions, oblique case and masculine or feminine agreement
+      - Hindi tenses, honorific levels and the ne construction
+    excludes:
+      - Memorizing Hindi words (use mental/languages/hindi/vocabulary)
+      - Japanese sentence syntax and particles (use mental/languages/japanese/grammar)
+    examples:
       - Practice Hindi postpositions
+      - Study when Hindi uses ne in the past tense
+      - Drill ka, ke and ki agreement
+      - Conjugate hona in the present tense
+      - Learn tu, tum and aap verb forms
+    governance: null
+  - id: mental/languages/hindi/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/hindi
+    description: Understanding spoken Hindi in films, songs, news, podcasts and everyday talk.
+    outcome: I intend to understand spoken Hindi.
+    includes:
+      - Films, songs, news and podcasts in Hindi, followed to understand the language
+      - Hindi dialogues, dictation and listening without subtitles
+    excludes:
+      - Watching a film only for fun, with no language study (abstain)
+      - Holding a conversation in Hindi (use mental/languages/hindi/speaking)
+    examples:
       - Watch a Bollywood film for listening
+      - Listen to a Hindi podcast for beginners
+      - Follow a Hindi news bulletin without subtitles
+      - Work out the lyrics of a Hindi song
+      - Do a Hindi dictation exercise
+    governance: null
+  - id: mental/languages/hindi/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/hindi
+    description: Reading Hindi stories, signs, news and books for comprehension.
+    outcome: I intend to read Hindi and understand it.
+    includes:
+      - Hindi children's stories, comics and graded texts
+      - Hindi newspapers, signs, captions and novels
+    excludes:
+      - Learning single letters and matras (use mental/languages/hindi/devanagari-script)
+      - Hindi songs, films and podcasts by ear (use mental/languages/hindi/listening)
+    examples:
+      - Read a Hindi children's story
+      - Read Hindi shop signs and menus
+      - Read a short article on BBC Hindi
+      - Read a Premchand story in Hindi
+      - Read a page of a Hindi comic with a dictionary
+    governance: null
+  - id: mental/languages/hindi/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi conversation, introductions, pronunciation and polite everyday phrases.
+    outcome: I intend to speak Hindi.
+    includes:
+      - Conversations, introductions and tutor sessions in Hindi
+      - Pronouncing aspirated and retroflex sounds aloud
+    excludes:
+      - Understanding Hindi films and podcasts (use mental/languages/hindi/listening)
+      - Conversation in Gujarati (use mental/languages/gujarati)
+    examples:
       - Hold a short Hindi conversation
+      - Introduce myself in Hindi
+      - Practice saying ta and Ta out loud in Hindi
+      - Call a relative and speak only Hindi
+      - Order food in Hindi
+    governance: null
+  - id: mental/languages/hindi/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi word lists, numbers, family and food words, genders of nouns, and spaced review.
+    outcome: I intend to learn Hindi words.
+    includes:
+      - Common Hindi words, numbers, days and family terms
+      - Hindi flashcards and spaced review of words
+    excludes:
+      - Postpositions and verb agreement (use mental/languages/hindi/grammar)
+      - Spanish word decks and idioms (use mental/languages/spanish/vocabulary)
+    examples:
       - Learn Hindi numbers
+      - Learn the Hindi words for family members
+      - Review my Hindi flashcards
+      - Memorize fifty common Hindi verbs
+      - Learn which Hindi words look like Gujarati but mean something else
+    governance: null
+  - id: mental/languages/hindi/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/hindi
+    description: Putting your own thoughts into Hindi on paper or by text, from single sentences to a full page.
+    outcome: I intend to write in Hindi.
+    includes:
+      - Texting, captions and notes in Hindi
+      - Building up from one Hindi sentence to a page about your day
+    excludes:
+      - Handwriting single letters and matras (use mental/languages/hindi/devanagari-script)
+      - Written work in Gujarati (use mental/languages/gujarati)
+    examples:
+      - Write five sentences in Hindi about my day
+      - Write my shopping list in Hindi
+      - Text my cousin in Hindi
+      - Write a birthday card in Hindi
+      - Describe a photo in three written Hindi sentences
     governance: null
   - id: mental/languages/hungarian
     name: Hungarian

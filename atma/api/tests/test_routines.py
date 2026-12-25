@@ -3,11 +3,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from main import app, complete_task_record
-from utils import auth, governance
+from utils.dharma import complete_task_record
+from utils import governance
 from utils.daily import run
 from utils.data import TaskCreate
 from utils.routines import Routine, progress, window
@@ -50,12 +49,12 @@ def test_concurrent_weekly_and_revision_history(clean_db):
 
 
 def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
-    import main
+    from utils import dharma
     class Clock(datetime):
         @classmethod
         def now(cls,tz=None):
             return clock
-    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(dharma, "datetime", Clock)
     clock = datetime(2027,1,4,12,tzinfo=timezone.utc)
     task = governance.create(TaskCreate(title="Practice guitar",routine=Routine(kind="weekly",count=3)),1,1)
     awards = []
@@ -65,14 +64,12 @@ def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
     assert awards == [10,10,10,0,11]  # the kept week adds 10% to the next
 
 
-def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
-    monkeypatch.setenv("ATMA_AGENT_TOKEN","routine-owner")
-    auth.load_agent_registry.cache_clear()
-    client = TestClient(app,headers={"Authorization":"Bearer routine-owner"})
+def test_api_tag_and_schedule_edit_and_snapshot(clean_db, owner_app):
+    client = owner_app
     tag = clean_db.query("insert into tags(name,category) values ('Climbing','physical') returning id")[0]["id"]
     rule = {"kind":"weekly","count":3,"timezone":"America/New_York"}
     result = client.post("/api/tasks",json=dict(title="Evening session",tag_id=tag,routine=rule))
-    assert result.status_code == 200, result.text
+    assert result.status_code == 201, result.text
     task = result.json()
     assert task["classification"]["tag_id"] == tag and task["routine"] == rule
     assert run()["classified"] == 0
@@ -85,12 +82,11 @@ def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
     assert listed["progress"]["done"] == 1 and listed["progress"]["target"] == 3
     changed = client.patch(url,json={"title":"Practice guitar","description":None,"tag_id":None,"routine":None}).json()
     assert changed["classification"]["path"] == ["Music","Guitar"] and not changed["is_recurring"]
-    history = client.get("/api/completed").json()[0]
+    history = client.get("/api/completions").json()[0]
     assert history["check_in"]["title"] == "Evening session" and history["notes"] == "Two routes"
     assert history["task_title"] == "Evening session"
     assert history["check_in"]["tag_ids"] == [tag]
     assert history["check_in"]["tag_paths"] == [["Physical","Climbing"]]
-    auth.load_agent_registry.cache_clear()
 
 
 def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):
@@ -128,7 +124,7 @@ def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):
 def test_bounded_interval_calendar_and_quota_use_the_same_anchor(clean_db):
     from utils.agenda import schedule
     from datetime import date
-    from fastapi import HTTPException
+    from utils.dharma import DharmaError
     rule = Routine(kind="interval", count=2, starts_on="2027-03-13", ends_on="2027-03-17",
                    timezone="America/New_York")
     task = governance.create(TaskCreate(title="Collect supplies", kind="errand", routine=rule), 1, 1)
@@ -139,7 +135,7 @@ def test_bounded_interval_calendar_and_quota_use_the_same_anchor(clean_db):
     assert all(i.kind == "errand" and i.at is None for i in items)
     old = Routine(kind="interval", count=1, ends_on="2000-01-01")
     governance.edit(task["id"], dict(routine=old))
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DharmaError) as exc:
         complete_task_record(task["id"], None)
     assert exc.value.status_code == 409
     with pytest.raises(ValidationError):

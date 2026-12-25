@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import psycopg2
 import pytest
 
-from main import complete_task_record
+from utils.dharma import complete_task_record
 from utils import dokim, dokim_rules, dokim_runner, governance
 from utils.data import CompletionData, TaskCreate
 from utils.routines import Routine

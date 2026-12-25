@@ -1,24 +1,20 @@
 """Soul Tree routing at capture and in the daily pass, two-tag links and correction feedback (OMNI-33)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
-from main import app
-from utils import auth, router
+from utils import governance, router
 from utils.classifiers import ClassificationResult, SoulTreeView
+from utils.data import TaskCreate
 
 
 @pytest.fixture
-def owner(clean_db, monkeypatch):
+def owner(owner_app, monkeypatch):
     monkeypatch.setenv("OMNI_AI_PROVIDER", "offline")
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "owner-test")
     for name in ("ATMA_CLASSIFIER", "ATMA_CLASSIFIER_BACKEND", "ATMA_AUTOTAG_MIN_CONFIDENCE",
                  "ATMA_LEGACY_AUTOTAG", "ATMA_GOVERNANCE"):
         monkeypatch.delenv(name, raising=False)
-    auth.load_agent_registry.cache_clear()
     router.reset()
-    yield TestClient(app, headers={"Authorization": "Bearer owner-test"})
-    auth.load_agent_registry.cache_clear()
+    yield owner_app
     router.reset()
 
 
@@ -137,7 +133,7 @@ def test_manual_tag_records_a_correction_and_category_change_records_feedback(ow
     assert rows[0]["corrected_paths"] == [{"tag_id": other, "category": "mental", "path": ["Learning"]}]
 
     second = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "description": "for the company"}).json()
-    owner.patch(f"/api/tasks/{second['id']}", json={"category": "financial"})
+    governance.edit(second["id"], {"category": "financial", "classification": None}, reporter="test")
     kinds = [r["kind"] for r in clean_db.query("select kind from classification_feedback order by id")]
     assert kinds == ["correction", "category"]
 
@@ -150,20 +146,6 @@ def test_tag_chosen_at_capture_is_recorded_as_a_manual_label(owner, clean_db):
     assert row["corrected_paths"][0]["path"] == ["Bills"]
 
 
-def test_legacy_autotag_is_opt_in(owner, clean_db, monkeypatch):
-    import main as main_mod
-    calls = []
-
-    async def fake_auto_tag(task):
-        calls.append(task)
-        return []
-
-    monkeypatch.setattr(main_mod, "auto_tag_task", fake_auto_tag)
-    task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "category": "mental"}).json()
-    assert task["classification"]["method"] == "hierarchical"
-    assert calls == []
-
-
 def test_a_category_hint_is_a_constraint_not_evidence(owner, clean_db, monkeypatch):
     seen = []
 
@@ -173,7 +155,7 @@ def test_a_category_hint_is_a_constraint_not_evidence(owner, clean_db, monkeypat
             return super().classify(title=title, description=description, hint=hint, tree=tree)
 
     _use(monkeypatch, Recording(("physical", ["Nutrition"]), confidence=0.95))
-    task = owner.post("/api/tasks", json={"title": "write blog on uncertainty", "category": "mental"}).json()
+    task = governance.create(TaskCreate(title="write blog on uncertainty", category="mental"), 1, 1)
     assert seen == [None]  # the hint must not inflate the root score
     cls = task["classification"]
     assert cls["method"] == "pending" and cls["hint_conflict"] is True

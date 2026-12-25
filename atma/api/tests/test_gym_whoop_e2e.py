@@ -133,11 +133,11 @@ def frozen_clock(monkeypatch):
     ``dokim_runner.check_window_for_completion`` derives a UTC ``[00:00, 24:00)`` day window from
     the check-in's ``completed_at``. Emitting WHOOP evidence at ``now - 2h/3h`` crossed into the
     previous UTC day whenever the suite ran 00:00-03:00 UTC, leaving the signals outside the window
-    and corroboration silently unverified. Freezing the app clock (``main.datetime`` sets
+    and corroboration silently unverified. Freezing the app clock (``dharma.datetime`` sets
     ``completed_at``; ``dokim_runner.datetime`` is the runner's ``now_utc``) and the test's own
     ``now`` makes the offsets deterministic and same-day.
     """
-    import main
+    from utils import dharma
     from utils import dokim_runner
 
     class Clock(datetime):
@@ -145,7 +145,7 @@ def frozen_clock(monkeypatch):
         def now(cls, tz=None):
             return FROZEN_NOW
 
-    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(dharma, "datetime", Clock)
     monkeypatch.setattr(dokim_runner, "datetime", Clock)
     return FROZEN_NOW
 

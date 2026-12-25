@@ -100,3 +100,15 @@ def clean_db(atma_db):
     db.query("insert into users (id, name, user_type) values (1, 'Me', 'human')")
     db.query("select setval('users_id_seq', 1, true)")
     return db
+
+
+@pytest.fixture
+def owner_app(clean_db, monkeypatch):
+    """Atma's REST API with an owner's credential: the bridge, called in process."""
+    from starlette.testclient import TestClient
+    from utils import connections
+    monkeypatch.syspath_prepend(os.path.join(os.path.dirname(API_DIR), "mcp"))
+    import local_server
+    _, credential = connections.issue("owner", ["manage", "check_in", "confirm"])
+    app = local_server.http_app(local_server.build_server(), {})
+    return TestClient(app, headers={"Authorization": f"Bearer {credential}"})

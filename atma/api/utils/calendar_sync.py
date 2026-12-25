@@ -16,9 +16,17 @@ class Calendar(Protocol):
 
 def publish(calendar: Calendar, zone: str):
     today = datetime.now(ZoneInfo(zone)).date()
-    start = today - timedelta(days=7)
-    items = schedule(owner_id(), start, 42, zone)
-    calendar.reconcile([item for item in items if not item.weekly], start, start + timedelta(days=42))
+    # Whole weeks from last Monday: a weekly goal is keyed by its Monday, so a window that
+    # started mid-week would create that goal again on every pass.
+    start = today - timedelta(days=today.weekday() + 7)
+    calendar.reconcile(schedule(owner_id(), start, 42, zone), start, start + timedelta(days=42))
+
+
+def summary(item):
+    """The event title: a tick once done, and progress while a weekly goal is open."""
+    if item.done >= item.target:
+        return "✓ " + item.title
+    return f"{item.title} ({item.done}/{item.target} this week)" if item.weekly else item.title
 
 
 def _event(item, source):
@@ -28,9 +36,9 @@ def _event(item, source):
         right = {"dateTime": (start + timedelta(minutes=15)).isoformat()}
     else:
         left = {"date": item.day.isoformat()}
-        right = {"date": (item.day + timedelta(days=1)).isoformat()}
+        right = {"date": (item.day + timedelta(days=7 if item.weekly else 1)).isoformat()}
     return {
-        "summary": ("✓ " if item.done else "") + item.title,
+        "summary": summary(item),
         "start": left, "end": right, "transparency": "transparent",
         "extendedProperties": {"private": {"dharmaSource": source,
                                            "dharmaKey": f"{item.task_id}/{item.day}"}},

@@ -234,26 +234,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/calendar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dharma calendar and flexible weekly goals
-         * @description Needs the `read` permission.
-         */
-        get: operations["calendar"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -278,6 +258,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dharma calendar and flexible weekly goals
+         * @description Needs the `read` permission.
+         */
+        get: operations["calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -294,7 +294,11 @@ export interface paths {
         get: operations["getTask"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete a task and its history (owner-only). Archive it to keep the history
+         * @description Needs the `manage,confirm` permission.
+         */
+        delete: operations["deleteTask"];
         options?: never;
         head?: never;
         /**
@@ -888,6 +892,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/remainder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks with the hours left on each, soonest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listTimeRemaining"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks past their due date
+         * @description Needs the `read` permission.
+         */
+        get: operations["listOverdueTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/due-soon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active tasks due in the next hours
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDueSoonTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/completions/{completion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Replace the notes on a check-in
+         * @description Needs the `manage` permission.
+         */
+        patch: operations["editCompletionNotes"];
+        trace?: never;
+    };
+    "/api/tags/{tag_id}/parent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a tag, with everything under it, inside its category (owner-only)
+         * @description Needs the `manage,confirm` permission.
+         */
+        patch: operations["moveTag"];
+        trace?: never;
+    };
+    "/api/summary/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tasks, check-ins and points per category
+         * @description Needs the `read` permission.
+         */
+        get: operations["getDomainSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/summary/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What needs attention: overdue, due soon, untagged and stale tasks
+         * @description Needs the `read` permission.
+         */
+        get: operations["getMaintenanceSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dokim's rules per Soul Tree subtree
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimRules"];
+        put?: never;
+        /**
+         * Create or replace the rule with this subtree and name
+         * @description Needs the `manage` permission.
+         */
+        post: operations["saveDokimRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a subtree rule
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["deleteDokimRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/precedence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which provider wins when several report the same activity
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimPrecedence"];
+        put?: never;
+        /**
+         * Create or replace the ranking for this subtree and record type
+         * @description Needs the `manage` permission.
+         */
+        post: operations["saveDokimPrecedence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/precedence/{precedence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                precedence_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a provider ranking
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["deleteDokimPrecedence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokim/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dokim's check queue, newest first
+         * @description Needs the `read` permission.
+         */
+        get: operations["listDokimChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/host/capabilities": {
         parameters: {
             query?: never;
@@ -1190,6 +1450,342 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CompletionResponse */
+        CompletionResponse: {
+            /**
+             * Check In
+             * @default null
+             */
+            check_in?: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Task Id */
+            task_id: number;
+            /** Task Title */
+            task_title: string;
+            /** Task Category */
+            task_category: string;
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
+            /** Notes */
+            notes: string | null;
+            /** Was Late */
+            was_late: boolean | null;
+            /**
+             * Quality
+             * @default null
+             */
+            quality?: number | null;
+            /** Time Spent Minutes */
+            time_spent_minutes: number | null;
+            /** Points */
+            points: number;
+            /**
+             * Credit State
+             * @default unverified
+             */
+            credit_state?: string;
+            /**
+             * Source
+             * @default self_report
+             */
+            source?: string;
+            /**
+             * Connection Id
+             * @default null
+             */
+            connection_id?: string | null;
+            /**
+             * Connection Name
+             * @default null
+             */
+            connection_name?: string | null;
+            /**
+             * Verdict
+             * @default null
+             */
+            verdict?: string | null;
+            /**
+             * Rationale
+             * @default null
+             */
+            rationale?: string | null;
+        };
+        /** DomainSummaryItem */
+        DomainSummaryItem: {
+            /** Category */
+            category: string;
+            /** Active Tasks */
+            active_tasks: number;
+            /** Overdue Tasks */
+            overdue_tasks: number;
+            /** Due Soon Tasks */
+            due_soon_tasks: number;
+            /** Recurring Tasks */
+            recurring_tasks: number;
+            /** Completed Tasks */
+            completed_tasks: number;
+            /**
+             * Verified Completions
+             * @default 0
+             */
+            verified_completions?: number;
+            /** Total Points */
+            total_points: number;
+            /**
+             * Verified Points
+             * @default 0
+             */
+            verified_points?: number;
+            /**
+             * Self Verified Points
+             * @default 0
+             */
+            self_verified_points?: number;
+            /**
+             * Unverified Points
+             * @default 0
+             */
+            unverified_points?: number;
+            /**
+             * Last Completed At
+             * @default null
+             */
+            last_completed_at?: string | null;
+        };
+        /** DomainSummaryResponse */
+        DomainSummaryResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Due Soon Window Hours */
+            due_soon_window_hours: number;
+            totals: components["schemas"]["DomainSummaryTotals"];
+            /** Domains */
+            domains: components["schemas"]["DomainSummaryItem"][];
+            /** Recent Completions */
+            recent_completions: components["schemas"]["CompletionResponse"][];
+        };
+        /** DomainSummaryTotals */
+        DomainSummaryTotals: {
+            /** Active Tasks */
+            active_tasks: number;
+            /** Overdue Tasks */
+            overdue_tasks: number;
+            /** Due Soon Tasks */
+            due_soon_tasks: number;
+            /** Recurring Tasks */
+            recurring_tasks: number;
+            /** Completed Tasks */
+            completed_tasks: number;
+            /**
+             * Verified Completions
+             * @default 0
+             */
+            verified_completions?: number;
+            /** Total Points */
+            total_points: number;
+            /**
+             * Verified Points
+             * @default 0
+             */
+            verified_points?: number;
+            /**
+             * Self Verified Points
+             * @default 0
+             */
+            self_verified_points?: number;
+            /**
+             * Unverified Points
+             * @default 0
+             */
+            unverified_points?: number;
+        };
+        /** MaintenanceSnapshotResponse */
+        MaintenanceSnapshotResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Due Soon Window Hours */
+            due_soon_window_hours: number;
+            /** Stale After Days */
+            stale_after_days: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Active By Category */
+            active_by_category: {
+                [key: string]: number;
+            };
+            /** Overdue By Category */
+            overdue_by_category: {
+                [key: string]: number;
+            };
+            /** Due Soon By Category */
+            due_soon_by_category: {
+                [key: string]: number;
+            };
+            /** Points By Category */
+            points_by_category: {
+                [key: string]: number;
+            };
+            /** Verified Points By Category */
+            verified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Self Verified Points By Category */
+            self_verified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Unverified Points By Category */
+            unverified_points_by_category?: {
+                [key: string]: number;
+            };
+            /** Overdue Tasks */
+            overdue_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Due Soon Tasks */
+            due_soon_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Untagged Active Tasks */
+            untagged_active_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Stale Active Tasks */
+            stale_active_tasks: components["schemas"]["TaskRemainderResponse"][];
+            /** Recent Completions */
+            recent_completions: components["schemas"]["CompletionResponse"][];
+        };
+        /** Routine */
+        Routine: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "interval" | "weekly";
+            /** Count */
+            count: number;
+            /**
+             * Timezone
+             * @default UTC
+             */
+            timezone?: string;
+            /**
+             * Starts On
+             * @default null
+             */
+            starts_on?: string | null;
+            /**
+             * Ends On
+             * @default null
+             */
+            ends_on?: string | null;
+        };
+        /** TaskRemainderResponse */
+        TaskRemainderResponse: {
+            /**
+             * Progress
+             * @default null
+             */
+            progress?: {
+                [key: string]: unknown;
+            } | null;
+            /** @default null */
+            routine?: components["schemas"]["Routine"] | null;
+            /**
+             * Classification
+             * @default null
+             */
+            classification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Kind
+             * @default null
+             */
+            kind?: string | null;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category */
+            category: string | null;
+            /** Priority */
+            priority: number | null;
+            /**
+             * Scheduled On
+             * @default null
+             */
+            scheduled_on?: string | null;
+            /** Due Date */
+            due_date: string | null;
+            /** Is Recurring */
+            is_recurring: boolean | null;
+            /** Recurrence Pattern */
+            recurrence_pattern: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Needs Completion
+             * @default null
+             */
+            needs_completion?: boolean | null;
+            /**
+             * Last Completed
+             * @default null
+             */
+            last_completed?: string | null;
+            /**
+             * Assigned To
+             * @default null
+             */
+            assigned_to?: number | null;
+            /**
+             * Assigned To Name
+             * @default null
+             */
+            assigned_to_name?: string | null;
+            /**
+             * Created By
+             * @default null
+             */
+            created_by?: number | null;
+            /**
+             * Created By Name
+             * @default null
+             */
+            created_by_name?: string | null;
+            /**
+             * Verification
+             * @default null
+             */
+            verification?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Verification Version
+             * @default null
+             */
+            verification_version?: number | null;
+            /**
+             * Time Remaining
+             * @default null
+             */
+            time_remaining?: number | null;
+        };
         /**
          * BoardCardCreate
          * @description The body of ``POST /api/board``. The connection's name is the card's board identity.
@@ -1355,6 +1951,81 @@ export interface components {
             meta?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * CompletionNotes
+         * @description The body of ``PATCH /api/completions/{completion_id}``.
+         */
+        CompletionNotes: {
+            /** Notes */
+            notes: string;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * DokimPrecedenceBody
+         * @description The body of ``POST /api/dokim/precedence``: one ranking per subtree and record type.
+         */
+        DokimPrecedenceBody: {
+            /**
+             * Subtree Slug
+             * @default *
+             */
+            subtree_slug?: string;
+            /**
+             * Record Type
+             * @default *
+             */
+            record_type?: string;
+            /** Providers */
+            providers: string[];
+            /**
+             * Mode
+             * @default fallback
+             */
+            mode?: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /**
+         * DokimRuleBody
+         * @description The body of ``POST /api/dokim/rules``: one rule per subtree and name.
+         */
+        DokimRuleBody: {
+            /** Subtree Slug */
+            subtree_slug: string;
+            /** Name */
+            name: string;
+            /** Rule */
+            rule: {
+                [key: string]: unknown;
+            };
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /**
+             * Priority
+             * @default 100
+             */
+            priority?: number;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
         };
         /**
          * DokimRunBody
@@ -1659,30 +2330,13 @@ export interface components {
              */
             request_id?: string | null;
         };
-        /** Routine */
-        Routine: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "interval" | "weekly";
-            /** Count */
-            count: number;
-            /**
-             * Timezone
-             * @default UTC
-             */
-            timezone?: string;
-            /**
-             * Starts On
-             * @default null
-             */
-            starts_on?: string | null;
-            /**
-             * Ends On
-             * @default null
-             */
-            ends_on?: string | null;
+        /**
+         * TagParent
+         * @description The body of ``PATCH /api/tags/{tag_id}/parent``. ``null`` moves the tag to the top of its category.
+         */
+        TagParent: {
+            /** Parent Tag Id */
+            parent_tag_id: number | null;
         };
         /**
          * TaskFields
@@ -2595,6 +3249,62 @@ export interface components {
             open_session: string | null;
             history: components["schemas"]["ExamHistoryEntry"][];
         };
+        TimedTask: components["schemas"]["Task"] & ({
+            time_remaining: number | null;
+        } & {
+            [key: string]: unknown;
+        });
+        CompletionNotesResult: {
+            id: number;
+            notes: string;
+        } & {
+            [key: string]: unknown;
+        };
+        Deleted: {
+            deleted: boolean;
+            id: number;
+        } & {
+            [key: string]: unknown;
+        };
+        MovedTag: {
+            id: number;
+            parent_tag_id: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimRule: {
+            id: number;
+            subtree_slug: string;
+            name: string;
+            rule: {
+                [key: string]: unknown;
+            };
+            enabled: boolean;
+            priority: number;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimPrecedence: {
+            id: number;
+            subtree_slug: string;
+            record_type: string;
+            providers: string[];
+            /** @enum {string} */
+            mode: "fallback" | "strict";
+            enabled: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        DokimCheck: {
+            id: number;
+            task_id: number | null;
+            completion_id?: number | null;
+            provider_id?: string | null;
+            /** @enum {string} */
+            status: "expired" | "failed" | "pending" | "skipped" | "verified";
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: {
         /** @description Not JSON, or the command was refused */
@@ -2975,32 +3685,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    calendar: {
-        parameters: {
-            query: {
-                start: string;
-                days?: number;
-                timezone?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarItem"][];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     listTasks: {
         parameters: {
             query?: never;
@@ -3053,6 +3737,33 @@ export interface operations {
             422: components["responses"]["Invalid"];
         };
     };
+    calendar: {
+        parameters: {
+            query: {
+                start: string;
+                days?: number;
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarItem"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
     getTask: {
         parameters: {
             query?: never;
@@ -3074,6 +3785,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -3936,6 +4676,398 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listTimeRemaining: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listOverdueTasks: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listDueSoonTasks: {
+        parameters: {
+            query?: {
+                category?: string;
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimedTask"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    editCompletionNotes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                completion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionNotes"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionNotesResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    moveTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagParent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedTag"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getDomainSummary: {
+        parameters: {
+            query?: {
+                hours?: number;
+                recent_completion_limit?: number;
+                credit?: "all" | "trusted" | "verified";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSummaryResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getMaintenanceSnapshot: {
+        parameters: {
+            query?: {
+                hours?: number;
+                recent_completion_limit?: number;
+                credit?: "all" | "trusted" | "verified";
+                stale_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceSnapshotResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listDokimRules: {
+        parameters: {
+            query?: {
+                subtree_slug?: string;
+                enabled_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimRule"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    saveDokimRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DokimRuleBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteDokimRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDokimPrecedence: {
+        parameters: {
+            query?: {
+                subtree_slug?: string;
+                enabled_only?: boolean;
+                record_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimPrecedence"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    saveDokimPrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DokimPrecedenceBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimPrecedence"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteDokimPrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry with the same key to get the original result back. Reusing a key for a different change is a 400. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                precedence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDokimChecks: {
+        parameters: {
+            query?: {
+                status?: string;
+                task_id?: number;
+                provider_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokimCheck"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Invalid"];
         };
     };

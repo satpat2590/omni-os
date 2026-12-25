@@ -14,10 +14,12 @@ from utils import connections
 MCP = Path(__file__).resolve().parents[2] / "mcp"
 BASE = "http://127.0.0.1:8765"
 
-# Each MCP tool and its REST twin. A new tool without a twin fails test_every_mcp_tool_has_a_rest_twin.
+# The contract clients rely on: each MCP tool and its REST twin. The bridge builds both from one
+# registry row, so this is only here to catch a tool that is renamed, moved or dropped by accident.
 TWINS = {
     "atma_whoami": ("GET", "/api/whoami"),
     "atma_list_active_tasks": ("GET", "/api/tasks"),
+    "atma_calendar": ("GET", "/api/calendar"),
     "atma_list_tags": ("GET", "/api/tags"),
     "atma_get_task": ("GET", "/api/tasks/{task_id}"),
     "atma_list_completed_tasks": ("GET", "/api/completions"),
@@ -82,11 +84,13 @@ def conforms(document, name, value):
 async def test_every_mcp_tool_has_a_rest_twin(bridge):
     server = bridge.build_server()
     tools = {tool.name for tool in await server.list_tools()}
-    assert tools == set(TWINS)
+    assert set(TWINS) <= tools
+    rows = {op.tool: (op.method, op.document_path) for op in bridge.operations() if op.tool}
+    assert set(rows) == tools and {name: rows[name] for name in TWINS} == TWINS
     served = {(method, route.path.replace(":int", "")) for route in bridge.rest_routes()
               for method in route.methods if method != "HEAD"}
     document = bridge.openapi_document()
-    for method, path in TWINS.values():
+    for method, path in rows.values():
         assert (method, path) in served
         assert method.lower() in document["paths"][path]
     # and the document describes exactly what is routed
@@ -353,6 +357,60 @@ def test_cors_origins_must_be_exact(bridge):
             bridge.cors_origins(bad)
 
 
+# ---------------------------------------------------------------- the registry
+
+@pytest.mark.asyncio
+async def test_one_row_makes_the_tool_the_route_and_the_document(clean_db, bridge, monkeypatch):
+    """Adding an operation is one handler and one row."""
+    from bridge_registry import Operation, QueryModel
+
+    class EchoQuery(QueryModel):
+        times: int = 1
+
+    def echo(credential, task_id: int, times: int = 1, *, channel: str = "mcp") -> dict[str, object]:
+        """Say it back."""
+        connections.read_identity(credential)
+        return {"task_id": task_id, "times": times, "channel": channel}
+
+    row = Operation("echo", "GET", "/api/echo/{task_id:int}", echo, "Say it back", "read", "Task",
+                    tool="atma_echo", query=EchoQuery, rest={"channel": "rest"})
+    monkeypatch.setattr(bridge, "OPERATIONS", [*bridge.OPERATIONS, row])
+    _, read = connections.issue("observer", ["read"])
+    server, client = connect(bridge)
+    async with server.session_manager.run(), client as http:
+        answer = await http.get("/api/echo/7", params={"times": 2}, headers=auth(read))
+        assert answer.json() == {"task_id": 7, "times": 2, "channel": "rest"}
+        assert (await http.get("/api/echo/7", params={"loud": 1}, headers=auth(read))).status_code == 422
+        called = await http.post("/mcp", json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "atma_echo", "arguments": {"task_id": 7}},
+        }, headers={"Accept": "application/json, text/event-stream", **auth(read)})
+        assert called.json()["result"]["structuredContent"] == {"task_id": 7, "times": 1, "channel": "mcp"}
+    tool = next(t for t in await server.list_tools() if t.name == "atma_echo")
+    assert tool.description == "Say it back." and set(tool.inputSchema["properties"]) == {"task_id", "times"}
+    documented = bridge.openapi_document()["paths"]["/api/echo/{task_id}"]
+    assert documented["get"]["operationId"] == "echo" and documented["get"]["parameters"][0]["name"] == "times"
+
+
+def test_every_row_can_be_called_with_what_its_route_sends(bridge):
+    """A handler parameter that no path, query, body or request ID fills would fail only when called."""
+    import inspect
+
+    for op in bridge.operations():
+        if op.handler is None:
+            assert op.endpoint, op.name
+            continue
+        sent = set(op.rest) | set(op.query.model_fields) | {
+            part.split("}")[0] for part in op.document_path.split("{")[1:]}
+        if op.body:
+            sent |= {op.body_as} if op.body_as else set(op.body.model_fields) - {"request_id"}
+        if op.retry:
+            sent.add("request_id")
+        _credential, *parameters = inspect.signature(op.handler).parameters.values()
+        assert sent <= {p.name for p in parameters}, op.name
+        assert {p.name for p in parameters if p.default is p.empty} <= sent, op.name
+
+
 @pytest.mark.asyncio
 async def test_dharma_calendar(clean_db, bridge):
     _, read = connections.issue("calendar reader", ["read"])
@@ -368,7 +426,11 @@ async def test_dharma_calendar(clean_db, bridge):
             assert r.status_code == 201, r.text
             return r.json()["id"]
 
-        errand = await add("Collect parcel", kind="errand", scheduled_on="2027-03-09")
+        called = await http.post("/mcp", json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "atma_create_task", "arguments": {
+                "request_id": "parcel", "title": "Collect parcel", "kind": "errand", "scheduled_on": "2027-03-09"}},
+        }, headers={"Accept": "application/json, text/event-stream", **auth(writer)})
+        errand = called.json()["result"]["structuredContent"]["id"]
         await add("Read", kind="task", due_date="2027-03-11T01:00:00Z")
         await add("Unscheduled", kind="task")
         await add("Gym", kind="routine", routine=dict(kind="interval", count=1, timezone="America/New_York",

@@ -12,13 +12,11 @@ else ``web/dist`` once built); served from elsewhere, its origin must pass the C
 import asyncio
 import hashlib
 import importlib.util
-import inspect
 import os
 import ssl
 import sys
 import threading
 import time
-import uuid
 from collections import deque
 from contextvars import ContextVar
 from datetime import date, datetime
@@ -45,8 +43,30 @@ sys.path.insert(0, str(ROOT/"atma/api"))
 _MCP_DIR = str(Path(__file__).resolve().parent)
 if _MCP_DIR not in sys.path:
     sys.path.insert(0, _MCP_DIR)
+import dharma_routes
 import exam_routes
 import host_routes
+from bridge_registry import (
+    NotFound,
+    Operation,
+    QueryModel,
+    body_ref,
+    credential_of,
+    document_operation,
+    document_paths,
+    invalid,
+    json_response,
+    nullable,
+    query_error,
+    query_parameters,
+    read_body,
+    ref,
+    register_tools,
+    request_models,
+    respond,
+    rest_route,
+    routes,
+)
 
 
 def _load_web_build():
@@ -62,20 +82,17 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from main import (
-    build_skill_tree_node_detail,
-    build_skill_tree_payload,
+from utils import agenda, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
+from utils.data import CompletionData, CompletionEvidence, TaskCreate
+from utils.dharma import (
     complete_task_record,
     fetch_completion_rows,
     fetch_tasks,
     transform_completion_rows,
 )
-from utils import change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
-from fastapi import HTTPException
-from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.router import tag_paths_for
 from utils.routines import Routine
-from utils import agenda
+from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 
 http_token = ContextVar("atma_http_token", default=None)
 RequestId = Annotated[str, Field(min_length=1, max_length=180)]
@@ -172,22 +189,10 @@ class Retry(BaseModel):
     request_id: RequestId | None = None
 
 
-class QueryModel(BaseModel):
-    """Query models refuse fields they do not declare.
-
-    A parameter the route does not know is a 422, not a silent no-op. Routes with no
-    filters use ``EmptyQuery``.
-    """
-    model_config = ConfigDict(extra="forbid")
-
-
-class EmptyQuery(QueryModel):
-    """A route that accepts no query string."""
-
-
 class CalendarQuery(QueryModel):
+    """``GET /api/calendar``: local dates from ``start``, in an IANA time zone."""
     start: date
-    days: int = Field(default=7, ge=1, le=42)
+    days: Annotated[int, Field(ge=1, le=42)] = 7
     timezone: str = "UTC"
 
 
@@ -365,10 +370,6 @@ class WebUserUpsertBody(BaseModel):
     display_name: Annotated[str, Field(max_length=120)] = ""
 
 
-class NotFound(LookupError):
-    """An unknown task, or one this owner can't see or change. REST answers 404."""
-
-
 def token():
     incoming = http_token.get()
     if incoming is not None:
@@ -379,7 +380,16 @@ def token():
     return Path(credential).read_text().strip()
 
 
-def create_task(credential, request_id, draft: TaskCreate):
+def create_task(credential, request_id: RequestId, title: Title, description: str | None = None,
+                routine: Routine | None = None, tag_id: int | None = None, kind: Kind | None = None,
+                scheduled_on: date | None = None, due_date: AwareDatetime | None = None, *,
+                verification: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Create an owner task. Leave kind unset (auto) to let Atma decide task, routine or errand:
+    schedule words like "3x a week" make a routine, and chores or logistics become errands,
+    which get no Soul Tree tag or points. Pass kind to decide yourself, or tag_id to pick a tag.
+    Pass scheduled_on for something to do on a day at any time, or due_date for a timed deadline."""
+    draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id, kind=kind,
+                       scheduled_on=scheduled_on, due_date=due_date, verification=verification)
     owner = connections.owner_id()
     args = draft.model_dump(mode="json")
     if args["scheduled_on"] is None:
@@ -390,15 +400,20 @@ def create_task(credential, request_id, draft: TaskCreate):
                                    reporter=f"connection:{identity['id']}"))
 
 
-def complete_task(credential, request_id, task_id, notes="", source="mcp", quality=None,
-                  evidence: CompletionEvidence | None = None, occurred_at: datetime | None = None):
-    """Check in as this connection: the completion records the channel, the connection (its id and
-    the name it had when it acted) and any evidence offered.
-
-    ``occurred_at`` back-dates the completion to when the activity happened; a client that queued a
-    check-in offline replays it with its original occurrence time, so the day (and the routine's
-    quota) is decided in the routine's home time zone, not at replay time. It is part of the
-    idempotency fingerprint, so the same request ID with a different time is a different command."""
+def complete_task(credential, request_id: RequestId, task_id: int, notes: str = "",
+                  quality: Annotated[int, Field(ge=1, le=5)] | None = None,
+                  evidence: CompletionEvidence | None = None, occurred_at: datetime | None = None, *,
+                  source: str = "mcp") -> dict[str, Any]:
+    """Log a confirmed check-in. A retry with the same ID returns the original receipt.
+    When the activity came from a device or service (a Whoop or Apple Watch workout), pass
+    evidence with its source and external_id (the workout's ID) and a short summary, plus
+    meta such as duration_min: the same workout is never counted twice, and a task whose
+    policy trusts that source records the completion as verified. A client replaying a
+    check-in it queued offline passes occurred_at so it lands on its original routine day."""
+    # occurred_at back-dates the completion to when the activity happened, so the day (and the routine's
+    # quota) is decided in the routine's home time zone, not at replay time. It is part of the idempotency
+    # fingerprint: the same request ID with a different time is a different command.
+    notes = notes or ""
     data = CompletionData(notes=notes, quality=quality, evidence=evidence)
     args = {"task_id":task_id, "notes":notes}
     if quality is not None:
@@ -418,26 +433,46 @@ def complete_task(credential, request_id, task_id, notes="", source="mcp", quali
     return receipt
 
 
-def preview_task(title, description=None):
-    """What capture would decide, without writing: kind, schedule, and the Soul Tree suggestions."""
+def preview_task(credential, title: Title, description: str | None = None) -> dict[str, Any]:
+    """Show how a title would be filed (kind, schedule, Soul Tree suggestions) without saving it."""
+    connections.read_identity(credential)
+    if not title.strip():
+        raise ValueError("Pass ?title=")
     return governance.preview(title, description, None)
 
 
 # The rest of the commands MCP and REST share. Reads check the credential can read; writes go
 # through connections.command, which checks their own permission and keeps the receipt.
 
-def list_tasks(credential):
+def whoami(credential) -> dict[str, Any]:
+    """Return this connection's identity and granted permissions."""
+    return dict(connections.read_identity(credential))
+
+
+def list_tasks(credential) -> list[dict[str, Any]]:
+    """List the owner's active tasks, including kind, routine quotas and check-in availability."""
     connections.read_identity(credential)
     return fetch_tasks(active_only=True, owner_id=connections.owner_id())
 
 
-def list_tags(credential):
+def calendar(credential, start: date, days: Annotated[int, Field(ge=1, le=42)] = 7,
+             timezone: str = "UTC") -> list[agenda.CalendarItem]:
+    """What is due on each day from start: dated tasks, errands and routines. An item without a time
+    (at is null) can be done whenever that day. weekly items are flexible goals for the whole week
+    starting on day, with done of target so far."""
+    connections.read_identity(credential)
+    return agenda.schedule(connections.owner_id(), start, days, timezone)
+
+
+def list_tags(credential) -> list[dict[str, Any]]:
+    """List available tags with their category and path for selecting an existing tag."""
     from utils.daily import tag_paths
     connections.read_identity(credential)
     return tag_paths()
 
 
-def get_task(credential, task_id):
+def get_task(credential, task_id: int) -> dict[str, Any]:
+    """Read one owner task, including an archived task."""
     connections.read_identity(credential)
     tasks = fetch_tasks(owner_id=connections.owner_id(), task_id=task_id)
     if not tasks:
@@ -453,7 +488,12 @@ def get_task(credential, task_id):
     return task
 
 
-def list_completions(credential, limit=20, offset=0, task_id=None):
+def list_completions(credential, limit: Limit = 20, offset: Offset = 0,
+                     task_id: Annotated[int, Field(ge=1)] | None = None) -> list[dict[str, Any]]:
+    """Read check-in history and the original award and tag snapshots.
+
+    Pass task_id to keep one task's history. Omit it for every task, newest first.
+    """
     connections.read_identity(credential)
     return transform_completion_rows(
         fetch_completion_rows(limit, offset, owner_id=connections.owner_id(), task_id=task_id)
@@ -475,20 +515,27 @@ def edit_task(credential, request_id, task_id, changes, operation):
     return connections.command(credential, "manage", request_id, operation, jsonable_encoder(args), apply)
 
 
-def update_task(credential, request_id, task_id, changes: TaskFields):
-    """Only the fields the caller set change; an explicit null clears a routine or manual tag."""
+def update_task(credential, request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
+    """Update selected fields. An explicit null tag_id restores automatic classification.
+    kind refiles the task: errand drops its tags; task or routine reclassifies it as growth."""
     values = {key:getattr(changes,key) for key in changes.model_fields_set}
     if not values or ("title" in values and not (values["title"] or "").strip()):
         raise ValueError("Supply changed fields and a nonempty title")
     return edit_task(credential, request_id, task_id, values, "update")
 
 
-def archive_task(credential, request_id, task_id):
+def archive_task(credential, request_id: RequestId, task_id: int) -> dict[str, Any]:
+    """Remove a task from the active list and preserve its completion history."""
     return edit_task(credential, request_id, task_id, {"is_active": False}, "archive")
 
 
-def reclassify_task(credential, request_id, task_id, action, tag_id=None, index=0):
-    """Set, clear or re-suggest a task's Soul Tree node, archived or not. Needs manage, not confirm."""
+def reclassify_task(credential, request_id: RequestId, task_id: int, action: ReclassifyAction,
+                    tag_id: Annotated[int, Field(ge=1)] | None = None,
+                    index: Annotated[int, Field(ge=0, le=20)] = 0) -> dict[str, Any]:
+    """Change a task's Soul Tree node, including a completed or archived task, without unarchiving it.
+    action set links tag_id (see atma_list_tags); clear removes the node (unclassified);
+    resuggest classifies the current title and description again; accept links pending suggestion
+    index. Its points move with it. Every change is kept in the task's classification_history."""
     def apply(cur, identity):
         result = governance.reclassify(task_id, action, tag_id=tag_id, index=index, owner=connections.owner_id(),
                                        cursor=cur, actor=f"connection:{identity['id']}")
@@ -499,8 +546,9 @@ def reclassify_task(credential, request_id, task_id, action, tag_id=None, index=
     return connections.command(credential, "manage", request_id, "reclassify", args, apply)
 
 
-def confirm_completion(credential, request_id, completion_id):
-    """Confirm, for the owner, a completion Dokim left waiting for them. Needs the confirm permission."""
+def confirm_completion(credential, request_id: RequestId, completion_id: int) -> dict[str, Any]:
+    """Confirm, as the owner, a check-in whose verdict is needs_owner: its credit becomes
+    self_verified. Needs the confirm permission, which only the owner's own clients should hold."""
     def apply(cur, identity):
         try:
             return dokim.confirm(cur, completion_id, owner=connections.owner_id(), actor=f"connection:{identity['id']}")
@@ -511,8 +559,20 @@ def confirm_completion(credential, request_id, completion_id):
     return connections.command(credential, "confirm", request_id, "confirm", {"completion_id": completion_id}, apply)
 
 
-def log_external_action(credential, request_id, entry: ExternalActionCreate):
-    """Record an off-Atma action performed on an external service. Needs the log_external permission."""
+def log_external_action(credential, request_id: RequestId,
+                        service: Annotated[str, Field(min_length=1, max_length=100)],
+                        action: Annotated[str, Field(min_length=1, max_length=100)],
+                        summary: Annotated[str, Field(min_length=1, max_length=1000)],
+                        occurred_at: str | None = None, task_id: Annotated[int, Field(ge=1)] | None = None,
+                        external_ref: Annotated[str, Field(max_length=500)] | None = None,
+                        gap_category: Annotated[str, Field(max_length=100)] | None = None,
+                        payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Log an off-Atma action performed on an external service (calendar, email, notes, reminders)
+    so the owner can review capability gaps for Atma. Requires the log_external permission and a
+    stable request_id for idempotent retries."""
+    entry = ExternalActionCreate(service=service, action=action, summary=summary, occurred_at=occurred_at,
+                                 task_id=task_id, external_ref=external_ref, gap_category=gap_category,
+                                 payload={} if payload is None else payload)
     args = entry.model_dump(mode="json", exclude={"request_id"})
 
     def apply(cur, identity):
@@ -537,8 +597,11 @@ def log_external_action(credential, request_id, entry: ExternalActionCreate):
     return connections.command(credential, "log_external", request_id, "log_external_action", args, apply)
 
 
-def list_external_actions(credential, service=None, review_status=None, gap_category=None,
-                          since=None, limit=50):
+def list_external_actions(credential, service: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
+                          review_status: ReviewStatus | None = None,
+                          gap_category: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
+                          since: str | None = None, limit: Limit = 50) -> list[dict[str, Any]]:
+    """List logged off-Atma external actions, newest first. Requires the read permission."""
     connections.read_identity(credential)
     return external_actions.list_external_actions(
         owner_id=connections.owner_id(),
@@ -550,7 +613,9 @@ def list_external_actions(credential, service=None, review_status=None, gap_cate
     )
 
 
-def list_plugins_api(credential):
+def list_plugins_api(credential) -> list[dict[str, Any]]:
+    """List available plugins and their non-secret status, Dokim compatibility, and health for this owner.
+    Requires the read permission."""
     connections.read_identity(credential)
     return plugins.list_plugin_configs(owner_id=connections.owner_id())
 
@@ -672,7 +737,15 @@ def read_plugin_health_api(credential, plugin_id):
     return plugins.read_plugin_health(plugin_id, owner_id=connections.owner_id())
 
 
-def list_plugin_records_api(credential, plugin_id, record_type=None, since=None, limit=50, stream=None):
+def list_plugin_records_api(credential, plugin_id: Annotated[str, Field(min_length=1, max_length=64)],
+                            record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+                            stream: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+                            since: str | None = None, limit: Limit = 50) -> list[dict[str, Any]]:
+    """List normalized telemetry records ingested for a plugin, newest first.
+
+    ``stream`` is the provider stream name (``cycles``, ``workouts``), not ``record_type``.
+    Requires the read permission.
+    """
     connections.read_identity(credential)
     return plugins.list_plugin_records(
         plugin_id,
@@ -684,22 +757,27 @@ def list_plugin_records_api(credential, plugin_id, record_type=None, since=None,
     )
 
 
-def list_dokim_providers_api(credential):
+def list_dokim_providers_api(credential) -> list[dict[str, Any]]:
+    """List available Dokim verification providers (enabled & registered plugins plus built-in verifiers).
+    Requires the read permission."""
     connections.read_identity(credential)
     return dokim.list_providers(owner_id=connections.owner_id())
 
 
-def get_skill_tree_api(credential, credit: Literal["all", "trusted", "verified"] = "all"):
+def get_skill_tree_api(credential, credit: Literal["all", "trusted", "verified"] = "all") -> dict[str, Any]:
+    """Return the owner's hierarchical Soul Tree with credit-segmented point rollups
+    (points, verified_points, self_verified_points, unverified_points, verified_completions).
+    Pass credit='all' (default), 'trusted', or 'verified' to filter effective points.
+    Requires the read permission."""
     connections.read_identity(credential)
     return build_skill_tree_payload(credit=credit, owner_id=connections.owner_id())
 
 
-def get_skill_tree_node_api(
-    credential,
-    tag_id: int,
-    credit: Literal["all", "trusted", "verified"] = "all",
-    limit: int = 30,
-):
+def get_skill_tree_node_api(credential, tag_id: Annotated[int, Field(ge=1)],
+                            credit: Literal["all", "trusted", "verified"] = "all",
+                            limit: Limit = 30) -> dict[str, Any]:
+    """Return Soul Tree credit rollups, active tasks, and recent completions for one tag subtree.
+    Requires the read permission."""
     connections.read_identity(credential)
     detail = build_skill_tree_node_detail(
         tag_id=int(tag_id),
@@ -712,12 +790,11 @@ def get_skill_tree_node_api(
     return detail
 
 
-def get_skill_tree_category_api(
-    credential,
-    category: str,
-    credit: Literal["all", "trusted", "verified"] = "all",
-    limit: int = 30,
-):
+def get_skill_tree_category_api(credential, category: Annotated[str, Field(min_length=1, max_length=64)],
+                                credit: Literal["all", "trusted", "verified"] = "all",
+                                limit: Limit = 30) -> dict[str, Any]:
+    """Return Soul Tree credit rollups, active tasks, and recent completions for one category domain.
+    Requires the read permission."""
     connections.read_identity(credential)
     detail = build_skill_tree_node_detail(
         category=category,
@@ -730,7 +807,9 @@ def get_skill_tree_category_api(
     return detail
 
 
-def list_assessments_api(credential, completion_id):
+def list_assessments_api(credential, completion_id: Annotated[int, Field(ge=1)]) -> list[dict[str, Any]]:
+    """List append-only Dokim verification assessments for a completion, newest first.
+    Requires the read permission."""
     connections.read_identity(credential)
     try:
         return dokim.list_assessments(completion_id, owner_id=connections.owner_id())
@@ -738,21 +817,20 @@ def list_assessments_api(credential, completion_id):
         raise NotFound(str(exc))
 
 
-def set_task_verification_api(credential, request_id, task_id, verification):
+def set_task_verification_api(credential, request_id: RequestId, task_id: Annotated[int, Field(ge=1)],
+                              verification: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Set or clear a task's Dokim verification policy/rules (pass null to clear).
+    Requires the manage permission and a stable request_id for idempotent retries."""
     validated = dokim_rules.validate_task_verification(verification)
     return edit_task(credential, request_id, task_id, {"verification": validated}, "set_verification")
 
 
-def run_dokim_check_api(
-    credential,
-    request_id,
-    *,
-    provider_id=None,
-    task_id=None,
-    proactive=True,
-    dry_run=False,
-    force_due=False,
-):
+def run_dokim_check_api(credential, request_id: RequestId,
+                        provider_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
+                        task_id: Annotated[int, Field(ge=1)] | None = None, proactive: bool = True,
+                        dry_run: bool = False, force_due: bool = False) -> dict[str, Any]:
+    """Run Dokim corroboration checks and optional proactive auto-verification sweep.
+    Requires the manage permission and a stable request_id for idempotent retries."""
     args = {
         "provider_id": provider_id,
         "task_id": task_id,
@@ -775,8 +853,8 @@ def run_dokim_check_api(
     return connections.command(credential, "manage", request_id, "run_dokim_check", args, apply)
 
 
-async def wait_for_progress(credential, after=None, seconds=20):
-    """A snapshot when after is None; otherwise wait up to seconds for a revision past it."""
+async def wait_for_progress(credential, after: Revision | None = None, seconds: WaitSeconds = 20) -> dict[str, Any]:
+    """First call returns a progress snapshot. Reuse revision to wait for committed changes."""
     await asyncio.to_thread(connections.read_identity, credential)
     revision = await asyncio.to_thread(change_feed.wait, after, seconds)
     await asyncio.to_thread(connections.read_identity, credential)   # revoked while waiting?
@@ -815,8 +893,12 @@ def _board_url():
         raise _board_error(exc) from None
 
 
-def list_board_cards(credential, status="all", scope=None, domain=None, label=None):
-    """Read cards. The default status is every status, so a client can dedupe against closed cards."""
+def list_board_cards(credential, status: BoardStatusFilter = "all",
+                     scope: Literal["base", "instance"] | None = None, domain: str | None = None,
+                     label: str | None = None) -> list[dict[str, Any]]:
+    """List the shared Omni development board. Defaults to every status, including done and
+    dropped, so a caller can dedupe before filing. Pass status='open' for unfinished work, or
+    one specific status. Optional scope, domain and label filters. Requires the read permission."""
     connections.read_identity(credential)
     board_module = _board_module()
     url = _board_url()
@@ -827,7 +909,9 @@ def list_board_cards(credential, status="all", scope=None, domain=None, label=No
         raise _board_error(exc) from None
 
 
-def get_board_card(credential, card_id):
+def get_board_card(credential, card_id: Annotated[int, Field(ge=1)]) -> dict[str, Any]:
+    """Read one Omni board card, including its dependencies, blockers and event history.
+    Requires the read permission."""
     connections.read_identity(credential)
     board_module = _board_module()
     url = _board_url()
@@ -837,9 +921,14 @@ def get_board_card(credential, card_id):
         raise _board_error(exc) from None
 
 
-def add_board_card(credential, request_id, title, body="", scope="base", priority=3, status="backlog",
-                   domain=None, labels=None, metadata=None):
-    """File a card as this connection: its name is the board agent identity, never chosen by the caller."""
+def add_board_card(credential, request_id: RequestId, title: CardTitle, body: str = "",
+                   scope: Literal["base", "instance"] = "base", priority: Annotated[int, Field(ge=1, le=5)] = 3,
+                   status: Literal["backlog", "ready"] = "backlog", domain: str | None = None,
+                   labels: list[str] | None = None, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    """File a card on the shared Omni development board. Requires the manage permission.
+    The connection's name is recorded as the board agent; this tool cannot claim, assign, move
+    or edit a card. A retry with the same request_id returns the original card. Use only
+    domains and labels already in use on the board (omit labels for none)."""
     if not str(title).strip():
         raise ValueError("a board card needs a nonempty title")
     if isinstance(labels, str):
@@ -890,7 +979,10 @@ def add_board_card(credential, request_id, title, body="", scope="base", priorit
     return connections.command(credential, "manage", request_id, "board_add", args, apply)
 
 
-def comment_on_board_card(credential, request_id, card_id, text):
+def comment_on_board_card(credential, request_id: RequestId, card_id: Annotated[int, Field(ge=1)],
+                          text: Annotated[str, Field(min_length=1)]) -> dict[str, Any]:
+    """Append a comment to one Omni board card. Requires the manage permission and a stable
+    request_id for idempotent retries; the connection's name is recorded as the actor."""
     if not str(text).strip():
         raise ValueError("write something")
     args = {"card_id": int(card_id), "text": text}
@@ -957,308 +1049,8 @@ def build_server(public_url=None):
     # MCP serverInfo.version: the Omni release, not the mcp package's own version.
     server._mcp_server.version = RELEASE
 
-    @server.tool()
-    def atma_whoami() -> dict[str, Any]:
-        """Return this connection's identity and granted permissions."""
-        return dict(connections.read_identity(token()))
-
-    @server.tool()
-    def atma_list_active_tasks() -> list[dict[str, Any]]:
-        """List the owner's active tasks, including kind, routine quotas and check-in availability."""
-        return list_tasks(token())
-
-    @server.tool()
-    def atma_list_tags() -> list[dict[str, Any]]:
-        """List available tags with their category and path for selecting an existing tag."""
-        return list_tags(token())
-
-    @server.tool()
-    def atma_get_task(task_id: int) -> dict[str, Any]:
-        """Read one owner task, including an archived task."""
-        return get_task(token(), task_id)
-
-    @server.tool()
-    def atma_list_completed_tasks(
-        limit: Limit = 20,
-        offset: Offset = 0,
-        task_id: Annotated[int, Field(ge=1)] | None = None,
-    ) -> list[dict[str, Any]]:
-        """Read check-in history and the original award and tag snapshots.
-
-        Pass task_id to keep one task's history. Omit it for every task, newest first.
-        """
-        return list_completions(token(), limit, offset, task_id)
-
-    @server.tool()
-    def atma_preview_task(title: Title, description: str | None = None) -> dict[str, Any]:
-        """Show how a title would be filed (kind, schedule, Soul Tree suggestions) without saving it."""
-        connections.read_identity(token())
-        return preview_task(title, description)
-
-    @server.tool()
-    def atma_create_task(request_id: RequestId, title: Title, description: str | None = None,
-                         routine: Routine | None = None, tag_id: int | None = None,
-                         kind: Kind | None = None) -> dict[str, Any]:
-        """Create an owner task. Leave kind unset (auto) to let Atma decide task, routine or errand:
-        schedule words like "3x a week" make a routine, and chores or logistics become errands,
-        which get no Soul Tree tag or points. Pass kind to decide yourself, or tag_id to pick a tag."""
-        draft = TaskCreate(title=title, description=description, routine=routine, tag_id=tag_id, kind=kind)
-        return create_task(token(), request_id, draft)
-
-    @server.tool()
-    def atma_update_task(request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
-        """Update selected fields. An explicit null tag_id restores automatic classification.
-        kind refiles the task: errand drops its tags; task or routine reclassifies it as growth."""
-        return update_task(token(), request_id, task_id, changes)
-
-    @server.tool()
-    def atma_reclassify_task(request_id: RequestId, task_id: int, action: ReclassifyAction,
-                             tag_id: Annotated[int, Field(ge=1)] | None = None,
-                             index: Annotated[int, Field(ge=0, le=20)] = 0) -> dict[str, Any]:
-        """Change a task's Soul Tree node, including a completed or archived task, without unarchiving it.
-        action set links tag_id (see atma_list_tags); clear removes the node (unclassified);
-        resuggest classifies the current title and description again; accept links pending suggestion
-        index. Its points move with it. Every change is kept in the task's classification_history."""
-        return reclassify_task(token(), request_id, task_id, action, tag_id, index)
-
-    @server.tool()
-    def atma_archive_task(request_id: RequestId, task_id: int) -> dict[str, Any]:
-        """Remove a task from the active list and preserve its completion history."""
-        return archive_task(token(), request_id, task_id)
-
-    @server.tool()
-    def atma_complete_task(request_id: RequestId, task_id: int, notes: str = "",
-                           quality: Annotated[int, Field(ge=1, le=5)] | None = None,
-                           evidence: CompletionEvidence | None = None,
-                           occurred_at: datetime | None = None) -> dict[str, Any]:
-        """Log a confirmed check-in. A retry with the same ID returns the original receipt.
-        When the activity came from a device or service (a Whoop or Apple Watch workout), pass
-        evidence with its source and external_id (the workout's ID) and a short summary, plus
-        meta such as duration_min: the same workout is never counted twice, and a task whose
-        policy trusts that source records the completion as verified. A client replaying a
-        check-in it queued offline passes occurred_at so it lands on its original routine day."""
-        return complete_task(token(), request_id, task_id, notes, quality=quality, evidence=evidence,
-                             occurred_at=occurred_at)
-
-    @server.tool()
-    def atma_confirm_completion(request_id: RequestId, completion_id: int) -> dict[str, Any]:
-        """Confirm, as the owner, a check-in whose verdict is needs_owner: its credit becomes
-        self_verified. Needs the confirm permission, which only the owner's own clients should hold."""
-        return confirm_completion(token(), request_id, completion_id)
-
-    @server.tool()
-    async def atma_wait_for_progress(after: Revision | None = None, seconds: WaitSeconds = 20) -> dict[str, Any]:
-        """First call returns a progress snapshot. Reuse revision to wait for committed changes."""
-        return await wait_for_progress(token(), after, seconds)
-
-    @server.tool()
-    def atma_log_external_action(
-        request_id: RequestId,
-        service: Annotated[str, Field(min_length=1, max_length=100)],
-        action: Annotated[str, Field(min_length=1, max_length=100)],
-        summary: Annotated[str, Field(min_length=1, max_length=1000)],
-        occurred_at: str | None = None,
-        task_id: Annotated[int, Field(ge=1)] | None = None,
-        external_ref: Annotated[str, Field(max_length=500)] | None = None,
-        gap_category: Annotated[str, Field(max_length=100)] | None = None,
-        payload: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Log an off-Atma action performed on an external service (calendar, email, notes, reminders)
-        so the owner can review capability gaps for Atma. Requires the log_external permission and a
-        stable request_id for idempotent retries."""
-        entry = ExternalActionCreate(
-            service=service,
-            action=action,
-            summary=summary,
-            occurred_at=occurred_at,
-            task_id=task_id,
-            external_ref=external_ref,
-            gap_category=gap_category,
-            payload={} if payload is None else payload,
-        )
-        return log_external_action(token(), request_id, entry)
-
-    @server.tool()
-    def atma_list_external_actions(
-        service: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
-        review_status: ReviewStatus | None = None,
-        gap_category: Annotated[str, Field(min_length=1, max_length=100)] | None = None,
-        since: str | None = None,
-        limit: Limit = 50,
-    ) -> list[dict[str, Any]]:
-        """List logged off-Atma external actions, newest first. Requires the read permission."""
-        return list_external_actions(
-            token(),
-            service=service,
-            review_status=review_status,
-            gap_category=gap_category,
-            since=since,
-            limit=limit,
-        )
-
-    @server.tool()
-    def atma_list_plugins() -> list[dict[str, Any]]:
-        """List available plugins and their non-secret status, Dokim compatibility, and health for this owner.
-        Requires the read permission."""
-        return list_plugins_api(token())
-
-    @server.tool()
-    def atma_list_plugin_records(
-        plugin_id: Annotated[str, Field(min_length=1, max_length=64)],
-        record_type: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
-        stream: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
-        since: str | None = None,
-        limit: Limit = 50,
-    ) -> list[dict[str, Any]]:
-        """List normalized telemetry records ingested for a plugin, newest first.
-
-        ``stream`` is the provider stream name (``cycles``, ``workouts``), not ``record_type``.
-        Requires the read permission.
-        """
-        return list_plugin_records_api(
-            token(),
-            plugin_id=plugin_id,
-            record_type=record_type,
-            since=since,
-            limit=limit,
-            stream=stream,
-        )
-
-    @server.tool()
-    def atma_list_exams() -> list[dict[str, Any]]:
-        """List level exams (such as Japanese), the owner's tested level, scores per skill and past results.
-        Only the owner can sit an exam, in the app. Requires the read permission."""
-        return exam_routes.list_exams(token())
-
-    @server.tool()
-    def atma_list_dokim_providers() -> list[dict[str, Any]]:
-        """List available Dokim verification providers (enabled & registered plugins plus built-in verifiers).
-        Requires the read permission."""
-        return list_dokim_providers_api(token())
-
-    @server.tool()
-    def atma_list_assessments(completion_id: Annotated[int, Field(ge=1)]) -> list[dict[str, Any]]:
-        """List append-only Dokim verification assessments for a completion, newest first.
-        Requires the read permission."""
-        return list_assessments_api(token(), completion_id)
-
-    @server.tool()
-    def atma_set_task_verification(
-        request_id: RequestId,
-        task_id: Annotated[int, Field(ge=1)],
-        verification: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Set or clear a task's Dokim verification policy/rules (pass null to clear).
-        Requires the manage permission and a stable request_id for idempotent retries."""
-        return set_task_verification_api(token(), request_id, task_id, verification)
-
-    @server.tool()
-    def atma_run_dokim_check(
-        request_id: RequestId,
-        provider_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None,
-        task_id: Annotated[int, Field(ge=1)] | None = None,
-        proactive: bool = True,
-        dry_run: bool = False,
-        force_due: bool = False,
-    ) -> dict[str, Any]:
-        """Run Dokim corroboration checks and optional proactive auto-verification sweep.
-        Requires the manage permission and a stable request_id for idempotent retries."""
-        return run_dokim_check_api(
-            token(),
-            request_id,
-            provider_id=provider_id,
-            task_id=task_id,
-            proactive=proactive,
-            dry_run=dry_run,
-            force_due=force_due,
-        )
-
-    @server.tool()
-    def atma_get_skill_tree(
-        credit: Literal["all", "trusted", "verified"] = "all",
-    ) -> dict[str, Any]:
-        """Return the owner's hierarchical Soul Tree with credit-segmented point rollups
-        (points, verified_points, self_verified_points, unverified_points, verified_completions).
-        Pass credit='all' (default), 'trusted', or 'verified' to filter effective points.
-        Requires the read permission."""
-        return get_skill_tree_api(token(), credit=credit)
-
-    @server.tool()
-    def atma_get_skill_tree_node(
-        tag_id: Annotated[int, Field(ge=1)],
-        credit: Literal["all", "trusted", "verified"] = "all",
-        limit: Limit = 30,
-    ) -> dict[str, Any]:
-        """Return Soul Tree credit rollups, active tasks, and recent completions for one tag subtree.
-        Requires the read permission."""
-        return get_skill_tree_node_api(token(), tag_id=tag_id, credit=credit, limit=limit)
-
-    @server.tool()
-    def atma_get_skill_tree_category(
-        category: Annotated[str, Field(min_length=1, max_length=64)],
-        credit: Literal["all", "trusted", "verified"] = "all",
-        limit: Limit = 30,
-    ) -> dict[str, Any]:
-        """Return Soul Tree credit rollups, active tasks, and recent completions for one category domain.
-        Requires the read permission."""
-        return get_skill_tree_category_api(token(), category=category, credit=credit, limit=limit)
-
-    @server.tool()
-    def board_list(status: BoardStatusFilter = "all",
-                   scope: Literal["base", "instance"] | None = None,
-                   domain: str | None = None,
-                   label: str | None = None) -> list[dict[str, Any]]:
-        """List the shared Omni development board. Defaults to every status, including done and
-        dropped, so a caller can dedupe before filing. Pass status='open' for unfinished work, or
-        one specific status. Optional scope, domain and label filters. Requires the read permission."""
-        return list_board_cards(token(), status, scope, domain, label)
-
-    @server.tool()
-    def board_show(card_id: Annotated[int, Field(ge=1)]) -> dict[str, Any]:
-        """Read one Omni board card, including its dependencies, blockers and event history.
-        Requires the read permission."""
-        return get_board_card(token(), card_id)
-
-    @server.tool()
-    def board_add(request_id: RequestId, title: CardTitle, body: str = "",
-                  scope: Literal["base", "instance"] = "base",
-                  priority: Annotated[int, Field(ge=1, le=5)] = 3,
-                  status: Literal["backlog", "ready"] = "backlog",
-                  domain: str | None = None,
-                  labels: list[str] | None = None,
-                  metadata: dict[str, Any] | None = None) -> dict[str, Any]:
-        """File a card on the shared Omni development board. Requires the manage permission.
-        The connection's name is recorded as the board agent; this tool cannot claim, assign, move
-        or edit a card. A retry with the same request_id returns the original card. Use only
-        domains and labels already in use on the board (omit labels for none)."""
-        return add_board_card(token(), request_id, title, body, scope, priority, status,
-                              domain, labels, metadata)
-
-    @server.tool()
-    def board_comment(request_id: RequestId, card_id: Annotated[int, Field(ge=1)],
-                      text: Annotated[str, Field(min_length=1)]) -> dict[str, Any]:
-        """Append a comment to one Omni board card. Requires the manage permission and a stable
-        request_id for idempotent retries; the connection's name is recorded as the actor."""
-        return comment_on_board_card(token(), request_id, card_id, text)
-
+    register_tools(server, operations(), token)
     return server
-
-
-# REST: the same commands for curl, harnesses and app clients without MCP. Authenticate has already
-# checked the credential can read; each write checks its own permission, so a read-only grant gets 403.
-
-def _credential(request: Request) -> str:
-    return request.headers.get("authorization", "").partition(" ")[2]
-
-
-def _request_id(request: Request, given=None) -> str:
-    """A client that may retry sends Idempotency-Key (or request_id); otherwise each call is new.
-    Receipts are per connection and request ID, shared with MCP's request_id."""
-    return str(request.headers.get("idempotency-key") or given or f"rest:{uuid.uuid4()}")
-
-
-def _invalid(what, exc: ValidationError):
-    return JSONResponse({"error": what, "detail": jsonable_encoder(exc.errors(include_url=False))}, status_code=422)
 
 
 def _error_message(detail, status_code):
@@ -1279,424 +1071,6 @@ def json_http_error(_request, exc: StarletteHTTPException):
 def json_server_error(_request, _exc):
     """An unhandled error stays a JSON body and does not include the exception text."""
     return JSONResponse({"error": "Internal Server Error"}, status_code=500)
-
-
-def _query_error(exc: ValidationError):
-    """422 for a bad query. An undeclared parameter is named in ``error``; ``detail`` stays the field list."""
-    unknown = [
-        str(err["loc"][0])
-        for err in exc.errors()
-        if err.get("type") == "extra_forbidden" and err.get("loc")
-    ]
-    if unknown:
-        noun = "parameter" if len(unknown) == 1 else "parameters"
-        return _invalid(f"Unrecognized query {noun}: {', '.join(unknown)}", exc)
-    return _invalid("Invalid query", exc)
-
-
-async def _respond(call, *args, status=200):
-    try:
-        if inspect.iscoroutinefunction(call):
-            result = await call(*args)
-        else:
-            result = await asyncio.to_thread(call, *args)
-    except PermissionError as exc:
-        return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
-    except HTTPException as exc:
-        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
-    except ValidationError as exc:
-        return _invalid("Invalid request", exc)
-    except NotFound as exc:
-        return JSONResponse({"error": str(exc)}, status_code=404)
-    except (ValueError, LookupError) as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return JSONResponse(jsonable_encoder(result), status_code=status)
-
-
-async def _body(request: Request, *, optional=False) -> dict:
-    if optional and not await request.body():
-        return {}
-    try:
-        body = await request.json()
-    except ValueError:
-        raise ValueError("Send a JSON object")
-    if not isinstance(body, dict):
-        raise ValueError("Send a JSON object")
-    return body
-
-
-async def rest_whoami(request: Request):
-    return await _respond(lambda: dict(connections.read_identity(_credential(request))))
-
-
-def calendar_items(credential, query):
-    connections.read_identity(credential)
-    return agenda.schedule(connections.owner_id(), query.start, query.days, query.timezone)
-
-
-async def rest_calendar(request: Request):
-    try:
-        query = CalendarQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(calendar_items, _credential(request), query)
-
-
-async def rest_list_tasks(request: Request):
-    return await _respond(list_tasks, _credential(request))
-
-
-async def rest_list_tags(request: Request):
-    return await _respond(list_tags, _credential(request))
-
-
-async def rest_get_task(request: Request):
-    return await _respond(get_task, _credential(request), request.path_params["task_id"])
-
-
-async def rest_list_completions(request: Request):
-    try:
-        query = CompletionsQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(
-        list_completions, _credential(request), query.limit, query.offset, query.task_id,
-    )
-
-
-async def rest_progress(request: Request):
-    try:
-        query = ProgressQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(wait_for_progress, _credential(request), query.after, query.seconds)
-
-
-async def rest_create_task(request: Request):
-    credential = _credential(request)
-    try:
-        new = NewTask.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid task", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    draft = TaskCreate(**new.model_dump(exclude={"request_id"}))
-    return await _respond(create_task, credential, _request_id(request, new.request_id), draft, status=201)
-
-
-async def rest_update_task(request: Request):
-    """PATCH semantics are TaskFields': omitted fields stay, an explicit null clears."""
-    credential = _credential(request)
-    try:
-        body = await _body(request)
-        given = body.pop("request_id", None)
-        changes = TaskFields.model_validate(body)
-    except ValidationError as exc:
-        return _invalid("Invalid changes", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(update_task, credential, _request_id(request, given), request.path_params["task_id"],
-                          changes)
-
-
-async def rest_reclassify_task(request: Request):
-    credential = _credential(request)
-    try:
-        body = ReclassifyBody.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid reclassification", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(reclassify_task, credential, _request_id(request, body.request_id),
-                          request.path_params["task_id"], body.action, body.tag_id, body.index)
-
-
-async def rest_archive_task(request: Request):
-    credential = _credential(request)
-    try:
-        retry = Retry.model_validate(await _body(request, optional=True))
-    except ValidationError as exc:
-        return _invalid("Invalid request", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(archive_task, credential, _request_id(request, retry.request_id),
-                          request.path_params["task_id"])
-
-
-async def rest_complete_task(request: Request):
-    credential = _credential(request)
-    try:
-        check_in = CheckIn.model_validate(await _body(request, optional=True))
-    except ValidationError as exc:
-        return _invalid("Invalid check-in", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(complete_task, credential, _request_id(request, check_in.request_id),
-                          request.path_params["task_id"], check_in.notes or "", "rest", check_in.quality,
-                          check_in.evidence, check_in.occurred_at)
-
-
-async def rest_confirm_completion(request: Request):
-    credential = _credential(request)
-    try:
-        retry = Retry.model_validate(await _body(request, optional=True))
-    except ValidationError as exc:
-        return _invalid("Invalid request", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    request_id = _request_id(request, retry.request_id)
-
-    def run():
-        try:
-            return confirm_completion(credential, request_id, request.path_params["completion_id"])
-        except dokim.NotPending as exc:
-            raise HTTPException(status_code=409, detail=str(exc))
-    return await _respond(run)
-
-
-async def rest_preview(request: Request):
-    credential = _credential(request)
-    title = request.query_params.get("title", "")
-    description = request.query_params.get("description")
-
-    def run():
-        connections.read_identity(credential)
-        if not title.strip():
-            raise ValueError("Pass ?title=")
-        return preview_task(title, description)
-    return await _respond(run)
-
-
-async def rest_log_external_action(request: Request):
-    credential = _credential(request)
-    try:
-        entry = ExternalActionCreate.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid external action", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(log_external_action, credential, _request_id(request, entry.request_id), entry, status=201)
-
-
-async def rest_list_external_actions(request: Request):
-    try:
-        query = ExternalActionsQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(
-        list_external_actions,
-        _credential(request),
-        query.service,
-        query.review_status,
-        query.gap_category,
-        query.since,
-        query.limit,
-    )
-
-
-async def rest_list_plugins(request: Request):
-    return await _respond(list_plugins_api, _credential(request))
-
-
-async def rest_list_plugin_contracts(request: Request):
-    return await _respond(list_plugin_contracts_api, _credential(request))
-
-
-async def rest_get_plugin_contract(request: Request):
-    return await _respond(get_plugin_contract_api, _credential(request), request.path_params["plugin_id"])
-
-
-async def rest_configure_plugin(request: Request):
-    credential = _credential(request)
-    try:
-        body = PluginConfigUpdateBody.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid plugin config", exc)
-    return await _respond(
-        configure_plugin_api,
-        credential,
-        request.path_params["plugin_id"],
-        body.streams,
-        body.poll_schedule,
-        body.options,
-        body.enabled,
-    )
-
-
-async def rest_enable_plugin(request: Request):
-    return await _respond(enable_plugin_api, _credential(request), request.path_params["plugin_id"])
-
-
-async def rest_disable_plugin(request: Request):
-    return await _respond(disable_plugin_api, _credential(request), request.path_params["plugin_id"])
-
-
-async def rest_check_plugin_health(request: Request):
-    return await _respond(check_plugin_health_api, _credential(request), request.path_params["plugin_id"])
-
-
-async def rest_read_plugin_health(request: Request):
-    return await _respond(read_plugin_health_api, _credential(request), request.path_params["plugin_id"])
-
-
-async def rest_plugin_health(request: Request):
-    """GET reads the stored snapshot. POST runs the live check. HEAD follows GET."""
-    if request.method == "POST":
-        return await rest_check_plugin_health(request)
-    return await rest_read_plugin_health(request)
-
-
-async def rest_list_plugin_records(request: Request):
-    try:
-        query = PluginRecordsQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(
-        list_plugin_records_api,
-        _credential(request),
-        request.path_params["plugin_id"],
-        query.record_type,
-        query.since,
-        query.limit,
-        query.stream,
-    )
-
-
-async def rest_list_dokim_providers(request: Request):
-    return await _respond(list_dokim_providers_api, _credential(request))
-
-
-async def rest_list_assessments(request: Request):
-    return await _respond(list_assessments_api, _credential(request), request.path_params["completion_id"])
-
-
-async def rest_set_task_verification(request: Request):
-    credential = _credential(request)
-    try:
-        body = TaskVerificationBody.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid verification rule", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(
-        set_task_verification_api,
-        credential,
-        _request_id(request, body.request_id),
-        request.path_params["task_id"],
-        body.verification,
-    )
-
-
-async def rest_run_dokim_check(request: Request):
-    credential = _credential(request)
-    try:
-        body = DokimRunBody.model_validate(await _body(request, optional=True))
-    except ValidationError as exc:
-        return _invalid("Invalid Dokim run request", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(
-        lambda: run_dokim_check_api(
-            credential,
-            _request_id(request, body.request_id),
-            provider_id=body.provider_id,
-            task_id=body.task_id,
-            proactive=body.proactive,
-            dry_run=body.dry_run,
-            force_due=body.force_due,
-        )
-    )
-
-
-async def rest_get_skill_tree(request: Request):
-    try:
-        query = SkillTreeQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(get_skill_tree_api, _credential(request), query.credit)
-
-
-async def rest_get_skill_tree_node(request: Request):
-    try:
-        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(
-        get_skill_tree_node_api,
-        _credential(request),
-        request.path_params["tag_id"],
-        query.credit,
-        query.limit,
-    )
-
-
-async def rest_get_skill_tree_category(request: Request):
-    try:
-        query = SkillTreeDetailQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(
-        get_skill_tree_category_api,
-        _credential(request),
-        request.path_params["category"],
-        query.credit,
-        query.limit,
-    )
-
-
-async def rest_board_list(request: Request):
-    try:
-        query = BoardListQuery.model_validate(dict(request.query_params))
-    except ValidationError as exc:
-        return _query_error(exc)
-    return await _respond(list_board_cards, _credential(request), query.status, query.scope,
-                          query.domain, query.label)
-
-
-async def rest_board_show(request: Request):
-    return await _respond(get_board_card, _credential(request), request.path_params["card_id"])
-
-
-async def rest_board_add(request: Request):
-    credential = _credential(request)
-    try:
-        card = BoardCardCreate.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid board card", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(
-        add_board_card,
-        credential,
-        _request_id(request, card.request_id),
-        card.title,
-        card.body,
-        card.scope,
-        card.priority,
-        card.status,
-        card.domain,
-        card.labels,
-        card.metadata,
-        status=201,
-    )
-
-
-async def rest_board_comment(request: Request):
-    credential = _credential(request)
-    try:
-        comment = BoardCommentBody.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid board comment", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(
-        comment_on_board_card,
-        credential,
-        _request_id(request, comment.request_id),
-        request.path_params["card_id"],
-        comment.text,
-        status=201,
-    )
 
 
 # Onboarding: discovery, the private CA (pinned by fingerprint), and pairing-code redemption.
@@ -1810,7 +1184,7 @@ async def rest_pair(request: Request):
         return JSONResponse({"error": "Too many pairing attempts. Wait a minute."}, status_code=429,
                             headers={**headers, "Retry-After": "60"})
     try:
-        code = str((await _body(request)).get("code") or "")
+        code = str((await read_body(request)).get("code") or "")
         paired = await asyncio.to_thread(connections.redeem, code)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400, headers=headers)
@@ -1840,9 +1214,9 @@ async def rest_auth_login(request: Request):
             headers={**headers, "Retry-After": "60"},
         )
     try:
-        body = WebLoginBody.model_validate(await _body(request))
+        body = WebLoginBody.model_validate(await read_body(request))
     except ValidationError as exc:
-        response = _invalid("Invalid sign-in request", exc)
+        response = invalid("Invalid sign-in request", exc)
         response.headers.update(headers)
         return response
     except ValueError as exc:
@@ -1867,61 +1241,14 @@ async def rest_auth_login(request: Request):
 
 
 async def rest_auth_logout(request: Request):
-    response = await _respond(logout_connection_api, _credential(request))
+    response = await respond(logout_connection_api, credential_of(request))
     response.headers["Cache-Control"] = "no-store"
     return response
-
-
-async def rest_list_web_users(request: Request):
-    return await _respond(list_web_users_api, _credential(request))
-
-
-async def rest_upsert_web_user(request: Request):
-    credential = _credential(request)
-    try:
-        body = WebUserUpsertBody.model_validate(await _body(request))
-    except ValidationError as exc:
-        return _invalid("Invalid web user", exc)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return await _respond(
-        upsert_web_user_api,
-        credential,
-        body.username,
-        body.password,
-        body.role,
-        body.display_name,
-        status=201,
-    )
-
-
-async def rest_disable_web_user(request: Request):
-    return await _respond(disable_web_user_api, _credential(request), request.path_params["username"])
-
-
-async def rest_list_connections(request: Request):
-    return await _respond(list_connections_api, _credential(request))
-
-
-async def rest_revoke_connection(request: Request):
-    return await _respond(revoke_connection_api, _credential(request), request.path_params["connection_id"])
 
 
 # The OpenAPI 3.1 document for the REST surface, so a web or desktop client can generate its types.
 # Request bodies come from the same pydantic models the handlers validate with; response shapes
 # name the fields clients rely on and allow more, since rows gain columns as migrations add them.
-
-def _json(schema, description="OK"):
-    return {"description": description, "content": {"application/json": {"schema": schema}}}
-
-
-def _ref(name):
-    return {"$ref": f"#/components/schemas/{name}"}
-
-
-def _nullable(schema):
-    return {"anyOf": [schema, {"type": "null"}]}
-
 
 _BOARD_CARD_PROPERTIES = {
     "id": {"type": "integer"},
@@ -1931,10 +1258,10 @@ _BOARD_CARD_PROPERTIES = {
                                            "done", "dropped"]},
     "scope": {"type": "string", "enum": ["base", "instance"]},
     "priority": {"type": "integer", "minimum": 1, "maximum": 5},
-    "assignee": _nullable({"type": "string"}),
-    "claimed_at": _nullable({"type": "string", "format": "date-time"}),
-    "branch": _nullable({"type": "string"}),
-    "pr_url": _nullable({"type": "string"}),
+    "assignee": nullable({"type": "string"}),
+    "claimed_at": nullable({"type": "string", "format": "date-time"}),
+    "branch": nullable({"type": "string"}),
+    "pr_url": nullable({"type": "string"}),
     "created_by": {"type": "string"},
     "created_at": {"type": "string", "format": "date-time"},
     "updated_at": {"type": "string", "format": "date-time"},
@@ -1952,18 +1279,18 @@ RESPONSE_SCHEMAS = {
         "id": {"type": "string", "format": "uuid"}, "name": {"type": "string"},
         "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}}}},
     "Task": {"type": "object", "required": ["id", "title", "is_active", "kind"], "properties": {
-        "id": {"type": "integer"}, "title": {"type": "string"}, "description": _nullable({"type": "string"}),
+        "id": {"type": "integer"}, "title": {"type": "string"}, "description": nullable({"type": "string"}),
         "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
-        "category": _nullable({"type": "string"}), "is_active": {"type": "boolean"},
-        "routine": _nullable(_ref("Routine")),
-        "progress": _ref("RoutineProgress"),
-        "scheduled_on": _nullable({"type": "string", "format": "date"}),
-        "due_date": _nullable({"type": "string", "format": "date-time"}), "priority": _nullable({"type": "integer"}),
+        "category": nullable({"type": "string"}), "is_active": {"type": "boolean"},
+        "routine": nullable(ref("Routine")),
+        "progress": ref("RoutineProgress"),
+        "scheduled_on": nullable({"type": "string", "format": "date"}),
+        "due_date": nullable({"type": "string", "format": "date-time"}), "priority": nullable({"type": "integer"}),
         "is_recurring": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
-        "assigned_to": _nullable({"type": "integer"}), "assigned_to_name": _nullable({"type": "string"}),
-        "verification": _nullable({"type": "object", "additionalProperties": True}),
-        "verification_version": _nullable({
+        "assigned_to": nullable({"type": "integer"}), "assigned_to_name": nullable({"type": "string"}),
+        "verification": nullable({"type": "object", "additionalProperties": True}),
+        "verification_version": nullable({
             "type": "integer",
             "description": "Latest Dokim verification spec version. Null when the task has no current spec.",
         }),
@@ -1975,28 +1302,28 @@ RESPONSE_SCHEMAS = {
         "classification_history": {
             "type": "array",
             "description": "Soul Tree node changes, oldest first. Present on a single-task read.",
-            "items": _ref("ClassificationChange"),
+            "items": ref("ClassificationChange"),
         },
         "soul_tree_paths": {
             "type": "array",
             "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
-            "items": _ref("TreePath"),
+            "items": ref("TreePath"),
         }},
         "additionalProperties": True},
     "TreePath": {"type": "object", "required": ["tag_id", "category", "path"], "properties": {
-        "tag_id": {"type": "integer"}, "category": _nullable({"type": "string"}),
+        "tag_id": {"type": "integer"}, "category": nullable({"type": "string"}),
         "path": {"type": "array", "items": {"type": "string"}, "description": "Below the root, root first"}}},
     "ClassificationChange": {"type": "object", "required": ["id", "kind", "method", "created_at"], "properties": {
         "id": {"type": "integer"},
         "kind": {"type": "string", "enum": ["correction", "confirmation", "manual", "category", "resuggest", "cleared"]},
         "method": {"type": "string", "enum": ["auto", "accepted", "manual"],
                    "description": "auto: Atma classified it again; accepted: the owner took Atma's suggestion"},
-        "actor": _nullable({"type": "string", "description": "Who changed it: cli, connection:<id>, ..."}),
+        "actor": nullable({"type": "string", "description": "Who changed it: cli, connection:<id>, ..."}),
         "source": {"type": "string"},
         "created_at": {"type": "string", "format": "date-time"},
-        "corrected_category": _nullable({"type": "string"}),
-        "corrected_paths": {"type": "array", "items": _ref("TreePath"), "description": "The node after the change"},
-        "previous_paths": {"type": "array", "items": _ref("TreePath"), "description": "The node before the change"}},
+        "corrected_category": nullable({"type": "string"}),
+        "corrected_paths": {"type": "array", "items": ref("TreePath"), "description": "The node after the change"},
+        "previous_paths": {"type": "array", "items": ref("TreePath"), "description": "The node before the change"}},
         "additionalProperties": True},
     "RoutineProgress": {"type": "object", "description": "This window's quota and check-ins, for an active routine",
                         "required": ["start", "end", "target", "done", "can_check_in"], "properties": {
@@ -2010,15 +1337,15 @@ RESPONSE_SCHEMAS = {
                                                    "credit_state", "source"], "properties": {
         "id": {"type": "integer"}, "task_id": {"type": "integer"}, "task_title": {"type": "string"},
         "task_category": {"type": "string"}, "completed_at": {"type": "string", "format": "date-time"},
-        "notes": _nullable({"type": "string"}), "was_late": _nullable({"type": "boolean"}),
-        "quality": _nullable({"type": "integer"}), "time_spent_minutes": _nullable({"type": "integer"}),
+        "notes": nullable({"type": "string"}), "was_late": nullable({"type": "boolean"}),
+        "quality": nullable({"type": "integer"}), "time_spent_minutes": nullable({"type": "integer"}),
         "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
-        "connection_id": _nullable({"type": "string", "format": "uuid"}),
-        "connection_name": _nullable({"type": "string"}),
-        "check_in": _nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
-        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
+        "connection_id": nullable({"type": "string", "format": "uuid"}),
+        "connection_name": nullable({"type": "string"}),
+        "check_in": nullable({"type": "object", "description": "The award and tag snapshot taken at check-in"}),
+        "verdict": nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"],
                               "description": "Dokim's latest verdict; null when it was never assessed"}),
-        "rationale": _nullable({"type": "string"})},
+        "rationale": nullable({"type": "string"})},
         "additionalProperties": True},
     "Confirmation": {"type": "object", "required": ["completion_id", "verdict", "credit_state"], "properties": {
         "completion_id": {"type": "integer"}, "verdict": {"type": "string", "enum": ["accepted"]},
@@ -2026,21 +1353,21 @@ RESPONSE_SCHEMAS = {
     "CheckInResult": {"type": "object", "required": ["message", "task_id"], "properties": {
         "message": {"type": "string"}, "task_id": {"type": "integer"},
         "points_earned": {"type": "integer"}, "completed_at": {"type": "string", "format": "date-time"},
-        "completion_id": _nullable({"type": "integer"}), "credit_state": _nullable({"type": "string", "enum": ["verified", "self_verified", "unverified"]})},
+        "completion_id": nullable({"type": "integer"}), "credit_state": nullable({"type": "string", "enum": ["verified", "self_verified", "unverified"]})},
         "additionalProperties": True},
     "Preview": {"type": "object", "required": ["method", "suggestions"], "properties": {
         "method": {"type": "string"}, "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
-        "schedule": _nullable({"type": "object"}), "suggestions": {"type": "array", "items": _ref("Suggestion")}},
+        "schedule": nullable({"type": "object"}), "suggestions": {"type": "array", "items": ref("Suggestion")}},
         "additionalProperties": True},
     "Suggestion": {"type": "object", "required": ["category", "path", "confidence"], "properties": {
         "category": {"type": "string"}, "path": {"type": "array", "items": {"type": "string"}},
         "confidence": {"type": "number"}, "label": {"type": "string"},
-        "tag_id": _nullable({"type": "integer"}), "node_id": {"type": "string"}},
+        "tag_id": nullable({"type": "integer"}), "node_id": {"type": "string"}},
         "additionalProperties": True},
     "Progress": {"type": "object", "required": ["revision", "changed"], "properties": {
         "revision": {"type": "integer", "description": "Pass back as after to wait for the next change"},
         "changed": {"type": "boolean"},
-        "tasks": {"type": "array", "items": _ref("Task"), "description": "Active tasks, when changed"}}},
+        "tasks": {"type": "array", "items": ref("Task"), "description": "Active tasks, when changed"}}},
     "Paired": {"type": "object", "required": ["connection_id", "name", "permissions", "credential", "mcp_url",
                                               "rest_base"], "properties": {
         "connection_id": {"type": "string", "format": "uuid"}, "name": {"type": "string"},
@@ -2051,14 +1378,14 @@ RESPONSE_SCHEMAS = {
                   "properties": {
                       "service": {"type": "string"},
                       "version": {"type": "integer", "description": "Discovery document version. This stays 1."},
-                      "release": {**_nullable({"type": "string"}),
+                      "release": {**nullable({"type": "string"}),
                                   "description": "Omni release (VERSION at the repo root), e.g. 0.0.8. Null without one."},
-                      "commit": {**_nullable({"type": "string"}),
+                      "commit": {**nullable({"type": "string"}),
                                  "description": "Git SHA of the checkout serving this bridge. Null when it is not a git checkout."},
-                      "web_build": {**_nullable({"type": "string"}),
+                      "web_build": {**nullable({"type": "string"}),
                                     "description": "Git SHA stamped into the served app (index.html meta name omni-build). "
                                                    "Null when the app is not built or has no stamp."},
-                      "web_stale": {**_nullable({"type": "boolean"}),
+                      "web_stale": {**nullable({"type": "boolean"}),
                                     "description": "True when the served app was not built from this checkout's web/ tree "
                                                    "(sources or the lockfile). False when nothing is served or the bundle matches. "
                                                    "Null when a bundle is served and this checkout has no git HEAD."},
@@ -2074,19 +1401,19 @@ RESPONSE_SCHEMAS = {
         "payload", "review_status", "created_at"], "properties": {
         "id": {"type": "integer"},
         "owner_id": {"type": "integer"},
-        "connection_id": _nullable({"type": "string", "format": "uuid"}),
+        "connection_id": nullable({"type": "string", "format": "uuid"}),
         "connection_name": {"type": "string"},
         "occurred_at": {"type": "string", "format": "date-time"},
         "service": {"type": "string"},
         "action": {"type": "string"},
         "summary": {"type": "string"},
-        "task_id": _nullable({"type": "integer"}),
-        "external_ref": _nullable({"type": "string"}),
-        "gap_category": _nullable({"type": "string"}),
+        "task_id": nullable({"type": "integer"}),
+        "external_ref": nullable({"type": "string"}),
+        "gap_category": nullable({"type": "string"}),
         "payload": {"type": "object", "additionalProperties": True},
         "review_status": {"type": "string", "enum": ["open", "reviewed", "planned", "embedded", "dismissed"]},
-        "review_note": _nullable({"type": "string"}),
-        "reviewed_at": _nullable({"type": "string", "format": "date-time"}),
+        "review_note": nullable({"type": "string"}),
+        "reviewed_at": nullable({"type": "string", "format": "date-time"}),
         "created_at": {"type": "string", "format": "date-time"}},
         "additionalProperties": True},
     "PluginConfig": {"type": "object", "required": [
@@ -2101,16 +1428,16 @@ RESPONSE_SCHEMAS = {
         "managed_by": {"type": "string", "enum": ["atma", "omni"]},
         "dokim_registered": {"type": "boolean"},
         "streams": {"type": "array", "items": {"type": "string"}},
-        "poll_schedule": _nullable({"type": "string"}),
+        "poll_schedule": nullable({"type": "string"}),
         "options": {"type": "object", "additionalProperties": True},
         "auth": {"type": "object", "additionalProperties": True},
         "atma_compat": {"type": "object", "additionalProperties": True},
-        "last_health_status": _nullable({"type": "string"}),
-        "last_health_detail": _nullable({"type": "string"}),
-        "last_health_at": _nullable({"type": "string", "format": "date-time"}),
-        "last_sync_status": _nullable({"type": "string"}),
-        "last_sync_at": _nullable({"type": "string", "format": "date-time"}),
-        "last_sync_error": _nullable({"type": "string"})},
+        "last_health_status": nullable({"type": "string"}),
+        "last_health_detail": nullable({"type": "string"}),
+        "last_health_at": nullable({"type": "string", "format": "date-time"}),
+        "last_sync_status": nullable({"type": "string"}),
+        "last_sync_at": nullable({"type": "string", "format": "date-time"}),
+        "last_sync_error": nullable({"type": "string"})},
         "additionalProperties": True},
     "PluginContract": {"type": "object", "required": [
         "plugin_id", "version", "streams", "default_pull"], "properties": {
@@ -2128,11 +1455,11 @@ RESPONSE_SCHEMAS = {
                    "ok, auth_missing, auth_expired, rate_limited, unreachable, error, "
                    "or unchecked when no check has been recorded"},
         "ok": {"type": "boolean"},
-        "detail": _nullable({"type": "string"}),
-        "checked_at": _nullable({"type": "string", "format": "date-time",
+        "detail": nullable({"type": "string"}),
+        "checked_at": nullable({"type": "string", "format": "date-time",
                                  "description": "When this snapshot was taken. Null when status is unchecked."}),
-        "latency_ms": _nullable({"type": "integer"}),
-        "account_hint": _nullable({"type": "string"})},
+        "latency_ms": nullable({"type": "integer"}),
+        "account_hint": nullable({"type": "string"})},
         "additionalProperties": True},
     "PluginRecord": {"type": "object", "required": [
         "id", "owner_id", "plugin_id", "stream", "external_id", "record_type",
@@ -2144,7 +1471,7 @@ RESPONSE_SCHEMAS = {
         "external_id": {"type": "string"},
         "record_type": {"type": "string"},
         "observed_at": {"type": "string", "format": "date-time"},
-        "ended_at": _nullable({"type": "string", "format": "date-time"}),
+        "ended_at": nullable({"type": "string", "format": "date-time"}),
         "normalized": {"type": "object", "additionalProperties": True},
         "content_hash": {"type": "string"},
         "ingested_at": {"type": "string", "format": "date-time"}},
@@ -2162,26 +1489,26 @@ RESPONSE_SCHEMAS = {
         "signal_types": {"type": "array", "items": {"type": "string"}},
         "dokim_sources": {"type": "array", "items": {"type": "string"}},
         "suggested_subtrees": {"type": "array", "items": {"type": "string"}},
-        "last_health_status": _nullable({"type": "string"}),
-        "last_sync_status": _nullable({"type": "string"}),
-        "last_sync_at": _nullable({"type": "string", "format": "date-time"})},
+        "last_health_status": nullable({"type": "string"}),
+        "last_sync_status": nullable({"type": "string"}),
+        "last_sync_at": nullable({"type": "string", "format": "date-time"})},
         "additionalProperties": True},
     "DokimAssessment": {"type": "object", "required": [
         "id", "task_id", "completion_id", "tier", "policy", "actor", "verdict", "idempotency_key",
         "created_at"], "properties": {
         "id": {"type": "integer"},
-        "task_id": _nullable({"type": "integer"}),
-        "completion_id": _nullable({"type": "integer"}),
+        "task_id": nullable({"type": "integer"}),
+        "completion_id": nullable({"type": "integer"}),
         "tier": {"type": "string", "enum": ["static", "dynamic", "agentic"]},
         "policy": {"type": "object", "additionalProperties": True},
         "actor": {"type": "string"},
-        "skill": _nullable({"type": "string"}),
-        "skill_version": _nullable({"type": "string"}),
-        "inputs": _nullable({"type": "object", "additionalProperties": True}),
+        "skill": nullable({"type": "string"}),
+        "skill_version": nullable({"type": "string"}),
+        "inputs": nullable({"type": "object", "additionalProperties": True}),
         "verdict": {"type": "string"},
-        "confidence": _nullable({"type": "number"}),
-        "rationale": _nullable({"type": "string"}),
-        "transcript": _nullable({"type": "array", "items": {"type": "object"}}),
+        "confidence": nullable({"type": "number"}),
+        "rationale": nullable({"type": "string"}),
+        "transcript": nullable({"type": "array", "items": {"type": "object"}}),
         "idempotency_key": {"type": "string"},
         "created_at": {"type": "string", "format": "date-time"}},
         "additionalProperties": True},
@@ -2190,8 +1517,8 @@ RESPONSE_SCHEMAS = {
         "expired", "skipped", "failed", "proactive_completed", "results"], "properties": {
         "ok": {"type": "boolean"},
         "owner_id": {"type": "integer"},
-        "provider_id": _nullable({"type": "string"}),
-        "task_id": _nullable({"type": "integer"}),
+        "provider_id": nullable({"type": "string"}),
+        "task_id": nullable({"type": "integer"}),
         "proactive": {"type": "boolean"},
         "dry_run": {"type": "boolean"},
         "checked": {"type": "integer"},
@@ -2206,9 +1533,9 @@ RESPONSE_SCHEMAS = {
     "SkillTreeNode": {"type": "object", "required": [
         "name", "tag_id", "category", "points", "verified_points", "self_verified_points", "unverified_points",
         "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
-        "tag_id": _nullable({"type": "integer"}),
+        "tag_id": nullable({"type": "integer"}),
         "name": {"type": "string"},
-        "category": _nullable({"type": "string"}),
+        "category": nullable({"type": "string"}),
         "path": {"type": "string"},
         "points": {"type": "number"},
         "verified_points": {"type": "number"},
@@ -2217,8 +1544,8 @@ RESPONSE_SCHEMAS = {
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
         "active_tasks": {"type": "integer"},
-        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
-        "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "last_completed_at": nullable({"type": "string", "format": "date-time"}),
+        "children": {"type": "array", "items": ref("SkillTreeNode")}},
         "additionalProperties": True},
     "SkillTree": {"type": "object", "required": [
         "name", "credit", "points", "verified_points", "self_verified_points", "unverified_points",
@@ -2232,8 +1559,8 @@ RESPONSE_SCHEMAS = {
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
         "active_tasks": {"type": "integer"},
-        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
-        "children": {"type": "array", "items": _ref("SkillTreeNode")}},
+        "last_completed_at": nullable({"type": "string", "format": "date-time"}),
+        "children": {"type": "array", "items": ref("SkillTreeNode")}},
         "additionalProperties": True},
     "SkillTreeActiveTask": {"type": "object", "required": [
         "id", "title", "kind", "is_active", "due_date", "progress", "soul_tree_paths"], "properties": {
@@ -2241,9 +1568,9 @@ RESPONSE_SCHEMAS = {
         "title": {"type": "string"},
         "kind": {"type": "string", "enum": ["task", "routine", "errand"]},
         "is_active": {"type": "boolean"},
-        "due_date": _nullable({"type": "string", "format": "date-time"}),
-        "progress": _nullable(_ref("RoutineProgress")),
-        "soul_tree_paths": {"type": "array", "items": _ref("TreePath")}},
+        "due_date": nullable({"type": "string", "format": "date-time"}),
+        "progress": nullable(ref("RoutineProgress")),
+        "soul_tree_paths": {"type": "array", "items": ref("TreePath")}},
         "additionalProperties": True},
     "SkillTreeRecentCompletion": {"type": "object", "required": [
         "id", "task_id", "task_title", "points", "credit_state", "verdict",
@@ -2253,11 +1580,11 @@ RESPONSE_SCHEMAS = {
         "task_title": {"type": "string"},
         "points": {"type": "integer"},
         "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]},
-        "verdict": _nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"]}),
+        "verdict": nullable({"type": "string", "enum": ["accepted", "rejected", "needs_owner"]}),
         "completed_at": {"type": "string", "format": "date-time"},
-        "notes": _nullable({"type": "string"}),
+        "notes": nullable({"type": "string"}),
         "source": {"type": "string"},
-        "connection_name": _nullable({"type": "string"})},
+        "connection_name": nullable({"type": "string"})},
         "additionalProperties": True},
     "SkillTreeNodeDetail": {"type": "object", "required": [
         "kind", "tag_id", "name", "category", "path",
@@ -2265,9 +1592,9 @@ RESPONSE_SCHEMAS = {
         "completed_tasks", "verified_completions", "last_completed_at",
         "active_tasks", "recent_completions"], "properties": {
         "kind": {"type": "string", "enum": ["tag", "category"]},
-        "tag_id": _nullable({"type": "integer"}),
+        "tag_id": nullable({"type": "integer"}),
         "name": {"type": "string"},
-        "category": _nullable({"type": "string"}),
+        "category": nullable({"type": "string"}),
         "path": {"type": "string"},
         "credit": {"type": "string", "enum": ["all", "trusted", "verified"]},
         "points": {"type": "number"},
@@ -2276,9 +1603,9 @@ RESPONSE_SCHEMAS = {
         "unverified_points": {"type": "number"},
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
-        "last_completed_at": _nullable({"type": "string", "format": "date-time"}),
-        "active_tasks": {"type": "array", "items": _ref("SkillTreeActiveTask")},
-        "recent_completions": {"type": "array", "items": _ref("SkillTreeRecentCompletion")}},
+        "last_completed_at": nullable({"type": "string", "format": "date-time"}),
+        "active_tasks": {"type": "array", "items": ref("SkillTreeActiveTask")},
+        "recent_completions": {"type": "array", "items": ref("SkillTreeRecentCompletion")}},
         "additionalProperties": True},
     "BoardCard": {"type": "object", "required": [
         "id", "title", "body", "status", "scope", "priority", "created_by", "created_at", "updated_at"],
@@ -2297,7 +1624,7 @@ RESPONSE_SCHEMAS = {
         **_BOARD_CARD_PROPERTIES,
         "depends_on": {"type": "array", "items": {"type": "integer"}},
         "blocks": {"type": "array", "items": {"type": "integer"}},
-        "events": {"type": "array", "items": _ref("BoardEvent")}},
+        "events": {"type": "array", "items": ref("BoardEvent")}},
         "additionalProperties": True},
     "BoardComment": {"type": "object", "required": ["id", "comment"], "properties": {
         "id": {"type": "integer"}, "comment": {"type": "string"}}, "additionalProperties": True},
@@ -2331,7 +1658,7 @@ RESPONSE_SCHEMAS = {
         "is_active": {"type": "boolean"},
         "created_at": {"type": "string", "format": "date-time"},
         "updated_at": {"type": "string", "format": "date-time"},
-        "last_login_at": _nullable({"type": "string", "format": "date-time"})},
+        "last_login_at": nullable({"type": "string", "format": "date-time"})},
         "additionalProperties": True},
     "DisabledWebUser": {"type": "object", "required": ["disabled", "username"], "properties": {
         "disabled": {"type": "boolean"},
@@ -2342,276 +1669,28 @@ RESPONSE_SCHEMAS = {
         "name": {"type": "string"},
         "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}},
         "created_at": {"type": "string", "format": "date-time"},
-        "last_used_at": _nullable({"type": "string", "format": "date-time"}),
-        "expires_at": _nullable({"type": "string", "format": "date-time"}),
-        "revoked_at": _nullable({"type": "string", "format": "date-time"}),
+        "last_used_at": nullable({"type": "string", "format": "date-time"}),
+        "expires_at": nullable({"type": "string", "format": "date-time"}),
+        "revoked_at": nullable({"type": "string", "format": "date-time"}),
         "active": {"type": "boolean"},
         "is_current": {"type": "boolean"}},
         "additionalProperties": True},
     **host_routes.HOST_RESPONSE_SCHEMAS,
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
+    **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
 }
 
 
-def _operation(op_id, summary, permission, response, *, status="200", body=None, params=(), retry=False,
-               public=False, errors=("400",)):
-    """One operation: its permission in the description, its errors, and whether it takes a retry key."""
-    responses = {status: response}
-    if not public:
-        responses["401"] = {"$ref": "#/components/responses/Unauthorized"}
-        if permission != "read":
-            responses["403"] = {"$ref": "#/components/responses/Forbidden"}
-    for code in errors:
-        responses[code] = {"$ref": "#/components/responses/" +
-                           {"400": "BadRequest", "401": "Unauthorized", "404": "NotFound",
-                            "409": "Conflict", "422": "Invalid", "429": "TooMany"}[code]}
-    operation = {"operationId": op_id, "summary": summary, "responses": responses,
-                 "parameters": [*params, *([{"$ref": "#/components/parameters/IdempotencyKey"}] if retry else [])]}
-    if public:
-        operation["security"] = []
-    else:
-        operation["description"] = f"Needs the `{permission}` permission."
-        operation["x-atma-permission"] = permission
-    if body:
-        operation["requestBody"] = body
-    if not operation["parameters"]:
-        del operation["parameters"]
-    return operation
-
-
-def _query(model):
-    """Query parameters from a pydantic model, so the document and the validation agree."""
-    schema = model.model_json_schema()
-    params = []
-    for name, prop in schema["properties"].items():
-        # a query parameter is absent rather than null: document the value it takes when sent
-        variants = [p for p in prop.pop("anyOf", ()) if p != {"type": "null"}]
-        if variants:
-            prop.update(variants[0])
-        if "default" in prop and prop["default"] is None:
-            del prop["default"]
-        params.append({"name": name, "in": "query", "required": name in schema.get("required", ()), "schema": prop})
-    return params
-
-
 def openapi_document(base_url=""):
-    requests = [agenda.CalendarItem, NewTask, TaskFields, CheckIn, Retry, ExternalActionCreate, TaskVerificationBody, DokimRunBody,
-                PluginConfigUpdateBody, ReclassifyBody, BoardCardCreate, BoardCommentBody,
-                WebLoginBody, WebUserUpsertBody, *host_routes.HOST_REQUEST_MODELS,
-                *exam_routes.EXAM_REQUEST_MODELS]
-    _, defs = models_json_schema([(model, "validation") for model in requests],
+    rows = operations()
+    models = [agenda.CalendarItem, *request_models(rows), *host_routes.HOST_REQUEST_MODELS]
+    _, defs = models_json_schema([(model, "validation") for model in models],
                                  ref_template="#/components/schemas/{model}")
-    schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
-    task_id = {"$ref": "#/components/parameters/TaskId"}
-    body = lambda name, required=True: {"required": required,
-                                        "content": {"application/json": {"schema": _ref(name)}}}
-    task, tasks = _json(_ref("Task")), _json({"type": "array", "items": _ref("Task")})
-    paths = {
-        "/.well-known/atma": {"get": _operation(
-            "discover", "Describe this bridge to a client setting itself up", None, _json(_ref("Discovery")),
-            public=True, errors=())},
-        "/.well-known/atma/ca.pem": {"get": _operation(
-            "caCertificate", "The private CA to trust; compare its fingerprint with the one you were given",
-            None, {"description": "PEM", "content": {"application/x-pem-file": {"schema": {"type": "string"}}}},
-            public=True, errors=("404",))},
-        "/api/pair": {"post": _operation(
-            "pair", "Redeem a one-time pairing code for a credential", None,
-            _json(_ref("Paired"), "Paired: store the credential"), status="201", public=True, errors=("400", "429"),
-            body={"required": True, "content": {"application/json": {"schema": {
-                "type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}}}})},
-        "/api/auth/status": {"get": _operation(
-            "authStatus", "Whether password sign-in and pairing are enabled on this bridge", None,
-            _json(_ref("AuthStatus")), public=True, errors=())},
-        "/api/auth/login": {"post": _operation(
-            "webLogin", "Sign in with username and password for a scoped web session credential", None,
-            _json(_ref("WebLoginResult"), "Signed in: store the credential"), status="200", public=True,
-            body=body("WebLoginBody"), errors=("400", "401", "422", "429"))},
-        "/api/auth/logout": {"post": _operation(
-            "webLogout", "Revoke the caller's own connection credential immediately", "read",
-            _json(_ref("RevokedConnection")), errors=())},
-        "/api/auth/users": {
-            "get": _operation(
-                "listWebUsers", "List web sign-in users (owner-only; never includes password hashes)",
-                "manage,confirm", _json({"type": "array", "items": _ref("WebUser")}), errors=()),
-            "post": _operation(
-                "upsertWebUser", "Create or update a web sign-in user (owner-only)", "manage,confirm",
-                _json(_ref("WebUser"), "Saved"), status="201", body=body("WebUserUpsertBody"),
-                errors=("400", "422"))},
-        "/api/auth/users/{username}/disable": {
-            "parameters": [{"name": "username", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "post": _operation(
-                "disableWebUser", "Disable a web sign-in user and revoke their active web sessions (owner-only)",
-                "manage,confirm", _json(_ref("DisabledWebUser")), errors=("400", "404"))},
-        "/api/connections": {"get": _operation(
-            "listConnections", "List granted connections and web sessions without exposing token hashes",
-            "read", _json({"type": "array", "items": _ref("ConnectionSummary")}), errors=())},
-        "/api/connections/{connection_id}/revoke": {
-            "parameters": [{"name": "connection_id", "in": "path", "required": True,
-                            "schema": {"type": "string", "format": "uuid"}}],
-            "post": _operation(
-                "revokeConnection", "Revoke a connection credential (owner-only; use /api/auth/logout for self)",
-                "manage,confirm", _json(_ref("RevokedConnection")), errors=("400", "404"))},
-        "/api/openapi.json": {"get": _operation(
-            "openapi", "This document", None, _json({"type": "object"}), public=True, errors=())},
-        "/api/whoami": {"get": _operation(
-            "whoami", "This connection's identity and permissions", "read", _json(_ref("Identity")), errors=())},
-        "/api/calendar": {"get": _operation(
-            "calendar", "Dharma calendar and flexible weekly goals", "read",
-            _json({"type": "array", "items": _ref("CalendarItem")}), params=_query(CalendarQuery))},
-        "/api/tasks": {
-            "get": _operation("listTasks", "Active tasks, with kind, routine quotas and check-in availability",
-                              "read", tasks, errors=()),
-            "post": _operation("createTask", "Create a task. Leave kind unset to let Atma decide", "manage",
-                               _json(_ref("Task"), "Created"), status="201", body=body("NewTask"), retry=True,
-                               errors=("400", "422"))},
-        "/api/tasks/{task_id}": {
-            "parameters": [task_id],
-            "get": _operation("getTask", "One task, including an archived one", "read", task,
-                              errors=("404",)),
-            "patch": _operation(
-                "updateTask", "Change the fields you send. Explicit null clears a routine or manual tag; "
-                "kind refiles the task", "manage", task, body=body("TaskFields"), retry=True,
-                errors=("400", "404", "422"))},
-        "/api/tasks/{task_id}/classification": {"parameters": [task_id], "post": _operation(
-            "reclassifyTask", "Set, clear or re-suggest a task's Soul Tree node, archived tasks too", "manage", task,
-            body=body("ReclassifyBody"), retry=True, errors=("400", "404", "422"))},
-        "/api/tasks/{task_id}/archive": {"parameters": [task_id], "post": _operation(
-            "archiveTask", "Take a task off the active list, keeping its history", "manage", task,
-            body=body("Retry", False), retry=True, errors=("400", "404", "422"))},
-        "/api/tasks/{task_id}/complete": {"parameters": [task_id], "post": _operation(
-            "completeTask", "Log a check-in, with evidence when a device or service saw it", "check_in",
-            _json(_ref("CheckInResult")), body=body("CheckIn", False), retry=True, errors=("400", "404", "422"))},
-        "/api/tags": {"get": _operation(
-            "listTags", "Tags with their category and path, for choosing tag_id", "read",
-            _json({"type": "array", "items": _ref("Tag")}), errors=())},
-        "/api/completions": {"get": _operation(
-            "listCompletions", "Check-in history, newest first", "read",
-            _json({"type": "array", "items": _ref("Completion")}), params=_query(CompletionsQuery),
-            errors=("422",))},
-        "/api/completions/{completion_id}/confirm": {
-            "parameters": [{"name": "completion_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
-            "post": _operation(
-                "confirmCompletion", "Confirm, as the owner, a check-in whose verdict is needs_owner", "confirm",
-                _json(_ref("Confirmation")), body=body("Retry", False), retry=True,
-                errors=("400", "404", "409", "422"))},
-        "/api/progress": {"get": _operation(
-            "waitForProgress", "A snapshot; with after=revision, wait up to seconds for the next change", "read",
-            _json(_ref("Progress")), params=_query(ProgressQuery), errors=("422",))},
-        "/api/preview": {"get": _operation(
-            "previewTask", "How a title would be filed, without saving it", "read", _json(_ref("Preview")),
-            params=[{"name": "title", "in": "query", "required": True, "schema": {"type": "string", "minLength": 1}},
-                    {"name": "description", "in": "query", "required": False, "schema": {"type": "string"}}])},
-        "/api/external-actions": {
-            "get": _operation(
-                "listExternalActions", "Logged off-Atma actions, newest first", "read",
-                _json({"type": "array", "items": _ref("ExternalAction")}),
-                params=_query(ExternalActionsQuery), errors=("400", "422")),
-            "post": _operation(
-                "logExternalAction", "Record an off-Atma action performed on an external service", "log_external",
-                _json(_ref("ExternalAction"), "Created"), status="201",
-                body=body("ExternalActionCreate"), retry=True, errors=("400", "404", "422"))},
-        "/api/plugins": {
-            "get": _operation(
-                "listPlugins", "Available plugins with non-secret status, Dokim compatibility, and health", "read",
-                _json({"type": "array", "items": _ref("PluginConfig")}), errors=())},
-        "/api/plugins/contracts": {
-            "get": _operation(
-                "listPluginContracts", "Registered plugin data contracts and default pull configs", "read",
-                _json({"type": "array", "items": _ref("PluginContract")}), errors=())},
-        "/api/plugins/{plugin_id}/contract": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "get": _operation(
-                "getPluginContract", "Data contract and extension hooks for one plugin", "read",
-                _json(_ref("PluginContract")), errors=("404",))},
-        "/api/plugins/{plugin_id}/config": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "put": _operation(
-                "configurePlugin", "Update non-secret plugin streams, schedule, options, or enabled state", "manage",
-                _json(_ref("PluginConfig")), body=body("PluginConfigUpdateBody"), errors=("400", "404", "422"))},
-        "/api/plugins/{plugin_id}/enable": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "post": _operation(
-                "enablePlugin", "Enable a plugin for this owner", "manage",
-                _json(_ref("PluginConfig")), errors=("404",))},
-        "/api/plugins/{plugin_id}/disable": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "post": _operation(
-                "disablePlugin", "Disable a plugin for this owner", "manage",
-                _json(_ref("PluginConfig")), errors=("404",))},
-        "/api/plugins/{plugin_id}/health": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "get": _operation(
-                "readPluginHealth",
-                "Stored health snapshot for a plugin. Does not run a check or a sync",
-                "read", _json(_ref("PluginHealthResult")), errors=("400",)),
-            "post": _operation(
-                "checkPluginHealth", "Trigger a live health check for a plugin", "manage",
-                _json(_ref("PluginHealthResult")), errors=("404",))},
-        "/api/plugins/{plugin_id}/records": {
-            "parameters": [{"name": "plugin_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "get": _operation(
-                "listPluginRecords", "Normalized telemetry records for one plugin, newest first", "read",
-                _json({"type": "array", "items": _ref("PluginRecord")}),
-                params=_query(PluginRecordsQuery), errors=("400", "422"))},
-        "/api/dokim/providers": {
-            "get": _operation(
-                "listDokimProviders", "Available Dokim verification providers (registered plugins and built-in verifiers)",
-                "read", _json({"type": "array", "items": _ref("DokimProvider")}), errors=())},
-        "/api/completions/{completion_id}/assessments": {
-            "parameters": [{"name": "completion_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
-            "get": _operation(
-                "listAssessments", "Append-only Dokim verification assessments for one completion, newest first", "read",
-                _json({"type": "array", "items": _ref("DokimAssessment")}), errors=("404",))},
-        "/api/tasks/{task_id}/verification": {
-            "parameters": [task_id],
-            "put": _operation(
-                "setTaskVerification", "Set or clear a task's Dokim verification specification", "manage", task,
-                body=body("TaskVerificationBody"), retry=True, errors=("400", "404", "422"))},
-        "/api/dokim/run": {
-            "post": _operation(
-                "runDokimCheck", "Run Dokim corroboration checks and optional proactive auto-verification sweep",
-                "manage", _json(_ref("DokimRunResult")), body=body("DokimRunBody", False), retry=True,
-                errors=("400", "422"))},
-        "/api/skill-tree": {
-            "get": _operation(
-                "getSkillTree", "Hierarchical Soul Tree with credit-segmented point rollups", "read",
-                _json(_ref("SkillTree")), params=_query(SkillTreeQuery), errors=("422",))},
-        "/api/skill-tree/nodes/{tag_id}": {
-            "parameters": [{"name": "tag_id", "in": "path", "required": True, "schema": {"type": "integer", "minimum": 1}}],
-            "get": _operation(
-                "getSkillTreeNode", "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree",
-                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
-                errors=("404", "422"))},
-        "/api/skill-tree/categories/{category}": {
-            "parameters": [{"name": "category", "in": "path", "required": True, "schema": {"type": "string", "minLength": 1}}],
-            "get": _operation(
-                "getSkillTreeCategory", "Soul Tree credit rollups, active tasks, and recent completions for one category domain",
-                "read", _json(_ref("SkillTreeNodeDetail")), params=_query(SkillTreeDetailQuery),
-                errors=("404", "422"))},
-        "/api/board": {
-            "get": _operation(
-                "listBoardCards", "Shared development board cards, every status by default", "read",
-                _json({"type": "array", "items": _ref("BoardCard")}), params=_query(BoardListQuery),
-                errors=("400", "422")),
-            "post": _operation(
-                "addBoardCard", "File a card as this connection's name; never claim or move one", "manage",
-                _json(_ref("BoardCard"), "Created"), status="201", body=body("BoardCardCreate"), retry=True,
-                errors=("400", "422"))},
-        "/api/board/{card_id}": {
-            "parameters": [{"$ref": "#/components/parameters/BoardCardId"}],
-            "get": _operation(
-                "getBoardCard", "One board card with dependencies, blockers and history", "read",
-                _json(_ref("BoardCardDetail")), errors=("404",))},
-        "/api/board/{card_id}/comments": {
-            "parameters": [{"$ref": "#/components/parameters/BoardCardId"}],
-            "post": _operation(
-                "commentOnBoardCard", "Append a comment as this connection's name", "manage",
-                _json(_ref("BoardComment"), "Created"), status="201", body=body("BoardCommentBody"),
-                retry=True, errors=("400", "404", "422"))},
-        **host_routes.host_openapi_paths(_operation, _json, body, _query),
-        **exam_routes.exam_openapi_paths(_operation, _json, body),
-    }
-    error = lambda text: _json(_ref("Error"), text)
+    schemas = {**dharma_routes.SUMMARY_SCHEMAS, **defs["$defs"], **RESPONSE_SCHEMAS}
+    paths = {**document_paths([*OPERATIONS, *dharma_routes.OPERATIONS]),
+             **host_routes.host_openapi_paths(document_operation, json_response, body_ref, query_parameters),
+             **document_paths(exam_routes.OPERATIONS)}
+    error = lambda text: json_response(ref("Error"), text)
     return {
         "openapi": "3.1.0",
         "info": {"title": "Atma bridge", "version": API_VERSION,
@@ -2680,69 +1759,176 @@ def add_cors(app, env=None):
                        expose_headers=["Retry-After"], max_age=600)
 
 
-def _rest(path, endpoint, methods, query=EmptyQuery):
-    """A REST route that 422s any query parameter ``query`` does not declare."""
-    route = Route(path, endpoint, methods=methods)
-    route.query_model = query
-    return route
+# Every operation, once. ``registry.py`` turns each row into its MCP tool, REST route and OpenAPI
+# entry; the document lists them in this order. Host operations are in ``host_routes.py``.
+OPERATIONS = [
+    Operation("discover", "GET", "/.well-known/atma", None,
+              "Describe this bridge to a client setting itself up", returns="Discovery", errors=(),
+              endpoint=well_known),
+    Operation("caCertificate", "GET", "/.well-known/atma/ca.pem", None,
+              "The private CA to trust; compare its fingerprint with the one you were given",
+              returns={"description": "PEM", "content": {"application/x-pem-file": {"schema": {"type": "string"}}}},
+              errors=("404",), endpoint=well_known_ca),
+    Operation("pair", "POST", "/api/pair", None, "Redeem a one-time pairing code for a credential",
+              returns="Paired", described="Paired: store the credential", status=201, errors=("400", "429"),
+              body_schema={"required": True, "content": {"application/json": {"schema": {
+                  "type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}}}},
+              endpoint=rest_pair),
+    Operation("authStatus", "GET", "/api/auth/status", None,
+              "Whether password sign-in and pairing are enabled on this bridge", returns="AuthStatus", errors=(),
+              endpoint=rest_auth_status),
+    Operation("webLogin", "POST", "/api/auth/login", None,
+              "Sign in with username and password for a scoped web session credential",
+              returns="WebLoginResult", described="Signed in: store the credential", body=WebLoginBody,
+              errors=("400", "401", "422", "429"), endpoint=rest_auth_login),
+    Operation("webLogout", "POST", "/api/auth/logout", None,
+              "Revoke the caller's own connection credential immediately", "read", "RevokedConnection", errors=(),
+              endpoint=rest_auth_logout),
+    Operation("listWebUsers", "GET", "/api/auth/users", list_web_users_api,
+              "List web sign-in users (owner-only; never includes password hashes)", "manage,confirm", ["WebUser"],
+              errors=()),
+    Operation("upsertWebUser", "POST", "/api/auth/users", upsert_web_user_api,
+              "Create or update a web sign-in user (owner-only)", "manage,confirm", "WebUser", described="Saved",
+              status=201, body=WebUserUpsertBody, invalid="Invalid web user", errors=("400", "422")),
+    Operation("disableWebUser", "POST", "/api/auth/users/{username}/disable", disable_web_user_api,
+              "Disable a web sign-in user and revoke their active web sessions (owner-only)", "manage,confirm",
+              "DisabledWebUser", errors=("400", "404")),
+    Operation("listConnections", "GET", "/api/connections", list_connections_api,
+              "List granted connections and web sessions without exposing token hashes", "read",
+              ["ConnectionSummary"], errors=()),
+    Operation("revokeConnection", "POST", "/api/connections/{connection_id}/revoke", revoke_connection_api,
+              "Revoke a connection credential (owner-only; use /api/auth/logout for self)", "manage,confirm",
+              "RevokedConnection", errors=("400", "404")),
+    Operation("openapi", "GET", "/api/openapi.json", None, "This document",
+              returns=json_response({"type": "object"}), errors=(), endpoint=rest_openapi),
+    Operation("whoami", "GET", "/api/whoami", whoami, "This connection's identity and permissions", "read",
+              "Identity", tool="atma_whoami", errors=()),
+    Operation("listTasks", "GET", "/api/tasks", list_tasks,
+              "Active tasks, with kind, routine quotas and check-in availability", "read", ["Task"],
+              tool="atma_list_active_tasks", errors=()),
+    Operation("createTask", "POST", "/api/tasks", create_task,
+              "Create a task. Leave kind unset to let Atma decide", "manage", "Task", tool="atma_create_task",
+              status=201, body=NewTask, invalid="Invalid task", retry=True, errors=("400", "422")),
+    Operation("calendar", "GET", "/api/calendar", calendar, "Dharma calendar and flexible weekly goals", "read",
+              ["CalendarItem"], tool="atma_calendar", query=CalendarQuery, errors=("400", "422")),
+    Operation("getTask", "GET", "/api/tasks/{task_id:int}", get_task, "One task, including an archived one",
+              "read", "Task", tool="atma_get_task", errors=("404",)),
+    # PATCH semantics are TaskFields': omitted fields stay, an explicit null clears.
+    Operation("updateTask", "PATCH", "/api/tasks/{task_id:int}", update_task,
+              "Change the fields you send. Explicit null clears a routine or manual tag; kind refiles the task",
+              "manage", "Task", tool="atma_update_task", body=TaskFields, body_as="changes",
+              invalid="Invalid changes", retry=True, errors=("400", "404", "422")),
+    Operation("reclassifyTask", "POST", "/api/tasks/{task_id:int}/classification", reclassify_task,
+              "Set, clear or re-suggest a task's Soul Tree node, archived tasks too", "manage", "Task",
+              tool="atma_reclassify_task", body=ReclassifyBody, invalid="Invalid reclassification", retry=True,
+              errors=("400", "404", "422")),
+    Operation("archiveTask", "POST", "/api/tasks/{task_id:int}/archive", archive_task,
+              "Take a task off the active list, keeping its history", "manage", "Task", tool="atma_archive_task",
+              body=Retry, body_required=False, retry=True, errors=("400", "404", "422")),
+    Operation("completeTask", "POST", "/api/tasks/{task_id:int}/complete", complete_task,
+              "Log a check-in, with evidence when a device or service saw it", "check_in", "CheckInResult",
+              tool="atma_complete_task", body=CheckIn, body_required=False, invalid="Invalid check-in", retry=True,
+              rest={"source": "rest"}, errors=("400", "404", "422")),
+    Operation("listTags", "GET", "/api/tags", list_tags,
+              "Tags with their category and path, for choosing tag_id", "read", ["Tag"], tool="atma_list_tags",
+              errors=()),
+    Operation("listCompletions", "GET", "/api/completions", list_completions, "Check-in history, newest first",
+              "read", ["Completion"], tool="atma_list_completed_tasks", query=CompletionsQuery, errors=("422",)),
+    Operation("confirmCompletion", "POST", "/api/completions/{completion_id:int}/confirm", confirm_completion,
+              "Confirm, as the owner, a check-in whose verdict is needs_owner", "confirm", "Confirmation",
+              tool="atma_confirm_completion", body=Retry, body_required=False, retry=True,
+              errors=("400", "404", "409", "422")),
+    Operation("waitForProgress", "GET", "/api/progress", wait_for_progress,
+              "A snapshot; with after=revision, wait up to seconds for the next change", "read", "Progress",
+              tool="atma_wait_for_progress", query=ProgressQuery, errors=("422",)),
+    Operation("previewTask", "GET", "/api/preview", preview_task,
+              "How a title would be filed, without saving it", "read", "Preview", tool="atma_preview_task",
+              query=PreviewQuery, params=[
+                  {"name": "title", "in": "query", "required": True, "schema": {"type": "string", "minLength": 1}},
+                  {"name": "description", "in": "query", "required": False, "schema": {"type": "string"}}]),
+    Operation("listExternalActions", "GET", "/api/external-actions", list_external_actions,
+              "Logged off-Atma actions, newest first", "read", ["ExternalAction"], tool="atma_list_external_actions",
+              query=ExternalActionsQuery, errors=("400", "422")),
+    Operation("logExternalAction", "POST", "/api/external-actions", log_external_action,
+              "Record an off-Atma action performed on an external service", "log_external", "ExternalAction",
+              tool="atma_log_external_action", status=201, body=ExternalActionCreate,
+              invalid="Invalid external action", retry=True, errors=("400", "404", "422")),
+    Operation("listPlugins", "GET", "/api/plugins", list_plugins_api,
+              "Available plugins with non-secret status, Dokim compatibility, and health", "read", ["PluginConfig"],
+              tool="atma_list_plugins", errors=()),
+    Operation("listPluginContracts", "GET", "/api/plugins/contracts", list_plugin_contracts_api,
+              "Registered plugin data contracts and default pull configs", "read", ["PluginContract"], errors=()),
+    Operation("getPluginContract", "GET", "/api/plugins/{plugin_id}/contract", get_plugin_contract_api,
+              "Data contract and extension hooks for one plugin", "read", "PluginContract", errors=("404",)),
+    Operation("configurePlugin", "PUT", "/api/plugins/{plugin_id}/config", configure_plugin_api,
+              "Update non-secret plugin streams, schedule, options, or enabled state", "manage", "PluginConfig",
+              body=PluginConfigUpdateBody, invalid="Invalid plugin config", errors=("400", "404", "422")),
+    Operation("enablePlugin", "POST", "/api/plugins/{plugin_id}/enable", enable_plugin_api,
+              "Enable a plugin for this owner", "manage", "PluginConfig", errors=("404",)),
+    Operation("disablePlugin", "POST", "/api/plugins/{plugin_id}/disable", disable_plugin_api,
+              "Disable a plugin for this owner", "manage", "PluginConfig", errors=("404",)),
+    # GET reads the stored snapshot. POST runs the live check.
+    Operation("readPluginHealth", "GET", "/api/plugins/{plugin_id}/health", read_plugin_health_api,
+              "Stored health snapshot for a plugin. Does not run a check or a sync", "read", "PluginHealthResult"),
+    Operation("checkPluginHealth", "POST", "/api/plugins/{plugin_id}/health", check_plugin_health_api,
+              "Trigger a live health check for a plugin", "manage", "PluginHealthResult", errors=("404",)),
+    Operation("listPluginRecords", "GET", "/api/plugins/{plugin_id}/records", list_plugin_records_api,
+              "Normalized telemetry records for one plugin, newest first", "read", ["PluginRecord"],
+              tool="atma_list_plugin_records", query=PluginRecordsQuery, errors=("400", "422")),
+    Operation("listDokimProviders", "GET", "/api/dokim/providers", list_dokim_providers_api,
+              "Available Dokim verification providers (registered plugins and built-in verifiers)", "read",
+              ["DokimProvider"], tool="atma_list_dokim_providers", errors=()),
+    Operation("listAssessments", "GET", "/api/completions/{completion_id:int}/assessments", list_assessments_api,
+              "Append-only Dokim verification assessments for one completion, newest first", "read",
+              ["DokimAssessment"], tool="atma_list_assessments", errors=("404",)),
+    Operation("setTaskVerification", "PUT", "/api/tasks/{task_id:int}/verification", set_task_verification_api,
+              "Set or clear a task's Dokim verification specification", "manage", "Task",
+              tool="atma_set_task_verification", body=TaskVerificationBody, invalid="Invalid verification rule",
+              retry=True, errors=("400", "404", "422")),
+    Operation("runDokimCheck", "POST", "/api/dokim/run", run_dokim_check_api,
+              "Run Dokim corroboration checks and optional proactive auto-verification sweep", "manage",
+              "DokimRunResult", tool="atma_run_dokim_check", body=DokimRunBody, body_required=False,
+              invalid="Invalid Dokim run request", retry=True, errors=("400", "422")),
+    Operation("getSkillTree", "GET", "/api/skill-tree", get_skill_tree_api,
+              "Hierarchical Soul Tree with credit-segmented point rollups", "read", "SkillTree",
+              tool="atma_get_skill_tree", query=SkillTreeQuery, errors=("422",)),
+    Operation("getSkillTreeNode", "GET", "/api/skill-tree/nodes/{tag_id:int}", get_skill_tree_node_api,
+              "Soul Tree credit rollups, active tasks, and recent completions for one tag subtree", "read",
+              "SkillTreeNodeDetail", tool="atma_get_skill_tree_node", query=SkillTreeDetailQuery,
+              errors=("404", "422")),
+    Operation("getSkillTreeCategory", "GET", "/api/skill-tree/categories/{category}", get_skill_tree_category_api,
+              "Soul Tree credit rollups, active tasks, and recent completions for one category domain", "read",
+              "SkillTreeNodeDetail", tool="atma_get_skill_tree_category", query=SkillTreeDetailQuery,
+              errors=("404", "422")),
+    Operation("listBoardCards", "GET", "/api/board", list_board_cards,
+              "Shared development board cards, every status by default", "read", ["BoardCard"], tool="board_list",
+              query=BoardListQuery, errors=("400", "422")),
+    Operation("addBoardCard", "POST", "/api/board", add_board_card,
+              "File a card as this connection's name; never claim or move one", "manage", "BoardCard",
+              tool="board_add", status=201, body=BoardCardCreate, invalid="Invalid board card", retry=True,
+              errors=("400", "422")),
+    Operation("getBoardCard", "GET", "/api/board/{card_id:int}", get_board_card,
+              "One board card with dependencies, blockers and history", "read", "BoardCardDetail",
+              tool="board_show", errors=("404",)),
+    Operation("commentOnBoardCard", "POST", "/api/board/{card_id:int}/comments", comment_on_board_card,
+              "Append a comment as this connection's name", "manage", "BoardComment", tool="board_comment",
+              status=201, body=BoardCommentBody, invalid="Invalid board comment", retry=True,
+              errors=("400", "404", "422")),
+]
+
+
+def operations() -> list[Operation]:
+    return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS]
 
 
 def rest_routes():
     return [
-        _rest("/.well-known/atma", well_known, ["GET"]),
-        _rest("/.well-known/atma/ca.pem", well_known_ca, ["GET"]),
-        _rest("/api/pair", rest_pair, ["POST"]),
-        _rest("/api/auth/status", rest_auth_status, ["GET"]),
-        _rest("/api/auth/login", rest_auth_login, ["POST"]),
-        _rest("/api/auth/logout", rest_auth_logout, ["POST"]),
-        _rest("/api/auth/users", rest_list_web_users, ["GET"]),
-        _rest("/api/auth/users", rest_upsert_web_user, ["POST"]),
-        _rest("/api/auth/users/{username}/disable", rest_disable_web_user, ["POST"]),
-        _rest("/api/connections", rest_list_connections, ["GET"]),
-        _rest("/api/connections/{connection_id}/revoke", rest_revoke_connection, ["POST"]),
-        _rest("/api/openapi.json", rest_openapi, ["GET"]),
-        _rest("/api/whoami", rest_whoami, ["GET"]),
-        _rest("/api/calendar", rest_calendar, ["GET"], CalendarQuery),
-        _rest("/api/tasks", rest_list_tasks, ["GET"]),
-        _rest("/api/tasks", rest_create_task, ["POST"]),
-        _rest("/api/tasks/{task_id:int}", rest_get_task, ["GET"]),
-        _rest("/api/tasks/{task_id:int}", rest_update_task, ["PATCH"]),
-        _rest("/api/tasks/{task_id:int}/archive", rest_archive_task, ["POST"]),
-        _rest("/api/tasks/{task_id:int}/classification", rest_reclassify_task, ["POST"]),
-        _rest("/api/tasks/{task_id:int}/complete", rest_complete_task, ["POST"]),
-        _rest("/api/tags", rest_list_tags, ["GET"]),
-        _rest("/api/completions", rest_list_completions, ["GET"], CompletionsQuery),
-        _rest("/api/progress", rest_progress, ["GET"], ProgressQuery),
-        _rest("/api/preview", rest_preview, ["GET"], PreviewQuery),
-        _rest("/api/completions/{completion_id:int}/confirm", rest_confirm_completion, ["POST"]),
-        _rest("/api/external-actions", rest_list_external_actions, ["GET"], ExternalActionsQuery),
-        _rest("/api/external-actions", rest_log_external_action, ["POST"]),
-        _rest("/api/plugins", rest_list_plugins, ["GET"]),
-        _rest("/api/plugins/contracts", rest_list_plugin_contracts, ["GET"]),
-        _rest("/api/plugins/{plugin_id}/contract", rest_get_plugin_contract, ["GET"]),
-        _rest("/api/plugins/{plugin_id}/config", rest_configure_plugin, ["PUT"]),
-        _rest("/api/plugins/{plugin_id}/enable", rest_enable_plugin, ["POST"]),
-        _rest("/api/plugins/{plugin_id}/disable", rest_disable_plugin, ["POST"]),
-        _rest("/api/plugins/{plugin_id}/health", rest_plugin_health, ["GET", "POST"]),
-        _rest("/api/plugins/{plugin_id}/records", rest_list_plugin_records, ["GET"], PluginRecordsQuery),
-        _rest("/api/dokim/providers", rest_list_dokim_providers, ["GET"]),
-        _rest("/api/completions/{completion_id:int}/assessments", rest_list_assessments, ["GET"]),
-        _rest("/api/tasks/{task_id:int}/verification", rest_set_task_verification, ["PUT"]),
-        _rest("/api/dokim/run", rest_run_dokim_check, ["POST"]),
-        _rest("/api/skill-tree", rest_get_skill_tree, ["GET"], SkillTreeQuery),
-        _rest("/api/skill-tree/nodes/{tag_id:int}", rest_get_skill_tree_node, ["GET"], SkillTreeDetailQuery),
-        _rest("/api/skill-tree/categories/{category}", rest_get_skill_tree_category, ["GET"], SkillTreeDetailQuery),
-        _rest("/api/board", rest_board_list, ["GET"], BoardListQuery),
-        _rest("/api/board", rest_board_add, ["POST"]),
-        _rest("/api/board/{card_id:int}", rest_board_show, ["GET"]),
-        _rest("/api/board/{card_id:int}/comments", rest_board_comment, ["POST"]),
-        *exam_routes.make_exam_routes(rest=_rest, respond=_respond, credential=_credential, read_body=_body,
-                                      invalid=_invalid, not_found=NotFound),
+        *routes(operations()),
         *host_routes.make_host_routes(
-            rest_fn=_rest,
-            respond_fn=_respond,
-            credential_fn=_credential,
-            query_error_fn=_query_error,
+            rest_fn=rest_route,
+            respond_fn=respond,
+            credential_fn=credential_of,
+            query_error_fn=query_error,
             connections_mod=connections,
             plugins_mod=plugins,
             require_owner_fn=_require_owner_permissions,
@@ -2763,7 +1949,7 @@ def _query_model_for(router, scope):
         except Exception:
             continue
         if matched == Match.FULL:
-            return getattr(route, "query_model", None)
+            return getattr(route, "query_models", {}).get(scope["method"])
     return None
 
 
@@ -2771,7 +1957,7 @@ class RejectUnknownQuery:
     """422 a query parameter the matched REST route does not declare.
 
     Sits inside authentication, so a missing credential is still 401. MCP and the
-    static app have no ``query_model`` and are left alone. An unmatched path stays a 404.
+    static app have no ``query_models`` and are left alone. An unmatched path stays a 404.
     """
 
     def __init__(self, app, router):
@@ -2785,7 +1971,7 @@ class RejectUnknownQuery:
                 try:
                     model.model_validate(dict(QueryParams(scope["query_string"])))
                 except ValidationError as exc:
-                    response = _query_error(exc)
+                    response = query_error(exc)
                     return await response(scope, receive, send)
         await self.app(scope, receive, send)
 

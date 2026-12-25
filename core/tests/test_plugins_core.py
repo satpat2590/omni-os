@@ -1051,3 +1051,22 @@ def test_unconfigured_plugin_sync_exits_0_and_a_real_error_exits_nonzero(omni_db
         except PluginCoreError:
             pass
         unregister_plugin("mock_bare")
+
+
+def test_hook_error_raises_and_closes_core_sync(omni_db_url, mock_plugin):
+    from omnikit.plugins import register_pull_hook, unregister_hook
+
+    def broken(*args):
+        raise ValueError("invalid extension record")
+
+    mgr = PluginManager(omni_db_url, env={})
+    mgr.enable("mock_whoop", consumers=[])
+    register_pull_hook("mock_whoop", "broken", broken)
+    try:
+        with pytest.raises(PluginCoreError, match="extension hook failed: invalid extension record"):
+            mgr.sync("mock_whoop", ignore_cooldown=True)
+        run = mgr.list_sync_runs("mock_whoop", limit=1)[0]
+        assert run["status"] == "failed" and run["ended_at"] is not None
+    finally:
+        unregister_hook("mock_whoop", "broken")
+        mgr.disable("mock_whoop")

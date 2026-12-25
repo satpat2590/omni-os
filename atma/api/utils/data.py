@@ -51,11 +51,11 @@ class TaskResponse(BaseModel):
     id: int
     title: str
     description: Optional[str]
-    category: str
-    priority: int
+    category: Optional[str]
+    priority: Optional[int]
     scheduled_on: Optional[date] = None
     due_date: Optional[datetime]
-    is_recurring: bool
+    is_recurring: Optional[bool]
     recurrence_pattern: Optional[str]
     is_active: bool
     created_at: datetime
@@ -135,7 +135,7 @@ class CompletionResponse(BaseModel):
     task_category: str
     completed_at: datetime
     notes: Optional[str]
-    was_late: bool
+    was_late: Optional[bool]
     quality: Optional[int] = None
     time_spent_minutes: Optional[int]
     points: int

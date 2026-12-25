@@ -29,8 +29,6 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import zoneinfo
 
-from fastapi import HTTPException
-
 from psycopg2.extras import Json
 
 from . import dokim, dokim_precedence, dokim_rules, dokim_signals, evidence as evidence_store, routines
@@ -585,17 +583,17 @@ def _record_proactive_completion(
     skill_name: str,
     at: datetime,
 ) -> Dict[str, Any]:
-    import main as main_module
+    from utils import dharma
 
     primary_ev = evidence_items[0] if evidence_items else None
     ev_model = CompletionEvidence.model_validate(primary_ev) if primary_ev else None
     data = CompletionData(notes=f"auto: {rationale}", quality=quality, evidence=ev_model)
-    result = main_module.complete_task_record(
+    result = dharma.complete_task_record(
         int(task["id"]),
         data,
         cursor=cur,
         owner=int(owner_id),
-        source=main_module.VERIFIER,
+        source=dharma.VERIFIER,
         at=at,
         actor={"kind": "verifier", "verifier": skill_name, "provider_id": matched_provider},
     )
@@ -647,6 +645,8 @@ def run_dokim_checks(
     Executes a single cheap SQL pre-flight eligibility scan before fetching telemetry signals or
     invoking verifiers, short-circuiting cleanly as a no-op when no eligible work exists.
     """
+    from utils import dharma  # dharma imports this module
+
     clean_tier = str(tier or "deterministic").strip().lower()
     if clean_tier not in VALID_RUNNER_TIERS:
         raise ValueError(f"Invalid Dokim runner tier {tier!r}; expected one of {sorted(VALID_RUNNER_TIERS)}")
@@ -1062,7 +1062,7 @@ def run_dokim_checks(
                             skill_name=skill_name,
                             at=_proactive_completion_time(ws, we, now_utc),
                         )
-                    except HTTPException as exc:
+                    except dharma.DharmaError as exc:
                         counts["skipped"] += 1
                         results.append({
                             "kind": "proactive",

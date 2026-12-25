@@ -26,7 +26,7 @@ def response(**body):
     return result
 
 
-def test_publish_uses_dharma_excludes_flexible_goals_and_private_details(clean_db):
+def test_publish_uses_dharma_with_weekly_goals_and_no_private_details(clean_db):
     today = datetime.now(timezone.utc).date()
     create(TaskCreate(title="Practice", routine=Routine(kind="weekly", count=3)), 1, 1)
     create(TaskCreate(title="Parcel", description="Private details", kind="errand", scheduled_on=today), 1, 1)
@@ -34,7 +34,10 @@ def test_publish_uses_dharma_excludes_flexible_goals_and_private_details(clean_d
     sync.publish(provider, "UTC")
     items, start, end = provider.reconcile.call_args.args
     assert start <= today < end and (end-start).days == 42
-    assert len(items) == 1 and items[0].title == "Parcel"
+    assert start.weekday() == 0     # weekly goals are keyed by Monday, so none may fall before the window
+    assert [i.day for i in items if i.title == "Parcel"] == [today]
+    weeks = [i.day for i in items if i.weekly]
+    assert weeks and all(start <= day < end and day.weekday() == 0 for day in weeks)
     assert "Private details" not in str(items)
 
 
@@ -66,6 +69,14 @@ def test_google_reconciles_only_tagged_items_and_retries_after_lost_response(mon
     req.side_effect = [response(items=[saved, foreign, history]), response()]
     google.reconcile([], START, END)
     assert req.call_args.args[0] == "DELETE" and req.call_args.args[1].endswith("/own")
+
+
+def test_weekly_goal_spans_its_week_and_shows_progress():
+    goal = item(title="Climb", weekly=True, done=1, target=3)
+    event = sync._event(goal, "source")
+    assert event["summary"] == "Climb (1/3 this week)"
+    assert event["start"] == {"date": "2027-01-04"} and event["end"] == {"date": "2027-01-11"}
+    assert sync.summary(goal.model_copy(update={"done": 3})) == "✓ Climb"
 
 
 def test_timed_deadline_compares_instants_after_google_normalizes_offset():
