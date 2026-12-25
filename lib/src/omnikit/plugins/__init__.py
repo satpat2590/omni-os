@@ -72,6 +72,7 @@ from .registry import (
     register_plugin,
     unregister_plugin,
 )
+from .runtime import check_health, run_sync
 from .storage import (
     CompositeSink,
     JsonlDumpSink,
@@ -121,6 +122,8 @@ __all__ = [
     "SyncResult",
     "TransformHook",
     "apply_hooks",
+    "check_health",
+    "run_sync",
     "build_authorize_url",
     "compute_content_hash",
     "default_hook_registry",

@@ -905,3 +905,21 @@ def test_omni_does_not_take_over_a_plugin_atma_polls(clean_plugins, mock_wearabl
     plugins.report_plugin_health("mock_whoop", status="ok", sync_status="ok", streams=["cycles"])
     cfg = plugins.get_plugin_config("mock_whoop")
     assert cfg["managed_by"] == "atma" and set(cfg["streams"]) == {"workouts", "cycles"}
+
+
+def test_hook_error_returns_failure_without_advancing_atma_cursor(clean_plugins, mock_wearable):
+    from omnikit.plugins import register_pull_hook, unregister_hook
+
+    def broken(*args):
+        raise ValueError("invalid extension record")
+
+    plugins.enable_plugin("mock_whoop")
+    register_pull_hook("mock_whoop", "broken", broken)
+    try:
+        result = plugins.sync_plugin("mock_whoop", env={})
+    finally:
+        unregister_hook("mock_whoop", "broken")
+    assert result["ok"] is False
+    assert result["errors"] == ["extension hook failed: invalid extension record"]
+    assert plugins.list_sync_runs("mock_whoop")[0]["status"] == "failed"
+    assert plugins.get_plugin_config("mock_whoop")["cursor"] == {}

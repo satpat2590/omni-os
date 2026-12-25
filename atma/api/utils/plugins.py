@@ -12,41 +12,33 @@ Supports two operating modes seamlessly:
 """
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import sys
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from utils.db import Database, db as default_db
 
+if TYPE_CHECKING:
+    from omnikit.plugins import PluginManifest, PluginRecord, SyncResult
+    from omnikit.plugins.runtime import PullFailure
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+try:
+    from omni_plugin_sdk import _sdk
+except ModuleNotFoundError:
+    sys.path.insert(0, str(REPO_ROOT / "lib" / "src"))
+    from omni_plugin_sdk import _sdk
+
 MANAGED_BY_VALUES = ("atma", "omni")
 
 # A sync older than this no longer proves that the plugin works. The slowest schedule the app offers
 # is once a day, so this allows one missed run.
 SYNC_FRESH_FOR = timedelta(hours=48)
-
-
-def _sdk():
-    """Import ``omnikit.plugins``, falling back to this checkout's ``lib/src``."""
-    try:
-        import omnikit.plugins as sdk
-        return sdk
-    except ModuleNotFoundError:
-        lib_src = str(REPO_ROOT / "lib" / "src")
-        if lib_src not in sys.path:
-            sys.path.insert(0, lib_src)
-        importlib.invalidate_caches()
-        if "omnikit" in sys.modules and not hasattr(sys.modules["omnikit"], "plugins"):
-            existing_path = getattr(sys.modules["omnikit"], "__path__", None)
-            our_pkg = str(REPO_ROOT / "lib" / "src" / "omnikit")
-            if existing_path is not None and our_pkg not in existing_path:
-                existing_path.insert(0, our_pkg)
-        import omnikit.plugins as sdk
-        return sdk
 
 
 def _db(database: Optional[Database]) -> Database:
@@ -653,64 +645,6 @@ def enable_unconfigured_skip_logging() -> None:
     _sdk().enable_unconfigured_skip_logging()
 
 
-def _skip_unconfigured(
-    conn: Database,
-    *,
-    owner_id: int,
-    plugin_id: str,
-    existing: Optional[Mapping[str, Any]],
-    health_res: Any,
-    sync_run_id: Optional[int],
-    dry_run: bool,
-) -> Dict[str, Any]:
-    """Record a plugin with no credentials as not configured, not as a failed sync.
-
-    The info line is emitted only the first time (and on an explicit dry run).
-    A later scheduled tick stays quiet and still returns ok so the job can exit 0.
-    """
-    sdk = _sdk()
-    already = bool(existing and existing.get("last_sync_status") == sdk.NOT_CONFIGURED_STATUS)
-    detail = health_res.detail or sdk.NOT_CONFIGURED_REASON
-    if not dry_run:
-        if sync_run_id is not None:
-            # The run was opened before pull. Drop it: the status check only
-            # allows running/ok/failed, and a not-configured skip is neither ok data
-            # nor a failure.
-            conn.query(
-                "DELETE FROM public.plugin_sync_runs WHERE id = %s AND status = 'running'",
-                (int(sync_run_id),),
-            )
-        conn.query(
-            "UPDATE public.plugin_configs SET "
-            "  last_sync_status = %s, last_sync_error = NULL, "
-            "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, "
-            "  updated_at = NOW() "
-            "WHERE owner_id = %s AND plugin_id = %s",
-            (
-                sdk.NOT_CONFIGURED_STATUS,
-                sdk.NOT_CONFIGURED_STATUS,
-                detail,
-                health_res.checked_at,
-                int(owner_id),
-                plugin_id,
-            ),
-        )
-    announce = bool(dry_run or not already)
-    if announce:
-        sdk.log_unconfigured_skip(plugin_id)
-    return {
-        "ok": True,
-        "skipped": True,
-        "plugin_id": plugin_id,
-        "reason": sdk.NOT_CONFIGURED_REASON,
-        "status": sdk.NOT_CONFIGURED_STATUS,
-        "health_status": sdk.NOT_CONFIGURED_STATUS,
-        "records_pulled": 0,
-        "records_upserted": 0,
-        "announce": announce,
-    }
-
-
 def check_plugin_health(
     plugin_id: str,
     owner_id: int = 1,
@@ -728,9 +662,10 @@ def check_plugin_health(
     manifest = plugin.manifest()
     existing = _load_row(conn, owner_id, manifest.id)
     cfg = _build_sdk_config(plugin, existing)
-    result = plugin.health_check(cfg, _env_map(env))
-    if _sdk().is_unconfigured_health(result.status) and _synced_elsewhere(existing):
-        result = _health_from_sync(existing)
+    result = _sdk().check_health(
+        plugin, cfg, _env_map(env),
+        missing_credentials=(lambda: _health_from_sync(existing)) if _synced_elsewhere(existing) else None,
+    )
 
     if existing is None:
         _upsert_row(
@@ -893,60 +828,72 @@ def sync_plugin(
     managed_by = existing["managed_by"] if existing else "atma"
     sync_run_id: Optional[int] = None if dry_run else _start_sync_run(conn, owner_id, manifest.id, managed_by)
 
-    try:
-        pull_res = plugin.pull(cfg, _env_map(env), since=since_dt, cursor=prior_cursor)
-    except Exception as exc:  # noqa: BLE001
-        pull_res = sdk.SyncResult(
-            plugin_id=manifest.id,
-            ok=False,
-            errors=[f"plugin pull raised {type(exc).__name__}: {exc}"],
-        )
+    storage = _AtmaSync(
+        conn, owner_id, manifest, sync_run_id, prior_cursor,
+        existing.get("last_sync_status") if existing else None, run_dokim,
+    )
+    result = sdk.run_sync(plugin, cfg, _env_map(env), since=since_dt, storage=storage)
+    if result.get("skipped"):
+        result.update(records_pulled=0, records_upserted=0)
+    return result
 
-    if not pull_res.ok:
-        err_msg = "; ".join(pull_res.errors) or "plugin pull failed"
-        health_res = plugin.health_check(cfg, _env_map(env))
-        if _sdk().is_unconfigured_health(health_res.status):
-            return _skip_unconfigured(
-                conn,
-                owner_id=owner_id,
-                plugin_id=manifest.id,
-                existing=existing,
-                health_res=health_res,
-                sync_run_id=sync_run_id,
-                dry_run=dry_run,
-            )
-        health_status = health_res.status if not health_res.ok else "degraded"
-        health_detail = health_res.detail if not health_res.ok else err_msg
+
+@dataclass
+class _AtmaSync:
+    """One standalone poll, scoped to an Atma owner."""
+
+    conn: Database
+    owner_id: int
+    manifest: PluginManifest
+    sync_run_id: int | None
+    prior_cursor: dict
+    previous_status: str | None
+    run_dokim: bool
+
+    def save_skip(self, detail: str, checked_at: datetime) -> str | None:
+        conn, owner_id, manifest = self.conn, self.owner_id, self.manifest
+        sync_run_id, sdk = self.sync_run_id, _sdk()
+        conn.query(
+            "DELETE FROM public.plugin_sync_runs WHERE id = %s AND status = 'running'", (sync_run_id,),
+        )
+        conn.query(
+            "UPDATE public.plugin_configs SET "
+            "  last_sync_status = %s, last_sync_error = NULL, "
+            "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, "
+            "  updated_at = NOW() "
+            "WHERE owner_id = %s AND plugin_id = %s",
+            (
+                sdk.NOT_CONFIGURED_STATUS,
+                sdk.NOT_CONFIGURED_STATUS,
+                detail,
+                checked_at,
+                int(owner_id),
+                manifest.id,
+            ),
+        )
+        return self.previous_status
+
+    def fail(self, failure: PullFailure) -> dict:
+        conn, owner_id, manifest = self.conn, self.owner_id, self.manifest
+        sync_run_id = self.sync_run_id
         if sync_run_id is not None:
-            _finish_sync_run(conn, sync_run_id, status="failed", error=err_msg)
+            _finish_sync_run(conn, sync_run_id, status="failed", error=failure.message)
             conn.query(
                 "UPDATE public.plugin_configs SET "
                 "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, "
                 "  last_health_status = %s, last_health_detail = %s, last_health_at = %s, "
                 "  updated_at = NOW() "
                 "WHERE owner_id = %s AND plugin_id = %s",
-                (err_msg, health_status, health_detail, health_res.checked_at, int(owner_id), manifest.id),
+                (failure.message, failure.status, failure.detail, failure.checked_at, int(owner_id), manifest.id),
             )
         return {
-            "ok": False,
-            "plugin_id": manifest.id,
-            "sync_run_id": sync_run_id,
-            "records_pulled": 0,
-            "records_upserted": 0,
-            "errors": list(pull_res.errors),
-            "health_status": health_status,
+            "sync_run_id": sync_run_id, "records_pulled": 0, "records_upserted": 0,
+            "health_status": failure.status,
         }
 
-    try:
-        records_to_write = sdk.apply_hooks(
-            manifest.id,
-            pull_res.records,
-            cfg,
-            _env_map(env),
-            since=since_dt,
-            cursor=prior_cursor,
-        )
-    except Exception as exc:  # noqa: BLE001
+    def hook_error(self, exc: Exception) -> dict:
+        conn, owner_id, manifest = self.conn, self.owner_id, self.manifest
+        sync_run_id = self.sync_run_id
         err_msg = f"extension hook failed: {exc}"
         if sync_run_id is not None:
             _finish_sync_run(conn, sync_run_id, status="failed", error=err_msg)
@@ -965,81 +912,84 @@ def sync_plugin(
             "errors": [err_msg],
         }
 
-    # Preserve prior cursor on empty poll so in-progress workouts/delayed exports are never skipped.
-    next_cursor = dict(pull_res.next_cursor or {})
-    if not records_to_write:
-        if "last_sync_at" in prior_cursor:
-            next_cursor["last_sync_at"] = prior_cursor["last_sync_at"]
-        else:
-            next_cursor.pop("last_sync_at", None)
+    def write(self, pull_res: SyncResult, records_to_write: list[PluginRecord]) -> dict:
+        conn, owner_id, manifest = self.conn, self.owner_id, self.manifest
+        sync_run_id, prior_cursor = self.sync_run_id, self.prior_cursor
+        # Preserve prior cursor on empty poll so in-progress workouts/delayed exports are never skipped.
+        next_cursor = dict(pull_res.next_cursor or {})
+        if not records_to_write:
+            if "last_sync_at" in prior_cursor:
+                next_cursor["last_sync_at"] = prior_cursor["last_sync_at"]
+            else:
+                next_cursor.pop("last_sync_at", None)
 
-    if dry_run:
-        return {
-            "ok": True,
-            "dry_run": True,
-            "plugin_id": manifest.id,
-            "records_pulled": len(records_to_write),
-            "counts": dict(pull_res.counts),
-            "next_cursor": next_cursor,
-        }
+        if sync_run_id is None:
+            return {
+                "ok": True,
+                "dry_run": True,
+                "plugin_id": manifest.id,
+                "records_pulled": len(records_to_write),
+                "counts": dict(pull_res.counts),
+                "next_cursor": next_cursor,
+            }
 
-    try:
-        inserted, updated, skipped = _upsert_records(conn, owner_id, records_to_write, sync_version=sync_run_id)
-    except Exception as exc:  # noqa: BLE001
-        err_msg = f"record upsert failed: {exc}"
+        try:
+            inserted, updated, skipped = _upsert_records(conn, owner_id, records_to_write, sync_version=sync_run_id)
+        except Exception as exc:  # noqa: BLE001
+            err_msg = f"record upsert failed: {exc}"
+            _finish_sync_run(
+                conn,
+                sync_run_id,
+                status="failed",
+                records_pulled=len(records_to_write),
+                error=err_msg,
+            )
+            conn.query(
+                "UPDATE public.plugin_configs SET "
+                "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, updated_at = NOW() "
+                "WHERE owner_id = %s AND plugin_id = %s",
+                (err_msg, int(owner_id), manifest.id),
+            )
+            raise
+
+        upserted = inserted + updated
         _finish_sync_run(
             conn,
             sync_run_id,
-            status="failed",
+            status="ok",
             records_pulled=len(records_to_write),
-            error=err_msg,
+            records_upserted=upserted,
         )
         conn.query(
             "UPDATE public.plugin_configs SET "
-            "  last_sync_status = 'failed', last_sync_at = NOW(), last_sync_error = %s, updated_at = NOW() "
-            "WHERE owner_id = %s AND plugin_id = %s",
-            (err_msg, int(owner_id), manifest.id),
+            "  cursor = %s::jsonb, cursor_version = %s, last_sync_status = 'ok', last_sync_at = NOW(), "
+            "  last_sync_error = NULL, last_health_status = 'ok', last_health_detail = 'sync succeeded', "
+            "  last_health_at = NOW(), updated_at = NOW() "
+            "WHERE owner_id = %s AND plugin_id = %s AND %s > cursor_version",
+            (json.dumps(next_cursor, sort_keys=True), int(sync_run_id), int(owner_id), manifest.id, int(sync_run_id)),
         )
-        raise
+        out = {
+            "ok": True,
+            "plugin_id": manifest.id,
+            "sync_run_id": sync_run_id,
+            "records_pulled": len(pull_res.records),
+            "records_upserted": upserted,
+            "records_inserted": inserted,
+            "records_updated": updated,
+            "records_skipped": skipped,
+            "counts": dict(pull_res.counts),
+            "next_cursor": next_cursor,
+        }
+        if self.run_dokim and manifest.atma_compat.compatible:
+            from utils import dokim_runner
 
-    upserted = inserted + updated
-    _finish_sync_run(
-        conn,
-        sync_run_id,
-        status="ok",
-        records_pulled=len(records_to_write),
-        records_upserted=upserted,
-    )
-    conn.query(
-        "UPDATE public.plugin_configs SET "
-        "  cursor = %s::jsonb, cursor_version = %s, last_sync_status = 'ok', last_sync_at = NOW(), "
-        "  last_sync_error = NULL, last_health_status = 'ok', last_health_detail = 'sync succeeded', "
-        "  last_health_at = NOW(), updated_at = NOW() "
-        "WHERE owner_id = %s AND plugin_id = %s AND %s > cursor_version",
-        (json.dumps(next_cursor, sort_keys=True), int(sync_run_id), int(owner_id), manifest.id, int(sync_run_id)),
-    )
-    out = {
-        "ok": True,
-        "plugin_id": manifest.id,
-        "sync_run_id": sync_run_id,
-        "records_pulled": len(pull_res.records),
-        "records_upserted": upserted,
-        "records_inserted": inserted,
-        "records_updated": updated,
-        "records_skipped": skipped,
-        "counts": dict(pull_res.counts),
-        "next_cursor": next_cursor,
-    }
-    if run_dokim and manifest.atma_compat.compatible:
-        from utils import dokim_runner
-
-        out["dokim"] = dokim_runner.run_dokim_checks(
-            conn,
-            owner_id=owner_id,
-            provider_id=manifest.id,
-            force_due=True,
-        )
-    return out
+            out["dokim"] = dokim_runner.run_dokim_checks(
+                conn,
+                owner_id=owner_id,
+                provider_id=manifest.id,
+                force_due=True,
+            )
+        return out
 
 
 def sync_all_plugins(
