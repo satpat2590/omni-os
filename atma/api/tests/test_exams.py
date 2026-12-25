@@ -11,7 +11,7 @@ import httpx
 import pytest
 from jsonschema import Draft202012Validator
 
-from main import complete_task_record
+from utils.dharma import complete_task_record
 from utils import connections, dokim, dokim_groups, dokim_signals, exams, plugins, taxonomy
 from utils.data import CompletionData
 

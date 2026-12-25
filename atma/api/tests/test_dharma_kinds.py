@@ -189,7 +189,7 @@ def _tags(db, task_id):
 
 
 def test_an_errand_is_tracked_but_earns_nothing(clean_db, offline_router):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
 
     row = governance.create(TaskCreate(title="Wash the dishes"), 1, 1)
     assert row["category"] == "errand" and row["kind"] == "errand"
@@ -203,7 +203,7 @@ def test_an_errand_is_tracked_but_earns_nothing(clean_db, offline_router):
 
 
 def test_growth_still_earns_points(clean_db, offline_router):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
 
     row = governance.create(TaskCreate(title="Practice Hiragana Alphabet", priority=4), 1, 1)
     assert row["kind"] == "task" and row["category"] == "mental" and _tags(clean_db, row["id"])

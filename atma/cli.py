@@ -494,7 +494,7 @@ def _cmd_tree_sync(args: argparse.Namespace) -> int:
 def _cmd_tree_points(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from main import build_skill_tree_payload
+    from utils.skill_tree import build_skill_tree_payload
 
     payload = build_skill_tree_payload(credit=args.credit, owner_id=_owner_id())
     if args.json:
@@ -1259,10 +1259,9 @@ def _cmd_task_reclassify(args: argparse.Namespace) -> int:
 def _cmd_task_complete(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
-    from fastapi import HTTPException
-    from main import complete_task_record
     from utils.data import CompletionData
     from utils.db import db
+    from utils.dharma import DharmaError, complete_task_record
 
     task_id = args.id
     notes = args.notes
@@ -1296,7 +1295,7 @@ def _cmd_task_complete(args: argparse.Namespace) -> int:
             task_id,
             CompletionData(notes=notes or "", quality=quality),
         )
-    except HTTPException as exc:
+    except DharmaError as exc:
         if exc.status_code == 404:
             raise LookupError(str(exc.detail)) from exc
         raise RuntimeError(str(exc.detail)) from exc

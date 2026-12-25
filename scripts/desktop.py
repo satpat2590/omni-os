@@ -378,7 +378,7 @@ def operation(action, data):
     from utils.routines import Routine, progress
     from utils.daily import tag_paths
     from utils.db import db
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     if action in ("add","edit") and not data["title"].strip():
         raise ValueError("Enter a task title.")
     uid = owner_id()

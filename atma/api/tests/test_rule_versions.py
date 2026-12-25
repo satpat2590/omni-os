@@ -96,7 +96,7 @@ def test_versions_are_append_only(clean_db):
 
 
 def test_assessments_cite_the_version_they_used_and_keep_it_after_an_edit(clean_db):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     from utils.data import CompletionData
 
     row = create(TaskCreate(title="Lift", category="physical", verification=SPEC), 1, 1, reporter="cli")
@@ -144,7 +144,7 @@ def test_assessments_cite_the_version_they_used_and_keep_it_after_an_edit(clean_
 
 
 def test_a_check_keeps_the_rule_version_it_was_queued_with(clean_db):
-    from main import complete_task_record
+    from utils.dharma import complete_task_record
     from utils.data import CompletionData
 
     row = create(

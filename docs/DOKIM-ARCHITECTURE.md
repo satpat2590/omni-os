@@ -171,7 +171,7 @@ physical/strength-training]` shows them, and `atma soul-tree validate` checks th
 
 ### 4. Corroboration, Check Queue & Invariants
 
-When `main.complete_task_record()` records an `unverified` or `self_verified` completion for a task
+When `utils/dharma.py`'s `complete_task_record()` records an `unverified` or `self_verified` completion for a task
 that resolves to an automated Dokim rule, it atomically enqueues a `pending` row in
 `public.dokim_checks` (deduplicated per `(owner_id, completion_id)` via a partial unique index).
 

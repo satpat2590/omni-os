@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from main import complete_task_record
+from utils.dharma import complete_task_record
 from utils import dokim, dokim_groups, dokim_rules, dokim_runner, taxonomy
 from utils.data import CompletionData
 

@@ -5,11 +5,10 @@ from pathlib import Path
 
 import psycopg2
 import pytest
-from fastapi import HTTPException
 from psycopg2.extras import Json
 
 import scripts.auto_verify as auto_verify
-from main import complete_task_record
+from utils.dharma import DharmaError, complete_task_record
 from utils import connections, dokim, governance
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.routines import Routine
@@ -364,7 +363,7 @@ def test_a_policy_can_refuse_a_channel(clean_db, monkeypatch):
     complete_task = _bridge(monkeypatch)
     _, secret = connections.issue("remote-bot", ["check_in"])
     tid = _task(clean_db, verification={"accept": ["owner"]})
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(DharmaError) as refused:
         complete_task(secret, "r-1", tid)
     assert refused.value.status_code == 403
     assert _rows(clean_db, tid) == []

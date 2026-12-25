@@ -296,7 +296,7 @@ def test_cli_tree_points_and_desktop_tree_stats(clean_db):
 
 def test_completion_earns_points_uses_book_credit_sign():
     """Counters key off the sign of stored points, not the credit-filter total."""
-    from main import _completion_earns_points
+    from utils.dharma import _completion_earns_points
 
     assert _completion_earns_points(1)
     assert _completion_earns_points(10)
@@ -419,7 +419,7 @@ def test_zero_point_completions_are_excluded_from_counters(clean_db):
     root_verified = client.get("/api/skill-tree", params={"credit": "verified"}).json()
     assert root_verified["points"] == 2              # 10 + -8
 
-    from main import build_skill_tree_payload
+    from utils.skill_tree import build_skill_tree_payload
 
     owned = build_skill_tree_payload(owner_id=1)
     assert (owned["completed_tasks"], owned["verified_completions"]) == (4, 1)

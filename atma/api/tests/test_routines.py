@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from main import app, complete_task_record
+from main import app
+from utils.dharma import complete_task_record
 from utils import auth, governance
 from utils.daily import run
 from utils.data import TaskCreate
@@ -50,12 +51,12 @@ def test_concurrent_weekly_and_revision_history(clean_db):
 
 
 def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
-    import main
+    from utils import dharma
     class Clock(datetime):
         @classmethod
         def now(cls,tz=None):
             return clock
-    monkeypatch.setattr(main, "datetime", Clock)
+    monkeypatch.setattr(dharma, "datetime", Clock)
     clock = datetime(2027,1,4,12,tzinfo=timezone.utc)
     task = governance.create(TaskCreate(title="Practice guitar",routine=Routine(kind="weekly",count=3)),1,1)
     awards = []

@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
-from main import app, complete_task_record
+from main import app
+from utils.dharma import complete_task_record
 from utils import auth, dokim
 from utils.data import CompletionData, CompletionEvidence
 
