@@ -1064,9 +1064,21 @@ def test_hook_error_raises_and_closes_core_sync(omni_db_url, mock_plugin):
     register_pull_hook("mock_whoop", "broken", broken)
     try:
         with pytest.raises(PluginCoreError, match="extension hook failed: invalid extension record"):
-            mgr.sync("mock_whoop", ignore_cooldown=True)
+            mgr.sync("mock_whoop", ignore_cooldown=True, record_core_run=True)
         run = mgr.list_sync_runs("mock_whoop", limit=1)[0]
         assert run["status"] == "failed" and run["ended_at"] is not None
+
+        conn = psycopg2.connect(omni_db_url)
+        with conn.cursor() as cur:
+            cur.execute(
+                "select status, ended_at, reason from core.runs "
+                "where job = 'plugin:mock_whoop' order by id desc limit 1"
+            )
+            status, ended_at, reason = cur.fetchone()
+            assert status == "failed"
+            assert ended_at is not None
+            assert "invalid extension record" in (reason or "")
+        conn.close()
     finally:
         unregister_hook("mock_whoop", "broken")
         mgr.disable("mock_whoop")
