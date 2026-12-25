@@ -95,6 +95,8 @@ describe("Host Control, Raga & CommandPalette", () => {
       release: "0.4.0",
       commit: "abcdef1234",
       min_desktop_version: "0.5.0",
+      host_name: "Home Studio",
+      host_platform: "linux",
       capabilities: ["atma", "host"],
       installed_domains: [],
     };
@@ -112,6 +114,8 @@ describe("Host Control, Raga & CommandPalette", () => {
     );
 
     expect(await screen.findByText("0.4.0")).toBeInTheDocument();
+    expect(screen.getByText("Home Studio")).toBeInTheDocument();
+    expect(screen.getByText("linux")).toBeInTheDocument();
     expect(screen.getByText("$1.45")).toBeInTheDocument();
     // The web app is the host's own build, so it never asks to be updated.
     expect(screen.queryByText(/recommends client version/i)).not.toBeInTheDocument();
@@ -378,6 +382,36 @@ describe("Host Control, Raga & CommandPalette", () => {
     await userEvent.click(screen.getByRole("button", { name: /Open Raga Studio/i }));
     await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Opened Raga Studio"));
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("shows Windows-appropriate Raga install instructions when not installed on Windows", async () => {
+    const summary = {
+      available: false,
+      configured: false,
+      tracks_count: 0,
+      recent_plays: [],
+      top_artists: [],
+      last_synced_at: null,
+      desktop_bundle_id: "org.omnios.raga",
+    };
+    const invoke = vi.fn(async (cmd: string, args?: { req?: { url: string } }) => {
+      if (cmd === "check_domain_app") {
+        return { installed: false, path: null, platform: "windows" };
+      }
+      if (cmd === "lan_fetch") {
+        const found = args?.req?.url.endsWith("/api/host/domains/raga/summary");
+        return { status: found ? 200 : 404, headers: {}, body: found ? JSON.stringify(summary) : "{}" };
+      }
+      return null;
+    });
+    setPlatformForTest(createTauriPlatformBridge(invoke as never));
+    vi.stubGlobal("fetch", vi.fn());
+
+    render(<RagaDomain conn={VIEWER_CONN} onFlash={vi.fn()} />);
+
+    expect(await screen.findByText(/Install Raga Desktop for Windows/i)).toBeInTheDocument();
+    expect(screen.queryByText(/into Applications/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("org.omnios.raga")).not.toBeInTheDocument();
   });
 
   it("filters workspaces and Soul Tree leaves inside CommandPalette", async () => {

@@ -86,6 +86,20 @@ function loadInitialRailCollapsed(): boolean {
   }
 }
 
+function activeHostLabel(conn: Connection, caps: HostCapabilities | null | undefined): string {
+  let bridgeHost = conn.bridge;
+  try {
+    bridgeHost = new URL(conn.bridge).host;
+  } catch {
+    // keep raw string fallback
+  }
+  const customLabel = conn.label?.trim();
+  if (customLabel && customLabel !== bridgeHost) return customLabel;
+  const hostName = caps?.host_name?.trim();
+  if (hostName) return hostName;
+  return customLabel || bridgeHost || "Omni Host";
+}
+
 function breadcrumbFor(view: View): { section: string; page: string } {
   switch (view.name) {
     case "tree":
@@ -683,7 +697,7 @@ export function App() {
                 aria-label="Switch host profile"
               >
                 <Server className="h-3.5 w-3.5" style={{ color: "var(--lime)" }} aria-hidden="true" />
-                <span className="max-w-[9rem] truncate">{conn.label || new URL(conn.bridge).host}</span>
+                <span className="max-w-[9rem] truncate">{activeHostLabel(conn, hostCaps)}</span>
                 <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
               </button>
 

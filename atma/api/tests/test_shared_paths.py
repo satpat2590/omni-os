@@ -75,3 +75,44 @@ def test_cli_archive_leaves_another_owners_task_alone(clean_db, cli):
     code, error = cli("task", "archive", str(theirs["id"]))
     assert code != 0 and "not found" in error
     assert clean_db.query("select is_active from tasks where id=%s", (theirs["id"],))[0]["is_active"] is True
+
+
+def _seed_owners(clean_db):
+    clean_db.query("insert into users (id, name, user_type) values (2, 'Other', 'human')")
+    mine = governance.create(TaskCreate(title="Mine"), 1, 1)
+    theirs = governance.create(TaskCreate(title="Theirs"), 2, 2)
+    legacy = governance.create(TaskCreate(title="Legacy"), None, None)
+    return mine, theirs, legacy
+
+
+def test_cli_show_scopes_to_the_current_owner(clean_db, cli):
+    mine, theirs, legacy = _seed_owners(clean_db)
+    code, shown = cli("task", "show", str(mine["id"]))
+    assert code == 0 and shown["id"] == mine["id"]
+    code, error = cli("task", "show", str(theirs["id"]))
+    assert code != 0 and "not found" in error
+    code, shown = cli("task", "show", str(legacy["id"]))
+    assert code == 0 and shown["id"] == legacy["id"]
+
+
+def test_cli_edit_scopes_to_the_current_owner(clean_db, cli):
+    mine, theirs, legacy = _seed_owners(clean_db)
+    code, edited = cli("task", "edit", str(mine["id"]), "--title", "Mine updated")
+    assert code == 0 and edited["title"] == "Mine updated"
+    code, error = cli("task", "edit", str(theirs["id"]), "--title", "Stolen")
+    assert code != 0 and "not found" in error
+    assert clean_db.query("select title from tasks where id=%s", (theirs["id"],))[0]["title"] == "Theirs"
+    code, edited = cli("task", "edit", str(legacy["id"]), "--title", "Legacy updated")
+    assert code == 0 and edited["title"] == "Legacy updated"
+
+
+def test_cli_complete_scopes_to_the_current_owner(clean_db, cli):
+    mine, theirs, legacy = _seed_owners(clean_db)
+    code, done = cli("task", "complete", str(mine["id"]))
+    assert code == 0 and done["task_id"] == mine["id"]
+    code, error = cli("task", "complete", str(theirs["id"]))
+    assert code != 0 and "not found" in error.lower()
+    assert clean_db.query("select is_active from tasks where id=%s", (theirs["id"],))[0]["is_active"] is True
+    assert clean_db.query("select count(*) as n from task_completions where task_id=%s", (theirs["id"],))[0]["n"] == 0
+    code, done = cli("task", "complete", str(legacy["id"]))
+    assert code == 0 and done["task_id"] == legacy["id"]
