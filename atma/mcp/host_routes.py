@@ -52,31 +52,6 @@ _KNOWN_DOMAIN_META: dict[str, dict[str, Any]] = {
     },
 }
 
-_CLASSIFIER_DEFAULT: dict[str, Any] = {
-    "mode": "local",
-    "provider": "local",
-    "endpoint": "https://openrouter.ai/api/v1",
-    "model": "",
-    "max_calls_per_pass": 10,
-    "share_growth_context": False,
-}
-
-_LEGACY_MODE_TO_API: dict[str, str] = {
-    "offline": "local",
-    "compatible": "hybrid",
-    "static": "static",
-    "local": "local",
-    "hybrid": "hybrid",
-    "api": "api",
-}
-
-_API_MODE_TO_LEGACY: dict[str, str] = {
-    "static": "static",
-    "local": "offline",
-    "hybrid": "compatible",
-    "api": "api",
-}
-
 ClassifierMode = Literal["static", "local", "hybrid", "api"]
 
 
@@ -723,6 +698,13 @@ def _build_domains(env: Mapping[str, str]) -> list[dict[str, Any]]:
     return items
 
 
+def _classifier_settings():
+    _ensure_import_paths()
+    from omnikit import classifier_settings
+
+    return classifier_settings
+
+
 def _read_classifier_raw(env: Mapping[str, str]) -> dict[str, Any]:
     path = _classifier_config_path(env)
     if not path.is_file():
@@ -734,41 +716,20 @@ def _read_classifier_raw(env: Mapping[str, str]) -> dict[str, Any]:
         return {}
 
 
+def _load_classifier_settings(env: Mapping[str, str]) -> dict[str, Any]:
+    settings = _classifier_settings()
+    path = _classifier_config_path(env)
+    raw = _read_classifier_raw(env)
+    normalized = settings.normalize(raw)
+    if path.is_file() and settings.needs_migration(raw):
+        settings.save(path, normalized)
+        return settings.load(path, migrate=False)
+    return normalized
+
+
 def _public_classifier_config(raw: Mapping[str, Any], env: Mapping[str, str]) -> dict[str, Any]:
-    raw_mode = str(raw.get("mode") or _CLASSIFIER_DEFAULT["mode"]).strip().lower()
-    mode = _LEGACY_MODE_TO_API.get(raw_mode, "local")
-    provider = str(raw.get("provider") or ("local" if mode in ("static", "local") else "openrouter")).strip()
-    endpoint = str(raw.get("endpoint") if raw.get("endpoint") is not None else _CLASSIFIER_DEFAULT["endpoint"]).strip()
-    model = str(raw.get("model") or "").strip()
-    raw_limit = raw.get("max_calls_per_pass", raw.get("limit", _CLASSIFIER_DEFAULT["max_calls_per_pass"]))
-    try:
-        max_calls = int(raw_limit)
-    except (TypeError, ValueError):
-        max_calls = int(_CLASSIFIER_DEFAULT["max_calls_per_pass"])
-    max_calls = max(1, min(100, max_calls))
-    share_ctx = bool(raw.get("share_growth_context", raw.get("shareContext", False)))
     # scripts/classifier.py passes only the file's key to the provider; environment keys are not a fallback.
-    api_key_configured = bool(str(raw.get("key") or "").strip())
-    return {
-        "mode": mode,
-        "provider": provider,
-        "endpoint": endpoint,
-        "model": model,
-        "max_calls_per_pass": max_calls,
-        "share_growth_context": share_ctx,
-        "api_key_configured": api_key_configured,
-    }
-
-
-def _validate_endpoint(endpoint: str) -> str:
-    cleaned = endpoint.strip().rstrip("/")
-    if not cleaned:
-        return ""
-    _ensure_import_paths()
-    from omnikit.providers import endpoint_url
-
-    endpoint_url(cleaned)
-    return cleaned
+    return _classifier_settings().public_host(raw)
 
 
 def _raga_fallback(*, configured: bool = False) -> dict[str, Any]:
@@ -1178,7 +1139,7 @@ def list_host_ledger(
 
 def get_host_classifier(credential: str, *, connections_mod, env: Mapping[str, str]) -> dict[str, Any]:
     connections_mod.read_identity(credential)
-    return _public_classifier_config(_read_classifier_raw(env), env)
+    return _public_classifier_config(_load_classifier_settings(env), env)
 
 
 def patch_host_classifier(
@@ -1192,80 +1153,13 @@ def patch_host_classifier(
     if not body.model_fields_set:
         raise ValueError("Supply at least one classifier setting to update.")
 
+    settings = _classifier_settings()
     raw = _read_classifier_raw(env)
-    current = _public_classifier_config(raw, env)
-    fields = body.model_fields_set
-
-    mode = body.mode if "mode" in fields and body.mode is not None else current["mode"]
-    if "provider" in fields and body.provider is not None:
-        provider = body.provider.strip()
-        if not provider:
-            raise ValueError("Enter a classifier provider.")
-    else:
-        provider = current["provider"]
-    if "endpoint" in fields and body.endpoint is not None:
-        endpoint = _validate_endpoint(body.endpoint)
-    else:
-        endpoint = current["endpoint"]
-    model = (
-        body.model.strip()
-        if "model" in fields and body.model is not None
-        else current["model"]
-    )
-    max_calls = (
-        body.max_calls_per_pass
-        if "max_calls_per_pass" in fields and body.max_calls_per_pass is not None
-        else current["max_calls_per_pass"]
-    )
-
-    destination_changed = endpoint != current["endpoint"] or provider != current["provider"]
-    if destination_changed:
-        # A key or sharing permission belongs to the destination that was approved, not the new one.
-        share_ctx = False
-    else:
-        share_ctx = (
-            body.share_growth_context
-            if "share_growth_context" in fields and body.share_growth_context is not None
-            else current["share_growth_context"]
-        )
-
-    api_key_supplied = "api_key" in fields and body.api_key is not None
-    clear_api_key = bool(body.clear_api_key) if "clear_api_key" in fields else False
-    if api_key_supplied and clear_api_key:
-        raise ValueError("Provide either api_key or clear_api_key, not both.")
-    new_key = body.api_key.strip() if api_key_supplied else None
-    if api_key_supplied and not new_key:
-        raise ValueError("API key cannot be empty; use clear_api_key to remove it.")
-
-    legacy_mode = _API_MODE_TO_LEGACY[mode]
-    if legacy_mode in ("compatible", "api") and not model:
-        raise ValueError("Enter the model ID for Hybrid or API mode.")
-
-    if destination_changed:
-        key = new_key or ""
-    elif clear_api_key:
-        key = ""
-    elif api_key_supplied:
-        key = new_key or ""
-    else:
-        key = str(raw.get("key") or "").strip()
-
-    updated_raw = dict(raw)
-    updated_raw["mode"] = legacy_mode
-    updated_raw["provider"] = provider
-    updated_raw["endpoint"] = endpoint
-    updated_raw["model"] = model
-    updated_raw["max_calls_per_pass"] = int(max_calls)
-    updated_raw["limit"] = int(max_calls)
-    updated_raw["share_growth_context"] = bool(share_ctx)
-    updated_raw["shareContext"] = bool(share_ctx)
-    if key:
-        updated_raw["key"] = key
-    else:
-        updated_raw.pop("key", None)
-
-    _atomic_write_text(_classifier_config_path(env), json.dumps(updated_raw, indent=2, sort_keys=True) + "\n", mode=0o600)
-    return _public_classifier_config(updated_raw, env)
+    patch = {field: getattr(body, field) for field in body.model_fields_set}
+    updated = settings.apply_host_patch(raw, patch)
+    path = _classifier_config_path(env)
+    settings.save(path, updated)
+    return settings.public_host(updated)
 
 
 def get_raga_domain_summary(credential: str, *, connections_mod, env: Mapping[str, str]) -> dict[str, Any]:

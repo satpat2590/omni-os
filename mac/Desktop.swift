@@ -42,6 +42,20 @@ struct ClassifierSettings: Decodable {
     var mode: String, endpoint: String, model: String, limit: Int, daily: Bool, hasKey: Bool
     var currentState: String, idealState: String, shareContext: Bool, nlpReady: Bool
     var report: ClassificationReport
+    var max_calls_per_pass: Int?
+    var share_growth_context: Bool?
+    var canonical_mode: String?
+
+    var resolvedMode: String {
+        let raw = (canonical_mode ?? mode).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch raw {
+        case "offline", "local": return "local"
+        case "compatible", "hybrid": return "hybrid"
+        default: return raw
+        }
+    }
+    var resolvedLimit: Int { max_calls_per_pass ?? limit }
+    var resolvedShareContext: Bool { share_growth_context ?? shareContext }
 }
 private struct WatchRevision: Decodable { let revision: Int }
 struct Snapshot: Decodable {
@@ -479,32 +493,32 @@ struct ClassifierForm: View {
     init(store: Store, settings: ClassifierSettings) {
         self.store = store
         self.settings = settings
-        _mode = State(initialValue:settings.mode)
+        _mode = State(initialValue:settings.resolvedMode)
         _endpoint = State(initialValue:settings.endpoint)
         _model = State(initialValue:settings.model)
-        _limit = State(initialValue:settings.limit)
+        _limit = State(initialValue:settings.resolvedLimit)
         _daily = State(initialValue:settings.daily)
         _currentState = State(initialValue:settings.currentState)
         _idealState = State(initialValue:settings.idealState)
-        _shareContext = State(initialValue:settings.shareContext)
+        _shareContext = State(initialValue:settings.resolvedShareContext)
     }
 
     var body: some View {
         Section("Atma classification") {
             Picker("Classifier", selection:$mode) {
                 Text("Static activities · offline").tag("static")
-                Text("Local NLP · free").tag("offline")
-                Text("Local NLP + API for uncertain tasks").tag("compatible")
+                Text("Local NLP · free").tag("local")
+                Text("Local NLP + API for uncertain tasks").tag("hybrid")
                 Text("API for all free-form tasks").tag("api")
             }
-            if (mode == "offline" || mode == "compatible") && !settings.nlpReady {
+            if (mode == "local" || mode == "hybrid") && !settings.nlpReady {
                 Button("Download offline NLP models (about 120 MB)") { store.request("installNLP") }
             }
             if mode != "static" {
                 TextField("Current situation (optional)",text:$currentState,axis:.vertical)
                 TextField("What do you want to work toward? (optional)",text:$idealState,axis:.vertical)
             }
-            if mode == "compatible" || mode == "api" {
+            if mode == "hybrid" || mode == "api" {
                 TextField("API base URL",text:$endpoint)
                 TextField("Model ID",text:$model)
                 SecureField(settings.hasKey ? "Replace saved API key" : "API key (optional for local models)",text:$key)
@@ -517,10 +531,12 @@ struct ClassifierForm: View {
             Toggle("Classify daily at 3 AM",isOn:$daily)
             HStack {
                 Button("Save settings") {
-                    store.request("classifierSave",["mode":mode,"endpoint":endpoint,"model":model,"key":key,"forgetKey":forget,"daily":daily,"limit":limit,
-                        "currentState":currentState,"idealState":idealState,"shareContext":shareContext]) {
+                    store.request("classifierSave",["mode":mode,"endpoint":endpoint,"model":model,"key":key,"forgetKey":forget,"daily":daily,
+                        "max_calls_per_pass":limit,"limit":limit,
+                        "currentState":currentState,"idealState":idealState,
+                        "share_growth_context":shareContext,"shareContext":shareContext]) {
                         key=""; forget=false
-                        shareContext=store.data.classifier?.shareContext ?? false
+                        shareContext=store.data.classifier?.resolvedShareContext ?? false
                     }
                 }
                 Button("Classify now") { store.request("classify") }.disabled(!store.data.running)

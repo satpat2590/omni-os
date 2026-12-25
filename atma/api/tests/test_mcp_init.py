@@ -127,12 +127,13 @@ def test_leftover_env_and_base_url_do_not_hijack_the_bridge(clean_db, tmp_path):
     assert "atma_remote_server" not in done.stderr
 
 
-def test_legacy_remote_requires_explicit_opt_in(clean_db):
+def test_legacy_remote_opt_in_no_longer_starts_a_second_server(clean_db):
     done = _run_launcher(_launcher_env(ATMA_LEGACY_REMOTE_MCP="1"))
     assert done.returncode != 0
-    assert done.stdout == ""
-    assert "ATMA_BASE_URL must be set" in done.stderr
-    assert "ATMA_CONNECTION_FILE" not in done.stderr
+    line = _one_stderr_line(done)
+    assert "ATMA_CONNECTION_FILE" in line
+    assert "ATMA_BASE_URL must be set" not in done.stderr
+    assert "atma_remote_server" not in done.stderr
 
 
 @pytest.mark.asyncio

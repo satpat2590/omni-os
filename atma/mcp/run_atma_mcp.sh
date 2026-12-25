@@ -23,12 +23,8 @@ if [ -z "$python" ]; then
     fi
 fi
 
-# The legacy REST stdio server is opt-in. A leftover .env or ATMA_BASE_URL must not
-# divert a documented client away from the installed bridge.
-if [ "${ATMA_LEGACY_REMOTE_MCP:-}" = "1" ]; then
-    exec "$python" "$dir/atma_remote_server.py"
-fi
-
+# A leftover .env or ATMA_BASE_URL must not divert a documented client away from
+# the installed bridge.
 transport=${ATMA_TRANSPORT:-stdio}
 case $transport in
     stdio|streamable-http) ;;
