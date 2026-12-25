@@ -1,5 +1,6 @@
 import {
   Bot,
+  CalendarDays,
   Laptop,
   LogOut,
   Moon,
@@ -16,6 +17,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Connection, type ConnectionSummary, can, type WebUser } from "../api/client";
 import { type HostProfile, platform } from "../platform";
+import { CalendarFeed } from "./CalendarFeed";
 import { Plugins } from "./Plugins";
 
 interface Props {
@@ -168,7 +170,9 @@ export function Settings({
   }
 
   const activeConnections = (connections ?? []).filter((c) => c.active);
-  const externalGuides = activeConnections.filter((c) => !isWebSessionName(c.name));
+  const isFeed = (c: ConnectionSummary) => c.permissions.includes("calendar_feed");
+  const calendarFeeds = activeConnections.filter(isFeed);
+  const externalGuides = activeConnections.filter((c) => !isWebSessionName(c.name) && !isFeed(c));
   const webSessions = activeConnections.filter((c) => isWebSessionName(c.name));
 
   return (
@@ -344,6 +348,8 @@ export function Settings({
         </div>
       </section>
 
+      {isOwner && <CalendarFeed conn={conn} onCreated={loadConnections} />}
+
       {/* 2. Connected Guides & Devices */}
       <section aria-labelledby="connections-heading" className="space-y-4">
         <div className="space-y-1">
@@ -384,6 +390,7 @@ export function Settings({
           <div className="space-y-4">
             {[
               { label: "External guides & agents", items: externalGuides, kind: "guide" as const },
+              { label: "Calendar feeds", items: calendarFeeds, kind: "feed" as const },
               { label: "Web sessions & devices", items: webSessions, kind: "web" as const },
             ]
               .filter((group) => group.items.length > 0)
@@ -398,7 +405,9 @@ export function Settings({
                       >
                         <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            {group.kind === "guide" ? (
+                            {group.kind === "feed" ? (
+                              <CalendarDays className="h-4 w-4 shrink-0" style={{ color: "var(--lime)" }} />
+                            ) : group.kind === "guide" ? (
                               <Bot className="h-4 w-4 shrink-0" style={{ color: "var(--accent-sapphire)" }} />
                             ) : (
                               <Laptop

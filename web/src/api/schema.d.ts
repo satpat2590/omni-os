@@ -278,6 +278,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a private link that calendar apps subscribe to (owner-only). Revoke it as a connection
+         * @description Needs the `manage,confirm` permission.
+         */
+        post: operations["createCalendarFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dharma as an iCalendar file, by a feed's private link */
+        get: operations["calendarFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -2333,6 +2370,14 @@ export interface components {
             description?: string | null;
         };
         /**
+         * NewCalendarFeed
+         * @description The body of ``POST /api/calendar/feeds``: a name to know the feed by when revoking it.
+         */
+        NewCalendarFeed: {
+            /** Name */
+            name: string;
+        };
+        /**
          * NewExam
          * @description ``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.
          */
@@ -3137,7 +3182,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            permissions: ("check_in" | "confirm" | "log_external" | "manage" | "read")[];
+            permissions: ("calendar_feed" | "check_in" | "confirm" | "log_external" | "manage" | "read")[];
             /** Format: date-time */
             created_at: string;
             last_used_at?: string | null;
@@ -3147,6 +3192,12 @@ export interface components {
             is_current: boolean;
         } & {
             [key: string]: unknown;
+        };
+        CalendarFeed: {
+            /** Format: uuid */
+            id: string;
+            /** @description The private link to subscribe to. Shown once */
+            url: string;
         };
         HostDomainSummary: {
             slug: string;
@@ -3937,6 +3988,58 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    createCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCalendarFeed"];
+            };
+        };
+        responses: {
+            /** @description Created: keep the link */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarFeed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    calendarFeed: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description iCalendar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
         };
     };

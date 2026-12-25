@@ -12,14 +12,16 @@ else ``web/dist`` once built); served from elsewhere, its origin must pass the C
 import asyncio
 import hashlib
 import importlib.util
+import logging
 import os
+import re
 import ssl
 import sys
 import threading
 import time
 from collections import deque
 from contextvars import ContextVar
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -34,7 +36,7 @@ from starlette.datastructures import QueryParams
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Match, Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -82,7 +84,7 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from utils import agenda, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
+from utils import agenda, calendar_sync, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.dharma import (
     complete_task_record,
@@ -115,6 +117,7 @@ PUBLIC_PATHS = (
     "/api/auth/status",
     "/api/auth/login",
     "/api/openapi.json",
+    "/api/calendar.ics",        # calendar apps can't send a bearer token: its handler checks ?key=
 )
 # MCP clients probe these after a 401. They must not themselves require a bearer token,
 # or OAuth-discovery clients close the connection before a pre-issued credential can be used.
@@ -212,6 +215,17 @@ class CalendarQuery(QueryModel):
     start: date
     days: Annotated[int, Field(ge=1, le=42)] = 7
     timezone: str = "UTC"
+
+
+class CalendarFeedQuery(QueryModel):
+    """``GET /api/calendar.ics``: the key from a feed's private link."""
+    key: str
+
+
+class NewCalendarFeed(BaseModel):
+    """The body of ``POST /api/calendar/feeds``: a name to know the feed by when revoking it."""
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, Field(min_length=1, max_length=80)]
 
 
 class CompletionsQuery(QueryModel):
@@ -1293,6 +1307,49 @@ async def rest_auth_login(request: Request):
     )
 
 
+async def rest_create_calendar_feed(request: Request):
+    """Answers with the private link once; only its digest is stored."""
+    def create(name):
+        _require_owner_permissions(credential_of(request))
+        feed_id, key = connections.issue_calendar_feed(f"Calendar: {name}")
+        return {"id": feed_id, "url": f"{_base_url(request)}/api/calendar.ics?key={key}"}
+    try:
+        body = NewCalendarFeed.model_validate(await read_body(request))
+    except ValidationError as exc:
+        return invalid("Invalid calendar feed", exc)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    response = await respond(create, body.name, status=201)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def rest_calendar_feed(request: Request):
+    def read(key):
+        connections.check_calendar_feed(key)
+        # The zone only decides which day a timed item counts as at the window's edges: its event
+        # carries the exact time, and untimed items carry their own date.
+        items, _, _ = calendar_sync.upcoming("UTC")
+        return calendar_sync.ics(items, datetime.now(timezone.utc))
+    try:
+        text = await asyncio.to_thread(read, request.query_params.get("key", ""))
+    except PermissionError:
+        return JSONResponse({"error": "Unknown calendar feed"}, status_code=404)
+    return Response(text, media_type="text/calendar", headers={
+        "Cache-Control": "private, no-cache", "Referrer-Policy": "no-referrer",
+        "Content-Disposition": 'inline; filename="dharma.ics"'})
+
+
+class HideFeedKeys(logging.Filter):
+    """Keep feed keys out of uvicorn's access log, which writes each request's whole path."""
+
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(re.sub(r"key=[^&\s]+", "key=…", arg) if isinstance(arg, str) else arg
+                                for arg in record.args)
+        return True
+
+
 async def rest_auth_logout(request: Request):
     response = await respond(logout_connection_api, credential_of(request))
     response.headers["Cache-Control"] = "no-store"
@@ -1720,7 +1777,8 @@ RESPONSE_SCHEMAS = {
         "id", "name", "permissions", "created_at", "active", "is_current"], "properties": {
         "id": {"type": "string", "format": "uuid"},
         "name": {"type": "string"},
-        "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(connections.PERMISSIONS)}},
+        "permissions": {"type": "array", "items": {"type": "string", "enum": sorted(
+            {*connections.PERMISSIONS, connections.CALENDAR_FEED})}},
         "created_at": {"type": "string", "format": "date-time"},
         "last_used_at": nullable({"type": "string", "format": "date-time"}),
         "expires_at": nullable({"type": "string", "format": "date-time"}),
@@ -1728,6 +1786,9 @@ RESPONSE_SCHEMAS = {
         "active": {"type": "boolean"},
         "is_current": {"type": "boolean"}},
         "additionalProperties": True},
+    "CalendarFeed": {"type": "object", "required": ["id", "url"], "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "url": {"type": "string", "description": "The private link to subscribe to. Shown once"}}},
     **host_routes.HOST_RESPONSE_SCHEMAS,
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
     **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
@@ -1864,6 +1925,13 @@ OPERATIONS = [
               status=201, body=NewTask, invalid="Invalid task", retry=True, errors=("400", "422")),
     Operation("calendar", "GET", "/api/calendar", calendar, "Dharma calendar and flexible weekly goals", "read",
               ["CalendarItem"], tool="atma_calendar", query=CalendarQuery, errors=("400", "422")),
+    Operation("createCalendarFeed", "POST", "/api/calendar/feeds", None,
+              "Create a private link that calendar apps subscribe to (owner-only). Revoke it as a connection",
+              "manage,confirm", "CalendarFeed", described="Created: keep the link", status=201, body=NewCalendarFeed,
+              errors=("400", "422"), endpoint=rest_create_calendar_feed),
+    Operation("calendarFeed", "GET", "/api/calendar.ics", None, "Dharma as an iCalendar file, by a feed's private link",
+              returns={"description": "iCalendar", "content": {"text/calendar": {"schema": {"type": "string"}}}},
+              query=CalendarFeedQuery, errors=("404", "422"), endpoint=rest_calendar_feed),
     Operation("getTask", "GET", "/api/tasks/{task_id:int}", get_task, "One task, including an archived one",
               "read", "Task", tool="atma_get_task", errors=("404",)),
     # PATCH semantics are TaskFields': omitted fields stay, an explicit null clears.
@@ -2165,4 +2233,5 @@ def serve(transport):
     server = build_server(os.environ.get("ATMA_PUBLIC_URL"))
     import uvicorn
     _warn_if_web_stale()
+    logging.getLogger("uvicorn.access").addFilter(HideFeedKeys())
     uvicorn.run(http_app(server), **listen_settings())

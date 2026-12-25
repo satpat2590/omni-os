@@ -136,7 +136,24 @@ after changing or archiving a routine. Legacy recurrence without a structured ru
 its stored next deadline. The task bridge accepts `scheduled_on` for a date or `due_date`
 for a timestamp with offset. To switch between them, clear the old field with null.
 
+### Subscribe from Apple Calendar, Google, Outlook or another app
+
+In **Settings → Your Dharma in other calendars**, name the app and create a link. Subscribe to that
+link in the app. The bridge shows the link once. It opens only this feed, never the rest of the API
+or MCP. Revoke it under Connected Guides & Devices.
+
+The feed covers six whole weeks from last Monday, with the same titles and progress as the calendar.
+Untimed items are all-day events, and a flexible weekly goal spans its week. Each app decides when
+to refresh: Apple Calendar lets you choose, and Google can take several hours. Google and Outlook on
+the web fetch the link from their own servers, so they need a bridge with a public HTTPS address.
+
+`GET /api/calendar.ics?key=…` serves the feed and `POST /api/calendar/feeds` (owner-only) creates one.
+The bridge's own access log hides the key. A reverse proxy in front of it may log the full link.
+
 ### Optional Google Calendar publication
+
+Use this instead of a feed when Google should update within minutes.
+
 
 The host can publish the same dated items to one or more writable calendars. No connection is
 required for Dharma itself. Use a dedicated private calendar. Anyone who can read the target

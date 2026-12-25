@@ -124,6 +124,7 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `GET /api/tasks` | `atma_list_active_tasks` | read | Active tasks, with `kind` and routine progress |
 | `GET /api/tasks/{id}` | `atma_get_task` | read | One task, including an archived one; 404 if unknown |
 | `GET /api/calendar?start=DATE&days=7&timezone=ZONE` | `atma_calendar` | read | What is due each day, and flexible weekly goals with progress (`days` 1–42) |
+| `POST /api/calendar/feeds` | | manage, confirm | Create a private iCalendar link. The link itself, `GET /api/calendar.ics?key=…`, needs no bearer token |
 | `GET /api/tags` | `atma_list_tags` | read | Tags with their category and path, for choosing `tag_id` |
 | `GET /api/completions?limit=20&offset=0` | `atma_list_completed_tasks` | read | Check-in history, newest first (`limit` 1–100). Optional `task_id` keeps one task. Each row has `credit_state` and Dokim's latest `verdict` and `rationale` |
 | `GET /api/progress?after=REV&seconds=20` | `atma_wait_for_progress` | read | Without `after`, a snapshot with its `revision`. With it, waits up to `seconds` (0–25) and returns `{"changed": false}` or the new active tasks |
