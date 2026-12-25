@@ -20,7 +20,7 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
 core/                               Omni OS full-suite plugin runtime
 ├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
 ├── omni_core/plugins.py            PluginManager, sink builder, Atma CLI handoff, migrate-from-atma
-├── omni_core/registry.py           Optional `plugins:` mapping in registry.yaml
+├── omni_core/registry.py           Scheduled sync jobs and domain consumers
 └── omni_core/cli.py                `omni plugin ...` subcommands
 ```
 
@@ -36,7 +36,7 @@ core/                               Omni OS full-suite plugin runtime
    regardless of wearable.
 3. **Secrets stay out of Git, YAML, and Postgres**: Plugin manifests declare environment variable
    *names* only (`OMNI_PLUGIN_<ID>_*`). Non-secret option validation rejects token/secret/password
-   keys in `PluginConfig.options`, `registry.yaml`, and `storage_config`.
+   keys in `PluginConfig.options` and `storage_config`.
 
 ---
 
@@ -236,25 +236,36 @@ omni-svc omni plugin health whoop
 omni-svc omni plugin sync whoop --dry-run
 omni-svc omni plugin sync whoop
 
-# Disable a plugin
+# Disable a plugin for sync --all. Stop any dedicated sync job separately.
 omni-svc omni plugin disable whoop
 ```
 
-### Optional `plugins:` Section in `core/registry.yaml`
+### Schedule a sync job
 
-Instances may declare plugins in `core/registry.yaml` (base ships a commented example in
-`core/registry.example.yaml`):
+Use `omni plugin enable` or `omni plugin config` to save provider settings in
+`plugins.configs`. The `--schedule` option tells Core when to flag stale data.
+To start periodic syncs, add a script job to the existing `jobs` mapping in
+`core/registry.yaml`. If your registry has a top-level `plugins` key, remove it
+before loading the registry. It never configured providers or scheduled syncs.
+
+This WHOOP job matches the 30-minute interval in the enable command above. It uses
+the `script` harness and `atma` domain from `core/registry.example.yaml`.
 
 ```yaml
-plugins:
-  whoop:
-    enabled: true
-    streams: [workouts, cycles, recovery]
+jobs:
+  whoop-sync:
+    domain: atma
+    harness: script
+    launchd: org.omnios.whoop-sync
     schedule: "every 30m"
-    storage: {kind: omni_db}
-    consumers: [atma]
-    options: {lookback_days: 7}
+    command: [omni, plugin, sync, whoop]
 ```
+
+Choose a launchd label unique to this installation. Preview the timer with
+`omni launchd diff whoop-sync`. With the owner's approval, install it with
+`omni launchd apply whoop-sync`. A job naming one provider syncs it even when
+disabled. Use `omni plugin sync --all` for a shared job that polls only enabled
+providers. See [Raga](RAGA.md#setting-it-up-on-an-instance) for Spotify's per-stream intervals.
 
 ### Domain consumers
 

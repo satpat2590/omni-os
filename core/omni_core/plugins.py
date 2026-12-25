@@ -1435,7 +1435,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         p = sub.add_parser(name, help=help_text)
         p.add_argument("plugin_id")
         p.add_argument("--streams", help="comma-separated stream names")
-        p.add_argument("--schedule", help="poll schedule (e.g. 'every 30m' or '07:00')")
+        p.add_argument("--schedule", help="expected poll interval for freshness checks. Schedule syncs in registry jobs")
         p.add_argument("--storage-kind", choices=["omni_db", "postgres", "jsonl"])
         p.add_argument("--storage-path", help="path for jsonl sink")
         p.add_argument("--storage-schema", help="schema for postgres sink")

@@ -101,6 +101,7 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
      spotify-sync:
        domain: raga
        harness: script
+       launchd: org.omnios.spotify-sync
        schedule: "every 1m"
        timeout_s: 120
        command: ["../core/.venv/bin/python", "-m", "omni_core.cli", "plugin", "sync", "spotify", "--no-dokim"]
@@ -114,8 +115,11 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
    ```
    `store_raw` keeps the provider payload, which is where artist and album ids of recent plays are.
    Leave `retention_days.playlist_items` unset: unchanged playlists are not re-read.
-6. **Schedule** with `omni launchd apply` (owner-approved), or try it first in the foreground:
-   `core/bin/omni-svc omni plugin watch spotify --cycles 3`.
+6. **Schedule the registry job.** Choose a unique launchd label for this installation.
+   Preview the timer with `omni launchd diff spotify-sync`. With the owner's approval,
+   run `omni launchd apply spotify-sync`. The plugin's `--schedule` setting only records
+   the expected cadence. To test three cycles in the foreground before installing the
+   timer, run `core/bin/omni-svc omni plugin watch spotify --cycles 3`.
 7. **Check.** `raga/bin/raga status`, `raga/bin/raga plays`, `raga/bin/raga sessions`.
 
 ## Not yet built

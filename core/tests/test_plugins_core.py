@@ -2,7 +2,7 @@
 
 Tests migration 003_plugins.sql, PluginManager CRUD, health checks, multi-sink sync
 (omni_db, jsonl, composite), CLI handoff to Atma (`atma plugin ingest` + `atma dokim run`),
-`migrate-from-atma` export+handoff idempotency, registry optional `plugins:` support,
+`migrate-from-atma` export+handoff idempotency, registry sync jobs,
 and the `omni plugin ...` CLI.
 """
 from __future__ import annotations
@@ -356,64 +356,43 @@ def test_migrate_from_atma_dry_run_and_idempotent_handoff(omni_db_url):
     assert res2["ok"] and res2["records_inserted"] == 0 and res2["records_skipped"] == 1
 
 
-def test_registry_optional_plugins_section(tmp_path):
-    # Without plugins: defaults to {}
-    p_empty = tmp_path / "r1.yaml"
-    p_empty.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-        """)
-    )
-    reg1 = registry_mod.load(p_empty)
-    assert reg1.plugins == {}
+@pytest.mark.parametrize("value", [
+    "{whoop: {enabled: true, schedule: 'every 30m'}}",
+    "{whoop: {options: {access_token: do-not-echo}}}",
+    "{}",
+    "null",
+])
+def test_registry_rejects_inert_plugin_settings(tmp_path, capsys, value):
+    path = tmp_path / "registry.yaml"
+    path.write_text(f"version: 1\nplugins: {value}\n")
+    assert cli.main(["--registry", str(path), "list"]) == 2
+    error = capsys.readouterr().err
+    assert "plugins:" in error and "omni plugin enable" in error
+    assert "jobs:" in error and "omni plugin sync" in error
+    assert "do-not-echo" not in error
 
-    # With valid plugins:
-    p_valid = tmp_path / "r2.yaml"
-    p_valid.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-            plugins:
-              whoop:
-                enabled: true
-                streams: [workouts, cycles, recovery]
-                schedule: "every 30m"
-                storage: {kind: omni_db}
-                consumers: [atma]
-                options: {lookback_days: 7}
-        """)
-    )
-    reg2 = registry_mod.load(p_valid)
-    assert "whoop" in reg2.plugins
-    assert reg2.plugins["whoop"].streams == ("workouts", "cycles", "recovery")
-    assert reg2.plugins["whoop"].consumers == ("atma",)
 
-    # Rejects secrets in registry plugins options
-    p_secret = tmp_path / "r3.yaml"
-    p_secret.write_text(
-        textwrap.dedent("""\
-            version: 1
-            harnesses:
-              script: {kind: script}
-            domains:
-              atma: {workdir: /tmp}
-            jobs: {}
-            plugins:
-              whoop:
-                options: {access_token: "nope"}
-        """)
-    )
-    with pytest.raises(registry_mod.RegistryError, match="secrets must not be stored"):
-        registry_mod.load(p_secret)
+def test_plugin_sync_runs_as_a_scheduled_script_job(tmp_path):
+    from omni_core import launchd
+
+    path = tmp_path / "registry.yaml"
+    path.write_text(textwrap.dedent("""\
+        version: 1
+        harnesses: {script: {kind: script}}
+        domains: {atma: {workdir: /tmp/atma}}
+        jobs:
+          whoop-sync:
+            domain: atma
+            harness: script
+            launchd: org.omnios.whoop-sync
+            schedule: "every 30m"
+            command: [omni, plugin, sync, whoop]
+    """))
+    registry = registry_mod.load(path)
+    job, = cli._scheduled(registry, [])
+    plist = launchd.render(registry, job, None)
+    assert plist["StartInterval"] == 1800
+    assert plist["ProgramArguments"][-4:] == ["omni", "plugin", "sync", "whoop"]
 
 
 def test_cli_plugin_subcommands(omni_db_url, mock_plugin, monkeypatch):
