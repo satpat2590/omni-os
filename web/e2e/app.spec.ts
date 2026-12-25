@@ -309,32 +309,46 @@ test("omni studio domain rail, command palette, theme toggle, and zero external 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("an exam is graded by the bridge and survives a reload", async ({ page }) => {
+// One open session per owner and exam. Browsers in this run share the owner, so each project sits a
+// different pack and they can run in parallel. A leftover session is only this project's own retry.
+const EXAM_BY_BROWSER: Record<string, { subject: string; level: string; skill: string }> = {
+  chromium: { subject: "Japanese", level: "Kana", skill: "Hiragana" },
+  firefox: { subject: "Hindi", level: "Vowels", skill: "Devanagari script" },
+  webkit: { subject: "Music Theory", level: "Foundations", skill: "Notation" },
+};
+
+test("an exam is graded by the bridge and survives a reload", async ({ page, browserName }) => {
+  const chosen = EXAM_BY_BROWSER[browserName];
+  if (!chosen) throw new Error(`No exam pack assigned to ${browserName}`);
   await pairHere(page);
   const openExams = () =>
     page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exams" }).click();
-  const japanese = page.getByRole("region", { name: "Japanese" });
+  const exam = page.getByRole("region", { name: chosen.subject });
   await openExams();
   await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
-  // Browsers in this run share one owner, so an exam another one left open is stopped first.
-  const resume = japanese.getByRole("button", { name: "Continue your exam" });
-  await expect(resume.or(japanese.getByRole("button", { name: "Find my level" }))).toBeVisible();
+  const resume = exam.getByRole("button", { name: "Continue your exam" });
+  await expect(resume.or(exam.getByRole("button", { name: "Find my level" }))).toBeVisible();
   if (await resume.isVisible()) {
     await resume.click();
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await page.getByRole("button", { name: "Done" }).click();
   }
 
-  await japanese.getByRole("combobox", { name: "Level" }).selectOption({ label: "Kana" });
-  await japanese.getByRole("button", { name: "Hiragana", exact: true }).click();
+  await exam.getByRole("combobox", { name: "Level" }).selectOption({ label: chosen.level });
+  await exam.getByRole("button", { name: chosen.skill, exact: true }).click();
   await expect(page.getByText("question 1 of 10")).toBeVisible();
-  await page.getByLabel("Your answer").fill("zzz");
-  await page.getByRole("button", { name: "Answer", exact: true }).click();
+  const typed = page.getByLabel("Your answer");
+  if (await typed.isVisible()) {
+    await typed.fill("zzz");
+    await page.getByRole("button", { name: "Answer", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "I don't know" }).click();
+  }
   await expect(page.getByRole("status").filter({ hasText: "The answer is" })).toBeVisible();
 
   await page.reload();
   await openExams();
-  await japanese.getByRole("button", { name: "Continue your exam" }).click();
+  await exam.getByRole("button", { name: "Continue your exam" }).click();
   for (let n = 2; n <= 10; n++) {
     await expect(page.getByText(`question ${n} of 10`)).toBeVisible();
     await page.getByRole("button", { name: "I don't know" }).click();
@@ -343,8 +357,10 @@ test("an exam is graded by the bridge and survives a reload", async ({ page }) =
       .or(page.getByRole("button", { name: "Done" }))
       .click();
   }
-  await expect(japanese.getByRole("button", { name: "Find my level" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Hiragana check, Kana/ }).first()).toBeVisible();
+  await expect(exam.getByRole("button", { name: "Find my level" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`${chosen.skill} check, ${chosen.level}`) }).first(),
+  ).toBeVisible();
 });
 
 test("Dharma calendar plans an untimed errand and a daily routine", async ({ page, browserName }) => {
