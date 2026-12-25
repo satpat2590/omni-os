@@ -274,26 +274,20 @@ def test_the_daily_pass_files_waiting_chores_as_errands(clean_db, offline_router
     assert daily.run()["errands"] == 0
 
 
-def test_api_capture_and_listing_by_kind(clean_db, offline_router):
-    from fastapi.testclient import TestClient
-    import main as main_mod
-    from utils import auth as auth_mod
-
-    os.environ["ATMA_AGENT_TOKEN"] = "dharma-token"
-    auth_mod.load_agent_registry.cache_clear()
-    http, auth = TestClient(main_mod.app), {"Authorization": "Bearer dharma-token"}
+def test_api_capture_and_listing_by_kind(owner_app, offline_router):
+    http = owner_app
     made = {}
     for title, kind in (("Wash the dishes", None), ("Go to the gym", "task"), ("Run 5k every other day", None)):
         body = {"title": title, **({"kind": kind} if kind else {})}
-        r = http.post("/api/tasks", json=body, headers=auth)
-        assert r.status_code == 200, r.text
+        r = http.post("/api/tasks", json=body)
+        assert r.status_code == 201, r.text
         made[title] = r.json()
     assert made["Wash the dishes"]["kind"] == "errand"
     assert made["Go to the gym"]["kind"] == "task"
     assert made["Run 5k every other day"]["kind"] == "routine"
-    r = http.patch(f"/api/tasks/{made['Go to the gym']['id']}", json={"kind": "errand"}, headers=auth)
+    r = http.patch(f"/api/tasks/{made['Go to the gym']['id']}", json={"kind": "errand"})
     assert r.status_code == 200 and r.json()["kind"] == "errand"
-    kinds = {t["title"]: t["kind"] for t in http.get("/api/tasks", headers=auth).json()}
+    kinds = {t["title"]: t["kind"] for t in http.get("/api/tasks").json()}
     assert kinds == {"Wash the dishes": "errand", "Go to the gym": "errand", "Run 5k every other day": "routine"}
 
 

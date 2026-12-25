@@ -1,4 +1,4 @@
-"""Tests for Dokim FastAPI routes, MCP/REST bridge parity, CLI commands, plugin sync hook, and Gym+Whoop E2E."""
+"""Tests for Dokim's REST routes, MCP/REST parity, CLI commands, plugin sync hook, and Gym+Whoop E2E."""
 from __future__ import annotations
 
 import io
@@ -16,10 +16,8 @@ for _p in (str(ROOT), str(ROOT / "lib" / "src")):
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from atma import cli as atma_cli
-from main import app as fastapi_app
 from omnikit.plugins import (
     AtmaCompatSpec,
     AuthSpec,
@@ -124,36 +122,28 @@ def mock_whoop():
     unregister_plugin(p._id)
 
 
-# ---------------------------------------------------------------- FastAPI routes
+# ---------------------------------------------------------------- REST routes
 
-def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
-    from utils import auth as auth_mod
-
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "dokim-e2e-token")
-    auth_mod.load_agent_registry.cache_clear()
-    headers = {"Authorization": "Bearer dokim-e2e-token"}
-    client = TestClient(fastapi_app)
+def test_rest_dokim_routes_and_task_verification_crud(owner_app):
+    client = owner_app
 
     # Create task with validated verification spec
     created = client.post(
         "/api/tasks",
-        headers=headers,
         json={
             "title": "Morning Lift",
-            "category": "physical",
             "kind": "routine",
             "routine": {"kind": "weekly", "count": 3, "timezone": "UTC"},
             "verification": {"automated": dokim_rules.GYM_VERIFICATION_RULE},
         },
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     task = created.json()
     assert task["verification"]["automated"]["match"] == "any"
 
     # Reject invalid verification spec
     bad = client.put(
         f"/api/tasks/{task['id']}/verification",
-        headers=headers,
         json={"verification": {"clauses": [{"signal": "workout", "predicates": [{"field": "x", "op": "BOGUS", "value": 1}]}]}},
     )
     assert bad.status_code == 422
@@ -161,7 +151,6 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     # Update verification via PUT
     updated = client.put(
         f"/api/tasks/{task['id']}/verification",
-        headers=headers,
         json={"verification": {"verifier": "whoop_workout"}},
     )
     assert updated.status_code == 200
@@ -170,7 +159,6 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     # Subtree rule CRUD
     r_post = client.post(
         "/api/dokim/rules",
-        headers=headers,
         json={
             "subtree_slug": "physical/movement",
             "name": "gym-default",
@@ -181,7 +169,7 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     assert r_post.status_code == 200, r_post.text
     rule_id = r_post.json()["id"]
 
-    r_list = client.get("/api/dokim/rules", params={"subtree_slug": "physical/movement"}, headers=headers)
+    r_list = client.get("/api/dokim/rules", params={"subtree_slug": "physical/movement"})
     assert r_list.status_code == 200 and len(r_list.json()) == 1
 
     # Providers endpoint
@@ -190,24 +178,24 @@ def test_fastapi_dokim_routes_and_task_verification_crud(clean_db, monkeypatch):
     assert any(p["provider_id"] == "whoop_workout" for p in provs.json())
 
     # Complete task -> check enqueued -> visible in /api/dokim/checks & assessments endpoint works
-    done = client.post(f"/api/tasks/{task['id']}/complete", headers=headers, json={"notes": "done"})
+    done = client.post(f"/api/tasks/{task['id']}/complete", json={"notes": "done"})
     assert done.status_code == 200
     cid = done.json()["completion_id"]
 
     checks = client.get("/api/dokim/checks", params={"task_id": task["id"]})
     assert checks.status_code == 200 and len(checks.json()) == 1 and checks.json()[0]["status"] == "pending"
 
-    assess = client.get(f"/api/completions/{cid}/assessments", headers=headers)
+    assess = client.get(f"/api/completions/{cid}/assessments")
     assert assess.status_code == 200 and assess.json() == []
-    assert client.get("/api/completions/999999/assessments", headers=headers).status_code == 404
+    assert client.get("/api/completions/999999/assessments").status_code == 404
 
     # Run endpoint
-    ran = client.post("/api/dokim/run", headers=headers, json={"task_id": task["id"], "proactive": False})
+    ran = client.post("/api/dokim/run", json={"task_id": task["id"], "proactive": False})
     assert ran.status_code == 200 and ran.json()["ok"] is True
 
     # Delete subtree rule
-    assert client.delete(f"/api/dokim/rules/{rule_id}", headers=headers).status_code == 200
-    assert client.delete(f"/api/dokim/rules/{rule_id}", headers=headers).status_code == 404
+    assert client.delete(f"/api/dokim/rules/{rule_id}").status_code == 200
+    assert client.delete(f"/api/dokim/rules/{rule_id}").status_code == 404
 
 
 # ---------------------------------------------------------------- MCP & REST bridge parity

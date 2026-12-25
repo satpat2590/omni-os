@@ -3,12 +3,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from main import app
 from utils.dharma import complete_task_record
-from utils import auth, governance
+from utils import governance
 from utils.daily import run
 from utils.data import TaskCreate
 from utils.routines import Routine, progress, window
@@ -66,14 +64,12 @@ def test_full_weekly_target_mon_to_sun(clean_db, monkeypatch):
     assert awards == [10,10,10,0,11]  # the kept week adds 10% to the next
 
 
-def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
-    monkeypatch.setenv("ATMA_AGENT_TOKEN","routine-owner")
-    auth.load_agent_registry.cache_clear()
-    client = TestClient(app,headers={"Authorization":"Bearer routine-owner"})
+def test_api_tag_and_schedule_edit_and_snapshot(clean_db, owner_app):
+    client = owner_app
     tag = clean_db.query("insert into tags(name,category) values ('Climbing','physical') returning id")[0]["id"]
     rule = {"kind":"weekly","count":3,"timezone":"America/New_York"}
     result = client.post("/api/tasks",json=dict(title="Evening session",tag_id=tag,routine=rule))
-    assert result.status_code == 200, result.text
+    assert result.status_code == 201, result.text
     task = result.json()
     assert task["classification"]["tag_id"] == tag and task["routine"] == rule
     assert run()["classified"] == 0
@@ -86,12 +82,11 @@ def test_api_tag_and_schedule_edit_and_snapshot(clean_db, monkeypatch):
     assert listed["progress"]["done"] == 1 and listed["progress"]["target"] == 3
     changed = client.patch(url,json={"title":"Practice guitar","description":None,"tag_id":None,"routine":None}).json()
     assert changed["classification"]["path"] == ["Music","Guitar"] and not changed["is_recurring"]
-    history = client.get("/api/completed").json()[0]
+    history = client.get("/api/completions").json()[0]
     assert history["check_in"]["title"] == "Evening session" and history["notes"] == "Two routes"
     assert history["task_title"] == "Evening session"
     assert history["check_in"]["tag_ids"] == [tag]
     assert history["check_in"]["tag_paths"] == [["Physical","Climbing"]]
-    auth.load_agent_registry.cache_clear()
 
 
 def test_native_task_edit_checkin_and_history(clean_db, monkeypatch, tmp_path):

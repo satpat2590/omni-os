@@ -273,35 +273,27 @@ def test_backfill_is_v1_and_a_rerun_does_not_rewind_or_duplicate(make_database, 
 
 
 @pytest.mark.asyncio
-async def test_cli_fastapi_and_bridge_writes_all_version(clean_db, monkeypatch):
-    """REST, the agent CLI, and the bridge share governance's versioned write."""
+async def test_rest_cli_and_mcp_writes_all_version(clean_db, owner_app, monkeypatch):
+    """REST, the agent CLI and MCP share governance's versioned write."""
     import io
     from contextlib import redirect_stdout
 
     import httpx
-    from fastapi.testclient import TestClient
 
     from atma import cli as atma_cli
-    from main import app as fastapi_app
-    from utils import auth as auth_mod
     from utils import connections
 
-    monkeypatch.setenv("ATMA_AGENT_TOKEN", "rule-version-token")
-    auth_mod.load_agent_registry.cache_clear()
-    client = TestClient(fastapi_app)
-    headers = {"Authorization": "Bearer rule-version-token"}
+    client = owner_app
     created = client.post(
         "/api/tasks",
-        headers=headers,
-        json={"title": "Morning lift", "category": "physical", "verification": SPEC},
+        json={"title": "Morning lift", "verification": SPEC},
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     task_id = created.json()["id"]
     assert created.json()["verification_version"] == 1
 
     updated = client.put(
         f"/api/tasks/{task_id}/verification",
-        headers=headers,
         json={"verification": SPEC_TIGHTER},
     )
     assert updated.status_code == 200
@@ -310,7 +302,6 @@ async def test_cli_fastapi_and_bridge_writes_all_version(clean_db, monkeypatch):
 
     same = client.put(
         f"/api/tasks/{task_id}/verification",
-        headers=headers,
         json={"verification": SPEC_TIGHTER},
     )
     assert same.json()["verification_version"] == 2

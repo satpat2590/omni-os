@@ -1,5 +1,9 @@
  # main.py
-"""The legacy FastAPI surface over Dharma: HTTP adapters only.
+"""The legacy FastAPI surface over Dharma: HTTP adapters only. Add nothing here.
+
+The bridge (``atma/mcp/local_server.py``) is Atma's HTTP API. This stays only for installs that still
+run it, or ``atma_remote_server.py``, which calls it. What it can do that the bridge can't: set a
+task's category, priority, due date or assignee, and let a named agent act as its own user.
 
 The domain logic is in ``utils/dharma.py`` and ``utils/skill_tree.py``. Import it from there, not
 from here: importing this module builds an app and loads ``.env``.
@@ -44,6 +48,7 @@ from utils.dharma import (
     build_maintenance_snapshot_payload,
     classify_active_tasks,
     complete_task_record,
+    delete_task,
     due_sort_key,
     fetch_completion_rows,
     fetch_tasks,
@@ -485,19 +490,13 @@ async def hard_delete_task(task_id: int, agent: AgentPrincipal = Depends(require
     _task_owned_by(task_id, agent)
     try:
         with db.cursor() as cur:
-            # An in-flight assessment may hold a completion lock and need to check its task FK.
-            cur.execute("SELECT id FROM tasks WHERE id=%s FOR NO KEY UPDATE", (task_id,))
-            if cur.fetchone() is None:
+            if not delete_task(cur, task_id):
                 raise HTTPException(status_code=404, detail="Task not found")
-
-            # Clean up legacy children in the same transaction as the task delete.
-            cur.execute("DELETE FROM notifications WHERE task_id=%s", (task_id,))
-            cur.execute("DELETE FROM task_completions WHERE task_id=%s", (task_id,))
-            cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task_id,))
-            cur.execute("DELETE FROM tasks WHERE id=%s", (task_id,))
         return {"message": "Task and all related records permanently deleted"}
     except HTTPException:
         raise
+    except DharmaError as refused:
+        raise HTTPException(status_code=refused.status_code, detail=refused.detail) from refused
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     

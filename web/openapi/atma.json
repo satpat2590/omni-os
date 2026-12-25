@@ -549,6 +549,41 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteTask",
+        "summary": "Permanently delete a task and its history (owner-only). Archive it to keep the history",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm"
       }
     },
     "/api/tasks/{task_id}/classification": {
@@ -2045,6 +2080,772 @@
         }
       }
     },
+    "/api/tasks/remainder": {
+      "get": {
+        "operationId": "listTimeRemaining",
+        "summary": "Active tasks with the hours left on each, soonest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/tasks/overdue": {
+      "get": {
+        "operationId": "listOverdueTasks",
+        "summary": "Active tasks past their due date",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/tasks/due-soon": {
+      "get": {
+        "operationId": "listDueSoonTasks",
+        "summary": "Active tasks due in the next hours",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimedTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/completions/{completion_id}": {
+      "parameters": [
+        {
+          "name": "completion_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "editCompletionNotes",
+        "summary": "Replace the notes on a check-in",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionNotesResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionNotes"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tags/{tag_id}/parent": {
+      "parameters": [
+        {
+          "name": "tag_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "moveTag",
+        "summary": "Move a tag, with everything under it, inside its category (owner-only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedTag"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage,confirm` permission.",
+        "x-atma-permission": "manage,confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagParent"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summary/domains": {
+      "get": {
+        "operationId": "getDomainSummary",
+        "summary": "Tasks, check-ins and points per category",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "recent_completion_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Recent Completion Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/summary/maintenance": {
+      "get": {
+        "operationId": "getMaintenanceSnapshot",
+        "summary": "What needs attention: overdue, due soon, untagged and stale tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceSnapshotResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "recent_completion_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Recent Completion Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "credit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "trusted",
+                "verified"
+              ],
+              "title": "Credit",
+              "type": "string"
+            }
+          },
+          {
+            "name": "stale_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Stale Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/dokim/rules": {
+      "get": {
+        "operationId": "listDokimRules",
+        "summary": "Dokim's rules per Soul Tree subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimRule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree_slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Subtree Slug",
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "saveDokimRule",
+        "summary": "Create or replace the rule with this subtree and name",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DokimRule"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DokimRuleBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dokim/rules/{rule_id}": {
+      "parameters": [
+        {
+          "name": "rule_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteDokimRule",
+        "summary": "Delete a subtree rule",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
+    "/api/dokim/precedence": {
+      "get": {
+        "operationId": "listDokimPrecedence",
+        "summary": "Which provider wins when several report the same activity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimPrecedence"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree_slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Subtree Slug",
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "record_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Record Type",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "saveDokimPrecedence",
+        "summary": "Create or replace the ranking for this subtree and record type",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DokimPrecedence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DokimPrecedenceBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dokim/precedence/{precedence_id}": {
+      "parameters": [
+        {
+          "name": "precedence_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteDokimPrecedence",
+        "summary": "Delete a provider ranking",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
+    "/api/dokim/checks": {
+      "get": {
+        "operationId": "listDokimChecks",
+        "summary": "Dokim's check queue, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DokimCheck"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Provider Id",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
     "/api/host/capabilities": {
       "get": {
         "operationId": "getHostCapabilities",
@@ -2617,6 +3418,726 @@
   },
   "components": {
     "schemas": {
+      "CompletionResponse": {
+        "properties": {
+          "check_in": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Check In"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          },
+          "task_category": {
+            "title": "Task Category",
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "was_late": {
+            "title": "Was Late",
+            "type": "boolean"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Quality"
+          },
+          "time_spent_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Spent Minutes"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "credit_state": {
+            "default": "unverified",
+            "title": "Credit State",
+            "type": "string"
+          },
+          "source": {
+            "default": "self_report",
+            "title": "Source",
+            "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Id"
+          },
+          "connection_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Name"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verdict"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rationale"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "task_category",
+          "completed_at",
+          "notes",
+          "was_late",
+          "time_spent_minutes",
+          "points"
+        ],
+        "title": "CompletionResponse",
+        "type": "object"
+      },
+      "DomainSummaryItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "active_tasks": {
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "overdue_tasks": {
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
+          "due_soon_tasks": {
+            "title": "Due Soon Tasks",
+            "type": "integer"
+          },
+          "recurring_tasks": {
+            "title": "Recurring Tasks",
+            "type": "integer"
+          },
+          "completed_tasks": {
+            "title": "Completed Tasks",
+            "type": "integer"
+          },
+          "verified_completions": {
+            "default": 0,
+            "title": "Verified Completions",
+            "type": "integer"
+          },
+          "total_points": {
+            "title": "Total Points",
+            "type": "integer"
+          },
+          "verified_points": {
+            "default": 0,
+            "title": "Verified Points",
+            "type": "integer"
+          },
+          "self_verified_points": {
+            "default": 0,
+            "title": "Self Verified Points",
+            "type": "integer"
+          },
+          "unverified_points": {
+            "default": 0,
+            "title": "Unverified Points",
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Completed At"
+          }
+        },
+        "required": [
+          "category",
+          "active_tasks",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "recurring_tasks",
+          "completed_tasks",
+          "total_points"
+        ],
+        "title": "DomainSummaryItem",
+        "type": "object"
+      },
+      "DomainSummaryResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "due_soon_window_hours": {
+            "title": "Due Soon Window Hours",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DomainSummaryTotals"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainSummaryItem"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "recent_completions": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionResponse"
+            },
+            "title": "Recent Completions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "due_soon_window_hours",
+          "totals",
+          "domains",
+          "recent_completions"
+        ],
+        "title": "DomainSummaryResponse",
+        "type": "object"
+      },
+      "DomainSummaryTotals": {
+        "properties": {
+          "active_tasks": {
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "overdue_tasks": {
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
+          "due_soon_tasks": {
+            "title": "Due Soon Tasks",
+            "type": "integer"
+          },
+          "recurring_tasks": {
+            "title": "Recurring Tasks",
+            "type": "integer"
+          },
+          "completed_tasks": {
+            "title": "Completed Tasks",
+            "type": "integer"
+          },
+          "verified_completions": {
+            "default": 0,
+            "title": "Verified Completions",
+            "type": "integer"
+          },
+          "total_points": {
+            "title": "Total Points",
+            "type": "integer"
+          },
+          "verified_points": {
+            "default": 0,
+            "title": "Verified Points",
+            "type": "integer"
+          },
+          "self_verified_points": {
+            "default": 0,
+            "title": "Self Verified Points",
+            "type": "integer"
+          },
+          "unverified_points": {
+            "default": 0,
+            "title": "Unverified Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_tasks",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "recurring_tasks",
+          "completed_tasks",
+          "total_points"
+        ],
+        "title": "DomainSummaryTotals",
+        "type": "object"
+      },
+      "MaintenanceSnapshotResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "due_soon_window_hours": {
+            "title": "Due Soon Window Hours",
+            "type": "integer"
+          },
+          "stale_after_days": {
+            "title": "Stale After Days",
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "active_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Active By Category",
+            "type": "object"
+          },
+          "overdue_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Overdue By Category",
+            "type": "object"
+          },
+          "due_soon_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Due Soon By Category",
+            "type": "object"
+          },
+          "points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Points By Category",
+            "type": "object"
+          },
+          "verified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Verified Points By Category",
+            "type": "object"
+          },
+          "self_verified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Self Verified Points By Category",
+            "type": "object"
+          },
+          "unverified_points_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unverified Points By Category",
+            "type": "object"
+          },
+          "overdue_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Overdue Tasks",
+            "type": "array"
+          },
+          "due_soon_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Due Soon Tasks",
+            "type": "array"
+          },
+          "untagged_active_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Untagged Active Tasks",
+            "type": "array"
+          },
+          "stale_active_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRemainderResponse"
+            },
+            "title": "Stale Active Tasks",
+            "type": "array"
+          },
+          "recent_completions": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionResponse"
+            },
+            "title": "Recent Completions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "due_soon_window_hours",
+          "stale_after_days",
+          "counts",
+          "active_by_category",
+          "overdue_by_category",
+          "due_soon_by_category",
+          "points_by_category",
+          "overdue_tasks",
+          "due_soon_tasks",
+          "untagged_active_tasks",
+          "stale_active_tasks",
+          "recent_completions"
+        ],
+        "title": "MaintenanceSnapshotResponse",
+        "type": "object"
+      },
+      "Routine": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "interval",
+              "weekly"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 365,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "timezone": {
+            "default": "UTC",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "Routine",
+        "type": "object"
+      },
+      "TaskRemainderResponse": {
+        "properties": {
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Progress"
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Routine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Classification"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "is_recurring": {
+            "title": "Is Recurring",
+            "type": "boolean"
+          },
+          "recurrence_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrence Pattern"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "needs_completion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Needs Completion"
+          },
+          "last_completed": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Completed"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assigned To"
+          },
+          "assigned_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assigned To Name"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created By Name"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification"
+          },
+          "verification_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification Version"
+          },
+          "time_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time Remaining"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "category",
+          "priority",
+          "due_date",
+          "is_recurring",
+          "recurrence_pattern",
+          "is_active",
+          "created_at"
+        ],
+        "title": "TaskRemainderResponse",
+        "type": "object"
+      },
       "BoardCardCreate": {
         "additionalProperties": false,
         "description": "The body of ``POST /api/board``. The connection's name is the card's board identity.",
@@ -2907,6 +4428,142 @@
           "source"
         ],
         "title": "CompletionEvidence",
+        "type": "object"
+      },
+      "CompletionNotes": {
+        "additionalProperties": false,
+        "description": "The body of ``PATCH /api/completions/{completion_id}``.",
+        "properties": {
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "CompletionNotes",
+        "type": "object"
+      },
+      "DokimPrecedenceBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/dokim/precedence``: one ranking per subtree and record type.",
+        "properties": {
+          "subtree_slug": {
+            "default": "*",
+            "title": "Subtree Slug",
+            "type": "string"
+          },
+          "record_type": {
+            "default": "*",
+            "title": "Record Type",
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Providers",
+            "type": "array"
+          },
+          "mode": {
+            "default": "fallback",
+            "title": "Mode",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "title": "DokimPrecedenceBody",
+        "type": "object"
+      },
+      "DokimRuleBody": {
+        "additionalProperties": false,
+        "description": "The body of ``POST /api/dokim/rules``: one rule per subtree and name.",
+        "properties": {
+          "subtree_slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subtree Slug",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rule": {
+            "additionalProperties": true,
+            "title": "Rule",
+            "type": "object"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "priority": {
+            "default": 100,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "subtree_slug",
+          "name",
+          "rule"
+        ],
+        "title": "DokimRuleBody",
         "type": "object"
       },
       "DokimRunBody": {
@@ -3573,34 +5230,26 @@
         "title": "Retry",
         "type": "object"
       },
-      "Routine": {
+      "TagParent": {
         "additionalProperties": false,
+        "description": "The body of ``PATCH /api/tags/{tag_id}/parent``. ``null`` moves the tag to the top of its category.",
         "properties": {
-          "kind": {
-            "enum": [
-              "interval",
-              "weekly"
+          "parent_tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "count": {
-            "maximum": 365,
-            "minimum": 1,
-            "title": "Count",
-            "type": "integer"
-          },
-          "timezone": {
-            "default": "UTC",
-            "title": "Timezone",
-            "type": "string"
+            "title": "Parent Tag Id"
           }
         },
         "required": [
-          "kind",
-          "count"
+          "parent_tag_id"
         ],
-        "title": "Routine",
+        "title": "TagParent",
         "type": "object"
       },
       "TaskFields": {
@@ -7309,6 +8958,214 @@
           "open_session",
           "history"
         ]
+      },
+      "TimedTask": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "type": "object",
+            "required": [
+              "time_remaining"
+            ],
+            "properties": {
+              "time_remaining": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "Hours until it is due, negative once overdue; null without a due date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
+      },
+      "CompletionNotesResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "notes"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Deleted": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "MovedTag": {
+        "type": "object",
+        "required": [
+          "id",
+          "parent_tag_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "parent_tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimRule": {
+        "type": "object",
+        "required": [
+          "id",
+          "subtree_slug",
+          "name",
+          "rule",
+          "enabled",
+          "priority"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "subtree_slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimPrecedence": {
+        "type": "object",
+        "required": [
+          "id",
+          "subtree_slug",
+          "record_type",
+          "providers",
+          "mode",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "subtree_slug": {
+            "type": "string"
+          },
+          "record_type": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fallback",
+              "strict"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "DokimCheck": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "failed",
+              "pending",
+              "skipped",
+              "verified"
+            ]
+          }
+        },
+        "additionalProperties": true
       }
     },
     "securitySchemes": {

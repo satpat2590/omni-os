@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT/"atma/api"))
 _MCP_DIR = str(Path(__file__).resolve().parent)
 if _MCP_DIR not in sys.path:
     sys.path.insert(0, _MCP_DIR)
+import dharma_routes
 import exam_routes
 import host_routes
 from bridge_registry import (
@@ -1650,6 +1651,7 @@ RESPONSE_SCHEMAS = {
         "additionalProperties": True},
     **host_routes.HOST_RESPONSE_SCHEMAS,
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
+    **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
 }
 
 
@@ -1658,8 +1660,8 @@ def openapi_document(base_url=""):
     models = [*request_models(rows), *host_routes.HOST_REQUEST_MODELS]
     _, defs = models_json_schema([(model, "validation") for model in models],
                                  ref_template="#/components/schemas/{model}")
-    schemas = {**defs["$defs"], **RESPONSE_SCHEMAS}
-    paths = {**document_paths(OPERATIONS),
+    schemas = {**dharma_routes.SUMMARY_SCHEMAS, **defs["$defs"], **RESPONSE_SCHEMAS}
+    paths = {**document_paths([*OPERATIONS, *dharma_routes.OPERATIONS]),
              **host_routes.host_openapi_paths(document_operation, json_response, body_ref, query_parameters),
              **document_paths(exam_routes.OPERATIONS)}
     error = lambda text: json_response(ref("Error"), text)
@@ -1888,7 +1890,7 @@ OPERATIONS = [
 
 
 def operations() -> list[Operation]:
-    return [*OPERATIONS, *exam_routes.OPERATIONS]
+    return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS]
 
 
 def rest_routes():
