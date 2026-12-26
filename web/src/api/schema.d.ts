@@ -2662,7 +2662,7 @@ export interface components {
         };
         /**
          * NewExam
-         * @description ``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes.
+         * @description ``POST /api/exams/written``: an exam in the format ``atma/guides/atma-guide/references/WRITING-EXAMS.md`` describes.
          */
         NewExam: {
             /** Exam */

@@ -253,3 +253,18 @@ def test_passkey_migration_preserves_existing_invites(make_database, tmp_path):
     assert _one(url, "SELECT name,passkey_only FROM public.atma_connection_invites") == [("legacy", False)]
     tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}
     assert {"atma_passkeys", "atma_browser_sessions"} <= tables
+
+
+def test_verification_authorship_is_explicit_after_upgrade(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version < "034":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    old = _one(url, "INSERT INTO public.verifications DEFAULT VALUES RETURNING created_by")
+    assert old[0][0]
+    assert "034" in migrate(url, out=io.StringIO())
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["034"].read_text())
+    _one(url, "INSERT INTO public.verifications DEFAULT VALUES")
+    _one(url, "INSERT INTO public.verifications(created_by) VALUES ('Study guide')")
+    assert _one(url, "SELECT created_by FROM public.verifications ORDER BY id") == old + [(None,), ("Study guide",)]
