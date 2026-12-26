@@ -103,6 +103,17 @@ def related(a: str, b: str) -> bool:
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
+def _find_phrase_span(title_words: str, phrase: str) -> tuple[int, int] | None:
+    if len(phrase) < 4:
+        return None
+    match = re.search(rf"\b{re.escape(phrase)}\b", title_words)
+    return match.span() if match else None
+
+
+def _disjoint_spans(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return a[1] <= b[0] or b[1] <= a[0]
+
+
 def about_quitting(node: TreeNode) -> bool:
     return bool(_ABOUT_QUITTING_RE.search(" . ".join((node.name, node.description, *node.includes))))
 
@@ -130,6 +141,12 @@ class FlatIndex:
             self.slot[i, filled[i]] = row
             filled[i] += 1
         self._keywords()
+        self.children: dict[str, list[TreeNode]] = {}
+        self.leaf_phrase: dict[str, str] = {}
+        for node in self.nodes:
+            self.leaf_phrase[node.id] = " ".join(_words(node.name))
+            if node.parent:
+                self.children.setdefault(node.parent, []).append(node)
 
     @staticmethod
     def _vectors(texts: Sequence[str], encoder: Any, cache_dir: str | Path | None) -> np.ndarray:
@@ -226,6 +243,55 @@ class FlatFusionClassifier:
         rival = next((s for n, s in ranked[1:] if not related(n.id, top[0].id)), None)
         return ranked, top[1] - (rival if rival is not None else ranked[-1][1])
 
+    def _sibling_parent_backoff(
+        self,
+        title: str,
+        ranked: list[tuple[TreeNode, float]],
+        tree: SoulTreeView,
+        index: FlatIndex,
+    ) -> tuple[TreeNode, float, float] | None:
+        """Back off to a shared parent when a task spans two competing siblings."""
+        best, top = ranked[0]
+        if not best.parent or top <= 0:
+            return None
+        parent = tree.get_node(best.parent)
+        if parent is None:
+            return None
+        scores = {n.id: s for n, s in ranked}
+        partner_score: float | None = None
+
+        # Case 1: Title explicitly names two disjoint sibling leaf phrases (e.g. "hiragana and katakana",
+        # "combinatorics and graph theory") while ignoring substring compounds ("linear algebra" vs "algebra").
+        title_words = " ".join(_words(title))
+        best_span = _find_phrase_span(title_words, index.leaf_phrase.get(best.id, ""))
+        if best_span is not None:
+            for sib in index.children.get(parent.id, ()):
+                if sib.id == best.id:
+                    continue
+                sib_span = _find_phrase_span(title_words, index.leaf_phrase.get(sib.id, ""))
+                if sib_span is not None and _disjoint_spans(best_span, sib_span):
+                    sib_score = scores.get(sib.id, 0.0)
+                    if sib_score >= 0.72 * top:
+                        partner_score = sib_score
+                        break
+
+        # Case 2: Two siblings of the same parent are essentially tied at the top and the parent
+        # itself scores right behind them.
+        if partner_score is None:
+            top_sibling = next(((n, s) for n, s in ranked[1:] if n.parent == parent.id and n.id != best.id), None)
+            parent_score = scores.get(parent.id)
+            if (top_sibling is not None and parent_score is not None
+                    and (top - top_sibling[1]) <= 0.015
+                    and parent_score >= top - 0.04):
+                partner_score = top_sibling[1]
+
+        if partner_score is None:
+            return None
+        rival_outside = next((s for n, s in ranked if not related(n.id, parent.id)), ranked[-1][1])
+        p_score = max(scores.get(parent.id, 0.0), 0.5 * (top + partner_score))
+        p_gap = max(0.0, p_score - rival_outside)
+        return parent, p_score, p_gap
+
     def classify(self, title: str, description: str = "", hint: str | None = None,
                  tree: SoulTreeView | None = None, **_: Any) -> ClassificationResult:
         tree = tree or SoulTreeView.load_default()
@@ -245,9 +311,14 @@ class FlatFusionClassifier:
         if not ranked:
             return self._result(tree, None, 0.0, "needs_context", {}, "no_candidates")
         best, top = ranked[0]
+        if self.confidence(top, gap) >= self.policy.answer_threshold:
+            backed = self._sibling_parent_backoff(title, ranked, tree, self.index(tree))
+            if backed is not None:
+                best, top, gap = backed
         # The trace carries confidences, not raw scores: suggestions are filtered on them.
-        shown = {n.id: round(self.confidence(s, gap if n is best else 0.0), 4) for n, s in ranked[:12]}
         confidence = self.confidence(top, gap)
+        shown = {n.id: round(self.confidence(s, gap if n.id == best.id else 0.0), 4) for n, s in ranked[:12]}
+        shown[best.id] = round(confidence, 4)
         # "Quit piano" matches piano well and must not count as doing it: only ever a suggestion.
         # The node must be about ending this very thing: "quit my job" also resembles "quit smoking".
         quitting = is_quitting_goal(title)

@@ -234,3 +234,53 @@ def test_five_thousand_nodes_stay_fast_cached_and_quiet_on_chores(tmp_path):
               "Unclog bathroom sink drain", "Order replacement fridge water filter")
     linked = [c for c in chores if (r := clf.classify(c, tree=big)).method != "needs_context" and r.confidence >= 0.65]
     assert len(linked) <= 1, linked  # "pick up dry cleaning" still reads as a dental visit (OMNI-315)
+
+
+def test_disjoint_multi_sibling_mention_backs_off_to_parent():
+    japanese = node("mental/japanese", "Japanese", ["Study Japanese basics", "Review Japanese charts"])
+    hiragana = node("mental/japanese/hiragana", "Hiragana", ["Practice hiragana handwriting"], parent=japanese)
+    katakana = node("mental/japanese/katakana", "Katakana", ["Practice katakana handwriting"], parent=japanese)
+    kanji = node("mental/japanese/kanji", "Kanji", ["Drill kanji stroke order"], parent=japanese)
+    tree = SoulTreeView(name="jp", roots=["mental"], nodes=[japanese, hiragana, katakana, kanji])
+    clf = FlatFusionClassifier(policy=ALWAYS)
+
+    both = clf.classify("Practice hiragana and katakana handwriting", tree=tree)
+    assert both.node_id == "mental/japanese"
+    assert both.trace[0].scores["mental/japanese"] == both.confidence
+
+    single = clf.classify("Practice hiragana handwriting", tree=tree)
+    assert single.node_id == "mental/japanese/hiragana"
+
+
+def test_substring_compound_sibling_does_not_back_off():
+    math = node("mental/math", "Mathematics", ["Study math foundations"])
+    algebra = node("mental/math/algebra", "Algebra", ["Solve algebra equations"], parent=math)
+    linear = node("mental/math/linear-algebra", "Linear Algebra", ["Practice linear algebra exercises"], parent=math)
+    tree = SoulTreeView(name="math", roots=["mental"], nodes=[math, algebra, linear])
+    clf = FlatFusionClassifier(policy=ALWAYS)
+
+    assert clf.classify("Linear algebra exercises", tree=tree).node_id == "mental/math/linear-algebra"
+
+
+def test_quitting_guard_still_holds_after_sibling_parent_backoff():
+    japanese = node("mental/japanese", "Japanese", ["Study Japanese basics"])
+    hiragana = node("mental/japanese/hiragana", "Hiragana", ["Practice hiragana drills"], parent=japanese)
+    katakana = node("mental/japanese/katakana", "Katakana", ["Practice katakana drills"], parent=japanese)
+    tree = SoulTreeView(name="jp", roots=["mental"], nodes=[japanese, hiragana, katakana])
+    clf = FlatFusionClassifier(policy=ALWAYS)
+
+    result = clf.classify("Quit hiragana and katakana drills", tree=tree)
+    assert result.method == "needs_context"
+    assert result.confidence <= 0.49
+
+
+def test_shipped_tree_multi_sibling_japanese_backoff():
+    shipped = SoulTreeView.load_default()
+    clf = FlatFusionClassifier()
+
+    for title in ("Practice hiragana and katakana handwriting", "Review hiragana and katakana charts"):
+        result = clf.classify(title, tree=shipped)
+        assert result.node_id == "mental/languages/japanese", (title, result)
+
+    single = clf.classify("Drill Japanese hiragana characters", tree=shipped)
+    assert single.node_id == "mental/languages/japanese/hiragana", single
