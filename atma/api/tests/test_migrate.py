@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 36, "v": 3}          # 35 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 39, "v": 3}          # 38 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()
@@ -153,6 +153,23 @@ def test_connection_lifecycle_migration_is_idempotent(make_database):
         )
     }
     assert "idx_atma_connections_expires_at" in indexes
+
+
+def test_oauth_clients_migration_is_idempotent(make_database):
+    url = make_database()
+    applied = migrate(url, out=io.StringIO())
+    assert "030" in applied
+    by_version = dict(migrations())
+    assert by_version["030"].name == "030_oauth_clients.sql"
+    _one(url, "SET LOCAL search_path = '';\n" + by_version["030"].read_text())
+    tables = {
+        name for (name,) in _one(
+            url,
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema='public' AND table_name LIKE 'atma_oauth_%'",
+        )
+    }
+    assert tables == {"atma_oauth_clients", "atma_oauth_requests", "atma_oauth_codes"}
 
 
 def test_classification_path_backfill_migration(make_database, tmp_path):

@@ -288,3 +288,9 @@ accepted romanization variants; accessibility variants and modality equivalences
 handwriting/speech; external-provider trust levels; and empirically calibrated review intervals.
 Keep defaults explicit in a versioned local curriculum so another language can reuse the engine
 without copying Japanese-specific branches into Dharma or Dokim code.
+
+## Executable review samples
+
+See [Japanese Dokim review](DOKIM-JAPANESE-REVIEW.md) for synthetic sample tasks,
+actual disposable-database completions, a test-only retention model, and observed
+production gaps. The examples do not enable a live learning verifier.

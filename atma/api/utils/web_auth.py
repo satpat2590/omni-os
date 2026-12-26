@@ -229,6 +229,43 @@ def upsert_web_user(
     return _user_summary(row)
 
 
+def verify_owner_login(username: str, password: str, *, cursor=None) -> dict | None:
+    """Check an owner web account without issuing a session connection.
+
+    Used by the OAuth consent page. Viewers and inactive accounts fail the same way
+    as a wrong password, after the same dummy hash work as ``authenticate_web_user``.
+    """
+    cleaned_username = username.strip().lower() if isinstance(username, str) else ""
+    candidate_password = password if isinstance(password, str) else ""
+
+    if not cleaned_username or not candidate_password or len(candidate_password) > MAX_PASSWORD_LENGTH:
+        verify_password(candidate_password[:MAX_PASSWORD_LENGTH], _get_dummy_hash())
+        return None
+
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute(
+            """SELECT id, username, display_name, password_hash, role, permissions, is_active
+               FROM atma_web_users WHERE username = %s""",
+            (cleaned_username,),
+        )
+        row = cur.fetchone()
+        if not row:
+            verify_password(candidate_password, _get_dummy_hash())
+            return None
+
+        verified = verify_password(candidate_password, row["password_hash"])
+        if not verified or not row["is_active"] or row["role"] != "owner":
+            return None
+
+    return {
+        "id": int(row["id"]),
+        "username": row["username"],
+        "display_name": row["display_name"],
+        "role": row["role"],
+        "permissions": sorted({"read", *row["permissions"]}),
+    }
+
+
 def authenticate_web_user(
     username: str,
     password: str,
@@ -361,5 +398,6 @@ __all__ = [
     "normalize_username",
     "sanitize_device_label",
     "upsert_web_user",
+    "verify_owner_login",
     "verify_password",
 ]
