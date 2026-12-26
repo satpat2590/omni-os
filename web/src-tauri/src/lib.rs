@@ -21,6 +21,7 @@ pub fn run() {
         .manage(profiles::ProfileLock::default())
         .manage(updater::UpdaterEnabled(can_update))
         .invoke_handler(tauri::generate_handler![
+            keychain::keychain_available,
             keychain::keychain_get_secret,
             keychain::keychain_set_secret,
             keychain::keychain_delete_secret,

@@ -195,6 +195,45 @@ describe("PlatformBridge", () => {
     expect(secrets.size).toBe(0);
   });
 
+  it("falls back to IndexedDB when the mobile shell has no OS keychain", async () => {
+    await clearAll();
+    let profiles: HostProfile[] = [];
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      switch (cmd) {
+        case "keychain_set_secret":
+        case "keychain_get_secret":
+        case "keychain_delete_secret":
+          throw new Error("OS keychain is unavailable on this platform");
+        case "profiles_list":
+          return profiles;
+        case "profiles_upsert": {
+          const p = args?.profile as HostProfile;
+          profiles = [...profiles.filter((x) => x.id !== p.id), p];
+          return profiles;
+        }
+        case "profiles_set_active":
+          return profiles;
+        case "profiles_delete":
+          profiles = profiles.filter((p) => p.id !== String(args?.profileId));
+          return profiles;
+        default:
+          throw new Error(`Unexpected command: ${cmd}`);
+      }
+    });
+
+    const mobile = createTauriPlatformBridge(invoke as never);
+    await mobile.saveConnection({
+      bridge: "https://phone.local:8766",
+      credential: "mobile-secret",
+      connectionId: "conn-mobile",
+      name: "desktop:owner",
+      permissions: ["read"],
+    });
+    expect(await mobile.loadConnection()).toMatchObject({ credential: "mobile-secret" });
+    await mobile.forgetConnection();
+    expect(await mobile.loadConnection()).toBeUndefined();
+  });
+
   it("never updates the web app itself, and asks the desktop shell's updater", async () => {
     const web = createWebPlatformBridge();
     expect(await web.checkForUpdate()).toMatchObject({ configured: false, available: null });
