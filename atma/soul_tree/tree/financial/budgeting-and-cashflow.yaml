@@ -1,0 +1,155 @@
+nodes:
+  - id: financial/budgeting-and-cashflow
+    name: Budgeting and Cashflow
+    category: financial
+    parent: null
+    description: Tracking expenses, categorizing transactions, pruning subscriptions, and planning monthly cash-flow limits.
+    outcome: I intend to track expenses or plan my monthly budget and cash flow.
+    includes:
+      - Reviewing monthly spending, categorizing bank transactions, and auditing recurring subscriptions
+      - Updating budget spreadsheets (e.g., YNAB), setting category caps, and forecasting cash flow
+    excludes:
+      - Paying an individual due invoice or rent (use financial/bills-and-obligations)
+      - Transferring money into emergency reserves (use financial/saving-and-emergency-fund)
+    examples:
+      - Review my budget
+      - Categorize last month's checking and card transactions
+      - Cancel unused streaming and software subscriptions
+      - Update monthly cash-flow spreadsheet spending caps
+      - Audit dining and grocery expenses for the quarter
+    governance: null
+  - id: financial/budgeting-and-cashflow/cashflow-forecasting
+    name: Cashflow Forecasting
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Projecting irregular income, seasonal expenses, and upcoming multi-month liquidity.
+    outcome: I intend to see cash problems coming.
+    includes:
+      - Projecting irregular income and seasonal expenses
+      - Upcoming multi-month liquidity
+    excludes:
+      - Assigning income across needs (use financial/budgeting-and-cashflow/monthly-budget-allocation)
+      - Sizing and funding (use financial/saving-and-emergency-fund/emergency-cash-reserves)
+    examples:
+      - Project cash for the next three months
+      - Plan for a low-income month
+      - Map annual bills by month
+      - Model a job gap
+      - Build a cash flow calendar
+    governance: null
+  - id: financial/budgeting-and-cashflow/expense-tracking
+    name: Expense Tracking
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Logging daily transactions, reconciling accounts, and categorizing personal spending.
+    outcome: I intend to know where money goes.
+    includes:
+      - Logging daily transactions and reconciling accounts
+      - Categorizing personal spending
+    excludes:
+      - Reviewing recurring charges and canceling unused memberships (use financial/budgeting-and-cashflow/subscription-and-cost-audits)
+      - Separating business banking and categorizing deductible expenses (use financial/income-and-career/freelance-and-consulting-admin/self-employed-bookkeeping)
+    examples:
+      - Log every purchase this week
+      - Categorize last month's transactions
+      - Reconcile my accounts
+      - Review my spending in the app
+      - Save receipts daily
+    governance: null
+  - id: financial/budgeting-and-cashflow/major-purchase-planning
+    name: Major Purchase Planning
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Comparing total cost of ownership, financing trade-offs, and saving for big-ticket buys.
+    outcome: I intend to buy big things wisely.
+    includes:
+      - Comparing total cost of ownership and financing trade-offs
+      - Saving for big-ticket buys
+    excludes:
+      - Updating personal balance sheets (use financial/budgeting-and-cashflow/net-worth-and-annual-reviews)
+      - Executing residential buying (use financial/real-estate-and-housing)
+    examples:
+      - Compare total cost of two cars
+      - Plan how to pay for a new roof
+      - Research laptops within a budget
+      - Compare buying and leasing
+      - Save before replacing the washer
+    governance: null
+  - id: financial/budgeting-and-cashflow/monthly-budget-allocation
+    name: Monthly Budget Allocation
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Assigning income across needs, wants, savings, and zero-based or envelope categories.
+    outcome: I intend to give every dollar a job.
+    includes:
+      - Assigning income across needs and wants
+      - Savings and zero-based or envelope categories
+      - No-spend days and short spending freezes
+    excludes:
+      - Coordinating joint expenses and split accounts (use financial/budgeting-and-cashflow/shared-household-budgeting)
+      - Managing rent and mortgage (use financial/bills-and-obligations/housing-and-utility-payments)
+    examples:
+      - Make a zero-based budget
+      - Set category limits for groceries
+      - Try the 50/30/20 split
+      - Fund my budget envelopes
+      - Adjust the budget mid-month
+      - Do a no-spend week
+    governance: null
+  - id: financial/budgeting-and-cashflow/net-worth-and-annual-reviews
+    name: Net Worth and Annual Reviews
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Updating personal balance sheets, assets-minus-liabilities tracking, and yearly financial checkups.
+    outcome: I intend to check my whole financial picture.
+    includes:
+      - Updating personal balance sheets and assets-minus-liabilities tracking
+      - Yearly financial checkups
+    excludes:
+      - Logging daily transactions and reconciling accounts (use financial/budgeting-and-cashflow/expense-tracking)
+      - Discounted cash flow valuation (use financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a)
+    examples:
+      - Update my net worth sheet
+      - Do a year-end money review
+      - List assets and liabilities
+      - Set financial goals for the year
+      - Compare net worth to last year
+    governance: null
+  - id: financial/budgeting-and-cashflow/shared-household-budgeting
+    name: Shared Household Budgeting
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Coordinating joint expenses, split accounts, and transparent financial rules with a partner.
+    outcome: I intend to manage money together.
+    includes:
+      - Coordinating joint expenses and split accounts
+      - Transparent financial rules with a partner
+    excludes:
+      - Assigning income across needs (use financial/budgeting-and-cashflow/monthly-budget-allocation)
+      - Aligning schedules and shared values (use social/family/co-parenting-coordination)
+    examples:
+      - Hold a money date with my partner
+      - Split shared bills fairly
+      - Open a joint account
+      - Agree on a spending threshold
+      - Review our household budget
+    governance: null
+  - id: financial/budgeting-and-cashflow/subscription-and-cost-audits
+    name: Subscription and Cost Audits
+    category: financial
+    parent: financial/budgeting-and-cashflow
+    description: Reviewing recurring charges, canceling unused memberships, and renegotiating service plans.
+    outcome: I intend to cut recurring costs.
+    includes:
+      - Reviewing recurring charges and canceling unused memberships
+      - Renegotiating service plans
+    excludes:
+      - Logging daily transactions and reconciling accounts (use financial/budgeting-and-cashflow/expense-tracking)
+      - Contesting erroneous charges (use financial/bills-and-obligations/billing-disputes-and-refunds)
+    examples:
+      - Cancel unused subscriptions
+      - Negotiate my phone plan
+      - List every recurring charge
+      - Downgrade streaming plans
+      - Shop around for cheaper internet
+    governance: null

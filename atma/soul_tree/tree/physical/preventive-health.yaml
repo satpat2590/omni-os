@@ -1,0 +1,385 @@
+nodes:
+  - id: physical/preventive-health
+    name: Preventive Health
+    category: physical
+    parent: null
+    description: Proactive healthcare maintenance, biometric monitoring, and daily physical longevity habits.
+    outcome: I intend to proactively safeguard my long-term physical health.
+    includes:
+      - General preventive health planning, skincare/sunscreen habits, and health record organization
+      - Biometric screening follow-ups not specific to medical appointments or ergonomics
+    excludes:
+      - Doctor, dental, vision, or lab appointments (use physical/preventive-health/medical-and-dental)
+      - Workstation ergonomics and posture checks (use physical/preventive-health/posture-and-ergonomics)
+    examples:
+      - Apply daily broad-spectrum sunscreen outdoors
+      - Update personal vaccination and health history records
+      - Check home blood pressure baseline readings
+      - Wear ear protection at loud live venues
+      - Organize annual preventive wellness checklist
+    governance: null
+  - id: physical/preventive-health/alcohol-reduction-and-sobriety
+    name: Alcohol Reduction and Sobriety
+    category: physical
+    parent: physical/preventive-health
+    description: 'Drinking less or not at all: alcohol-free stretches, drink limits, sober streaks, and relapse plans.'
+    outcome: I intend to have a healthier relationship with alcohol.
+    includes:
+      - Alcohol-free days, drink limits and tracking
+      - Sober streaks, sponsor check-ins and relapse plans
+    excludes:
+      - Attending recovery and support group meetings (use social/empathy-and-support/peer-support-circles)
+      - Making drinks as a craft (use physical/culinary-arts/cocktails-and-mixology)
+      - Quitting cigarettes or vapes (use physical/preventive-health/quitting-smoking-and-nicotine)
+    examples:
+      - Go a month without alcohol
+      - Count my sober days
+      - Limit myself to two drinks at the party
+      - Call my sponsor
+      - Plan what to order instead of beer
+    governance: null
+  - id: physical/preventive-health/biometrics-and-lab-tracking
+    name: Biometrics and Lab Tracking
+    category: physical
+    parent: physical/preventive-health
+    description: Monitoring blood panels, blood pressure, body composition, and longitudinal health markers.
+    outcome: I intend to watch my health markers over time.
+    includes:
+      - Monitoring blood panels and blood pressure
+      - Body composition and longitudinal health markers
+    excludes:
+      - Desk ergonomics and monitor height (use physical/preventive-health/posture-and-ergonomics)
+      - Monitoring credit reports and protecting against fraud (use financial/debt-and-credit/credit-health)
+    examples:
+      - Record my blood pressure for two weeks
+      - Log lipid panel results in a spreadsheet
+      - Compare this year's A1c with last year's
+      - Weigh in weekly at the same time
+      - Book a DEXA scan
+      - Fast overnight for morning bloodwork lipid panel
+    governance: null
+  - id: physical/preventive-health/first-aid-and-emergency-readiness
+    name: First Aid and Emergency Readiness
+    category: physical
+    parent: physical/preventive-health
+    description: CPR certification, wound care, choking response, and wilderness or home first-aid drills.
+    outcome: I intend to respond well in an emergency.
+    includes:
+      - CPR certification and wound care
+      - Choking response and wilderness or home first-aid drills
+    excludes:
+      - Doctor checkups and dental cleanings (use physical/preventive-health/medical-and-dental)
+      - Community emergency response teams (use social/community-and-volunteering/volunteering-and-service/crisis-and-disaster-relief)
+    examples:
+      - Renew my CPR certification
+      - Restock the home first aid kit
+      - Practice the Heimlich maneuver
+      - Take a wilderness first aid course
+      - Write a family emergency plan
+    governance: null
+  - id: physical/preventive-health/hearing-care-and-protection
+    name: Hearing Care and Protection
+    category: physical
+    parent: physical/preventive-health
+    description: Audiology checks, concert or workshop ear protection, and safe listening volume habits.
+    outcome: I intend to protect my hearing.
+    includes:
+      - Audiology checks and concert or workshop ear protection
+      - Safe listening volume habits
+    excludes:
+      - Optometry exams and visual breaks (use physical/preventive-health/vision-and-eye-care)
+      - Interval recognition and rhythmic dictation (use mental/music/ear-training-and-sight-reading)
+    examples:
+      - Book a hearing test
+      - Carry earplugs to concerts
+      - Lower headphone volume to 60 percent
+      - Get custom molds for band practice
+      - Take listening breaks every hour
+    governance: null
+  - id: physical/preventive-health/longevity-and-healthspan
+    name: Longevity and Healthspan
+    category: physical
+    parent: physical/preventive-health
+    description: VO2-max, grip strength, metabolic health, and evidence-based healthy aging protocols.
+    outcome: I intend to stay healthy for longer.
+    includes:
+      - VO2-max and grip strength
+      - Metabolic health and evidence-based healthy aging protocols
+    excludes:
+      - Daily flossing and brushing technique (use physical/preventive-health/oral-health-habits)
+      - Crush and pinch (use physical/strength-training/grip-and-forearm-strength)
+    examples:
+      - Measure my VO2 max twice a year
+      - Track grip strength every month
+      - Review my longevity plan with my doctor
+      - Set healthspan goals for my seventies
+      - Learn which screening tests matter at my age
+    governance: null
+  - id: physical/preventive-health/medical-and-dental
+    name: Medical and Dental
+    category: physical
+    parent: physical/preventive-health
+    description: Doctor checkups, dental cleanings, eye exams, bloodwork labs, vaccinations, and prescriptions.
+    outcome: I intend to handle a medical, dental, or vision care appointment.
+    includes:
+      - Health visits without a named specialty
+      - Vaccinations and coordinating several appointments
+    excludes:
+      - Paying or disputing medical bills (use financial/bills-and-obligations)
+      - Physical therapy rehab exercises (use physical/sleep-and-recovery/rest-and-rehab)
+    examples:
+      - Schedule a checkup
+      - List the health visits I am overdue for
+      - Get my travel vaccines
+      - Transfer my medical records
+      - Set up care with a new clinic
+    governance: null
+  - id: physical/preventive-health/medical-and-dental/dental-and-orthodontic-visits
+    name: Dental and Orthodontic Visits
+    category: physical
+    parent: physical/preventive-health/medical-and-dental
+    description: Semi-annual dental cleanings, exams, periodontal checks, and orthodontic follow-ups.
+    outcome: I intend to keep up with the dentist.
+    includes:
+      - Semi-annual dental cleanings and exams
+      - Periodontal checks and orthodontic follow-ups
+    excludes:
+      - Annual physicals and specialist follow-ups (use physical/preventive-health/medical-and-dental/primary-care-and-specialists)
+      - Daily flossing and brushing technique (use physical/preventive-health/oral-health-habits)
+    examples:
+      - Book my six-month cleaning
+      - Schedule a filling
+      - Go to an orthodontist consult
+      - Ask about gum pocket depths
+      - Pick up a new retainer
+      - Book semiannual dentist cleaning and exam
+    governance: null
+  - id: physical/preventive-health/medical-and-dental/primary-care-and-specialists
+    name: Primary Care and Specialists
+    category: physical
+    parent: physical/preventive-health/medical-and-dental
+    description: Annual physicals, specialist follow-ups, vaccinations, and prescription management.
+    outcome: I intend to keep up with medical care.
+    includes:
+      - Annual physicals and specialist follow-ups
+      - Vaccinations and prescription management
+    excludes:
+      - Semi-annual dental cleanings (use physical/preventive-health/medical-and-dental/dental-and-orthodontic-visits)
+      - Disease surveillance and biostatistics (use mental/medicine-and-health-sciences/public-health-and-epidemiology)
+    examples:
+      - Schedule my annual physical
+      - Get a flu shot
+      - Follow up with the cardiologist
+      - Refill my prescription
+      - Ask my doctor about the referral
+    governance: null
+  - id: physical/preventive-health/medication-and-chronic-conditions
+    name: Medication and Chronic Conditions
+    category: physical
+    parent: physical/preventive-health
+    description: Taking prescriptions on schedule, refills, symptom logs, and daily management of long-term conditions.
+    outcome: I intend to manage my condition steadily.
+    includes:
+      - Prescription schedules, inhalers, insulin, pill organizers and refills
+      - Glucose, asthma, migraine or allergy symptom logs
+    excludes:
+      - Choosing vitamins and supplements (use physical/nutrition/micronutrients-and-supplementation)
+      - Doctor appointments (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Take my prescription on schedule
+      - Fill the weekly pill organizer
+      - Log my migraine symptoms
+      - Check my glucose before dinner
+      - Request a prescription refill
+      - Refill asthma inhaler prescription at the pharmacy
+    governance: null
+  - id: physical/preventive-health/oral-health-habits
+    name: Oral Health Habits
+    category: physical
+    parent: physical/preventive-health
+    description: Daily flossing, brushing technique, gum care, and preventive dental hygiene routines.
+    outcome: I intend to care for my teeth daily.
+    includes:
+      - Daily flossing and brushing technique
+      - Gum care and preventive dental hygiene routines
+    excludes:
+      - Doctor checkups and dental cleanings (use physical/preventive-health/medical-and-dental)
+      - Semi-annual dental cleanings (use physical/preventive-health/medical-and-dental/dental-and-orthodontic-visits)
+    examples:
+      - Floss every night
+      - Brush for two minutes twice a day
+      - Use a tongue scraper
+      - Replace my toothbrush head
+      - Try interdental brushes
+    governance: null
+  - id: physical/preventive-health/posture-and-ergonomics
+    name: Posture and Ergonomics
+    category: physical
+    parent: physical/preventive-health
+    description: Desk ergonomics, monitor height, standing intervals, and spinal alignment habits.
+    outcome: I intend to improve my posture and workstation ergonomics.
+    includes:
+      - Adjusting chair lumbar support, desk height, keyboard tilt, and eye-level monitor placement
+      - Hourly posture resets, alternating sit-stand intervals, and eye-strain breaks
+    excludes:
+      - Active stretching routines (use physical/movement/mobility-and-stretching)
+      - Core Pilates studio workouts (use physical/movement/pilates)
+    examples:
+      - Raise monitor stand to eye level for neck alignment
+      - Alternate standing desk intervals every forty-five minutes
+      - Configure ergonomic split keyboard and chair lumbar
+      - Check spinal alignment while working at the laptop
+      - Follow twenty-twenty-twenty eye-strain rest breaks
+    governance: null
+  - id: physical/preventive-health/posture-and-ergonomics/spinal-alignment-and-standing-breaks
+    name: Spinal Alignment and Standing Breaks
+    category: physical
+    parent: physical/preventive-health/posture-and-ergonomics
+    description: Periodic sit-stand intervals, thoracic resets, and postural awareness habits.
+    outcome: I intend to break up sitting and hold myself well.
+    includes:
+      - Periodic sit-stand intervals and thoracic resets
+      - Postural awareness habits
+    excludes:
+      - Chair lumbar setup and monitor eye-line height (use physical/preventive-health/posture-and-ergonomics/workstation-ergonomics)
+      - Structured primary series sequences and precision posture alignment practice (use physical/movement/yoga/ashtanga-and-alignment-yoga)
+    examples:
+      - Stand up every 30 minutes
+      - Do thoracic extensions at my desk
+      - Alternate sitting and standing
+      - Do chin tucks between meetings
+      - Check my posture on the hour
+    governance: null
+  - id: physical/preventive-health/posture-and-ergonomics/workstation-ergonomics
+    name: Workstation Ergonomics
+    category: physical
+    parent: physical/preventive-health/posture-and-ergonomics
+    description: Chair lumbar setup, monitor eye-line height, keyboard tilt, and desk geometry.
+    outcome: I intend to set up a desk that doesn't hurt me.
+    includes:
+      - Chair lumbar setup and monitor eye-line height
+      - Keyboard tilt and desk geometry
+    excludes:
+      - Periodic sit-stand intervals (use physical/preventive-health/posture-and-ergonomics/spinal-alignment-and-standing-breaks)
+      - Usability research and interaction models (use mental/computer-science/human-computer-interaction)
+    examples:
+      - Raise my monitor to eye level
+      - Adjust chair height so knees are at 90 degrees
+      - Try a split keyboard
+      - Add lumbar support
+      - Move the mouse closer
+    governance: null
+  - id: physical/preventive-health/quitting-smoking-and-nicotine
+    name: Quitting Smoking and Nicotine
+    category: physical
+    parent: physical/preventive-health
+    description: Quit dates, nicotine replacement, craving plans, and staying free of cigarettes, vapes, and pouches.
+    outcome: I intend to live free of nicotine.
+    includes:
+      - Quit dates, tapering, patches and gum
+      - Handling cravings and tracking smoke-free days
+    excludes:
+      - Changing everyday habits in general (use mental/mindfulness-and-focus/habit-design-and-behavior-change)
+      - Cutting down on drinking (use physical/preventive-health/alcohol-reduction-and-sobriety)
+    examples:
+      - Set a quit date for cigarettes
+      - Use nicotine gum when a craving hits
+      - Track my smoke-free days
+      - Taper my vape to zero nicotine
+      - Avoid my usual smoke break spot
+    governance: null
+  - id: physical/preventive-health/reproductive-and-pregnancy-health
+    name: Reproductive and Pregnancy Health
+    category: physical
+    parent: physical/preventive-health
+    description: Menstrual and hormonal health, contraception, fertility, pregnancy, and postpartum care.
+    outcome: I intend to care for my reproductive health.
+    includes:
+      - Hormonal health, contraception and menopause
+      - Reproductive care that spans several stages
+    excludes:
+      - Doctor appointments unrelated to reproduction (use physical/preventive-health/medical-and-dental)
+      - Raising a baby after birth (use social/family/parenting/early-childhood-nurturing)
+    examples:
+      - Compare birth control options
+      - Manage perimenopause symptoms
+      - Learn about hormone health
+      - Prepare questions for my gynecologist
+      - Read about managing PCOS
+    governance: null
+  - id: physical/preventive-health/reproductive-and-pregnancy-health/cycle-and-fertility-tracking
+    name: Cycle and Fertility Tracking
+    category: physical
+    parent: physical/preventive-health/reproductive-and-pregnancy-health
+    description: Logging periods, ovulation signs, basal temperature, and trying to conceive.
+    outcome: I intend to understand my cycle.
+    includes:
+      - Period logs, PMS patterns and ovulation signs
+      - Trying to conceive and fertility testing
+    excludes:
+      - Care during and after pregnancy (use physical/preventive-health/reproductive-and-pregnancy-health/pregnancy-and-postpartum)
+      - Bloodwork trends in general (use physical/preventive-health/biometrics-and-lab-tracking)
+    examples:
+      - Log my period
+      - Take my basal body temperature
+      - Chart ovulation signs
+      - Note PMS symptoms each month
+      - Get a fertility test done
+    governance: null
+  - id: physical/preventive-health/reproductive-and-pregnancy-health/pregnancy-and-postpartum
+    name: Pregnancy and Postpartum
+    category: physical
+    parent: physical/preventive-health/reproductive-and-pregnancy-health
+    description: Prenatal care, safe pregnancy exercise, birth preparation, pelvic floor recovery, and postpartum healing.
+    outcome: I intend to have a healthy pregnancy and recovery.
+    includes:
+      - Prenatal visits, birth classes and pregnancy-safe movement
+      - Pelvic floor recovery and postpartum healing
+    excludes:
+      - Trying to conceive (use physical/preventive-health/reproductive-and-pregnancy-health/cycle-and-fertility-tracking)
+      - Raising a baby after birth (use social/family/parenting/early-childhood-nurturing)
+    examples:
+      - Go to my prenatal checkup
+      - Take a childbirth class
+      - Write a birth plan
+      - Rebuild core strength postpartum
+      - Pack the hospital bag for delivery
+    governance: null
+  - id: physical/preventive-health/skin-and-sun-protection
+    name: Skin and Sun Protection
+    category: physical
+    parent: physical/preventive-health
+    description: Daily sunscreen, dermatology screenings, and consistent evidence-based skincare routines.
+    outcome: I intend to protect and care for my skin.
+    includes:
+      - Daily sunscreen and dermatology screenings
+      - Consistent evidence-based skincare routines
+    excludes:
+      - Optometry exams and visual breaks (use physical/preventive-health/vision-and-eye-care)
+      - Consistent bedtimes and circadian alignment (use physical/sleep-and-recovery/sleep-hygiene)
+    examples:
+      - Apply SPF 50 every morning
+      - Book a mole check
+      - Keep a simple cleanser and moisturizer routine
+      - Wear a hat on long outdoor days
+      - Patch-test a retinoid
+    governance: null
+  - id: physical/preventive-health/vision-and-eye-care
+    name: Vision and Eye Care
+    category: physical
+    parent: physical/preventive-health
+    description: Optometry exams, visual breaks, lighting hygiene, and protective eyewear habits.
+    outcome: I intend to look after my eyes.
+    includes:
+      - Optometry exams and visual breaks
+      - Lighting hygiene and protective eyewear habits
+    excludes:
+      - Doctor checkups and dental cleanings (use physical/preventive-health/medical-and-dental)
+      - Annual physicals and specialist follow-ups (use physical/preventive-health/medical-and-dental/primary-care-and-specialists)
+    examples:
+      - Get an eye exam
+      - Follow the 20-20-20 rule
+      - Update my glasses prescription
+      - Wear safety glasses in the shop
+      - Fix the glare on my screen
+    governance: null

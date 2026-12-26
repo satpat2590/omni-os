@@ -1,0 +1,185 @@
+nodes:
+  - id: mental/learning
+    name: Learning
+    category: mental
+    parent: null
+    description: Meta-learning, study techniques, spaced repetition systems, note-taking workflows, and general coursework
+      when no specific domain fits.
+    outcome: I intend to improve how I learn or complete general self-directed study.
+    includes:
+      - Spaced repetition (Anki) workflow design, Zettelkasten/note-taking systems, memory palaces, and active recall
+      - General interdisciplinary online courses when no dedicated subject node applies
+    excludes:
+      - Reading books or documentaries (use mental/reading-and-research)
+      - Subject-specific study in Math, CS, Science, Languages, Music, or Writing (use those branches)
+    examples:
+      - Organize evergreen Zettelkasten study notes
+      - Design active-recall spaced repetition study schedule
+      - Practice memory palace mnemonic encoding drills
+      - Complete a module in a general humanities course
+      - Review weekly meta-learning retention metrics
+    governance: null
+  - id: mental/learning/active-recall-and-study-craft
+    name: Active Recall and Study Craft
+    category: mental
+    parent: mental/learning
+    description: Self-testing, retrieval practice, Feynman explanations, interleaving, elaboration, and deliberate practice
+      routines for durable learning.
+    outcome: I intend to improve my study technique with active recall and deliberate practice.
+    includes:
+      - Retrieval practice, self-quizzing, blurting, and closed-book recall exercises
+      - Feynman technique explanations, elaboration questions, and interleaving related topics
+      - Study-session design with worked examples, error logs, and deliberate practice drills
+    excludes:
+      - Deck scheduling in spaced-repetition software (use mental/learning or mental/learning/spaced-repetition-and-memory)
+      - Timed mock exams and standardized test-taking strategy (use mental/learning/exam-and-certification-prep)
+      - Deep-work attention blocks without study-method practice (use mental/mindfulness-and-focus/deep-work-and-focus)
+    examples:
+      - Practice Feynman explanation for a tough concept
+      - Design an interleaved retrieval-practice study session
+      - Do closed-book brain dumps for chapter review
+      - Build a deliberate-practice drill around weak problems
+      - Create an error log to guide self-testing
+      - Alternate practice problems across three related topics
+    tag_dependencies:
+      - mental/learning
+    governance: null
+  - id: mental/learning/critical-thinking-and-reasoning
+    name: Critical Thinking and Reasoning
+    category: mental
+    parent: mental/learning
+    description: Argument mapping, fallacy spotting, Bayesian updating, and clear analytical judgment.
+    outcome: I intend to reason clearly.
+    includes:
+      - Argument mapping and fallacy spotting
+      - Bayesian updating and clear analytical judgment
+    excludes:
+      - Cross-disciplinary frameworks (use mental/learning/mental-models-and-synthesis)
+      - Verifying claims and assessing methodology (use mental/reading-and-research/research-and-synthesis/fact-checking-and-source-evaluation)
+    examples:
+      - Map an argument
+      - Identify five fallacies
+      - Practice Bayesian updating
+      - Steelman a view I dislike
+      - Do an LSAT logic set
+    governance: null
+  - id: mental/learning/exam-and-certification-prep
+    name: Exam and Certification Prep
+    category: mental
+    parent: mental/learning
+    description: Structured test-taking drills, timed mock exams, score analysis, and study plans for standardized exams and
+      professional certifications.
+    outcome: I intend to prepare for a standardized exam or professional certification.
+    includes:
+      - Timed full-length mock exams, sectional practice tests, and question-bank drilling
+      - Exam blueprints, score-report diagnostics, weak-area study calendars, and pacing strategy
+      - Certification study plans, test-day checklists, and repeated timed practice under exam conditions
+    excludes:
+      - Subject-specific content study such as CFA ethics or financial accounting (use the matching financial subject node)
+      - General active-recall or Feynman study techniques without exam timing (use mental/learning/active-recall-and-study-craft)
+      - Course module completion or general interdisciplinary coursework (use mental/learning)
+    examples:
+      - Build a six-week certification study calendar
+      - Take a timed full-length practice exam
+      - Review mock exam score report weak areas
+      - Drill Section B timing on a standardized test
+      - Create a test-day logistics and pacing checklist
+      - Set up a weekly question-bank practice schedule
+    tag_dependencies:
+      - mental/learning/active-recall-and-study-craft
+    governance: null
+  - id: mental/learning/information-and-media-literacy
+    name: Information and Media Literacy
+    category: mental
+    parent: mental/learning
+    description: Evaluating data claims, statistical literacy, and navigating digital information quality.
+    outcome: I intend to judge information well.
+    includes:
+      - Evaluating data claims and statistical literacy
+      - Navigating digital information quality
+    excludes:
+      - Inspectional reading and marginalia (use mental/learning/reading-comprehension-craft)
+      - Mass media effects and public opinion (use mental/social-sciences/media-and-communication-studies)
+    examples:
+      - Trace a viral claim to its source
+      - Learn how statistics mislead
+      - Compare coverage of one story
+      - Learn lateral reading
+      - Audit my news sources
+    governance: null
+  - id: mental/learning/mental-models-and-synthesis
+    name: Mental Models and Synthesis
+    category: mental
+    parent: mental/learning
+    description: Cross-disciplinary frameworks, first-principles decomposition, and systems thinking.
+    outcome: I intend to connect ideas across fields.
+    includes:
+      - Cross-disciplinary frameworks and first-principles decomposition
+      - Systems thinking
+    excludes:
+      - Argument mapping and fallacy spotting (use mental/learning/critical-thinking-and-reasoning)
+      - Diagrams and wayfinding (use mental/design/information-design)
+    examples:
+      - Write notes on second-order effects
+      - Apply inversion to a problem
+      - Learn ten mental models
+      - Draw a causal loop
+      - Explain a topic from first principles
+    governance: null
+  - id: mental/learning/note-taking-and-knowledge-systems
+    name: Note-Taking and Knowledge Systems
+    category: mental
+    parent: mental/learning
+    description: Zettelkasten, evergreen notes, concept mapping, and personal knowledge bases.
+    outcome: I intend to keep notes that compound.
+    includes:
+      - Zettelkasten and evergreen notes
+      - Concept mapping and personal knowledge bases
+    excludes:
+      - Inspectional reading and marginalia (use mental/learning/reading-comprehension-craft)
+      - Distilling multi-source research into structured takeaways (use mental/reading-and-research/research-and-synthesis/synthesis-memos-and-briefs)
+    examples:
+      - Set up a Zettelkasten
+      - Write three evergreen notes
+      - Clean up my Obsidian vault
+      - Link this week's notes
+      - Build a map of content
+    governance: null
+  - id: mental/learning/reading-comprehension-craft
+    name: Reading Comprehension Craft
+    category: mental
+    parent: mental/learning
+    description: Inspectional reading, marginalia, analytical outlining, and retention of dense texts.
+    outcome: I intend to read hard texts well.
+    includes:
+      - Inspectional reading and marginalia
+      - Analytical outlining and retention of dense texts
+    excludes:
+      - Self-testing and retrieval practice (use mental/learning/active-recall-and-study-craft)
+      - Reading French articles and comics (use mental/languages/french/reading)
+    examples:
+      - Practice inspectional reading
+      - Annotate a dense chapter
+      - Outline an argument while reading
+      - Summarize each section in one line
+      - Practice reading a contract for its structure
+    governance: null
+  - id: mental/learning/spaced-repetition-and-memory
+    name: Spaced Repetition and Memory
+    category: mental
+    parent: mental/learning
+    description: Flashcard design, Anki schedules, memory palaces, and long-term retention systems.
+    outcome: I intend to remember what I learn.
+    includes:
+      - Flashcard design and Anki schedules
+      - Memory palaces and long-term retention systems
+    excludes:
+      - Self-testing and retrieval practice (use mental/learning/active-recall-and-study-craft)
+      - 'Japanese word knowledge: core frequency decks (use mental/languages/japanese/vocabulary)'
+    examples:
+      - Clear my Anki reviews
+      - Build a memory palace
+      - Write better flashcards
+      - Memorize a deck of cards
+      - Tune my review intervals
+    governance: null

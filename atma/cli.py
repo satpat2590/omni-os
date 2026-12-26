@@ -248,20 +248,44 @@ def _cmd_tree_package(args: argparse.Namespace) -> int:
         return 1
 
 
+def _parse_root_max_depths(raw_items: Optional[list[str]]) -> Optional[dict[str, int]]:
+    if not raw_items:
+        return None
+    parsed: dict[str, int] = {}
+    for raw in raw_items:
+        if "=" not in raw:
+            raise ValueError(f"Invalid --root-max-depth {raw!r}; expected root=N (e.g. mental=4).")
+        root, val_str = raw.split("=", 1)
+        root = root.strip().lower()
+        try:
+            val = int(val_str.strip())
+        except ValueError as exc:
+            raise ValueError(f"Invalid depth integer in --root-max-depth {raw!r}.") from exc
+        parsed[root] = val
+    return parsed
+
+
 def _cmd_tree_audit(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
-    report = audit_tree(
-        tree,
-        max_depth=args.max_depth,
-        min_examples=args.min_examples,
-        semantic=bool(getattr(args, "semantic", False)),
-        embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
-        cross_branch_embed_threshold=float(
-            getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
-        ),
-        nlp_dir=getattr(args, "nlp_dir", None),
-    )
+    try:
+        root_max_depths = _parse_root_max_depths(getattr(args, "root_max_depth", None))
+        report = audit_tree(
+            tree,
+            max_depth=args.max_depth,
+            root_max_depths=root_max_depths,
+            min_examples=args.min_examples,
+            semantic=bool(getattr(args, "semantic", False)),
+            semantic_mode=str(getattr(args, "semantic_mode", "auto")),
+            embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
+            cross_branch_embed_threshold=float(
+                getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
+            ),
+            nlp_dir=getattr(args, "nlp_dir", None),
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     report["file"] = str(path)
     report["strict"] = bool(args.strict)
     ok = report["strict_passed"] if args.strict else report["passed"]
@@ -2140,12 +2164,25 @@ def build_parser() -> argparse.ArgumentParser:
     p = tree_sub.add_parser("audit", help="Lint a Soul Tree for structural hygiene, rubrics, duplicates, and collisions.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors.")
-    p.add_argument("--max-depth", type=int, default=3, help="Maximum allowed depth below root (default: 3).")
+    p.add_argument("--max-depth", type=int, default=3, help="Default maximum allowed depth below root (default: 3).")
+    p.add_argument(
+        "--root-max-depth",
+        action="append",
+        default=None,
+        metavar="ROOT=N",
+        help="Repeatable per-root depth budget override in 1..5 (e.g. --root-max-depth mental=4).",
+    )
     p.add_argument("--min-examples", type=int, default=5, help="Minimum examples required per node (default: 5).")
     p.add_argument(
         "--semantic",
         action="store_true",
         help="Run optional dense ONNX embedding collision and cross-branch duplicate detection.",
+    )
+    p.add_argument(
+        "--semantic-mode",
+        choices=("auto", "ann", "exact"),
+        default="auto",
+        help="Semantic pair search mode: auto (ANN for >=256 nodes), ann (LSH), or exact (default: auto).",
     )
     p.add_argument(
         "--embed-threshold",

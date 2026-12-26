@@ -1,0 +1,644 @@
+nodes:
+  - id: mental/mathematics
+    name: Mathematics
+    category: mental
+    parent: null
+    description: Quantitative reasoning, proof techniques, and mathematical problem solving across branches.
+    outcome: I intend to study or solve mathematics problems.
+    includes:
+      - Cross-topic math review, proof-writing foundations, and mixed competition or opt-out math sets
+      - General math study spanning multiple sub-disciplines
+    excludes:
+      - Specific math domains with dedicated children (Algebra, Calculus, Linear Algebra, Probability, etc.)
+      - Algorithmic coding problems (use mental/computer-science/algorithms) or physics formulas (use mental/science/physics)
+    examples:
+      - Work through mixed olympiad math problem sets
+      - Practice writing rigorous mathematical proofs
+      - Review quantitative reasoning diagnostics across topics
+      - Read a chapter on mathematical problem-solving heuristics
+      - Check weak areas across foundational mathematics subjects
+    governance: null
+  - id: mental/mathematics/abstract-algebra
+    name: Abstract Algebra
+    category: mental
+    parent: mental/mathematics
+    description: Groups, rings, fields, Galois theory, and algebraic symmetry structures.
+    outcome: I intend to understand algebraic structures.
+    includes:
+      - Groups, rings and fields
+      - Galois theory and algebraic symmetry structures
+    excludes:
+      - Prime distribution and congruences (use mental/mathematics/number-theory)
+      - Factoring and quadratic and rational equations (use mental/mathematics/algebra/polynomials-and-equations)
+    examples:
+      - Prove Lagrange's theorem
+      - Study quotient groups
+      - Work through ring ideals
+      - Learn Galois correspondence
+      - Classify groups of order 8
+    governance: null
+  - id: mental/mathematics/actuarial-and-financial-math
+    name: Actuarial and Financial Math
+    category: mental
+    parent: mental/mathematics
+    description: Stochastic calculus, interest theory, survival models, and quantitative pricing math.
+    outcome: I intend to price risk with math.
+    includes:
+      - Stochastic calculus and interest theory
+      - Survival models and quantitative pricing math
+    excludes:
+      - Probability axioms and Bayes' theorem (use mental/mathematics/probability-and-statistics)
+      - Markov chains and Poisson processes (use mental/mathematics/probability-and-statistics/stochastic-processes)
+    examples:
+      - Study for Actuarial Exam P
+      - Derive Black-Scholes
+      - Compute annuity values
+      - Learn Ito's lemma
+      - Work on life tables
+    governance: null
+  - id: mental/mathematics/algebra
+    name: Algebra
+    category: mental
+    parent: mental/mathematics
+    description: Equations, inequalities, polynomials, factoring, logarithms, exponents, and algebraic functions.
+    outcome: I intend to study or solve algebra problems.
+    includes:
+      - Linear and quadratic equations, systems of equations, factoring polynomials, and rational expressions
+      - Exponential and logarithmic equations, absolute-value inequalities, and function composition
+    excludes:
+      - Matrices, vector spaces, and eigenvalues (use mental/mathematics/linear-algebra)
+      - Derivatives and integrals (use mental/mathematics/calculus)
+    examples:
+      - Solve quadratic inequalities and factor cubic polynomials
+      - Find all real solutions to 2^(2x) - 5*2^x + 4 = 0
+      - Simplify logarithmic expressions using change of base
+      - Determine the domain and inverse of f(x) = (3x - 2)/(x + 5)
+      - Solve the system of nonlinear equations x^2 + y^2 = 25 and x - y = 1
+      - Practice completing the square and vertex form
+    governance: null
+  - id: mental/mathematics/algebra/functions-and-logarithms
+    name: Functions and Logarithms
+    category: mental
+    parent: mental/mathematics/algebra
+    description: Exponentials, logarithms, transformations, inverses, and algebraic modeling.
+    outcome: I intend to work fluently with functions.
+    includes:
+      - Exponentials, logarithms and transformations
+      - Inverses and algebraic modeling
+    excludes:
+      - Factoring and quadratic and rational equations (use mental/mathematics/algebra/polynomials-and-equations)
+      - Ordinary and partial differential equations (use mental/mathematics/differential-equations)
+    examples:
+      - Practice log rules
+      - Graph exponential functions
+      - Find inverse functions
+      - Solve exponential equations
+      - Study function transformations
+    governance: null
+  - id: mental/mathematics/algebra/polynomials-and-equations
+    name: Polynomials and Equations
+    category: mental
+    parent: mental/mathematics/algebra
+    description: Factoring, quadratic and rational equations, systems, and algebraic manipulation.
+    outcome: I intend to solve algebraic equations.
+    includes:
+      - Factoring and quadratic and rational equations
+      - Systems and algebraic manipulation
+    excludes:
+      - Exponentials and logarithms (use mental/mathematics/algebra/functions-and-logarithms)
+      - Prime distribution and congruences (use mental/mathematics/number-theory)
+    examples:
+      - Factor twenty quadratics
+      - Solve rational equations
+      - Practice polynomial long division
+      - Solve a system by elimination
+      - Complete the square
+    governance: null
+  - id: mental/mathematics/arithmetic-and-number-sense
+    name: Arithmetic and Number Sense
+    category: mental
+    parent: mental/mathematics
+    description: Mental calculation, fractions, ratios, percentages, prime factorization, and modular arithmetic.
+    outcome: I intend to practice arithmetic, ratios, or number sense.
+    includes:
+      - Mental math drills, fraction/decimal/percentage conversions, proportions, and order of operations
+      - Divisibility rules, greatest common divisor, prime factorization, and basic modular arithmetic
+    excludes:
+      - Symbolic equations with variables and polynomials (use mental/mathematics/algebra)
+      - Personal household budgeting arithmetic (use financial/budgeting-and-cashflow)
+    examples:
+      - Drill mental multiplication and percentage estimation
+      - Simplify compound fractions and unit ratios
+      - Compute the greatest common divisor of 252 and 198 using Euclid's algorithm
+      - Find the remainder when 7^100 is divided by 5
+      - Convert repeating decimal 0.3636... into a reduced fraction
+      - Practice prime factorization and divisibility tests
+    governance: null
+  - id: mental/mathematics/calculus
+    name: Calculus
+    category: mental
+    parent: mental/mathematics
+    description: Limits, continuity, differentiation, integration, series convergence, and multivariable calculus.
+    outcome: I intend to study or solve calculus problems.
+    includes:
+      - Limits, L'Hopital's rule, chain/product/quotient derivatives, and optimization word problems
+      - Definite and indefinite integrals, integration by parts, Taylor series, gradients, and ODEs
+    excludes:
+      - Pre-calculus algebraic manipulation or trig identities alone (use algebra or geometry-and-trigonometry)
+      - Matrix decomposition and vector spaces (use mental/mathematics/linear-algebra)
+    examples:
+      - Evaluate the limit of (sin(3x) - 3x) / x^3 as x approaches 0
+      - Compute the integral of x * e^(2x) dx using integration by parts
+      - Derive the Maclaurin Taylor series expansion for ln(1 + x)
+      - Find local extrema and saddle points of f(x, y) = x^3 - 3xy + y^3
+      - Solve a first-order separable differential equation initial value problem
+      - Practice multivariable partial derivatives and Jacobian determinants
+    governance: null
+  - id: mental/mathematics/calculus/multivariable-and-vector-calculus
+    name: Multivariable and Vector Calculus
+    category: mental
+    parent: mental/mathematics/calculus
+    description: Partial derivatives, gradients, multiple integrals, divergence, and Stokes' theorem.
+    outcome: I intend to do calculus in many dimensions.
+    includes:
+      - Partial derivatives, gradients and multiple integrals
+      - Divergence and Stokes' theorem
+    excludes:
+      - Limits and derivatives (use mental/mathematics/calculus/single-variable-calculus)
+      - Curves and surfaces (use mental/mathematics/differential-geometry)
+    examples:
+      - Compute partial derivatives
+      - Set up a triple integral
+      - Use Stokes' theorem
+      - Find a gradient
+      - Do Lagrange multipliers
+    governance: null
+  - id: mental/mathematics/calculus/single-variable-calculus
+    name: Single-Variable Calculus
+    category: mental
+    parent: mental/mathematics/calculus
+    description: Limits, derivatives, Riemann integrals, and fundamental theorem applications.
+    outcome: I intend to master derivatives and integrals.
+    includes:
+      - Limits and derivatives
+      - Riemann integrals and fundamental theorem applications
+    excludes:
+      - Partial derivatives and gradients (use mental/mathematics/calculus/multivariable-and-vector-calculus)
+      - Metric spaces and epsilon-delta rigor (use mental/mathematics/real-and-complex-analysis)
+    examples:
+      - Practice the chain rule
+      - Do integration by parts
+      - Evaluate limits
+      - Solve related rates
+      - Test series for convergence
+    governance: null
+  - id: mental/mathematics/differential-equations
+    name: Differential Equations
+    category: mental
+    parent: mental/mathematics
+    description: Ordinary and partial differential equations, Laplace transforms, and dynamical systems.
+    outcome: I intend to solve and understand differential equations.
+    includes:
+      - Ordinary and partial differential equations and Laplace transforms
+      - Dynamical systems
+    excludes:
+      - Limits and continuity (use mental/mathematics/calculus)
+      - Exponentials and logarithms (use mental/mathematics/algebra/functions-and-logarithms)
+    examples:
+      - Solve a linear ODE
+      - Use Laplace transforms
+      - Draw a phase portrait
+      - Separate variables in the heat equation
+      - Study stability of equilibria
+    governance: null
+  - id: mental/mathematics/differential-geometry
+    name: Differential Geometry
+    category: mental
+    parent: mental/mathematics
+    description: Curves, surfaces, Riemannian manifolds, tensors, and curvature geometry.
+    outcome: I intend to do calculus on curved spaces.
+    includes:
+      - Curves, surfaces and Riemannian manifolds
+      - Tensors and curvature geometry
+    excludes:
+      - Euclidean geometry and triangle proofs (use mental/mathematics/geometry-and-trigonometry)
+      - Spacetime metrics and general relativity (use mental/science/physics/relativity-and-gravitation)
+    examples:
+      - Compute Gaussian curvature
+      - Study geodesics
+      - Learn tensors
+      - Work through do Carmo
+      - Understand connections
+    governance: null
+  - id: mental/mathematics/discrete-mathematics
+    name: Discrete Mathematics
+    category: mental
+    parent: mental/mathematics
+    description: Combinatorics, graph theory, formal logic, set theory, recurrence relations, and mathematical induction.
+    outcome: I intend to study or solve discrete mathematics problems.
+    includes:
+      - Permutations, combinations, pigeonhole principle, inclusion-exclusion, and generating functions
+      - Propositional/predicate logic, truth tables, strong induction, relations, and graph proofs
+    excludes:
+      - Coding LeetCode implementations and runtime profiling (use mental/computer-science/algorithms)
+      - Continuous distributions and hypothesis testing (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Prove by strong induction that every integer >= 2 has a prime factorization
+      - Count surjective functions using the inclusion-exclusion principle
+      - Apply the pigeonhole principle to prove two vertices share the same degree
+      - Verify logical equivalence of De Morgan tautologies with truth tables
+      - Solve linear homogeneous recurrence relations via characteristic roots
+      - Prove Euler's planar graph formula V - E + F = 2
+    governance: null
+  - id: mental/mathematics/discrete-mathematics/combinatorics
+    name: Combinatorics
+    category: mental
+    parent: mental/mathematics/discrete-mathematics
+    description: Counting principles, generating functions, permutations, partitions, and Ramsey theory.
+    outcome: I intend to count cleverly.
+    includes:
+      - Counting principles, generating functions and permutations
+      - Partitions and Ramsey theory
+    excludes:
+      - Coloring and planar graphs (use mental/mathematics/discrete-mathematics/graph-theory)
+      - King-and-pawn opposition and rook endings (use mental/games-and-puzzles/chess/chess-endgames)
+    examples:
+      - Solve stars and bars problems
+      - Use generating functions
+      - Prove an identity by double counting
+      - Practice inclusion-exclusion
+      - Study the pigeonhole principle
+    governance: null
+  - id: mental/mathematics/discrete-mathematics/graph-theory
+    name: Graph Theory
+    category: mental
+    parent: mental/mathematics/discrete-mathematics
+    description: Coloring, planar graphs, matchings, spectral properties, and extremal graph proofs.
+    outcome: I intend to prove things about graphs.
+    includes:
+      - Coloring, planar graphs and matchings
+      - Spectral properties and extremal graph proofs
+    excludes:
+      - Counting principles and generating functions (use mental/mathematics/discrete-mathematics/combinatorics)
+      - Shortest paths and network flows (use mental/computer-science/algorithms/graph-algorithms)
+    examples:
+      - Prove Euler's formula
+      - Study graph coloring
+      - Learn Hall's theorem
+      - Work on planar graphs
+      - Prove Turan's theorem
+    governance: null
+  - id: mental/mathematics/geometry-and-trigonometry
+    name: Geometry and Trigonometry
+    category: mental
+    parent: mental/mathematics
+    description: Euclidean geometry, triangle proofs, circles, coordinate geometry, and trigonometric identities.
+    outcome: I intend to study or solve geometry and trigonometry problems.
+    includes:
+      - Triangle congruence, circle theorems, area/volume calculations, and geometric constructions
+      - Unit circle values, sine/cosine identities, law of sines/cosines, and polar coordinates
+    excludes:
+      - Pure algebraic factoring without geometric or trig context (use mental/mathematics/algebra)
+      - Vector spaces and linear transformations in R^n (use mental/mathematics/linear-algebra)
+    examples:
+      - Prove the inscribed angle theorem for circles
+      - Verify the trigonometric identity sin(2x) / (1 + cos(2x)) = tan(x)
+      - Find the third side of a triangle with sides 7 and 10 and included angle 60 degrees
+      - Compute the surface area and volume of a frustum cone
+      - Drill unit-circle radian values and inverse trig graphs
+      - Solve a Euclidean similarity proof with parallel transversals
+    governance: null
+  - id: mental/mathematics/geometry-and-trigonometry/euclidean-and-analytic-geometry
+    name: Euclidean and Analytic Geometry
+    category: mental
+    parent: mental/mathematics/geometry-and-trigonometry
+    description: Geometric proofs, congruence, circles, conic sections, and coordinate transformations.
+    outcome: I intend to prove and compute in geometry.
+    includes:
+      - Geometric proofs, congruence and circles
+      - Conic sections and coordinate transformations
+    excludes:
+      - Unit circle and trig identities (use mental/mathematics/geometry-and-trigonometry/trigonometry-and-identities)
+      - Curves and surfaces (use mental/mathematics/differential-geometry)
+    examples:
+      - Prove triangle congruence
+      - Work on circle theorems
+      - Study conic sections
+      - Do a compass construction
+      - Solve coordinate geometry problems
+    governance: null
+  - id: mental/mathematics/geometry-and-trigonometry/trigonometry-and-identities
+    name: Trigonometry and Identities
+    category: mental
+    parent: mental/mathematics/geometry-and-trigonometry
+    description: Unit circle, trig identities, inverse functions, polar coordinates, and law of sines/cosines.
+    outcome: I intend to use trigonometry fluently.
+    includes:
+      - Unit circle, trig identities and inverse functions
+      - Polar coordinates and law of sines/cosines
+    excludes:
+      - Geometric proofs and congruence (use mental/mathematics/geometry-and-trigonometry/euclidean-and-analytic-geometry)
+      - Exponentials and logarithms (use mental/mathematics/algebra/functions-and-logarithms)
+    examples:
+      - Memorize the unit circle
+      - Prove trig identities
+      - Use the law of cosines
+      - Graph sine and cosine
+      - Convert to polar coordinates
+    governance: null
+  - id: mental/mathematics/linear-algebra
+    name: Linear Algebra
+    category: mental
+    parent: mental/mathematics
+    description: Vector spaces, matrices, determinants, eigenvalues, orthogonality, projections, and SVD.
+    outcome: I intend to study or solve linear algebra problems.
+    includes:
+      - Linear algebra coursework spanning several topics
+      - Matrices, systems of equations and projections
+    excludes:
+      - Scalar high-school equations (use mental/mathematics/algebra)
+      - Training neural network models in code (use mental/computer-science/machine-learning)
+    examples:
+      - Row-reduce an augmented matrix to identify nullspace dimension
+      - Project a vector onto the column space via least squares
+      - Study linear algebra
+      - Watch a linear algebra lecture
+      - Do a linear algebra problem set
+    governance: null
+  - id: mental/mathematics/linear-algebra/eigenvalues-and-matrix-decompositions
+    name: Eigenvalues and Matrix Decompositions
+    category: mental
+    parent: mental/mathematics/linear-algebra
+    description: Diagonalization, spectral theorem, SVD, QR/LU factorizations, and positive definiteness.
+    outcome: I intend to understand what matrices do.
+    includes:
+      - Diagonalization, spectral theorem and SVD
+      - QR/LU factorizations and positive definiteness
+    excludes:
+      - Basis and rank-nullity (use mental/mathematics/linear-algebra/vector-spaces-and-linear-maps)
+      - Generalization bounds and bias-variance trade-offs (use mental/computer-science/machine-learning/statistical-learning-theory)
+    examples:
+      - Diagonalize a matrix
+      - Compute an SVD
+      - Study the spectral theorem
+      - Do QR by Gram-Schmidt
+      - Interpret eigenvectors
+      - Find the eigenvalues and eigenvectors of a 3x3 symmetric matrix
+      - Compute the singular value decomposition and low-rank approximation
+    governance: null
+  - id: mental/mathematics/linear-algebra/vector-spaces-and-linear-maps
+    name: Vector Spaces and Linear Maps
+    category: mental
+    parent: mental/mathematics/linear-algebra
+    description: Basis, rank-nullity, linear transformations, orthogonality, and least-squares projections.
+    outcome: I intend to reason about vector spaces.
+    includes:
+      - Basis, rank-nullity and linear transformations
+      - Orthogonality and least-squares projections
+    excludes:
+      - Diagonalization and spectral theorem (use mental/mathematics/linear-algebra/eigenvalues-and-matrix-decompositions)
+      - Map projections and spatial analysis (use mental/earth-and-astronomy/cartography-and-gis)
+    examples:
+      - Find a basis
+      - Prove rank-nullity
+      - Study linear independence
+      - Do least-squares projection
+      - Work through Axler
+      - Apply Gram-Schmidt orthogonalization to a basis of three vectors
+      - Prove the rank-nullity theorem for finite-dimensional linear maps
+    governance: null
+  - id: mental/mathematics/mathematical-logic-and-foundations
+    name: Mathematical Logic and Foundations
+    category: mental
+    parent: mental/mathematics
+    description: Propositional and predicate logic, proof theory, computability, and category theory.
+    outcome: I intend to understand logic and proof.
+    includes:
+      - Propositional and predicate logic and proof theory
+      - Computability and category theory
+    excludes:
+      - Combinatorics and graph theory (use mental/mathematics/discrete-mathematics)
+      - Automata and formal languages (use mental/computer-science/theory-of-computation)
+    examples:
+      - Prove by natural deduction
+      - Study Godel's theorems
+      - Learn set theory axioms
+      - Work on predicate logic
+      - Learn basic category theory
+    governance: null
+  - id: mental/mathematics/mathematical-optimization
+    name: Mathematical Optimization
+    category: mental
+    parent: mental/mathematics
+    description: Linear, convex, integer, and nonlinear optimization, duality, and gradient methods.
+    outcome: I intend to find the best solution.
+    includes:
+      - Linear, convex and integer
+      - Nonlinear optimization, duality and gradient methods
+    excludes:
+      - Floating-point stability and iterative solvers (use mental/mathematics/numerical-analysis)
+      - Statistical learning theory and neural network architectures (use mental/computer-science/machine-learning)
+    examples:
+      - Solve a linear program
+      - Study convex sets
+      - Derive KKT conditions
+      - Implement gradient descent
+      - Learn duality
+    governance: null
+  - id: mental/mathematics/number-theory
+    name: Number Theory
+    category: mental
+    parent: mental/mathematics
+    description: Prime distribution, congruences, Diophantine equations, and algebraic number structures.
+    outcome: I intend to understand the integers.
+    includes:
+      - Prime distribution and congruences
+      - Diophantine equations and algebraic number structures
+    excludes:
+      - Mental calculation and fractions (use mental/mathematics/arithmetic-and-number-sense)
+      - Factoring and quadratic and rational equations (use mental/mathematics/algebra/polynomials-and-equations)
+    examples:
+      - Practice modular arithmetic
+      - Prove Fermat's little theorem
+      - Solve a Diophantine equation
+      - Study quadratic residues
+      - Learn about primes
+    governance: null
+  - id: mental/mathematics/numerical-analysis
+    name: Numerical Analysis
+    category: mental
+    parent: mental/mathematics
+    description: Floating-point stability, iterative solvers, finite-element methods, and quadrature.
+    outcome: I intend to compute accurately.
+    includes:
+      - Floating-point stability and iterative solvers
+      - Finite-element methods and quadrature
+    excludes:
+      - Linear and convex (use mental/mathematics/mathematical-optimization)
+      - Broad physics fundamentals spanning dimensional analysis (use mental/science/physics)
+    examples:
+      - Implement Newton's method
+      - Study floating-point error
+      - Compare quadrature rules
+      - Code a Runge-Kutta solver
+      - Learn finite elements
+    governance: null
+  - id: mental/mathematics/operations-research
+    name: Operations Research
+    category: mental
+    parent: mental/mathematics
+    description: Queueing theory, scheduling, network optimization, simulation, and inventory models.
+    outcome: I intend to optimize real operations.
+    includes:
+      - Queueing theory, scheduling and network optimization
+      - Simulation and inventory models
+    excludes:
+      - Linear and convex (use mental/mathematics/mathematical-optimization)
+      - Process optimization and lean manufacturing (use mental/business-and-strategy/operations-and-supply-chain)
+    examples:
+      - Model a queue
+      - Solve a scheduling problem
+      - Formulate a transportation problem
+      - Simulate an inventory policy
+      - Study the traveling salesman
+    governance: null
+  - id: mental/mathematics/probability-and-statistics
+    name: Probability and Statistics
+    category: mental
+    parent: mental/mathematics
+    description: Probability axioms, Bayes' theorem, random variables, distributions, estimation, and hypothesis testing.
+    outcome: I intend to study or solve probability and statistics problems.
+    includes:
+      - Conditional probability, Bayes' rule, expectation, variance, and Markov/Chebyshev bounds
+      - Normal, binomial, Poisson distributions, confidence intervals, p-values, and regression inference
+      - Expected value and variance of games of chance (dice, cards, lotteries)
+      - 'Quantitative methods for finance exams: time value of money, return measures, sampling, and hypothesis tests'
+    excludes:
+      - Deterministic counting graphs or boolean logic (use mental/mathematics/discrete-mathematics)
+      - Neural architecture or ML model engineering (use mental/computer-science/machine-learning)
+    examples:
+      - Apply Bayes' theorem to compute posterior disease prevalence
+      - Derive the mean and variance of a geometric random variable
+      - Run a two-sample t-test and interpret the 95 percent confidence interval
+      - Prove the central limit theorem approximation for binomial sums
+      - Compute covariance and correlation between joint continuous densities
+      - Solve conditional expectation and law of total variance problems
+      - Compute the expected value of a dice roll and its variance
+      - Work out the probability distribution of a dice game
+      - Study quantitative methods for CFA Level 1
+      - Practice quant questions for the CFA exam
+    governance: null
+  - id: mental/mathematics/probability-and-statistics/bayesian-statistics
+    name: Bayesian Statistics
+    category: mental
+    parent: mental/mathematics/probability-and-statistics
+    description: Prior-posterior updating, hierarchical models, MCMC sampling, and decision theory.
+    outcome: I intend to reason with priors.
+    includes:
+      - Prior-posterior updating and hierarchical models
+      - MCMC sampling and decision theory
+    excludes:
+      - Maximum likelihood and hypothesis testing (use mental/mathematics/probability-and-statistics/statistical-inference-and-regression)
+      - Markov decision processes and Q-learning (use mental/computer-science/machine-learning/reinforcement-learning)
+    examples:
+      - Fit a model in Stan
+      - Work through Statistical Rethinking
+      - Compute a posterior
+      - Learn MCMC
+      - Build a hierarchical model
+    governance: null
+  - id: mental/mathematics/probability-and-statistics/probability-theory
+    name: Probability Theory
+    category: mental
+    parent: mental/mathematics/probability-and-statistics
+    description: Measure-theoretic axioms, random variables, limit theorems, and distributions.
+    outcome: I intend to reason about chance.
+    includes:
+      - Measure-theoretic axioms and random variables
+      - Limit theorems and distributions
+    excludes:
+      - Markov chains and Poisson processes (use mental/mathematics/probability-and-statistics/stochastic-processes)
+      - Stochastic calculus and interest theory (use mental/mathematics/actuarial-and-financial-math)
+    examples:
+      - Practice conditional probability
+      - Derive the CLT
+      - Study moment generating functions
+      - Solve expected value problems
+      - Learn joint distributions
+    governance: null
+  - id: mental/mathematics/probability-and-statistics/statistical-inference-and-regression
+    name: Statistical Inference and Regression
+    category: mental
+    parent: mental/mathematics/probability-and-statistics
+    description: Maximum likelihood, hypothesis testing, generalized linear models, and confidence intervals.
+    outcome: I intend to draw conclusions from data.
+    includes:
+      - Maximum likelihood and hypothesis testing
+      - Generalized linear models and confidence intervals
+    excludes:
+      - Prior-posterior updating and hierarchical models (use mental/mathematics/probability-and-statistics/bayesian-statistics)
+      - Controls and blinding (use mental/science/experimental-design-and-methodology)
+    examples:
+      - Run a linear regression
+      - Practice hypothesis tests
+      - Derive an MLE
+      - Interpret confidence intervals
+      - Fit a logistic regression in R
+    governance: null
+  - id: mental/mathematics/probability-and-statistics/stochastic-processes
+    name: Stochastic Processes
+    category: mental
+    parent: mental/mathematics/probability-and-statistics
+    description: Markov chains, Poisson processes, martingales, Brownian motion, and time series.
+    outcome: I intend to model randomness over time.
+    includes:
+      - Markov chains, Poisson processes and martingales
+      - Brownian motion and time series
+    excludes:
+      - Measure-theoretic axioms and random variables (use mental/mathematics/probability-and-statistics/probability-theory)
+      - Stochastic calculus and interest theory (use mental/mathematics/actuarial-and-financial-math)
+    examples:
+      - Analyze a Markov chain
+      - Study Poisson processes
+      - Learn martingales
+      - Simulate Brownian motion
+      - Fit an ARIMA model
+    governance: null
+  - id: mental/mathematics/real-and-complex-analysis
+    name: Real and Complex Analysis
+    category: mental
+    parent: mental/mathematics
+    description: Metric spaces, epsilon-delta rigor, measure theory, contour integrals, and analytic functions.
+    outcome: I intend to do rigorous analysis.
+    includes:
+      - Metric spaces, epsilon-delta rigor and measure theory
+      - Contour integrals and analytic functions
+    excludes:
+      - Limits and continuity (use mental/mathematics/calculus)
+      - Limits and derivatives (use mental/mathematics/calculus/single-variable-calculus)
+    examples:
+      - Write epsilon-delta proofs
+      - Study uniform convergence
+      - Compute a contour integral
+      - Learn Lebesgue measure
+      - Work through Rudin
+    governance: null
+  - id: mental/mathematics/topology
+    name: Topology
+    category: mental
+    parent: mental/mathematics
+    description: Topological spaces, continuity, compactness, homotopy, and manifold invariants.
+    outcome: I intend to understand continuity and shape.
+    includes:
+      - Topological spaces, continuity and compactness
+      - Homotopy and manifold invariants
+    excludes:
+      - Curves and surfaces (use mental/mathematics/differential-geometry)
+      - Shortest paths and network flows (use mental/computer-science/algorithms/graph-algorithms)
+    examples:
+      - Prove a space is compact
+      - Study homotopy
+      - Learn the fundamental group
+      - Work through Munkres
+      - Classify surfaces
+    governance: null

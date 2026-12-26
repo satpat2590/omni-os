@@ -154,9 +154,7 @@ function stripQuotes(s: string): string {
   return s.trim().replace(/^['"]|['"]$/g, "");
 }
 
-function parseSoulTreeSummary(treePath: string): TreeNodeSummary[] {
-  if (!fs.existsSync(treePath)) return [];
-  const text = fs.readFileSync(treePath, "utf-8");
+function parseSoulTreeNodesText(text: string): TreeNodeSummary[] {
   const nodes: TreeNodeSummary[] = [];
   let inNodes = false;
   let current: TreeNodeSummary | null = null;
@@ -212,6 +210,43 @@ function parseSoulTreeSummary(treePath: string): TreeNodeSummary[] {
     }
   }
   if (current) nodes.push(current);
+  return nodes;
+}
+
+function parseSoulTreeShards(text: string): string[] {
+  const shards: string[] = [];
+  let inShards = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const indent = raw.length - raw.trimStart().length;
+    if (indent === 0) {
+      inShards = trimmed === "shards:";
+      continue;
+    }
+    if (inShards && trimmed.startsWith("- ")) {
+      const rel = stripQuotes(trimmed.slice(2));
+      if (rel) shards.push(rel);
+    }
+  }
+  return shards;
+}
+
+function parseSoulTreeSummary(treePath: string): TreeNodeSummary[] {
+  if (!fs.existsSync(treePath)) return [];
+  const text = fs.readFileSync(treePath, "utf-8");
+  const nodes = parseSoulTreeNodesText(text);
+  const shards = parseSoulTreeShards(text);
+  if (shards.length > 0) {
+    const baseDir = path.dirname(treePath);
+    for (const rel of shards) {
+      const shardPath = path.resolve(baseDir, rel);
+      if (!shardPath.startsWith(path.resolve(baseDir) + path.sep)) continue;
+      if (fs.existsSync(shardPath)) {
+        nodes.push(...parseSoulTreeNodesText(fs.readFileSync(shardPath, "utf-8")));
+      }
+    }
+  }
   return nodes;
 }
 

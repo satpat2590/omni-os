@@ -37,6 +37,7 @@ import {
 import { type HostCapabilities, hostApi } from "./api/host";
 import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
+import { alreadyNotified, dueRoutines, markNotified, notificationsEnabled } from "./dueRoutines";
 import { type HostProfile, platform } from "./platform";
 import { Calendar, type CalendarView } from "./screens/Calendar";
 import { Complete } from "./screens/Complete";
@@ -334,6 +335,18 @@ export function App() {
     },
     [refresh],
   );
+
+  useEffect(() => {
+    if (!tasks || !notificationsEnabled() || !platform.capabilities.localNotifications) return;
+    const due = dueRoutines(tasks);
+    for (const task of due) {
+      if (alreadyNotified(task)) continue;
+      platform
+        .notify("Routine due", task.title)
+        .then(() => markNotified(task))
+        .catch(() => {});
+    }
+  }, [tasks]);
 
   useEffect(() => {
     if (!conn || (conn.auth === "passkey" && revoked)) return;

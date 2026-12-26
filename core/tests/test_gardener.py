@@ -821,8 +821,12 @@ def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
 
 def test_gardener_shows_the_proof_dokim_would_use():
     groups = yaml.safe_load((REPO_ROOT / "atma/soul_tree/dokim_groups.yaml").read_text(encoding="utf-8"))["groups"]
-    nodes = [n["id"] for n in yaml.safe_load(
-        (REPO_ROOT / "atma/soul_tree/omni_soul_tree.yaml").read_text(encoding="utf-8"))["nodes"]]
+    tree_dir = REPO_ROOT / "atma/soul_tree"
+    tree_doc = yaml.safe_load((tree_dir / "omni_soul_tree.yaml").read_text(encoding="utf-8"))
+    raw_nodes = list(tree_doc.get("nodes") or [])
+    for rel in tree_doc.get("shards") or []:
+        raw_nodes.extend(yaml.safe_load((tree_dir / rel).read_text(encoding="utf-8")).get("nodes") or [])
+    nodes = [n["id"] for n in raw_nodes]
     claimed = {node: (f"none ({g['name']})" if g["rule"] is None else f"{g['proof']}: {g['name']}")
                for g in groups for node in g["nodes"]}
 

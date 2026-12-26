@@ -1,0 +1,402 @@
+nodes:
+  - id: mental/writing
+    name: Writing
+    category: mental
+    parent: null
+    description: Developing written clarity, editing craft, style, and structured written expression.
+    outcome: I intend to practice writing and refine my written craft.
+    includes:
+      - General writing exercises, copy-editing practice, outlining, and style workshops
+      - Writing sessions that span multiple genres or focus on prose mechanics
+    excludes:
+      - Essays/blogs/newsletters (use essays-and-articles), docs/specs (use technical-writing), or fiction/poetry (use creative-writing)
+      - Reflective personal gratitude journaling (use mental/mindfulness-and-focus/meditation-and-reflection)
+    examples:
+      - Edit prose drafts for conciseness and rhythm
+      - Outline three article ideas in my writing notebook
+      - Study clear sentence structure and style principles
+      - Run a thirty-minute daily freewriting warmup
+      - Revise paragraph transitions across my drafts
+    governance: null
+  - id: mental/writing/academic-and-research-writing
+    name: Academic and Research Writing
+    category: mental
+    parent: mental/writing
+    description: Scholarly papers, literature reviews, citations, abstracts, and peer-reviewed prose.
+    outcome: I intend to write scholarly prose.
+    includes:
+      - Scholarly papers, literature reviews and citations
+      - Abstracts and peer-reviewed prose
+    excludes:
+      - Long-form essays and blog posts (use mental/writing/essays-and-articles)
+      - Essay collections and long-form journalism (use mental/reading-and-research/essays-and-literary-nonfiction)
+    examples:
+      - Draft the methods section
+      - Write an abstract
+      - Revise after peer review
+      - Write the related-work chapter
+      - Format citations in APA
+    governance: null
+  - id: mental/writing/copywriting-and-persuasive-writing
+    name: Copywriting and Persuasive Writing
+    category: mental
+    parent: mental/writing
+    description: Landing pages, headlines, value propositions, campaigns, and conversion-focused messaging.
+    outcome: I intend to write copy that converts.
+    includes:
+      - Landing pages, headlines and value propositions
+      - Campaigns and conversion-focused messaging
+    excludes:
+      - Drafting oral scripts and rhetorical cadence (use mental/writing/speechwriting)
+      - Recurring reader publications (use mental/writing/essays-and-articles/newsletters-and-blogging)
+    examples:
+      - Write a landing page headline
+      - Rewrite a product description
+      - Draft an ad variation
+      - Study great sales letters
+      - Write a value proposition
+    governance: null
+  - id: mental/writing/creative-writing
+    name: Creative Writing
+    category: mental
+    parent: mental/writing
+    description: Fiction, short stories, novels, poetry, dialogue scenes, and imaginative screenwriting.
+    outcome: I intend to write creative fiction, poetry, or scripts.
+    includes:
+      - Short stories, novel chapters, poems, character sketches, worldbuilding, and screenplays
+      - Creative narrative drafting and dialogue revision
+    excludes:
+      - Non-fiction essays and blog posts (use essays-and-articles)
+      - Technical documentation and runbooks (use technical-writing)
+    examples:
+      - Write a poem
+      - Draft a thousand-word science fiction short story
+      - Revise character dialogue in chapter three of my novel
+      - Sketch a five-page dramatic screenplay scene
+      - Compose a sonnet exploring seasonal change
+    governance: null
+  - id: mental/writing/creative-writing/novel-and-fiction-craft
+    name: Novel and Fiction Craft
+    category: mental
+    parent: mental/writing/creative-writing
+    description: Long-form plot architecture, scene pacing, point of view, and manuscript drafting.
+    outcome: I intend to write a novel.
+    includes:
+      - Long-form plot architecture and scene pacing
+      - Point of view and manuscript drafting
+    excludes:
+      - Compact narrative arcs and economy of detail (use mental/writing/creative-writing/short-story-writing)
+      - Panel pacing and visual storytelling (use mental/arts-and-visual-craft/comics-and-sequential-art)
+    examples:
+      - Write 500 words of my novel
+      - Outline act two
+      - Revise a chapter's pacing
+      - Fix point of view in a scene
+      - Do NaNoWriMo
+    governance: null
+  - id: mental/writing/creative-writing/poetry-writing
+    name: Poetry Writing
+    category: mental
+    parent: mental/writing/creative-writing
+    description: Imagery, meter, free verse, sonic texture, and poetic form revision.
+    outcome: I intend to write poems.
+    includes:
+      - Imagery, meter and free verse
+      - Sonic texture and poetic form revision
+    excludes:
+      - Compact narrative arcs and economy of detail (use mental/writing/creative-writing/short-story-writing)
+      - Reading classical and modern (use mental/reading-and-research/poetry-and-drama/poetry-collections-reading)
+    examples:
+      - Write a sonnet
+      - Revise a poem's line breaks
+      - Write a haiku a day
+      - Try a villanelle
+      - Collect images for a poem
+    governance: null
+  - id: mental/writing/creative-writing/screenwriting-and-playwriting
+    name: Screenwriting and Playwriting
+    category: mental
+    parent: mental/writing/creative-writing
+    description: Visual scripts, dramatic dialogue, beat sheets, and stage or screen formatting.
+    outcome: I intend to write for screen and stage.
+    includes:
+      - Visual scripts and dramatic dialogue
+      - Beat sheets and stage or screen formatting
+    excludes:
+      - Long-form plot architecture and scene pacing (use mental/writing/creative-writing/novel-and-fiction-craft)
+      - Drafting oral scripts and rhetorical cadence (use mental/writing/speechwriting)
+    examples:
+      - Write a ten-page short script
+      - Outline with a beat sheet
+      - Sharpen dialogue in a scene
+      - Write a one-act play
+      - Format a screenplay
+    governance: null
+  - id: mental/writing/creative-writing/short-story-writing
+    name: Short Story Writing
+    category: mental
+    parent: mental/writing/creative-writing
+    description: Compact narrative arcs, economy of detail, and stand-alone short fiction drafts.
+    outcome: I intend to write short stories.
+    includes:
+      - Compact narrative arcs and economy of detail
+      - Stand-alone short fiction drafts
+    excludes:
+      - Long-form plot architecture and scene pacing (use mental/writing/creative-writing/novel-and-fiction-craft)
+      - Curated literary short-story anthologies and novella volumes (use mental/reading-and-research/literary-fiction/short-fiction-collections)
+    examples:
+      - Draft a flash fiction piece
+      - Finish a short story
+      - Submit a story to a magazine
+      - Rewrite an ending
+      - Write a story from a prompt
+    governance: null
+  - id: mental/writing/creative-writing/worldbuilding-and-character-design
+    name: Worldbuilding and Character Design
+    category: mental
+    parent: mental/writing/creative-writing
+    description: Creating coherent fictional settings, lore systems, character arcs, and dialogue voices.
+    outcome: I intend to build worlds and characters.
+    includes:
+      - Creating coherent fictional settings and lore systems
+      - Character arcs and dialogue voices
+    excludes:
+      - Long-form plot architecture and scene pacing (use mental/writing/creative-writing/novel-and-fiction-craft)
+      - Panel pacing and visual storytelling (use mental/arts-and-visual-craft/comics-and-sequential-art)
+    examples:
+      - Write a character backstory
+      - Draw a map of my fictional world
+      - Design a magic system
+      - Write a lore document
+      - Give two characters distinct voices
+    governance: null
+  - id: mental/writing/editing-and-revision-craft
+    name: Editing and Revision Craft
+    category: mental
+    parent: mental/writing
+    description: Structural editing, line tightening, voice consistency, copyediting, and proofreading.
+    outcome: I intend to revise until it's clear.
+    includes:
+      - Structural editing, line tightening and voice consistency
+      - Copyediting and proofreading
+    excludes:
+      - Drafting oral scripts and rhetorical cadence (use mental/writing/speechwriting)
+      - Visual scripts and dramatic dialogue (use mental/writing/creative-writing/screenwriting-and-playwriting)
+    examples:
+      - Line-edit a chapter
+      - Cut 20 percent of a draft
+      - Proofread an essay
+      - Copyedit for consistency
+      - Do a structural edit
+    governance: null
+  - id: mental/writing/essays-and-articles
+    name: Essays and Articles
+    category: mental
+    parent: mental/writing
+    description: Long-form essays, blog posts, opinion pieces, and regular written newsletters.
+    outcome: I intend to write or revise an essay, blog post, or newsletter.
+    includes:
+      - Drafting personal or analytical essays, Substack/blog posts, book reviews, and weekly newsletters
+      - Structuring arguments and publishing non-fiction commentary
+    excludes:
+      - API docs, runbooks, and engineering tutorials (use mental/writing/technical-writing)
+      - Short stories, novels, and poems (use mental/writing/creative-writing)
+    examples:
+      - Write an essay
+      - Write a blog post
+      - Publish this week's analytical newsletter issue
+      - Outline an opinion piece on urban transit design
+      - Revise my long-form essay on free will
+    governance: null
+  - id: mental/writing/essays-and-articles/long-form-analytical-essays
+    name: Long-Form Analytical Essays
+    category: mental
+    parent: mental/writing/essays-and-articles
+    description: Thesis-driven explanatory essays, argument structure, and cultural or intellectual prose.
+    outcome: I intend to write essays that argue.
+    includes:
+      - Thesis-driven explanatory essays and argument structure
+      - Cultural or intellectual prose
+    excludes:
+      - Recurring reader publications (use mental/writing/essays-and-articles/newsletters-and-blogging)
+      - Essay collections and long-form journalism (use mental/reading-and-research/essays-and-literary-nonfiction)
+    examples:
+      - Draft a thesis-driven essay
+      - Outline an argument with counterpoints
+      - Write 2,000 words on one idea
+      - Revise an essay's structure
+      - Write a cultural essay
+    governance: null
+  - id: mental/writing/essays-and-articles/newsletters-and-blogging
+    name: Newsletters and Blogging
+    category: mental
+    parent: mental/writing/essays-and-articles
+    description: Recurring reader publications, concise blog posts, and audience-focused essays.
+    outcome: I intend to publish regularly.
+    includes:
+      - Recurring reader publications and concise blog posts
+      - Audience-focused essays
+    excludes:
+      - Thesis-driven explanatory essays (use mental/writing/essays-and-articles/long-form-analytical-essays)
+      - Essay collections and long-form journalism (use mental/reading-and-research/essays-and-literary-nonfiction)
+    examples:
+      - Write this week's newsletter
+      - Publish a blog post
+      - Plan an editorial calendar
+      - Draft a Substack issue
+      - Rewrite an old post
+    governance: null
+  - id: mental/writing/grant-and-proposal-writing
+    name: Grant and Proposal Writing
+    category: mental
+    parent: mental/writing
+    description: Structuring persuasive funding proposals, fellowships, and research or nonprofit grants.
+    outcome: I intend to write proposals that get funded.
+    includes:
+      - Structuring persuasive funding proposals and fellowships
+      - Research or nonprofit grants
+    excludes:
+      - Scholarly papers and literature reviews (use mental/writing/academic-and-research-writing)
+      - Structuring charitable giving (use financial/estate-planning/philanthropy-and-donor-advised-funds)
+    examples:
+      - Draft a grant narrative
+      - Write a budget justification
+      - Outline a fellowship proposal
+      - Revise specific aims
+      - Read a funded proposal
+    governance: null
+  - id: mental/writing/journalism-and-reporting
+    name: Journalism and Reporting
+    category: mental
+    parent: mental/writing
+    description: Interviewing sources, investigative reporting, feature writing, and editorial accuracy.
+    outcome: I intend to report accurately.
+    includes:
+      - Interviewing sources and investigative reporting
+      - Feature writing and editorial accuracy
+    excludes:
+      - Scholarly papers and literature reviews (use mental/writing/academic-and-research-writing)
+      - Updating resumes and applying for jobs (use financial/income-and-career/career-and-interviews)
+    examples:
+      - Interview a source
+      - Write a news story
+      - File a records request
+      - Pitch a feature
+      - Structure an investigation
+    governance: null
+  - id: mental/writing/memoir-and-narrative-nonfiction
+    name: Memoir and Narrative Nonfiction
+    category: mental
+    parent: mental/writing
+    description: Personal essays, autobiographical storytelling, and true-life narrative craft.
+    outcome: I intend to tell true stories well.
+    includes:
+      - Personal essays and autobiographical storytelling
+      - True-life narrative craft
+    excludes:
+      - Fiction and short stories (use mental/writing/creative-writing)
+      - Essay collections and long-form journalism (use mental/reading-and-research/essays-and-literary-nonfiction)
+    examples:
+      - Write a scene from childhood
+      - Draft a personal essay
+      - Outline my memoir
+      - Interview family for a true story
+      - Write about a turning point
+    governance: null
+  - id: mental/writing/speechwriting
+    name: Speechwriting
+    category: mental
+    parent: mental/writing
+    description: Drafting oral scripts, rhetorical cadence, ceremonies, and persuasive spoken addresses.
+    outcome: I intend to write words to be spoken.
+    includes:
+      - Drafting oral scripts and rhetorical cadence
+      - Ceremonies and persuasive spoken addresses
+    excludes:
+      - Landing pages and headlines (use mental/writing/copywriting-and-persuasive-writing)
+      - Visual scripts and dramatic dialogue (use mental/writing/creative-writing/screenwriting-and-playwriting)
+    examples:
+      - Draft a wedding toast
+      - Write a keynote script
+      - Work on rhetorical cadence
+      - Write a eulogy
+      - Trim a speech to five minutes
+    also_in:
+      - social/communication-and-mentorship/public-speaking
+    governance: null
+  - id: mental/writing/technical-writing
+    name: Technical Writing
+    category: mental
+    parent: mental/writing
+    description: Documentation, how-to guides, API references, onboarding runbooks, and clear technical tutorials.
+    outcome: I intend to write clear technical documentation or guides.
+    includes:
+      - Writing READMEs, developer tutorials, user manuals, API references, and troubleshooting runbooks
+      - Editing technical specifications for clarity and precision
+    excludes:
+      - System architecture design decisions (use mental/computer-science/software-engineering/architecture)
+      - Opinion essays and newsletters (use essays-and-articles) or fiction (use creative-writing)
+    examples:
+      - Write a step-by-step developer quickstart guide
+      - Document CLI flags and JSON output schemas
+      - Draft an incident troubleshooting runbook
+      - Update API reference examples for version two
+      - Edit onboarding documentation for new contributors
+    governance: null
+  - id: mental/writing/technical-writing/api-and-reference-documentation
+    name: API and Reference Documentation
+    category: mental
+    parent: mental/writing/technical-writing
+    description: Endpoint specs, CLI manuals, schema references, and precision developer docs.
+    outcome: I intend to write precise reference docs.
+    includes:
+      - Endpoint specs and CLI manuals
+      - Schema references and precision developer docs
+    excludes:
+      - Step-by-step technical guides (use mental/writing/technical-writing/tutorials-runbooks-and-rfcs)
+      - Implementing server endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Document an API endpoint
+      - Write a CLI man page
+      - Add code samples to the reference
+      - Write a schema reference
+      - Fix outdated parameter docs
+    governance: null
+  - id: mental/writing/technical-writing/tutorials-runbooks-and-rfcs
+    name: Tutorials Runbooks and RFCs
+    category: mental
+    parent: mental/writing/technical-writing
+    description: Step-by-step technical guides, onboarding docs, and clear design proposals.
+    outcome: I intend to write guides and proposals engineers use.
+    includes:
+      - Step-by-step technical guides and onboarding docs
+      - Clear design proposals
+    excludes:
+      - Endpoint specs and CLI manuals (use mental/writing/technical-writing/api-and-reference-documentation)
+      - System design and domain schemas (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Write an on-call runbook
+      - Draft an RFC
+      - Write a getting-started tutorial
+      - Update onboarding docs
+      - Write a design doc
+    governance: null
+  - id: mental/writing/translation-and-localization
+    name: Translation and Localization
+    category: mental
+    parent: mental/writing
+    description: Rendering literary, technical, or cultural texts faithfully across human languages.
+    outcome: I intend to translate faithfully.
+    includes:
+      - Rendering literary, technical or cultural texts across human languages
+      - Localizing products and copy for another culture
+    excludes:
+      - Structural editing and line tightening (use mental/writing/editing-and-revision-craft)
+      - International literary works read in translation across global traditions (use mental/reading-and-research/literary-fiction/world-and-translated-fiction)
+    examples:
+      - Translate a short story
+      - Localize an app's strings
+      - Compare two translations of a poem
+      - Translate a page a day
+      - Build a term glossary
+    governance: null

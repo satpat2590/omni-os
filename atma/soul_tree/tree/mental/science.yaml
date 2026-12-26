@@ -1,0 +1,740 @@
+nodes:
+  - id: mental/science
+    name: Science
+    category: mental
+    parent: null
+    description: Scientific methodology, experimental design, empirical reasoning, philosophy of science, and cross-disciplinary
+      inquiry.
+    outcome: I intend to study scientific methodology or interdisciplinary empirical inquiry.
+    includes:
+      - Controlled experimental design, randomization, double-blind protocols, and falsifiability
+      - Philosophy of science, peer-review literacy, replication standards, and cross-disciplinary STEM synthesis
+    excludes:
+      - Chemistry (use mental/chemistry) or Earth and Astronomy (use mental/earth-and-astronomy)
+      - Physics, Biology and Neuroscience, or Economics and Decision Science (use dedicated children)
+      - Pure mathematics proofs (use mental/mathematics/*) or non-scientific reading (use mental/reading-and-research)
+    examples:
+      - Review controlled experimental design and falsifiability
+      - Design a double-blind randomized protocol to eliminate confounding variables
+      - Critique replication methodology in an interdisciplinary Nature review
+      - Compare Karl Popper falsificationism and Kuhn paradigm shifts
+      - Distinguish correlation from controlled causal evidence in lab studies
+    governance: null
+  - id: mental/science/biology-and-neuroscience
+    name: Biology and Neuroscience
+    category: mental
+    parent: mental/science
+    description: Broad life sciences spanning ecology, taxonomy, organismal biology, and cross-disciplinary biological study.
+    outcome: I intend to study broad life sciences or organismal biology.
+    includes:
+      - Ecosystem food webs, biome diversity, botanical taxonomy, and marine or wildlife biology
+      - Comprehensive multi-topic biology exam review spanning cellular, genetic, physiological, and neural systems
+    excludes:
+      - 'Dedicated subfields: Cell and Molecular Biology, Genetics and Evolution, Anatomy and Physiology, or Neuroscience'
+      - Protein folding and enzyme kinetics chemistry (use mental/chemistry/biochemistry)
+      - Personal doctor visits or bloodwork (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Classify wetland trophic cascades and keystone predator dynamics
+      - Review botanical vascular tissue classification across gymnosperms
+      - Prepare a comprehensive AP Biology syllabus checklist across all units
+      - Compare symbiotic mutualism and parasitism in coral reef ecology
+      - Examine biogeochemical nitrogen fixation across soil ecosystems
+    governance: null
+  - id: mental/science/biology-and-neuroscience/anatomy-and-physiology
+    name: Anatomy and Physiology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Human organ systems, cardiovascular hemodynamics, pulmonary gas exchange, renal nephron filtration, endocrinology,
+      and immunity.
+    outcome: I intend to study or solve human anatomy and physiology problems.
+    includes:
+      - Cardiac Frank-Starling cycle, alveolar oxygen diffusion, glomerular nephron countercurrent multiplier, and endocrine
+        HPA axis
+      - Skeletal muscle sarcomere cross-bridge cycling, adaptive B/T-cell humoral immunity, and musculoskeletal anatomical
+        landmarks
+    excludes:
+      - Synaptic action potentials, cortical circuits, and memory neurobiology (use mental/science/biology-and-neuroscience/neuroscience)
+      - Personal doctor appointments or clinical prescriptions (use physical/preventive-health/medical-and-dental)
+      - Personal barbell workouts (use physical/strength-training)
+    examples:
+      - Trace pressure-volume loop changes during isovolumetric ventricular contraction in the cardiac cycle
+      - Explain how the loop of Henle countercurrent multiplier concentrates medullary urine osmolarity
+      - Compare humoral B-cell antibody neutralization against cytotoxic CD8 T-cell MHC-I clearance
+      - Describe calcium-troponin binding steps during skeletal muscle sarcomere contraction
+      - Map negative feedback regulation along the hypothalamic-pituitary-thyroid endocrine axis
+      - Calculate alveolar ventilation rate given tidal volume, dead space, and respiratory frequency
+    governance: null
+  - id: mental/science/biology-and-neuroscience/botany-and-plant-biology
+    name: Botany and Plant Biology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Plant physiology, photosynthesis, taxonomy, seed development, and floral anatomy.
+    outcome: I intend to understand plants.
+    includes:
+      - Plant physiology, photosynthesis and taxonomy
+      - Seed development and floral anatomy
+    excludes:
+      - Ocean ecosystems and coral reefs (use mental/science/biology-and-neuroscience/marine-biology)
+      - Cultivating plants and soil ecology (use mental/horticulture-and-agriculture)
+    examples:
+      - Study photosynthesis
+      - Dissect a flower
+      - Learn plant families
+      - Key out a wildflower
+      - Study plant hormones
+    governance: null
+  - id: mental/science/biology-and-neuroscience/cell-and-molecular-biology
+    name: Cell and Molecular Biology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Eukaryotic organelles, membrane trafficking, cell cycle mitosis, DNA replication, transcription, translation,
+      and cell signaling.
+    outcome: I intend to study or solve cell and molecular biology problems.
+    includes:
+      - Endomembrane Golgi/ER trafficking, cytoskeletal motors, cyclin-CDK checkpoints, apoptosis, and GPCR cascades
+      - Leading/lagging DNA polymerase replication, RNA splicing, operons, ribosome translation, and CRISPR-Cas9 gene editing
+    excludes:
+      - Enzyme Michaelis-Menten kinetics and metabolic ATP stoichiometry (use mental/chemistry/biochemistry)
+      - Mendelian Punnett crosses and evolutionary phylogenetics (use mental/science/biology-and-neuroscience/genetics-and-evolution)
+      - Whole-organ human physiology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+    examples:
+      - Predict the polypeptide amino acid sequence translated from a mutated mRNA reading frame
+      - Trace how the lac operon responds to low glucose and high lactose via CAP-cAMP binding
+      - Compare spindle checkpoint arrest during mitotic metaphase versus meiotic anaphase I
+      - Explain how CRISPR-Cas9 guide RNA directs double-strand cleavage and homology repair
+      - Map vesicular coat-protein sorting from rough endoplasmic reticulum through the trans-Golgi network
+      - Review G-protein coupled receptor second-messenger cAMP amplification cascades
+    governance: null
+  - id: mental/science/biology-and-neuroscience/developmental-biology
+    name: Developmental Biology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Embryogenesis, morphogenesis, stem-cell differentiation, and gene-regulatory patterning.
+    outcome: I intend to understand how organisms form.
+    includes:
+      - Embryogenesis and morphogenesis
+      - Stem-cell differentiation and gene-regulatory patterning
+    excludes:
+      - Eukaryotic organelles and membrane trafficking (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Sequence alignment and genomic data pipelines (use mental/computer-science/bioinformatics-computing)
+    examples:
+      - Study gastrulation
+      - Learn about Hox genes
+      - Trace neural tube formation
+      - Read about stem cells
+      - Study limb development
+    governance: null
+  - id: mental/science/biology-and-neuroscience/ecology-and-ecosystems
+    name: Ecology and Ecosystems
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Population dynamics, food webs, biomes, conservation biology, and species interactions.
+    outcome: I intend to understand ecosystems.
+    includes:
+      - Population dynamics, food webs and biomes
+      - Conservation biology and species interactions
+    excludes:
+      - Ocean ecosystems and coral reefs (use mental/science/biology-and-neuroscience/marine-biology)
+      - Fossil records and evolutionary stratigraphy (use mental/earth-and-astronomy/paleontology)
+    examples:
+      - Model predator-prey dynamics
+      - Study a food web
+      - Do a quadrat survey
+      - Learn island biogeography
+      - Study succession
+    governance: null
+  - id: mental/science/biology-and-neuroscience/genetics-and-evolution
+    name: Genetics and Evolution
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Mendelian inheritance, pedigree analysis, chromosome linkage mapping, Hardy-Weinberg equilibrium, natural
+      selection, and speciation.
+    outcome: I intend to study or solve genetics and evolutionary biology problems.
+    includes:
+      - Dihybrid Punnett ratios, epistasis, X-linked recessive pedigrees, recombination centimorgan maps, and chi-square genetic
+        tests
+      - Allele frequency drift, bottleneck founder effects, phylogenetic cladograms, adaptive radiation, and allopatric speciation
+    excludes:
+      - Molecular RNA splicing and organelle trafficking (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Human organ physiology and immunology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+      - Pure probability axioms without genetic alleles (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Calculate heterozygous carrier frequency in a Hardy-Weinberg population where 4 percent show a recessive trait
+      - Determine mode of inheritance from a three-generation autosomal versus X-linked pedigree chart
+      - Construct a three-point genetic linkage map in centimorgans from testcross recombinant counts
+      - Apply a chi-square goodness-of-fit test to evaluate a 9:3:3:1 dihybrid epistasis cross
+      - Reconstruct a maximum-parsimony phylogenetic cladogram from shared derived morphological traits
+      - Compare stabilizing, directional, and disruptive natural selection on beak-depth distributions
+    governance: null
+  - id: mental/science/biology-and-neuroscience/immunology
+    name: Immunology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Innate and adaptive immunity, antibodies, T-cell signaling, vaccines, and autoimmunity.
+    outcome: I intend to understand immunity.
+    includes:
+      - Innate and adaptive immunity, antibodies and T-cell signaling
+      - Vaccines and autoimmunity
+    excludes:
+      - Eukaryotic organelles and membrane trafficking (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Academic and clinical study of human and animal disease (use mental/medicine-and-health-sciences)
+    examples:
+      - Study T-cell activation
+      - Learn antibody classes
+      - Compare innate and adaptive immunity
+      - Study how mRNA vaccines work
+      - Learn the complement cascade
+    governance: null
+  - id: mental/science/biology-and-neuroscience/marine-biology
+    name: Marine Biology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Ocean ecosystems, coral reefs, marine organisms, and pelagic food webs.
+    outcome: I intend to understand life in the sea.
+    includes:
+      - Ocean ecosystems and coral reefs
+      - Marine organisms and pelagic food webs
+    excludes:
+      - Population dynamics and food webs (use mental/science/biology-and-neuroscience/ecology-and-ecosystems)
+      - Thermohaline circulation and marine chemistry (use mental/earth-and-astronomy/oceanography)
+    examples:
+      - Study coral bleaching
+      - Learn cetacean species
+      - Survey a tide pool
+      - Study plankton
+      - Read about deep-sea vents
+    governance: null
+  - id: mental/science/biology-and-neuroscience/microbiology-and-virology
+    name: Microbiology and Virology
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Bacteria, archaea, viruses, microbial metabolism, and host-pathogen interactions.
+    outcome: I intend to understand microbes.
+    includes:
+      - Bacteria, archaea and viruses
+      - Microbial metabolism and host-pathogen interactions
+    excludes:
+      - Ocean ecosystems and coral reefs (use mental/science/biology-and-neuroscience/marine-biology)
+      - Amino acid chemistry and protein folding (use mental/chemistry/biochemistry)
+    examples:
+      - Learn Gram staining
+      - Study viral replication
+      - Compare bacterial growth phases
+      - Learn antibiotic resistance
+      - Study the microbiome
+    governance: null
+  - id: mental/science/biology-and-neuroscience/neuroscience
+    name: Neuroscience
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Neural excitability, action potentials, synaptic plasticity, neurotransmitters, cortical neuroanatomy, and
+      cognitive neurobiology.
+    outcome: I intend to study or solve neuroscience and neurobiology problems.
+    includes:
+      - Goldman-Hodgkin-Katz resting potentials, voltage-gated sodium/potassium channels, NMDA long-term potentiation, and
+        dopamine circuits
+      - Hippocampal memory consolidation, visual cortex retinotopy, basal ganglia motor loops, and suprachiasmatic circadian
+        nuclei
+    excludes:
+      - Non-neural organ systems like renal or cardiac physiology (use mental/science/biology-and-neuroscience/anatomy-and-physiology)
+      - Artificial neural network backpropagation in code (use mental/computer-science/machine-learning)
+      - Personal sleep hygiene bedtime routines (use physical/sleep-and-recovery/sleep-hygiene)
+    examples:
+      - Calculate neuronal resting membrane potential using the Goldman-Hodgkin-Katz permeability equation
+      - Explain how coincidence detection at NMDA glutamate receptors drives hippocampal long-term potentiation
+      - Trace retinal ganglion optic-tract projections through the lateral geniculate nucleus to V1 cortex
+      - Compare direct and indirect striatal dopamine pathways in basal ganglia motor selection
+      - Review suprachiasmatic nucleus melatonin signaling during circadian phase shifts
+      - Analyze how myelinated saltatory conduction at nodes of Ranvier accelerates axonal propagation
+    governance: null
+  - id: mental/science/biology-and-neuroscience/zoology-and-animal-behavior
+    name: Zoology and Animal Behavior
+    category: mental
+    parent: mental/science/biology-and-neuroscience
+    description: Vertebrate and invertebrate diversity, ethology, migration, and comparative physiology.
+    outcome: I intend to understand animals.
+    includes:
+      - Vertebrate and invertebrate diversity and ethology
+      - Migration and comparative physiology
+    excludes:
+      - Population dynamics and food webs (use mental/science/biology-and-neuroscience/ecology-and-ecosystems)
+      - Fossil records and evolutionary stratigraphy (use mental/earth-and-astronomy/paleontology)
+    examples:
+      - Study bird migration
+      - Learn vertebrate classes
+      - Observe squirrel behavior
+      - Study ethology
+      - Compare animal circulatory systems
+    governance: null
+  - id: mental/science/cognitive-science
+    name: Cognitive Science
+    category: mental
+    parent: mental/science
+    description: Perception, attention, memory, language processing, and computational models of mind.
+    outcome: I intend to understand the mind across disciplines.
+    includes:
+      - Perception, attention and memory
+      - Language processing and computational models of mind
+    excludes:
+      - Broad economic thought spanning economic history (use mental/science/economics-and-decision-science)
+      - Memory encoding and attention (use mental/social-sciences/psychology/cognitive-psychology)
+    examples:
+      - Study working memory models
+      - Learn about embodied cognition
+      - Read about language and thought
+      - Compare connectionist and symbolic models
+      - Study visual attention
+    governance: null
+  - id: mental/science/economics-and-decision-science
+    name: Economics and Decision Science
+    category: mental
+    parent: mental/science
+    description: Broad economic thought spanning economic history, political economy, institutional analysis, and comparative
+      systems.
+    outcome: I intend to study broad economic thought or institutional analysis.
+    includes:
+      - History of economic thought, comparative economic systems, development economics, and institutional policy
+      - Comprehensive multi-topic economics exam review spanning micro, macro, behavioral, and empirical methods
+      - The economics section of a professional exam such as the CFA, across micro, macro, and trade
+    excludes:
+      - 'Dedicated subfields: Microeconomics, Macroeconomics, Behavioral and Decision Science, or Econometrics'
+      - Managing personal budgets, investments, or taxes (use financial/*)
+    examples:
+      - Compare Adam Smith and institutionalist views on property rights
+      - Study post-war industrial development policy in East Asian economies
+      - Review public goods institutions and Elinor Ostrom commons governance
+      - Audit a comprehensive undergraduate economics qualifying syllabus
+      - Analyze sovereign debt crises in twentieth-century economic history
+      - Study the economics topic for CFA Level 1
+      - Review CFA econ readings across micro and macro
+    governance: null
+  - id: mental/science/economics-and-decision-science/behavioral-and-decision-science
+    name: Behavioral and Decision Science
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Prospect theory, cognitive biases, strategic game theory, Nash equilibrium, auction mechanism design, and
+      decision trees.
+    outcome: I intend to study or solve behavioral economics, game theory, or decision analysis problems.
+    includes:
+      - Loss aversion, hyperbolic discounting, framing heuristics, expected utility paradoxes, and Bayesian calibration forecasting
+      - Normal-form and extensive-form games, mixed-strategy Nash equilibrium, backward induction, and Vickrey second-price
+        auctions
+    excludes:
+      - Competitive supply-demand curves and monopoly pricing (use mental/science/economics-and-decision-science/microeconomics)
+      - OLS causal inference and panel econometrics (use mental/science/economics-and-decision-science/econometrics)
+      - Mindful meditation or habit focus apps (use mental/mindfulness-and-focus/*)
+      - Calculating a random variable's expectation, variance, or dice and card game probabilities (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Find all pure and mixed-strategy Nash equilibria in a two-player asymmetric payoff bimatrix
+      - Prove why truthful bidding is a weakly dominant strategy in a Vickrey second-price sealed auction
+      - Evaluate a risky lottery choice under Kahneman-Tversky prospect theory value and weighting curves
+      - Solve a sequential centipede game via subgame-perfect backward induction
+      - Contrast exponential versus quasi-hyperbolic beta-delta time discounting in commitment devices
+      - Build a decision tree to compute expected value of imperfect information for a product launch
+    governance: null
+  - id: mental/science/economics-and-decision-science/development-economics
+    name: Development Economics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Poverty alleviation, institutional growth, microfinance, and randomized field evaluations.
+    outcome: I intend to understand why some countries grow.
+    includes:
+      - Poverty alleviation and institutional growth
+      - Microfinance and randomized field evaluations
+    excludes:
+      - Public goods and externalities (use mental/science/economics-and-decision-science/public-economics-and-policy)
+      - Migration and population dynamics (use mental/social-sciences/human-geography-and-demography)
+    examples:
+      - Study microfinance trials
+      - Read Poor Economics critically
+      - Learn growth diagnostics
+      - Analyze an RCT on schooling
+      - Study institutions and growth
+    governance: null
+  - id: mental/science/economics-and-decision-science/econometrics
+    name: Econometrics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Causal inference, OLS regression assumptions, instrumental variables, difference-in-differences, RDD, and
+      economic time series.
+    outcome: I intend to study or solve econometrics and causal identification problems.
+    includes:
+      - Gauss-Markov unbiasedness, omitted-variable bias, heteroskedasticity-robust standard errors, and two-stage least squares
+        (2SLS)
+      - Difference-in-differences parallel trends, regression discontinuity designs, panel fixed effects, and ARIMA/VAR cointegration
+    excludes:
+      - Foundational probability distributions and abstract Bayes proofs (use mental/mathematics/probability-and-statistics)
+      - Exploratory pandas dashboards and product analytics (use mental/computer-science/data-science-and-analytics)
+      - Training neural networks or ML pipelines (use mental/computer-science/machine-learning)
+    examples:
+      - Sign the omitted-variable bias in an OLS wage regression excluding unobserved worker ability
+      - Verify instrument relevance and exclusion restriction for a two-stage least squares causal estimator
+      - Estimate a policy treatment effect using a two-way fixed effects difference-in-differences table
+      - Check parallel-trends event-study coefficients before a minimum-wage policy discontinuity
+      - Test an autoregressive AR(1) inflation series for a unit root using Augmented Dickey-Fuller statistics
+      - Compare sharp versus fuzzy local average treatment effects in a regression discontinuity design
+    governance: null
+  - id: mental/science/economics-and-decision-science/international-economics
+    name: International Economics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Trade theory, comparative advantage, exchange rates, balance of payments, and tariffs.
+    outcome: I intend to understand trade and exchange.
+    includes:
+      - Trade theory, comparative advantage and exchange rates
+      - Balance of payments and tariffs
+    excludes:
+      - National income GDP accounting (use mental/science/economics-and-decision-science/macroeconomics)
+      - Diplomacy and security studies (use mental/social-sciences/international-relations)
+    examples:
+      - Study comparative advantage
+      - Learn exchange rate regimes
+      - Analyze a tariff
+      - Read about the balance of payments
+      - Study a currency crisis
+    governance: null
+  - id: mental/science/economics-and-decision-science/labor-and-industrial-economics
+    name: Labor and Industrial Economics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Wage determination, human capital, antitrust competition, and market-structure modeling.
+    outcome: I intend to understand wages and markets.
+    includes:
+      - Wage determination and human capital
+      - Antitrust competition and market-structure modeling
+    excludes:
+      - Consumer utility maximization (use mental/science/economics-and-decision-science/microeconomics)
+      - Workplace protections and anti-discrimination statutes (use mental/law-and-legal-studies/employment-and-labor-law)
+    examples:
+      - Study minimum wage evidence
+      - Learn monopsony models
+      - Analyze market concentration
+      - Study human capital theory
+      - Read an antitrust case economically
+    governance: null
+  - id: mental/science/economics-and-decision-science/macroeconomics
+    name: Macroeconomics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: National income GDP accounting, inflation, unemployment, monetary policy, fiscal multipliers, Solow growth,
+      and open-economy exchange rates.
+    outcome: I intend to study or solve macroeconomics and monetary policy problems.
+    includes:
+      - IS-LM and AD-AS equilibrium shifts, Phillips curve trade-offs, Taylor rule interest rates, and quantitative easing
+      - Solow-Swan steady-state capital accumulation, balance of payments, Mundell-Fleming exchange rates, and comparative
+        trade advantage
+    excludes:
+      - Single-firm pricing and consumer utility curves (use mental/science/economics-and-decision-science/microeconomics)
+      - Causal regression identification methods (use mental/science/economics-and-decision-science/econometrics)
+      - Personal portfolio investing or bond trades (use financial/investing/*)
+    examples:
+      - Compute the Keynesian government spending multiplier when marginal propensity to consume is 0.75
+      - Analyze how an expansionary central bank open-market purchase shifts the IS-LM equilibrium
+      - Solve for steady-state capital per worker in a Solow growth model with depreciation and savings rate
+      - Calculate real GDP growth and CPI inflation rate from a two-year nominal basket table
+      - Predict exchange-rate appreciation under floating rates in the Mundell-Fleming open economy model
+      - Derive mutually beneficial terms of trade from Ricardian labor productivity tables
+    governance: null
+  - id: mental/science/economics-and-decision-science/microeconomics
+    name: Microeconomics
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Consumer utility maximization, price elasticity, firm cost curves, market structure, monopoly deadweight
+      loss, and welfare economics.
+    outcome: I intend to study or solve microeconomics optimization and market structure problems.
+    includes:
+      - Indifference curves, budget constraints, Cobb-Douglas demand, marginal cost pricing, and Cournot/Bertrand oligopoly
+      - Consumer/producer surplus, Pigouvian externality taxes, price ceilings, asymmetric adverse selection, and Coase theorem
+    excludes:
+      - GDP, inflation, central bank rates, and fiscal multipliers (use mental/science/economics-and-decision-science/macroeconomics)
+      - Cognitive biases, prospect theory, and Nash game matrices (use mental/science/economics-and-decision-science/behavioral-and-decision-science)
+      - Managing personal household budgets (use financial/budgeting-and-cashflow)
+    examples:
+      - Solve for profit-maximizing monopoly price, output, and deadweight loss given linear demand P = 100 - 2Q
+      - Maximize a Cobb-Douglas consumer utility function subject to an income budget constraint
+      - Calculate own-price elasticity of demand and tax incidence split between buyers and sellers
+      - Derive the Pigouvian corrective tax required to internalize a negative marginal production externality
+      - Compare short-run shutdown and long-run zero-profit equilibria in perfectly competitive markets
+      - Find symmetric Cournot duopoly output quantities given constant marginal production cost
+    governance: null
+  - id: mental/science/economics-and-decision-science/public-economics-and-policy
+    name: Public Economics and Policy
+    category: mental
+    parent: mental/science/economics-and-decision-science
+    description: Public goods, externalities, taxation incidence, welfare economics, and market regulation.
+    outcome: I intend to understand taxes and public goods.
+    includes:
+      - Public goods, externalities and taxation incidence
+      - Welfare economics and market regulation
+    excludes:
+      - National income GDP accounting (use mental/science/economics-and-decision-science/macroeconomics)
+      - Policy design and regulatory impact analysis (use mental/social-sciences/public-policy-and-governance)
+    examples:
+      - Study tax incidence
+      - Learn externalities and Pigouvian taxes
+      - Analyze a public good game
+      - Study welfare programs
+      - Compute deadweight loss
+    governance: null
+  - id: mental/science/environmental-science
+    name: Environmental Science
+    category: mental
+    parent: mental/science
+    description: Biogeochemical cycles, pollution remediation, biodiversity, and ecosystem sustainability.
+    outcome: I intend to understand how humans affect the environment.
+    includes:
+      - Biogeochemical cycles and pollution remediation
+      - Biodiversity and ecosystem sustainability
+    excludes:
+      - Broad life sciences spanning ecology (use mental/science/biology-and-neuroscience)
+      - Atmospheric chemistry and water contaminants (use mental/chemistry/environmental-chemistry)
+    examples:
+      - Study the nitrogen cycle
+      - Measure local water quality
+      - Learn about biodiversity loss
+      - Compare energy footprints
+      - Study a pollution case
+    governance: null
+  - id: mental/science/experimental-design-and-methodology
+    name: Experimental Design and Methodology
+    category: mental
+    parent: mental/science
+    description: Controls, blinding, reproducibility, error propagation, and empirical hypothesis testing.
+    outcome: I intend to design sound experiments.
+    includes:
+      - Controls, blinding and reproducibility
+      - Error propagation and empirical hypothesis testing
+    excludes:
+      - Perception and attention (use mental/science/cognitive-science)
+      - Maximum likelihood and hypothesis testing (use mental/mathematics/probability-and-statistics/statistical-inference-and-regression)
+    examples:
+      - Design a controlled experiment
+      - Learn about blinding
+      - Propagate measurement error
+      - Preregister a study
+      - Write a lab protocol
+    governance: null
+  - id: mental/science/physics
+    name: Physics
+    category: mental
+    parent: mental/science
+    description: Broad physics fundamentals spanning dimensional analysis, measurement uncertainty, and cross-subfield physical
+      modeling.
+    outcome: I intend to study broad physics fundamentals across multiple subfields.
+    includes:
+      - Dimensional analysis, unit conversions, lab error propagation, and Fermi estimation problems
+      - Comprehensive multi-topic physics exam prep spanning mechanics, fields, thermal, and quantum areas
+    excludes:
+      - 'Dedicated subfields: Classical Mechanics, Electromagnetism, Thermodynamics and Optics, or Quantum and Modern Physics'
+      - Pure calculus exercises without physical laws (use mental/mathematics/calculus)
+      - Chemical reaction kinetics or bonding (use mental/chemistry/*)
+    examples:
+      - Check dimensional consistency of a proposed fluid drag formula
+      - Propagate measurement uncertainty through a multi-sensor physics lab
+      - Solve Fermi order-of-magnitude estimation exercises in physics
+      - Audit an AP Physics comprehensive syllabus across mechanics and fields
+      - Compare conservation symmetries across classical and modern physics
+    governance: null
+  - id: mental/science/physics/biophysics-and-plasma-physics
+    name: Biophysics and Plasma Physics
+    category: mental
+    parent: mental/science/physics
+    description: Physical mechanics of biomolecules alongside ionized plasma dynamics and confinement.
+    outcome: I intend to understand the physics of life and plasma.
+    includes:
+      - Physical mechanics of biomolecules alongside ionized plasma dynamics and confinement
+    excludes:
+      - Wave-particle duality and Schrodinger eigenstates (use mental/science/physics/quantum-and-modern-physics)
+      - Quantum molecular modeling and density functional theory (use mental/chemistry/computational-chemistry)
+    examples:
+      - Study molecular motors
+      - Learn about membrane potentials physically
+      - Study Debye shielding
+      - Read about tokamaks
+      - Model protein unfolding forces
+    governance: null
+  - id: mental/science/physics/classical-mechanics
+    name: Classical Mechanics
+    category: mental
+    parent: mental/science/physics
+    description: Newtonian kinematics, free-body dynamics, rotational torque, conservation laws, oscillations, and Lagrangian
+      mechanics.
+    outcome: I intend to study or solve classical mechanics problems.
+    includes:
+      - Projectile motion, inclined-plane friction, pulley constraints, angular momentum, and moment of inertia
+      - Work-energy theorem, elastic/inelastic collisions, damped harmonic oscillators, and Euler-Lagrange equations
+    excludes:
+      - Electric circuits and magnetic fields (use mental/science/physics/electromagnetism)
+      - Heat engines, entropy, and optical diffraction (use mental/science/physics/thermodynamics-and-optics)
+      - Relativistic time dilation and quantum states (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Derive the equation of motion for a double pendulum using the Euler-Lagrange formalism
+      - Compute angular acceleration of a solid cylinder rolling without slipping down a 30-degree ramp
+      - Find final velocities after a two-dimensional elastic billiard ball collision
+      - Solve a damped driven spring-mass oscillator for its resonant amplitude
+      - Draw free-body force diagrams for an Atwood pulley system with kinetic friction
+      - Calculate orbital escape speed from gravitational potential energy conservation
+    governance: null
+  - id: mental/science/physics/condensed-matter-physics
+    name: Condensed Matter Physics
+    category: mental
+    parent: mental/science/physics
+    description: Crystal lattices, band structure, semiconductors, magnetism, and superconductivity.
+    outcome: I intend to understand solids.
+    includes:
+      - Crystal lattices, band structure and semiconductors
+      - Magnetism and superconductivity
+    excludes:
+      - Electrostatics and Gauss's law (use mental/science/physics/electromagnetism)
+      - Metals and ceramics (use mental/engineering/materials-science-and-engineering)
+    examples:
+      - Study band theory
+      - Learn Bloch's theorem
+      - Compute a reciprocal lattice
+      - Study superconductivity
+      - Learn the Hall effect
+    governance: null
+  - id: mental/science/physics/electromagnetism
+    name: Electromagnetism
+    category: mental
+    parent: mental/science/physics
+    description: Electrostatics, Gauss's law, electric potential, DC/AC circuits, magnetic Lorentz force, Faraday induction,
+      and Maxwell's equations.
+    outcome: I intend to study or solve electromagnetism and circuit physics problems.
+    includes:
+      - Coulomb's law, dielectric capacitors, Kirchhoff loop rules, RC/RLC transient resonance, and Biot-Savart fields
+      - Ampere's law, magnetic flux induction, Lenz's law, Poynting energy flux, and electromagnetic wave propagation
+    excludes:
+      - Digital logic gates, FPGAs, and microcontroller PCBs (use mental/computer-science/hardware-and-electronics)
+      - Newtonian forces and rigid-body rotation (use mental/science/physics/classical-mechanics)
+      - Geometric mirrors, lenses, and thin-film optics (use mental/science/physics/thermodynamics-and-optics)
+    examples:
+      - Apply Gauss's law to compute electric field inside a non-uniformly charged insulating sphere
+      - Find the induced electromotive force in a rectangular wire loop pulled out of a uniform magnetic field
+      - Calculate steady-state impedance and phase angle of a series RLC alternating-current circuit
+      - Use Ampere's law to determine magnetic field magnitude inside a coaxial cylindrical cable
+      - Derive the electromagnetic wave speed from Maxwell's curl equations in vacuum
+      - Solve Kirchhoff junction currents in a multi-loop resistor-capacitor bridge network
+    governance: null
+  - id: mental/science/physics/fluid-mechanics-and-acoustics
+    name: Fluid Mechanics and Acoustics
+    category: mental
+    parent: mental/science/physics
+    description: Navier-Stokes dynamics, turbulence, aerodynamics, sound waves, and resonance.
+    outcome: I intend to understand fluids and sound.
+    includes:
+      - Navier-Stokes dynamics, turbulence and aerodynamics
+      - Sound waves and resonance
+    excludes:
+      - Newtonian kinematics and free-body dynamics (use mental/science/physics/classical-mechanics)
+      - Room acoustics and vibration damping (use mental/engineering/acoustical-engineering)
+    examples:
+      - Use Bernoulli's equation
+      - Study turbulence
+      - Derive the wave equation
+      - Learn the Reynolds number
+      - Solve a pipe flow
+    governance: null
+  - id: mental/science/physics/nuclear-and-particle-physics
+    name: Nuclear and Particle Physics
+    category: mental
+    parent: mental/science/physics
+    description: Standard Model particles, accelerators, nuclear decay, fission, and fusion physics.
+    outcome: I intend to understand particles and nuclei.
+    includes:
+      - Standard Model particles, accelerators and nuclear decay
+      - Fission and fusion physics
+    excludes:
+      - Wave-particle duality and Schrodinger eigenstates (use mental/science/physics/quantum-and-modern-physics)
+      - General-reader books explaining cosmology (use mental/reading-and-research/science-and-nature-reading/popular-physics-and-math-reading)
+    examples:
+      - Study the Standard Model
+      - Learn beta decay
+      - Compute a binding energy
+      - Read about the Higgs
+      - Draw Feynman diagrams
+    governance: null
+  - id: mental/science/physics/quantum-and-modern-physics
+    name: Quantum and Modern Physics
+    category: mental
+    parent: mental/science/physics
+    description: Wave-particle duality, Schrodinger eigenstates, quantum tunneling, special relativity, nuclear physics, and
+      particle physics.
+    outcome: I intend to study or solve quantum mechanics, relativity, or nuclear physics problems.
+    includes:
+      - Photoelectric effect, de Broglie wavelengths, Heisenberg uncertainty, particle-in-a-box, harmonic oscillator, and
+        spin operators
+      - Lorentz length contraction, relativistic four-momentum, radioactive half-life binding energy, and quark conservation
+        laws
+    excludes:
+      - Classical Newtonian pulleys and rigid-body mechanics (use mental/science/physics/classical-mechanics)
+      - Chemical bonding VSEPR shapes (use mental/chemistry/general-chemistry)
+      - Stellar black-hole cosmology (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+    examples:
+      - Compute the ground-state and first-excited energy levels of an electron in an infinite 1D square well
+      - Calculate Lorentz time dilation for a cosmic-ray muon traveling at 0.98c through Earth's atmosphere
+      - Determine stopping potential in a photoelectric experiment illuminated by 250 nm ultraviolet light
+      - Evaluate commutator expectation values for Pauli spin-1/2 angular momentum matrices
+      - Calculate nuclear binding energy per nucleon released during uranium-235 fission
+      - Estimate WKB barrier tunneling transmission probability for an alpha particle
+    governance: null
+  - id: mental/science/physics/relativity-and-gravitation
+    name: Relativity and Gravitation
+    category: mental
+    parent: mental/science/physics
+    description: Spacetime metrics, general relativity, gravitational waves, and relativistic mechanics.
+    outcome: I intend to understand spacetime.
+    includes:
+      - Spacetime metrics and general relativity
+      - Gravitational waves and relativistic mechanics
+    excludes:
+      - Newtonian kinematics and free-body dynamics (use mental/science/physics/classical-mechanics)
+      - Curves and surfaces (use mental/mathematics/differential-geometry)
+    examples:
+      - Work through time dilation
+      - Study the Schwarzschild metric
+      - Learn about gravitational waves
+      - Draw spacetime diagrams
+      - Derive E=mc2
+    governance: null
+  - id: mental/science/physics/thermodynamics-and-optics
+    name: Thermodynamics and Optics
+    category: mental
+    parent: mental/science/physics
+    description: Laws of thermodynamics, Carnot heat engines, statistical entropy, geometric lens imaging, and wave interference
+      optics.
+    outcome: I intend to study or solve thermodynamics, statistical mechanics, or optics problems.
+    includes:
+      - PV-diagram adiabatic/isothermal work, Carnot efficiency, entropy change, Boltzmann distributions, and heat transfer
+      - Snell's law refraction, thin-lens and spherical mirror ray tracing, Young double-slit fringes, and diffraction gratings
+    excludes:
+      - Chemical reaction rate laws and galvanic cell electrochemistry (use mental/chemistry/physical-chemistry)
+      - Maxwell field derivations and electrical circuits (use mental/science/physics/electromagnetism)
+      - Quantum wavefunctions and nuclear decay (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Calculate maximum Carnot efficiency of a heat engine operating between 600 K and 300 K reservoirs
+      - Determine image distance and magnification for an object placed 15 cm before a converging thin lens
+      - Find the angular separation of second-order bright fringes in a double-slit laser interference setup
+      - Compute net work and entropy change around a reversible ideal-gas Otto cycle
+      - Apply Snell's law to calculate the critical angle for total internal reflection in flint glass
+      - Derive the canonical partition function for a two-state paramagnetic spin lattice
+    governance: null
+  - id: mental/science/systems-and-complexity-science
+    name: Systems and Complexity Science
+    category: mental
+    parent: mental/science
+    description: Emergence, feedback loops, network dynamics, chaos, and agent-based modeling.
+    outcome: I intend to understand emergent systems.
+    includes:
+      - Emergence, feedback loops and network dynamics
+      - Chaos and agent-based modeling
+    excludes:
+      - Perception and attention (use mental/science/cognitive-science)
+      - Diagrams and wayfinding (use mental/design/information-design)
+    examples:
+      - Build an agent-based model
+      - Study power laws
+      - Learn network theory
+      - Simulate the logistic map
+      - Study feedback in ecosystems
+    governance: null

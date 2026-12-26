@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
-use crate::keychain::{validate_profile_id, OsKeyringStore, SecretStore};
+use crate::keychain::{validate_profile_id, PlatformSecretStore, SecretStore};
 use crate::lan_http::{
     atomic_write_private, format_fingerprint, normalize_fingerprint, validate_bridge_url,
 };
@@ -223,7 +223,11 @@ pub fn profiles_delete(
     profile_id: String,
 ) -> Result<Vec<HostProfile>, String> {
     let _guard = lock.0.lock().map_err(|_| "Profile lock poisoned")?;
-    delete_in_dir(&resolve_config_dir(&app)?, &OsKeyringStore, &profile_id)
+    delete_in_dir(
+        &resolve_config_dir(&app)?,
+        &PlatformSecretStore::default(),
+        &profile_id,
+    )
 }
 
 #[tauri::command]

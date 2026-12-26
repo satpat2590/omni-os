@@ -1,0 +1,197 @@
+nodes:
+  - id: physical/outdoor-and-adventure
+    name: Outdoor and Adventure
+    category: physical
+    parent: null
+    description: Wilderness travel, self-reliant backcountry skills, alpine ascent, navigation, and multi-day outdoor expedition
+      craft.
+    outcome: I intend to build confident, self-reliant wilderness travel and outdoor expedition skills.
+    includes:
+      - Backcountry trip logistics, wilderness safety planning, and multi-discipline outdoor craft
+      - Weather window evaluation, remote gear systems, and Leave No Trace expedition habits
+    excludes:
+      - Short local park day hikes for casual exercise (use physical/movement/hiking)
+      - Indoor gym strength or cardio conditioning (use physical/strength-training or physical/endurance)
+    examples:
+      - Pack and weigh expedition gear for a three-day wilderness trip
+      - Check backcountry avalanche, weather, and permit windows ahead of an alpine weekend
+      - Review Leave No Trace camp-ethics guidelines for fragile mountain basins
+      - Inspect satellite messenger, headlamp, and emergency bivy kit before heading out
+      - Plan water-source resupply waypoints along a remote forest route
+    governance: null
+  - id: physical/outdoor-and-adventure/backpacking-and-thru-hiking
+    name: Backpacking and Thru-Hiking
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Multi-day overnight wilderness trekking with full pack systems, ultralight load balancing, camp routines,
+      and long-trail mileage.
+    outcome: I intend to hike multi-day backcountry routes comfortably and sustainably with a pack.
+    includes:
+      - Overnight backpack shakedowns, multi-day trail mileage, and resupply box planning
+      - Dialing in sleeping systems, bear-canister packing, and long-trail pacing
+    excludes:
+      - Single-day unloaded park walks or day hikes (use physical/movement/hiking)
+      - Technical glacier rope travel with crampons and ice axes (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Dial in a sub-twelve-pound base weight pack list for a four-day trek
+      - Complete an overnight shakedown hike with a loaded sixty-liter pack
+      - Plan trailhead food resupply drops for a two-week thru-hike section
+      - Pack a bear canister with five days of calorie-dense trail rations
+      - Practice efficient dusk camp setup and dawn pack breakdown on a ridge
+    governance: null
+  - id: physical/outdoor-and-adventure/birdwatching
+    name: Birdwatching
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Finding and identifying birds in the field by sight and song, life lists, and bird counts.
+    outcome: I intend to know the birds around me.
+    includes:
+      - Identifying species by field marks and song
+      - Life lists, checklists and seasonal counts
+    excludes:
+      - Photographing animals (use mental/photography-and-film/landscape-and-wildlife-photography)
+      - Studying animal behavior academically (use mental/science/biology-and-neuroscience/zoology-and-animal-behavior)
+    examples:
+      - Go birding at dawn
+      - Add three species to my life list
+      - Learn warbler songs
+      - Join the Christmas bird count
+      - Use binoculars to identify hawks
+    governance: null
+  - id: physical/outdoor-and-adventure/camping-and-bushcraft
+    name: Camping and Bushcraft
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'Hands-on campcraft skills: tarp and tent shelter pitching, practical knots, camp stove/fire safety, water
+      filtration, and outdoor self-reliance.'
+    outcome: I intend to master practical campcraft, shelter building, and backcountry living skills.
+    includes:
+      - Tying bowline, taut-line hitch, and trucker's hitch knots for storm-worthy shelters
+      - Backcountry water purification, stove maintenance, and safe campfire management
+    excludes:
+      - High-mileage overnight distance trekking (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+      - Map-and-compass bearing navigation (use physical/outdoor-and-adventure/orienteering-and-trail-navigation)
+    examples:
+      - Practice rigging a storm-proof A-frame tarp with taut-line hitches
+      - Test a hollow-fiber backcountry water filter and backflush kit at camp
+      - Drill five essential camp knots including bowline and clove hitch
+      - Practice building a low-impact fire lay and full cold-out dousing
+      - Service a liquid-fuel camp stove and pack spare o-rings before a trip
+    governance: null
+  - id: physical/outdoor-and-adventure/caving-and-canyoneering
+    name: Caving and Canyoneering
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Subterranean traversal, rappelling descents, technical rope work, and slot-canyon navigation.
+    outcome: I intend to move safely through caves and canyons.
+    includes:
+      - Subterranean traversal and rappelling descents
+      - Technical rope work and slot-canyon navigation
+    excludes:
+      - Vaults and precision landings (use physical/outdoor-and-adventure/parkour-and-freerunning)
+      - Outdoor trail trekking and elevation climbs (use physical/movement/hiking)
+    examples:
+      - Practice a rappel for a canyon descent
+      - Join a guided caving trip
+      - Learn to rig a canyon anchor
+      - Check three light sources before a cave
+      - Swim the potholes in a wet slot canyon
+    governance: null
+  - id: physical/outdoor-and-adventure/fishing-and-angling
+    name: Fishing and Angling
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'Freshwater and saltwater angling craft: fly-casting mechanics, reading river seams, leader knots, fly tying,
+      and ethical catch-and-release.'
+    outcome: I intend to refine casting technique, water reading, and responsible angling craft.
+    includes:
+      - Fly-rod roll casts, double-haul timing, spinning rig accuracy, and reading currents
+      - Tying clinch/blood knots, matching insect hatches, and gentle fish handling
+    excludes:
+      - Swimming or rowing endurance workouts (use physical/endurance/swimming-and-rowing)
+      - General campsite setup without angling (use physical/outdoor-and-adventure/camping-and-bushcraft)
+    examples:
+      - Practice crisp ten-to-two fly-casting loops on a grassy field
+      - Tie improved clinch and surgeon's knots onto fluorocarbon tippet leaders
+      - Wade a trout stream reading riffles, seams, and undercut bank currents
+      - Tie six dry-fly patterns at the vise before a weekend river trip
+      - Organize tackle box lures and check state freshwater fishing regulations
+    governance: null
+  - id: physical/outdoor-and-adventure/mountaineering-and-alpinism
+    name: Mountaineering and Alpinism
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: 'High-altitude snow, ice, and glacier ascents: crampon footwork, ice-axe self-arrest, glacier rope teams,
+      and crevasse rescue systems.'
+    outcome: I intend to move safely and capably across snow, glacier, and alpine summit terrain.
+    includes:
+      - Ice-axe self-arrest drills, French-technique cramponing, and roped glacier travel
+      - Crevasse haul systems (3:1 Z-drag), snow anchors, and altitude acclimatization
+    excludes:
+      - Non-technical trail backpacking without snow or ice gear (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+      - Indoor gym bouldering or crag rock climbing (use physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing)
+    examples:
+      - Practice ice-axe self-arrest slides on a safe moderate snow slope
+      - Drill a 3:1 Z-drag crevasse rescue haul system with a climbing partner
+      - Fit twelve-point steel crampons cleanly onto mountaineering boots
+      - Rehearse roped glacier team spacing and snow-picket anchor placement
+      - Review altitude acclimatization schedules before a glaciated peak climb
+    governance: null
+  - id: physical/outdoor-and-adventure/orienteering-and-trail-navigation
+    name: Orienteering and Trail Navigation
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Reading topographic contour maps, shooting magnetic compass bearings, triangulating position, and navigating
+      off-trail routes.
+    outcome: I intend to navigate unfamiliar terrain accurately with map, compass, and terrain reading.
+    includes:
+      - Topographic contour interpretation, magnetic declination adjustment, and bearing marches
+      - Timed orienteering courses, pace counting, and handheld GPS/GPX verification
+    excludes:
+      - Camp shelter setup and outdoor knot tying (use physical/outdoor-and-adventure/camping-and-bushcraft)
+      - Road running workouts on marked urban paths (use physical/endurance/running)
+    examples:
+      - Complete an intermediate park orienteering course using map and compass only
+      - Practice triangulating position from three visible ridgeline peaks on a topo map
+      - Adjust baseplate compass declination and walk a true-north bearing
+      - Measure personal hundred-meter pace count over sloped forest terrain
+      - Plot saddle, spur, and drainage contour features before an off-trail loop
+    governance: null
+  - id: physical/outdoor-and-adventure/parkour-and-freerunning
+    name: Parkour and Freerunning
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Vaults, precision landings, wall runs, and efficient urban obstacle traversal.
+    outcome: I intend to move efficiently over obstacles.
+    includes:
+      - Vaults and precision landings
+      - Wall runs and efficient urban obstacle traversal
+    excludes:
+      - Subterranean traversal and rappelling descents (use physical/outdoor-and-adventure/caving-and-canyoneering)
+      - Hybrid running and obstacle-rig mastery combining grip endurance with trail speed (use physical/sports-and-athletics/obstacle-course-racing)
+    examples:
+      - Drill precision jumps
+      - Learn a kong vault
+      - Practice safe rolls from low height
+      - Work on wall runs
+      - Take a beginner parkour class
+    governance: null
+  - id: physical/outdoor-and-adventure/wild-foraging
+    name: Wild Foraging
+    category: physical
+    parent: physical/outdoor-and-adventure
+    description: Safe field identification and sustainable harvesting of edible wild plants and fungi.
+    outcome: I intend to find wild food safely.
+    includes:
+      - Safe field identification
+      - Sustainable harvesting of edible wild plants and fungi
+    excludes:
+      - 'Hands-on campcraft skills: tarp and tent shelter pitching (use physical/outdoor-and-adventure/camping-and-bushcraft)'
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+    examples:
+      - Identify five edible plants on a walk
+      - Go mushroom hunting with an expert
+      - Learn poisonous lookalikes of wild carrot
+      - Harvest nettles and ramps sustainably
+      - Keep a foraging log by season
+    governance: null

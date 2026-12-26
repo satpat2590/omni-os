@@ -1,0 +1,600 @@
+nodes:
+  - id: mental/music
+    name: Music
+    category: mental
+    parent: null
+    description: General musical craft, ear training, rhythm, production, and instruments outside dedicated branches.
+    outcome: I intend to study or practice music.
+    includes:
+      - Practice across several instruments or skills
+      - Instruments without a dedicated branch
+    excludes:
+      - Piano, Guitar, Violin, Singing, or Music Theory (use dedicated children)
+      - Attending a concert or listening casually to background music (abstain)
+    examples:
+      - Study music
+      - Practice rhythm subdivisions and syncopation
+      - Practice my instrument
+      - Go to band practice
+      - Choose an instrument to learn
+    governance: null
+  - id: mental/music/bass-guitar
+    name: Bass Guitar
+    category: mental
+    parent: mental/music
+    description: Fingerstyle and slap technique, pocket rhythm, walking basslines, and harmonic foundation.
+    outcome: I intend to hold down the groove.
+    includes:
+      - Fingerstyle and slap technique and pocket rhythm
+      - Walking basslines and harmonic foundation
+    excludes:
+      - Acoustic and electric guitar technique (use mental/music/guitar)
+      - Alternate picking and bending (use mental/music/guitar/electric-and-lead-guitar)
+    examples:
+      - Practice a walking bassline
+      - Learn slap technique
+      - Play along with a funk track
+      - Lock in with a metronome on bass
+      - Learn a Jaco line
+    governance: null
+  - id: mental/music/brass-instruments
+    name: Brass Instruments
+    category: mental
+    parent: mental/music
+    description: Trumpet, trombone, or French horn buzzing, articulation, tone projection, and etudes.
+    outcome: I intend to play a brass instrument well.
+    includes:
+      - Trumpet, trombone or French horn buzzing and tone
+      - Brass articulation, projection and etudes
+    excludes:
+      - Flute and clarinet (use mental/music/woodwind-instruments)
+      - Position shifting and vibrato (use mental/music/violin/violin-intonation-and-repertoire)
+    examples:
+      - Do long tones on trumpet
+      - Practice lip slurs
+      - Work on an Arban etude
+      - Buzz on the mouthpiece
+      - Practice trombone slide positions
+    governance: null
+  - id: mental/music/cello-and-orchestral-strings
+    name: Cello and Orchestral Strings
+    category: mental
+    parent: mental/music
+    description: Cello, viola, or double bass bow control, intonation, shifting, and chamber repertoire.
+    outcome: I intend to play cello, viola or bass well.
+    includes:
+      - Cello, viola or double bass bow control
+      - Intonation, shifting and chamber repertoire
+    excludes:
+      - Violin bow control and left-hand intonation (use mental/music/violin)
+      - Position shifting and vibrato (use mental/music/violin/violin-intonation-and-repertoire)
+    examples:
+      - Practice a Bach cello suite
+      - Work on thumb position
+      - Shift cleanly on viola
+      - Rehearse a string quartet part
+      - Practice double bass bowing
+    governance: null
+  - id: mental/music/classical-indian-and-world-music
+    name: Classical Indian and World Music
+    category: mental
+    parent: mental/music
+    description: Raga melodic frameworks, tala rhythmic cycles, sitar, tabla, oud, or koto practice.
+    outcome: I intend to learn a non-Western tradition.
+    includes:
+      - Raga melodic frameworks and tala rhythmic cycles
+      - Sitar, tabla, oud or koto practice
+    excludes:
+      - Western eras and non-Western classical traditions (use mental/music/music-history-and-ethnomusicology)
+      - Cultural and classical (use physical/movement/dance/traditional-and-folk-dance)
+    examples:
+      - Practice alankars in Raga Yaman
+      - Learn a tabla kaida
+      - Play tala exercises
+      - Practice oud maqam scales
+      - Learn a koto piece
+    governance: null
+  - id: mental/music/conducting-and-ensemble-direction
+    name: Conducting and Ensemble Direction
+    category: mental
+    parent: mental/music
+    description: Baton patterns, score preparation, rehearsal leadership, and choir or orchestra direction.
+    outcome: I intend to lead an ensemble.
+    includes:
+      - Baton patterns and score preparation
+      - Rehearsal leadership and choir or orchestra direction
+    excludes:
+      - Stick rudiments and limb independence (use mental/music/drums-and-percussion)
+      - Guiding teams and developing people (use social/leadership-and-management)
+    examples:
+      - Practice beat patterns
+      - Mark a score
+      - Plan a choir rehearsal
+      - Conduct in front of a mirror
+      - Study a symphony score
+    governance: null
+  - id: mental/music/djing-and-live-electronic-sets
+    name: DJing and Live Electronic Sets
+    category: mental
+    parent: mental/music
+    description: Beatmatching, harmonic transitions, phrasing, turntablism, and live set curation.
+    outcome: I intend to mix a set that moves people.
+    includes:
+      - Beatmatching, harmonic transitions and phrasing
+      - Turntablism and live set curation
+    excludes:
+      - MIDI sequencing and synthesis (use mental/music/music-production-and-daws)
+      - Location audio capture and dialogue cleanup (use mental/photography-and-film/sound-design-and-foley)
+    examples:
+      - Practice beatmatching by ear
+      - Build a one-hour set
+      - Learn harmonic mixing
+      - Practice scratching
+      - Record a live set
+    governance: null
+  - id: mental/music/drums-and-percussion
+    name: Drums and Percussion
+    category: mental
+    parent: mental/music
+    description: Stick rudiments, limb independence, groove timing, drum-kit fills, and hand percussion.
+    outcome: I intend to play drums with solid time.
+    includes:
+      - Stick rudiments, limb independence and groove timing
+      - Drum-kit fills and hand percussion
+    excludes:
+      - Fingerstyle and slap technique (use mental/music/bass-guitar)
+      - Alternate picking and bending (use mental/music/guitar/electric-and-lead-guitar)
+    examples:
+      - Practice paradiddles
+      - Work on limb independence
+      - Play a shuffle at 90 bpm
+      - Learn a conga tumbao
+      - Practice fills into the chorus
+    governance: null
+  - id: mental/music/ear-training-and-sight-reading
+    name: Ear Training and Sight-Reading
+    category: mental
+    parent: mental/music
+    description: Interval recognition, rhythmic dictation, melodic transcription, and real-time score reading.
+    outcome: I intend to hear and read music fluently.
+    includes:
+      - Interval recognition and rhythmic dictation
+      - Melodic transcription and real-time score reading
+    excludes:
+      - Piano keyboard technique and Hanon exercises (use mental/music/piano)
+      - Learning classical, jazz or contemporary piano pieces (use mental/music/piano/piano-repertoire-and-sight-reading)
+    examples:
+      - Identify intervals by ear
+      - Do rhythmic dictation
+      - Sight-read a new line
+      - Transcribe a solo
+      - Sing solfege
+      - Interval ear training with a metronome
+    governance: null
+  - id: mental/music/guitar
+    name: Guitar
+    category: mental
+    parent: mental/music
+    description: Acoustic and electric guitar technique, chords, fingerpicking, scales, and song repertoire.
+    outcome: I intend to practice guitar.
+    includes:
+      - Open and barre chords, fingerstyle patterns, pentatonic scales, and alternate picking
+      - Learning songs, strumming grooves, and riffs on acoustic or electric guitar
+    excludes:
+      - Piano, violin, or vocal practice (use sibling music nodes)
+      - Abstract harmony analysis without instrument play (use mental/music/music-theory)
+    examples:
+      - Practice guitar
+      - Clean up F-major barre chord transitions on guitar
+      - Fingerpicking pattern drill on acoustic steel-string
+      - Run minor pentatonic neck positions with alternate picking
+      - Learn a folk song arrangement on guitar
+    governance: null
+  - id: mental/music/guitar/acoustic-and-fingerstyle-guitar
+    name: Acoustic and Fingerstyle Guitar
+    category: mental
+    parent: mental/music/guitar
+    description: Fingerpicking patterns, open-chord strumming, percussive acoustic grooves, and solo arrangements.
+    outcome: I intend to play acoustic guitar beautifully.
+    includes:
+      - Fingerpicking patterns and open-chord strumming
+      - Percussive acoustic grooves and solo arrangements
+    excludes:
+      - Alternate picking and bending (use mental/music/guitar/electric-and-lead-guitar)
+      - Fingerstyle and slap technique (use mental/music/bass-guitar)
+    examples:
+      - Practice Travis picking
+      - Learn Blackbird
+      - Work on clean chord changes
+      - Strum along to a folk song
+      - Arrange a tune for solo guitar
+    governance: null
+  - id: mental/music/guitar/electric-and-lead-guitar
+    name: Electric and Lead Guitar
+    category: mental
+    parent: mental/music/guitar
+    description: Alternate picking, bending, legato, tone shaping, and fretboard soloing craft.
+    outcome: I intend to play expressive lead guitar.
+    includes:
+      - Alternate picking, bending and legato
+      - Tone shaping and fretboard soloing craft
+    excludes:
+      - Fingerpicking patterns and open-chord strumming (use mental/music/guitar/acoustic-and-fingerstyle-guitar)
+      - Fingerstyle and slap technique (use mental/music/bass-guitar)
+    examples:
+      - Practice alternate picking
+      - Work on bends in tune
+      - Learn a Hendrix solo
+      - Improvise in the pentatonic box
+      - Dial in a lead tone
+    governance: null
+  - id: mental/music/jazz-and-improvisation
+    name: Jazz and Improvisation
+    category: mental
+    parent: mental/music
+    description: Real-time soloing over chord changes, phrasing, standards repertoire, and ensemble interplay.
+    outcome: I intend to improvise over changes.
+    includes:
+      - Real-time soloing over chord changes and phrasing
+      - Standards repertoire and ensemble interplay
+    excludes:
+      - Beatmatching and harmonic transitions (use mental/music/djing-and-live-electronic-sets)
+      - Diatonic functions and secondary dominants (use mental/music/music-theory/harmony-and-chord-progressions)
+    examples:
+      - Solo over ii-V-I
+      - Learn a jazz standard
+      - Transcribe a Miles Davis phrase
+      - Play at a jam session
+      - Practice bebop scales
+      - Transcribe a jazz melody by ear
+    governance: null
+  - id: mental/music/mixing-and-audio-engineering
+    name: Mixing and Audio Engineering
+    category: mental
+    parent: mental/music
+    description: EQ, compression, spatial effects, recording acoustics, and mastering finished tracks.
+    outcome: I intend to make recordings sound great.
+    includes:
+      - EQ, compression and spatial effects
+      - Recording acoustics and mastering finished tracks
+    excludes:
+      - MIDI sequencing and synthesis (use mental/music/music-production-and-daws)
+      - Location audio capture and dialogue cleanup (use mental/photography-and-film/sound-design-and-foley)
+    examples:
+      - Mix a rough track
+      - Practice EQ on vocals
+      - Learn compression
+      - Master a song
+      - Record drums with four mics
+    governance: null
+  - id: mental/music/music-history-and-ethnomusicology
+    name: Music History and Ethnomusicology
+    category: mental
+    parent: mental/music
+    description: Western eras, non-Western classical traditions, cultural musicology, and active listening study.
+    outcome: I intend to know music's history and cultures.
+    includes:
+      - Western eras and non-Western classical traditions
+      - Cultural musicology and active listening study
+    excludes:
+      - Raga melodic frameworks and tala rhythmic cycles (use mental/music/classical-indian-and-world-music)
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+    examples:
+      - Study the Baroque era
+      - Listen through Beethoven's quartets with notes
+      - Read about gamelan
+      - Trace the blues to rock
+      - Write a listening journal
+    governance: null
+  - id: mental/music/music-production-and-daws
+    name: Music Production and DAWs
+    category: mental
+    parent: mental/music
+    description: MIDI sequencing, synthesis, beatmaking, sampling, and digital audio workstation workflows.
+    outcome: I intend to produce tracks on a computer.
+    includes:
+      - MIDI sequencing, synthesis and beatmaking
+      - Sampling and digital audio workstation workflows
+    excludes:
+      - EQ and compression (use mental/music/mixing-and-audio-engineering)
+      - Episode structuring and vocal recording (use mental/photography-and-film/podcasting-and-audio-storytelling)
+    examples:
+      - Make a beat in Ableton
+      - Program drums in FL Studio
+      - Design a synth patch
+      - Chop a sample
+      - Arrange a full track
+      - Arrange a four-bar drum groove in the DAW
+    governance: null
+  - id: mental/music/music-theory
+    name: Music Theory
+    category: mental
+    parent: mental/music
+    description: Harmony, chord progressions, musical modes, counterpoint, notation, and structural score analysis.
+    outcome: I intend to study music theory and harmony.
+    includes:
+      - Theory courses spanning harmony, rhythm and form
+      - Reading notation
+    excludes:
+      - Physical instrument technique practice (use piano, guitar, violin, or singing)
+      - General audio ear-training without theoretical analysis (use mental/music)
+    examples:
+      - Study music theory
+      - Practice bass and treble clef notation drills
+      - Do a music theory workbook page
+      - Prepare for the ABRSM theory exam
+      - Learn to read sheet music
+    governance: null
+  - id: mental/music/music-theory/counterpoint-rhythm-and-form
+    name: Counterpoint Rhythm and Form
+    category: mental
+    parent: mental/music/music-theory
+    description: Voice leading, polyrhythm, meter analysis, and sonata or song-form structure.
+    outcome: I intend to understand voices, rhythm and form.
+    includes:
+      - Voice leading and polyrhythm
+      - Meter analysis and sonata or song-form structure
+    excludes:
+      - Diatonic functions and secondary dominants (use mental/music/music-theory/harmony-and-chord-progressions)
+      - Phrasing and lyric interpretation (use mental/music/singing/vocal-repertoire-and-performance)
+    examples:
+      - Write first-species counterpoint
+      - Analyze sonata form
+      - Clap a 3:2 polyrhythm
+      - Study a Bach fugue
+      - Practice odd meters
+    governance: null
+  - id: mental/music/music-theory/harmony-and-chord-progressions
+    name: Harmony and Chord Progressions
+    category: mental
+    parent: mental/music/music-theory
+    description: Diatonic functions, secondary dominants, modal interchange, and jazz chord voicings.
+    outcome: I intend to understand chords and how they move.
+    includes:
+      - Diatonic functions and secondary dominants
+      - Modal interchange and jazz chord voicings
+    excludes:
+      - Voice leading and polyrhythm (use mental/music/music-theory/counterpoint-rhythm-and-form)
+      - Real-time soloing over chord changes (use mental/music/jazz-and-improvisation)
+    examples:
+      - Learn secondary dominants
+      - Analyze a pop progression
+      - Practice jazz voicings
+      - Harmonize a melody
+      - Study modal interchange
+      - Analyze secondary dominant chord progressions in Bach
+      - Memorize the circle of fifths and key signatures
+      - Learn Dorian and Mixolydian modal harmony
+    governance: null
+  - id: mental/music/piano
+    name: Piano
+    category: mental
+    parent: mental/music
+    description: Piano keyboard technique, Hanon exercises, scales, arpeggios, sight-reading, and repertoire.
+    outcome: I intend to learn or practice piano.
+    includes:
+      - Two-hand scales, arpeggios, chord voicings, sight-reading, and pedaling at the keyboard
+      - Practicing classical pieces, jazz standards, or pop arrangements on piano
+    excludes:
+      - Guitar, violin, or vocal training (use sibling music nodes)
+      - Pure written harmony study away from the keyboard (use mental/music/music-theory)
+    examples:
+      - Practice piano
+      - Work through Hanon finger independence exercises on piano
+      - Chopin nocturne left-hand phrasing at slow tempo
+      - Drill two-octave major scales and arpeggios on keyboard
+      - Sight-read a grade-three piano prelude
+    governance: null
+  - id: mental/music/piano/piano-repertoire-and-sight-reading
+    name: Piano Repertoire and Sight-Reading
+    category: mental
+    parent: mental/music/piano
+    description: Learning classical, jazz, or contemporary keyboard pieces and reading scores fluidly.
+    outcome: I intend to learn pieces at the piano.
+    includes:
+      - Learning classical, jazz or contemporary piano pieces
+      - Reading keyboard scores fluidly
+    excludes:
+      - Finger independence and Hanon/Czerny drills (use mental/music/piano/piano-technique-and-scales)
+      - Interval recognition and rhythmic dictation (use mental/music/ear-training-and-sight-reading)
+    examples:
+      - Learn a Chopin nocturne
+      - Sight-read a hymn a day
+      - Memorize Clair de Lune
+      - Work on a Bach invention
+      - Polish a recital piece
+    governance: null
+  - id: mental/music/piano/piano-technique-and-scales
+    name: Piano Technique and Scales
+    category: mental
+    parent: mental/music/piano
+    description: Finger independence, Hanon/Czerny drills, scales, arpeggios, and pedal control.
+    outcome: I intend to build piano technique.
+    includes:
+      - Finger independence, Hanon/Czerny drills and scales
+      - Arpeggios and pedal control
+    excludes:
+      - Learning classical, jazz or contemporary piano pieces (use mental/music/piano/piano-repertoire-and-sight-reading)
+      - Freestanding handstands and line alignment (use physical/gymnastics-and-acrobatics/handbalancing)
+    examples:
+      - Practice major scales hands together
+      - Do Hanon exercises
+      - Work on arpeggios
+      - Practice pedaling
+      - Do Czerny studies
+    governance: null
+  - id: mental/music/singing
+    name: Singing
+    category: mental
+    parent: mental/music
+    description: Vocal warmups, breath support, pitch intonation, resonance, and vocal repertoire training.
+    outcome: I intend to practice singing and vocal technique.
+    includes:
+      - Lip trills, diaphragmatic breath support, pitch accuracy scales, and voice lessons
+      - Rehearsing choir parts or solo vocal melodies
+    excludes:
+      - Spoken speeches and presentations (use social/communication-and-mentorship/public-speaking)
+      - Instrumental practice (use piano, guitar, or violin)
+    examples:
+      - Practice singing
+      - Lip trills and diaphragmatic breath support warmups
+      - Drill vocal pitch accuracy across chest-to-head register
+      - Rehearse soprano choir harmony part
+      - Take a private vocal coaching lesson
+    governance: null
+  - id: mental/music/singing/vocal-repertoire-and-performance
+    name: Vocal Repertoire and Performance
+    category: mental
+    parent: mental/music/singing
+    description: Phrasing, lyric interpretation, microphone technique, and song performance readiness.
+    outcome: I intend to perform songs well.
+    includes:
+      - Phrasing and lyric interpretation
+      - Microphone technique and song performance readiness
+    excludes:
+      - Diaphragmatic support and resonance placement (use mental/music/singing/vocal-technique-and-breath-support)
+      - Voice leading and polyrhythm (use mental/music/music-theory/counterpoint-rhythm-and-form)
+    examples:
+      - Learn an aria
+      - Practice microphone technique
+      - Rehearse a karaoke song
+      - Work on phrasing in a ballad
+      - Prepare an audition song
+    governance: null
+  - id: mental/music/singing/vocal-technique-and-breath-support
+    name: Vocal Technique and Breath Support
+    category: mental
+    parent: mental/music/singing
+    description: Diaphragmatic support, resonance placement, register blending, and vocal health warmups.
+    outcome: I intend to sing with healthy technique.
+    includes:
+      - Diaphragmatic support and resonance placement
+      - Register blending and vocal health warmups
+    excludes:
+      - Phrasing and lyric interpretation (use mental/music/singing/vocal-repertoire-and-performance)
+      - Diaphragmatic breathing and nasal-breathing endurance drills (use physical/movement/breathwork-conditioning)
+    examples:
+      - Do lip trills
+      - Practice breath support
+      - Blend chest and head voice
+      - Do a vocal warmup
+      - Work on resonance
+    governance: null
+  - id: mental/music/songwriting-and-composition
+    name: Songwriting and Composition
+    category: mental
+    parent: mental/music
+    description: Writing melodies, lyrics, chord arrangements, and original instrumental or vocal pieces.
+    outcome: I intend to write original music.
+    includes:
+      - Writing melodies and lyrics
+      - Chord arrangements and original instrumental or vocal pieces
+    excludes:
+      - Vocal warmups and breath support (use mental/music/singing)
+      - Fiction and short stories (use mental/writing/creative-writing)
+    examples:
+      - Write a verse and chorus
+      - Compose a short piano piece
+      - Finish lyrics for my song
+      - Write a melody a day
+      - Score a short film
+    governance: null
+  - id: mental/music/ukulele-and-folk-strings
+    name: Ukulele and Folk Strings
+    category: mental
+    parent: mental/music
+    description: Ukulele, banjo, mandolin, or harp strumming, picking patterns, and acoustic repertoire.
+    outcome: I intend to play folk strings.
+    includes:
+      - Ukulele, banjo, mandolin or harp strumming and picking
+      - Acoustic folk repertoire
+    excludes:
+      - Acoustic and electric guitar technique (use mental/music/guitar)
+      - Fingerpicking patterns and open-chord strumming (use mental/music/guitar/acoustic-and-fingerstyle-guitar)
+    examples:
+      - Learn four ukulele chords
+      - Practice banjo rolls
+      - Learn a mandolin tune
+      - Practice harp arpeggios
+      - Strum island patterns
+    governance: null
+  - id: mental/music/violin
+    name: Violin
+    category: mental
+    parent: mental/music
+    description: Violin bow control, left-hand intonation, vibrato, shifting, etudes, and repertoire.
+    outcome: I intend to practice violin.
+    includes:
+      - Violin practice and lessons spanning several skills
+      - Learning violin as a beginner
+    excludes:
+      - Guitar, piano, or singing (use sibling music nodes)
+      - Pure sheet-music theory without the instrument (use mental/music/music-theory)
+    examples:
+      - Practice violin
+      - Go to my violin lesson
+      - Practice violin for half an hour
+      - Start learning the violin
+      - Restring and tune my violin
+    governance: null
+  - id: mental/music/violin/violin-bowing-and-tone-craft
+    name: Violin Bowing and Tone Craft
+    category: mental
+    parent: mental/music/violin
+    description: Straight bow tracking, detache, spiccato, string crossings, and resonant tone control.
+    outcome: I intend to draw a better violin tone.
+    includes:
+      - Straight bow tracking, detache and spiccato
+      - String crossings and resonant tone control
+    excludes:
+      - Position shifting and vibrato (use mental/music/violin/violin-intonation-and-repertoire)
+      - Cello and viola (use mental/music/cello-and-orchestral-strings)
+    examples:
+      - Practice long bows
+      - Work on spiccato
+      - Do string-crossing drills
+      - Practice detache
+      - Work on bow distribution
+      - Smooth detaché and spiccato violin bowing drills
+    governance: null
+  - id: mental/music/violin/violin-intonation-and-repertoire
+    name: Violin Intonation and Repertoire
+    category: mental
+    parent: mental/music/violin
+    description: Position shifting, vibrato, double stops, etudes, and solo or orchestral pieces.
+    outcome: I intend to play violin in tune, in full pieces.
+    includes:
+      - Position shifting, vibrato and double stops
+      - Etudes and solo or orchestral pieces
+    excludes:
+      - Straight bow tracking and detache (use mental/music/violin/violin-bowing-and-tone-craft)
+      - Cello and viola (use mental/music/cello-and-orchestral-strings)
+    examples:
+      - Practice third-position shifts
+      - Work on vibrato
+      - Learn a Mozart concerto
+      - Play double stops with a drone
+      - Practice a Kreutzer etude
+      - Check third-position shifting intonation on violin
+      - Play through a Bach solo violin partita movement
+      - Work on Kreutzer etude number two on violin
+    governance: null
+  - id: mental/music/woodwind-instruments
+    name: Woodwind Instruments
+    category: mental
+    parent: mental/music
+    description: Flute, clarinet, saxophone, or oboe embouchure, breath control, fingerings, and repertoire.
+    outcome: I intend to play a woodwind well.
+    includes:
+      - Flute, clarinet, saxophone or oboe embouchure
+      - Breath control, fingerings and woodwind repertoire
+    excludes:
+      - Trumpet and trombone (use mental/music/brass-instruments)
+      - Straight bow tracking and detache (use mental/music/violin/violin-bowing-and-tone-craft)
+    examples:
+      - Practice flute long tones
+      - Work on clarinet over the break
+      - Learn a sax solo
+      - Practice oboe reeds and tone
+      - Do saxophone overtones
+    governance: null

@@ -483,16 +483,28 @@ def test_save_tree_deterministic_yaml_roundtrip(tmp_path):
     shuffled = tree.copy()
     shuffled.nodes = list(reversed(shuffled.nodes))
 
-    path_a = tmp_path / "tree_a.yaml"
-    path_b = tmp_path / "tree_b.yaml"
-    save_tree(tree, path_a)
-    save_tree(shuffled, path_b)
+    # Single-file deterministic round-trip
+    single_a = tmp_path / "single_a.yaml"
+    single_b = tmp_path / "single_b.yaml"
+    save_tree(tree, single_a, sharded=False)
+    save_tree(shuffled, single_b, sharded=False)
+    single_text = single_a.read_text(encoding="utf-8")
+    assert single_text == single_b.read_text(encoding="utf-8")
+    assert "Practice ひらがな" in single_text  # UTF-8 preserved cleanly
+
+    # Sharded deterministic round-trip matches the checked-in index and every shard byte-for-byte
+    path_a = tmp_path / "a" / "omni_soul_tree.yaml"
+    path_b = tmp_path / "b" / "omni_soul_tree.yaml"
+    save_tree(tree, path_a, sharded=True)
+    save_tree(shuffled, path_b, sharded=True)
 
     text_a = path_a.read_text(encoding="utf-8")
     text_b = path_b.read_text(encoding="utf-8")
     assert text_a == text_b
     assert text_a == DEFAULT_TREE_PATH.read_text(encoding="utf-8")
-    assert "Practice ひらがな" in text_a  # UTF-8 preserved cleanly
+    for shard_file in sorted((DEFAULT_TREE_PATH.parent / "tree").rglob("*.yaml")):
+        rel = shard_file.relative_to(DEFAULT_TREE_PATH.parent)
+        assert (tmp_path / "a" / rel).read_text(encoding="utf-8") == shard_file.read_text(encoding="utf-8")
 
     reloaded = load_tree(path_a)
     assert validate_tree(reloaded) == []
@@ -1499,3 +1511,149 @@ def test_governance_schema_validation_audit_and_cli_show(capsys):
     out = capsys.readouterr().out
     assert "mental/languages/japanese/hiragana]  (mode=dual; modalities=visual_reading,handwriting)" in out
     assert "prereqs=hiragana(recommended)" in out
+
+
+def test_sharded_tree_roundtrip_mutations_and_view_loaders(tmp_path):
+    from atma.soul_tree.drift import compute_content_hash, compute_structure_hash
+    from atma.soul_tree.schema import add_node, load_tree, move_node, remove_node, rename_node, save_tree
+    from utils.classifiers.base import SoulTreeView, _fallback_parse_soul_tree_yaml
+
+    tree = load_tree(DEFAULT_TREE_PATH)
+    sharded_index = tmp_path / "omni_soul_tree.yaml"
+    save_tree(tree, sharded_index, sharded=True)
+
+    header_text = sharded_index.read_text(encoding="utf-8")
+    assert "shards:" in header_text
+    assert "\nnodes:" not in header_text
+    assert _fallback_parse_soul_tree_yaml(header_text)["shards"]
+
+    reloaded = load_tree(sharded_index)
+    assert compute_content_hash(reloaded) == compute_content_hash(tree)
+    assert compute_structure_hash(reloaded) == compute_structure_hash(tree)
+
+    view = SoulTreeView.from_yaml(sharded_index)
+    assert view.total_nodes == len(tree.nodes)
+
+    # Mutations auto-preserve sharded layout and prune stale shard files.
+    mutated = reloaded.copy()
+    new_l1 = add_node(
+        mutated,
+        name="Temp Branch",
+        category="mental",
+        parent=None,
+        description="Temporary top-level branch for shard lifecycle testing.",
+        outcome="I intend to verify shard creation and pruning.",
+        includes=["shard tests"],
+        excludes=["unrelated work"],
+        examples=["one", "two", "three", "four", "five"],
+    )
+    save_tree(mutated, sharded_index)
+    new_shard = tmp_path / "tree" / "mental" / "temp-branch.yaml"
+    assert new_shard.is_file()
+    assert load_tree(sharded_index).get(new_l1.id) is not None
+
+    renamed = rename_node(mutated, new_l1.id, "Renamed Branch")
+    save_tree(renamed, sharded_index)
+    assert not new_shard.exists()
+    assert (tmp_path / "tree" / "mental" / "renamed-branch.yaml").is_file()
+
+    # Move a leaf and remove the temporary branch cleanly.
+    pruned = remove_node(renamed, "mental/renamed-branch", recursive=True)
+    save_tree(pruned, sharded_index)
+    assert not (tmp_path / "tree" / "mental" / "renamed-branch.yaml").exists()
+    assert compute_content_hash(load_tree(sharded_index)) == compute_content_hash(tree)
+
+    # Confirm move_node still works on reloaded sharded trees
+    moved = move_node(reloaded, "physical/endurance/running", "physical/movement")
+    assert moved.get("physical/movement/running") is not None
+
+
+def test_per_root_depth_budgets(tmp_path, capsys):
+    from atma.soul_tree.schema import add_node, load_tree, save_tree, validate_tree
+
+    tree = load_tree(DEFAULT_TREE_PATH).copy()
+    # Add two depth-4 children under a depth-3 mental node
+    for leaf_name in ("Subtopic Alpha", "Subtopic Beta"):
+        add_node(
+            tree,
+            name=leaf_name,
+            category="mental",
+            parent="mental/languages/japanese/hiragana",
+            description=f"Detailed {leaf_name} study scope.",
+            outcome=f"I intend to study {leaf_name}.",
+            includes=[leaf_name.lower()],
+            excludes=["unrelated topics"],
+            examples=[f"practice {leaf_name} {i}" for i in range(1, 6)],
+        )
+
+    # Fails default uniform budget of 3
+    rep_default = audit_tree(tree, max_depth=3)
+    assert any(e["code"] == "max_depth_exceeded" for e in rep_default["errors"])
+
+    # Passes when mental has depth budget 4 while physical remains at 3
+    rep_override = audit_tree(tree, max_depth=3, root_max_depths={"mental": 4})
+    assert not any(e["code"] == "max_depth_exceeded" for e in rep_override["errors"])
+    assert rep_override["summary"]["root_balance"]["mental"]["depth_budget"] == 4
+    assert rep_override["summary"]["root_balance"]["physical"]["depth_budget"] == 3
+
+    # Persisting tree.depth_budgets works and validates bounds
+    tree.depth_budgets = {"mental": 4}
+    assert not validate_tree(tree)
+    path = tmp_path / "budget_tree.yaml"
+    save_tree(tree, path, sharded=True)
+    reloaded = load_tree(path)
+    assert reloaded.depth_budgets == {"mental": 4}
+    rep_saved = audit_tree(reloaded)
+    assert not any(e["code"] == "max_depth_exceeded" for e in rep_saved["errors"])
+
+    # Invalid budget bounds rejected
+    bad = tree.copy()
+    bad.depth_budgets = {"mental": 9}
+    assert any("1..5" in err for err in validate_tree(bad))
+
+    # CLI --root-max-depth parses cleanly
+    rc = cli_main(["soul-tree", "audit", "--file", str(path), "--root-max-depth", "mental=4", "--json"])
+    assert rc in (0, 1)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["summary"]["root_balance"]["mental"]["depth_budget"] == 4
+
+
+def test_semantic_ann_index_scale_and_recall():
+    import time
+
+    import numpy as np
+
+    from atma.soul_tree.audit import SemanticANNIndex
+
+    rng = np.random.default_rng(7)
+    n_nodes = 5000
+    dim = 64
+    base = rng.standard_normal((n_nodes, dim)).astype(np.float32)
+    base /= np.linalg.norm(base, axis=1, keepdims=True)
+
+    # Inject 40 near-duplicate pairs at cosine >= 0.85
+    injected: set[tuple[int, int]] = set()
+    for k in range(40):
+        src = k * 10
+        dst = 2000 + k * 10
+        noise = rng.standard_normal(dim).astype(np.float32)
+        noise /= np.linalg.norm(noise)
+        vec = 0.90 * base[src] + 0.43 * noise
+        vec /= np.linalg.norm(vec)
+        base[dst] = vec
+        sim = float(np.dot(base[src], base[dst]))
+        if sim >= 0.80:
+            injected.add((min(src, dst), max(src, dst)))
+
+    assert len(injected) >= 35
+
+    t0 = time.perf_counter()
+    index = SemanticANNIndex(base)
+    cands = index.candidate_pairs()
+    elapsed = time.perf_counter() - t0
+
+    recall = len(injected & cands) / len(injected)
+    assert recall >= 0.95, f"ANN recall too low: {recall:.3f}"
+    assert elapsed < 3.0, f"ANN build+query too slow for 5k nodes: {elapsed:.2f}s"
+    total_pairs = n_nodes * (n_nodes - 1) // 2
+    assert len(cands) < total_pairs * 0.25
