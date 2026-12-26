@@ -98,12 +98,19 @@ to disconnect it.
 
 ## Who decides credit
 
-The guide offers a test. You accept or decline in Atma and answer there. Declining
-suppresses offers in that subject for twelve hours. A shipped exam can verify a check-in
+The guide offers a test. Your Atma app checks for offers every ten seconds while visible
+on a device paired with `confirm`. If you are filling in a form, sitting an exam or press
+Escape, the offer waits as a button. Accept to answer in the app, where Atma grades the
+exam. Declining suppresses offers in that subject for twelve hours. You can always open
+**Exams** yourself.
+
+A shipped exam can verify a check-in
 through Dokim. An unreviewed guide exam can only self-verify the eligible mental study
 task on its offer, including a retake within a day of acceptance. A routine's check-in
 must be on the same day as the exam. Conversation, submitted work and agent output
-never grant points by themselves.
+never grant points by themselves. A guide cannot replace a shipped exam or use a quiz
+to prove speaking, physical practice or work already covered by a Dokim rule. To share
+a personal pack, submit it for review as a [shipped exam](../exams/README.md).
 
 ## Where to change it
 
