@@ -809,11 +809,19 @@ def evaluate_trained_split(
             descendants += 1
         else:
             wrong += 1
+    untrained_node_count = sum(1 for node in tree.nodes if node.id not in trained_id_set)
+    tree_node_count = tree.total_nodes
+    untrained_node_ratio = (
+        round(untrained_node_count / tree_node_count, 4) if tree_node_count else 0.0
+    )
     return {
         "new_descendant_answers": descendants,
         "regression_wrong_answer_rate": wrong / len(trained_cases) if trained_cases else None,
         "snapshot_tag": snapshot_tag,
         "trained_node_count": len(trained_id_set),
+        "tree_node_count": tree_node_count,
+        "untrained_node_count": untrained_node_count,
+        "untrained_node_ratio": untrained_node_ratio,
         "total_cases": len(cases),
         "trained_case_count": len(trained_cases),
         "untrained_case_count": len(untrained_cases),
@@ -838,8 +846,14 @@ def check_expansion_regression_gate(
     max_wrong_answer_rate: float = 0.07,
     min_answered_ratio: float = 0.90,
     min_answered_cases: int = 0,
+    max_untrained_wrong_answer_rate: float | None = None,
+    max_untrained_node_ratio: float | None = None,
 ) -> list[str]:
-    """Enforce regression thresholds on trained-node cases only; never fail on untrained nodes.
+    """Enforce regression thresholds on trained nodes, with optional expansion-staleness guardrails.
+
+    By default, untrained nodes are report-only during active Soul Tree expansion. Pass
+    ``max_untrained_wrong_answer_rate`` or ``max_untrained_node_ratio`` to enforce an upper bound
+    that signals expansion mode must end with a Tier 2 retrain and absolute holdout gate.
 
     Returns a list of failure messages (empty when the expansion gate passes).
     """
@@ -865,6 +879,22 @@ def check_expansion_regression_gate(
         failures.append(
             f"Trained-node wrong_answer_rate={wrong_rate:.4f} outside [0, {max_wrong_answer_rate:.2f}]"
         )
+    if max_untrained_node_ratio is not None:
+        node_ratio = float(split_report.get("untrained_node_ratio") or 0.0)
+        if node_ratio > max_untrained_node_ratio:
+            failures.append(
+                f"Expansion staleness exceeded: untrained_node_ratio={node_ratio:.4f} > "
+                f"{max_untrained_node_ratio:.2f}; run a Tier 2 retrain and absolute holdout gate."
+            )
+    if max_untrained_wrong_answer_rate is not None:
+        untrained = split_report.get("untrained") or {}
+        if int(untrained.get("total_cases") or 0) > 0:
+            u_wrong = float(untrained.get("wrong_answer_rate") or 0.0)
+            if u_wrong > max_untrained_wrong_answer_rate:
+                failures.append(
+                    f"Untrained-node wrong_answer_rate={u_wrong:.4f} > "
+                    f"{max_untrained_wrong_answer_rate:.2f}; run a Tier 2 retrain and absolute holdout gate."
+                )
     return failures
 
 
@@ -872,6 +902,12 @@ def format_trained_split_summary(split_report: Mapping[str, Any]) -> str:
     """Render a concise multi-line report comparing trained (gated) vs untrained (report-only) slices."""
     tag = split_report.get("snapshot_tag") or "unknown"
     node_count = split_report.get("trained_node_count", 0)
+    tree_nodes = split_report.get("tree_node_count")
+    untrained_nodes = split_report.get("untrained_node_count")
+    untrained_ratio = split_report.get("untrained_node_ratio")
+    staleness = ""
+    if tree_nodes is not None and untrained_nodes is not None and untrained_ratio is not None:
+        staleness = f", untrained_nodes={untrained_nodes}/{tree_nodes} ({untrained_ratio:.1%})"
     trained = split_report["trained"]
     untrained = split_report["untrained"]
     t_cov = split_report.get("trained_coverage")
@@ -879,7 +915,7 @@ def format_trained_split_summary(split_report: Mapping[str, Any]) -> str:
     t_cov_str = f"{t_cov:.1%}" if t_cov is not None else "n/a"
     u_cov_str = f"{u_cov:.1%}" if u_cov is not None else "n/a"
     lines = [
-        f"Real benchmark expansion split (trained snapshot={tag}, nodes={node_count}):",
+        f"Real benchmark expansion split (trained snapshot={tag}, nodes={node_count}{staleness}):",
         (
             f"  Trained (gated):         cases={trained['total_cases']}, "
             f"answered={trained['answered_cases']} ({t_cov_str}), "

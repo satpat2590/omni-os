@@ -203,6 +203,16 @@ ATMA_TEST_NLP_DIR="$PWD/.omni-local/nlp" atma/api/.venv/bin/python -m pytest -qs
   atma/api/tests/test_classifier_gates.py::test_live_backend_real_benchmark_coverage
 ```
 
+### When expansion mode ends (`OMNI-226`)
+
+`evaluate_trained_split()` reports `untrained_node_count` and `untrained_node_ratio` alongside
+the untrained-slice wrong-answer rate so staleness is always visible. `check_expansion_regression_gate()`
+keeps untrained nodes report-only by default during active taxonomy waves, and accepts optional
+`max_untrained_node_ratio` and `max_untrained_wrong_answer_rate` guardrails to flag when a wave
+has outgrown expansion-only gating. Before closing an expansion wave or promoting a release to
+UAT, run a Tier 2 retrain and pass the absolute full-benchmark holdout gate; that gate is never
+relaxed.
+
 ## Choosing
 
 Start with the default (4) and the catalog (3), and tag by hand (2) whatever they miss. Every

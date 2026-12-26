@@ -259,7 +259,7 @@ def test_daily_pass_uses_the_live_router(
     assert stats["classified"] >= 1
     cls2 = clean_db.query("SELECT category, classification FROM tasks WHERE id=%s", (pending2["id"],))[0]
     assert cls2["category"] == "mental"
-    assert cls2["classification"]["method"] == "hierarchical"
+    assert cls2["classification"]["method"] == "flat_fusion:memory"
     assert cls2["classification"]["classifier"] == "flat_fusion"
     assert cls2["classification"]["path"] == ["Computer Science", "Systems"]
     assert row["id"] > 0
