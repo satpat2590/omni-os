@@ -1802,7 +1802,7 @@ def sync_to_db(
     import psycopg2
     import psycopg2.extras
 
-    active_tree_id = (tree_id or tree.name or "omni-soul-tree").strip()
+    active_tree_id = (tree_id or "omni-soul-tree").strip()
     # Invert rename_map (old_id -> new_id) for lookup by new node.id
     old_id_for_new: dict[str, str] = {}
     for old_id, new_id in (rename_map or {}).items():
