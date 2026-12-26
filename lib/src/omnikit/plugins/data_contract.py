@@ -306,9 +306,36 @@ WHOOP_DATA_CONTRACT = DataContract(
             default_lookback_days=7,
             default_page_limit=25,
         ),
+        StreamContract(
+            stream="sleep",
+            record_type="sleep",
+            description=(
+                "WHOOP v2 sleep sessions with duration, performance, efficiency, "
+                "stage minutes, and respiratory rate."
+            ),
+            fields=(
+                FieldSpec("cycle_id", "integer"),
+                FieldSpec("nap", "boolean"),
+                FieldSpec("duration_min", "number"),
+                FieldSpec("asleep_min", "number"),
+                FieldSpec("in_bed_min", "number"),
+                FieldSpec("awake_min", "number"),
+                FieldSpec("light_sleep_min", "number"),
+                FieldSpec("slow_wave_sleep_min", "number"),
+                FieldSpec("rem_sleep_min", "number"),
+                FieldSpec("sleep_cycle_count", "integer"),
+                FieldSpec("disturbance_count", "integer"),
+                FieldSpec("respiratory_rate", "number"),
+                FieldSpec("sleep_performance_pct", "number"),
+                FieldSpec("sleep_efficiency_pct", "number"),
+                FieldSpec("sleep_consistency_pct", "number"),
+            ),
+            default_lookback_days=7,
+            default_page_limit=25,
+        ),
     ),
     default_pull=PullConfig(
-        streams=("workouts", "cycles", "recovery"),
+        streams=("workouts", "cycles", "recovery", "sleep"),
         poll_schedule="every 15m",
         lookback_days=7,
         page_limit=25,

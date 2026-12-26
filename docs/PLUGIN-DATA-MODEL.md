@@ -13,9 +13,9 @@ physical schema) and `DOKIM-ARCHITECTURE.md` (the Dokim engine).
 | Field | Meaning |
 |---|---|
 | `plugin_id` | provider id (`whoop`, `apple_health`, …) |
-| `stream` | provider stream name (`workouts`, `cycles`, `recovery`, …) |
-| `external_id` | provider's stable id for the observation (`workout:<uuid>`, `cycle:<id>`, `recovery:<cycle_id>`) |
-| `record_type` | canonical type (`workout`, `daily_hr`, `recovery`, `document_activity`, `file_change`, `listening_event`, `podcast_episode`) |
+| `stream` | provider stream name (`workouts`, `cycles`, `recovery`, `sleep`, …) |
+| `external_id` | provider's stable id for the observation (`workout:<uuid>`, `cycle:<id>`, `recovery:<cycle_id>`, `sleep:<uuid>`) |
+| `record_type` | canonical type (`workout`, `daily_hr`, `recovery`, `sleep`, `document_activity`, `file_change`, `listening_event`, `podcast_episode`) |
 | `observed_at` / `ended_at` | UTC instants |
 | `normalized` | canonical JSONB — cross-provider comparable; what Dokim rules evaluate |
 | `raw` | original provider payload JSONB — audit only |
@@ -29,8 +29,16 @@ Canonical **health/physical** record types and their shared field shapes:
   `strain`, `kilojoules`, `elevated_minutes`.
 - `recovery`: `cycle_id`, `recovery_score`, `resting_hr_bpm`, `hrv_rmssd_milli`,
   `spo2_percentage`.
+- `sleep`: `cycle_id`, `nap`, `duration_min`, `asleep_min`, `in_bed_min`, `awake_min`,
+  `light_sleep_min`, `slow_wave_sleep_min`, `rem_sleep_min`, `sleep_cycle_count`,
+  `disturbance_count`, `respiratory_rate`, `sleep_performance_pct`, `sleep_efficiency_pct`,
+  `sleep_consistency_pct`.
 
-Future health types (`sleep`, `steps`, `hrv`, `nutrition`) should be added as additive
+WHOOP stream `cycles` keeps canonical `record_type` `daily_hr` so Dokim and Apple Health
+consumers stay aligned. Stream names are provider collections; `record_type` is the shared
+canonical type.
+
+Future health types (`steps`, `hrv`, `nutrition`) should be added as additive
 `record_type` values and additive fields in `normalized` (never changing an existing field's
 meaning).
 
@@ -55,8 +63,10 @@ canonical registry Dokim reads (`enabled AND dokim_registered`). `public.plugin_
 ## 3. Provider → canonical mapping
 
 - **WHOOP** (`whoop`): `/v2/activity/workout` → `workout`, `/v2/cycle` → `daily_hr`,
-  `/v2/recovery` → `recovery`; joins `cycles` + `recovery` by `cycle_id` to compute
-  `hr_delta_bpm = max_hr_bpm - resting_hr_bpm`. OAuth2 refresh-on-401 with persisted rotation.
+  `/v2/recovery` → `recovery`, `/v2/activity/sleep` → `sleep`; joins `cycles` + `recovery`
+  by `cycle_id` to compute `hr_delta_bpm = max_hr_bpm - resting_hr_bpm`. Collection fetches
+  follow WHOOP `nextToken`/`next_token` cursors and `offset`/`next_offset` when a response
+  uses offset pagination. OAuth2 refresh-on-401 with persisted rotation.
 - **Apple Health** (`apple_health`): local XML/JSON export → `workout` + `daily_hr` (no
   `recovery` stream yet); derives `elevated_minutes` from granular HR samples.
 
@@ -117,5 +127,6 @@ Implemented in `atma/api/utils/dokim_signals.py` and wired into `dokim_rules.eva
 - `lib/src/omnikit/plugins/AGENTS.md` — how the SDK is coded.
 - `docs/PLUGINS.md` — provider reference & secrets.
 - `docs/WHOOP-INTEGRATION.md` — user-facing WHOOP guide.
+- `docs/APPLE-HEALTH-FEASIBILITY.md` — whether Apple Health can be pulled without per-type consent.
 - `docs/DOKIM-ARCHITECTURE.md` — Dokim engine.
 - `docs/DATA-MODEL.md` — task/tag/Dokim physical schema.
