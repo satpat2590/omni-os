@@ -82,6 +82,8 @@ def test_gardener_extension_registers_tools_and_hooks():
         "soul_tree_validate_fast",
         "soul_tree_probe",
         "soul_tree_audit_subagent",
+        "dharma_tasks",
+        "dharma_audit",
     ):
         assert name in text
     assert 'pi.on("before_agent_start"' in text

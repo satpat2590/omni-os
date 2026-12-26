@@ -35,6 +35,9 @@ state/
 # Local install (private PostgreSQL cluster, token and per-component environments)
 .omni-local/
 
+# Instance override of the Soul Tree Pi dev config
+.pi/soul-tree-dev.local.yaml
+
 # Secrets and keys. Examples stay tracked.
 .env
 *.env

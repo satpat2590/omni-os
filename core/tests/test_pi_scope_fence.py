@@ -63,6 +63,7 @@ def test_pi_prompts_cover_soul_tree_roles_and_odin():
         "soul-tree-auditor.md",
         "soul-tree-trainer.md",
         "soul-tree-tester.md",
+        "soul-tree-loop.md",
         "odin.md",
     }
     present = {p.name for p in prompts_dir.glob("*.md")}

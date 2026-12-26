@@ -17,6 +17,9 @@ PACK = TREE / "soul-tree-pack.json"
 SNAPS = TREE / "snapshots"
 BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
 HOME = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
 
 
 def run(*args, env=None):
@@ -170,6 +173,56 @@ def trained_baseline():
     return load_latest_trained_snapshot(SNAPS)["tag"]
 
 
+def _load_cohort_cases():
+    import dharma_cohort
+
+    cohort_path = (os.environ.get("OMNI_DHARMA_COHORT") or "").strip()
+    if cohort_path:
+        return dharma_cohort.load_cases(cohort_path)
+    return []
+
+
+def _predict_with_candidate(directory):
+    def predict(case):
+        title = str(case.get("title") or "")
+        report = tree("probe", title)
+        paths = report.get("paths") or report.get("predicted_paths") or []
+        if paths:
+            first = paths[0]
+            if isinstance(first, dict):
+                return first
+            return {"path": first}
+        predicted = report.get("predicted") or report.get("path")
+        return predicted or {}
+    return predict
+
+
+def release_gates(tier, directory, paths):
+    import dharma_cohort
+    import odin_artifacts
+    import review_triage
+
+    triage = review_triage.triage(paths)
+    cases = _load_cohort_cases()
+    if cases:
+        report = dharma_cohort.replay(cases, _predict_with_candidate(directory))
+        cohort = dharma_cohort.gate(report)
+    else:
+        cohort = {"cases": 0, "regressions": 0, "passed": True}
+    artifact = None
+    if tier:
+        artifact = odin_artifacts.publish(directory)
+        odin_artifacts.stamp_manifest(directory / "manifest.json", artifact)
+        odin_artifacts.assert_retrievable(artifact)
+    return {"triage": triage, "cohort": cohort, "artifact": artifact}
+
+
+def verify_trained_snapshot(snapshot):
+    import odin_artifacts
+
+    return odin_artifacts.verify_snapshot(snapshot)
+
+
 def board_path():
     return Path(os.environ.get("OMNI_DEV_ROOT", Path.home() / "omni-main")) / "core/bin/omni-board"
 
@@ -259,6 +312,7 @@ def release(card, reviewed):
     store.mkdir(exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix=tag + "-", dir=store))
     metrics = candidate(tier, directory, nlp)
+    gates = release_gates(tier, directory, paths)
     if git("rev-parse", "HEAD") != head:
         raise ValueError("Branch changed during training")
     if fingerprint() != reviewed or git("diff", "--cached", "--name-only"):
@@ -272,14 +326,18 @@ def release(card, reviewed):
             f"Tier {tier} against {baseline}. {', '.join(drift['reasons'])}\n\n"
             f"Holdout: {metrics['answered']}/{metrics['cases']} answered, "
             f"{metrics['wrong_answer_rate']:.2%} wrong, {metrics['exact_path_accuracy']:.2%} exact.\n"
-            f"Reviewed tree: {approved}. Candidate retained locally. No production deployment.\n\n"
-            f"Trained coverage {metrics['trained_coverage']:.2%}, wrong {metrics['trained_wrong']:.2%}.\n\n"
+            f"Reviewed tree: {approved}. Candidate published to the artifact store. No production deployment.\n\n"
+            f"Trained coverage {metrics['trained_coverage']:.2%}, wrong {metrics['trained_wrong']:.2%}.\n"
+            f"Second-opinion triage: {gates['triage']['outcome']}. "
+            f"Dharma cohort: {gates['cohort']['cases']} cases, {gates['cohort']['regressions']} regressions.\n\n"
             + git("diff", "--stat", head, approved)
             + f"\n\nGardener-Release: {card}\nCard: OMNI-{card}\nAgent: pi")
     try:
         PACK.write_text(json.dumps(pack, indent=2) + "\n")
         mark = ["--mark-trained", "--manifest", directory / "manifest.json"] if tier else []
         tree("snapshot", "--tag", tag, *mark)
+        if tier:
+            verify_trained_snapshot(snapshot)
         tree("validate")
         run("python3", "scripts/hygiene.py")
         git("add", "--", *paths, PACK, latest, snapshot)
@@ -297,6 +355,8 @@ def release(card, reviewed):
         raise
     print(f"Candidate {directory} passed {metrics}", flush=True)
     publish(card, branch, title, body)
+    if snapshot.exists() and tier:
+        verify_trained_snapshot(snapshot)
 
 
 if __name__ == "__main__":

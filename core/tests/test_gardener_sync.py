@@ -113,6 +113,12 @@ def test_release_rollback_retry_and_scope(tmp_path, monkeypatch):
                     trained_coverage=.94, trained_wrong=.03)
 
     monkeypatch.setattr(sync, "candidate", candidate)
+    monkeypatch.setattr(sync, "release_gates", lambda *args, **kwargs: {
+        "triage": {"outcome": "review_required"},
+        "cohort": {"cases": 0, "regressions": 0, "passed": True},
+        "artifact": None,
+    })
+    monkeypatch.setattr(sync, "verify_trained_snapshot", lambda *args, **kwargs: {"retrievable": True})
     reviewed = sync.fingerprint()
     with pytest.raises(RuntimeError, match="snapshot interrupted"):
         sync.release("123", reviewed)
