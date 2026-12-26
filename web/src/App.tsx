@@ -211,8 +211,12 @@ export function App() {
         try {
           const identity = await api.whoami(saved);
           if (identity.id !== saved.connectionId) setRevoked(true);
-        } catch {
-          setRevoked(true);
+        } catch (error) {
+          // A missing network is not a revoked session: keep the saved connection so the
+          // cached copy and offline check-in queue stay available until the bridge answers.
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+            setRevoked(true);
+          }
         }
       }
       setConn(saved ?? null);
