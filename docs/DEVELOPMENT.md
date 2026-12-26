@@ -140,7 +140,7 @@ CI is `.github/workflows/ci.yml` (tests, web, hygiene, traceability, review-tier
 `.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). Both run
 on every pull request and every push to `main`.
 
-A headless Pi or OpenCode job on an instance is a registry entry with a spend cap. Instance jobs are not board clients.
+A headless Pi or OpenCode job on an instance is a registry entry with a spend cap. Instance jobs are not board clients. `monthly_usd` caps that Core job only. External agents and the Atma host gateway keep their own budgets.
 
 ```yaml
 # core/registry.yaml on the instance branch

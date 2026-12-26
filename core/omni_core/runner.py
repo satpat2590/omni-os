@@ -3,9 +3,17 @@
 Order of checks, each of which refuses the run and leaves a ledger row saying why:
 job disabled -> harness not installed -> workdir missing -> monthly budget.
 
-Ledger outages. An agent job is refused when the ledger is unreachable: its spend could not be
-recorded or capped. A script job costs nothing and may be a data collector, so it runs anyway and
-its record goes to ``state/ledger_fallback.jsonl``; the ledger must never be what stops a feed.
+Spend caps. ``monthly_usd`` is an Omni cap on that Core job only. Before a budgeted job
+starts, the ledger atomically reserves the remaining monthly budget (the maximum this
+run is admitted to spend). Finish, failure, and timeout write the actual cost and
+release the reservation. Jobs with no ``monthly_usd`` are uncapped by Omni. Hermes
+cron jobs, external agents, and the Atma host gateway keep their own budgets; Omni
+does not enforce a spend limit on them. Gateway callers pass ``enforce_budget=False``.
+
+Ledger outages. An agent job, and any job with ``monthly_usd``, is refused when the
+ledger is unreachable: its spend could not be recorded or reserved. An unbudgeted
+script job costs nothing and may be a data collector, so it runs anyway and its
+record goes to ``state/ledger_fallback.jsonl``; the ledger must never be what stops a feed.
 """
 from __future__ import annotations
 
@@ -197,8 +205,13 @@ def _fallback_record(state_dir: Path, record: dict) -> None:
         f.write(json.dumps(record) + "\n")
 
 
+def budget_enforced(job: Job) -> bool:
+    """True when Omni hard-caps this job. External schedulers are out of scope."""
+    return job.monthly_usd is not None and not job.hermes_cron
+
+
 def _refusal(registry: Registry, job: Job, ledger) -> Optional[str]:
-    """Why this job may not start, or None. Budget is checked last: it needs the ledger."""
+    """Why this job may not start, or None. The monthly cap is reserved later, atomically."""
     harness = registry.harnesses[job.harness]
     if not job.enabled:
         return "job is disabled in the registry"
@@ -210,25 +223,20 @@ def _refusal(registry: Registry, job: Job, ledger) -> Optional[str]:
     workdir = job_workdir(registry, job)
     if not workdir.is_dir():
         return f"workdir does not exist: {workdir}"
-    if job.monthly_usd is not None:
-        unknown = ledger.month_unknown(job.name)
-        if unknown:
-            return (f"{unknown} run(s) this month have unknown cost, so the "
-                    f"${job.monthly_usd:.2f} monthly cap cannot be enforced")
-        spent = ledger.month_spend(job.name)
-        if spent >= job.monthly_usd:
-            return f"monthly budget reached: ${spent:.4f} spent of ${job.monthly_usd:.2f}"
     return None
 
 
 def run(registry: Registry, job_name: str, ledger, *, state_dir: Path = STATE_DIR,
-        rules_path: Path = RULES_PATH, out=sys.stdout, err=sys.stderr) -> Result:
+        rules_path: Path = RULES_PATH, out=sys.stdout, err=sys.stderr,
+        enforce_budget: bool = True) -> Result:
     job = registry.job(job_name)
     harness = registry.harnesses[job.harness]
     is_script = harness.kind == "script"
     common = dict(job=job.name, domain=job.domain, harness=job.harness, model=job.model,
                   registry_sha=registry.sha)
 
+    # Host-gateway and other external callers keep their own budgets.
+    capped = enforce_budget and budget_enforced(job)
     ledger_up = True
     try:
         reason = _refusal(registry, job, ledger)
@@ -236,9 +244,9 @@ def run(registry: Registry, job_name: str, ledger, *, state_dir: Path = STATE_DI
             run_id = ledger.refuse(reason=reason, **common)
             return Result(status="refused", exit_code=EXIT_REFUSED, run_id=run_id, reason=reason)
     except LedgerError as exc:
-        if not is_script:
+        if not is_script or capped:
             return Result(status="refused", exit_code=EXIT_NO_LEDGER,
-                          reason=f"ledger unavailable, agent job not started: {exc}")
+                          reason=f"ledger unavailable, job not started: {exc}")
         ledger_up = False
         print(f"omni: ledger unavailable ({exc}); running script job and recording locally",
               file=sys.stderr)
@@ -251,11 +259,19 @@ def run(registry: Registry, job_name: str, ledger, *, state_dir: Path = STATE_DI
     run_id = None
     if ledger_up:
         try:
-            run_id = ledger.start(log_path=str(log_path), **common)
+            if capped:
+                run_id, reason = ledger.admit(log_path=str(log_path), monthly_usd=job.monthly_usd,
+                                              **common)
+                if reason:
+                    refused_id = ledger.refuse(reason=reason, **common)
+                    return Result(status="refused", exit_code=EXIT_REFUSED, run_id=refused_id,
+                                  reason=reason)
+            else:
+                run_id = ledger.start(log_path=str(log_path), **common)
         except LedgerError as exc:
-            if not is_script:
+            if not is_script or capped:
                 return Result(status="refused", exit_code=EXIT_NO_LEDGER,
-                              reason=f"ledger unavailable, agent job not started: {exc}")
+                              reason=f"ledger unavailable, job not started: {exc}")
             ledger_up = False
 
     _prune_run_logs(log_dir)

@@ -58,8 +58,9 @@ def _exec_sql(dsn_url: str, sql: str, args=None) -> None:
 
 
 def _migrate_core(dsn_url: str) -> None:
-    for name in ("001_runs.sql", "002_external_runs.sql"):
-        _exec_sql(dsn_url, (CORE_MIGRATIONS / name).read_text(encoding="utf-8"))
+    # Apply every Core ledger migration. finish() writes reserved_usd (006).
+    for path in sorted(CORE_MIGRATIONS.glob("*.sql")):
+        _exec_sql(dsn_url, path.read_text(encoding="utf-8"))
 
 
 def _migrate_raga(dsn_url: str) -> None:
@@ -454,6 +455,19 @@ async def test_jobs_runner_and_ledger_with_core_db(clean_db, make_database, brid
         assert ov["jobs_count"] == 1
         assert ov["recent_failures"] == 1
         assert ov["monthly_spend_usd"] == pytest.approx(0.42, rel=1e-4)
+
+        # Gateway runs are not refused by Omni monthly_usd: the gateway keeps its own budget.
+        _exec_sql(
+            core_db_url,
+            "INSERT INTO core.runs (job, domain, harness, status, started_at, ended_at, cost_usd, "
+            "registry_sha, host) VALUES ('hello-script', 'atma', 'script', 'ok', now(), now(), "
+            "9.99, 'abc123', 'test-host')",
+        )
+        over_cap = await http.post("/api/host/jobs/hello-script/run", headers=_auth(owner))
+        assert over_cap.status_code == 200, over_cap.text
+        over_data = over_cap.json()
+        assert over_data["status"] == "ok"
+        assert isinstance(over_data["run_id"], int)
 
         # Deleting a domain with attached jobs returns 409 (and atma is 400).
         reg_with_custom = tmp_path / "registry2.yaml"
