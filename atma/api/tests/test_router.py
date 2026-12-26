@@ -89,7 +89,7 @@ def test_restrictions_and_modifiers_still_reach_the_classifier(monkeypatch, titl
 
 def test_capture_routes_a_task_the_catalog_does_not_know(owner, clean_db):
     task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design"}).json()
-    assert task["classification"]["method"] == "hierarchical"
+    assert task["classification"]["method"] == "flat_fusion:example"
     assert task["category"] == "mental"
     assert _paths(clean_db, task["id"]) == [("mental", ["Writing", "Essays and Articles"])]
     # Tags from the governed Soul Tree are not "auto created".
@@ -139,7 +139,7 @@ def test_daily_pass_classifies_tasks_captured_without_a_snapshot(owner, clean_db
     stats = run(None, mode="static")
     assert stats["classified"] == 1
     cls = clean_db.query("select classification from tasks where id=%s", (row["id"],))[0]["classification"]
-    assert cls["method"] == "hierarchical" and cls["hint"] == "mental"
+    assert cls["method"] == "flat_fusion:example" and cls["hint"] == "mental"
     assert _paths(clean_db, row["id"]) == [("mental", ["Writing", "Essays and Articles"])]
     assert run(None, mode="static")["classified"] == 0
 
@@ -163,7 +163,7 @@ def test_manual_tag_records_a_correction_and_category_change_records_feedback(ow
     rows = clean_db.query("select kind,predicted,corrected_category,corrected_paths from classification_feedback")
     assert len(rows) == 1
     assert rows[0]["kind"] == "correction"
-    assert rows[0]["predicted"]["method"] == "hierarchical"
+    assert rows[0]["predicted"]["method"] == "flat_fusion:example"
     assert rows[0]["corrected_paths"] == [{"tag_id": other, "category": "mental", "path": ["Learning"]}]
 
     second = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "description": "for the company"}).json()
@@ -207,7 +207,7 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     ))
     task = owner.post("/api/tasks", json={"title": "fix parser bug"}).json()
     cls = task["classification"]
-    assert cls["method"] == "hierarchical"
+    assert cls["method"] == "stub"
     assert _paths(clean_db, task["id"]) == [("mental", ["Computer Science", "Software Engineering"])]
     assert "tag_ids" not in cls
     assert len(cls["paths"]) == 1

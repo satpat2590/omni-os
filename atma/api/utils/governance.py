@@ -152,7 +152,11 @@ def selection(cur, title, description, hint, tag_id, kind=None):
                 if result.is_errand:
                     category, method = ERRAND, "errand"
                 elif result.confident:
-                    category, path, method = result.paths[0]["category"], result.paths[0]["path"], "hierarchical"
+                    category, path, method = (
+                        result.paths[0]["category"],
+                        result.paths[0]["path"],
+                        result.method or "hierarchical",
+                    )
                     tags = []
                     for item in result.paths:
                         tag = router.resolve_tree_tag(cur, item["category"], item["path"])

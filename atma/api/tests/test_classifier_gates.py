@@ -426,3 +426,35 @@ def test_expansion_only_projects_new_nodes_to_their_nearest_trained_ancestor():
             {"category": "physical", "path": ["Movement"]},
         ],
     }, trained=(movement, "mental/cs")))
+
+
+def test_expansion_gate_reports_staleness_and_enforces_optional_guardrails() -> None:
+    from utils.classifiers.eval import (
+        check_expansion_regression_gate,
+        evaluate_trained_split,
+        format_trained_split_summary,
+    )
+
+    tree = _build_tree()
+    trained = frozenset({"physical/movement/walking"})
+    cases = [
+        {"title": "Walk outside", "expected_category": "physical", "expected_path": ["Movement", "Walking"]},
+        {"title": "Hike mountain", "expected_category": "physical", "expected_path": ["Movement", "Hiking"]},
+    ]
+    clf = _ScriptedClassifier("stub", {
+        "Walk outside": ClassificationResult("physical", ["Movement", "Walking"], "physical/movement/walking", 0.9, "flat_fusion"),
+        "Hike mountain": ClassificationResult("mental", ["Computer Science", "Python"], "mental/cs/python", 0.9, "flat_fusion"),
+    })
+    rep = evaluate_trained_split(clf, cases=cases, trained_node_ids=trained, tree=tree, snapshot_tag="snap-1")
+    assert rep["tree_node_count"] == tree.total_nodes
+    assert rep["untrained_node_count"] == tree.total_nodes - 1
+    assert rep["untrained_node_ratio"] > 0.5
+    assert "untrained_nodes=" in format_trained_split_summary(rep)
+
+    # Default mode remains report-only on untrained nodes.
+    assert check_expansion_regression_gate(rep) == []
+    # Optional OMNI-226 guardrails signal end of expansion mode.
+    node_fails = check_expansion_regression_gate(rep, max_untrained_node_ratio=0.10)
+    assert any("untrained_node_ratio" in msg for msg in node_fails)
+    wrong_fails = check_expansion_regression_gate(rep, max_untrained_wrong_answer_rate=0.20)
+    assert any("Untrained-node wrong_answer_rate" in msg for msg in wrong_fails)

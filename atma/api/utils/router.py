@@ -1,9 +1,11 @@
-"""Route a task to Soul Tree tag paths with the Odin / hierarchical classifier.
+"""Route a task to Soul Tree tag paths with the configured Odin classifier backend.
 
 Capture (``governance.selection``), live preview (``governance.preview``), and the daily
 pass (``daily.run``) call :func:`route` when the activity catalog (``utils/taxonomy.py``) finds
 nothing. A
-confident route at or above the auto-tag gate links its governed Soul Tree tags; a weaker
+confident route at or above the auto-tag gate links its governed Soul Tree tags and records
+the backend method that ran (for example ``flat_fusion``, ``flat_fusion:memory``, ``flat:onnx``,
+or ``hierarchical:decision``); a weaker
 one (or a ``needs_context`` route with borderline top candidates) is kept on the task as
 a ``suggestion`` and the task stays ``pending`` for the daily pass, a stronger backend,
 or 1-tap owner confirmation.
