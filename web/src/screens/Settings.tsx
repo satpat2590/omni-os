@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Connection, type ConnectionSummary, can, type WebUser } from "../api/client";
+import { notificationsEnabled, setNotificationsEnabled } from "../dueRoutines";
 import { type HostProfile, platform } from "../platform";
 import { CalendarFeed } from "./CalendarFeed";
 import { Plugins } from "./Plugins";
@@ -76,6 +77,7 @@ export function Settings({
   const [newRole, setNewRole] = useState<"viewer" | "owner">("viewer");
   const [savingUser, setSavingUser] = useState(false);
   const [disablingUser, setDisablingUser] = useState<string | null>(null);
+  const [dueNotices, setDueNotices] = useState(() => notificationsEnabled());
 
   const loadConnections = useCallback(async () => {
     try {
@@ -172,8 +174,10 @@ export function Settings({
   const activeConnections = (connections ?? []).filter((c) => c.active);
   const isFeed = (c: ConnectionSummary) => c.permissions.includes("calendar_feed");
   const calendarFeeds = activeConnections.filter(isFeed);
-  const externalGuides = activeConnections.filter((c) => !isWebSessionName(c.name) && !isFeed(c));
-  const webSessions = activeConnections.filter((c) => isWebSessionName(c.name));
+  const externalGuides = activeConnections.filter(
+    (c) => !isWebSessionName(c.name) && !isFeed(c) && !c.passkey,
+  );
+  const webSessions = activeConnections.filter((c) => isWebSessionName(c.name) || Boolean(c.passkey));
 
   return (
     <section
@@ -310,14 +314,39 @@ export function Settings({
           </div>
         </fieldset>
 
+        {platform.capabilities.localNotifications && (
+          <label
+            className="flex items-center justify-between gap-3 border-t pt-5 text-sm"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <span>
+              <span className="block font-medium" style={{ color: "var(--ink-primary)" }}>
+                Due routine notifications
+              </span>
+              <span className="block text-xs" style={{ color: "var(--ink-secondary)" }}>
+                Local notices when a routine still needs a check-in today.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={dueNotices}
+              onChange={(event) => {
+                setDueNotices(event.target.checked);
+                setNotificationsEnabled(event.target.checked);
+              }}
+            />
+          </label>
+        )}
+
         {/* Sign out */}
         <div
           className="flex flex-wrap items-center justify-between gap-3 border-t pt-5"
           style={{ borderColor: "var(--border-subtle)" }}
         >
           <p className="max-w-md text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-            Signing out revokes this browser&apos;s session on the bridge and clears local cached data and any
-            unsent check-ins from this device.
+            {conn.auth === "passkey"
+              ? "Signing out ends this browser session and keeps saved check-ins for the next passkey sign-in. The owner can revoke a lost device from this list."
+              : "Signing out revokes this browser's session on the bridge and clears local cached data and any unsent check-ins from this device."}
           </p>
           {confirmSignOut ? (
             <div className="flex items-center gap-2">
@@ -418,6 +447,9 @@ export function Settings({
                             <span className="font-semibold" style={{ color: "var(--ink-primary)" }}>
                               {item.name}
                             </span>
+                            {item.passkey && (
+                              <span className="sanctuary-pill font-mono text-[11px]">Passkey</span>
+                            )}
                             {item.is_current && (
                               <span
                                 className="sanctuary-pill"

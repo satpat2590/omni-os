@@ -196,24 +196,31 @@ async def test_http_mcp_initialize_and_oauth_discovery(clean_db, monkeypatch):
         assert denied.headers["www-authenticate"].lower().startswith("bearer")
         assert denied.json() == {"error": "Valid Atma connection required"}
 
+        assert "resource_metadata=" in denied.headers["www-authenticate"]
+
         prm = await http.get("/.well-known/oauth-protected-resource")
         assert prm.status_code == 200
         body = prm.json()
         assert body["resource"] == BASE + "/mcp"
         assert body["bearer_methods_supported"] == ["header"]
         assert body["resource_documentation"] == BASE + "/.well-known/atma"
-        assert "authorization_servers" not in body
+        assert body["authorization_servers"] == [BASE]
+        assert body["scopes_supported"] == ["read", "check_in", "manage"]
 
         prm_mcp = await http.get("/.well-known/oauth-protected-resource/mcp")
         assert prm_mcp.status_code == 200
         assert prm_mcp.json()["resource"] == BASE + "/mcp"
 
         for path in ("/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"):
-            missing = await http.get(path)
-            assert missing.status_code == 404
-            assert missing.headers["content-type"].startswith("application/json")
-            assert "bearer" in missing.json()["error"].lower()
-            assert "www-authenticate" not in missing.headers
+            metadata = await http.get(path)
+            assert metadata.status_code == 200
+            document = metadata.json()
+            assert document["issuer"] == BASE
+            assert document["authorization_endpoint"] == BASE + "/oauth/authorize"
+            assert document["token_endpoint"] == BASE + "/oauth/token"
+            assert document["registration_endpoint"] == BASE + "/oauth/register"
+            assert document["code_challenge_methods_supported"] == ["S256"]
+            assert "www-authenticate" not in metadata.headers
 
         discovery = await http.get("/.well-known/atma")
         assert discovery.status_code == 200

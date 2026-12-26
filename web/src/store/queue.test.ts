@@ -76,6 +76,19 @@ describe("check-in queue", () => {
     expect(await pending(conn)).toEqual([]);
   });
 
+  it("keeps a passkey check-in when the session has expired", async () => {
+    const passkey: Connection = { ...conn, credential: "", auth: "passkey" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: "Valid Atma connection required" }), { status: 401 }),
+      ),
+    );
+    await expect(checkIn(passkey, task, "later")).rejects.toMatchObject({ status: 401 });
+    expect((await pending(passkey)).map((item) => item.notes)).toEqual(["later"]);
+  });
+
   it("refuses at once, without queueing, what the bridge will never accept", async () => {
     vi.stubGlobal(
       "fetch",
