@@ -11,6 +11,10 @@ domains:
   #   raga: {workdir: ~/omni/raga, consume: [bin/raga, ingest], consume_env: [RAGA_DATABASE_URL, OMNI_DATABASE_URL]}
 # Replace jobs: {} with jobs: when enabling an example. Configure providers with
 # omni plugin enable or config, then schedule a sync job (docs/PLUGINS.md).
+# `monthly_usd` on a job Omni starts is that job's calendar-month cap. Core reserves
+# the remaining budget before the run and reconciles actual cost afterwards.
+# Jobs without `monthly_usd` are uncapped by Omni. Hermes cron, external agents,
+# and the Atma host gateway keep their own budgets; Omni does not enforce a cap there.
 jobs: {}
 # Optional Dokim automated verification sweep job (runs cheap SQL pre-flight gate first,
 # short-circuiting as a no-op when no active tasks or pending checks need evaluation):
