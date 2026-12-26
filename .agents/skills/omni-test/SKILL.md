@@ -29,8 +29,10 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 | Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without); add `-n auto --dist loadfile` to run on every core, as CI does |
 | classify, lib, root tests | `PYTHONPATH=.:lib/src $PY -m pytest -q classify/tests lib/tests tests` | nothing |
 | Raga domain | `PYTHONPATH=. OMNI_TEST_SERVER_URL=... $PY -m pytest -q raga/tests` | Postgres (skips without it) |
+| Web app | `(cd web && npm run check && npm run typecheck && npm test && npm run build)` (+ `npm run e2e` with local Postgres) | Node 22+, Playwright for `e2e` |
+| Raga desktop & engine | `(cd raga/desktop && npm test && npm run build) && (cd raga/desktop/src-tauri && cargo test) && (cd raga/engine && cargo test --locked)` | Node 22+, Rust toolchain |
 | SDLC tools | `OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_branch.sh && OMNI_PYTHON=$PY bash omni-sdlc/tests/test_omni_merge_lane.sh` | git |
-| Public hygiene | `python3 scripts/hygiene.py` | nothing |
+| Public hygiene & layout | `python3 scripts/hygiene.py && python3 scripts/version_sync.py --check && $PY scripts/check_test_layout.py` | nothing (`$PY` for 3.10+ type syntax) |
 | Commit trailers | `python3 scripts/check_trailers.py origin/main..HEAD` | the branch's history |
 
 **Server URLs.** On the production forgery, a local test cluster that is never production:
@@ -82,8 +84,9 @@ manual smoke script and is exempt from the layout check.
   cutting a release / UAT sign-off), or if `max_untrained_node_ratio` /
   `max_untrained_wrong_answer_rate` guardrails are exceeded.
 
-The macOS installer and the SwiftUI apps aren't covered by CI: changes to
-`install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual
+The host installers (`install.sh`, `install.ps1`, `scripts/local.py`, `scripts/host_service.py`,
+`scripts/autostart.py`, `scripts/bundles.py`) and macOS SwiftUI apps (`mac/`) aren't covered end-to-end
+by Ubuntu CI beyond unit tests in `tests/`: changes to them need `./install.sh` (or `.\install.ps1`) plus a manual
 check in a throwaway install on the forgery (never the production checkout or the owner's
 personal test instance), recorded on the card.
 

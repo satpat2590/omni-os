@@ -14,9 +14,9 @@ Use the matching cross-harness skill (available in `.agents/skills/` and symlink
 |---|---|---|
 | Probe a sample task across live instant + Odin + semantic backends, diagnose a mis-tag, or file a triage card | `soul-tree-probe` | `atma/bin/atma soul-tree probe "<title>" [--description "..."] [--expected <node_id\|abstain>] [--create-card] [--json]` |
 | Add, split, merge, move, rename, or sharpen Soul Tree nodes, rubrics, examples, and stratified benchmarks | `soul-tree-curate` | `atma/bin/atma soul-tree add\|move\|rename\|remove\|import ...`, `atma/bin/atma soul-tree validate --json` |
-| Run independent structural, lexical, dense semantic collision, drift tier, expand-check, and hygiene verification | `soul-tree-audit` | `atma/bin/atma soul-tree audit --strict --semantic --json`, `atma/bin/atma soul-tree drift --against v2-baseline --json`, `atma/bin/atma soul-tree expand-check --against v2-baseline --json` |
-| Execute Tier 0/1/2 classifier refresh, Platt calibration, full encoder retrain, holdout gate, and trained snapshot | `soul-tree-retrain` | `atma/bin/atma soul-tree drift --against v2-baseline --json`, `scripts/atma-train`, `scripts/atma-classify`, `atma/bin/atma soul-tree snapshot --mark-trained` |
-| General Soul Tree schema v2 reference, Soul Tree Packs (`ATMA_SOUL_TREE_PACK`), diff/sync, and CLI reference | `atma-soul-tree` | `atma/bin/atma soul-tree show\|diff\|sync ...` |
+| Run independent structural, lexical, dense semantic collision, drift tier, expand-check, and hygiene verification | `soul-tree-audit` | `atma/bin/atma soul-tree audit --strict --semantic --json`, `atma/bin/atma soul-tree drift --against latest --json`, `atma/bin/atma soul-tree expand-check --against latest --json` |
+| Execute Tier 0/1/2 classifier refresh, Platt calibration, full encoder retrain, holdout gate, and trained snapshot | `soul-tree-retrain` | `atma/bin/atma soul-tree drift --against latest --json`, `scripts/atma-train`, `scripts/atma-classify`, `atma/bin/atma soul-tree snapshot --mark-trained` |
+| General Soul Tree schema v2/v3 reference (sharded L1 trees, `facets`, `depth_budgets`, `affinity`), Soul Tree Packs (`ATMA_SOUL_TREE_PACK`), diff/sync, and CLI reference | `atma-soul-tree` | `atma/bin/atma soul-tree show\|diff\|sync\|affinity ...` |
 | Cross-domain Kanban board operations, dependencies, delegation, and PR linking | `omni-board` | `core/bin/omni-board list\|claim\|comment\|depend ...` |
 
 ## Non-Self-Grading Role Split
@@ -47,7 +47,7 @@ Whenever a user reports a wrong tag, tests a new task phrasing, or wants to insp
    (`atma/bin/atma soul-tree triage` is an alias for `probe`.)
 2. Classify the root cause and route cleanly:
    - `correct`: report per-backend scores, auto-tag gate status, matched path, and rubric alignment.
-   - `missing_soul_tree_node`: topic is absent from `omni_soul_tree.yaml` -> file/claim a `soul-tree` card (`--kind missing-node`) and route to `curator`.
+   - `missing_soul_tree_node`: topic is absent from the Soul Tree (`omni_soul_tree.yaml` + `tree/<root>/<l1>.yaml`) -> file/claim a `soul-tree` card (`--kind missing-node`) and route to `curator`.
    - `rubric_or_example_overlap`: expected node exists, but a colliding node overlaps lexically/semantically or lacks contrastive `excludes` -> file/claim a `soul-tree` card (`--kind rubric-overlap`) and route to `curator`.
    - `classifier_issue`: expected node exists with clean rubrics and `>= 5` examples, yet instant or Odin misroutes, hijacks on generic action verbs, or fails OOD abstention -> file a card (`--domain odin`, `--kind classifier-bug`) targeting `atma/api/utils/classifiers/*.py` for an **Odin** classifier session (`.agents/agents/odin/manifest.yaml`). **NEVER edit classifier `.py` files under `OMNI_SCOPE=soul-tree`.**
    - `calibration_or_threshold`: right top-1 path, wrong auto-tag gate or confidence -> file a card (`--kind calibration`) and route to `trainer` (or `--domain odin` when code changes under `atma/api/utils/classifiers/*.py` are required).
@@ -71,7 +71,7 @@ Real-world mis-tags discovered during owner UAT or live probing flow through a c
 
 1. **Reproduce with probe:** `atma/bin/atma soul-tree probe "<task title>" [--description "..."] [--expected <node_id|abstain>] --json`.
 2. **Deduplicate & file:** Check `atma/bin/atma soul-tree board list --json` first; file on `--domain soul-tree` for taxonomy/rubric defects (`missing-node`, `rubric-overlap`, `calibration`) or on `--domain odin` for classifier/routing defects (`classifier-bug`).
-3. **Fix & verify:** `curator` updates `omni_soul_tree.yaml` + stratified `benchmark_real.json` (`dev_cal` and `holdout`, zero leakage); `auditor` runs strict + semantic audit and `expand-check`; `trainer` executes the matching drift tier refresh (Tier 0/1/2).
+3. **Fix & verify:** `curator` updates the Soul Tree (`omni_soul_tree.yaml` / `tree/<root>/<l1>.yaml` via CLI or `save_tree()`) + stratified `benchmark_real.json` (`dev_cal` and `holdout`, zero leakage); `auditor` runs strict + semantic audit and `expand-check`; `trainer` executes the matching drift tier refresh (Tier 0/1/2).
 4. **Re-probe to close:** Re-run the original probe command and paste exact output into the board card before moving to `review`/`done`.
 
 ## Kanban-First Triage (`atma soul-tree board`)
@@ -95,10 +95,10 @@ atma/bin/atma soul-tree board release <id> --note "<reason>"
 ## Unbounded-Scale Hygiene Invariants (NO Global Node Cap)
 
 - **NO artificial global node cap (NO 300-node cap; `global_node_cap: null`).** Omni's Soul Tree is designed to scale cleanly across the full universe of human skills and subjects via local neighborhood hygiene.
-- **Max depth <= 3** below root (`root/L1/L2/L3`); zero L4 chains.
+- **Max depth <= 3** below root by default (`root/L1/L2/L3`), or per-root `depth_budgets` (`1..5`) when declared in `omni_soul_tree.yaml`.
 - **Zero 1-child degenerate chains:** every internal parent must have `>= 2` distinct children.
 - **Example quality:** every node must have `>= 5` diverse, realistic, non-duplicate `examples` (zero global duplicates, zero within-node near-duplicates `>= 0.75` token Jaccard).
-- **Contrastive rubrics:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` naming nearby colliding siblings or cross-branch neighbors.
+- **Contrastive rubrics & Schema v3 facets:** 100% coverage of `root_descriptions`, per-node `includes`, and per-node `excludes` naming nearby colliding siblings or cross-branch neighbors; optional typed Schema v3 `facets` (`genre`, `subject`, `medium`, `value`, `relationship`) power person-affinity rollups (`atma soul-tree affinity`).
 - **Dense semantic deduplication (`--semantic`):** embeds **positive node docs only** (`excludes` omitted). Resolve sibling collisions (`>= 0.78`) and cross-branch duplicate candidates (`>= 0.75`) by sharpening boundaries, merging duplicates, or cross-linking distinct concepts via `tag_dependencies`.
 - **Second homes (`also_in`):** a node that truly develops two roots names the node in the other root (yoga is physical, and `also_in` mental mindfulness). Every task on it or under it is linked to both without asking, so use it only when nearly every such task belongs to both; at most one is used per task.
 - **Stratified benchmark anti-leakage (`expand-check`):** every newly added or moved/renamed node requires `>= 2` realistic benchmark cases in `atma/api/utils/classifiers/benchmark_real.json`, stratified across `"split": "dev_cal"` (`>= 1`) and `"split": "holdout"` (`>= 1`), with **zero** copied example-title leakage (exempting `real-*` owner tasks) and zero broken paths.
@@ -106,7 +106,7 @@ atma/bin/atma soul-tree board release <id> --note "<reason>"
 ## Scope Boundaries, Drift Tiers & Verification
 
 - Under `OMNI_SCOPE=soul-tree` (or on `agent/*/omni-*-soul-tree*` branches), edits are restricted strictly to `allowed_globs` in `.agents/agents/soul-tree/manifest.yaml`. Never edit `atma/soul_tree/AGENTS.md`, root `AGENTS.md`, `CLAUDE.md`, `docs/**`, `scripts/**`, `core/**`, or `atma/api/utils/classifiers/*.py`.
-- Evaluate drift against the baseline (`atma/bin/atma soul-tree drift --against v2-baseline --json`):
+- Evaluate drift against the latest trained baseline (`atma/bin/atma soul-tree drift --against latest --json`):
   - **Tier 0 (`reembed_only`):** minor rubric/example edits -> zero-retrain re-embed + eval.
   - **Tier 1 (`prototype_refresh`):** moderate leaf additions / limited moves -> `expand-check`, `prototype_head`, Platt calibration, eval.
   - **Tier 2 (`full_retrain`):** any node removal, new L1 subtree, or `>= 10%` structural / `>= 20%` content churn -> `expand-check`, full `pytorch_encoder` retrain, holdout promotion gate, and `snapshot --mark-trained`.

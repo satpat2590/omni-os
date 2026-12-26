@@ -4,7 +4,7 @@ The Atma web app can be opened off the LAN. Two layers can sit in front of it. T
 
 ## Cloudflare Access vs app-managed WebAuthn
 
-| | Cloudflare Access (or another reverse-proxy login) | App-managed WebAuthn (this change) |
+| | Cloudflare Access (or another reverse-proxy login) | App-managed WebAuthn |
 |---|---|---|
 | What it gates | Who may reach the HTTPS origin at all | Which verified device may use `/app/` after the origin is reachable |
 | Identity | The proxy's IdP, service tokens, device posture | A passkey bound to one `atma_connections` row |

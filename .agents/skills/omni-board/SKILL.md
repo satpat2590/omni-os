@@ -114,7 +114,7 @@ Moving a card to `backlog`, `ready`, `done` or `dropped` releases the claim.
 Up to three agents may work concurrently across tiers on the same board:
 
 - **Tier 1 (`platform`, alias `omni`)**: `core/`, `lib/`, `scripts/`, board/dispatch/CI tooling.
-- **Tier 2 (`atma`)**: Atma API, Dharma, Dokim, desktop/web app integration.
+- **Tier 2 (`atma`, `raga`)**: Atma API, Dharma, Dokim, desktop/web app integration, and the Raga music/listening domain.
 - **Tier 3 (`soul-tree`, `odin`)**: taxonomy curation (`soul-tree`) and local classifiers (`odin`).
 
 Before claiming a card, run `core/bin/omni-board status` (alias `coord`) to see:

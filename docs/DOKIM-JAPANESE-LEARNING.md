@@ -5,7 +5,9 @@ Daily practice, item recall and mastery are implemented in [Dokim mastery](DOKIM
 
 Runtime mastery, evidence adapters, placement and agent-asked fallback live in
 [Dokim mastery](DOKIM-MASTERY.md) (OMNI-176 / OMNI-204 / OMNI-41 / OMNI-326).
-This page remains the product contract.
+This page remains the product contract; sections below preserve the pre-OMNI-176/204
+design baseline and acceptance rules against which `atma/curricula/japanese.yaml`,
+`atma/api/utils/mastery.py`, and migrations `032`–`033` are verified.
 
 ## What exists and what is missing
 

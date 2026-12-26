@@ -35,7 +35,7 @@ All other files (including `AGENTS.md`, `CLAUDE.md`, `atma/soul_tree/AGENTS.md`,
 
 Follow "Unbounded-Scale Hygiene Invariants" and "Scope Boundaries, Drift Tiers & Verification" in `atma/soul_tree/AGENTS.md`, with thresholds from `manifest.yaml` and tiers from `atma/soul_tree/drift_policy.yaml`. There is **NO global node cap (NO 300-node cap)**: keep neighborhoods clean instead.
 
-## 5. Non-Self-Grading 4-Role Separation & Commit Trailers
+## 5. Non-Self-Grading 5-Role Separation & Commit Trailers
 
-- Separate triage, authorship, independent verification, and model promotion across the four specialized roles (`soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`). A curator must never self-approve audits or promote trained artifacts, and a triager never edits YAML directly.
+- Separate batch testing, triage, authorship, independent verification, and model promotion across the five specialized roles (`soul-tree-tester`, `soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`). A curator must never self-approve audits or promote trained artifacts, and a tester or triager never edits YAML directly.
 - End every commit message with required trailers (`Card: OMNI-<id>` and `Agent: <OMNI_AGENT>`) and verify via `python3 scripts/check_trailers.py origin/main..HEAD`.

@@ -1,6 +1,6 @@
 # Gardener
 
-Run `gardener` to resume a dedicated Pi worktree or `gardener --new` for a new conversation.
+Run `gardener` to resume a dedicated Pi worktree, `gardener --new` for a new conversation, or `gardener trace [latest|list|stats|<file>] [--json]` to inspect structured session telemetry.
 Describe your goals. Gardener generalizes them into reusable Soul Tree concepts, works out how each
 one is proved, and can change related Odin classifier code and tests under the Gardener manifest.
 Proof means the Dokim groups in `atma/soul_tree/dokim_groups.yaml` and the question packs in

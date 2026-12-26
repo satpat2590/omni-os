@@ -18,7 +18,7 @@ Spotify Web API ─► omnikit SpotifyPlugin (lib/) ─► omni plugin sync spot
                                                            └─► raga.* tables and views
 ```
 
-## Data model (`raga/migrations/001_raga.sql`)
+## Data model (`raga/migrations/001_raga.sql`, `003_rhythm.sql`; host tables in `002_host.sql`)
 
 Every key starts with `provider`, so another provider can share the tables.
 
@@ -131,6 +131,5 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
 ## Not yet built
 
 - Import of Spotify's Extended streaming history export (lifetime plays).
-- Atma consuming Raga hook candidates, such as Japanese immersion (OMNI-204). Raga can emit
-  them; Atma decides what counts.
+- Automatic forwarding from `raga.hook_candidates` into Atma (Atma's governed ingestion interface `POST /api/mastery/evidence` / `atma mastery ingest` now accepts Raga Japanese immersion payloads from OMNI-204 as participation-only evidence, while `raga.hook_candidates` is not polled automatically).
 - A `top_items` run for each time range (the plugin reads one `time_range` per config).

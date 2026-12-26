@@ -59,6 +59,9 @@ Optional overrides:
 atma migrate                    # standalone Atma
 omni migrate                    # Omni OS full suite
 
+# Authorize interactively (sets client User-Agent, offline + read:* scopes, and writes mode-600 tokens)
+atma plugin auth whoop          # standalone Atma (or: omni-svc omni plugin auth whoop)
+
 # Health check (confirms the token is accepted)
 atma plugin health whoop        # standalone Atma
 omni plugin health whoop        # Omni OS full suite

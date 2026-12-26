@@ -1,6 +1,8 @@
 # Soul Tree v3 Coverage Blueprint (`OMNI-189`)
 
-This directory holds the breadth-first v3 coverage skeleton ([`v3-coverage.yaml`](./v3-coverage.yaml)) for scaling Atma's Soul Tree from **155** to **996** nodes prior to Phase 1 body-authoring waves and the Tier 2 retrain (`OMNI-193`). The live tree (`atma/soul_tree/omni_soul_tree.yaml`) is untouched.
+> **Historical blueprint (`OMNI-189`):** This file preserves the pre-expansion design skeleton (`v3-coverage.yaml`). The live Soul Tree has since expanded past 1,050+ nodes across 63 per-L1 shard files (`atma/soul_tree/omni_soul_tree.yaml` + `atma/soul_tree/tree/`), added Schema v3 facets and per-root `depth_budgets`, and made root-share balance report-only in `audit.py`.
+
+This directory holds the breadth-first v3 coverage skeleton ([`v3-coverage.yaml`](./v3-coverage.yaml)) authored for scaling Atma's Soul Tree from **155** to **996** nodes prior to the Phase 1 body-authoring waves and L1 sharding (`OMNI-193`).
 
 ## Design Principles
 

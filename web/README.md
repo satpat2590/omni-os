@@ -1,6 +1,6 @@
 # Atma app
 
-An installable web app (PWA) for Dharma: today's routines, tasks and errands, adding and editing tasks, checking in, and the history of check-ins with how far each one's credit is trusted. It talks to the Atma bridge's REST API as one more paired connection. It runs no classifier: Atma files each task, and picking a Soul Tree path is optional.
+An installable web app (PWA) for Atma and Omni Host: the living Soul Tree canvas, Dharma routines/tasks/errands and Day/Week Calendar, check-in history with Dokim credit states, Level Exams and guide exam offers, and Omni Host management (`Host Overview`, `Jobs & Ledger`, `Plugins`, `Classifier`, `Settings & Access`). It talks to the Atma bridge's REST API as one more paired connection. It runs no classifier: Atma files each task, and picking a Soul Tree path is optional.
 
 The same build runs in the Omni desktop app (`src-tauri/`, Tauri 2) on macOS, Windows and Linux, and as an unsigned iOS/Android scaffold. The desktop app ships its own copy of the UI, so it updates itself from signed GitHub releases; see [Desktop updates](../docs/DEVELOPMENT.md#desktop-updates).
 

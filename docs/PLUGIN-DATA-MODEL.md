@@ -15,7 +15,7 @@ physical schema) and `DOKIM-ARCHITECTURE.md` (the Dokim engine).
 | `plugin_id` | provider id (`whoop`, `apple_health`, …) |
 | `stream` | provider stream name (`workouts`, `cycles`, `recovery`, `sleep`, …) |
 | `external_id` | provider's stable id for the observation (`workout:<uuid>`, `cycle:<id>`, `recovery:<cycle_id>`, `sleep:<uuid>`) |
-| `record_type` | canonical type (`workout`, `daily_hr`, `recovery`, `sleep`, `document_activity`, `file_change`, `listening_event`, `podcast_episode`) |
+| `record_type` | canonical type (e.g. `workout`, `daily_hr`, `recovery`, `sleep`, `document_activity`, `file_change`, `listening_event`, `podcast_episode`, `spotify_*`, `study_session`) |
 | `observed_at` / `ended_at` | UTC instants |
 | `normalized` | canonical JSONB — cross-provider comparable; what Dokim rules evaluate |
 | `raw` | original provider payload JSONB — audit only |
@@ -86,6 +86,8 @@ Rule resolution order (`atma/api/utils/dokim_rules.py`):
 1. Task-level `tasks.verification` rule wins over subtree rules.
 2. Subtree rules resolve most-specific-first along Soul Tree ancestry (ties by lowest `priority`,
    then lowest `id`).
+3. Shipping Soul Tree Dokim group (`atma/soul_tree/dokim_groups.yaml`), unless `tasks.verification`
+   sets `{"verifier": "manual"}`.
 
 Provider precedence resolution order (`atma/api/utils/dokim_precedence.py`, OMNI-143):
 

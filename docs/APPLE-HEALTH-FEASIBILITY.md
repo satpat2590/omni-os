@@ -29,7 +29,7 @@ That path is honest: the owner exports, Omni parses. It is not autonomous.
 
 ## Recommendation
 
-1. **Keep the local export plugin** as the supported Mac/Linux ingest path.
+1. **Keep the local export plugin** as the supported host ingest path (macOS, Linux, Windows).
 2. **Do not** scrape iCloud, HealthKit databases, or device backups.
 3. **Next product step**, if autonomous sync is required: a small iOS companion that
    requests HealthKit read for the types Omni already models (`workout`, heart rate,
