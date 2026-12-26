@@ -334,9 +334,14 @@ class TreeNode:
     governance: Any = None
     # Nodes in other roots that a task here also belongs to (Yoga: physical, and mental).
     also_in: tuple[str, ...] = ()
+    tag_dependencies: tuple[str, ...] = ()
+    facets: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    def facets_dict(self) -> dict[str, list[str]]:
+        return {k: list(v) for k, v in self.facets}
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "category": self.category,
@@ -347,10 +352,13 @@ class TreeNode:
             "includes": list(self.includes),
             "excludes": list(self.excludes),
             "examples": list(self.examples),
-            "includes": list(self.includes),
-            "excludes": list(self.excludes),
             "governance": self.governance,
         }
+        if self.tag_dependencies:
+            payload["tag_dependencies"] = list(self.tag_dependencies)
+        if self.facets:
+            payload["facets"] = self.facets_dict()
+        return payload
 
 
 SoulTreeNode = TreeNode
@@ -674,6 +682,16 @@ class SoulTreeView:
             examples = _parse_str_tuple(entry.get("examples"))
             includes = _parse_str_tuple(entry.get("includes"))
             excludes = _parse_str_tuple(entry.get("excludes"))
+            raw_facets = entry.get("facets")
+            facet_items: tuple[tuple[str, tuple[str, ...]], ...] = ()
+            if isinstance(raw_facets, dict):
+                facet_items = tuple(
+                    sorted(
+                        (str(fk), _parse_str_tuple(fv))
+                        for fk, fv in raw_facets.items()
+                        if _parse_str_tuple(fv)
+                    )
+                )
             tree_nodes.append(
                 TreeNode(
                     id=nid,
@@ -688,6 +706,8 @@ class SoulTreeView:
                     excludes=excludes,
                     governance=entry.get("governance"),
                     also_in=_parse_str_tuple(entry.get("also_in")),
+                    tag_dependencies=_parse_str_tuple(entry.get("tag_dependencies")),
+                    facets=facet_items,
                 )
             )
 
