@@ -291,6 +291,93 @@ def teacher_requests(
     return requests
 
 
+def validate_distill_rows(
+    rows: Sequence[dict[str, Any]],
+    tree: SoulTreeView,
+    *,
+    prob_tol: float = 1e-4,
+) -> list[str]:
+    """Validate distilled decision-model rows for probability normalization, tree validity, and split leakage."""
+    errors: list[str] = []
+    valid_ids = {n.id for n in tree.nodes} | set(tree.roots) | {ABSTAIN}
+    train_texts: set[tuple[str, str]] = set()
+    eval_texts: set[tuple[str, str]] = set()
+    for idx, row in enumerate(rows):
+        if not isinstance(row, dict):
+            errors.append(f"row[{idx}]: expected object.")
+            continue
+        state = row.get("state") or {}
+        questions = row.get("questions") or {}
+        gold = row.get("gold") or {}
+        branch_q = (questions.get("branch") or {}).get("criteria") or {}
+        probs = ((gold.get("branch") or {}).get("probabilities")) or {}
+        if not probs or not isinstance(probs, dict):
+            errors.append(f"row[{idx}]: missing gold.branch.probabilities mapping.")
+            continue
+        total = 0.0
+        for key, raw_p in probs.items():
+            if key not in valid_ids:
+                errors.append(f"row[{idx}]: gold option {key!r} is not in the Soul Tree or 'abstain'.")
+            if branch_q and key not in branch_q:
+                errors.append(f"row[{idx}]: gold option {key!r} is missing from question criteria.")
+            try:
+                val = float(raw_p)
+            except (TypeError, ValueError):
+                errors.append(f"row[{idx}]: non-numeric probability for {key!r}: {raw_p!r}.")
+                continue
+            if val < -prob_tol or val > 1.0 + prob_tol:
+                errors.append(f"row[{idx}]: probability out of [0, 1] for {key!r}: {val}.")
+            total += val
+        if abs(total - 1.0) > prob_tol:
+            errors.append(f"row[{idx}]: gold probabilities sum to {total:.6f}, expected 1.0.")
+        title_key = _norm(state.get("title") or state.get("task") or row.get("title") or "")
+        desc_key = _norm(state.get("description") or row.get("description") or "")
+        text_key = (title_key, desc_key)
+        if title_key:
+            split = str(row.get("split") or "train")
+            if split == "eval":
+                eval_texts.add(text_key)
+            else:
+                train_texts.add(text_key)
+    leaked = train_texts & eval_texts
+    if leaked:
+        errors.append(f"train/eval leakage detected: {len(leaked)} duplicate task text(s) appear in both splits.")
+    return errors
+
+
+def check_laya_promotion_gate(
+    metrics: dict[str, Any],
+    *,
+    min_exact: float = 0.80,
+    max_wrong_rate: float = 0.16,
+    min_auto_precision: float = 0.90,
+    max_ece: float = 0.15,
+) -> list[str]:
+    """Check real-benchmark promotion thresholds for a calibrated laya-atma decision model."""
+    failures: list[str] = []
+    exact = metrics.get("exact_path_accuracy", metrics.get("exact"))
+    wrong = metrics.get("wrong_answer_rate", metrics.get("wrong"))
+    precision = metrics.get("auto_tag_precision", metrics.get("auto_precision"))
+    ece = metrics.get("ece")
+    if exact is None:
+        failures.append("missing metric: exact_path_accuracy")
+    elif float(exact) < min_exact:
+        failures.append(f"exact_path_accuracy={float(exact):.4f} < {min_exact:.2f}")
+    if wrong is None:
+        failures.append("missing metric: wrong_answer_rate")
+    elif float(wrong) > max_wrong_rate:
+        failures.append(f"wrong_answer_rate={float(wrong):.4f} > {max_wrong_rate:.2f}")
+    if precision is None:
+        failures.append("missing metric: auto_tag_precision")
+    elif float(precision) < min_auto_precision:
+        failures.append(f"auto_tag_precision={float(precision):.4f} < {min_auto_precision:.2f}")
+    if ece is None:
+        failures.append("missing metric: ece")
+    elif float(ece) > max_ece:
+        failures.append(f"ece={float(ece):.4f} > {max_ece:.2f}")
+    return failures
+
+
 def _write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8") as fh:
         for row in rows:
@@ -327,8 +414,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     t.add_argument("--per-node", type=int, default=40)
     t.add_argument("--out", required=True)
 
+    v = sub.add_parser("validate", help="Validate distilled .jsonl rows against the Soul Tree and check leakage.")
+    v.add_argument("--rows", required=True, help="Distilled rows .jsonl file.")
+    v.add_argument("--tree", default=None, help="Soul Tree YAML (default: the configured tree).")
+
+    g = sub.add_parser("gate", help="Check calibrated laya-atma benchmark metrics against promotion thresholds.")
+    g.add_argument("--metrics", required=True, help="JSON file holding benchmark evaluation metrics.")
+    g.add_argument("--min-exact", type=float, default=0.80)
+    g.add_argument("--max-wrong-rate", type=float, default=0.16)
+    g.add_argument("--min-auto-precision", type=float, default=0.90)
+    g.add_argument("--max-ece", type=float, default=0.15)
+
     args = parser.parse_args(argv)
+    if args.cmd == "gate":
+        metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+        failures = check_laya_promotion_gate(
+            metrics,
+            min_exact=args.min_exact,
+            max_wrong_rate=args.max_wrong_rate,
+            min_auto_precision=args.min_auto_precision,
+            max_ece=args.max_ece,
+        )
+        print(json.dumps({"passed": not failures, "failures": failures}, indent=2))
+        return 0 if not failures else 1
     tree = SoulTreeView.load_default(args.tree)
+    if args.cmd == "validate":
+        loaded_rows = [json.loads(line) for line in Path(args.rows).read_text(encoding="utf-8").splitlines() if line.strip()]
+        errors = validate_distill_rows(loaded_rows, tree)
+        print(json.dumps({"ok": not errors, "rows": len(loaded_rows), "errors": errors}, indent=2))
+        return 0 if not errors else 1
     if args.cmd == "teacher-prompts":
         reqs = teacher_requests(tree, args.per_node)
         _write_jsonl(Path(args.out), reqs)

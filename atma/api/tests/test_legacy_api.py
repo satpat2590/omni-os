@@ -169,7 +169,7 @@ def test_legacy_autotag_is_opt_in(api, monkeypatch):
 
     monkeypatch.setattr(main_mod, "auto_tag_task", fake_auto_tag)
     task = http.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "category": "mental"}, headers=headers).json()
-    assert task["classification"]["method"] == "hierarchical"
+    assert task["classification"]["method"] == "flat_fusion:example"
     assert calls == []
 
 

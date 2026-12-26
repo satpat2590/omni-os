@@ -1,0 +1,66 @@
+{
+  "tree_name": "omni-soul-tree",
+  "tree_version": 2,
+  "tree_node_count": 1059,
+  "tree_hash": "45594a03753490489b2090641a17416f83556dcd0ac4bb5cdf0cedb323f97a13",
+  "benchmark": "atma/api/utils/classifiers/benchmark_real.json",
+  "benchmark_sha256": "bdfd812311a7630513710776a711f7a931cb267d216bc2f43d481f960705ff1b",
+  "split": {
+    "fit_split": "dev_cal",
+    "fit_cases": 1071,
+    "fit_examples": 1071,
+    "eval_split": "holdout",
+    "eval_cases": 1071,
+    "text_overlap": 0
+  },
+  "encoder": "onnx:all-MiniLM-L6-v2",
+  "artifact": {
+    "model_id": "onnx:all-MiniLM-L6-v2",
+    "manifest_sha256": "235ecd500477153348582e36a027cc16044eeb23ffcf6f1a5e0b86e03224a514",
+    "weights_sha256": "b7a47f869df246650197e80dcaba6a62f81196f645808e29be3e17b62b0d404b",
+    "recommended_threshold": 0.38,
+    "device": "mps"
+  },
+  "holdout_backends": {
+    "prototype_head": {
+      "total_cases": 1071,
+      "answered_cases": 390,
+      "answered_ratio": 0.3641,
+      "exact_path_accuracy": 0.127,
+      "wrong_answer_rate": 0.2381,
+      "path_f1": 0.1852
+    },
+    "flat_fusion": {
+      "total_cases": 1071,
+      "answered_cases": 912,
+      "answered_ratio": 0.8515,
+      "exact_path_accuracy": 0.6548,
+      "wrong_answer_rate": 0.2017,
+      "path_f1": 0.703
+    },
+    "onnx_flat": {
+      "total_cases": 1071,
+      "answered_cases": 999,
+      "answered_ratio": 0.9328,
+      "exact_path_accuracy": 0.5626,
+      "wrong_answer_rate": 0.3744,
+      "path_f1": 0.5609
+    },
+    "local": {
+      "total_cases": 1071,
+      "answered_cases": 764,
+      "answered_ratio": 0.7134,
+      "exact_path_accuracy": 0.3885,
+      "wrong_answer_rate": 0.3277,
+      "path_f1": 0.4509
+    },
+    "hashing_flat_fusion": {
+      "total_cases": 1071,
+      "answered_cases": 710,
+      "answered_ratio": 0.6629,
+      "exact_path_accuracy": 0.492,
+      "wrong_answer_rate": 0.1746,
+      "path_f1": 0.5883
+    }
+  }
+}
