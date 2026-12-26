@@ -30,7 +30,7 @@ judge. Listening uses the device's own voice for the language, so the script doe
 voice, listening is left out and shown as not tested. A pack's levels are its author's: "about JLPT N5" is not
 a JLPT result.
 
-A learning guide can offer an exam, and write one for a subject that has none: see [guides](../guides/README.md).
+An optional [Atma Guiding Agent](../guides/README.md) can offer an exam and write one for a subject that has none.
 
 Only a connection with the `confirm` permission, the owner's own app, can sit an exam. Any connection can read
 the results (`GET /api/exams`, `atma_list_exams`). `ATMA_EXAMS_DIR` names another folder of packs.

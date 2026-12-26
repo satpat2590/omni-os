@@ -23,6 +23,11 @@ scripts/atma-classify eval         # evaluate hierarchical root -> leaf classifi
 scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 ```
 
+## Atma Guiding Agent
+
+[Load the optional guide](guides/README.md) in Hermes, Pi or your own agent. It teaches from
+your Soul Tree, helps plan practice in Dharma and offers exams you take in Atma.
+
 ## Classification
 
 No model is required: see [tagging tasks with or without a model](../docs/ATMA-CLASSIFIERS.md) for every option, from Dharma only to a fine-tuned model.

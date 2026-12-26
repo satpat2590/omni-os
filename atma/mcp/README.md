@@ -2,6 +2,9 @@
 
 One installed Omni account owns this bridge. MCP clients and ordinary scripts can list tasks, read tag paths and history, create and edit tasks and routines, archive them, and log check-ins, and, when the host has the development board, read and file its cards. Atma applies the same tagging, quota, and points rules as the desktop and web apps. Archive retains prior completions.
 
+For teaching, start with the [optional Atma Guiding Agent](../guides/README.md). It packages the
+lesson and exam workflows for MCP clients and hosts that can run Python.
+
 ## Give a client access
 
 Run these commands on the host account where Omni is installed, from the checkout after running `./install.sh`. Choose a new private credential file for each client.
