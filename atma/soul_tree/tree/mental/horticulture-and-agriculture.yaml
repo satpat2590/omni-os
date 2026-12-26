@@ -1,0 +1,229 @@
+nodes:
+  - id: mental/horticulture-and-agriculture
+    name: Horticulture and Agriculture
+    category: mental
+    parent: null
+    description: Cultivating plants, soil ecology, gardening craft, forestry, and agricultural sciences.
+    outcome: I intend to grow and care for plants.
+    includes:
+      - Gardening courses and year-round planning
+      - Reading plant and growing conditions
+    excludes:
+      - Scientific methodology and experimental design (use mental/science)
+      - Plant physiology and photosynthesis (use mental/science/biology-and-neuroscience/botany-and-plant-biology)
+    examples:
+      - Take a master gardener course
+      - Learn my hardiness zone and frost dates
+      - Keep a garden journal
+      - Learn to read a plant's stress signs
+      - Plan a year of growing
+    governance: null
+  - id: mental/horticulture-and-agriculture/agronomy-and-crop-science
+    name: Agronomy and Crop Science
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Field crop genetics, irrigation efficiency, precision agriculture, and soil fertility.
+    outcome: I intend to understand field crops.
+    includes:
+      - Field crop genetics and irrigation efficiency
+      - Precision agriculture and soil fertility
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Plant physiology and photosynthesis (use mental/science/biology-and-neuroscience/botany-and-plant-biology)
+    examples:
+      - Study crop rotation trials
+      - Interpret a soil fertility report for corn
+      - Learn irrigation scheduling
+      - Read about wheat breeding
+      - Compare cover crops
+    governance: null
+  - id: mental/horticulture-and-agriculture/animal-husbandry-and-aquaponics
+    name: Animal Husbandry and Aquaponics
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Small-scale poultry, livestock care, aquaculture, and closed-loop fish-plant systems.
+    outcome: I intend to raise animals well.
+    includes:
+      - Small-scale poultry and livestock care
+      - Aquaculture and closed-loop fish-plant systems
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Animal anatomy and clinical veterinary diagnostics (use mental/medicine-and-health-sciences/veterinary-medicine)
+    examples:
+      - Build a chicken coop plan
+      - Learn to care for goats
+      - Set up an aquaponics tank
+      - Plan hen nutrition
+      - Learn lambing basics
+    governance: null
+  - id: mental/horticulture-and-agriculture/beekeeping-and-apiculture
+    name: Beekeeping and Apiculture
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Hive inspections, colony health, pollinator forage, and sustainable honey harvesting.
+    outcome: I intend to keep healthy bees.
+    includes:
+      - Hive inspections and colony health
+      - Pollinator forage and sustainable honey harvesting
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Safe field identification and sustainable harvesting of edible wild plants and fungi (use physical/outdoor-and-adventure/wild-foraging)
+    examples:
+      - Inspect the hive
+      - Check for varroa mites
+      - Take a beekeeping class
+      - Prepare the colony for winter
+      - Harvest honey
+    governance: null
+  - id: mental/horticulture-and-agriculture/bonsai-and-tree-shaping
+    name: Bonsai and Tree Shaping
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Wiring, root pruning, dwarf tree aesthetics, and multi-year bonsai horticulture.
+    outcome: I intend to shape miniature trees.
+    includes:
+      - Wiring and root pruning
+      - Dwarf tree aesthetics and multi-year bonsai horticulture
+    excludes:
+      - Tree health assessment and structural pruning (use mental/horticulture-and-agriculture/forestry-and-arboriculture)
+      - Harness control and board edging (use physical/water-and-paddle-sports/windsurfing-and-kitesurfing)
+    examples:
+      - Wire a juniper
+      - Root-prune a ficus
+      - Learn bonsai styles
+      - Repot a maple bonsai
+      - Pinch new growth
+    governance: null
+  - id: mental/horticulture-and-agriculture/forestry-and-arboriculture
+    name: Forestry and Arboriculture
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Tree health assessment, structural pruning, silviculture, and woodland stewardship.
+    outcome: I intend to care for trees and woods.
+    includes:
+      - Tree health assessment and structural pruning
+      - Silviculture and woodland stewardship
+    excludes:
+      - Wiring and root pruning (use mental/horticulture-and-agriculture/bonsai-and-tree-shaping)
+      - 'Hands-on local conservation service: park cleanups (use social/community-and-volunteering/environmental-stewardship)'
+    examples:
+      - Learn structural pruning
+      - Assess a tree for disease
+      - Identify local trees
+      - Plan a woodlot thinning
+      - Plant native saplings correctly
+    governance: null
+  - id: mental/horticulture-and-agriculture/houseplants-and-indoor-gardening
+    name: Houseplants and Indoor Gardening
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Light acclimation, potting mixes, humidity, repotting, and indoor foliage cultivation.
+    outcome: I intend to keep indoor plants thriving.
+    includes:
+      - Light acclimation, potting mixes and humidity
+      - Repotting and indoor foliage cultivation
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Plant physiology and photosynthesis (use mental/science/biology-and-neuroscience/botany-and-plant-biology)
+    examples:
+      - Repot my monstera
+      - Diagnose yellow leaves
+      - Set up grow lights
+      - Mix an aroid soil
+      - Learn when to water a fiddle leaf fig
+    governance: null
+  - id: mental/horticulture-and-agriculture/ornamental-and-flower-gardening
+    name: Ornamental and Flower Gardening
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Perennial borders, color bloom planning, pruning shrubs, and landscape garden design.
+    outcome: I intend to design with flowers.
+    includes:
+      - Perennial borders and color bloom planning
+      - Pruning shrubs and landscape garden design
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Plant physiology and photosynthesis (use mental/science/biology-and-neuroscience/botany-and-plant-biology)
+    examples:
+      - Plan a perennial border
+      - Prune roses
+      - Plant tulip bulbs
+      - Choose shade plants
+      - Sequence blooms through summer
+    governance: null
+  - id: mental/horticulture-and-agriculture/permaculture-and-urban-farming
+    name: Permaculture and Urban Farming
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Guild planting, rainwater harvesting, agroforestry, and regenerative small-plot systems.
+    outcome: I intend to grow food in living systems.
+    includes:
+      - Guild planting and rainwater harvesting
+      - Agroforestry and regenerative small-plot systems
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - 'Hands-on local conservation service: park cleanups (use social/community-and-volunteering/environmental-stewardship)'
+    examples:
+      - Design a fruit tree guild
+      - Set up rain barrels
+      - Plan a rooftop farm
+      - Learn swales
+      - Start a food forest
+    governance: null
+  - id: mental/horticulture-and-agriculture/plant-propagation
+    name: Plant Propagation
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Cuttings, grafting, seed saving, layering, and nursery cultivation methods.
+    outcome: I intend to make new plants.
+    includes:
+      - Cuttings, grafting and seed saving
+      - Layering and nursery cultivation methods
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Plant physiology and photosynthesis (use mental/science/biology-and-neuroscience/botany-and-plant-biology)
+    examples:
+      - Take rosemary cuttings
+      - Graft an apple scion
+      - Save tomato seeds
+      - Air-layer a fig
+      - Divide hostas
+    governance: null
+  - id: mental/horticulture-and-agriculture/soil-science-and-composting
+    name: Soil Science and Composting
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Microbial soil health, hot composting, vermicomposting, mulch, and nutrient cycling.
+    outcome: I intend to build healthy soil.
+    includes:
+      - Microbial soil health, hot composting and vermicomposting
+      - Mulch and nutrient cycling
+    excludes:
+      - Raised beds and crop rotation (use mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening)
+      - Biogeochemical cycles and pollution remediation (use mental/science/environmental-science)
+    examples:
+      - Start a hot compost pile
+      - Set up a worm bin
+      - Test soil pH
+      - Balance greens and browns
+      - Learn soil texture by feel
+    governance: null
+  - id: mental/horticulture-and-agriculture/vegetable-and-kitchen-gardening
+    name: Vegetable and Kitchen Gardening
+    category: mental
+    parent: mental/horticulture-and-agriculture
+    description: Raised beds, crop rotation, seed starting, pest management, and seasonal edible harvests.
+    outcome: I intend to grow food at home.
+    includes:
+      - Raised beds, crop rotation and seed starting
+      - Pest management and seasonal edible harvests
+    excludes:
+      - Light acclimation and potting mixes (use mental/horticulture-and-agriculture/houseplants-and-indoor-gardening)
+      - Safe field identification and sustainable harvesting of edible wild plants and fungi (use physical/outdoor-and-adventure/wild-foraging)
+    examples:
+      - Start tomato seedlings
+      - Build a raised bed
+      - Plan crop rotation
+      - Manage aphids on kale
+      - Harvest and succession-sow lettuce
+    governance: null

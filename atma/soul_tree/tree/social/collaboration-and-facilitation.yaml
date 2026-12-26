@@ -1,0 +1,134 @@
+nodes:
+  - id: social/collaboration-and-facilitation
+    name: Collaboration and Facilitation
+    category: social
+    parent: null
+    description: Designing group sessions, mediating discussions, negotiating agreements, and co-creating effectively.
+    outcome: I intend to help groups work well together.
+    includes:
+      - Designing group sessions and mediating discussions
+      - Negotiating agreements and co-creating effectively
+    excludes:
+      - Developing spoken presence and persuasive clarity (use social/communication-and-mentorship)
+      - De-escalating disputes and uncovering shared interests (use social/communication-and-mentorship/interpersonal-and-conflict/conflict-resolution)
+    examples:
+      - Learn a facilitation method
+      - Observe how a good group decides
+      - Practice summarizing a group's views
+      - Set ground rules for our working group
+      - Debrief a group session
+    governance: null
+  - id: social/collaboration-and-facilitation/co-creation-and-pair-collaboration
+    name: Co-Creation and Pair Collaboration
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Working side by side on shared creative, technical, or operational deliverables.
+    outcome: I intend to make things with others.
+    includes:
+      - Working side by side on shared creative or technical work
+      - Pairing on operational deliverables
+    excludes:
+      - Building cohesion and clear handoffs (use social/collaboration-and-facilitation/remote-and-async-collaboration)
+      - Rallying peer teams without formal authority (use social/leadership-and-management/cross-functional-alignment)
+    examples:
+      - Pair on a design for an hour
+      - Co-write a draft with a colleague
+      - Swap roles during a pairing session
+      - Build a prototype with a partner
+      - Agree how we'll share the work
+    governance: null
+  - id: social/collaboration-and-facilitation/meeting-facilitation
+    name: Meeting Facilitation
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Setting crisp agendas, managing time, drawing out quiet voices, and capturing decisions.
+    outcome: I intend to run meetings worth attending.
+    includes:
+      - Setting crisp agendas and managing time
+      - Drawing out quiet voices and capturing decisions
+    excludes:
+      - Structuring brainstorming sessions (use social/collaboration-and-facilitation/workshop-and-offsite-design)
+      - Briefing senior stakeholders concisely (use social/leadership-and-management/executive-communication)
+    examples:
+      - Write an agenda with outcomes
+      - Draw out quiet voices
+      - Timebox each topic
+      - Send decisions after the meeting
+      - Run a stand-up under 15 minutes
+    governance: null
+  - id: social/collaboration-and-facilitation/negotiation-and-deal-making
+    name: Negotiation and Deal-Making
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Interest-based bargaining, BATNA preparation, and reaching durable win-win agreements.
+    outcome: I intend to reach good agreements.
+    includes:
+      - Interest-based bargaining and BATNA preparation
+      - Reaching durable win-win agreements
+    excludes:
+      - Setting crisp agendas and managing time (use social/collaboration-and-facilitation/meeting-facilitation)
+      - Reviewing MSAs and IP clauses (use financial/income-and-career/freelance-and-consulting-admin/contracts-and-statements-of-work)
+    examples:
+      - Prepare my BATNA
+      - Practice interest-based bargaining
+      - Map the other side's interests
+      - Role-play a vendor negotiation
+      - Debrief a deal
+    governance: null
+  - id: social/collaboration-and-facilitation/neutral-mediation
+    name: Neutral Mediation
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Helping disputing parties hear each other and construct mutually acceptable resolutions.
+    outcome: I intend to help others settle disputes.
+    includes:
+      - Helping disputing parties hear each other
+      - Construct mutually acceptable resolutions
+    excludes:
+      - Setting crisp agendas and managing time (use social/collaboration-and-facilitation/meeting-facilitation)
+      - De-escalating disputes and uncovering shared interests (use social/communication-and-mentorship/interpersonal-and-conflict/conflict-resolution)
+    examples:
+      - Mediate between two teammates
+      - Take a mediation course
+      - Practice neutral reframing
+      - Set rules for a mediated talk
+      - Help roommates reach an agreement
+    governance: null
+  - id: social/collaboration-and-facilitation/remote-and-async-collaboration
+    name: Remote and Async Collaboration
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Building cohesion, clear handoffs, and inclusive participation across distributed teams.
+    outcome: I intend to work well at a distance.
+    includes:
+      - Building cohesion and clear handoffs
+      - Inclusive participation across distributed teams
+    excludes:
+      - Working side by side on shared creative (use social/collaboration-and-facilitation/co-creation-and-pair-collaboration)
+      - Rallying peer teams without formal authority (use social/leadership-and-management/cross-functional-alignment)
+    examples:
+      - Write a clear async handoff
+      - Set team norms for response times
+      - Run a remote-friendly brainstorm
+      - Record a walkthrough video
+      - Rotate meeting times across zones
+    governance: null
+  - id: social/collaboration-and-facilitation/workshop-and-offsite-design
+    name: Workshop and Offsite Design
+    category: social
+    parent: social/collaboration-and-facilitation
+    description: Structuring brainstorming sessions, retrospectives, design sprints, and team retreats.
+    outcome: I intend to design sessions that get results.
+    includes:
+      - Structuring brainstorming sessions and retrospectives
+      - Design sprints and team retreats
+    excludes:
+      - Working side by side on shared creative (use social/collaboration-and-facilitation/co-creation-and-pair-collaboration)
+      - 'Human-centered design disciplines: visual communication (use mental/design)'
+    examples:
+      - Plan a team retrospective
+      - Design a one-day offsite
+      - Choose exercises for a design sprint
+      - Prepare a brainstorming session
+      - Write a workshop run sheet
+    governance: null

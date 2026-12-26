@@ -1,0 +1,160 @@
+nodes:
+  - id: social/romantic-and-partner
+    name: Romantic and Partner
+    category: social
+    parent: null
+    description: Investing in a romantic relationship or marriage through date nights, quality time, and shared rituals.
+    outcome: I intend to invest quality time and care in my romantic relationship.
+    includes:
+      - Romantic life that spans several areas of a relationship
+      - Rituals and small gestures for a partner or spouse
+    excludes:
+      - Extended family visits (use social/family) or friend hangouts (use social/friendships)
+      - Resolving roommate or workplace disputes (use social/communication-and-mentorship/interpersonal-and-conflict)
+      - Specific planned date nights or long-term couple life-goal retreats (use date-nights-and-quality-time or shared-life-and-goals-alignment)
+    examples:
+      - Write a heartfelt anniversary letter to my spouse
+      - Put more effort into my marriage
+      - Be a more thoughtful partner this month
+      - Read a book on relationships with my spouse
+      - Think about what my partner needs from me
+    governance: null
+  - id: social/romantic-and-partner/couples-conflict-repair
+    name: Couples Conflict Repair
+    category: social
+    parent: social/romantic-and-partner
+    description: Making up with a partner after an argument, owning your part, and feeling close again.
+    outcome: I intend to reconnect as a couple after we argue.
+    includes:
+      - Making up with a partner after an argument and owning your part
+      - Feeling close again
+    excludes:
+      - Attending couples workshops and premarital prep (use social/romantic-and-partner/relationship-growth-and-counseling)
+      - De-escalating disputes and uncovering shared interests (use social/communication-and-mentorship/interpersonal-and-conflict/conflict-resolution)
+    examples:
+      - Apologize to my partner after a fight
+      - Take a break and return to the talk
+      - Own my part of an argument
+      - Agree on fair fighting rules
+      - Reconnect after a rough week
+    governance: null
+  - id: social/romantic-and-partner/date-nights-and-quality-time
+    name: Date Nights and Quality Time
+    category: social
+    parent: social/romantic-and-partner
+    description: Protecting intentional one-on-one time with a romantic partner through thoughtful date nights, anniversaries,
+      and distraction-free connection.
+    outcome: I intend to keep romance and presence alive through dedicated partner quality time.
+    includes:
+      - Planning weekly date nights, anniversary surprises, and phone-free evenings together
+      - Curating playful shared experiences that celebrate a romantic partnership
+    excludes:
+      - Long-term joint housing, career, or life-roadmap planning (use social/romantic-and-partner/shared-life-and-goals-alignment)
+      - Group hangouts with broader friend circles (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Plan a surprise anniversary dinner and twilight walk by the waterfront
+      - Book concert tickets and a babysitter for a monthly date night
+      - Cook a special three-course meal together with phones left in another room
+      - Create a jar of creative low-cost weekend date ideas for the season
+      - Reserve a quiet weekend bed-and-breakfast getaway for two
+      - Plan a Friday evening date night with my partner
+      - Book restaurant for our anniversary celebration
+      - Plan a surprise weekend coastal getaway together
+    governance: null
+  - id: social/romantic-and-partner/dating-and-courtship
+    name: Dating and Courtship
+    category: social
+    parent: social/romantic-and-partner
+    description: Meeting potential partners intentionally, planning early dates, and discerning compatibility.
+    outcome: I intend to date intentionally.
+    includes:
+      - Meeting potential partners intentionally and planning early dates
+      - Discerning compatibility
+    excludes:
+      - Protecting intentional one-on-one time with a romantic partner through thoughtful date nights (use social/romantic-and-partner/date-nights-and-quality-time)
+      - Building warmth and healthy boundaries (use social/family/extended-family/in-law-relationships)
+    examples:
+      - Go on a first date
+      - Update my dating profile
+      - Plan a thoughtful second date
+      - Write down what I want in a partner
+      - Ask someone out
+    governance: null
+  - id: social/romantic-and-partner/emotional-intimacy-and-trust
+    name: Emotional Intimacy and Trust
+    category: social
+    parent: social/romantic-and-partner
+    description: Practicing vulnerability, responsiveness, physical affection, and emotional safety.
+    outcome: I intend to grow closer to my partner.
+    includes:
+      - Practicing vulnerability and responsiveness
+      - Physical affection and emotional safety
+    excludes:
+      - Attending couples workshops and premarital prep (use social/romantic-and-partner/relationship-growth-and-counseling)
+      - Developing emotional attunement (use social/empathy-and-support)
+    examples:
+      - Share something vulnerable
+      - Ask each other deeper questions
+      - Hold hands on a walk
+      - Respond when my partner reaches out
+      - Rebuild trust step by step
+    governance: null
+  - id: social/romantic-and-partner/partner-communication-and-check-ins
+    name: Partner Communication and Check-Ins
+    category: social
+    parent: social/romantic-and-partner
+    description: State-of-the-union conversations, expressing appreciation, and surfacing needs early.
+    outcome: I intend to talk regularly with my partner.
+    includes:
+      - State-of-the-union conversations and expressing appreciation
+      - Surfacing needs early
+    excludes:
+      - Attending couples workshops and premarital prep (use social/romantic-and-partner/relationship-growth-and-counseling)
+      - Designing group sessions and mediating discussions (use social/collaboration-and-facilitation)
+    examples:
+      - Hold a weekly relationship check-in
+      - Tell my partner what I need
+      - Appreciate my partner out loud
+      - Discuss how chores feel
+      - Ask what would help this week
+      - Do a weekly relationship check-in over Sunday coffee
+    governance: null
+  - id: social/romantic-and-partner/relationship-growth-and-counseling
+    name: Relationship Growth and Counseling
+    category: social
+    parent: social/romantic-and-partner
+    description: Attending couples workshops, premarital prep, and intentional partnership reflection.
+    outcome: I intend to invest in our relationship.
+    includes:
+      - Attending couples workshops and premarital prep
+      - Intentional partnership reflection
+    excludes:
+      - State-of-the-union conversations (use social/romantic-and-partner/partner-communication-and-check-ins)
+      - Building warmth and healthy boundaries (use social/family/extended-family/in-law-relationships)
+    examples:
+      - Book couples counseling
+      - Attend a couples workshop
+      - Read a relationship book together
+      - Do premarital counseling
+      - Do our therapist's exercise
+    governance: null
+  - id: social/romantic-and-partner/shared-life-and-goals-alignment
+    name: Shared Life and Goals Alignment
+    category: social
+    parent: social/romantic-and-partner
+    description: 'Aligning with a life partner on major shared decisions: long-term dreams, living arrangements, values, and
+      household division of labor.'
+    outcome: I intend to build a cohesive shared future with my partner through honest alignment.
+    includes:
+      - Annual couple vision retreats, relocation tradeoffs, and shared family-values talks
+      - Rebalancing household responsibilities and long-horizon relationship milestones together
+    excludes:
+      - Romantic evenings and recreational dates (use social/romantic-and-partner/date-nights-and-quality-time)
+      - Detailed spreadsheet budgeting or investment allocation mechanics (use financial/budgeting-and-cashflow)
+    examples:
+      - Hold an annual couple retreat to align on five-year life priorities
+      - Discuss relocation tradeoffs and career timing honestly with my partner
+      - Rebalance recurring household responsibilities fairly during a Sunday check-in
+      - Talk through shared values around family size, travel, and lifestyle pace
+      - Review major upcoming year-ahead milestones together over morning coffee
+    governance: null

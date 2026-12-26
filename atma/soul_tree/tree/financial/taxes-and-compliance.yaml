@@ -1,0 +1,153 @@
+nodes:
+  - id: financial/taxes-and-compliance
+    name: Taxes and Compliance
+    category: financial
+    parent: null
+    description: Tax preparation, W2/1099 document collection, deductions, estimated quarterly payments, and filing returns.
+    outcome: I intend to prepare, organize, or file taxes.
+    includes:
+      - Collecting W2, 1099, and 1098 tax forms, organizing deductible receipts, and filing federal/state returns
+      - Paying quarterly estimated taxes, adjusting W4 withholding, and meeting with a CPA
+    excludes:
+      - Paying monthly rent or utility bills (use financial/bills-and-obligations)
+      - Contributing to a Roth IRA or 401k (use financial/investing/retirement-accounts)
+    examples:
+      - File my taxes
+      - Collect W2 and 1099 brokerage tax documents
+      - Submit Q4 estimated quarterly tax payment
+      - Organize charitable and business expense tax receipts
+      - Adjust paycheck W4 tax withholding exemptions
+    governance: null
+  - id: financial/taxes-and-compliance/annual-tax-preparation
+    name: Annual Tax Preparation
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Gathering W-2/1099 forms, reviewing credits, and filing federal and state income returns.
+    outcome: I intend to file my taxes correctly.
+    includes:
+      - Gathering W-2/1099 forms and reviewing credits
+      - Filing federal and state income returns
+    excludes:
+      - Adjusting W-4 withholdings and calculating safe-harbor quarterly estimated tax payments (use financial/taxes-and-compliance/tax-withholding-and-estimated-payments)
+      - Preparing and interpreting balance sheets (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+    examples:
+      - Gather W-2s and 1099s
+      - File my federal return
+      - File my state return
+      - Book a tax preparer
+      - Check my refund status
+    governance: null
+  - id: financial/taxes-and-compliance/business-and-self-employment-taxes
+    name: Business and Self-Employment Taxes
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Schedule C expenses, QBI deduction, S-Corp payroll taxes, and sales-tax filings.
+    outcome: I intend to handle business taxes.
+    includes:
+      - Schedule C expenses and QBI deduction
+      - S-Corp payroll taxes and sales-tax filings
+    excludes:
+      - Gathering W-2/1099 forms and reviewing credits (use financial/taxes-and-compliance/annual-tax-preparation)
+      - Separating business banking and categorizing deductible expenses (use financial/income-and-career/freelance-and-consulting-admin/self-employed-bookkeeping)
+    examples:
+      - Fill out Schedule C
+      - Calculate self-employment tax
+      - File sales tax
+      - Check QBI eligibility
+      - Run S-corp payroll filings
+    governance: null
+  - id: financial/taxes-and-compliance/capital-gains-and-equity-taxes
+    name: Capital Gains and Equity Taxes
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Tracking cost basis, wash sales, ISO/NSO AMT exposure, and RSU tax withholding.
+    outcome: I intend to handle taxes on stock.
+    includes:
+      - Tracking cost basis and wash sales
+      - ISO/NSO AMT exposure and RSU tax withholding
+    excludes:
+      - Adjusting W-4 withholdings and calculating safe-harbor quarterly estimated tax payments (use financial/taxes-and-compliance/tax-withholding-and-estimated-payments)
+      - Asset location across accounts (use financial/investing/tax-efficient-investing)
+    examples:
+      - Calculate my capital gains
+      - Plan ISO exercise around AMT
+      - Check RSU withholding
+      - Find missing cost basis
+      - Report crypto sales
+    governance: null
+  - id: financial/taxes-and-compliance/cross-border-and-expat-taxes
+    name: Cross-Border and Expat Taxes
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Foreign income exclusions, tax treaties, FBAR reporting, and multi-jurisdiction compliance.
+    outcome: I intend to stay compliant across borders.
+    includes:
+      - Foreign income exclusions and tax treaties
+      - FBAR reporting and multi-jurisdiction compliance
+    excludes:
+      - Adjusting W-4 withholdings and calculating safe-harbor quarterly estimated tax payments (use financial/taxes-and-compliance/tax-withholding-and-estimated-payments)
+      - Treaties and sovereign immunity (use mental/law-and-legal-studies/international-and-human-rights-law)
+    examples:
+      - File an FBAR
+      - Claim the foreign earned income exclusion
+      - Read a tax treaty
+      - Report foreign accounts
+      - Work out tax residency
+    governance: null
+  - id: financial/taxes-and-compliance/deductions-and-tax-optimization
+    name: Deductions and Tax Optimization
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Itemizing vs standard deduction, HSA/FSA deductions, and charitable bunching strategies.
+    outcome: I intend to pay no more tax than I owe.
+    includes:
+      - Itemizing vs standard deduction and HSA/FSA deductions
+      - Charitable bunching strategies
+    excludes:
+      - Schedule C expenses and QBI deduction (use financial/taxes-and-compliance/business-and-self-employment-taxes)
+      - Triple-tax-advantaged HSA investing (use financial/investing/retirement-accounts/health-savings-accounts)
+    examples:
+      - Compare itemizing with the standard deduction
+      - Bunch charitable gifts
+      - Track deductible medical costs
+      - Claim education credits
+      - Plan year-end tax moves
+    governance: null
+  - id: financial/taxes-and-compliance/tax-recordkeeping-and-audits
+    name: Tax Recordkeeping and Audits
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Archiving receipts, mileage logs, basis records, and responding to tax-agency notices.
+    outcome: I intend to keep records that hold up.
+    includes:
+      - Archiving receipts and mileage logs
+      - Basis records and responding to tax-agency notices
+    excludes:
+      - Adjusting W-4 withholdings and calculating safe-harbor quarterly estimated tax payments (use financial/taxes-and-compliance/tax-withholding-and-estimated-payments)
+      - Logging daily transactions and reconciling accounts (use financial/budgeting-and-cashflow/expense-tracking)
+    examples:
+      - Scan receipts for taxes
+      - Keep a mileage log
+      - Answer an IRS notice
+      - Organize seven years of returns
+      - Prepare documents for an audit
+    governance: null
+  - id: financial/taxes-and-compliance/tax-withholding-and-estimated-payments
+    name: Tax Withholding and Estimated Payments
+    category: financial
+    parent: financial/taxes-and-compliance
+    description: Adjusting W-4 withholdings and calculating safe-harbor quarterly estimated tax payments.
+    outcome: I intend to pay the right tax during the year.
+    includes:
+      - Adjusting W-4 withholdings
+      - Calculating safe-harbor quarterly estimated tax payments
+    excludes:
+      - Gathering W-2/1099 forms and reviewing credits (use financial/taxes-and-compliance/annual-tax-preparation)
+      - Asset location across accounts (use financial/investing/tax-efficient-investing)
+    examples:
+      - Update my W-4
+      - Pay quarterly estimated taxes
+      - Check safe harbor rules
+      - Use the withholding estimator
+      - Schedule four estimated payments
+    governance: null

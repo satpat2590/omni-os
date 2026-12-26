@@ -1,0 +1,96 @@
+nodes:
+  - id: mental/performing-arts
+    name: Performing Arts
+    category: mental
+    parent: null
+    description: Acting, improvising, comedy, and voice performance for a live or recorded audience.
+    outcome: I intend to perform for an audience.
+    includes:
+      - Rehearsals and auditions across performance forms
+      - Stage confidence and performance technique
+    excludes:
+      - Studying theater history and staging (use mental/humanities/theater-and-performing-arts-studies)
+      - Singing technique (use mental/music/singing)
+    examples:
+      - Join a community theater production
+      - Find auditions near me
+      - Rehearse for the school show
+      - Take a performance workshop
+      - Film a performance reel
+    governance: null
+  - id: mental/performing-arts/acting-and-scene-work
+    name: Acting and Scene Work
+    category: mental
+    parent: mental/performing-arts
+    description: Building characters, memorizing lines, rehearsing scenes, auditions, and on-camera acting.
+    outcome: I intend to act truthfully on stage and screen.
+    includes:
+      - Character work, line memorization and scene rehearsal
+      - Monologues, auditions and on-camera technique
+    excludes:
+      - Unscripted scenes and games (use mental/performing-arts/improv)
+      - Studying theater history and staging (use mental/humanities/theater-and-performing-arts-studies)
+    examples:
+      - Prepare a monologue
+      - Learn my lines for act two
+      - Rehearse a scene with my partner
+      - Study Stanislavski
+      - Record a self-tape audition
+    governance: null
+  - id: mental/performing-arts/improv
+    name: Improv
+    category: mental
+    parent: mental/performing-arts
+    description: Unscripted scenes, yes-and listening, short-form games, and long-form improvised shows.
+    outcome: I intend to play freely and build scenes on the spot.
+    includes:
+      - Yes-and listening, short-form games and scene starts
+      - Long-form improvised shows and team practice
+    excludes:
+      - Scripted scenes and monologues (use mental/performing-arts/acting-and-scene-work)
+      - Jazz soloing (use mental/music/jazz-and-improvisation)
+    examples:
+      - Go to improv practice
+      - Play yes-and games with my improv team
+      - Perform in a short-form improv show
+      - Study the Harold format
+      - Do an improv drop-in jam
+    governance: null
+  - id: mental/performing-arts/stand-up-comedy
+    name: Stand-Up Comedy
+    category: mental
+    parent: mental/performing-arts
+    description: Writing jokes, tightening sets, open mics, crowd work, and comic timing.
+    outcome: I intend to make a room laugh.
+    includes:
+      - Joke writing, tags and set building
+      - Open mics, crowd work and comic timing
+    excludes:
+      - Prepared talks and keynotes (use social/communication-and-mentorship/public-speaking)
+      - Unscripted scenes and games (use mental/performing-arts/improv)
+    examples:
+      - Write ten new jokes
+      - Tighten my comedy set to three minutes
+      - Sign up for a comedy open mic
+      - Review the tape of my last set
+      - Practice crowd work
+    governance: null
+  - id: mental/performing-arts/voice-acting-and-narration
+    name: Voice Acting and Narration
+    category: mental
+    parent: mental/performing-arts
+    description: Character voices, audiobook narration, commercial reads, home booths, and voiceover demos.
+    outcome: I intend to tell stories with my voice.
+    includes:
+      - Character voices, commercial reads and demos
+      - Audiobook narration and voiceover technique
+    excludes:
+      - Singing technique (use mental/music/singing)
+      - Producing spoken-word shows (use mental/photography-and-film/podcasting-and-audio-storytelling)
+    examples:
+      - Record a voiceover demo
+      - Narrate a chapter of an audiobook
+      - Practice three character voices
+      - Audition for an animation voice role
+      - Read commercial copy aloud
+    governance: null

@@ -27,7 +27,9 @@ def _document():
 
 
 def _nodes():
-    return taxonomy.load_document(taxonomy.DEFAULT_TREE_PATH)["nodes"]
+    from atma.soul_tree.schema import load_tree
+
+    return [node.to_dict() for node in load_tree(taxonomy.DEFAULT_TREE_PATH).nodes]
 
 
 def _enable_whoop(db, signals=("workout", "daily_hr", "recovery")):

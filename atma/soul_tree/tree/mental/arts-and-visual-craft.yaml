@@ -1,0 +1,333 @@
+nodes:
+  - id: mental/arts-and-visual-craft
+    name: Arts and Visual Craft
+    category: mental
+    parent: null
+    description: 'Fine visual arts practice: observational drawing, painting, illustration, composition, color theory, printmaking,
+      and visual craft.'
+    outcome: I intend to cultivate expressive visual literacy and fine-art studio technique.
+    includes:
+      - Color-harmony studies, value thumbnails, museum master copies, and studio art practice
+      - Developing observational eye, visual storytelling, and personal artistic voice
+    excludes:
+      - Commercial brand logos, layout typography, or product UI (use mental/design)
+      - Camera exposure, photo retouching, or video editing (use mental/photography-and-film)
+      - Functional woodworking or garment sewing (use mental/crafts-and-making)
+    examples:
+      - Paint three small value-and-color thumbnail studies from a still-life setup
+      - Visit a fine-art museum gallery to analyze master brushwork and composition
+      - Practice mixing muted earth neutrals on a limited primary color wheel
+      - Critique weekly sketchbook spreads for silhouette clarity and focal contrast
+      - Study chiaroscuro lighting planes across draped fabric sculptures
+    governance: null
+  - id: mental/arts-and-visual-craft/art-history-and-visual-analysis
+    name: Art History and Visual Analysis
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Movements, iconography, materials, and formal critique of visual artworks.
+    outcome: I intend to understand artworks in their context.
+    includes:
+      - Movements and iconography
+      - Materials and formal critique of visual artworks
+    excludes:
+      - Observational and constructive drawing in graphite (use mental/arts-and-visual-craft/drawing-and-sketching)
+      - Theories of beauty and taste (use mental/humanities/aesthetics-and-art-philosophy)
+    examples:
+      - Compare two Annunciation paintings
+      - Read about Dutch Golden Age still lifes
+      - Write a formal analysis of a Rothko
+      - Visit the museum and study five works closely
+      - Learn to tell Baroque from Rococo
+    governance: null
+  - id: mental/arts-and-visual-craft/calligraphy-and-hand-lettering
+    name: Calligraphy and Hand Lettering
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Pointed pen, brush script, East Asian brush calligraphy, and custom letterforms.
+    outcome: I intend to write beautiful letters by hand.
+    includes:
+      - Pointed pen and brush script
+      - East Asian brush calligraphy and custom letterforms
+    excludes:
+      - Traditional pigment-and-brush painting across watercolor (use mental/arts-and-visual-craft/painting)
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+    examples:
+      - Practice copperplate strokes with a pointed pen
+      - Letter a quote in brush script
+      - Learn italic minuscules
+      - Practice the eight strokes of yong
+      - Address envelopes in calligraphy
+    governance: null
+  - id: mental/arts-and-visual-craft/collage-and-mixed-media
+    name: Collage and Mixed Media
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Combining paper, found textures, pigments, and experimental layered visual compositions.
+    outcome: I intend to combine materials into layered work.
+    includes:
+      - Combining paper and found textures
+      - Pigments and experimental layered visual compositions
+    excludes:
+      - Traditional pigment-and-brush painting across watercolor (use mental/arts-and-visual-craft/painting)
+      - Opaque layering and fast-drying blending (use mental/arts-and-visual-craft/painting/acrylic-and-gouache-painting)
+    examples:
+      - Make a collage from old magazines
+      - Layer gesso, ink and tissue paper
+      - Assemble a found-object piece
+      - Fill an art journal spread with mixed media
+      - Experiment with image transfers
+    governance: null
+  - id: mental/arts-and-visual-craft/color-theory-and-composition
+    name: Color Theory and Composition
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Hue harmony, tonal values, focal hierarchy, and visual framing principles.
+    outcome: I intend to choose color and arrange a picture on purpose.
+    includes:
+      - Hue harmony and tonal values
+      - Focal hierarchy and visual framing principles
+    excludes:
+      - Combining paper and found textures (use mental/arts-and-visual-craft/collage-and-mixed-media)
+      - Theories of beauty and taste (use mental/humanities/aesthetics-and-art-philosophy)
+    examples:
+      - Mix a twelve-step color wheel
+      - Do value thumbnails before painting
+      - Study split-complementary palettes
+      - Analyze focal points in five paintings
+      - Limit a study to three hues
+    governance: null
+  - id: mental/arts-and-visual-craft/comics-and-sequential-art
+    name: Comics and Sequential Art
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Panel pacing, visual storytelling, character sheets, storyboarding, and manga or graphic novels.
+    outcome: I intend to tell stories in panels.
+    includes:
+      - Panel pacing, visual storytelling and character sheets
+      - Storyboarding and manga or graphic novels
+    excludes:
+      - 'Creating artwork on drawing tablets and illustration software: concept art (use mental/arts-and-visual-craft/digital-illustration)'
+      - Long-form plot architecture and scene pacing (use mental/writing/creative-writing/novel-and-fiction-craft)
+    examples:
+      - Thumbnail a four-page comic
+      - Draw character turnarounds
+      - Ink a manga page
+      - Storyboard a short scene
+      - Study panel transitions
+    governance: null
+  - id: mental/arts-and-visual-craft/digital-illustration
+    name: Digital Illustration
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Creating artwork on drawing tablets and illustration software: concept art, character design, editorial
+      illustration, brush dynamics, and layer lighting.'
+    outcome: I intend to produce polished digital illustrations with strong storytelling and lighting.
+    includes:
+      - Character turnaround sheets, environment concept painting, and Procreate/Clip Studio workflows
+      - Custom digital brush rendering, multiply/overlay lighting passes, and vector artwork
+    excludes:
+      - Physical oil, watercolor, or gouache canvas painting (use mental/arts-and-visual-craft/painting)
+      - Interactive app wireframes and usability flows (use mental/design/ui-and-ux-design)
+    examples:
+      - Paint an environment concept keyframe on a pen display with atmospheric fog
+      - Render a character turnaround sheet with clean lineart and flat color layers
+      - Create a stylized editorial spot illustration in Procreate using textured brushes
+      - Practice dramatic rim-lighting passes using multiply and color-dodge blend modes
+      - Build a cohesive digital color-script strip for a short visual story
+    governance: null
+  - id: mental/arts-and-visual-craft/drawing-and-sketching
+    name: Drawing and Sketching
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Observational and constructive drawing in graphite, charcoal, or ink: gesture, anatomy, contour, shading,
+      and linear perspective.'
+    outcome: I intend to draw form, proportion, gesture, and perspective with confident line control.
+    includes:
+      - Timed figure gesture drills, portrait proportions, urban pen-and-ink sketching, and hatching
+      - Two- and three-point architectural perspective and tonal charcoal studies
+    excludes:
+      - Wet-medium brush painting in oil, acrylic, or watercolor (use mental/arts-and-visual-craft/painting)
+      - Tablet stylus raster or vector painting (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Complete thirty two-minute charcoal gesture poses from figure reference
+      - Draw a street-corner storefront in fountain pen using two-point perspective
+      - Practice cross-hatching tonal gradients on a graphite sphere and cylinder study
+      - Sketch portrait facial planes using the Loomis head construction method
+      - Fill four pocket sketchbook pages with observational ink drawings at a cafe
+    governance: null
+  - id: mental/arts-and-visual-craft/drawing-and-sketching/figure-and-portrait-drawing
+    name: Figure and Portrait Drawing
+    category: mental
+    parent: mental/arts-and-visual-craft/drawing-and-sketching
+    description: Human anatomy proportions, likeness capture, gesture poses, and life drawing.
+    outcome: I intend to draw people convincingly.
+    includes:
+      - Human anatomy proportions and likeness capture
+      - Gesture poses and life drawing
+    excludes:
+      - One- to three-point perspective (use mental/arts-and-visual-craft/drawing-and-sketching/perspective-and-architectural-sketching)
+      - Posing and studio strobes (use mental/photography-and-film/portrait-and-studio-photography)
+    examples:
+      - Do thirty two-minute gesture drawings
+      - Attend life drawing
+      - Draw a self-portrait from a mirror
+      - Study the planes of the head
+      - Draw twenty hands
+    governance: null
+  - id: mental/arts-and-visual-craft/drawing-and-sketching/ink-and-charcoal-drawing
+    name: Ink and Charcoal Drawing
+    category: mental
+    parent: mental/arts-and-visual-craft/drawing-and-sketching
+    description: Tonal charcoal rendering, cross-hatching, pen-and-ink line economy, and value studies.
+    outcome: I intend to control line and tone in ink and charcoal.
+    includes:
+      - Tonal charcoal rendering and cross-hatching
+      - Pen-and-ink line economy and value studies
+    excludes:
+      - Human anatomy proportions and likeness capture (use mental/arts-and-visual-craft/drawing-and-sketching/figure-and-portrait-drawing)
+      - RAW processing and color grading (use mental/photography-and-film/photo-editing-and-retouching)
+    examples:
+      - Do a charcoal value study
+      - Practice cross-hatching
+      - Ink a sketch with a dip pen
+      - Draw drapery in compressed charcoal
+      - Build a tonal scale in ink wash
+    governance: null
+  - id: mental/arts-and-visual-craft/drawing-and-sketching/perspective-and-architectural-sketching
+    name: Perspective and Architectural Sketching
+    category: mental
+    parent: mental/arts-and-visual-craft/drawing-and-sketching
+    description: One- to three-point perspective, urban sketching, and spatial proportion accuracy.
+    outcome: I intend to draw space accurately.
+    includes:
+      - One- to three-point perspective and urban sketching
+      - Spatial proportion accuracy
+    excludes:
+      - Human anatomy proportions and likeness capture (use mental/arts-and-visual-craft/drawing-and-sketching/figure-and-portrait-drawing)
+      - Building form and structural aesthetics (use mental/design/architecture-and-spatial-design)
+    examples:
+      - Draw a street in two-point perspective
+      - Sketch a church facade on location
+      - Construct ellipses in perspective
+      - Do an urban sketching walk
+      - Draw a room interior from memory
+    governance: null
+  - id: mental/arts-and-visual-craft/painting
+    name: Painting
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: 'Traditional pigment-and-brush painting across watercolor, gouache, acrylic, and oil: glazing, wet-on-wet
+      washes, alla prima, and plein air.'
+    outcome: I intend to express light, color temperature, and atmosphere through traditional painting.
+    includes:
+      - Painting without a chosen medium
+      - Canvas preparation, brushwork and plein-air sessions
+    excludes:
+      - Dry graphite, charcoal, or pen line drawing (use mental/arts-and-visual-craft/drawing-and-sketching)
+      - Digital tablet brushes in Procreate or Photoshop (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Prime linen panels with gesso and experiment with palette-knife textures
+      - Paint for an hour
+      - Take a painting class
+      - Copy a master painting
+      - Set up a painting corner
+    governance: null
+  - id: mental/arts-and-visual-craft/painting/acrylic-and-gouache-painting
+    name: Acrylic and Gouache Painting
+    category: mental
+    parent: mental/arts-and-visual-craft/painting
+    description: Opaque layering, fast-drying blending, matte gouache studies, and mixed media.
+    outcome: I intend to paint confidently in opaque media.
+    includes:
+      - Opaque layering and fast-drying blending
+      - Matte gouache studies and mixed media
+    excludes:
+      - Wet-on-wet washes and layering transparency (use mental/arts-and-visual-craft/painting/watercolor-painting)
+      - Combining paper and found textures (use mental/arts-and-visual-craft/collage-and-mixed-media)
+    examples:
+      - Paint a gouache landscape study
+      - Practice blending acrylics wet
+      - Do a limited-palette acrylic portrait
+      - Layer opaque highlights
+      - Paint a small gouache each day
+      - Paint an outdoor plein-air gouache landscape study during golden hour
+      - Layer translucent acrylic glazes to deepen shadow warmth on canvas
+    governance: null
+  - id: mental/arts-and-visual-craft/painting/oil-painting
+    name: Oil Painting
+    category: mental
+    parent: mental/arts-and-visual-craft/painting
+    description: Alla prima, glazing, underpainting, solvent safety, and archival oil technique.
+    outcome: I intend to paint well in oils.
+    includes:
+      - Alla prima, glazing and underpainting
+      - Solvent safety and archival oil technique
+    excludes:
+      - Opaque layering and fast-drying blending (use mental/arts-and-visual-craft/painting/acrylic-and-gouache-painting)
+      - RAW processing and color grading (use mental/photography-and-film/photo-editing-and-retouching)
+    examples:
+      - Paint alla prima from life
+      - Lay a thin umber underpainting
+      - Glaze a shadow passage
+      - Stretch and prime a canvas
+      - Clean brushes without harsh solvents
+      - Block in an alla prima oil still-life using a four-color Zorn palette
+    governance: null
+  - id: mental/arts-and-visual-craft/painting/watercolor-painting
+    name: Watercolor Painting
+    category: mental
+    parent: mental/arts-and-visual-craft/painting
+    description: Wet-on-wet washes, layering transparency, edge control, and paper moisture craft.
+    outcome: I intend to control water and transparency.
+    includes:
+      - Wet-on-wet washes and layering transparency
+      - Edge control and paper moisture craft
+    excludes:
+      - Opaque layering and fast-drying blending (use mental/arts-and-visual-craft/painting/acrylic-and-gouache-painting)
+      - Combining paper and found textures (use mental/arts-and-visual-craft/collage-and-mixed-media)
+    examples:
+      - Practice flat and graded washes
+      - Paint wet-on-wet skies
+      - Do a watercolor of my garden
+      - Lift color to recover highlights
+      - Test paper weights
+      - Practice wet-on-wet watercolor sky washes and controlled dry-brush foliage
+    governance: null
+  - id: mental/arts-and-visual-craft/printmaking
+    name: Printmaking
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Linocut, woodblock, screenprinting, etching, and hand-pulled edition prints.
+    outcome: I intend to pull prints by hand.
+    includes:
+      - Linocut, woodblock and screenprinting
+      - Etching and hand-pulled edition prints
+    excludes:
+      - Pointed pen and brush script (use mental/arts-and-visual-craft/calligraphy-and-hand-lettering)
+      - Precision paper folding and kirigami (use mental/crafts-and-making/origami-and-paper-craft)
+    examples:
+      - Carve a two-color linocut
+      - Pull an edition of ten
+      - Learn screenprinting
+      - Etch a small copper plate
+      - Register a reduction print
+    governance: null
+  - id: mental/arts-and-visual-craft/sculpture-and-3d-art
+    name: Sculpture and 3D Art
+    category: mental
+    parent: mental/arts-and-visual-craft
+    description: Clay modeling, carving, casting, assemblage, and three-dimensional spatial form.
+    outcome: I intend to make form in three dimensions.
+    includes:
+      - Clay modeling, carving and casting
+      - Assemblage and three-dimensional spatial form
+    excludes:
+      - Observational and constructive drawing in graphite (use mental/arts-and-visual-craft/drawing-and-sketching)
+      - Hands-on tactile fabrication (use mental/crafts-and-making)
+    examples:
+      - Model a head in clay
+      - Carve a small soapstone figure
+      - Cast a plaster mold
+      - Build an armature
+      - Assemble a wire sculpture
+    governance: null

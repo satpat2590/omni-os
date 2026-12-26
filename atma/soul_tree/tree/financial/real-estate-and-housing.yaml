@@ -1,0 +1,153 @@
+nodes:
+  - id: financial/real-estate-and-housing
+    name: Real Estate and Housing
+    category: financial
+    parent: null
+    description: Executing residential buying, selling, leasing, and property-ownership financial decisions.
+    outcome: I intend to make sound housing decisions.
+    includes:
+      - Executing residential buying and selling
+      - Leasing and property-ownership financial decisions
+    excludes:
+      - Wills and trusts (use financial/estate-planning)
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+    examples:
+      - Compare staying put with moving
+      - Make a five-year housing plan
+      - Learn how a home purchase works end to end
+      - Track local home prices
+      - List total housing costs
+    governance: null
+  - id: financial/real-estate-and-housing/home-buying-process
+    name: Home Buying Process
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Pre-approval, property comparables, inspections, closing costs, and purchase offers.
+    outcome: I intend to buy a home well.
+    includes:
+      - Pre-approval, property comparables and inspections
+      - Closing costs and purchase offers
+    excludes:
+      - Pricing strategy and agent negotiation (use financial/real-estate-and-housing/home-selling-and-valuation)
+      - Comparing total cost of ownership (use financial/budgeting-and-cashflow/major-purchase-planning)
+    examples:
+      - Tour three houses
+      - Get a home inspection
+      - Make an offer
+      - Review closing costs
+      - Pick a buyer's agent
+    governance: null
+  - id: financial/real-estate-and-housing/home-equity-and-renovation-roi
+    name: Home Equity and Renovation ROI
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Evaluating HELOCs, remodeling budgets, contractor bids, and resale value payback.
+    outcome: I intend to renovate with sound money.
+    includes:
+      - Evaluating HELOCs and remodeling budgets
+      - Contractor bids and resale value payback
+    excludes:
+      - Pricing strategy and agent negotiation (use financial/real-estate-and-housing/home-selling-and-valuation)
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+    examples:
+      - Compare HELOC offers
+      - Get three contractor bids
+      - Estimate a kitchen remodel's payback
+      - Set a renovation budget
+      - Check my home equity
+    governance: null
+  - id: financial/real-estate-and-housing/home-selling-and-valuation
+    name: Home Selling and Valuation
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Pricing strategy, agent negotiation, staging ROI, disclosures, and net-proceeds modeling.
+    outcome: I intend to sell a home well.
+    includes:
+      - Pricing strategy, agent negotiation and staging ROI
+      - Disclosures and net-proceeds modeling
+    excludes:
+      - Evaluating HELOCs and remodeling budgets (use financial/real-estate-and-housing/home-equity-and-renovation-roi)
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+    examples:
+      - Get a home valuation
+      - Interview listing agents
+      - Stage the living room for sale
+      - Estimate net proceeds
+      - Prepare disclosures
+    governance: null
+  - id: financial/real-estate-and-housing/property-management-operations
+    name: Property Management Operations
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Tenant screening, lease compliance, maintenance reserves, and landlord cashflow administration.
+    outcome: I intend to run rentals well.
+    includes:
+      - Tenant screening and lease compliance
+      - Maintenance reserves and landlord cashflow administration
+    excludes:
+      - Comparing rent-vs-buy economics (use financial/real-estate-and-housing/renting-and-lease-negotiation)
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+    examples:
+      - Screen tenant applications
+      - Renew a tenant's lease
+      - Set a maintenance reserve
+      - Handle a repair request
+      - Raise rent properly
+    governance: null
+  - id: financial/real-estate-and-housing/property-taxes-and-hoa-governance
+    name: Property Taxes and HOA Governance
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Auditing property tax assessments, filing appeals, and reviewing HOA reserve financials.
+    outcome: I intend to check property taxes and HOA costs.
+    includes:
+      - Auditing property tax assessments and filing appeals
+      - Reviewing HOA reserve financials
+    excludes:
+      - Evaluating HELOCs and remodeling budgets (use financial/real-estate-and-housing/home-equity-and-renovation-roi)
+      - Managing rent and mortgage (use financial/bills-and-obligations/housing-and-utility-payments)
+    examples:
+      - Appeal my property tax assessment
+      - Read the HOA's reserve study
+      - Apply for a homestead exemption
+      - Attend the HOA budget meeting
+      - Compare assessments on my street
+    governance: null
+  - id: financial/real-estate-and-housing/relocation-cost-modeling
+    name: Relocation Cost Modeling
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Comparing cost-of-living differentials, moving quotes, and tax impacts of relocating.
+    outcome: I intend to know what a move costs.
+    includes:
+      - Comparing cost-of-living differentials and moving quotes
+      - Tax impacts of relocating
+    excludes:
+      - Comparing rent-vs-buy economics (use financial/real-estate-and-housing/renting-and-lease-negotiation)
+      - Migration and population dynamics (use mental/social-sciences/human-geography-and-demography)
+    examples:
+      - Compare cost of living in two cities
+      - Get moving quotes
+      - Model state tax changes
+      - Estimate a relocation package's value
+      - Budget a cross-country move
+    governance: null
+  - id: financial/real-estate-and-housing/renting-and-lease-negotiation
+    name: Renting and Lease Negotiation
+    category: financial
+    parent: financial/real-estate-and-housing
+    description: Comparing rent-vs-buy economics, reviewing lease terms, and negotiating renewals.
+    outcome: I intend to rent on good terms.
+    includes:
+      - Comparing rent-vs-buy economics and reviewing lease terms
+      - Negotiating renewals
+    excludes:
+      - Tenant screening and lease compliance (use financial/real-estate-and-housing/property-management-operations)
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+    examples:
+      - Negotiate my lease renewal
+      - Compare renting and buying
+      - Read a lease before signing
+      - Tour apartments
+      - Ask for a rent reduction
+    governance: null

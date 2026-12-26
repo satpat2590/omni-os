@@ -1,0 +1,413 @@
+nodes:
+  - id: social/communication-and-mentorship
+    name: Communication and Mentorship
+    category: social
+    parent: null
+    description: Developing spoken presence, persuasive clarity, empathetic leadership, and constructive dialogue skills.
+    outcome: I intend to improve my interpersonal communication and leadership skills.
+    includes:
+      - General communication workshops, storytelling craft, facilitation, and leadership communication study
+      - Cross-cutting spoken and interpersonal skill building
+    excludes:
+      - Prepared speeches/presentations (use public-speaking), mentoring (use mentoring-and-coaching), or conflict/listening
+        (use interpersonal-and-conflict)
+      - Written essays or documentation (use mental/writing/*)
+    examples:
+      - Practice concise executive storytelling structure
+      - Facilitate a structured team retrospective smoothly
+      - Study clear persuasive framing for group discussions
+      - Refine vocal clarity and pacing during meetings
+      - Review notes from a communication leadership workshop
+    governance: null
+  - id: social/communication-and-mentorship/conversational-skill
+    name: Conversational Skill
+    category: social
+    parent: social/communication-and-mentorship
+    description: Opening conversations, asking curious follow-up questions, sustaining engaging small talk, and navigating
+      everyday social dialogue.
+    outcome: I intend to build ease, warmth, and depth in everyday conversations.
+    includes:
+      - Conversation starters, open-ended questions, and keeping casual dialogue flowing
+      - Graceful topic transitions, humor timing, and mingling comfortably at gatherings
+    excludes:
+      - Formal stage speeches or slide decks (use social/communication-and-mentorship/public-speaking)
+      - Resolving heated disputes or setting firm personal limits (use social/communication-and-mentorship/interpersonal-and-conflict)
+      - Networking specifically for job leads or referrals (use social/professional-network)
+    examples:
+      - Practice asking thoughtful open-ended follow-up questions at a dinner party
+      - Work on smoothly joining a small group conversation without interrupting
+      - Prepare three light curiosity prompts for casual hallway chats
+      - Notice and reduce filler words during relaxed social banter
+      - Practice graceful ways to exit a conversation warmly
+    governance: null
+  - id: social/communication-and-mentorship/cross-cultural-communication
+    name: Cross-Cultural Communication
+    category: social
+    parent: social/communication-and-mentorship
+    description: Navigating high- and low-context cultural norms, international etiquette, directness differences, and global
+      collaboration styles.
+    outcome: I intend to communicate respectfully and effectively across cultural boundaries.
+    includes:
+      - Adapting direct versus indirect feedback styles for multicultural groups
+      - Learning regional greeting customs, hosting etiquette, and intercultural norms
+    excludes:
+      - Studying foreign vocabulary or grammar rules (use mental/languages/*)
+      - Everyday casual small talk within a familiar cultural setting (use social/communication-and-mentorship/conversational-skill)
+    examples:
+      - Study high-context versus low-context meeting norms before an overseas trip
+      - Review business card exchange and bowing customs for international hosts
+      - Adapt team feedback phrasing for colleagues from indirect-communication cultures
+      - Compare cultural expectations around punctuality and hospitality traditions
+      - Prepare culturally mindful holiday greetings for a distributed global team
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict
+    name: Interpersonal and Conflict
+    category: social
+    parent: social/communication-and-mentorship
+    description: Active listening, navigating difficult conversations, setting boundaries, and resolving interpersonal friction.
+    outcome: I intend to navigate a difficult conversation or strengthen active listening.
+    includes:
+      - Addressing roommate/neighbor/workplace friction constructively, setting healthy boundaries, and mediation
+      - Practicing nonviolent communication, empathetic listening, and giving candid feedback
+    excludes:
+      - Stage presentations and speeches (use public-speaking)
+      - Date nights with a romantic partner (use social/romantic-and-partner)
+      - Dedicated active listening, boundary setting, or structured peer feedback practice (use the dedicated child nodes)
+    examples:
+      - Have a calm conversation with roommate about quiet hours
+      - Practice active listening without interrupting during feedback
+      - Prepare respectful boundary language for a tricky discussion
+      - De-escalate misunderstanding with a project collaborator
+      - Apply nonviolent communication framing to a tense issue
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/active-listening
+    name: Active Listening
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Giving undivided attention, paraphrasing emotions accurately, suspending premature advice, and validating
+      another person's perspective.
+    outcome: I intend to listen deeply so others feel genuinely heard and understood.
+    includes:
+      - Reflective paraphrasing, summarizing key concerns, and checking comprehension
+      - Holding silent space without jumping to problem-solving or interrupting
+    excludes:
+      - Saying no or enforcing personal limits (use social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting)
+      - Delivering structured performance critique (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+    examples:
+      - Practice reflective paraphrasing during a one-on-one conversation
+      - Pause five seconds before responding so the speaker finishes their thought
+      - Ask whether someone wants empathy or advice before offering solutions
+      - Take mental notes of emotional cues while listening without multitasking
+      - Summarize a colleague's concern back to them to confirm understanding
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting
+    name: Boundary Setting
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Declining requests clearly, protecting personal time and emotional bandwidth, and communicating firm limits
+      calmly without guilt.
+    outcome: I intend to set and uphold healthy interpersonal boundaries respectfully.
+    includes:
+      - Saying no cleanly without over-explaining or apologizing excessively
+      - Clarifying availability, scope limits, and respectful behavior expectations
+    excludes:
+      - Reflective listening without asserting limits (use social/communication-and-mentorship/interpersonal-and-conflict/active-listening)
+      - Constructive skill or work critique (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+    examples:
+      - Draft a polite firm refusal for an overcommitted weekend favor
+      - Clarify after-hours messaging limits with a demanding collaborator
+      - Practice saying no cleanly without inventing elaborate excuses
+      - Set respectful visitation timing expectations with relatives before holidays
+      - Rehearse holding a personal limit calmly when someone pushes back
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/conflict-resolution
+    name: Conflict Resolution
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: De-escalating disputes, uncovering shared interests, and repairing trust after friction.
+    outcome: I intend to resolve conflict and rebuild trust.
+    includes:
+      - De-escalating disputes and uncovering shared interests
+      - Repairing trust after friction
+    excludes:
+      - Declining requests clearly and protecting personal time and emotional bandwidth (use social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting)
+      - Making up with a partner after an argument (use social/romantic-and-partner/couples-conflict-repair)
+    examples:
+      - Talk through a disagreement with a colleague
+      - Find the shared interest in a dispute
+      - Apologize and make a repair plan
+      - De-escalate a tense exchange
+      - Practice nonviolent communication
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/difficult-conversations
+    name: Difficult Conversations
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Delivering hard news, addressing tension directly, and staying grounded under emotion.
+    outcome: I intend to say hard things well.
+    includes:
+      - Delivering hard news and addressing tension directly
+      - Staying grounded under emotion
+    excludes:
+      - Delivering specific and actionable (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+      - Communicating calmly during transitions (use social/leadership-and-management/change-and-crisis-leadership)
+    examples:
+      - Plan how to deliver bad news
+      - Rehearse telling my boss I'm leaving
+      - Raise a sensitive issue calmly
+      - Script the first sentence of a hard talk
+      - Stay calm when the other person cries
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback
+    name: Giving and Receiving Feedback
+    category: social
+    parent: social/communication-and-mentorship/interpersonal-and-conflict
+    description: Delivering specific, actionable, compassionate critique and receiving candid evaluation non-defensively to
+      grow.
+    outcome: I intend to exchange candid, constructive feedback with poise and care.
+    includes:
+      - Structuring behavior-impact-request critiques for peers and collaborators
+      - Soliciting honest blind-spot feedback and thanking critics without defensiveness
+    excludes:
+      - Long-term career guidance for a junior mentee (use social/communication-and-mentorship/mentoring-and-coaching)
+      - Protecting personal availability limits (use social/communication-and-mentorship/interpersonal-and-conflict/boundary-setting)
+    examples:
+      - Prepare specific situation-behavior-impact notes before a peer critique
+      - Ask a trusted teammate for one blind spot to improve this quarter
+      - Practice responding to sharp criticism with curiosity instead of defensiveness
+      - Balance concrete praise and one clear growth suggestion in a review
+      - Follow up after delivering tough feedback to support next steps
+    governance: null
+  - id: social/communication-and-mentorship/interpersonal-written-messages
+    name: Interpersonal Written Messages
+    category: social
+    parent: social/communication-and-mentorship
+    description: Writing thoughtful emails, sensitive messages, thank-you notes, and clear async updates.
+    outcome: I intend to write to people with care.
+    includes:
+      - Writing thoughtful emails and sensitive messages
+      - Thank-you notes and clear async updates
+    excludes:
+      - Active listening and navigating difficult conversations (use social/communication-and-mentorship/interpersonal-and-conflict)
+      - Consistent one-on-one catch-ups (use social/friendships/close-friend-maintenance)
+    examples:
+      - Write a thank-you note
+      - Draft a sensitive email
+      - Reply to messages I've left waiting
+      - Write a clear update to the group
+      - Reword a blunt message
+    governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching
+    name: Mentoring and Coaching
+    category: social
+    parent: social/communication-and-mentorship
+    description: Mentoring junior peers, holding office hours, advising mentees, and coaching others' growth.
+    outcome: I intend to mentor, advise, or coach someone.
+    includes:
+      - 1:1 mentorship sessions, advising junior engineers/students, reviewing a mentee's career plan, and office hours
+      - Giving constructive developmental coaching and sponsorship
+    excludes:
+      - Casual peer networking chats (use social/professional-network/peer-outreach)
+      - Direct charity labor volunteering (use social/community-and-volunteering/volunteering-and-service)
+    examples:
+      - Hold weekly office hours for junior teammates
+      - Meet with my mentee to discuss career goals
+      - Give portfolio feedback to a university student mentee
+      - Coach a newer colleague on leading design reviews
+      - Prepare constructive growth check-in notes for a direct report
+    governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching/career-mentorship
+    name: Career Mentorship
+    category: social
+    parent: social/communication-and-mentorship/mentoring-and-coaching
+    description: Guiding mentees through role growth, career decisions, and long-term skill building.
+    outcome: I intend to help someone grow in their career.
+    includes:
+      - Guiding mentees through role growth and career decisions
+      - Long-term skill building
+    excludes:
+      - Holding structured advisory sessions (use social/communication-and-mentorship/mentoring-and-coaching/peer-advising-and-office-hours)
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+    examples:
+      - Meet my mentee monthly
+      - Review a mentee's career plan
+      - Share how I chose my path
+      - Help a junior prepare for promotion
+      - Connect a mentee to a sponsor
+    governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching/coaching-conversations
+    name: Coaching Conversations
+    category: social
+    parent: social/communication-and-mentorship/mentoring-and-coaching
+    description: Using open-ended inquiry and accountability check-ins to unlock others' own solutions.
+    outcome: I intend to coach with questions.
+    includes:
+      - Using open-ended inquiry
+      - Accountability check-ins to unlock others' own solutions
+    excludes:
+      - Holding structured advisory sessions (use social/communication-and-mentorship/mentoring-and-coaching/peer-advising-and-office-hours)
+      - Setting clear expectations and writing fair evaluations (use social/leadership-and-management/performance-coaching-and-reviews)
+    examples:
+      - Practice open questions
+      - Use the GROW model
+      - Hold a 20-minute coaching session
+      - Resist giving advice for ten minutes
+      - Follow up on a coachee's commitment
+    governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching/peer-advising-and-office-hours
+    name: Peer Advising and Office Hours
+    category: social
+    parent: social/communication-and-mentorship/mentoring-and-coaching
+    description: Holding structured advisory sessions, code or portfolio critiques, and informal Q&A support.
+    outcome: I intend to give useful help to peers.
+    includes:
+      - Holding structured advisory sessions and code or portfolio critiques
+      - Informal Q&A support
+    excludes:
+      - Using open-ended inquiry and accountability check-ins to unlock others' own solutions (use social/communication-and-mentorship/mentoring-and-coaching/coaching-conversations)
+      - Participating in recurring founder (use social/professional-network/mastermind-and-peer-advisory-groups)
+    examples:
+      - Hold weekly office hours
+      - Critique a peer's portfolio
+      - Answer questions in the study group
+      - Review a junior's code with them
+      - Host a drop-in help session
+    governance: null
+  - id: social/communication-and-mentorship/nonverbal-presence
+    name: Nonverbal Presence
+    category: social
+    parent: social/communication-and-mentorship
+    description: Eye contact, vocal projection, posture, pacing, and calm physical presence in conversation.
+    outcome: I intend to be present and at ease.
+    includes:
+      - Eye contact, vocal projection and posture
+      - Pacing and calm physical presence in conversation
+    excludes:
+      - Writing thoughtful emails and sensitive messages (use social/communication-and-mentorship/interpersonal-written-messages)
+      - Vocal warmups and breath support (use mental/music/singing)
+    examples:
+      - Practice steady eye contact
+      - Slow my speaking pace
+      - Record my posture on video
+      - Hold a pause without filling it
+      - Notice my hands while talking
+    governance: null
+  - id: social/communication-and-mentorship/persuasion-and-rhetoric
+    name: Persuasion and Rhetoric
+    category: social
+    parent: social/communication-and-mentorship
+    description: Structuring compelling arguments, framing proposals around audience incentives, and applying classical rhetorical
+      craft ethically.
+    outcome: I intend to persuade audiences ethically with clear logic and compelling framing.
+    includes:
+      - Framing proposals, anticipating counterarguments, and structuring ethos-pathos-logos appeals
+      - Rhetorical devices, consensus-building pitches, and persuasive advocacy in discussions
+    excludes:
+      - Stage posture, microphone technique, or slide delivery mechanics (use social/communication-and-mentorship/public-speaking)
+      - Commercial sales pipeline tracking or closing revenue deals (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Written essay drafting or editorial copyediting (use mental/writing/*)
+    examples:
+      - Map out stakeholder objections and counterarguments for a policy proposal
+      - Study Aristotle's rhetorical appeals to sharpen a persuasive pitch
+      - Reframe a project pitch around the decision-maker's top priorities
+      - Practice steel-manning an opposing viewpoint before presenting a rebuttal
+      - Analyze classic speeches for persuasive cadence and framing patterns
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking
+    name: Public Speaking
+    category: social
+    parent: social/communication-and-mentorship
+    description: Rehearsing presentations, lightning talks, keynotes, Toastmasters speeches, and stage delivery.
+    outcome: I intend to practice or deliver a public presentation or speech.
+    includes:
+      - Speaking clubs and general speech practice
+      - Reducing filler words and stage nerves
+    excludes:
+      - Singing vocal technique (use mental/music/singing)
+      - One-on-one hard conversations (use interpersonal-and-conflict)
+    examples:
+      - Practice public speaking
+      - Polish live demo delivery before stakeholder showcase
+      - Join a public speaking club
+      - Get over my fear of speaking
+      - Take a public speaking course
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking/impromptu-speaking-and-q-and-a
+    name: Impromptu Speaking and Q and A
+    category: social
+    parent: social/communication-and-mentorship/public-speaking
+    description: Thinking clearly on your feet, handling tough audience questions, and crisp off-the-cuff answers.
+    outcome: I intend to think on my feet.
+    includes:
+      - Thinking clearly on your feet and handling tough audience questions
+      - Crisp off-the-cuff answers
+    excludes:
+      - Rehearsing full talks and stage movement (use social/communication-and-mentorship/public-speaking/keynote-and-stage-delivery)
+      - Opening conversations and asking curious follow-up questions (use social/communication-and-mentorship/conversational-skill)
+    examples:
+      - Do a Table Topics round
+      - Answer five random questions aloud
+      - Practice handling a hostile question
+      - Give a one-minute unprepared talk
+      - Use a simple answer structure
+      - Attend weekly Toastmasters table-topics meeting
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking/keynote-and-stage-delivery
+    name: Keynote and Stage Delivery
+    category: social
+    parent: social/communication-and-mentorship/public-speaking
+    description: Rehearsing full talks, stage movement, timing, and audience engagement at scale.
+    outcome: I intend to deliver a talk on stage.
+    includes:
+      - Rehearsing full talks and stage movement
+      - Timing and audience engagement at scale
+    excludes:
+      - Structuring memorable narrative arcs (use social/communication-and-mentorship/public-speaking/presentation-storytelling)
+      - Setting crisp agendas and managing time (use social/collaboration-and-facilitation/meeting-facilitation)
+    examples:
+      - Rehearse my keynote standing up
+      - Time a full run-through
+      - Practice stage movement
+      - Do a tech check
+      - Record my talk and review it
+      - Rehearse ten-minute conference lightning talk aloud
+      - Record keynote presentation run-through to check pacing
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking/panel-moderation-and-hosting
+    name: Panel Moderation and Hosting
+    category: social
+    parent: social/communication-and-mentorship/public-speaking
+    description: Guiding multi-speaker discussions, balancing airtime, and keeping live events energized.
+    outcome: I intend to host live discussions.
+    includes:
+      - Guiding multi-speaker discussions and balancing airtime
+      - Keeping live events energized
+    excludes:
+      - Thinking clearly on your feet (use social/communication-and-mentorship/public-speaking/impromptu-speaking-and-q-and-a)
+      - Curating guest lists and warm ambiance (use social/hospitality-and-etiquette/hosting-dinners-and-gatherings)
+    examples:
+      - Prepare panel questions
+      - Balance airtime among speakers
+      - Host an evening event
+      - Write speaker intros
+      - Practice wrapping up on time
+    governance: null
+  - id: social/communication-and-mentorship/public-speaking/presentation-storytelling
+    name: Presentation Storytelling
+    category: social
+    parent: social/communication-and-mentorship/public-speaking
+    description: Structuring memorable narrative arcs, openings, visual slides, and persuasive calls to action.
+    outcome: I intend to present a clear story.
+    includes:
+      - Structuring memorable narrative arcs and openings
+      - Visual slides and persuasive calls to action
+    excludes:
+      - Rehearsing full talks and stage movement (use social/communication-and-mentorship/public-speaking/keynote-and-stage-delivery)
+      - Episode structuring and vocal recording (use mental/photography-and-film/podcasting-and-audio-storytelling)
+    examples:
+      - Rebuild slides around one message
+      - Write a stronger opening
+      - Add a story to my pitch
+      - Cut my deck to ten slides
+      - Practice the call to action
+    governance: null

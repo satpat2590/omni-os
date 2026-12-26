@@ -1,0 +1,273 @@
+nodes:
+  - id: mental/crafts-and-making
+    name: Crafts and Making
+    category: mental
+    parent: null
+    description: Hands-on tactile fabrication, workshop craft, textile making, digital fabrication, and skilled physical restoration.
+    outcome: I intend to design and fabricate durable physical objects with hands-on craft skill.
+    includes:
+      - Workshop tool mastery, material selection, prototyping jigs, and maker builds
+      - Cross-disciplinary physical crafting spanning wood, textiles, fabrication, and repair
+    excludes:
+      - Fine-art drawing, painting, or visual illustration (use mental/arts-and-visual-craft)
+      - Electronic circuit design or embedded microcontrollers (use mental/computer-science/hardware-and-electronics)
+      - Routine household chores like cleaning or dishes (out of scope)
+    examples:
+      - Sketch cut lists and material tolerances for a weekend workshop build
+      - Organize hand planes, calipers, and chisels at a home maker workbench
+      - Test leather and brass fastener prototypes for a custom carry pouch
+      - Compare epoxy, polyurethane, and beeswax finishes on scrap test pieces
+      - Document step-by-step build notes from a collaborative makerspace project
+    governance: null
+  - id: mental/crafts-and-making/3d-printing-and-cad-modeling
+    name: 3D Printing and CAD Modeling
+    category: mental
+    parent: mental/crafts-and-making
+    description: Parametric 3D CAD design, tolerance engineering, FDM/resin slicing calibration, and functional rapid prototyping.
+    outcome: I intend to model accurate parametric parts and fabricate clean 3D prints.
+    includes:
+      - Designing parametric brackets, enclosures, and assemblies in Fusion, Onshape, or FreeCAD
+      - Calibrating slicer layer height, bed adhesion, PETG/PLA profiles, and print tolerances
+    excludes:
+      - PCB soldering and firmware debugging (use mental/computer-science/hardware-and-electronics)
+      - Traditional lumber woodworking (use mental/crafts-and-making/woodworking-and-carpentry)
+    examples:
+      - Model a parametric snap-fit sensor enclosure in Fusion 360 with 0.2mm clearance
+      - Calibrate pressure advance and flow ratio for a new matte PETG filament spool
+      - Iterate a custom desk cable-routing clip after testing tolerances with calipers
+      - Slice a multi-part mechanical gear print with tree supports and brim adhesion
+      - Inspect resin print exposure times and post-cure miniature enclosure parts
+    tag_dependencies:
+      - mental/computer-science/hardware-and-electronics
+    governance: null
+  - id: mental/crafts-and-making/bookbinding
+    name: Bookbinding
+    category: mental
+    parent: mental/crafts-and-making
+    description: Signature folding, case binding, Japanese stab binding, and handmade journals.
+    outcome: I intend to make books by hand.
+    includes:
+      - Signature folding and case binding
+      - Japanese stab binding and handmade journals
+    excludes:
+      - Precision paper folding and kirigami (use mental/crafts-and-making/origami-and-paper-craft)
+      - Pointed pen and brush script (use mental/arts-and-visual-craft/calligraphy-and-hand-lettering)
+    examples:
+      - Fold and sew signatures
+      - Bind a hardcover journal
+      - Learn Japanese stab binding
+      - Make book cloth
+      - Repair a loose spine
+    governance: null
+  - id: mental/crafts-and-making/ceramics-and-pottery
+    name: Ceramics and Pottery
+    category: mental
+    parent: mental/crafts-and-making
+    description: Wheel throwing, handbuilding, trimming, glazing chemistry, and kiln firing.
+    outcome: I intend to throw and glaze pots.
+    includes:
+      - Wheel throwing, handbuilding and trimming
+      - Glazing chemistry and kiln firing
+    excludes:
+      - Soldering and stone setting (use mental/crafts-and-making/jewelry-and-metalsmithing)
+      - 'Deliberate hands-on culinary craftsmanship: classical cooking technique (use physical/culinary-arts)'
+    examples:
+      - Center clay on the wheel
+      - Throw a set of bowls
+      - Trim a foot ring
+      - Mix and test glazes
+      - Handbuild a slab vase
+    governance: null
+  - id: mental/crafts-and-making/embroidery-and-weaving
+    name: Embroidery and Weaving
+    category: mental
+    parent: mental/crafts-and-making
+    description: Hand embroidery, cross-stitch, tapestry loom weaving, and decorative textile art.
+    outcome: I intend to make textile art by hand.
+    includes:
+      - Hand embroidery and cross-stitch
+      - Tapestry loom weaving and decorative textile art
+    excludes:
+      - Garment construction and pattern drafting (use mental/crafts-and-making/sewing-and-tailoring)
+      - Vertical silks and lyra hoop (use physical/gymnastics-and-acrobatics/aerial-silks-and-circus-arts)
+    examples:
+      - Stitch a sampler
+      - Learn satin stitch
+      - Warp a small loom
+      - Finish a cross-stitch pattern
+      - Weave a tapestry
+    governance: null
+  - id: mental/crafts-and-making/glass-and-mosaic-craft
+    name: Glass and Mosaic Craft
+    category: mental
+    parent: mental/crafts-and-making
+    description: Stained glass cutting, copper foiling, fused glass, and tile mosaic design.
+    outcome: I intend to make art from glass and tile.
+    includes:
+      - Stained glass cutting and copper foiling
+      - Fused glass and tile mosaic design
+    excludes:
+      - Soldering and stone setting (use mental/crafts-and-making/jewelry-and-metalsmithing)
+      - Combining paper and found textures (use mental/arts-and-visual-craft/collage-and-mixed-media)
+    examples:
+      - Cut stained glass
+      - Foil and solder a panel
+      - Lay a mosaic tabletop
+      - Fuse a glass dish
+      - Design a mosaic pattern
+    governance: null
+  - id: mental/crafts-and-making/home-repair-and-restoration-craft
+    name: Home Repair and Restoration Craft
+    category: mental
+    parent: mental/crafts-and-making
+    description: 'Deliberate DIY home trade skills and restoration craft: drywall patching, tile setting, basic plumbing/fixture
+      installs, and antique restoration.'
+    outcome: I intend to diagnose and execute skilled home repairs and restoration projects safely.
+    includes:
+      - Replacing faucets, patching drywall seamlessly, regrouting tile, and wiring light switches
+      - Refinishing vintage hardware, restoring sash windows, and learning residential trade craft
+    excludes:
+      - Routine household chores like cleaning, laundry, or mowing (out of scope)
+      - Fine furniture joinery from rough lumber (use mental/crafts-and-making/woodworking-and-carpentry)
+    examples:
+      - Replace a leaking kitchen sink cartridge and test compression shutoff valves
+      - Tape, feather-mud, and sand a seamless drywall patch before priming
+      - Wire a grounded dimmer switch after verifying zero voltage with a multimeter
+      - Regrout cracked bathroom tile seams and apply silicone perimeter caulk
+      - Strip old paint and restore brass hinges on a vintage wooden interior door
+    governance: null
+  - id: mental/crafts-and-making/jewelry-and-metalsmithing
+    name: Jewelry and Metalsmithing
+    category: mental
+    parent: mental/crafts-and-making
+    description: Soldering, stone setting, wire wrapping, forging, and small-scale metalwork.
+    outcome: I intend to make jewelry and small metalwork.
+    includes:
+      - Soldering, stone setting and wire wrapping
+      - Forging and small-scale metalwork
+    excludes:
+      - 'Hand-tool and machine woodworking: joinery (use mental/crafts-and-making/woodworking-and-carpentry)'
+      - Alternate picking and bending (use mental/music/guitar/electric-and-lead-guitar)
+    examples:
+      - Solder a silver ring
+      - Set a cabochon
+      - Wire-wrap a pendant
+      - Forge a copper bracelet
+      - Saw-pierce a brass earring
+    governance: null
+  - id: mental/crafts-and-making/knitting-and-crochet
+    name: Knitting and Crochet
+    category: mental
+    parent: mental/crafts-and-making
+    description: Yarn gauge, stitch patterns, lace, cables, amigurumi, and handmade fiber garments.
+    outcome: I intend to make things from yarn.
+    includes:
+      - Yarn gauge, stitch patterns and lace
+      - Cables, amigurumi and handmade fiber garments
+    excludes:
+      - Hand embroidery and cross-stitch (use mental/crafts-and-making/embroidery-and-weaving)
+      - Garment silhouettes and pattern drafting (use mental/design/fashion-and-apparel-design)
+    examples:
+      - Knit a scarf
+      - Crochet an amigurumi bear
+      - Learn cable stitches
+      - Block a finished sweater
+      - Read a lace chart
+    governance: null
+  - id: mental/crafts-and-making/leatherworking
+    name: Leatherworking
+    category: mental
+    parent: mental/crafts-and-making
+    description: Pattern cutting, saddle stitching, edge burnishing, tooling, and durable leather goods.
+    outcome: I intend to make durable leather goods.
+    includes:
+      - Pattern cutting, saddle stitching and edge burnishing
+      - Tooling and durable leather goods
+    excludes:
+      - 'Hand-tool and machine woodworking: joinery (use mental/crafts-and-making/woodworking-and-carpentry)'
+      - Precision chopping and julienne (use physical/culinary-arts/knife-skills-and-prep-craft)
+    examples:
+      - Saddle-stitch a wallet
+      - Cut a belt pattern
+      - Burnish edges
+      - Tool a floral design
+      - Make a card holder
+    governance: null
+  - id: mental/crafts-and-making/model-building-and-miniatures
+    name: Model Building and Miniatures
+    category: mental
+    parent: mental/crafts-and-making
+    description: Scale kits, diorama terrain, fine brush painting, and precision miniature assembly.
+    outcome: I intend to build and paint detailed models.
+    includes:
+      - Scale kits and diorama terrain
+      - Fine brush painting and precision miniature assembly
+    excludes:
+      - Precision paper folding and kirigami (use mental/crafts-and-making/origami-and-paper-craft)
+      - Clay modeling and carving (use mental/arts-and-visual-craft/sculpture-and-3d-art)
+    examples:
+      - Paint a squad of miniatures
+      - Assemble a 1:48 aircraft kit
+      - Build diorama terrain
+      - Practice edge highlighting
+      - Weather a model tank
+    governance: null
+  - id: mental/crafts-and-making/origami-and-paper-craft
+    name: Origami and Paper Craft
+    category: mental
+    parent: mental/crafts-and-making
+    description: Precision paper folding, kirigami, papermaking, and architectural paper models.
+    outcome: I intend to fold and shape paper precisely.
+    includes:
+      - Precision paper folding and kirigami
+      - Papermaking and architectural paper models
+    excludes:
+      - Scale kits and diorama terrain (use mental/crafts-and-making/model-building-and-miniatures)
+      - Linocut and woodblock (use mental/arts-and-visual-craft/printmaking)
+    examples:
+      - Fold a paper crane
+      - Learn a modular kusudama
+      - Cut a kirigami card
+      - Make paper from scraps
+      - Fold a tessellation
+    governance: null
+  - id: mental/crafts-and-making/sewing-and-tailoring
+    name: Sewing and Tailoring
+    category: mental
+    parent: mental/crafts-and-making
+    description: Garment construction, pattern drafting, sewing-machine mastery, textile alterations, mending craft, and custom
+      tailoring.
+    outcome: I intend to sew, fit, and tailor well-constructed garments and textile goods.
+    includes:
+      - Reading sewing patterns, cutting fabric grainlines, french seams, and zipper insertion
+      - Hemming trousers, adjusting garment dart fit, and visible sashiko textile mending
+    excludes:
+      - Woodworking or structural house repair (use mental/crafts-and-making/woodworking-and-carpentry)
+      - Digital graphic or UI layout design (use mental/design/graphic-design)
+    examples:
+      - Draft a muslin bodice mockup to adjust shoulder seam and dart placement
+      - Install an invisible back zipper cleanly on a linen summer dress
+      - Tailor wool trousers by taking in the waist and blind-stitching the hem
+      - Reinforce worn denim knees using decorative Japanese sashiko stitching
+      - Calibrate sewing-machine bobbin tension and practice even French seams
+    governance: null
+  - id: mental/crafts-and-making/woodworking-and-carpentry
+    name: Woodworking and Carpentry
+    category: mental
+    parent: mental/crafts-and-making
+    description: 'Hand-tool and machine woodworking: joinery, furniture building, woodturning, cabinetmaking, finishing, and
+      safe shop craft.'
+    outcome: I intend to build accurate, heirloom-quality wooden pieces through sound joinery.
+    includes:
+      - Cutting dovetails, mortise-and-tenon joints, milling lumber, and furniture glue-ups
+      - Sharpening chisels, tuning hand planes, and applying oil or lacquer wood finishes
+    excludes:
+      - General plumbing, electrical, or drywall home maintenance (use mental/crafts-and-making/home-repair-and-restoration-craft)
+      - 3D-printed plastic CAD models (use mental/crafts-and-making/3d-printing-and-cad-modeling)
+    examples:
+      - Lay out and hand-cut through-dovetail joints on walnut box sides
+      - Joint and plane rough-sawn white oak boards flat for a dining tabletop
+      - Set up a table-saw crosscut sled to verify dead-square ninety-degree cuts
+      - Glue up mortise-and-tenon legs for a sturdy workbench stool
+      - Sand through 220 grit and rub tung oil onto a finished bookshelf
+    governance: null

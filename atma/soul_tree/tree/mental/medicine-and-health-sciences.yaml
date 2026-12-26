@@ -1,0 +1,248 @@
+nodes:
+  - id: mental/medicine-and-health-sciences
+    name: Medicine and Health Sciences
+    category: mental
+    parent: null
+    description: Academic and clinical study of human and animal disease, therapeutics, and public health.
+    outcome: I intend to study health and disease.
+    includes:
+      - Academic and clinical study of human and animal disease and therapeutics
+      - Public health
+    excludes:
+      - Scientific methodology and experimental design (use mental/science)
+      - Broad life sciences spanning ecology (use mental/science/biology-and-neuroscience)
+    examples:
+      - Take an intro to health sciences course
+      - Prepare for the MCAT
+      - Learn medical terminology
+      - Read a clinical review
+      - Plan my pre-med study
+    governance: null
+  - id: mental/medicine-and-health-sciences/bioethics-and-medical-humanities
+    name: Bioethics and Medical Humanities
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Informed consent, clinical trial ethics, resource allocation, and medical decision ethics.
+    outcome: I intend to weigh hard medical choices.
+    includes:
+      - Informed consent and clinical trial ethics
+      - Resource allocation and medical decision ethics
+    excludes:
+      - Clinical data standards and EHR interoperability (use mental/medicine-and-health-sciences/health-informatics)
+      - Normative frameworks and virtue ethics (use mental/humanities/philosophy/ethics-and-moral-philosophy)
+    examples:
+      - Study informed consent cases
+      - Discuss organ allocation
+      - Read about clinical trial ethics
+      - Analyze an end-of-life case
+      - Read a physician's memoir critically
+    governance: null
+  - id: mental/medicine-and-health-sciences/clinical-medicine
+    name: Clinical Medicine
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Pathophysiology, differential diagnosis, internal medicine, and evidence-based treatment.
+    outcome: I intend to diagnose and treat.
+    includes:
+      - Pathophysiology and differential diagnosis
+      - Internal medicine and evidence-based treatment
+    excludes:
+      - Patient assessment and triage workflows (use mental/medicine-and-health-sciences/nursing-and-clinical-care-science)
+      - Psychopathology frameworks and evidence-based therapies (use mental/social-sciences/psychology/clinical-and-abnormal-psychology)
+    examples:
+      - Work through a differential for chest pain
+      - Do UWorld questions
+      - Study heart failure
+      - Practice an OSCE
+      - Review antibiotic choices
+    governance: null
+  - id: mental/medicine-and-health-sciences/dentistry-and-oral-sciences
+    name: Dentistry and Oral Sciences
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Oral pathology, periodontology, prosthodontics, and clinical dental science.
+    outcome: I intend to study dental science.
+    includes:
+      - Oral pathology and periodontology
+      - Prosthodontics and clinical dental science
+    excludes:
+      - Animal anatomy and clinical veterinary diagnostics (use mental/medicine-and-health-sciences/veterinary-medicine)
+      - Daily flossing and brushing technique (use physical/preventive-health/oral-health-habits)
+    examples:
+      - Study tooth morphology
+      - Learn periodontal staging
+      - Prepare for the DAT
+      - Practice a crown prep
+      - Review oral pathology
+    governance: null
+  - id: mental/medicine-and-health-sciences/health-informatics
+    name: Health Informatics
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Clinical data standards, EHR interoperability, medical AI safety, and health systems.
+    outcome: I intend to use data in healthcare.
+    includes:
+      - Clinical data standards and EHR interoperability
+      - Medical AI safety and health systems
+    excludes:
+      - Patient assessment and triage workflows (use mental/medicine-and-health-sciences/nursing-and-clinical-care-science)
+      - Monitoring credit reports and protecting against fraud (use financial/debt-and-credit/credit-health)
+    examples:
+      - Learn FHIR
+      - Map ICD-10 codes
+      - Study EHR workflows
+      - Evaluate a clinical AI model
+      - Learn HL7
+    governance: null
+  - id: mental/medicine-and-health-sciences/kinesiology-and-exercise-science
+    name: Kinesiology and Exercise Science
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Biomechanics, exercise physiology, motor learning, and physiological training adaptation.
+    outcome: I intend to study how bodies move and adapt.
+    includes:
+      - Biomechanics and exercise physiology
+      - Motor learning and physiological training adaptation
+    excludes:
+      - Orthopedic physical therapy and occupational therapy theory (use mental/medicine-and-health-sciences/rehabilitation-science)
+      - Competitive and recreational (use physical/sports-and-athletics)
+    examples:
+      - Study muscle fiber types
+      - Learn VO2 kinetics
+      - Analyze gait
+      - Prepare for the CSCS exam
+      - Read a hypertrophy meta-analysis
+    governance: null
+  - id: mental/medicine-and-health-sciences/nursing-and-clinical-care-science
+    name: Nursing and Clinical Care Science
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Patient assessment, triage workflows, pharmacology administration, and care protocols.
+    outcome: I intend to give skilled nursing care.
+    includes:
+      - Patient assessment and triage workflows
+      - Pharmacology administration and care protocols
+    excludes:
+      - Pathophysiology and differential diagnosis (use mental/medicine-and-health-sciences/clinical-medicine)
+      - Doctor checkups and dental cleanings (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Study for the NCLEX
+      - Practice a head-to-toe assessment
+      - Review dosage calculations
+      - Learn triage
+      - Write a care plan
+    governance: null
+  - id: mental/medicine-and-health-sciences/pathology-and-lab-diagnostics
+    name: Pathology and Lab Diagnostics
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Histopathology, hematology, biomarkers, and clinical laboratory interpretation.
+    outcome: I intend to read disease in tissue and tests.
+    includes:
+      - Histopathology and hematology
+      - Biomarkers and clinical laboratory interpretation
+    excludes:
+      - Animal anatomy and clinical veterinary diagnostics (use mental/medicine-and-health-sciences/veterinary-medicine)
+      - Psychopathology frameworks and evidence-based therapies (use mental/social-sciences/psychology/clinical-and-abnormal-psychology)
+    examples:
+      - Study histology slides
+      - Learn CBC interpretation
+      - Review Pathoma
+      - Identify blood smears
+      - Study tumor markers
+    governance: null
+  - id: mental/medicine-and-health-sciences/pharmacology-and-toxicology
+    name: Pharmacology and Toxicology
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Drug mechanisms, dosing kinetics, interactions, clinical trials, and toxin science.
+    outcome: I intend to understand drugs and poisons.
+    includes:
+      - Drug mechanisms, dosing kinetics and interactions
+      - Clinical trials and toxin science
+    excludes:
+      - Pathophysiology and differential diagnosis (use mental/medicine-and-health-sciences/clinical-medicine)
+      - Structure-activity relationships (use mental/chemistry/medicinal-chemistry)
+    examples:
+      - Learn autonomic drugs
+      - Study drug interactions
+      - Compute a half-life
+      - Review antidotes
+      - Make pharm flashcards
+    governance: null
+  - id: mental/medicine-and-health-sciences/psychiatry-and-behavioral-medicine
+    name: Psychiatry and Behavioral Medicine
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Neuropsychiatry, psychopharmacology, and clinical mental-health treatment science.
+    outcome: I intend to study clinical mental health.
+    includes:
+      - Neuropsychiatry and psychopharmacology
+      - Clinical mental-health treatment science
+    excludes:
+      - Patient assessment and triage workflows (use mental/medicine-and-health-sciences/nursing-and-clinical-care-science)
+      - Scientific study of human cognition (use mental/social-sciences/psychology)
+    examples:
+      - Study antipsychotic mechanisms
+      - Learn the mental status exam
+      - Review DSM criteria for a clerkship
+      - Read about CBT trials
+      - Study addiction medicine
+    governance: null
+  - id: mental/medicine-and-health-sciences/public-health-and-epidemiology
+    name: Public Health and Epidemiology
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Disease surveillance, biostatistics, outbreak control, and population health interventions.
+    outcome: I intend to understand health in populations.
+    includes:
+      - Disease surveillance and biostatistics
+      - Outbreak control and population health interventions
+    excludes:
+      - Clinical data standards and EHR interoperability (use mental/medicine-and-health-sciences/health-informatics)
+      - Annual physicals and specialist follow-ups (use physical/preventive-health/medical-and-dental/primary-care-and-specialists)
+    examples:
+      - Compute a relative risk
+      - Study outbreak investigation
+      - Learn SIR models
+      - Compare vaccine programs
+      - Read about social determinants of health
+    governance: null
+  - id: mental/medicine-and-health-sciences/rehabilitation-science
+    name: Rehabilitation Science
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Orthopedic physical therapy, occupational therapy theory, and neuromotor rehab science.
+    outcome: I intend to study how people regain function.
+    includes:
+      - Orthopedic physical therapy and occupational therapy theory
+      - Neuromotor rehab science
+    excludes:
+      - Biomechanics and exercise physiology (use mental/medicine-and-health-sciences/kinesiology-and-exercise-science)
+      - Clinician-prescribed mobility (use physical/sleep-and-recovery/rest-and-rehab/physical-therapy-rehab)
+    examples:
+      - Study stroke rehabilitation
+      - Learn OT frameworks
+      - Practice goniometry
+      - Review ACL protocols as a PT student
+      - Study neuroplasticity in rehab
+    governance: null
+  - id: mental/medicine-and-health-sciences/veterinary-medicine
+    name: Veterinary Medicine
+    category: mental
+    parent: mental/medicine-and-health-sciences
+    description: Animal anatomy, clinical veterinary diagnostics, husbandry health, and zoonotic disease.
+    outcome: I intend to study animal health.
+    includes:
+      - Animal anatomy and clinical veterinary diagnostics
+      - Husbandry health and zoonotic disease
+    excludes:
+      - Oral pathology and periodontology (use mental/medicine-and-health-sciences/dentistry-and-oral-sciences)
+      - Medical devices and biomechanics (use mental/engineering/biomedical-engineering)
+    examples:
+      - Learn canine anatomy
+      - Study zoonotic disease
+      - Review feline kidney disease
+      - Prepare for vet school
+      - Learn animal vaccination schedules
+    governance: null

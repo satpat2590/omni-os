@@ -1,0 +1,234 @@
+nodes:
+  - id: mental/law-and-legal-studies
+    name: Law and Legal Studies
+    category: mental
+    parent: null
+    description: Systematic study of legal doctrine, statutory interpretation, case briefing, regulatory frameworks, and jurisprudence.
+    outcome: I intend to read statutes, cases, and legal arguments with disciplined analytical rigor.
+    includes:
+      - IRAC case briefing, statutory interpretation canons, legal research, and precedent analysis
+      - Jurisprudence, civil procedure basics, and legal-writing analytical drills
+    excludes:
+      - Tax return filing or IRS compliance paperwork (use financial/taxes-and-compliance)
+      - Comparative electoral systems or legislative politics (use mental/social-sciences/political-science)
+    examples:
+      - Brief three appellate court opinions using the issue-rule-application-conclusion format
+      - Compare textualist and purposive canons of statutory interpretation
+      - Trace precedent citations across a landmark civil-procedure line of cases
+      - Outline the stages of discovery, summary judgment, and appellate review
+      - Practice writing a concise objective legal memorandum analyzing a hypothetical dispute
+    governance: null
+  - id: mental/law-and-legal-studies/administrative-and-regulatory-law
+    name: Administrative and Regulatory Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Agency rulemaking, compliance frameworks, judicial deference, and statutory enforcement.
+    outcome: I intend to understand agencies and regulation.
+    includes:
+      - Agency rulemaking and compliance frameworks
+      - Judicial deference and statutory enforcement
+    excludes:
+      - Fiduciary duties and governance charters (use mental/law-and-legal-studies/corporate-and-securities-law)
+      - Policy design and regulatory impact analysis (use mental/social-sciences/public-policy-and-governance)
+    examples:
+      - Brief a case on judicial deference
+      - Study notice-and-comment rulemaking
+      - Outline agency enforcement powers
+      - Read a proposed rule
+      - Compare compliance frameworks
+    governance: null
+  - id: mental/law-and-legal-studies/constitutional-law
+    name: Constitutional Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Separation of powers, federalism, judicial review, equal protection, due process, and fundamental constitutional
+      rights doctrine.
+    outcome: I intend to master constitutional structure, judicial review, and rights jurisprudence.
+    includes:
+      - Commerce Clause limits, executive-legislative balance, and tiered scrutiny standards
+      - Free speech, due process, equal protection, and landmark supreme court doctrine
+    excludes:
+      - Private commercial agreements and breach remedies (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Electoral campaigning and political party systems (use mental/social-sciences/political-science)
+    examples:
+      - Outline strict, intermediate, and rational-basis scrutiny tests under equal protection
+      - Compare enumerated federal Commerce Clause holdings across landmark court eras
+      - Brief First Amendment prior-restraint and content-neutrality doctrine cases
+      - Analyze separation-of-powers limits on executive agency rulemaking authority
+      - Contrast procedural versus substantive due process frameworks in constitutional study
+    governance: null
+  - id: mental/law-and-legal-studies/contract-and-commercial-law
+    name: Contract and Commercial Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: 'Private agreement doctrine: offer, acceptance, consideration, UCC sales rules, warranties, indemnification,
+      breach, and expectation remedies.'
+    outcome: I intend to analyze contract clauses, commercial obligations, and breach remedies rigorously.
+    includes:
+      - Contract formation elements, parol evidence rule, unconscionability, and UCC Article 2
+      - Limitation-of-liability, indemnity, force majeure, and liquidated-damages clauses
+    excludes:
+      - Filing LLC formation forms with the state (use financial/entrepreneurship-and-business/business-formation-and-registration)
+      - Patent, copyright, or trademark infringement doctrine (use mental/law-and-legal-studies/intellectual-property-law)
+    examples:
+      - Analyze consideration, promissory estoppel, and mirror-image acceptance rules
+      - Compare common-law service contracts against UCC Article 2 goods warranties
+      - Study how limitation-of-liability and mutual indemnification clauses allocate risk
+      - Calculate expectation versus reliance damages in a sample breach-of-contract problem
+      - Review statute-of-frauds writing requirements and parol evidence exceptions
+    tag_dependencies:
+      - financial/entrepreneurship-and-business/business-formation-and-registration
+    governance: null
+  - id: mental/law-and-legal-studies/corporate-and-securities-law
+    name: Corporate and Securities Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Fiduciary duties, governance charters, securities disclosure, and entity law.
+    outcome: I intend to understand company and securities law.
+    includes:
+      - Fiduciary duties and governance charters
+      - Securities disclosure and entity law
+    excludes:
+      - Agency rulemaking and compliance frameworks (use mental/law-and-legal-studies/administrative-and-regulatory-law)
+      - Financial accounting and reporting (use financial/accounting-and-corporate-finance)
+    examples:
+      - Study fiduciary duties
+      - Outline the business judgment rule
+      - Read an S-1's risk factors as a lawyer
+      - Learn insider trading law
+      - Compare LLCs and corporations in law
+    governance: null
+  - id: mental/law-and-legal-studies/criminal-law-and-procedure
+    name: Criminal Law and Procedure
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Elements of offenses, evidentiary standards, due process, and criminal defense rules.
+    outcome: I intend to understand crime and due process.
+    includes:
+      - Elements of offenses and evidentiary standards
+      - Due process and criminal defense rules
+    excludes:
+      - Agency rulemaking and compliance frameworks (use mental/law-and-legal-studies/administrative-and-regulatory-law)
+      - Crime etiology and policing models (use mental/social-sciences/criminology-and-justice-studies)
+    examples:
+      - Outline elements of homicide
+      - Study the Fourth Amendment
+      - Brief Miranda
+      - Compare burglary statutes
+      - Learn the exclusionary rule
+    governance: null
+  - id: mental/law-and-legal-studies/employment-and-labor-law
+    name: Employment and Labor Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Workplace protections, anti-discrimination statutes, collective bargaining, and contracts.
+    outcome: I intend to understand law at work.
+    includes:
+      - Workplace protections and anti-discrimination statutes
+      - Collective bargaining and contracts
+    excludes:
+      - Treaties and sovereign immunity (use mental/law-and-legal-studies/international-and-human-rights-law)
+      - Wage determination and human capital (use mental/science/economics-and-decision-science/labor-and-industrial-economics)
+    examples:
+      - Study Title VII
+      - Learn overtime rules
+      - Outline collective bargaining law
+      - Compare at-will exceptions
+      - Read a non-compete case
+    governance: null
+  - id: mental/law-and-legal-studies/intellectual-property-law
+    name: Intellectual Property Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: 'Legal protection of inventions, creative works, and brand identifiers: patents, copyright fair use, trademarks,
+      trade secrets, and open-source licenses.'
+    outcome: I intend to understand IP rights, licensing boundaries, and fair-use legal doctrine.
+    includes:
+      - Patent novelty/non-obviousness, copyright four-factor fair use, and trademark distinctiveness
+      - Trade-secret NDA protections and copyleft versus permissive open-source software licenses
+    excludes:
+      - General commercial sales contracts (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Designing brand logos visually (use mental/design/graphic-design)
+    examples:
+      - Apply the four-factor copyright fair-use test to transformative commentary cases
+      - Compare MIT, Apache-2.0, and GPLv3 open-source license patent and copyleft clauses
+      - Study utility-patent novelty, prior-art, and non-obviousness examination standards
+      - Evaluate trademark likelihood-of-confusion factors across competing brand names
+      - Review legal requirements for keeping proprietary algorithms protected as trade secrets
+    governance: null
+  - id: mental/law-and-legal-studies/international-and-human-rights-law
+    name: International and Human Rights Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Treaties, sovereign immunity, trade arbitration, and international humanitarian law.
+    outcome: I intend to understand law between nations.
+    includes:
+      - Treaties and sovereign immunity
+      - Trade arbitration and international humanitarian law
+    excludes:
+      - Workplace protections and anti-discrimination statutes (use mental/law-and-legal-studies/employment-and-labor-law)
+      - Diplomacy and security studies (use mental/social-sciences/international-relations)
+    examples:
+      - Study the Geneva Conventions
+      - Learn treaty interpretation
+      - Read an ICJ judgment
+      - Outline refugee law
+      - Compare regional human rights courts
+    governance: null
+  - id: mental/law-and-legal-studies/legal-research-and-writing
+    name: Legal Research and Writing
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Case briefing, statutory research, persuasive legal memos, and appellate argument craft.
+    outcome: I intend to research and write like a lawyer.
+    includes:
+      - Case briefing and statutory research
+      - Persuasive legal memos and appellate argument craft
+    excludes:
+      - Elements of offenses and evidentiary standards (use mental/law-and-legal-studies/criminal-law-and-procedure)
+      - Scholarly papers and literature reviews (use mental/writing/academic-and-research-writing)
+    examples:
+      - Write a legal memo
+      - Practice Bluebook citation
+      - Shepardize a case
+      - Draft an appellate brief section
+      - Brief three cases
+    governance: null
+  - id: mental/law-and-legal-studies/privacy-and-technology-law
+    name: Privacy and Technology Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Data-protection regimes, AI governance, platform liability, and digital rights law.
+    outcome: I intend to understand privacy and tech law.
+    includes:
+      - Data-protection regimes and AI governance
+      - Platform liability and digital rights law
+    excludes:
+      - Legal protection of inventions (use mental/law-and-legal-studies/intellectual-property-law)
+      - Zero-trust boundaries and IAM least privilege (use mental/computer-science/cybersecurity-and-cryptography/network-and-cloud-security)
+    examples:
+      - Study GDPR lawful bases
+      - Outline the EU AI Act
+      - Learn Section 230
+      - Compare state privacy laws
+      - Study for the CIPP exam
+    governance: null
+  - id: mental/law-and-legal-studies/property-and-real-estate-law
+    name: Property and Real Estate Law
+    category: mental
+    parent: mental/law-and-legal-studies
+    description: Titles, easements, zoning law, landlord-tenant statutes, and land-use doctrine.
+    outcome: I intend to understand property law.
+    includes:
+      - Titles, easements and zoning law
+      - Landlord-tenant statutes and land-use doctrine
+    excludes:
+      - Separation of powers and federalism (use mental/law-and-legal-studies/constitutional-law)
+      - Executing residential buying (use financial/real-estate-and-housing)
+    examples:
+      - Outline estates in land
+      - Study adverse possession
+      - Learn easements
+      - Read a zoning case
+      - Compare landlord-tenant statutes
+    governance: null

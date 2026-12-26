@@ -1,0 +1,348 @@
+nodes:
+  - id: mental/mindfulness-and-focus
+    name: Mindfulness and Focus
+    category: mental
+    parent: null
+    description: Cultivating mental clarity, emotional regulation, intentional attention, and cognitive calm.
+    outcome: I intend to train mental clarity, presence, or intentional focus.
+    includes:
+      - Broad cognitive-hygiene practices balancing stress reduction, presence, and attention management
+      - Weekly mental resets and intentional clarity check-ins
+    excludes:
+      - Seated meditation or reflective journaling (use meditation-and-reflection)
+      - Deep-work blocks and distraction elimination (use deep-work-and-focus)
+    examples:
+      - Reset mental clarity with a quiet afternoon unplug
+      - Practice stress-regulation breathwork between meetings
+      - Audit cognitive overload and mental energy drains
+      - Cultivate calmer awareness during high-pressure days
+      - Review personal mindfulness and attention habits
+    governance: null
+  - id: mental/mindfulness-and-focus/anxiety-and-mood-tools
+    name: Anxiety and Mood Tools
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: 'Everyday techniques for anxiety, low mood, and rumination: thought records, exposure steps, and mood logs.'
+    outcome: I intend to manage anxiety and low mood day to day.
+    includes:
+      - Thought records, worry time and gradual exposure
+      - Mood logs and behavioral activation on low days
+    excludes:
+      - Attending sessions with a professional (use mental/mindfulness-and-focus/therapy-and-counseling)
+      - Naming and steadying strong feelings in the moment (use mental/mindfulness-and-focus/emotional-regulation)
+    examples:
+      - Fill in a thought record
+      - Schedule fifteen minutes of worry time
+      - Take one small step toward a fear
+      - Log my mood each evening
+      - Plan one enjoyable activity on a low day
+    governance: null
+  - id: mental/mindfulness-and-focus/contemplative-and-stoic-practice
+    name: Contemplative and Stoic Practice
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Daily philosophical reflection, memento mori, values alignment, and inner resilience.
+    outcome: I intend to live by considered values.
+    includes:
+      - Daily philosophical reflection and memento mori
+      - Values alignment and inner resilience
+    excludes:
+      - Breath meditation and mindfulness sitting (use mental/mindfulness-and-focus/meditation-and-reflection)
+      - Loving-kindness and somatic warmth (use mental/mindfulness-and-focus/meditation-and-reflection/compassion-and-metta-meditation)
+    examples:
+      - Do a morning Stoic reflection
+      - Practice negative visualization
+      - Reflect on what I control
+      - Read one line of Marcus Aurelius and apply it
+      - Review my day against my values
+    governance: null
+  - id: mental/mindfulness-and-focus/decision-hygiene
+    name: Decision Hygiene
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Pre-mortems, decision journals, base-rate checks, and debiasing personal choices.
+    outcome: I intend to make better decisions.
+    includes:
+      - Pre-mortems and decision journals
+      - Base-rate checks and debiasing personal choices
+    excludes:
+      - Cue-routine-reward loops and friction design (use mental/mindfulness-and-focus/habit-design-and-behavior-change)
+      - Broad economic thought spanning economic history (use mental/science/economics-and-decision-science)
+    examples:
+      - Write a decision journal entry
+      - Run a pre-mortem
+      - Check the base rate first
+      - List what would change my mind
+      - Sleep on a big decision with criteria
+    governance: null
+  - id: mental/mindfulness-and-focus/deep-work-and-focus
+    name: Deep Work and Focus
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Sustained distraction-free focus blocks, digital minimalism, attention training, and cognitive flow.
+    outcome: I intend to protect deep focus and minimize digital distractions.
+    includes:
+      - Scheduled ninety-minute deep-work sprints, Pomodoro focus blocks, and phone-free work intervals
+      - Configuring notification blockers, digital declutters, and single-tasking habits
+    excludes:
+      - Meditative sitting or journaling (use meditation-and-reflection)
+      - Study systems, flashcards, and note-taking workflows (use mental/learning)
+    examples:
+      - Block two hours for phone-free deep focus
+      - Audit and disable distracting smartphone notifications
+      - Complete three uninterrupted single-task focus sprints
+      - Run a weekend digital minimalism screen detox
+      - Set up website blockers for morning concentration
+    governance: null
+  - id: mental/mindfulness-and-focus/deep-work-and-focus/distraction-free-focus-blocks
+    name: Distraction-Free Focus Blocks
+    category: mental
+    parent: mental/mindfulness-and-focus/deep-work-and-focus
+    description: Timed single-task sessions eliminating context switching and shallow interruptions.
+    outcome: I intend to work without interruption.
+    includes:
+      - Timed single-task sessions without context switching
+      - Blocking notifications and shallow interruptions
+    excludes:
+      - Calibrating challenge-skill balance (use mental/mindfulness-and-focus/deep-work-and-focus/flow-state-cultivation)
+      - Time blocking and priority triage (use mental/mindfulness-and-focus/time-and-attention-management)
+    examples:
+      - Do a 90-minute focus block
+      - Work with my phone in another room
+      - Finish four pomodoros
+      - Block websites for two hours
+      - Single-task until lunch
+    governance: null
+  - id: mental/mindfulness-and-focus/deep-work-and-focus/flow-state-cultivation
+    name: Flow State Cultivation
+    category: mental
+    parent: mental/mindfulness-and-focus/deep-work-and-focus
+    description: Calibrating challenge-skill balance, clear session goals, and sustained cognitive immersion.
+    outcome: I intend to get into flow.
+    includes:
+      - Calibrating challenge-skill balance and clear session goals
+      - Sustained cognitive immersion
+    excludes:
+      - Timed single-task sessions eliminating context switching and shallow interruptions (use mental/mindfulness-and-focus/deep-work-and-focus/distraction-free-focus-blocks)
+      - Strategic tabletop and card (use mental/games-and-puzzles)
+    examples:
+      - Set a clear goal before a session
+      - Match the challenge to my skill
+      - Build a pre-work ritual
+      - Notice what breaks my flow
+      - Extend a flow session to two hours
+    governance: null
+  - id: mental/mindfulness-and-focus/digital-minimalism
+    name: Digital Minimalism
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Notification hygiene, intentional device boundaries, and screen-free mental rest.
+    outcome: I intend to use my devices on purpose.
+    includes:
+      - Notification hygiene and intentional device boundaries
+      - Screen-free mental rest
+    excludes:
+      - Time blocking and priority triage (use mental/mindfulness-and-focus/time-and-attention-management)
+      - Writing thoughtful emails and sensitive messages (use social/communication-and-mentorship/interpersonal-written-messages)
+    examples:
+      - Delete social media from my phone
+      - Turn off non-human notifications
+      - Take a screen-free Sunday
+      - Set app limits
+      - Charge my phone outside the bedroom
+    governance: null
+  - id: mental/mindfulness-and-focus/emotional-regulation
+    name: Emotional Regulation
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Cognitive reappraisal, naming emotional triggers, somatic grounding, and equanimity.
+    outcome: I intend to handle strong feelings.
+    includes:
+      - Cognitive reappraisal and naming emotional triggers
+      - Somatic grounding and equanimity
+    excludes:
+      - Cognitive decompression and burnout recovery (use mental/mindfulness-and-focus/stress-management-and-resilience)
+      - Reading emotional cues accurately (use social/empathy-and-support/emotional-intelligence)
+    examples:
+      - Name three emotions I felt today
+      - Practice cognitive reappraisal
+      - Use grounding when I'm anxious
+      - Pause before replying angry
+      - Track my triggers
+    governance: null
+  - id: mental/mindfulness-and-focus/habit-design-and-behavior-change
+    name: Habit Design and Behavior Change
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Cue-routine-reward loops, friction design, keystone habits, and adherence reviews.
+    outcome: I intend to build habits that last.
+    includes:
+      - Cue-routine-reward loops and friction design
+      - Keystone habits and adherence reviews
+    excludes:
+      - Notification hygiene and intentional device boundaries (use mental/mindfulness-and-focus/digital-minimalism)
+      - Practical books on personal systems (use mental/reading-and-research/self-improvement-and-psychology/habits-and-productivity-reading)
+    examples:
+      - Stack a new habit on my coffee
+      - Track a habit for 30 days
+      - Add friction to snacking
+      - Design a cue for reading
+      - Review which habits slipped
+    governance: null
+  - id: mental/mindfulness-and-focus/meditation-and-reflection
+    name: Meditation and Reflection
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Breath meditation, mindfulness sitting, gratitude practice, and personal reflective journaling.
+    outcome: I intend to meditate or practice personal self-reflection.
+    includes:
+      - Silent breath meditation, vipassana, loving-kindness, body scans, and guided mindfulness
+      - Morning/evening reflective journaling, gratitude entries, and weekly personal introspection
+      - Zazen (seated Zen) and other seated stillness practices
+    excludes:
+      - Physical yoga posture flows (use physical/movement/yoga)
+      - Publishing essays, blogs, or creative stories (use mental/writing/*)
+    examples:
+      - Sit for fifteen minutes of breath meditation
+      - Write a morning gratitude and reflection journal entry
+      - Practice a guided body-scan mindfulness exercise
+      - Do a Sunday evening personal values reflection
+      - Complete ten minutes of loving-kindness meditation
+      - Sit zazen for fifteen minutes
+      - Do a short seated Zen meditation before work
+    governance: null
+  - id: mental/mindfulness-and-focus/meditation-and-reflection/breath-and-vipassana-meditation
+    name: Breath and Vipassana Meditation
+    category: mental
+    parent: mental/mindfulness-and-focus/meditation-and-reflection
+    description: Seated attention to breath, body scans, and non-reactive awareness sitting.
+    outcome: I intend to sit and pay attention.
+    includes:
+      - Seated attention to breath and body scans
+      - Non-reactive awareness sitting
+    excludes:
+      - Loving-kindness and somatic warmth (use mental/mindfulness-and-focus/meditation-and-reflection/compassion-and-metta-meditation)
+      - Asana postures and vinyasa flows (use physical/movement/yoga)
+    examples:
+      - Sit for ten minutes with my breath
+      - Do a body scan
+      - Practice noting
+      - Attend a silent sit
+      - Meditate twenty minutes daily
+    governance: null
+  - id: mental/mindfulness-and-focus/meditation-and-reflection/compassion-and-metta-meditation
+    name: Compassion and Metta Meditation
+    category: mental
+    parent: mental/mindfulness-and-focus/meditation-and-reflection
+    description: Loving-kindness, somatic warmth, and intentional goodwill contemplative sits.
+    outcome: I intend to grow goodwill in practice.
+    includes:
+      - Loving-kindness and somatic warmth
+      - Intentional goodwill contemplative sits
+    excludes:
+      - Seated attention to breath and body scans (use mental/mindfulness-and-focus/meditation-and-reflection/breath-and-vipassana-meditation)
+      - Daily philosophical reflection (use mental/mindfulness-and-focus/contemplative-and-stoic-practice)
+    examples:
+      - Do a loving-kindness meditation
+      - Send goodwill to someone difficult
+      - Practice tonglen
+      - Do a self-compassion break
+      - Repeat metta phrases for ten minutes
+    also_in:
+      - social/empathy-and-support
+    governance: null
+  - id: mental/mindfulness-and-focus/meditation-and-reflection/reflective-and-gratitude-journaling
+    name: Reflective and Gratitude Journaling
+    category: mental
+    parent: mental/mindfulness-and-focus/meditation-and-reflection
+    description: Daily written introspection, morning pages, values reviews, and gratitude logs.
+    outcome: I intend to reflect in writing.
+    includes:
+      - Daily written introspection and morning pages
+      - Values reviews and gratitude logs
+    excludes:
+      - Loving-kindness and somatic warmth (use mental/mindfulness-and-focus/meditation-and-reflection/compassion-and-metta-meditation)
+      - Expressing specific and timely thanks to colleagues (use social/empathy-and-support/gratitude-and-appreciation-practice)
+    examples:
+      - Write morning pages
+      - List three things I'm grateful for
+      - Journal about this week
+      - Write a yearly reflection
+      - Answer a journaling prompt
+    governance: null
+  - id: mental/mindfulness-and-focus/prayer-and-devotional-practice
+    name: Prayer and Devotional Practice
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: 'Personal religious practice at home: daily prayer, devotions, scripture reading, and holy-day fasting.'
+    outcome: I intend to keep a steady personal faith practice.
+    includes:
+      - Daily prayer, devotions, rosary or salah
+      - Reading scripture devotionally and observing religious fasts
+    excludes:
+      - Attending services with a congregation (use social/community-and-volunteering/spiritual-and-faith-fellowship)
+      - Studying religions academically (use mental/humanities/comparative-religion-and-theology)
+    examples:
+      - Pray every morning
+      - Read a psalm before breakfast
+      - Say the rosary
+      - Memorize a surah
+      - Keep the Lenten fast
+    governance: null
+  - id: mental/mindfulness-and-focus/stress-management-and-resilience
+    name: Stress Management and Resilience
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Cognitive decompression, burnout recovery, and sustainable mental pacing.
+    outcome: I intend to recover from stress.
+    includes:
+      - Cognitive decompression and burnout recovery
+      - Sustainable mental pacing
+    excludes:
+      - Cognitive reappraisal and naming emotional triggers (use mental/mindfulness-and-focus/emotional-regulation)
+      - Holding space for bereaved or struggling loved ones without rushing to fix (use social/empathy-and-support/grief-and-crisis-companionship)
+    examples:
+      - Make a burnout recovery plan
+      - Take a real break each afternoon
+      - List and cut stressors
+      - Practice progressive muscle relaxation
+      - Plan a low-stress week
+    governance: null
+  - id: mental/mindfulness-and-focus/therapy-and-counseling
+    name: Therapy and Counseling
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Attending individual therapy, finding a therapist or psychiatrist, session homework, and mental health checkups.
+    outcome: I intend to get and use professional support for my mental health.
+    includes:
+      - Finding a counselor and attending sessions
+      - Session homework and discussing progress or medication
+    excludes:
+      - Couples sessions (use social/romantic-and-partner/relationship-growth-and-counseling)
+      - Studying therapy methods academically (use mental/social-sciences/psychology/clinical-and-abnormal-psychology)
+    examples:
+      - Attend my therapy session
+      - Look for a counselor who treats burnout
+      - Do my therapy homework
+      - Write down what to bring up in therapy
+      - Book a psychiatrist appointment
+    governance: null
+  - id: mental/mindfulness-and-focus/time-and-attention-management
+    name: Time and Attention Management
+    category: mental
+    parent: mental/mindfulness-and-focus
+    description: Time blocking, priority triage, weekly planning, and protecting cognitive bandwidth.
+    outcome: I intend to spend my time well.
+    includes:
+      - Time blocking and priority triage
+      - Weekly planning and protecting cognitive bandwidth
+    excludes:
+      - Notification hygiene and intentional device boundaries (use mental/mindfulness-and-focus/digital-minimalism)
+      - Timed single-task sessions eliminating context switching and shallow interruptions (use mental/mindfulness-and-focus/deep-work-and-focus/distraction-free-focus-blocks)
+    examples:
+      - Time-block tomorrow
+      - Do a weekly review
+      - Triage my task list
+      - Track my time for a week
+      - Protect two mornings for priorities
+    governance: null

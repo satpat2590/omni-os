@@ -1,0 +1,272 @@
+nodes:
+  - id: mental/design
+    name: Design
+    category: mental
+    parent: null
+    description: 'Human-centered design disciplines: visual communication, interaction design, design systems, spatial/product
+      thinking, and critique.'
+    outcome: I intend to solve functional and aesthetic problems through deliberate design thinking.
+    includes:
+      - Design critiques, design-system principles, prototyping, and visual hierarchy craft
+      - Cross-cutting product, brand, spatial, and information design practice
+    excludes:
+      - Pure fine-art painting or drawing without functional brief (use mental/arts-and-visual-craft)
+      - Implementing HTML/CSS/React frontend code (use mental/computer-science/software-engineering/frontend-and-ui)
+    examples:
+      - Run a structured design critique evaluating hierarchy and usability tradeoffs
+      - Audit spacing tokens and grid rhythm across a cross-platform design system
+      - Study Dieter Rams' principles of functional industrial product design
+      - Synthesize user pain points into three divergent concept prototypes
+      - Build a reference moodboard exploring editorial grid systems and visual tone
+    governance: null
+  - id: mental/design/architecture-and-spatial-design
+    name: Architecture and Spatial Design
+    category: mental
+    parent: mental/design
+    description: Building form, structural aesthetics, daylighting, floor plans, and architectural study.
+    outcome: I intend to understand and design buildings.
+    includes:
+      - Building form, structural aesthetics and daylighting
+      - Floor plans and architectural study
+    excludes:
+      - Room flow and lighting palettes (use mental/design/interior-design)
+      - One- to three-point perspective (use mental/arts-and-visual-craft/drawing-and-sketching/perspective-and-architectural-sketching)
+    examples:
+      - Draw a floor plan
+      - Study daylighting in a house
+      - Build a massing model
+      - Analyze a Tadao Ando building
+      - Learn Revit
+    governance: null
+  - id: mental/design/brand-identity-design
+    name: Brand Identity Design
+    category: mental
+    parent: mental/design
+    description: Logo craft, visual language guidelines, packaging, and cohesive brand systems.
+    outcome: I intend to design a coherent brand.
+    includes:
+      - Logo craft and visual language guidelines
+      - Packaging and cohesive brand systems
+    excludes:
+      - Visual communication layout and editorial typography (use mental/design/graphic-design)
+      - Curating public case studies (use financial/income-and-career/personal-brand-and-career-portfolio)
+    examples:
+      - Design a logo
+      - Write brand guidelines
+      - Mock up packaging
+      - Build a brand palette and type system
+      - Study a famous rebrand
+    governance: null
+  - id: mental/design/fashion-and-apparel-design
+    name: Fashion and Apparel Design
+    category: mental
+    parent: mental/design
+    description: Garment silhouettes, pattern drafting, textile pairing, draping, and collection concepts.
+    outcome: I intend to design clothes.
+    includes:
+      - Garment silhouettes, pattern drafting and textile pairing
+      - Draping and collection concepts
+    excludes:
+      - Room flow and lighting palettes (use mental/design/interior-design)
+      - Garment construction and pattern drafting (use mental/crafts-and-making/sewing-and-tailoring)
+    examples:
+      - Sketch a capsule collection
+      - Drape a bodice
+      - Choose fabrics for a jacket
+      - Draft a skirt concept
+      - Make a fashion mood board
+    governance: null
+  - id: mental/design/game-design
+    name: Game Design
+    category: mental
+    parent: mental/design
+    description: Core loops, mechanics balancing, level design, player psychology, and tabletop or digital rules.
+    outcome: I intend to design rules that are fun.
+    includes:
+      - Core loops, mechanics balancing and level design
+      - Player psychology and tabletop or digital rules
+    excludes:
+      - Diagrams and wayfinding (use mental/design/information-design)
+      - Game loops and physics engines (use mental/computer-science/game-development)
+    examples:
+      - Prototype a card game
+      - Balance a combat system
+      - Design a level
+      - Playtest a board game
+      - Write a game design document
+    governance: null
+  - id: mental/design/graphic-design
+    name: Graphic Design
+    category: mental
+    parent: mental/design
+    description: Visual communication layout, editorial typography, posters, brand identity marks, packaging systems, and
+      print production craft.
+    outcome: I intend to communicate ideas crisply through balanced typography, grids, and visual layout.
+    includes:
+      - Swiss grid layouts, font pairing, logo marks, book covers, and CMYK print prepress
+      - Poster composition, packaging dielines, and brand identity style guides
+    excludes:
+      - Interactive software screens and usability testing (use mental/design/ui-and-ux-design)
+      - Freehand character art or concept painting (use mental/arts-and-visual-craft/digital-illustration)
+    examples:
+      - Design a minimalist concert poster using a six-column Swiss typographic grid
+      - Explore serif and sans-serif font pairings for an editorial magazine spread
+      - Construct vector brand monogram variations and test legibility at small sizes
+      - Prepare CMYK bleed marks and dieline layers for a coffee-bag print proof
+      - Assemble a concise visual identity guide specifying color swatches and type scale
+    governance: null
+  - id: mental/design/industrial-and-product-design
+    name: Industrial and Product Design
+    category: mental
+    parent: mental/design
+    description: Ergonomics, physical prototyping, materials selection, and manufacturable consumer objects.
+    outcome: I intend to design useful physical objects.
+    includes:
+      - Ergonomics and physical prototyping
+      - Materials selection and manufacturable consumer objects
+    excludes:
+      - Garment silhouettes and pattern drafting (use mental/design/fashion-and-apparel-design)
+      - Manufacturing workflows and reliability engineering (use mental/engineering/industrial-and-systems-engineering)
+    examples:
+      - Sketch ten lamp concepts
+      - Prototype an ergonomic handle
+      - Choose materials for a product
+      - Make a foam model
+      - Study Dieter Rams
+    governance: null
+  - id: mental/design/information-design
+    name: Information Design
+    category: mental
+    parent: mental/design
+    description: Diagrams, wayfinding, technical illustration, and clear visual explanation of complex systems.
+    outcome: I intend to explain complex things visually.
+    includes:
+      - Diagrams and wayfinding
+      - Technical illustration and clear visual explanation of complex systems
+    excludes:
+      - Core loops and mechanics balancing (use mental/design/game-design)
+      - Cross-disciplinary frameworks (use mental/learning/mental-models-and-synthesis)
+    examples:
+      - Draw a process diagram
+      - Design a wayfinding map
+      - Make an infographic
+      - Redraw a confusing instruction sheet
+      - Study transit maps
+    governance: null
+  - id: mental/design/interior-design
+    name: Interior Design
+    category: mental
+    parent: mental/design
+    description: Room flow, lighting palettes, textiles, furniture scale, and cohesive interior spaces.
+    outcome: I intend to design comfortable rooms.
+    includes:
+      - Room flow, lighting palettes and textiles
+      - Furniture scale and cohesive interior spaces
+    excludes:
+      - Building form and structural aesthetics (use mental/design/architecture-and-spatial-design)
+      - Location audio capture and dialogue cleanup (use mental/photography-and-film/sound-design-and-foley)
+    examples:
+      - Plan a living room layout
+      - Pick a paint palette
+      - Design layered lighting
+      - Make a furniture mood board
+      - Measure and draw my bedroom
+    governance: null
+  - id: mental/design/makeup-and-hair-styling
+    name: Makeup and Hair Styling
+    category: mental
+    parent: mental/design
+    description: Applying makeup, styling and cutting hair, nails, and special-effects looks.
+    outcome: I intend to style makeup and hair skillfully.
+    includes:
+      - Everyday and event makeup, blending and eyeliner
+      - Hair styling, braiding, beard shaping and nails
+    excludes:
+      - Skin care and sunscreen (use physical/preventive-health/skin-and-sun-protection)
+      - Choosing clothes (use mental/design/personal-style-and-wardrobe)
+    examples:
+      - Practice winged eyeliner
+      - Learn to French braid
+      - Try a smoky eye tutorial
+      - Shape my beard evenly
+      - Practice special-effects makeup
+    governance: null
+  - id: mental/design/personal-style-and-wardrobe
+    name: Personal Style and Wardrobe
+    category: mental
+    parent: mental/design
+    description: Choosing clothes that fit, building outfits and capsule wardrobes, color matching, and dressing for occasions.
+    outcome: I intend to dress with confidence.
+    includes:
+      - Outfit planning, fit and personal color palettes
+      - Capsule wardrobes and dressing for occasions
+    excludes:
+      - Designing garments (use mental/design/fashion-and-apparel-design)
+      - Sewing and altering clothes (use mental/crafts-and-making/sewing-and-tailoring)
+    examples:
+      - Build a capsule wardrobe
+      - Plan outfits for the week
+      - Find my best colors
+      - Try on suit jackets with a tailor's eye
+      - Put together a look for the gala
+    governance: null
+  - id: mental/design/service-and-experience-design
+    name: Service and Experience Design
+    category: mental
+    parent: mental/design
+    description: Journey mapping, touchpoint choreography, and end-to-end human service design.
+    outcome: I intend to design whole experiences.
+    includes:
+      - Journey mapping and touchpoint choreography
+      - End-to-end human service design
+    excludes:
+      - User experience research and information architecture (use mental/design/ui-and-ux-design)
+      - Reaching out to practitioners in new domains to learn about roles and craft (use social/professional-network/peer-outreach/informational-interviews)
+    examples:
+      - Map a customer journey
+      - Blueprint a service
+      - Find pain points at a clinic
+      - Prototype an onboarding service
+      - Shadow a customer visit
+    governance: null
+  - id: mental/design/typography
+    name: Typography
+    category: mental
+    parent: mental/design
+    description: Typeface anatomy, pairing, kerning, micro-typography, and legibility systems.
+    outcome: I intend to set type well.
+    includes:
+      - Typeface anatomy, pairing and kerning
+      - Micro-typography and legibility systems
+    excludes:
+      - Visual communication layout and editorial typography (use mental/design/graphic-design)
+      - Structural editing and line tightening (use mental/writing/editing-and-revision-craft)
+    examples:
+      - Pair two typefaces
+      - Kern a headline
+      - Study letter anatomy
+      - Set a page with a baseline grid
+      - Design a few glyphs
+    governance: null
+  - id: mental/design/ui-and-ux-design
+    name: UI and UX Design
+    category: mental
+    parent: mental/design
+    description: User experience research, information architecture, interactive Figma wireframes, usability testing, and
+      accessible interface design.
+    outcome: I intend to craft intuitive, accessible digital interfaces backed by real user insight.
+    includes:
+      - User journey maps, interactive Figma prototypes, usability testing, and WCAG accessibility
+      - Component libraries, micro-interaction specs, and onboarding flow optimization
+    excludes:
+      - Writing React, CSS, or Swift frontend implementation code (use mental/computer-science/software-engineering/frontend-and-ui)
+      - Print posters, packaging, and static brand collateral (use mental/design/graphic-design)
+    examples:
+      - Prototype a mobile onboarding flow in Figma with interactive smart-animate states
+      - Run five moderated usability test sessions to uncover checkout friction
+      - Audit color contrast ratios and keyboard focus states against WCAG AA rules
+      - Map out end-to-end user journey pain points before wireframing new screens
+      - Build reusable auto-layout Figma component variants for a design system
+    tag_dependencies:
+      - mental/computer-science/software-engineering/frontend-and-ui
+    governance: null

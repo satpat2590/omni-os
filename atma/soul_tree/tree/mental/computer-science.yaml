@@ -1,0 +1,1437 @@
+nodes:
+  - id: mental/computer-science
+    name: Computer Science
+    category: mental
+    parent: null
+    description: Foundational computing concepts spanning programming, theory of computation, and technical CS study.
+    outcome: I intend to study general computer science fundamentals.
+    includes:
+      - Broad CS curriculum planning, compilers/automata theory, or multi-topic technical interview prep
+      - General computing study not tied to one language, systems area, or shipping software
+    excludes:
+      - Building, testing, or shipping real software projects (use mental/computer-science/software-engineering)
+      - 'Dedicated subfields: Algorithms, Databases, Python, JavaScript, Machine Learning, Systems, Cybersecurity, Distributed
+        Systems, Systems Programming, Data Science, or Hardware'
+    examples:
+      - Study finite automata and formal grammars
+      - Read a chapter on compiler lexical analysis
+      - Audit undergraduate computer science core syllabus
+      - Explore Turing machines and decidability theory
+      - Review broad technical computing fundamentals
+    governance: null
+  - id: mental/computer-science/algorithms
+    name: Algorithms
+    category: mental
+    parent: mental/computer-science
+    description: Data structures, algorithmic problem solving, dynamic programming, graph traversals, and Big-O analysis.
+    outcome: I intend to practice algorithms and data structures.
+    includes:
+      - LeetCode/competitive programming drills, trees, heaps, tries, union-find, and shortest paths
+      - Dynamic programming, greedy proofs, divide-and-conquer, and time/space complexity analysis
+      - Grinding problem sets by difficulty level (easy, medium, hard)
+    excludes:
+      - Pure mathematical induction or combinatorics without code/runtime analysis (use mental/mathematics/discrete-mathematics)
+      - Building production features or debugging app code (use mental/computer-science/software-engineering)
+    examples:
+      - Study algorithms
+      - Solve two dynamic programming knapsack exercises
+      - Implement Dijkstra shortest path with a min-heap
+      - Analyze amortized Big-O complexity of red-black trees
+      - Drill sliding-window and monotonic stack coding puzzles
+      - Grind leetcode medium graph problems for interviews
+      - Practice medium-difficulty leetcode array and dynamic programming problems
+    governance: null
+  - id: mental/computer-science/algorithms/competitive-programming
+    name: Competitive Programming
+    category: mental
+    parent: mental/computer-science/algorithms
+    description: Timed algorithmic contests, tricky edge cases, and fast implementation under pressure.
+    outcome: I intend to solve hard problems under time pressure.
+    includes:
+      - Timed algorithmic contests and tricky edge cases
+      - Fast implementation under pressure
+    excludes:
+      - Optimal substructure and state transitions (use mental/computer-science/algorithms/dynamic-programming)
+      - CFOP/Roux cube algorithms and finger tricks (use mental/games-and-puzzles/speedcubing-and-mechanical-puzzles)
+    examples:
+      - Do a Codeforces round
+      - Practice AtCoder beginner contests
+      - Upsolve three contest problems
+      - Build a template library
+      - Do a timed ICPC set
+    governance: null
+  - id: mental/computer-science/algorithms/data-structures
+    name: Data Structures
+    category: mental
+    parent: mental/computer-science/algorithms
+    description: Trees, heaps, hash tables, tries, segment trees, and amortized memory-time trade-offs.
+    outcome: I intend to know the right structure for a problem.
+    includes:
+      - Trees, heaps and hash tables
+      - Tries, segment trees and amortized memory-time trade-offs
+    excludes:
+      - Shortest paths and network flows (use mental/computer-science/algorithms/graph-algorithms)
+      - Filesystems and write-ahead logs (use mental/computer-science/systems/storage)
+    examples:
+      - Implement a hash table
+      - Build a segment tree
+      - Code a red-black tree
+      - Write a trie
+      - Compare heap implementations
+    governance: null
+  - id: mental/computer-science/algorithms/dynamic-programming
+    name: Dynamic Programming
+    category: mental
+    parent: mental/computer-science/algorithms
+    description: Optimal substructure, state transitions, memoization, and combinatorial DP optimization.
+    outcome: I intend to solve problems with overlapping subproblems.
+    includes:
+      - Optimal substructure and state transitions
+      - Memoization and combinatorial DP optimization
+    excludes:
+      - Timed algorithmic contests and tricky edge cases (use mental/computer-science/algorithms/competitive-programming)
+      - Linear and convex (use mental/mathematics/mathematical-optimization)
+    examples:
+      - Solve the knapsack problem
+      - Practice coin change
+      - Write the edit distance recurrence
+      - Convert memoization to tabulation
+      - Solve a bitmask DP
+    governance: null
+  - id: mental/computer-science/algorithms/graph-algorithms
+    name: Graph Algorithms
+    category: mental
+    parent: mental/computer-science/algorithms
+    description: Shortest paths, network flows, spanning trees, topological sort, and connectivity.
+    outcome: I intend to solve problems on graphs.
+    includes:
+      - Shortest paths, network flows and spanning trees
+      - Topological sort and connectivity
+    excludes:
+      - Trees and heaps (use mental/computer-science/algorithms/data-structures)
+      - Coloring and planar graphs (use mental/mathematics/discrete-mathematics/graph-theory)
+    examples:
+      - Implement Dijkstra
+      - Code topological sort
+      - Solve a max-flow problem
+      - Find strongly connected components
+      - Practice BFS and DFS
+    governance: null
+  - id: mental/computer-science/artificial-intelligence
+    name: Artificial Intelligence
+    category: mental
+    parent: mental/computer-science
+    description: 'Introductory and classical AI: search, planning, knowledge representation, probabilistic reasoning, and
+      autonomous agents.'
+    outcome: I intend to understand how machines plan and reason.
+    includes:
+      - Search, planning and knowledge representation
+      - Probabilistic reasoning and autonomous agents
+      - Introductory AI courses and textbooks
+    excludes:
+      - Automata and formal languages (use mental/computer-science/theory-of-computation)
+      - Markov decision processes and Q-learning (use mental/computer-science/machine-learning/reinforcement-learning)
+    examples:
+      - Implement minimax with alpha-beta
+      - Study constraint satisfaction
+      - Build a small planning agent
+      - Work through Russell and Norvig
+      - Learn Bayesian networks
+    governance: null
+  - id: mental/computer-science/artificial-intelligence/language-model-training-and-tuning
+    name: Language Model Training and Tuning
+    category: mental
+    parent: mental/computer-science/artificial-intelligence
+    description: Pretraining, fine-tuning, LoRA adapters, preference tuning, quantization, and running open-weight models
+      locally.
+    outcome: I intend to adapt and run language models myself.
+    includes:
+      - LoRA and instruction or preference tuning of small and large LLMs
+      - Quantizing and serving open-weight models locally
+    excludes:
+      - Building software on a hosted model (use mental/computer-science/artificial-intelligence/llm-applications-and-agents)
+      - General neural network design (use mental/computer-science/machine-learning/deep-learning-architectures)
+    examples:
+      - Fine-tune an open-weight model with LoRA
+      - Prepare an instruction-tuning dataset
+      - Quantize a model to run on my laptop
+      - Train a tiny GPT from scratch
+      - Read the DPO paper
+    governance: null
+  - id: mental/computer-science/artificial-intelligence/llm-applications-and-agents
+    name: LLM Applications and Agents
+    category: mental
+    parent: mental/computer-science/artificial-intelligence
+    description: 'Building software on language models: retrieval, embeddings, tool-calling agents, and evaluation of outputs.'
+    outcome: I intend to build reliable products on language models.
+    includes:
+      - Retrieval pipelines, embeddings and vector stores
+      - Tool-calling agents, structured output and evals
+    excludes:
+      - Writing better prompts for daily use (use mental/digital-skills/ai-assistants-and-prompting)
+      - Adapting model weights (use mental/computer-science/artificial-intelligence/language-model-training-and-tuning)
+    examples:
+      - Build a document question-answering bot with a vector database
+      - Add tool calling to my LLM app
+      - Write evals for a chatbot feature
+      - Prototype a multi-agent workflow
+      - Stream model responses through the API
+    governance: null
+  - id: mental/computer-science/bioinformatics-computing
+    name: Bioinformatics Computing
+    category: mental
+    parent: mental/computer-science
+    description: Sequence alignment, genomic data pipelines, and computational biology software methods.
+    outcome: I intend to analyze biological data with code.
+    includes:
+      - Sequence alignment and genomic data pipelines
+      - Computational biology software methods
+    excludes:
+      - Data structures and algorithmic problem solving (use mental/computer-science/algorithms)
+      - Engineering data pipelines and model training workflows (use mental/computer-science/software-engineering/data-and-ml-systems)
+    examples:
+      - Align sequences with BLAST
+      - Write a FASTA parser
+      - Run an RNA-seq pipeline
+      - Learn Smith-Waterman
+      - Call variants from reads
+    governance: null
+  - id: mental/computer-science/cloud-and-infrastructure
+    name: Cloud and Infrastructure
+    category: mental
+    parent: mental/computer-science
+    description: Cloud architecture, Kubernetes, infrastructure-as-code, observability, and site reliability.
+    outcome: I intend to run reliable systems in the cloud.
+    includes:
+      - Cloud architecture, Kubernetes and infrastructure-as-code
+      - Observability and site reliability
+    excludes:
+      - Consensus protocols and replication (use mental/computer-science/distributed-systems)
+      - Zero-trust boundaries and IAM least privilege (use mental/computer-science/cybersecurity-and-cryptography/network-and-cloud-security)
+    examples:
+      - Deploy a service to Kubernetes
+      - Write a Terraform module
+      - Set up tracing and alerts
+      - Study for the AWS architect exam
+      - Reduce cloud spend
+    governance: null
+  - id: mental/computer-science/compilers-and-programming-languages
+    name: Compilers and Programming Languages
+    category: mental
+    parent: mental/computer-science
+    description: Lexing, parsing, type systems, intermediate representations, code generation, and runtimes.
+    outcome: I intend to understand how languages are built.
+    includes:
+      - Lexing, parsing and type systems
+      - Intermediate representations, code generation and runtimes
+    excludes:
+      - Python language idioms and decorators (use mental/computer-science/python)
+      - Generators and decorators (use mental/computer-science/python/python-idioms-and-typing)
+    examples:
+      - Write a lexer
+      - Build a recursive descent parser
+      - Work through Crafting Interpreters
+      - Implement type inference
+      - Generate LLVM IR
+    governance: null
+  - id: mental/computer-science/computer-graphics
+    name: Computer Graphics
+    category: mental
+    parent: mental/computer-science
+    description: Rendering pipelines, shaders, ray tracing, geometry processing, and GPU programming.
+    outcome: I intend to render images with code.
+    includes:
+      - Rendering pipelines, shaders and ray tracing
+      - Geometry processing and GPU programming
+    excludes:
+      - Image processing and object detection (use mental/computer-science/computer-vision)
+      - Lasers and fiber optics (use mental/engineering/optical-and-photonics-engineering)
+    examples:
+      - Write a ray tracer
+      - Learn GLSL shaders
+      - Implement a rasterizer
+      - Study the rendering equation
+      - Build a scene in WebGL
+    governance: null
+  - id: mental/computer-science/computer-vision
+    name: Computer Vision
+    category: mental
+    parent: mental/computer-science
+    description: Image processing, object detection, segmentation, 3D reconstruction, and multimodal vision.
+    outcome: I intend to get computers to understand images.
+    includes:
+      - Image processing, object detection and segmentation
+      - 3D reconstruction and multimodal vision
+    excludes:
+      - Rendering pipelines and shaders (use mental/computer-science/computer-graphics)
+      - Clay modeling and carving (use mental/arts-and-visual-craft/sculpture-and-3d-art)
+    examples:
+      - Train an object detector
+      - Learn image segmentation
+      - Calibrate a camera
+      - Implement edge detection
+      - Label images for a classifier
+    governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography
+    name: Cybersecurity and Cryptography
+    category: mental
+    parent: mental/computer-science
+    description: Applied cryptography, public-key ciphers, zero-knowledge proofs, application security, threat modeling, and
+      vulnerability analysis.
+    outcome: I intend to study or practice cybersecurity, threat modeling, or cryptography.
+    includes:
+      - RSA, elliptic-curve Diffie-Hellman, AES-GCM authenticated encryption, SHA-256 HMACs, and zk-SNARK protocols
+      - OWASP injection/XSS/CSRF defenses, memory exploitation mitigations, RBAC privilege auditing, and CTF security labs
+    excludes:
+      - TCP congestion control and DNS packet routing (use mental/computer-science/systems/networking)
+      - Routine backend REST feature endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+      - Linux shell scripting and systemd admin (use mental/computer-science/systems/linux)
+    examples:
+      - Compute an RSA private decryption exponent d given primes p = 11, q = 13, and e = 7
+      - Explain why reusing a nonce in AES-GCM breaks both confidentiality and message authentication
+      - Audit a web login workflow against SQL injection, CSRF, and session fixation flaws
+      - Trace a Diffie-Hellman key exchange and explain how authenticated signatures stop man-in-the-middle attacks
+      - Work through a binary capture-the-flag challenge analyzing stack canaries and ASLR
+      - Draft a STRIDE threat model for multi-tenant OAuth token delegation
+    governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography/application-security
+    name: Application Security
+    category: mental
+    parent: mental/computer-science/cybersecurity-and-cryptography
+    description: OWASP threat classes, auth hardening, secure code review, and vulnerability remediation.
+    outcome: I intend to make software hard to attack.
+    includes:
+      - OWASP threat classes and auth hardening
+      - Secure code review and vulnerability remediation
+    excludes:
+      - Zero-trust boundaries and IAM least privilege (use mental/computer-science/cybersecurity-and-cryptography/network-and-cloud-security)
+      - Circuit breakers and retries (use mental/computer-science/distributed-systems/fault-tolerance-and-resilience)
+    examples:
+      - Study the OWASP Top 10
+      - Fix an SQL injection
+      - Do a PortSwigger lab
+      - Review code for auth flaws
+      - Threat-model an API
+    governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography/applied-cryptography
+    name: Applied Cryptography
+    category: mental
+    parent: mental/computer-science/cybersecurity-and-cryptography
+    description: Symmetric/asymmetric ciphers, digital signatures, TLS handshakes, and zero-knowledge proofs.
+    outcome: I intend to use cryptography correctly.
+    includes:
+      - Symmetric/asymmetric ciphers and digital signatures
+      - TLS handshakes and zero-knowledge proofs
+    excludes:
+      - Zero-trust boundaries and IAM least privilege (use mental/computer-science/cybersecurity-and-cryptography/network-and-cloud-security)
+      - Quantitative reasoning and proof techniques (use mental/mathematics)
+    examples:
+      - Implement RSA from scratch
+      - Work through Cryptopals
+      - Study a TLS handshake
+      - Learn elliptic curves
+      - Read about zero-knowledge proofs
+    governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography/incident-response-and-forensics
+    name: Incident Response and Forensics
+    category: mental
+    parent: mental/computer-science/cybersecurity-and-cryptography
+    description: Threat hunting, log analysis, containment playbooks, and reverse engineering malware.
+    outcome: I intend to investigate and contain attacks.
+    includes:
+      - Threat hunting and log analysis
+      - Containment playbooks and reverse engineering malware
+    excludes:
+      - OWASP threat classes and auth hardening (use mental/computer-science/cybersecurity-and-cryptography/application-security)
+      - Elements of offenses and evidentiary standards (use mental/law-and-legal-studies/criminal-law-and-procedure)
+    examples:
+      - Analyze a memory dump
+      - Write an incident playbook
+      - Reverse a malware sample
+      - Hunt threats in logs
+      - Do a forensics CTF
+    governance: null
+  - id: mental/computer-science/cybersecurity-and-cryptography/network-and-cloud-security
+    name: Network and Cloud Security
+    category: mental
+    parent: mental/computer-science/cybersecurity-and-cryptography
+    description: Zero-trust boundaries, IAM least privilege, firewalls, and infrastructure defense.
+    outcome: I intend to defend networks and cloud accounts.
+    includes:
+      - Zero-trust boundaries and IAM least privilege
+      - Firewalls and infrastructure defense
+    excludes:
+      - OWASP threat classes and auth hardening (use mental/computer-science/cybersecurity-and-cryptography/application-security)
+      - Cloud architecture and Kubernetes (use mental/computer-science/cloud-and-infrastructure)
+    examples:
+      - Configure a firewall
+      - Review IAM policies for least privilege
+      - Set up a zero-trust VPN
+      - Scan my network with nmap
+      - Harden an S3 bucket
+    governance: null
+  - id: mental/computer-science/data-science-and-analytics
+    name: Data Science and Analytics
+    category: mental
+    parent: mental/computer-science
+    description: Exploratory data analysis, tabular wrangling, statistical visualization, cohort metrics, and product A/B
+      experimentation.
+    outcome: I intend to analyze datasets, build visualizations, or interpret experiment metrics.
+    includes:
+      - Analytics work spanning cleaning, modeling and reporting
+      - Data science courses and portfolio projects
+    excludes:
+      - Training neural networks or reading deep learning papers (use mental/computer-science/machine-learning)
+      - Production ML serving pipelines and offline eval harnesses (use mental/computer-science/software-engineering/data-and-ml-systems)
+      - Economic causal IV/RDD policy estimators (use mental/science/economics-and-decision-science/econometrics)
+    examples:
+      - Aggregate funnel drop-off conversion rates across acquisition channels in an analytical notebook
+      - Take a data science course
+      - Build a data science portfolio project
+      - Practice pandas
+      - Enter a Kaggle competition
+    governance: null
+  - id: mental/computer-science/data-science-and-analytics/data-visualization
+    name: Data Visualization
+    category: mental
+    parent: mental/computer-science/data-science-and-analytics
+    description: Designing clear statistical charts, interactive dashboards, and perceptual visual encodings.
+    outcome: I intend to show data clearly.
+    includes:
+      - Designing clear statistical charts and interactive dashboards
+      - Perceptual visual encodings
+    excludes:
+      - Data cleaning and anomaly checks (use mental/computer-science/data-science-and-analytics/exploratory-data-analysis)
+      - Diagrams and wayfinding (use mental/design/information-design)
+    examples:
+      - Redesign a cluttered chart
+      - Learn ggplot2
+      - Build a D3 visualization
+      - Study Tufte's principles
+      - Make an interactive dashboard
+      - Build a weekly cohort retention heatmap chart in Matplotlib and Seaborn
+      - Summarize quarterly user engagement metrics into an executive analytical visualization report
+    governance: null
+  - id: mental/computer-science/data-science-and-analytics/experimentation-and-a-b-testing
+    name: Experimentation and A B Testing
+    category: mental
+    parent: mental/computer-science/data-science-and-analytics
+    description: Power analysis, randomization checks, sequential testing, and product metric inference.
+    outcome: I intend to run trustworthy experiments.
+    includes:
+      - Power analysis and randomization checks
+      - Sequential testing and product metric inference
+    excludes:
+      - Data cleaning and anomaly checks (use mental/computer-science/data-science-and-analytics/exploratory-data-analysis)
+      - Controls and blinding (use mental/science/experimental-design-and-methodology)
+    examples:
+      - Calculate sample size for a test
+      - Analyze an A/B test
+      - Learn about peeking and sequential tests
+      - Check for sample ratio mismatch
+      - Design a holdout group
+      - Check sample-ratio mismatch and minimum detectable effect for an onboarding A/B experiment
+    governance: null
+  - id: mental/computer-science/data-science-and-analytics/exploratory-data-analysis
+    name: Exploratory Data Analysis
+    category: mental
+    parent: mental/computer-science/data-science-and-analytics
+    description: Data cleaning, anomaly checks, distribution profiling, and hypothesis generation.
+    outcome: I intend to get to know a dataset quickly.
+    includes:
+      - Data cleaning and anomaly checks
+      - Distribution profiling and hypothesis generation
+    excludes:
+      - Designing clear statistical charts (use mental/computer-science/data-science-and-analytics/data-visualization)
+      - Diagnosing defects and reproducing crashes (use mental/computer-science/software-engineering/debugging-and-testing)
+    examples:
+      - Clean a messy CSV
+      - Profile a dataset for missing values
+      - Plot distributions of every column
+      - Find outliers in sales data
+      - Explore a Kaggle dataset
+      - Clean missing timestamps and outliers in a customer churn CSV with Polars dataframes
+      - Explore feature distributions and Spearman rank correlations before modeling housing listings
+    governance: null
+  - id: mental/computer-science/databases
+    name: Databases
+    category: mental
+    parent: mental/computer-science
+    description: Relational data modeling, SQL queries, query optimization, indexing, and transaction isolation.
+    outcome: I intend to study or practice SQL and database design.
+    includes:
+      - Writing complex SQL joins, window functions, CTEs, and query execution plans (EXPLAIN)
+      - Studying PostgreSQL indexing (B-tree, GIN), normalization, MVCC, and ACID isolation levels
+      - Query tuning and index selection for slow queries
+    excludes:
+      - Low-level disk filesystems and raw LSM/WAL storage engines (use mental/computer-science/systems/storage)
+      - Designing app-specific table schemas for a feature build (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Study databases
+      - Practice SQL window functions and recursive CTEs
+      - Inspect PostgreSQL EXPLAIN ANALYZE query plans
+      - Compare B-tree versus GIN index trade-offs
+      - Review MVCC and serializable transaction isolation levels
+      - Add a covering index to speed up a slow analytics query
+      - Tune a slow SQL query with EXPLAIN and a covering index
+    governance: null
+  - id: mental/computer-science/databases/data-warehousing-and-olap
+    name: Data Warehousing and OLAP
+    category: mental
+    parent: mental/computer-science/databases
+    description: Columnar storage, dimensional modeling, lakehouses, and analytical SQL engines.
+    outcome: I intend to model data for analysis.
+    includes:
+      - Columnar storage and dimensional modeling
+      - Lakehouses and analytical SQL engines
+    excludes:
+      - Normalization and window functions (use mental/computer-science/databases/relational-modeling-and-sql)
+      - Exploratory data analysis and tabular wrangling (use mental/computer-science/data-science-and-analytics)
+    examples:
+      - Design a star schema
+      - Build a dbt model
+      - Learn BigQuery partitioning
+      - Compare Parquet and ORC
+      - Set up DuckDB for analytics
+    governance: null
+  - id: mental/computer-science/databases/database-internals-and-indexing
+    name: Database Internals and Indexing
+    category: mental
+    parent: mental/computer-science/databases
+    description: B-trees, query planners, MVCC, lock managers, and buffer-pool architecture.
+    outcome: I intend to understand how databases work inside.
+    includes:
+      - B-trees, query planners and MVCC
+      - Lock managers and buffer-pool architecture
+    excludes:
+      - Columnar storage and dimensional modeling (use mental/computer-science/databases/data-warehousing-and-olap)
+      - Trees and heaps (use mental/computer-science/algorithms/data-structures)
+    examples:
+      - Implement a B-tree
+      - Read an EXPLAIN plan
+      - Study MVCC in Postgres
+      - Learn write-ahead logging
+      - Build a toy storage engine
+    governance: null
+  - id: mental/computer-science/databases/nosql-and-graph-databases
+    name: NoSQL and Graph Databases
+    category: mental
+    parent: mental/computer-science/databases
+    description: Document, key-value, wide-column, time-series, and graph data modeling trade-offs.
+    outcome: I intend to model data beyond tables.
+    includes:
+      - Document, key-value and wide-column
+      - Time-series and graph data modeling trade-offs
+    excludes:
+      - Columnar storage and dimensional modeling (use mental/computer-science/databases/data-warehousing-and-olap)
+      - Shortest paths and network flows (use mental/computer-science/algorithms/graph-algorithms)
+    examples:
+      - Design a DynamoDB single table
+      - Learn Cypher in Neo4j
+      - Model documents in MongoDB
+      - Use Redis data structures
+      - Compare time-series databases
+    governance: null
+  - id: mental/computer-science/databases/relational-modeling-and-sql
+    name: Relational Modeling and SQL
+    category: mental
+    parent: mental/computer-science/databases
+    description: Normalization, window functions, CTEs, schema migrations, and relational query craft.
+    outcome: I intend to write strong SQL and schemas.
+    includes:
+      - Normalization, window functions and CTEs
+      - Schema migrations and relational query craft
+    excludes:
+      - Columnar storage and dimensional modeling (use mental/computer-science/databases/data-warehousing-and-olap)
+      - System design and domain schemas (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Practice window functions
+      - Normalize a schema to 3NF
+      - Write recursive CTEs
+      - Plan a safe migration
+      - Do ten SQL exercises
+    governance: null
+  - id: mental/computer-science/distributed-systems
+    name: Distributed Systems
+    category: mental
+    parent: mental/computer-science
+    description: Consensus protocols, replication, logical clocks, partition tolerance, sharding, and fault-tolerant cluster
+      coordination.
+    outcome: I intend to study or solve distributed systems consensus and fault-tolerance problems.
+    includes:
+      - Raft and Paxos leader election, Lamport timestamps, vector clocks, linearizability vs eventual consistency, and CAP/PACELC
+      - Consistent hashing rings, two-phase commit (2PC), CRDT state convergence, gossip protocols, and split-brain fencing
+      - Replication, read/write quorums, and leader-based failover
+    excludes:
+      - Single-node thread mutexes and lock-free atomics (use mental/computer-science/systems/concurrency)
+      - Local filesystem layouts and single-machine WAL engines (use mental/computer-science/systems/storage)
+      - Application architecture RFCs for a product feature (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Trace Raft leader election and log-matching safety during a minority network partition
+      - Assign Lamport and vector clock timestamps to detect concurrent events across three cluster nodes
+      - Compare strict serializability, linearizability, and causal consistency guarantees under CAP
+      - Calculate key movement ratios when adding a node to a consistent-hashing ring with virtual nodes
+      - Explain why two-phase commit blocks when the coordinator crashes after the prepare vote
+      - Design a state-based grow-only counter CRDT and verify its join-semilattice merge laws
+      - Read a distributed systems book chapter on replication and consistency
+      - Explain leader-based replication and read/write quorum trade-offs
+      - Read a replication chapter from a distributed systems textbook
+    governance: null
+  - id: mental/computer-science/distributed-systems/consensus-and-replication
+    name: Consensus and Replication
+    category: mental
+    parent: mental/computer-science/distributed-systems
+    description: Raft, Paxos, quorum replication, linearizability, and leader election protocols.
+    outcome: I intend to understand agreement across machines.
+    includes:
+      - Raft, Paxos and quorum replication
+      - Linearizability and leader election protocols
+    excludes:
+      - Message brokers and partitioned logs (use mental/computer-science/distributed-systems/event-streaming-and-queues)
+      - Rallying peer teams without formal authority (use social/leadership-and-management/cross-functional-alignment)
+    examples:
+      - Implement Raft
+      - Read the Paxos paper
+      - Study linearizability
+      - Learn quorum reads and writes
+      - Explain leader election
+    governance: null
+  - id: mental/computer-science/distributed-systems/event-streaming-and-queues
+    name: Event Streaming and Queues
+    category: mental
+    parent: mental/computer-science/distributed-systems
+    description: Message brokers, partitioned logs, delivery guarantees, backpressure, and stream processing.
+    outcome: I intend to move events reliably.
+    includes:
+      - Message brokers, partitioned logs and delivery guarantees
+      - Backpressure and stream processing
+    excludes:
+      - Raft and Paxos (use mental/computer-science/distributed-systems/consensus-and-replication)
+      - Filesystems and write-ahead logs (use mental/computer-science/systems/storage)
+    examples:
+      - Build a Kafka consumer
+      - Learn exactly-once semantics
+      - Set up RabbitMQ with retries
+      - Handle backpressure
+      - Design an event schema
+    governance: null
+  - id: mental/computer-science/distributed-systems/fault-tolerance-and-resilience
+    name: Fault Tolerance and Resilience
+    category: mental
+    parent: mental/computer-science/distributed-systems
+    description: Circuit breakers, retries, chaos testing, graceful degradation, and multi-region failover.
+    outcome: I intend to keep systems up when parts fail.
+    includes:
+      - Circuit breakers, retries and chaos testing
+      - Graceful degradation and multi-region failover
+    excludes:
+      - Raft and Paxos (use mental/computer-science/distributed-systems/consensus-and-replication)
+      - Cloud architecture and Kubernetes (use mental/computer-science/cloud-and-infrastructure)
+    examples:
+      - Add a circuit breaker
+      - Run a chaos experiment
+      - Design retries with jitter
+      - Plan multi-region failover
+      - Write a graceful degradation path
+    governance: null
+  - id: mental/computer-science/formal-methods-and-verification
+    name: Formal Methods and Verification
+    category: mental
+    parent: mental/computer-science
+    description: Model checking, theorem provers, TLA+, property-based specification, and program correctness.
+    outcome: I intend to prove software correct.
+    includes:
+      - Model checking, theorem provers and TLA+
+      - Property-based specification and program correctness
+    excludes:
+      - Automata and formal languages (use mental/computer-science/theory-of-computation)
+      - Propositional and predicate logic (use mental/mathematics/mathematical-logic-and-foundations)
+    examples:
+      - Write a TLA+ spec
+      - Prove a theorem in Lean
+      - Learn Coq basics
+      - Model-check a lock
+      - Use property-based tests from a spec
+    governance: null
+  - id: mental/computer-science/functional-programming
+    name: Functional Programming
+    category: mental
+    parent: mental/computer-science
+    description: Immutability, algebraic data types, monads, and pure functional idioms in Haskell, OCaml, or Scala.
+    outcome: I intend to think in pure functions.
+    includes:
+      - Immutability, algebraic data types and monads
+      - Pure functional idioms in Haskell, OCaml or Scala
+    excludes:
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+      - Propositional and predicate logic (use mental/mathematics/mathematical-logic-and-foundations)
+    examples:
+      - Learn Haskell monads
+      - Solve exercises in OCaml
+      - Refactor code to use immutable data
+      - Study algebraic data types
+      - Write a parser combinator
+    governance: null
+  - id: mental/computer-science/game-development
+    name: Game Development
+    category: mental
+    parent: mental/computer-science
+    description: Game loops, physics engines, entity-component systems, netcode, and interactive tooling.
+    outcome: I intend to build playable games.
+    includes:
+      - Game loops, physics engines and entity-component systems
+      - Netcode and interactive tooling
+    excludes:
+      - Rendering pipelines and shaders (use mental/computer-science/computer-graphics)
+      - Core loops and mechanics balancing (use mental/design/game-design)
+    examples:
+      - Make a platformer in Godot
+      - Write a game loop
+      - Implement collision physics
+      - Learn Unity
+      - Add netcode to a small game
+    governance: null
+  - id: mental/computer-science/go-and-backend-languages
+    name: Go and Backend Languages
+    category: mental
+    parent: mental/computer-science
+    description: Idiomatic Go, Java, C#, or Elixir language semantics for concurrent server applications.
+    outcome: I intend to write idiomatic server code.
+    includes:
+      - Idiomatic Go, Java, C# or Elixir
+      - Language semantics for concurrent server applications
+    excludes:
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+      - Implementing server endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Learn Go interfaces
+      - Practice Java streams
+      - Write a C# web service
+      - Build an Elixir GenServer
+      - Read Effective Go
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics
+    name: Hardware and Electronics
+    category: mental
+    parent: mental/computer-science
+    description: Digital logic design, HDL/FPGA synthesis, RISC-V processor datapaths, microcontrollers, PCB schematics, and
+      embedded electronics.
+    outcome: I intend to study or practice digital hardware, embedded microcontrollers, or electronics.
+    includes:
+      - Karnaugh maps, flip-flops, finite-state hardware machines, Verilog/SystemVerilog FPGA modules, and RISC-V ALU datapaths
+      - ESP32/STM32/Arduino microcontroller firmware, I2C/SPI/UART serial buses, KiCad PCB routing, soldering, and oscilloscope
+        probing
+    excludes:
+      - Maxwell field equations and continuous electromagnetism physics (use mental/science/physics/electromagnetism)
+      - Operating system virtual memory and Linux syscalls (use mental/computer-science/systems)
+      - General Rust/C software libraries on desktop OSes (use mental/computer-science/systems-programming)
+    examples:
+      - Minimize a four-variable Boolean truth table using a Karnaugh map into NAND logic gates
+      - Write a synthesizable Verilog UART receiver module and simulate timing waveforms
+      - Wire an ESP32 microcontroller over I2C to read temperature from a BME280 sensor
+      - Route a two-layer KiCad PCB schematic with decoupling capacitors and voltage regulator
+      - Trace single-cycle RISC-V datapath control signals for a load-word instruction
+      - Probe SPI clock polarity and chip-select timing glitches on a digital oscilloscope
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics/amateur-radio
+    name: Amateur Radio
+    category: mental
+    parent: mental/computer-science/hardware-and-electronics
+    description: Ham radio licensing, antennas, propagation, Morse code, and making contacts on the air.
+    outcome: I intend to communicate over the airwaves.
+    includes:
+      - Licensing exams, call signs and on-air contacts
+      - Antennas, propagation and Morse code
+    excludes:
+      - Digital chip design (use mental/computer-science/hardware-and-electronics/digital-logic-and-fpga)
+      - Telecom and power theory (use mental/engineering/electrical-engineering)
+    examples:
+      - Study for the technician class radio exam
+      - Make a contact on the 20-meter band
+      - Build a dipole antenna
+      - Learn Morse code
+      - Check in to the local radio net
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics/digital-logic-and-fpga
+    name: Digital Logic and FPGA
+    category: mental
+    parent: mental/computer-science/hardware-and-electronics
+    description: Boolean gates, Verilog/SystemVerilog synthesis, timing closure, and hardware simulation.
+    outcome: I intend to design digital circuits.
+    includes:
+      - Boolean gates and Verilog/SystemVerilog synthesis
+      - Timing closure and hardware simulation
+    excludes:
+      - Firmware programming and SPI/I2C peripherals (use mental/computer-science/hardware-and-electronics/embedded-and-microcontrollers)
+      - Low-level memory-safe and bare-metal programming in Rust (use mental/computer-science/systems-programming)
+    examples:
+      - Write a Verilog counter
+      - Simplify logic with Karnaugh maps
+      - Build an ALU on an FPGA
+      - Learn timing constraints
+      - Simulate a state machine
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics/embedded-and-microcontrollers
+    name: Embedded and Microcontrollers
+    category: mental
+    parent: mental/computer-science/hardware-and-electronics
+    description: Firmware programming, SPI/I2C peripherals, interrupts, and real-time bare-metal devices.
+    outcome: I intend to program small devices.
+    includes:
+      - Firmware programming and SPI/I2C peripherals
+      - Interrupts and real-time bare-metal devices
+    excludes:
+      - Boolean gates and Verilog/SystemVerilog synthesis (use mental/computer-science/hardware-and-electronics/digital-logic-and-fpga)
+      - Low-level memory-safe and bare-metal programming in Rust (use mental/computer-science/systems-programming)
+    examples:
+      - Blink an LED on an ESP32
+      - Read a sensor over I2C
+      - Write an interrupt handler
+      - Learn FreeRTOS
+      - Build an Arduino weather station
+    governance: null
+  - id: mental/computer-science/hardware-and-electronics/pcb-and-circuit-design
+    name: PCB and Circuit Design
+    category: mental
+    parent: mental/computer-science/hardware-and-electronics
+    description: Schematic capture, board layout, power integrity, soldering, and oscilloscope debugging.
+    outcome: I intend to design and build circuit boards.
+    includes:
+      - Schematic capture, board layout and power integrity
+      - Soldering and oscilloscope debugging
+    excludes:
+      - Firmware programming and SPI/I2C peripherals (use mental/computer-science/hardware-and-electronics/embedded-and-microcontrollers)
+      - Step-by-step technical guides (use mental/writing/technical-writing/tutorials-runbooks-and-rfcs)
+    examples:
+      - Lay out a board in KiCad
+      - Solder surface-mount parts
+      - Design a buck converter
+      - Debug a circuit with an oscilloscope
+      - Breadboard an op-amp filter
+    governance: null
+  - id: mental/computer-science/human-computer-interaction
+    name: Human-Computer Interaction
+    category: mental
+    parent: mental/computer-science
+    description: Usability research, interaction models, accessibility engineering, and cognitive ergonomics.
+    outcome: I intend to study how people use computers.
+    includes:
+      - Usability research and interaction models
+      - Accessibility engineering and cognitive ergonomics
+    excludes:
+      - Image processing and object detection (use mental/computer-science/computer-vision)
+      - User experience research and information architecture (use mental/design/ui-and-ux-design)
+    examples:
+      - Run a usability test
+      - Read an HCI paper
+      - Audit an app for accessibility
+      - Learn Fitts's law
+      - Do a heuristic evaluation
+    governance: null
+  - id: mental/computer-science/information-retrieval-and-search
+    name: Information Retrieval and Search
+    category: mental
+    parent: mental/computer-science
+    description: Inverted indexes, ranking models, vector search, query understanding, and recommender systems.
+    outcome: I intend to help people find things.
+    includes:
+      - Inverted indexes, ranking models and vector search
+      - Query understanding and recommender systems
+    excludes:
+      - Relational data modeling and SQL queries (use mental/computer-science/databases)
+      - B-trees and query planners (use mental/computer-science/databases/database-internals-and-indexing)
+    examples:
+      - Build an inverted index
+      - Implement BM25
+      - Tune a vector search
+      - Evaluate ranking with NDCG
+      - Build a recommender
+    governance: null
+  - id: mental/computer-science/javascript
+    name: JavaScript
+    category: mental
+    parent: mental/computer-science
+    description: JavaScript and TypeScript language semantics, closures, prototypes, promises, and event-loop internals.
+    outcome: I intend to study or practice JavaScript or TypeScript fundamentals.
+    includes:
+      - Learning JS/TS syntax, type narrowing, generics, closures, prototypes, and async promises
+      - Understanding V8 runtime mechanics, microtask queues, and ECMAScript language drills
+    excludes:
+      - Building React/CSS UI components or layouts for an app (use mental/computer-science/software-engineering/frontend-and-ui)
+      - Python language study (use mental/computer-science/python)
+    examples:
+      - Practice JavaScript
+      - Understand JavaScript closures and lexical scope
+      - Trace microtask versus macrotask event loop ordering
+      - Drill TypeScript discriminated unions and generics
+      - Study async promises and iterator protocols in JS
+    governance: null
+  - id: mental/computer-science/javascript/javascript-runtime-and-async
+    name: JavaScript Runtime and Async
+    category: mental
+    parent: mental/computer-science/javascript
+    description: Event loop phases, promises, browser/Node APIs, bundlers, and module internals.
+    outcome: I intend to understand how JavaScript runs.
+    includes:
+      - Event loop phases, promises and browser/Node APIs
+      - Bundlers and module internals
+    excludes:
+      - Generics and discriminated unions (use mental/computer-science/javascript/typescript-type-system)
+      - Implementing server endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Explain the event loop
+      - Practice promises and async/await
+      - Write a Node stream
+      - Configure a bundler
+      - Study closures and modules
+    governance: null
+  - id: mental/computer-science/javascript/typescript-type-system
+    name: TypeScript Type System
+    category: mental
+    parent: mental/computer-science/javascript
+    description: Generics, discriminated unions, type narrowing, utility types, and compiler rigor.
+    outcome: I intend to use TypeScript's types well.
+    includes:
+      - Generics, discriminated unions and type narrowing
+      - Utility types and compiler rigor
+    excludes:
+      - Event loop phases and promises (use mental/computer-science/javascript/javascript-runtime-and-async)
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+    examples:
+      - Do type challenges
+      - Learn conditional types
+      - Turn on strict mode
+      - Write a generic utility type
+      - Model state with discriminated unions
+    governance: null
+  - id: mental/computer-science/machine-learning
+    name: Machine Learning
+    category: mental
+    parent: mental/computer-science
+    description: Statistical learning theory, neural network architectures, optimization, transformers, and ML research papers.
+    outcome: I intend to study machine learning theory and research.
+    includes:
+      - Studying backpropagation, attention/transformers, diffusion, RL, and generalization bounds
+      - Reading arXiv ML papers, taking ML courses, and understanding loss functions or regularization
+      - Code-along video tutorials and notebooks that build a model from scratch
+    excludes:
+      - Building production training pipelines, ETL exports, or eval harnesses (use mental/computer-science/software-engineering/data-and-ml-systems)
+      - Pure linear algebra or probability theorems without ML context (use mental/mathematics/*)
+    examples:
+      - Study machine learning
+      - Read the transformer self-attention research paper
+      - Derive cross-entropy gradients in backpropagation
+      - Watch graduate lecture on variational autoencoders
+      - Compare LoRA and full-rank adaptation theory
+      - Follow a video tutorial and build a small GPT model from scratch
+      - Watch a lecture on attention and transformers and take notes
+    governance: null
+  - id: mental/computer-science/machine-learning/deep-learning-architectures
+    name: Deep Learning Architectures
+    category: mental
+    parent: mental/computer-science/machine-learning
+    description: CNNs, transformers, diffusion models, attention mechanisms, and representation learning.
+    outcome: I intend to understand and build neural networks.
+    includes:
+      - CNNs, transformers and diffusion models
+      - Attention mechanisms and representation learning
+    excludes:
+      - Markov decision processes and Q-learning (use mental/computer-science/machine-learning/reinforcement-learning)
+      - Perception and attention (use mental/science/cognitive-science)
+    examples:
+      - Implement a transformer
+      - Train a CNN on CIFAR-10
+      - Study diffusion models
+      - Write backpropagation by hand
+      - Read Attention Is All You Need
+    governance: null
+  - id: mental/computer-science/machine-learning/ml-evaluation-and-interpretability
+    name: ML Evaluation and Interpretability
+    category: mental
+    parent: mental/computer-science/machine-learning
+    description: Benchmark design, calibration, mechanistic interpretability, and error-slice analysis.
+    outcome: I intend to know when a model is right and why.
+    includes:
+      - Benchmark design and calibration
+      - Mechanistic interpretability and error-slice analysis
+    excludes:
+      - Generalization bounds and bias-variance trade-offs (use mental/computer-science/machine-learning/statistical-learning-theory)
+      - Engineering data pipelines and model training workflows (use mental/computer-science/software-engineering/data-and-ml-systems)
+    examples:
+      - Plot a calibration curve
+      - Do error analysis on slices
+      - Learn SHAP values
+      - Design an LLM eval
+      - Probe a model's features
+    governance: null
+  - id: mental/computer-science/machine-learning/reinforcement-learning
+    name: Reinforcement Learning
+    category: mental
+    parent: mental/computer-science/machine-learning
+    description: Markov decision processes, Q-learning, policy gradients, and reward alignment.
+    outcome: I intend to train agents from reward.
+    includes:
+      - Markov decision processes and Q-learning
+      - Policy gradients and reward alignment
+    excludes:
+      - CNNs and transformers (use mental/computer-science/machine-learning/deep-learning-architectures)
+      - Search and planning (use mental/computer-science/artificial-intelligence)
+    examples:
+      - Implement Q-learning
+      - Read Sutton and Barto
+      - Train PPO on CartPole
+      - Derive the policy gradient
+      - Solve a gridworld
+    governance: null
+  - id: mental/computer-science/machine-learning/statistical-learning-theory
+    name: Statistical Learning Theory
+    category: mental
+    parent: mental/computer-science/machine-learning
+    description: Generalization bounds, bias-variance trade-offs, regularization, and kernel methods.
+    outcome: I intend to understand why learning generalizes.
+    includes:
+      - Generalization bounds and bias-variance trade-offs
+      - Regularization and kernel methods
+    excludes:
+      - Markov decision processes and Q-learning (use mental/computer-science/machine-learning/reinforcement-learning)
+      - Linear and convex (use mental/mathematics/mathematical-optimization)
+    examples:
+      - Study VC dimension
+      - Derive the bias-variance decomposition
+      - Learn kernel methods
+      - Prove a PAC bound
+      - Compare ridge and lasso
+    governance: null
+  - id: mental/computer-science/mobile-development
+    name: Mobile Development
+    category: mental
+    parent: mental/computer-science
+    description: Native and cross-platform iOS/Android app architecture, lifecycle, and mobile performance.
+    outcome: I intend to build phone apps.
+    includes:
+      - Native and cross-platform iOS/Android app architecture and lifecycle
+      - Mobile performance
+    excludes:
+      - Game loops and physics engines (use mental/computer-science/game-development)
+      - Building interactive user interfaces (use mental/computer-science/software-engineering/frontend-and-ui)
+    examples:
+      - Build a SwiftUI app
+      - Learn Jetpack Compose
+      - Ship a React Native screen
+      - Profile app startup
+      - Handle offline sync on mobile
+    governance: null
+  - id: mental/computer-science/natural-language-processing
+    name: Natural Language Processing
+    category: mental
+    parent: mental/computer-science
+    description: Tokenization, language modeling, information extraction, retrieval-augmented generation, and evaluation.
+    outcome: I intend to get computers to work with language.
+    includes:
+      - Tokenization, language modeling and information extraction
+      - Retrieval-augmented generation and evaluation
+    excludes:
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+      - Mandarin aspect particles and measure words (use mental/languages/mandarin-chinese/grammar)
+    examples:
+      - Train a tokenizer
+      - Build a RAG pipeline
+      - Fine-tune a text classifier
+      - Do named entity recognition
+      - Study word embeddings
+    governance: null
+  - id: mental/computer-science/python
+    name: Python
+    category: mental
+    parent: mental/computer-science
+    description: Python language idioms, decorators, generators, typing, asyncio semantics, and standard library mastery.
+    outcome: I intend to study or practice Python language fundamentals.
+    includes:
+      - Learning Python decorators, context managers, descriptors, dataclasses, generators, and asyncio
+      - Practicing Pythonic idioms, typing protocols, and CPython memory/GIL behavior
+    excludes:
+      - Refactoring, debugging, or writing unit tests for a software project (use mental/computer-science/software-engineering/debugging-and-testing)
+      - Building production APIs or CLI tools (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Practice Python
+      - Master Python generators and yield-from delegation
+      - Write custom context managers and decorators
+      - Study Python asyncio task groups and coroutines
+      - Explore Python descriptor protocol and dataclasses
+    governance: null
+  - id: mental/computer-science/python/python-async-and-tooling
+    name: Python Async and Tooling
+    category: mental
+    parent: mental/computer-science/python
+    description: Asyncio event loops, packaging, profiling, and scientific or CLI Python ecosystems.
+    outcome: I intend to use Python's async and tools well.
+    includes:
+      - Asyncio event loops and packaging
+      - Profiling and scientific or CLI Python ecosystems
+    excludes:
+      - Generators and decorators (use mental/computer-science/python/python-idioms-and-typing)
+      - Implementing server endpoints (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Write an asyncio crawler
+      - Package a CLI with pyproject
+      - Profile a slow script
+      - Set up uv and ruff
+      - Publish to PyPI
+    governance: null
+  - id: mental/computer-science/python/python-idioms-and-typing
+    name: Python Idioms and Typing
+    category: mental
+    parent: mental/computer-science/python
+    description: Generators, decorators, dataclasses, protocols, and static type-checking patterns.
+    outcome: I intend to write clean, typed Python.
+    includes:
+      - Generators, decorators and dataclasses
+      - Protocols and static type-checking patterns
+    excludes:
+      - Asyncio event loops and packaging (use mental/computer-science/python/python-async-and-tooling)
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+    examples:
+      - Write a decorator
+      - Add type hints to a module
+      - Learn generators
+      - Use dataclasses and protocols
+      - Read Fluent Python
+    governance: null
+  - id: mental/computer-science/quantum-computing
+    name: Quantum Computing
+    category: mental
+    parent: mental/computer-science
+    description: Qubits, quantum gates, circuits, entanglement algorithms, and error correction.
+    outcome: I intend to understand quantum computation.
+    includes:
+      - Qubits, quantum gates and circuits
+      - Entanglement algorithms and error correction
+    excludes:
+      - Automata and formal languages (use mental/computer-science/theory-of-computation)
+      - Wave-particle duality and Schrodinger eigenstates (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Simulate Grover's algorithm
+      - Learn quantum gates
+      - Build a circuit in Qiskit
+      - Study error correction
+      - Explain entanglement with a Bell circuit
+    governance: null
+  - id: mental/computer-science/software-engineering
+    name: Software Engineering
+    category: mental
+    parent: mental/computer-science
+    description: End-to-end delivery of working software projects, refactoring, code quality, and technical execution.
+    outcome: I intend to build, ship, or maintain working software.
+    includes:
+      - General multi-layer software engineering work spanning design, implementation, and shipping
+      - Working on personal coding projects, refactoring modules, or cross-cutting app tasks
+    excludes:
+      - Studying academic CS concepts or language tutorials (use sibling CS nodes)
+      - Specific engineering specialties (Architecture, Backend and APIs, Frontend and UI, Debugging and Testing, DevOps,
+        Data and ML Systems)
+    examples:
+      - Ship an end-to-end feature on my side project
+      - Refactor legacy module boundaries for clarity
+      - Clean up technical debt across the repository
+      - Build a working prototype for a personal utility
+      - Resolve backlog engineering tickets for the release
+    governance: null
+  - id: mental/computer-science/software-engineering/architecture
+    name: Architecture
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: System design, domain schemas, service boundaries, dependency graphs, and technical RFCs.
+    outcome: I intend to design the architecture or data model of a software system.
+    includes:
+      - Writing architecture docs, RFCs, ADRs, API contracts, and domain data schemas
+      - Designing dependency DAGs, module boundaries, state machines, and scaling trade-offs
+      - System design interview preparation and scalability trade-off analysis
+    excludes:
+      - Implementing endpoints or CLI commands (use backend-and-apis) or writing unit tests (use debugging-and-testing)
+      - Studying SQL syntax or database internals (use mental/computer-science/databases)
+    examples:
+      - Draft an RFC for service boundary decomposition
+      - Design the relational schema for recurring routines
+      - Model the task dependency DAG scheduling contract
+      - Sketch event-driven message flow architecture
+      - Document trade-offs in an architecture decision record
+      - Practice a system design interview on a URL shortener
+      - Sketch a scalable feed architecture with fan-out trade-offs
+    governance: null
+  - id: mental/computer-science/software-engineering/backend-and-apis
+    name: Backend and APIs
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Implementing server endpoints, CLI workflows, business logic, webhooks, and background workers.
+    outcome: I intend to implement backend services, APIs, or CLI commands.
+    includes:
+      - Building REST/GraphQL/RPC endpoints, authentication handlers, and server-side business logic
+      - Adding CLI subcommands, interactive terminal commands, and background worker jobs
+      - Payment and Stripe webhooks, third-party API integrations, and OAuth flows
+    excludes:
+      - Browser UI components and styling (use frontend-and-ui)
+      - CI pipelines, Docker/deploy scripts, and infrastructure setup (use devops-and-tooling)
+    examples:
+      - Implement pagination on the REST tasks endpoint
+      - Add an interactive menu subcommand to the CLI
+      - Build webhook signature verification middleware
+      - Wire up background worker retry logic in the API
+      - Create idempotent batch-sync server handler
+      - Implement a Stripe payment webhook handler with idempotent retries
+      - Add an OAuth token exchange endpoint to the API
+    governance: null
+  - id: mental/computer-science/software-engineering/data-and-ml-systems
+    name: Data and ML Systems
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Engineering data pipelines, model training workflows, fine-tuning, calibration, and evaluation harnesses.
+    outcome: I intend to build or evaluate a practical data or machine-learning system.
+    includes:
+      - Training or fine-tuning models on labeled datasets, calibrating confidence thresholds, and running eval harnesses
+      - Writing ETL export pipelines, feature stores, distillation scripts, and inference serving wrappers
+    excludes:
+      - Studying ML theory, reading academic papers, or taking ML courses (use mental/computer-science/machine-learning)
+      - Pure probability or linear algebra derivations (use mental/mathematics/*)
+    examples:
+      - Build an offline evaluation harness for the classifier
+      - Fine-tune a compact model on curated task labels
+      - Calibrate Platt confidence thresholds against validation splits
+      - Write a nightly ETL data export pipeline
+      - Benchmark local ONNX model inference latency
+    governance: null
+  - id: mental/computer-science/software-engineering/debugging-and-testing
+    name: Debugging and Testing
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Diagnosing defects, reproducing crashes, writing automated tests, and reviewing pull requests.
+    outcome: I intend to verify software correctness through debugging, testing, or code review.
+    includes:
+      - Fixing failing unit/integration tests, tracking down runtime crashes, and bisecting regressions
+      - Writing pytest/Jest test suites, fixtures, mocks, and conducting thorough pull-request reviews
+      - Triaging flaky or intermittently failing tests and CI test failures
+    excludes:
+      - Fixing broken CI runner configs or deploy pipelines (use devops-and-tooling)
+      - Practicing Python syntax tutorials without a project codebase (use mental/computer-science/python)
+    examples:
+      - Reproduce and patch a null-pointer crash in production
+      - Write integration tests with isolated database fixtures
+      - Review a teammate's pull request for edge cases
+      - Debug a schema migration permission failure
+      - Refactor flaky async service unit tests
+      - Stabilize an intermittently failing integration test
+      - Diagnose a test that only fails on the CI runner
+    governance: null
+  - id: mental/computer-science/software-engineering/devops-and-tooling
+    name: DevOps and Tooling
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: CI/CD pipelines, deployments, release automation, git hooks, containers, and scheduled service runners.
+    outcome: I intend to automate how software is built, deployed, monitored, or operated.
+    includes:
+      - GitHub Actions/CI workflows, Dockerfiles, deployment scripts, and release packaging
+      - Git commit hooks, linters, scheduled cron/launchd agents, and observability alerts
+    excludes:
+      - Studying Linux kernel internals, networking protocols, or Bash tutorials (use mental/computer-science/systems/*)
+      - Writing application unit tests or fixing app logic bugs (use debugging-and-testing)
+      - Fixing flaky or failing application tests even when they run in CI (use mental/computer-science/software-engineering/debugging-and-testing)
+    examples:
+      - Fix the flaky continuous integration runner pipeline
+      - Add a git commit-msg hook enforcing ticket trailers
+      - Automate zero-downtime service deployment script
+      - Configure a nightly scheduled background job
+      - Containerize the backend build with multi-stage Docker
+    governance: null
+  - id: mental/computer-science/software-engineering/frontend-and-ui
+    name: Frontend and UI
+    category: mental
+    parent: mental/computer-science/software-engineering
+    description: Building interactive user interfaces, component layouts, client state, styling, and accessibility.
+    outcome: I intend to build or refine a frontend user interface.
+    includes:
+      - Creating React/SwiftUI/HTML/CSS views, responsive layouts, forms, and onboarding screens
+      - Fixing visual alignment, keyboard accessibility, animations, and client-side state flows
+    excludes:
+      - Studying JavaScript language syntax or event loop theory (use mental/computer-science/javascript)
+      - Building server API endpoints or CLI commands (use backend-and-apis)
+    examples:
+      - Build the multi-step onboarding flow UI screens
+      - Make the dashboard sidebar responsive on mobile
+      - Add keyboard navigation and ARIA accessibility labels
+      - Polish dark-mode CSS typography and spacing
+      - Implement optimistic client state updates in the form
+    governance: null
+  - id: mental/computer-science/systems
+    name: Systems
+    category: mental
+    parent: mental/computer-science
+    description: Operating systems, computer architecture, memory hierarchy, kernels, and low-level systems study.
+    outcome: I intend to study operating systems and low-level computer architecture.
+    includes:
+      - Virtual memory, paging, CPU caches, assembly, syscalls, and OS textbook chapters (OSTEP)
+      - Broad systems engineering concepts spanning OS, hardware, and runtime internals
+    excludes:
+      - CI/CD, deployment tooling, and release pipelines (use software-engineering/devops-and-tooling)
+      - Dedicated systems children (Concurrency, Linux, Networking, Storage)
+    examples:
+      - Read operating systems chapters on virtual memory paging
+      - Study CPU cache lines and branch prediction
+      - Trace POSIX system calls from user space to kernel
+      - Explore ELF binary linking and dynamic loaders
+      - Work through computer architecture pipeline labs
+    governance: null
+  - id: mental/computer-science/systems/concurrency
+    name: Concurrency
+    category: mental
+    parent: mental/computer-science/systems
+    description: Threads, mutexes, lock-free structures, memory ordering, deadlocks, and concurrent runtime design.
+    outcome: I intend to study or practice concurrency and synchronization.
+    includes:
+      - POSIX threads, mutexes, semaphores, condition variables, atomics, and race-condition debugging
+      - Actor models, work-stealing schedulers, memory barriers, and deadlock prevention
+    excludes:
+      - JavaScript promises or Python asyncio syntax tutorials (use javascript or python)
+      - Distributed HTTP routing and TCP sockets (use mental/computer-science/systems/networking)
+    examples:
+      - Study mutexes, semaphores, and condition variables
+      - Analyze memory ordering and compare-and-swap atomics
+      - Diagnose a multi-threaded lock-inversion deadlock
+      - Implement a bounded producer-consumer ring buffer
+      - Explore work-stealing thread pool schedulers
+    governance: null
+  - id: mental/computer-science/systems/linux
+    name: Linux
+    category: mental
+    parent: mental/computer-science/systems
+    description: Linux administration, processes, permissions, systemd, terminal workflows, and Bash/POSIX shell scripting.
+    outcome: I intend to study or practice Linux internals, CLI tools, or shell scripting.
+    includes:
+      - Linux permissions, cgroups, namespaces, systemd, process scheduling, and coreutils
+      - Writing reliable Bash/POSIX shell scripts, loops, pipelines, awk, sed, and terminal automation
+    excludes:
+      - Application CI/CD deployments and git release tooling (use software-engineering/devops-and-tooling)
+      - TCP/IP packet routing and DNS (use mental/computer-science/systems/networking)
+    examples:
+      - Learn Linux file permissions and capabilities
+      - Write a POSIX Bash automation script with awk and sed
+      - Inspect Linux process scheduling and cgroup limits
+      - Practice shell loops, traps, and strict error handling
+      - Explore Linux systemd units and journalctl logs
+    governance: null
+  - id: mental/computer-science/systems/networking
+    name: Networking
+    category: mental
+    parent: mental/computer-science/systems
+    description: TCP/IP, UDP, DNS, TLS, HTTP protocols, sockets, packet capture, and routing diagnostics.
+    outcome: I intend to study or practice computer networking protocols.
+    includes:
+      - TCP three-way handshakes, congestion control, BGP routing, subnets, and OSI layers
+      - DNS resolution, TLS handshakes, HTTP/2-3 framing, socket programming, and Wireshark traces
+    excludes:
+      - Professional career networking with people (use social/professional-network)
+      - Building REST application handlers (use software-engineering/backend-and-apis)
+    examples:
+      - Trace TCP three-way handshake and congestion control
+      - Inspect recursive DNS resolution with dig
+      - Study TLS certificate chains and cipher negotiation
+      - Build a non-blocking TCP echo server using sockets
+      - Analyze HTTP/2 multiplexing frames in packet capture
+    governance: null
+  - id: mental/computer-science/systems/storage
+    name: Storage
+    category: mental
+    parent: mental/computer-science/systems
+    description: Filesystems, write-ahead logs, B-trees, LSM trees, compaction, and crash-safe durable storage engines.
+    outcome: I intend to study storage engines, filesystems, and data durability.
+    includes:
+      - B+ trees, LSM-tree compaction, write-ahead logging (WAL), fsync durability, and page caches
+      - ext4/ZFS/APFS filesystem layouts, NVMe I/O scheduling, and RAID parity durability
+    excludes:
+      - Writing SQL queries and relational schema normalization (use mental/computer-science/databases)
+      - Cluster consensus protocols like Raft/Paxos or sharded replication (use mental/computer-science/distributed-systems)
+      - General Linux shell permissions (use mental/computer-science/systems/linux)
+    examples:
+      - Compare B-tree versus LSM-tree compaction trade-offs
+      - Study write-ahead logging and crash recovery protocols
+      - Trace how fsync flushes dirty page-cache blocks
+      - Read about copy-on-write ZFS filesystem snapshots
+      - Analyze RAID parity durability and sector checksums
+    governance: null
+  - id: mental/computer-science/systems-programming
+    name: Systems Programming
+    category: mental
+    parent: mental/computer-science
+    description: Low-level memory-safe and bare-metal programming in Rust, C, and C++ including allocators, lifetimes, FFI,
+      and SIMD.
+    outcome: I intend to study or practice low-level systems programming in Rust, C, or C++.
+    includes:
+      - Rust borrow checker lifetimes, traits, unsafe FFI bindings, and C/C++ pointer arithmetic or RAII smart pointers
+      - Custom arena/slab memory allocators, zero-copy binary parsers, SIMD vector intrinsics, and LLVM compiler optimizations
+    excludes:
+      - High-level Python or JavaScript syntax study (use mental/computer-science/python or mental/computer-science/javascript)
+      - OS kernel textbook theory like paging and scheduling (use mental/computer-science/systems)
+      - Building web app UIs or REST product backends (use mental/computer-science/software-engineering/*)
+    examples:
+      - Resolve a Rust borrow-checker lifetime conflict in a zero-copy slice iterator
+      - Implement a bump-pointer arena allocator in C with explicit 16-byte alignment
+      - Write safe Rust FFI wrapper bindings around a legacy C compression library
+      - Profile cache-miss rates and vectorize a dot-product loop with ARM NEON SIMD intrinsics
+      - Diagnose undefined behavior and use-after-free leaks with Valgrind and AddressSanitizer
+      - Compare C++ move semantics and unique_ptr ownership against Rust affine move types
+    governance: null
+  - id: mental/computer-science/systems-programming/c-and-c-systems-programming
+    name: C and C++ Systems Programming
+    category: mental
+    parent: mental/computer-science/systems-programming
+    description: Manual memory allocators, pointers, templates, undefined-behavior safety, and SIMD.
+    outcome: I intend to write safe, fast C and C++.
+    includes:
+      - Manual memory allocators, pointers and templates
+      - Undefined-behavior safety and SIMD
+    excludes:
+      - Ownership and borrowing (use mental/computer-science/systems-programming/rust-systems-programming)
+      - Threads and mutexes (use mental/computer-science/systems/concurrency)
+    examples:
+      - Write a malloc
+      - Learn smart pointers
+      - Fix undefined behavior with sanitizers
+      - Practice pointer arithmetic
+      - Use SIMD intrinsics
+    governance: null
+  - id: mental/computer-science/systems-programming/rust-systems-programming
+    name: Rust Systems Programming
+    category: mental
+    parent: mental/computer-science/systems-programming
+    description: Ownership, borrowing, lifetimes, zero-cost abstractions, and unsafe FFI boundaries.
+    outcome: I intend to write fast, safe Rust.
+    includes:
+      - Ownership, borrowing and lifetimes
+      - Zero-cost abstractions and unsafe FFI boundaries
+    excludes:
+      - Manual memory allocators and pointers (use mental/computer-science/systems-programming/c-and-c-systems-programming)
+      - Immutability and algebraic data types (use mental/computer-science/functional-programming)
+    examples:
+      - Work through the Rust Book
+      - Do Rustlings
+      - Fight and fix lifetime errors
+      - Write a CLI in Rust
+      - Wrap a C library with FFI
+    governance: null
+  - id: mental/computer-science/theory-of-computation
+    name: Theory of Computation
+    category: mental
+    parent: mental/computer-science
+    description: Automata, formal languages, Turing machines, computability, and complexity classes.
+    outcome: I intend to know what can be computed.
+    includes:
+      - Automata, formal languages and Turing machines
+      - Computability and complexity classes
+    excludes:
+      - Lexing and parsing (use mental/computer-science/compilers-and-programming-languages)
+      - Propositional and predicate logic (use mental/mathematics/mathematical-logic-and-foundations)
+    examples:
+      - Design a DFA
+      - Prove a language is not regular
+      - Study the halting problem
+      - Reduce 3-SAT to clique
+      - Learn complexity classes
+    governance: null

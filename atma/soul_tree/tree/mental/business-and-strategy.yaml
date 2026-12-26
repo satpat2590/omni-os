@@ -1,0 +1,210 @@
+nodes:
+  - id: mental/business-and-strategy
+    name: Business and Strategy
+    category: mental
+    parent: null
+    description: Analytical management disciplines spanning product, strategy, marketing, operations, and execution.
+    outcome: I intend to understand how businesses work and compete.
+    includes:
+      - Analytical management disciplines spanning product, strategy and marketing
+      - Operations and execution
+    excludes:
+      - Strategic tabletop and card (use mental/games-and-puzzles)
+      - Job-order and process costing (use financial/accounting-and-corporate-finance/managerial-and-cost-accounting)
+    examples:
+      - Take a business fundamentals course
+      - Analyze a company case study
+      - Read a strategy case and write a recommendation
+      - Learn the main business functions
+      - Compare two business models
+    governance: null
+  - id: mental/business-and-strategy/business-analytics-and-bi
+    name: Business Analytics and BI
+    category: mental
+    parent: mental/business-and-strategy
+    description: KPI trees, funnel cohorts, operational dashboards, and executive decision reporting.
+    outcome: I intend to turn company data into decisions.
+    includes:
+      - KPI trees and funnel cohorts
+      - Operational dashboards and executive decision reporting
+    excludes:
+      - SEO and paid acquisition analytics (use mental/business-and-strategy/growth-and-performance-marketing)
+      - Exploratory data analysis and tabular wrangling (use mental/computer-science/data-science-and-analytics)
+    examples:
+      - Build a KPI tree
+      - Design an executive dashboard
+      - Analyze funnel cohorts
+      - Define metrics for a weekly business review
+      - Automate a revenue report
+    governance: null
+  - id: mental/business-and-strategy/competitive-strategy
+    name: Competitive Strategy
+    category: mental
+    parent: mental/business-and-strategy
+    description: Industry structure, positioning, moats, portfolio choices, and long-term strategic planning.
+    outcome: I intend to reason about where a company should play.
+    includes:
+      - Industry structure, positioning and moats
+      - Portfolio choices and long-term strategic planning
+    excludes:
+      - Segmentation and brand positioning (use mental/business-and-strategy/marketing-strategy-and-positioning)
+      - Long-term wealth building and portfolio strategy (use financial/investing)
+    examples:
+      - Do a five forces analysis
+      - Map competitors' moats
+      - Write a strategic plan
+      - Evaluate a market entry
+      - Study a portfolio matrix
+    governance: null
+  - id: mental/business-and-strategy/growth-and-performance-marketing
+    name: Growth and Performance Marketing
+    category: mental
+    parent: mental/business-and-strategy
+    description: SEO, paid acquisition analytics, retention loops, lifecycle messaging, and funnel testing.
+    outcome: I intend to grow users measurably.
+    includes:
+      - SEO, paid acquisition analytics and retention loops
+      - Lifecycle messaging and funnel testing
+    excludes:
+      - Customer discovery and roadmap prioritization (use mental/business-and-strategy/product-management)
+      - Building online storefronts and digital products (use financial/entrepreneurship-and-business/e-commerce-and-digital-revenue)
+    examples:
+      - Run an ad creative test
+      - Improve on-page SEO
+      - Set up a lifecycle email flow
+      - Analyze acquisition cost by channel
+      - Plan a retention experiment
+    governance: null
+  - id: mental/business-and-strategy/market-and-user-research
+    name: Market and User Research
+    category: mental
+    parent: mental/business-and-strategy
+    description: Qualitative interviews, surveys, competitive teardown, and customer-insight synthesis.
+    outcome: I intend to learn what customers need.
+    includes:
+      - Qualitative interviews and surveys
+      - Competitive teardown and customer-insight synthesis
+    excludes:
+      - SEO and paid acquisition analytics (use mental/business-and-strategy/growth-and-performance-marketing)
+      - Journey mapping and touchpoint choreography (use mental/design/service-and-experience-design)
+    examples:
+      - Write a customer interview guide
+      - Run a survey and analyze it
+      - Do a competitive teardown
+      - Synthesize ten user interviews
+      - Size a market bottom-up
+    governance: null
+  - id: mental/business-and-strategy/marketing-strategy-and-positioning
+    name: Marketing Strategy and Positioning
+    category: mental
+    parent: mental/business-and-strategy
+    description: Segmentation, brand positioning, messaging frameworks, and channel mix strategy.
+    outcome: I intend to position a product clearly.
+    includes:
+      - Segmentation and brand positioning
+      - Messaging frameworks and channel mix strategy
+    excludes:
+      - SEO and paid acquisition analytics (use mental/business-and-strategy/growth-and-performance-marketing)
+      - Logo craft and visual language guidelines (use mental/design/brand-identity-design)
+    examples:
+      - Write a positioning statement
+      - Define target segments
+      - Draft a messaging house
+      - Plan a channel mix
+      - Study a brand repositioning
+    governance: null
+  - id: mental/business-and-strategy/operations-and-supply-chain
+    name: Operations and Supply Chain
+    category: mental
+    parent: mental/business-and-strategy
+    description: Process optimization, lean manufacturing, inventory planning, logistics, and quality control.
+    outcome: I intend to make operations run better.
+    includes:
+      - Process optimization, lean manufacturing and inventory planning
+      - Logistics and quality control
+    excludes:
+      - Industry structure and positioning (use mental/business-and-strategy/competitive-strategy)
+      - Queueing theory and scheduling (use mental/mathematics/operations-research)
+    examples:
+      - Map a process and find the bottleneck
+      - Learn lean manufacturing
+      - Set reorder points for inventory
+      - Study a supply chain failure
+      - Run a root cause analysis
+    governance: null
+  - id: mental/business-and-strategy/organizational-design
+    name: Organizational Design
+    category: mental
+    parent: mental/business-and-strategy
+    description: Reporting structures, incentive alignment, operating cadences, and scaling team topologies.
+    outcome: I intend to structure teams that work.
+    includes:
+      - Reporting structures and incentive alignment
+      - Operating cadences and scaling team topologies
+    excludes:
+      - Milestones and critical-path scheduling (use mental/business-and-strategy/project-and-program-management)
+      - Workplace motivation and team effectiveness (use mental/social-sciences/psychology/organizational-psychology)
+    examples:
+      - Draw a target org chart
+      - Study span of control
+      - Redesign the operating cadence
+      - Compare functional and divisional structures
+      - Align incentives across teams
+    governance: null
+  - id: mental/business-and-strategy/product-management
+    name: Product Management
+    category: mental
+    parent: mental/business-and-strategy
+    description: Customer discovery, roadmap prioritization, PRDs, release scoping, and product metrics.
+    outcome: I intend to decide what to build and why.
+    includes:
+      - Customer discovery, roadmap prioritization and PRDs
+      - Release scoping and product metrics
+    excludes:
+      - SEO and paid acquisition analytics (use mental/business-and-strategy/growth-and-performance-marketing)
+      - Power analysis and randomization checks (use mental/computer-science/data-science-and-analytics/experimentation-and-a-b-testing)
+    examples:
+      - Write a PRD
+      - Prioritize the roadmap with RICE
+      - Plan a discovery sprint
+      - Define a north star metric
+      - Scope an MVP
+    governance: null
+  - id: mental/business-and-strategy/project-and-program-management
+    name: Project and Program Management
+    category: mental
+    parent: mental/business-and-strategy
+    description: Milestones, critical-path scheduling, risk registers, agile sprints, and cross-team delivery.
+    outcome: I intend to deliver projects on time.
+    includes:
+      - Milestones, critical-path scheduling and risk registers
+      - Agile sprints and cross-team delivery
+    excludes:
+      - Reporting structures and incentive alignment (use mental/business-and-strategy/organizational-design)
+      - Block starts and acceleration mechanics (use physical/sports-and-athletics/track-and-field/sprinting-and-hurdles)
+    examples:
+      - Build a project schedule with a critical path
+      - Keep a risk register
+      - Run sprint planning
+      - Study for the PMP exam
+      - Write a milestone status report
+    governance: null
+  - id: mental/business-and-strategy/sustainability-and-esg-strategy
+    name: Sustainability and ESG Strategy
+    category: mental
+    parent: mental/business-and-strategy
+    description: Carbon accounting, circular supply chains, and environmental impact governance.
+    outcome: I intend to help organizations cut their impact.
+    includes:
+      - Carbon accounting and circular supply chains
+      - Environmental impact governance
+    excludes:
+      - Industry structure and positioning (use mental/business-and-strategy/competitive-strategy)
+      - Water treatment and waste remediation (use mental/engineering/environmental-engineering)
+    examples:
+      - Calculate scope 1 and 2 emissions
+      - Draft an ESG report
+      - Study circular business models
+      - Compare carbon offset standards
+      - Set a science-based target
+    governance: null

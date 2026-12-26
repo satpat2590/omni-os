@@ -18,7 +18,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from atma.cli import main as cli_main  # noqa: E402
-from atma.soul_tree import registry, resolve_soul_tree_pack  # noqa: E402
+from atma.soul_tree import load_tree, registry, resolve_soul_tree_pack  # noqa: E402
 
 SOUL_TREE = REPO_ROOT / "atma" / "soul_tree"
 
@@ -26,7 +26,7 @@ SOUL_TREE = REPO_ROOT / "atma" / "soul_tree"
 def make_pack(root: Path, tree_id="language-learning", version="1.0.0", *, tweak=None, **manifest):
     """A format 2 package folder holding a copy of the reference tree, catalog and drift policy."""
     root.mkdir(parents=True, exist_ok=True)
-    tree = yaml.safe_load((SOUL_TREE / "omni_soul_tree.yaml").read_text(encoding="utf-8"))
+    tree = load_tree(SOUL_TREE / "omni_soul_tree.yaml").to_dict()
     if tweak:
         tweak(tree)
     (root / "tree.yaml").write_text(yaml.safe_dump(tree, sort_keys=False, allow_unicode=True), encoding="utf-8")
@@ -307,3 +307,26 @@ def test_cli_package_commands(tmp_path, capsys):
 
     assert cli_main(["soul-tree", "package", "remove", "language-learning", "1.0.0", "--registry", reg]) == 0
     assert "Removed: language-learning@1.0.0" in capsys.readouterr().out
+
+
+def test_sharded_pack_check_install_and_members(tmp_path):
+    from atma.soul_tree.schema import save_tree
+
+    reg = tmp_path / "registry"
+    source = make_pack(tmp_path / "sharded_src")
+    tree = load_tree(source / "tree.yaml")
+    save_tree(tree, source / "tree.yaml", sharded=True)
+
+    pack = resolve_soul_tree_pack(source)
+    members = [rel for rel, _ in registry.package_members(pack)]
+    assert any(rel.startswith("tree/physical/") and rel.endswith(".yaml") for rel in members)
+    assert len([rel for rel in members if rel.startswith("tree/")]) == 63
+
+    report = registry.check_pack(pack)
+    assert report["ok"], report["errors"]
+
+    installed = registry.install(source, registry=reg)
+    assert installed["installed"] is True
+    inst_path = Path(installed["package"]["path"])
+    assert (inst_path / "tree" / "physical" / "endurance.yaml").is_file()
+    assert len(load_tree(inst_path).nodes) == len(tree.nodes)
