@@ -21,6 +21,7 @@ Design novel personal-growth mechanics within those invariants: micro-goal cycli
 
 ## Boundaries & Verification
 
+- The Atma Guiding Agent (a learning agent in any harness) is documented in `atma/guides/README.md`: read it before changing its skills, exam offers or installed copies.
 - Route Soul Tree YAML curation to `--domain soul-tree`, classifier internals to `--domain odin`, and `core/**` changes to `--domain platform`.
 - Migrations under `atma/api/migrations/` are append-only; `web/` changes rebuild on deploy via `omni deploy`.
 - Run relevant tests (`.agents/skills/omni-test/SKILL.md`), `python3 scripts/hygiene.py`, and `python3 scripts/check_trailers.py origin/main..HEAD`.
