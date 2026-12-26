@@ -429,7 +429,8 @@ def test_uninstall_purge_atma_profile_only_dumps_atma_db_and_removes_install_jso
         if tool == "pg_ctl" and "stop" in args:
             (state / "postgres/postmaster.pid").unlink(missing_ok=True)
 
-    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake_run, uid=501)
+    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake_run, uid=501,
+                               daemon_dir=tmp_path / "LaunchDaemons")
     backup = tmp_path / "backups" / "atma-backup"
     steps = uninstall.plan(inst, purge=True, backup=backup)
     for step in steps:

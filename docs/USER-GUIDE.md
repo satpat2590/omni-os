@@ -8,6 +8,33 @@ Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or
 
 A fresh installation has one domain, Atma, and an empty automation registry. Your tasks, tags, completions and settings belong to your local installation.
 
+## Start at boot
+
+By default you start Atma by hand, and nothing comes back after a restart. To have it start when the Mac boots, without anyone logging in:
+
+```bash
+./install.sh --autostart          # while installing
+./install.sh autostart on         # or on an existing install
+./install.sh autostart off        # back to starting by hand
+./install.sh autostart status
+```
+
+Rerunning `./install.sh` without either flag keeps your choice.
+
+| | Autostart off (default) | Autostart on |
+|---|---|---|
+| Database | Start it from the Omni app | Boot service `dev.omni.atma-postgres` |
+| Bridge | `python3 scripts/atma_agent.py serve --transport streamable-http` | Boot service `dev.omni.atma-bridge` |
+| Daily classification | Your account's login timer; it does nothing while the database is stopped | Boot service `dev.omni.atma-classifier` |
+
+The boot services are LaunchDaemons in `/Library/LaunchDaemons` that run as your account, not as root. Writing them needs `sudo`, so run these commands in a terminal from an administrator account; the installer asks for your password at that step. Turning autostart off stops the bridge and leaves a running database running until the next restart.
+
+The bridge service starts with a bare environment. Set its settings (`ATMA_BIND_HOST`, `ATMA_PORT`, `ATMA_TLS_CERT`, `ATMA_TLS_KEY`, `ATMA_TLS_CA`, `ATMA_PUBLIC_URL`, `ATMA_CORS_ORIGINS`, `ATMA_APP_DIR`, `ATMA_OWNER_ID`) in the shell that runs `autostart on`; they are saved in `.omni-local/bridge.json`. To change them, run it again with the full new set. Stop any bridge you started by hand first, or the service can't take its port.
+
+Logs are `postgres.log`, `bridge.log` and `classifier.log` in `.omni-local`. A service you stop yourself stays stopped until the next boot; one that crashes is restarted. After updating the code, restart the Mac or run `sudo launchctl kickstart -k system/dev.omni.atma-bridge`.
+
+Limits: with FileVault on, nothing runs after a restart until someone unlocks the disk. macOS can block boot services from reading a checkout in Desktop, Documents or Downloads, so keep it elsewhere. One installation per Mac can start at boot. Tunnels and your own sync jobs are not part of this setting.
+
 ## Use Atma and Omni
 
 Open **Atma** and choose **New task**. Enter the activity and optionally describe your intended outcome. Leave tagging automatic or select an existing tree path. Choose a one-time task, an interval in days (1 means daily), or a target number of days per week. **Check in** records a routine completion and an optional note. **History** includes check-ins for active routines. **Soul Tree** shows the current tag hierarchy.
@@ -72,7 +99,7 @@ After `git pull` on an existing checkout, rebuild the app the bridge serves:
 
 ## Uninstall
 
-`./install.sh uninstall` removes what this checkout installed: the daily schedule, the apps built from it, the `atma` command when it points here, and the runtimes and models in `.omni-local`. It stops the database but keeps it and your settings, so installing again picks them up. `--purge` also deletes them, after backing up each database (`pg_dump`) and the settings to a new folder in your home folder (`--backup-dir` to choose). `--dry-run` lists the steps without doing them. The checkout itself is never deleted.
+`./install.sh uninstall` removes what this checkout installed: the boot services if autostart is on (needs `sudo`), the daily schedule, the apps built from it, the `atma` command when it points here, and the runtimes and models in `.omni-local`. It stops the database but keeps it and your settings, so installing again picks them up. `--purge` also deletes them, after backing up each database (`pg_dump`) and the settings to a new folder in your home folder (`--backup-dir` to choose). `--dry-run` lists the steps without doing them. The checkout itself is never deleted.
 
 ## Build a release bundle
 

@@ -1,9 +1,10 @@
 """Install, upgrade, and operate the single-user Omni OS local alpha.
 
-    ./install.sh [--profile atma|omni] [--static-only]
-    ./install.sh install [--profile atma|omni] [--static-only]
+    ./install.sh [--profile atma|omni] [--static-only] [--autostart|--no-autostart]
+    ./install.sh install [--profile atma|omni] [--static-only] [--autostart|--no-autostart]
     ./install.sh upgrade [--static-only]
     ./install.sh update [--force]
+    ./install.sh autostart on|off|status
     ./install.sh check | test | build | uninstall
 
 Profiles:
@@ -246,11 +247,22 @@ def install_apps_for_profile(
         print(f"Installed {bundle}")
 
 
-def _configure_classifier(static_only: bool) -> None:
+def _configure_classifier(static_only: bool, login_agent: bool = True) -> None:
     from classifier import config, configure, install_schedule
     if static_only:
         configure(dict(config(), mode="static"))
-    install_schedule()
+    # With autostart on, the classifier's timer is a boot service instead.
+    if login_agent:
+        install_schedule()
+
+
+def _apply_autostart(enabled: bool, *, root: Path, state: Path, bindir: Path) -> None:
+    import autostart
+    host = autostart.Host(root=root, state=state, bindir=bindir)
+    if enabled:
+        autostart.enable(host)
+    else:
+        autostart.disable(host, restart=True)
 
 
 def plan_install(
@@ -267,15 +279,31 @@ def plan_install(
     status_runner: Callable = subprocess.run,
     apps_installer: Optional[Callable[[Path, Path, Sequence[str]], None]] = None,
     schedule_installer: Optional[Callable[[bool], None]] = None,
+    autostart: Optional[bool] = None,
+    autostart_installer: Optional[Callable[[bool], None]] = None,
     owner_uid: Optional[int] = None,
 ) -> list[InstallStep]:
-    """Build the ordered step plan for installing the given profile ('atma' or 'omni')."""
+    """Build the ordered step plan for installing the given profile ('atma' or 'omni').
+
+    ``autostart`` None keeps what the install already records; a new install records it off.
+    """
     profile = validate_profile(profile)
+    if autostart is None:
+        try:
+            previous = read_install_state(root, state=state)
+        except ValueError:
+            previous = None
+        autostart = previous is not None and previous.autostart
+    if autostart and platform_name != "darwin":
+        raise SystemExit("Autostart is only supported on macOS.")
+    autostart_fn = autostart_installer or (
+        lambda enabled: _apply_autostart(enabled, root=root, state=state, bindir=bindir))
     dbs = profile_databases(profile)
     venvs = profile_venvs(profile)
     apps = profile_apps(profile)
     install_apps_fn = apps_installer or (lambda r, s, a: install_apps_for_profile(r, s, a, runner=runner))
-    schedule_fn = schedule_installer or _configure_classifier
+    schedule_fn = schedule_installer or (
+        lambda static: _configure_classifier(static, login_agent=not autostart))
 
     steps: list[InstallStep] = [
         InstallStep(
@@ -334,6 +362,16 @@ def plan_install(
         )
     )
 
+    if platform_name == "darwin":
+        steps.append(
+            InstallStep(
+                name="autostart",
+                description="Install boot services (autostart on)" if autostart
+                else "Leave Atma to be started by hand (autostart off)",
+                do=lambda: autostart_fn(autostart),
+            )
+        )
+
     def _record_state() -> None:
         existing = None
         try:
@@ -344,7 +382,8 @@ def plan_install(
         upgraded_at = existing.upgraded_at if existing is not None else None
         write_install_state(
             root,
-            InstallState.for_profile(profile, installed_at=installed_at, upgraded_at=upgraded_at),
+            InstallState.for_profile(profile, installed_at=installed_at, upgraded_at=upgraded_at,
+                                     autostart=autostart),
             state=state,
         )
 
@@ -428,7 +467,8 @@ def plan_upgrade(
         upgraded_at = utc_now() if current_profile == "atma" else (existing.upgraded_at if existing is not None else None)
         write_install_state(
             root,
-            InstallState.for_profile("omni", installed_at=installed_at, upgraded_at=upgraded_at),
+            InstallState.for_profile("omni", installed_at=installed_at, upgraded_at=upgraded_at,
+                                     autostart=existing is not None and existing.autostart),
             state=state,
         )
 
@@ -454,6 +494,9 @@ def main(argv=None):
         # must work on a half-broken install, and update only rebuilds web/dist.
         module = __import__({"build": "release", "uninstall": "uninstall", "update": "web_build"}[argv[0]])
         return module.main(argv[1:])
+    if argv and argv[0] == "autostart":
+        import autostart
+        return autostart.main(argv[1:])
 
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -474,7 +517,17 @@ def main(argv=None):
         help=f"install profile: 'atma' (standalone Atma) or 'omni' (full Omni OS, default: {DEFAULT_PROFILE})",
     )
     parser.add_argument("--static-only", action="store_true", help="Skip the local NLP models")
+    parser.add_argument(
+        "--autostart",
+        action=argparse.BooleanOptionalAction,
+        help="start Atma when this Mac boots, as LaunchDaemons (needs sudo); default: keep the "
+             "recorded setting, off for a new install",
+    )
     args = parser.parse_args(argv)
+    if args.autostart is not None and args.action != "install":
+        parser.error("--autostart applies to install; later, use ./install.sh autostart on|off")
+    if args.autostart and sys.platform != "darwin":
+        parser.error("Autostart is only supported on macOS.")
     uv, bindir = preflight()
     if args.action == "check":
         run(uv, "python", "find", "3.12")
@@ -508,7 +561,8 @@ def main(argv=None):
         steps = plan_upgrade(uv=uv, bindir=bindir, env=env)
         execute_steps(steps)
         return
-    steps = plan_install(args.profile, uv=uv, bindir=bindir, env=env, static_only=args.static_only)
+    steps = plan_install(args.profile, uv=uv, bindir=bindir, env=env, static_only=args.static_only,
+                         autostart=args.autostart)
     execute_steps(steps)
 
 

@@ -3,7 +3,8 @@
     ./install.sh uninstall [--dry-run]
     ./install.sh uninstall --purge [--backup-dir DIR] [--yes]
 
-Removes only what this checkout installed: the daily classifier schedule, the Omni and Atma apps
+Removes only what this checkout installed: the boot services (autostart), the daily classifier
+schedule, the Omni and Atma apps
 built from this checkout, the `atma` command when it points here, and the runtimes, caches and
 NLP models in .omni-local. It stops the private PostgreSQL cluster but keeps it and your settings,
 so running ./install.sh again brings everything back. --purge also deletes them, after writing a
@@ -21,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
+import autostart
 from install_profile import INSTALL_STATE_FILENAME, detect_install_profile, profile_databases
 from local import PG, ROOT, STATE, find_postgres, runtime_env
 
@@ -29,9 +31,10 @@ APPS = (("Omni", "dev.omni.platform"), ("Atma", "dev.omni.atma"))
 DATABASES = ("atma", "omni")
 # What install creates in .omni-local, split by whether it is yours to keep.
 PROGRAMS = ("api", "base", "nlp", "classifier_cache", "OmniDesktop", "preview.sock",
-            "classifier.lock", "desktop.lock", "jobs.lock")
+            "classifier.lock", "desktop.lock", "jobs.lock",
+            "bridge.log", "classifier.log")
 SETTINGS = ("classifier.json", "desktop-settings.json", "registry.json", "classification-report.json",
-            INSTALL_STATE_FILENAME)
+            INSTALL_STATE_FILENAME, autostart.BRIDGE_FILE)
 
 
 @dataclass
@@ -49,6 +52,7 @@ class Install:
     bindir: Optional[Path] = None
     run: Callable = subprocess.run
     uid: int = field(default_factory=lambda: os.getuid() if hasattr(os, "getuid") else 0)
+    daemon_dir: Path = autostart.DAEMON_DIR
 
     @property
     def cluster(self):
@@ -89,6 +93,17 @@ def schedule_steps(inst):
         inst.run(["launchctl", "bootout", f"gui/{inst.uid}/{SCHEDULE_LABEL}"], capture_output=True)
         plist.unlink()
     return [Step(f"Unload and delete the daily classifier schedule {plist}", do)]
+
+
+def autostart_steps(inst):
+    host = autostart.Host(root=inst.root, state=inst.state, home=inst.home, daemon_dir=inst.daemon_dir,
+                          run=inst.run, uid=inst.uid)
+    steps = [Step(f"Keep {path}: it belongs to another installation") for path in autostart.foreign(host)]
+    labels = autostart.installed(host)
+    if labels:
+        steps.append(Step(f"Unload and delete the boot services {', '.join(labels)} (needs sudo)",
+                          lambda: autostart.disable(host)))
+    return steps
 
 
 def app_steps(inst):
@@ -154,6 +169,8 @@ def stop_steps(inst):
                          "Put pg_config on PATH, then rerun.")
 
     def do():
+        if not inst.running():   # a boot service's database stopped when it was unloaded
+            return
         inst.run([str(inst.bindir / "pg_ctl"), "-D", str(inst.cluster), "-m", "fast", "stop"], check=True,
                  env=runtime_env(inst.state))
     return [Step(f"Stop the private PostgreSQL cluster in {inst.cluster}", do)]
@@ -178,7 +195,8 @@ def plan(inst, *, purge=False, backup=None):
     steps = schedule_steps(inst) + app_steps(inst) + cli_steps(inst)
     if purge and (inst.cluster / "PG_VERSION").exists():
         steps += backup_steps(inst, backup)
-    steps += stop_steps(inst) + state_steps(inst, purge)
+    # After the backup, which needs the database a boot service may be running.
+    steps += autostart_steps(inst) + stop_steps(inst) + state_steps(inst, purge)
     steps.append(Step(f"Keep the code in {inst.root}: delete that folder yourself if you no longer want it"))
     return steps
 
