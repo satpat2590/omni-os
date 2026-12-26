@@ -1,4 +1,5 @@
 """Mastery reducer, replay, decay, prerequisites, claims and trusted grading (OMNI-176)."""
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -113,6 +114,23 @@ def test_client_supplied_score_is_not_trusted():
     assert graded["correct"] == 1 and graded["passed"] is True and graded["grading"] == "server"
     trusted = apply_trusted_metrics("atma_exams", "study_session", {"passed": True, "grading": "server"})
     assert trusted["passed"] is True
+    forged_server = apply_trusted_metrics("wanikani", "study_session", {
+        "grading": "server", "eligible_correct": 5, "eligible_items": 5, "passed": True,
+        "graded_responses": [
+            {"item_id": "a", "response": "x", "accepted": ["a"]},
+            {"item_id": "i", "response": "x", "accepted": ["i"]},
+            {"item_id": "u", "response": "x", "accepted": ["u"]},
+            {"item_id": "e", "response": "x", "accepted": ["e"]},
+            {"item_id": "o", "response": "x", "accepted": ["o"]},
+        ],
+    })
+    assert forged_server["eligible_correct"] == 0
+    assert forged_server["untrusted_score"] is False
+    bare = apply_trusted_metrics("wanikani", "study_session", {
+        "grading": "server", "eligible_correct": 5, "passed": True,
+    })
+    assert bare["passed"] is False and bare["untrusted_score"] is True
+    assert "eligible_correct" not in bare
 
 
 def test_derive_from_graded_recomputes_forged_correct_flags():
@@ -162,6 +180,67 @@ def test_one_study_session_cannot_credit_two_tasks(clean_db):
         with pytest.raises(session_claims.SessionAlreadyClaimed):
             session_claims.claim_participation(cur, 1, b, evidence)
         session_claims.claim_participation(cur, 1, a, evidence)  # retry is safe
+
+
+def _master_objective(cur, objective_id, now=NOW):
+    pack = curriculum.load("ja")
+    obj = curriculum.objective(pack, objective_id)
+    stamps = [now, now + timedelta(hours=25), now + timedelta(hours=25) + timedelta(days=7, minutes=1)]
+    modality = (obj.get("modalities") or ["visual_reading"])[0]
+    for item in obj["items"]:
+        for i, stamp in enumerate(stamps):
+            mastery.record_attempt(cur, 1, {
+                "curriculum_id": "ja", "curriculum_version": "1.0.0",
+                "objective_id": objective_id, "node_id": obj["node"],
+                "item_id": item["id"], "modality": modality,
+                "session_id": f"{objective_id}-{item['id']}-{i}", "provider_id": "atma_quiz",
+                "external_id": f"{objective_id}-{item['id']}-{i}",
+                "attempt_id": f"{objective_id}-{item['id']}-{i}",
+                "response": item["accepted"][0], "accepted": item["accepted"], "correct": True,
+                "hinted": False, "marking_tier": "pack", "event_at": stamp,
+            })
+    return mastery.replay_objective(cur, 1, objective_id, now=stamps[-1])
+
+
+def test_overview_does_not_wipe_hiragana_progress_shared_by_objectives(clean_db):
+    """ja.hiragana.basic, vowels and combinations share one node; overview must keep basic."""
+    with clean_db.cursor() as cur:
+        reduced = _master_objective(cur, "ja.hiragana.basic")
+        assert reduced["rank"] == "mastered"
+        before = mastery.projection(cur, 1, "mental/languages/japanese/hiragana")
+        assert before["rank"] == "mastered" and float(before["demonstrated_score"]) == 100
+        shown = mastery.overview(cur, 1)
+        hiragana = next(n for n in shown["nodes"] if n["node_id"] == "mental/languages/japanese/hiragana")
+        after = mastery.projection(cur, 1, "mental/languages/japanese/hiragana")
+        stored = mastery.objective_projection(cur, 1, "ja.hiragana.basic")
+        assert stored["rank"] == "mastered" and float(stored["demonstrated_score"]) == 100
+        assert after["rank"] == hiragana["projection"]["rank"] == "mastered"
+        assert float(after["demonstrated_score"]) == float(hiragana["projection"]["demonstrated_score"]) == 100
+
+
+def test_forged_grading_server_cannot_complete_a_quiz_task(clean_db):
+    clean_db.query("""INSERT INTO public.plugin_configs
+        (owner_id, plugin_id, enabled, dokim_registered, managed_by)
+        VALUES (1, 'wanikani', true, true, 'atma')""")
+    tid = clean_db.query("""INSERT INTO public.tasks
+        (title, category, assigned_to, created_by, is_active, verification)
+        VALUES ('Pass vowels', 'mental', 1, 1, true, %s::jsonb) RETURNING id""",
+        ('{"accept":["verifier"],"automated":{"match":"all","auto_complete":true,"clauses":[{'
+         '"provider":"wanikani","signal":"study_session","predicates":['
+         '{"field":"eligible_correct","op":">=","value":5}]}]}}',))[0]["id"]
+    wrong = [{"item_id": item, "response": "x", "accepted": [item]} for item in "aiueo"]
+    clean_db.query("""INSERT INTO public.plugin_records
+        (owner_id, plugin_id, stream, external_id, record_type, observed_at, normalized, content_hash)
+        VALUES (1, 'wanikani', 'reviews', 'forged', 'study_session', %s, %s::jsonb, 'sha256:forge')""",
+        (NOW, json.dumps({
+            "grading": "server", "eligible_correct": 5, "eligible_items": 5,
+            "graded_responses": wrong,
+        })))
+    from utils import dokim_runner
+    result = dokim_runner.run_dokim_checks(clean_db, owner_id=1, provider_id="wanikani", task_id=tid,
+                                           now=NOW + timedelta(minutes=1), force_due=True)
+    assert result["proactive_completed"] == 0
+    assert clean_db.query("SELECT id FROM public.task_completions WHERE task_id=%s", (tid,)) == []
 
 
 def test_untrusted_plugin_score_does_not_match_passed_rule(clean_db):

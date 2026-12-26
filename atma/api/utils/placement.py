@@ -72,6 +72,17 @@ def _skill_nodes(pack: exams.Pack) -> Dict[str, str]:
     return {skill.id: skill.node for skill in pack.skills}
 
 
+def placement_objective(node_id: str, pack_id: str, skill: str) -> str:
+    """Bind a placement skill to the curriculum objective that unlocks later work."""
+    refs = governance.curriculum_refs(node_id)
+    for ref in refs:
+        if ref.endswith(".basic"):
+            return ref
+    if refs:
+        return refs[-1]
+    return f"{pack_id}.{skill}"
+
+
 def allocate_from_session(cur, owner_id: int, session_id: str, *,
                           now: Optional[datetime] = None) -> Dict[str, Any]:
     """Map a finished placement/level exam onto mastery projections by skill node."""
@@ -94,8 +105,7 @@ def allocate_from_session(cur, owner_id: int, session_id: str, *,
         answered = [r for r in group if r.get("answered_at") is not None]
         if not answered:
             continue
-        refs = governance.curriculum_refs(node_id)
-        objective_id = refs[0] if refs else f"{pack.id}.{skill}"
+        objective_id = placement_objective(node_id, pack.id, skill)
         modality = (governance.modalities(node_id) or ["recognition"])[0]
         for row in answered:
             mastery.record_attempt(cur, owner_id, {
@@ -114,11 +124,12 @@ def allocate_from_session(cur, owner_id: int, session_id: str, *,
         correct = sum(bool(r.get("correct")) for r in answered)
         score = round(100.0 * correct / len(answered), 2)
         # Placement items come from the exam pack, not the daily curriculum item set.
-        snap = mastery.write_snapshot(cur, owner_id, node_id, score=score, coverage=1.0,
-                                      marking_tier="placement", now=now)
+        reduced = mastery.replay_objective(cur, owner_id, objective_id,
+                                           curriculum_id="ja" if pack.id == "japanese" else pack.id, now=now)
         allocated.append({"skill": skill, "node_id": node_id, "objective_id": objective_id,
-                          "questions": len(answered), "demonstrated_score": snap.get("demonstrated_score", score),
-                          "coverage": snap.get("coverage", 1.0), "rank": snap.get("rank")})
+                          "questions": len(answered),
+                          "demonstrated_score": reduced.get("demonstrated_score", score),
+                          "coverage": reduced.get("coverage", 1.0), "rank": reduced.get("rank")})
     return {"session_id": str(session["id"]), "exam": pack.id, "allocated": allocated,
             "practice_completions": 0}
 
@@ -143,7 +154,7 @@ def apply_exam_close(cur, session: Mapping[str, Any], rows: List[Mapping[str, An
         refs = governance.curriculum_refs(node_id)
         if not refs:
             continue
-        objective_id = refs[0]
+        objective_id = placement_objective(node_id, pack.id, row["skill"])
         modality = (governance.modalities(node_id) or ["recognition"])[0]
         mastery.record_attempt(cur, int(session["owner_id"]), {
             "curriculum_id": "ja" if pack.id == "japanese" else pack.id,

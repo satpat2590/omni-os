@@ -83,11 +83,13 @@ def apply_trusted_metrics(provider_id: str, signal_type: str, metrics: Mapping[s
     if signal_type not in STUDY_SIGNALS:
         return out
     graded = _as_list(out.get("graded_responses") or out.get("responses"))
-    trusted = provider_id in TRUSTED_GRADERS or out.get("grading") == "server"
+    # Trust comes only from the provider identity. A payload field such as
+    # ``grading: "server"`` is caller-supplied and never authenticates a record.
+    trusted = provider_id in TRUSTED_GRADERS
     if trusted:
         # The exam/quiz engine already graded first responses, including "I don't know".
         # Do not recompute ``passed`` from the subset of typed answers.
-        out.setdefault("grading", "server")
+        out["grading"] = "server"
         out["untrusted_score"] = False
         return out
     if graded:

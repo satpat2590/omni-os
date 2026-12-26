@@ -104,6 +104,16 @@ def test_placement_opt_out_and_allocate_from_exam(clean_db):
         assert "mental/languages/japanese/hiragana" in nodes or "mental/languages/japanese/katakana" in nodes
         completions = clean_db.query("SELECT count(*) AS n FROM public.task_completions")[0]["n"]
         assert completions == 0
+        shown = mastery.overview(cur, 1)
+        for node_id in ("mental/languages/japanese/hiragana", "mental/languages/japanese/katakana"):
+            stored = mastery.projection(cur, 1, node_id)
+            viewed = next(n for n in shown["nodes"] if n["node_id"] == node_id)
+            assert stored is not None and stored["rank"] == "mastered"
+            assert float(stored["demonstrated_score"]) == 100
+            assert viewed["projection"]["rank"] == stored["rank"]
+            assert float(viewed["projection"]["demonstrated_score"]) == float(stored["demonstrated_score"])
+        katakana = mastery.objective_unlocked(cur, 1, "ja.katakana.basic")
+        assert katakana["unlocked"] is True
 
 
 def test_agent_quiz_refused_when_a_fixed_pack_covers_the_node(clean_db):
