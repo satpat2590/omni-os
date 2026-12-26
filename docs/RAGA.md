@@ -2,7 +2,8 @@
 
 Raga is the second domain on Omni OS after Atma. It keeps an honest, queryable record of what a
 person listens to, starting with Spotify, so that listening can grow their Soul Tree: music
-practice, ear training, language immersion. Agent rules: `raga/AGENTS.md`.
+practice, ear training, language immersion. Agent rules: `raga/AGENTS.md`. Binding rules:
+[RAGA-MUSIC.md](RAGA-MUSIC.md).
 
 Raga is also the proof that a domain can be added without core knowing about it. Core polls the
 provider through the shared plugin SDK and hands every batch to Raga over a CLI boundary. Raga never
@@ -36,6 +37,9 @@ Every key starts with `provider`, so another provider can share the tables.
 | view `raga.playback_segments` | Continuous playing of one item from player samples. `completed` is true when a sample saw ≥ 90 %, false when the next sample came too soon for that (a skip), and null when it may have finished between samples |
 | view `raga.daily_listening` | Plays, minutes and distinct items per day |
 | `raga.ingest_runs` | Every handoff: received, applied, ignored, rejected, notes |
+| `raga.rhythm_runs` | Ledger of rhythm jobs (`docs/RAGA-MUSIC.md`) |
+| `raga.rhythm_days`, `raga.rhythm_sessions`, `raga.rhythm_completion` | Derived listening rhythm |
+| `raga.hook_candidates` | Optional Atma payloads; empty unless hooks are enabled |
 
 Ingest is idempotent: core re-sends a whole batch when a handoff fails, so everything is an upsert.
 A record Raga cannot read is rejected and noted in `raga.ingest_runs`, never allowed to stop the
@@ -121,10 +125,12 @@ The Spotify app's credentials and the OAuth grant are the owner's: no agent read
    the expected cadence. To test three cycles in the foreground before installing the
    timer, run `core/bin/omni-svc omni plugin watch spotify --cycles 3`.
 7. **Check.** `raga/bin/raga status`, `raga/bin/raga plays`, `raga/bin/raga sessions`.
+8. **Rhythm (optional).** After ingest, `raga/bin/raga rhythm run`. Hooks stay off unless
+   `--hooks` or `RAGA_SOUL_TREE_HOOKS=1`. See [Music subtree binding](RAGA-MUSIC.md).
 
 ## Not yet built
 
 - Import of Spotify's Extended streaming history export (lifetime plays).
-- Atma hooks: Dokim evidence from listening, such as Japanese immersion (OMNI-204), and rhythm jobs
-  (OMNI-203). Raga will offer them as opt-in outputs; Atma decides what counts.
+- Atma consuming Raga hook candidates, such as Japanese immersion (OMNI-204). Raga can emit
+  them; Atma decides what counts.
 - A `top_items` run for each time range (the plugin reads one `time_range` per config).

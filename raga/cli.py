@@ -5,6 +5,8 @@
     raga status                         schema, data and feed health
     raga plays [--limit N]              latest plays
     raga sessions [--limit N]           latest listening sessions
+    raga rhythm run [--job NAME]        derive listening rhythm from ingested telemetry
+    raga rhythm status                  recent rhythm runs
 
 Every command takes --json. The database is RAGA_DATABASE_URL, else OMNI_DATABASE_URL.
 """
@@ -15,7 +17,7 @@ import json
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-from . import db, host
+from . import db, host, rhythm
 from .ingest import PROVIDERS, Ingestor
 
 
@@ -128,8 +130,11 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("plays", "sessions"):
         p = sub.add_parser(name, help=f"latest {name}")
         p.add_argument("--limit", type=int, default=20)
+    rhythm.parsers(sub)
     host.parsers(sub)
-    for p in sub.choices.values():
+    for name, p in sub.choices.items():
+        if name == "rhythm":
+            continue  # rhythm's subcommands carry --json
         p.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
 
@@ -149,6 +154,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"raga: {exc}", file=sys.stderr)
         return 3
     try:
+        if opts.cmd == "rhythm":
+            return rhythm.manage(conn, opts)
         return COMMANDS.get(opts.cmd, host.manage)(conn, opts)
     except db.RagaDBError as exc:
         print(f"raga: {exc}", file=sys.stderr)

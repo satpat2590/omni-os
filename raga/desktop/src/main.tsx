@@ -473,7 +473,7 @@ function App() {
           <Command /> K
         </button>
       </header>
-      {page < 2 && current ? (
+      {(page === 0 && current) || page === 1 ? (
         <main>
           {page === 0 && (
             <aside>
@@ -538,7 +538,7 @@ function App() {
             </aside>
           )}
           <section className="stage">
-            {art ? (
+            {art && current ? (
               details[1] ? (
                 <img alt="Album cover" src={details[1]} />
               ) : (
@@ -549,7 +549,7 @@ function App() {
                 scene={scene}
                 trace={trace}
                 bands={bands}
-                playing={playing}
+                playing={playing && !!current}
                 {...preset}
                 fallback={() => setArt(true)}
               />
@@ -577,12 +577,15 @@ function App() {
                   ? "NOW PLAYING"
                   : position
                     ? "PAUSED"
-                    : "READY TO PLAY"}
+                    : current
+                      ? "READY TO PLAY"
+                      : "VISUAL ART"}
               </div>
-              <h1>{current.title}</h1>
+              <h1>{current ? current.title : scene}</h1>
               <p>
-                {current.artist}
-                {current.album && "  /  " + current.album}
+                {current
+                  ? current.artist + (current.album ? "  /  " + current.album : "")
+                  : "No audio input"}
               </p>
             </div>
           </section>

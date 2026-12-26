@@ -339,6 +339,8 @@ try {
   await p.waitForTimeout(500);
   await p.screenshot({ path: "/tmp/raga-listen.png" });
   for (const scene of [
+    "Still Garden",
+    "Pulse Lattice",
     "Mycelium",
     "Nebula",
     "Oscilloscope",
