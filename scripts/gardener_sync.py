@@ -157,7 +157,7 @@ def candidate(tier, directory, nlp):
     if failures:
         raise ValueError("; ".join(failures))
     metrics["trained_coverage"] = regression["trained_coverage"]
-    metrics["trained_wrong"] = regression["trained"]["wrong_answer_rate"]
+    metrics["trained_wrong"] = regression["regression_wrong_answer_rate"]
     if Path(str(metadata.get("model_id", ""))).is_absolute():
         metadata["model_id"] = "local-encoder"
     metadata.setdefault("metrics", {})["holdout"] = metrics

@@ -23,7 +23,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from .base import SoulTreeClassifier, SoulTreeView
+from .base import SoulTreeClassifier, SoulTreeView, TreeNode
 
 DEFAULT_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark.json")
 REAL_BENCHMARK_PATH = Path(__file__).resolve().with_name("benchmark_real.json")
@@ -762,6 +762,24 @@ def split_cases_by_trained_nodes(
     return trained_cases, untrained_cases
 
 
+def _trained_ancestor(
+    answer: Mapping[str, Any], tree: SoulTreeView, trained_ids: frozenset[str],
+) -> TreeNode | None:
+    """Project a new label onto the first known node, never past a known sub-branch."""
+    node = tree.get_node(answer["predicted_node_id"])
+    if (not node or node.id in trained_ids or node.category != answer["predicted_category"]
+            or node.path != tuple(answer["predicted_path"])):
+        return None
+    while node.parent:
+        parent = tree.get_node(node.parent)
+        if not parent or parent.category != node.category or parent.path != node.path[:-1]:
+            return None
+        if parent.id in trained_ids:
+            return parent
+        node = parent
+    return None
+
+
 def evaluate_trained_split(
     classifier: SoulTreeClassifier,
     *,
@@ -778,7 +796,22 @@ def evaluate_trained_split(
     )
     trained_report = evaluate(classifier, tree=tree, cases=trained_cases)
     untrained_report = evaluate(classifier, tree=tree, cases=untrained_cases)
+
+    # Grade expansion separately. Exact metrics, calibration, and the full holdout keep
+    # the actual prediction, including errors between nodes already in the snapshot.
+    wrong = descendants = 0
+    for case, answer in zip(trained_cases, trained_report["cases"]):
+        if answer["passed"] or not answer["predicted_paths"]:
+            continue
+        ancestor = _trained_ancestor(answer, tree, trained_id_set)
+        if ancestor and any((ancestor.category, ancestor.path) in slot for slot in gold_slots(case)):
+            answer["trained_ancestor"] = ancestor.id
+            descendants += 1
+        else:
+            wrong += 1
     return {
+        "new_descendant_answers": descendants,
+        "regression_wrong_answer_rate": wrong / len(trained_cases) if trained_cases else None,
         "snapshot_tag": snapshot_tag,
         "trained_node_count": len(trained_id_set),
         "total_cases": len(cases),
@@ -813,11 +846,12 @@ def check_expansion_regression_gate(
     trained = split_report["trained"]
     total = int(trained.get("total_cases") or 0)
     answered = int(trained.get("answered_cases") or 0)
-    wrong_rate = float(trained.get("wrong_answer_rate") or 0.0)
     failures: list[str] = []
     if total <= 0:
         failures.append("Trained-node benchmark split is empty; cannot enforce regression gate.")
         return failures
+    # Old saved reports predate projection. Their exact error rate is conservative.
+    wrong_rate = float(split_report.get("regression_wrong_answer_rate", trained["wrong_answer_rate"]))
     if answered < min_answered_cases:
         failures.append(
             f"Trained-node answered_cases={answered} < minimum {min_answered_cases}"
@@ -827,9 +861,9 @@ def check_expansion_regression_gate(
         failures.append(
             f"Trained-node coverage={coverage:.4f} ({answered}/{total}) < minimum {min_answered_ratio:.2f}"
         )
-    if wrong_rate > max_wrong_answer_rate:
+    if not 0 <= wrong_rate <= max_wrong_answer_rate:
         failures.append(
-            f"Trained-node wrong_answer_rate={wrong_rate:.4f} > maximum {max_wrong_answer_rate:.2f}"
+            f"Trained-node wrong_answer_rate={wrong_rate:.4f} outside [0, {max_wrong_answer_rate:.2f}]"
         )
     return failures
 
@@ -850,7 +884,10 @@ def format_trained_split_summary(split_report: Mapping[str, Any]) -> str:
             f"  Trained (gated):         cases={trained['total_cases']}, "
             f"answered={trained['answered_cases']} ({t_cov_str}), "
             f"exact={trained['exact_path_accuracy']:.1%}, "
-            f"wrong_rate={trained['wrong_answer_rate']:.2%}"
+            f"exact_wrong={trained['wrong_answer_rate']:.2%}, "
+            f"new_descendants={split_report['new_descendant_answers']}, "
+            f"regression_wrong={split_report['regression_wrong_answer_rate']:.2%}"
+            if trained["total_cases"] else "  Trained (gated): cases=0"
         ),
         (
             f"  Untrained (report-only): cases={untrained['total_cases']}, "
