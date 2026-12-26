@@ -35,8 +35,7 @@
 | `029_exam_offers.sql` | Adds `exam_packs` (exams a learning guide wrote for one owner) and `exam_offers` (its offers to sit an exam, and the owner's answers). |
 | `030_oauth_clients.sql` | Adds OAuth 2.1 dynamic clients, pending consent requests, and authorization codes. Issued access tokens remain `atma_connections` rows. |
 | `031_passkey_connections.sql` | Adds browser-only invites, enrolled WebAuthn public keys, and expiring browser session digests. |
-| `032_mastery.sql` | Adds durable mastery attempts, assessments, projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
-| `033_mastery_objectives.sql` | Stores mastery projections per curriculum objective so objectives that share a Soul Tree node cannot overwrite each other. |
+| `032_mastery.sql` | Adds durable mastery attempts, assessments, node and objective projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
