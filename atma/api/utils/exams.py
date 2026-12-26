@@ -510,6 +510,11 @@ def _close(cur, session, rows, now, status, result) -> Dict[str, Any]:
                 (status, now, Json(result), str(session["id"])))
     closed = dict(cur.fetchone())
     _record_evidence(cur, closed, rows)
+    try:
+        from . import placement
+        placement.apply_exam_close(cur, closed, rows)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[WARN] mastery not updated from exam: {type(exc).__name__}: {exc}")
     return closed
 
 
@@ -607,9 +612,11 @@ def _record_evidence(cur, session: Mapping[str, Any], rows: Sequence[Mapping[str
     passed, proven = _proof(pack, session, rows)
     for skill, tally in skills.items():
         tally["passed"] = skill in proven
+    graded = [{"item_id": r["item_id"], "skill": r["skill"], "response": r.get("response"),
+               "accepted": r.get("accepted") or [], "correct": r.get("correct")} for r in tried]
     metrics = {"language": pack.language, "exam": pack.id, "revision": session["revision"], "kind": session["kind"],
                "level": session["level"], "attempted": len(tried), "correct": correct, "passed": passed, "skills": skills,
-               "started_at": session["started_at"].isoformat(),
+               "started_at": session["started_at"].isoformat(), "grading": "server", "graded_responses": graded,
                "summary": f"{pack.name} {session['kind']}: {correct} of {len(tried)} correct"}
     digest = hashlib.sha256(json.dumps(metrics, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     cur.execute("""INSERT INTO public.plugin_records

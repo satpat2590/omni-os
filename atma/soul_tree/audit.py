@@ -987,6 +987,14 @@ def audit_tree(
                         )
                     )
 
+    tag_dep_edges = sum(len(n.tag_dependencies) for n in ordered)
+    facets_annotated = sum(1 for n in ordered if n.facets)
+    facet_counts: Counter[str] = Counter()
+    for n in ordered:
+        for fk, fv in n.facets.items():
+            if fv:
+                facet_counts[fk] += 1
+
     summary = {
         "tree": tree.name,
         "version": tree.version,
@@ -1008,6 +1016,11 @@ def audit_tree(
             "annotated_nodes": governance_annotated,
             "by_progress_mode": dict(sorted(governance_by_mode.items())),
             "prerequisite_edges": governance_prereq_edges,
+        },
+        "search_metadata": {
+            "tag_dependency_edges": tag_dep_edges,
+            "facets_annotated_nodes": facets_annotated,
+            "facet_counts_by_key": dict(sorted(facet_counts.items())),
         },
         "root_balance": root_balance,
     }

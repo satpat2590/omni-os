@@ -3735,6 +3735,535 @@
         "description": "Needs the `confirm` permission.",
         "x-atma-permission": "confirm"
       }
+    },
+    "/api/mastery": {
+      "get": {
+        "operationId": "listMastery",
+        "summary": "Mastery and accumulating progress for a subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "mental/languages/japanese",
+              "title": "Subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/mastery/node": {
+      "get": {
+        "operationId": "getMasteryNode",
+        "summary": "One node's progress mode, projection and unlocks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryNode"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/mastery/evidence": {
+      "post": {
+        "operationId": "ingestMasteryEvidence",
+        "summary": "Ingest Japanese study or immersion evidence",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceIn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/quizzes": {
+      "post": {
+        "operationId": "startMasteryQuiz",
+        "summary": "Start a timed local mastery quiz",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryQuiz"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/quizzes/{session_id}": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getMasteryQuiz",
+        "summary": "One mastery quiz session",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryQuiz"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm"
+      }
+    },
+    "/api/mastery/quizzes/{session_id}/answers": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "answerMasteryQuiz",
+        "summary": "Answer one mastery quiz question; the server grades the first response",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryQuiz"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizAnswer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/placement": {
+      "get": {
+        "operationId": "placementStatus",
+        "summary": "Placement opt-out and mastery for a subtree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "name": "subtree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "mental/languages/japanese",
+              "title": "Subtree",
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/mastery/placement/opt-out": {
+      "post": {
+        "operationId": "placementOptOut",
+        "summary": "Opt out of placement for a subtree the owner already knows",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/placement/allocate": {
+      "post": {
+        "operationId": "placementAllocate",
+        "summary": "Allocate mastery from a finished placement exam",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/agent-quizzes": {
+      "post": {
+        "operationId": "startAgentQuiz",
+        "summary": "Fallback agent-asked quiz when a node has no fixed exam pack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentQuiz"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentQuizStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/agent-quizzes/{session_id}/finish": {
+      "parameters": [
+        {
+          "name": "session_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "finishAgentQuiz",
+        "summary": "Grade an agent-asked quiz on the server",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentQuiz"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentQuizAnswers"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mastery/agent-quizzes/promotions/{promotion_id}": {
+      "parameters": [
+        {
+          "name": "promotion_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "promoteAgentQuiz",
+        "summary": "Promote a reviewed agent quiz into a fixed pack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPromotion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteBody"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4524,6 +5053,54 @@
         "title": "TaskRemainderResponse",
         "type": "object"
       },
+      "AgentQuizAnswers": {
+        "additionalProperties": false,
+        "properties": {
+          "responses": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Responses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "responses"
+        ],
+        "title": "AgentQuizAnswers",
+        "type": "object"
+      },
+      "AgentQuizStart": {
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "authorized": {
+            "default": false,
+            "title": "Authorized",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_id",
+          "questions"
+        ],
+        "title": "AgentQuizStart",
+        "type": "object"
+      },
       "BoardCardCreate": {
         "additionalProperties": false,
         "description": "The body of ``POST /api/board``. The connection's name is the card's board identity.",
@@ -5083,6 +5660,42 @@
           }
         },
         "title": "DokimRunBody",
+        "type": "object"
+      },
+      "EvidenceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "provider",
+          "payload"
+        ],
+        "title": "EvidenceIn",
         "type": "object"
       },
       "ExamAnswer": {
@@ -5725,6 +6338,32 @@
         "title": "NewTask",
         "type": "object"
       },
+      "PlacementBody": {
+        "additionalProperties": false,
+        "properties": {
+          "subtree": {
+            "default": "mental/languages/japanese",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Subtree",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Session Id"
+          }
+        },
+        "title": "PlacementBody",
+        "type": "object"
+      },
       "PluginConfigUpdateBody": {
         "additionalProperties": false,
         "description": "Body of ``PUT /api/plugins/{plugin_id}/config`` (non-secret settings only).",
@@ -5787,6 +6426,81 @@
           }
         },
         "title": "PluginConfigUpdateBody",
+        "type": "object"
+      },
+      "PromoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "default": true,
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "title": "PromoteBody",
+        "type": "object"
+      },
+      "QuizAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "position": {
+            "minimum": 1,
+            "title": "Position",
+            "type": "integer"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Response"
+          },
+          "hinted": {
+            "default": false,
+            "title": "Hinted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "title": "QuizAnswer",
+        "type": "object"
+      },
+      "QuizStart": {
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "modality": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Modality"
+          }
+        },
+        "required": [
+          "objective_id"
+        ],
+        "title": "QuizStart",
         "type": "object"
       },
       "ReclassifyBody": {
@@ -9910,6 +10624,34 @@
           "revision",
           "levels"
         ]
+      },
+      "MasteryOverview": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "MasteryNode": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "MasteryQuiz": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "PlacementStatus": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "EvidenceReceipt": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "AgentQuiz": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "AgentPromotion": {
+        "type": "object",
+        "additionalProperties": true
       },
       "TimedTask": {
         "allOf": [

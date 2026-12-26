@@ -73,24 +73,13 @@ Speaking, listening, handwriting, and full hiragana remain **unassessed** in eve
 Language-specific content and rubrics can share an engine, but evidence cannot transfer
 between modalities merely because the item or language is the same.
 
-## Limits of the proposed practice rules
+## Limits closed by OMNI-176
 
-1. **Cross-task double credit.** Under these rules one session can complete two distinct
-   practice tasks. The evidence guard is per task. Overlapping routines need a
-   curriculum-wide claim before rollout.
-2. **Trusted metrics.** Declarative rules accept provider metrics without
-   authenticating responses or recomputing grades. A deliberately altered metric
-   `eligible_correct=5` can pass even when the reference grader computed zero.
-   The eventual local adapter must issue sessions and derive these metrics from its
-   own graded responses. An arbitrary client score must never become provider evidence.
-3. **Persistence and event handling.** The reference model has no durable mastery ledger,
-   authenticated API, curriculum migration or global claim transaction. Concurrency was
-   tested for existing same-task completion, not for a nonexistent mastery service.
-   The prototype does not establish safe historical schedule backfill or a full prerequisite engine.
-
-The two characterization tests intentionally reproduce the first two gaps and assert the
-observed behavior. They are not evidence that those behaviors are acceptable. The automated
-suite passes because its observations match the documented current behavior.
+1. **Cross-task double credit.** One study session now awards participation to at most one task.
+2. **Trusted metrics.** Declarative rules derive `eligible_correct` from graded responses.
+   A forged `eligible_correct=5` cannot pass when the answers are wrong.
+3. **Persistence.** Durable mastery, session claims and server grading live in
+   [Dokim mastery](DOKIM-MASTERY.md).
 
 ## Japanese milestones
 

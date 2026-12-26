@@ -307,9 +307,9 @@ During `dokim_runner.run_dokim_checks()`:
 3. `atma dokim providers` and `atma dokim checks` expose `health_state`, `degraded_providers`, and
    `used_fallback` in both JSON and text output.
 
-## Proposed learning progression
+## Learning progression
 
-The [Japanese learning design](DOKIM-JAPANESE-LEARNING.md) (OMNI-202) specifies
-separate participation and mastery evidence, a local hiragana quiz, prerequisite
-recommendations, and bounded maintenance. It is a proposal for OMNI-176/204, not
-implemented runtime behavior.
+[Dokim mastery](DOKIM-MASTERY.md) implements bounded mastery, session credit claims,
+trusted grading, Japanese evidence adapters, opt-out placement and the agent-asked
+fallback. The [Japanese learning design](DOKIM-JAPANESE-LEARNING.md) is the product
+contract.
