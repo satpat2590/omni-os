@@ -17,7 +17,7 @@ def test_upgrade_existing_library(raga_dsn, monkeypatch):
             cur.execute(
                 "insert into raga.item_tags(provider,item_type,item_id,tag,source) values ('local','track','file','music','manual')"
             )
-        assert db.migrate(c) == ["002_host"]
+        assert db.migrate(c) == ["002_host", "003_rhythm"]
         with c, c.cursor() as cur:
             cur.execute(files[1].read_text())
             cur.execute("select tag from raga.item_tags")
