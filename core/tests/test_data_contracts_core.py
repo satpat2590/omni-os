@@ -76,7 +76,7 @@ def test_manager_data_contracts_and_cli(omni_db_url: str, capsys) -> None:  # no
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["plugin_id"] == "whoop"
-    assert [s["stream"] for s in payload["streams"]] == ["workouts", "cycles", "recovery"]
+    assert [s["stream"] for s in payload["streams"]] == ["workouts", "cycles", "recovery", "sleep"]
 
 
 def test_manager_sync_applies_extension_hooks(omni_db_url: str, tmp_path: Path) -> None:  # noqa: F811

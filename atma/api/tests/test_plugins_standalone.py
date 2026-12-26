@@ -601,7 +601,7 @@ def test_cli_plugin_contract_subcommand(clean_plugins, capsys):
     assert rc_one == 0
     whoop_c = json.loads(capsys.readouterr().out)
     assert whoop_c["plugin_id"] == "whoop"
-    assert [s["stream"] for s in whoop_c["streams"]] == ["workouts", "cycles", "recovery"]
+    assert [s["stream"] for s in whoop_c["streams"]] == ["workouts", "cycles", "recovery", "sleep"]
 
 
 def test_build_sdk_config_respects_atma_compat_consumers(clean_plugins):

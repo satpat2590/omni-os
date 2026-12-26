@@ -1,6 +1,6 @@
 # WHOOP plugin: connect & verify workouts with Omni OS
 
-The WHOOP plugin pulls workout, daily heart-rate, and recovery telemetry from the
+The WHOOP plugin pulls workout, daily heart-rate, recovery, and sleep telemetry from the
 WHOOP Developer API v2 into Omni OS / Atma, where Dokim can automatically verify "did I actually
 go to the gym" and similar physical tasks — no manual proof needed.
 
@@ -11,6 +11,10 @@ go to the gym" and similar physical tasks — no manual proof needed.
 | Workouts | `workout` | duration, strain, sport, avg/max HR, kilojoules, HR zones, elevated minutes |
 | Cycles | `daily_hr` | avg/max/resting HR, HR delta, strain, kilojoules |
 | Recovery | `recovery` | recovery score, resting HR, HRV (RMSSD), SpO2 |
+| Sleep | `sleep` | duration, performance, efficiency, stage minutes, respiratory rate |
+
+WHOOP stream `cycles` emits canonical `record_type` `daily_hr` so Dokim rules and Apple Health
+records share one type. The stream name is the provider collection, not the record type.
 
 Records are stored once per `(provider, external_id)` and deduplicated by content hash, so
 re-syncing is idempotent.
@@ -22,7 +26,8 @@ re-syncing is idempotent.
    [WHOOP Developer Dashboard](https://developer-dashboard.whoop.com) with a Privacy Policy URL
    and Redirect URI.
 3. An OAuth grant with the **`offline`** scope (this is what returns a refresh token) plus
-   `read:profile`, `read:workout`, `read:cycles`, `read:recovery`.
+   `read:profile`, `read:workout`, `read:cycles`, `read:recovery`, `read:sleep`.
+   Existing grants without `read:sleep` must be re-authorized before the sleep stream can sync.
    - Note: when completing the OAuth2 authorization code exchange (`POST /oauth/oauth2/token`),
      include a standard `User-Agent` header (not Python's default `Python-urllib/...`) so
      Cloudflare/WAF does not return HTTP `403`.
@@ -59,7 +64,7 @@ atma plugin health whoop        # standalone Atma
 omni plugin health whoop        # Omni OS full suite
 
 # Enable and pull
-atma plugin enable whoop --streams workouts,cycles,recovery --schedule "every 30m"
+atma plugin enable whoop --streams workouts,cycles,recovery,sleep --schedule "every 30m"
 atma plugin sync whoop
 ```
 
