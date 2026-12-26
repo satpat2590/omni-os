@@ -33,6 +33,7 @@
 | `027_exams.sql` | Adds `exam_sessions` and `exam_answers` for level exams: each question is stored as asked, with its answer key and the first response. |
 | `028_dharma_calendar.sql` | Adds the optional floating `tasks.scheduled_on` date for an untimed Dharma item. |
 | `029_exam_offers.sql` | Adds `exam_packs` (exams a learning guide wrote for one owner) and `exam_offers` (its offers to sit an exam, and the owner's answers). |
+| `030_mastery.sql` | Adds durable mastery attempts, assessments, projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

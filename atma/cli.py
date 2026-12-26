@@ -1966,6 +1966,59 @@ def _cmd_dokim_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mastery_show(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import mastery
+    from utils.db import db
+
+    with db.cursor() as cur:
+        data = mastery.overview(cur, _owner_id(), args.subtree)
+    if args.json:
+        _emit_json(data)
+        return 0
+    print(f"{data['subtree']}: rank {data['rollup']['rank']} coverage {data['rollup']['coverage']}")
+    for node in data["nodes"]:
+        proj = node.get("projection") or {}
+        print(f"  {node['node_id']:<42} {node['progress_mode']:<12} "
+              f"{proj.get('rank') or 'unassessed'} {proj.get('demonstrated_score') or 0}")
+    return 0
+
+
+def _cmd_mastery_placement(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    from utils import placement
+    from utils.db import db
+
+    with db.cursor() as cur:
+        data = placement.opt_out(cur, _owner_id(), args.subtree) if args.opt_out else placement.status(
+            cur, _owner_id(), args.subtree)
+    if args.json:
+        _emit_json(data)
+        return 0
+    print(f"{data['subtree']}: opted_out={data['opted_out']} exam={data['exam']}")
+    return 0
+
+
+def _cmd_mastery_ingest(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    _resolve_db_url()
+    import json
+    from utils import japanese_evidence
+    from utils.db import db
+
+    payload = json.loads(args.payload)
+    with db.cursor() as cur:
+        data = japanese_evidence.ingest(cur, _owner_id(), args.provider, payload)
+    if args.json:
+        _emit_json(data)
+        return 0
+    print(f"{args.provider}: accepted={data.get('accepted')} mastery={data.get('mastery')} "
+          f"duplicate={data.get('duplicate')}")
+    return 0
+
+
 def _add_task_list_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--all", action="store_true", help="Include archived/inactive tasks.")
     p.add_argument("--category", default=None, help="Filter by category.")
@@ -2590,6 +2643,27 @@ def build_parser() -> argparse.ArgumentParser:
     dk_st = dok_sub.add_parser("status", help="Show Dokim providers, rules, and check queue status.")
     dk_st.add_argument("--json", action="store_true", help="Emit JSON output.")
     dk_st.set_defaults(func=_cmd_dokim_status)
+
+    # --- mastery ---
+    mas_p = sub.add_parser("mastery", help="Inspect mastery, placement, and Japanese study evidence.")
+    mas_sub = mas_p.add_subparsers(dest="mastery_cmd", required=True)
+
+    ms_show = mas_sub.add_parser("show", help="Show mastery and accumulating progress for a subtree.")
+    ms_show.add_argument("--subtree", default="mental/languages/japanese")
+    ms_show.add_argument("--json", action="store_true")
+    ms_show.set_defaults(func=_cmd_mastery_show)
+
+    ms_place = mas_sub.add_parser("placement", help="Show or opt out of placement for a subtree.")
+    ms_place.add_argument("--subtree", default="mental/languages/japanese")
+    ms_place.add_argument("--opt-out", action="store_true")
+    ms_place.add_argument("--json", action="store_true")
+    ms_place.set_defaults(func=_cmd_mastery_placement)
+
+    ms_in = mas_sub.add_parser("ingest", help="Ingest Japanese study or immersion evidence.")
+    ms_in.add_argument("provider", help="spotify, raga, wanikani, anki, ankiconnect, or bunpro")
+    ms_in.add_argument("--payload", required=True, help="JSON object of the evidence payload.")
+    ms_in.add_argument("--json", action="store_true")
+    ms_in.set_defaults(func=_cmd_mastery_ingest)
 
     return parser
 

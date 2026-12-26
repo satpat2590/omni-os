@@ -48,6 +48,7 @@ if _MCP_DIR not in sys.path:
 import dharma_routes
 import exam_routes
 import host_routes
+import mastery_routes
 from bridge_registry import (
     NotFound,
     Operation,
@@ -1822,6 +1823,7 @@ RESPONSE_SCHEMAS = {
         "url": {"type": "string", "description": "The private link to subscribe to. Shown once"}}},
     **host_routes.HOST_RESPONSE_SCHEMAS,
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
+    **mastery_routes.MASTERY_RESPONSE_SCHEMAS,
     **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
 }
 
@@ -1834,7 +1836,8 @@ def openapi_document(base_url=""):
     schemas = {**dharma_routes.SUMMARY_SCHEMAS, **defs["$defs"], **RESPONSE_SCHEMAS}
     paths = {**document_paths([*OPERATIONS, *dharma_routes.OPERATIONS]),
              **host_routes.host_openapi_paths(document_operation, json_response, body_ref, query_parameters),
-             **document_paths(exam_routes.OPERATIONS)}
+             **document_paths(exam_routes.OPERATIONS),
+             **document_paths(mastery_routes.OPERATIONS)}
     error = lambda text: json_response(ref("Error"), text)
     return {
         "openapi": "3.1.0",
@@ -2070,7 +2073,7 @@ OPERATIONS = [
 
 
 def operations() -> list[Operation]:
-    return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS]
+    return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS, *mastery_routes.OPERATIONS]
 
 
 def oauth_discovery_routes():

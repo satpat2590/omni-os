@@ -29,7 +29,7 @@ def test_a_fresh_database_gets_all_of_atma_and_a_second_run_changes_nothing(make
     assert migrate(url, out=io.StringIO()) == ["000"] + [v for v, _ in migrations()][1:]
     kinds = dict(_one(url, "select relkind, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                            "where nspname = 'public' and relkind in ('r', 'v') group by relkind"))
-    assert kinds == {"r": 36, "v": 3}          # 35 Atma tables + schema_migrations; 3 views
+    assert kinds == {"r": 46, "v": 3}          # 45 Atma tables + schema_migrations; 3 views
     assert _one(url, "select version from schema_migrations order by version")[0] == ("000",)
     out = io.StringIO()
     assert migrate(url, out=out) == [] and "up to date" in out.getvalue()
@@ -203,3 +203,19 @@ def test_calendar_upgrade_preserves_existing_deadlines(make_database, tmp_path):
     migrate(url, out=io.StringIO())
     assert _one(url, "select scheduled_on, due_date = '2027-01-02 14:30Z' from tasks") == [(None, True)]
     _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["028"].read_text())
+
+
+def test_mastery_migration_is_idempotent_and_upgrades_an_existing_db(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version < "030":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, "insert into tasks (title, category) values ('Practice hiragana', 'mental')")
+    applied = migrate(url, out=io.StringIO())
+    assert "030" in applied
+    tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}
+    assert {"mastery_attempts", "mastery_assessments", "mastery_projections", "curriculum_session_claims",
+            "placement_opt_outs", "agent_quiz_sessions"} <= tables
+    assert _one(url, "select title from tasks") == [("Practice hiragana",)]
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["030"].read_text())

@@ -264,6 +264,7 @@ PATH_PARAMETERS = {
         "tag_id": {"type": "integer", "minimum": 1},
         "rule_id": {"type": "integer"},
         "precedence_id": {"type": "integer"},
+        "promotion_id": {"type": "integer"},
         "category": {"type": "string", "minLength": 1},
     }.items()},
 }
