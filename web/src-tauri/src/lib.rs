@@ -3,6 +3,7 @@
 pub mod keychain;
 pub mod lan_http;
 pub mod launcher;
+pub mod notifications;
 pub mod profiles;
 pub mod updater;
 
@@ -11,7 +12,7 @@ pub fn run() {
     let context = tauri::generate_context!();
     // Release CI adds plugins.updater (public key and endpoint); other builds don't update themselves.
     let can_update = updater::configured(&context.config().plugins);
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
     if can_update {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
@@ -32,6 +33,7 @@ pub fn run() {
             launcher::launch_domain_app,
             updater::updater_check,
             updater::updater_install,
+            notifications::notify_show,
         ])
         .run(context)
         .expect("Omni Desktop failed to start");

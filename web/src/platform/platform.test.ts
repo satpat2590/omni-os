@@ -26,6 +26,7 @@ describe("PlatformBridge", () => {
       multiHost: false,
       nativeLauncher: false,
       pinnedLanCa: false,
+      localNotifications: typeof Notification !== "undefined",
     });
   });
 
@@ -38,6 +39,7 @@ describe("PlatformBridge", () => {
       multiHost: true,
       nativeLauncher: true,
       pinnedLanCa: true,
+      localNotifications: true,
     });
   });
 
@@ -121,6 +123,8 @@ describe("PlatformBridge", () => {
           return { installed: true, path: "/Applications/Raga.app", platform: "macos" };
         case "launch_domain_app":
           return { launched: true, detail: "Opened Raga" };
+        case "notify_show":
+          return undefined;
         default:
           throw new Error(`Unexpected command: ${cmd}`);
       }

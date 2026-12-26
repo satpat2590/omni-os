@@ -84,6 +84,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
       multiHost: true,
       nativeLauncher: true,
       pinnedLanCa: true,
+      localNotifications: true,
     },
 
     async loadConnection(): Promise<Connection | undefined> {
@@ -193,5 +194,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
     checkForUpdate: () => invoke<UpdateStatus>("updater_check"),
 
     installUpdate: () => invoke<void>("updater_install"),
+
+    notify: (title: string, body: string) => invoke<void>("notify_show", { title, body }),
   };
 }

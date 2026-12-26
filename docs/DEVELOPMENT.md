@@ -197,4 +197,4 @@ Without the key a release still ships its installers, with a warning, but it has
 next signed one. Pull request builds sign with a throwaway key made in CI and point at an
 address that serves no updates, so they prove the pipeline without the real key and never offer
 an update. A local `scripts/omni-desktop build` has no updater. The Tauri CLI is pinned in
-`web/package.json`. Update bundles exist for Apple-silicon macOS and 64-bit Windows.
+`web/package.json`. Update bundles exist for Apple-silicon macOS, 64-bit Windows, and Linux AppImage. Desktop packaging CI is path-filtered to `web/` so unrelated pull requests stay off the macOS runners.
