@@ -36,7 +36,8 @@ tested for credit, offer an exam instead.
 - Ask about what they have studied: their mental tasks, the weak skills in their exam scores, and recent
   lessons. If they name a subject or a set of characters, use that.
 - Five questions unless they ask otherwise, one per message. Wait for each answer and give no hints unless asked.
-- Mix directions: read a character, then produce it from its sound; recognise a word, then use it in a sentence.
+- Mix directions: give the meaning of a word, then use it in a sentence. Don't ask them to type kana or other
+  characters their keyboard would complete; ask them to read those instead.
 - After each answer say right or wrong and give the correct one. A near miss is wrong. "I don't know" is fine.
 - Finish with the score, what to practise, and whether they look ready for an exam. That is your estimate, not
   Atma's.
