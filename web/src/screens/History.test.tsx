@@ -236,6 +236,9 @@ it("moves a completed task to another Soul Tree node, or asks Atma again", async
   await userEvent.click(screen.getByRole("button", { name: "Change the Soul Tree node of Run 5k" }));
   await screen.findByText("Mental → Reading → Fiction");
   await userEvent.click(screen.getByRole("button", { name: "Suggest again" }));
+  expect(onReclassified).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Confirm suggest again" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Confirm suggest again" }));
   await waitFor(() => expect(onReclassified).toHaveBeenCalledTimes(2));
   const last = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
   expect(JSON.parse(String(last[1].body))).toEqual({ action: "resuggest" });
