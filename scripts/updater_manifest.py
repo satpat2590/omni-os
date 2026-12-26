@@ -19,6 +19,7 @@ from pathlib import Path
 PLATFORMS = {
     "darwin-aarch64": re.compile(r"\.app\.tar\.gz$"),
     "windows-x86_64": re.compile(r"_x64-setup\.exe$"),
+    "linux-x86_64": re.compile(r"\.AppImage(?:\.tar\.gz)?$"),
 }
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 
