@@ -6,9 +6,10 @@ New here? Start with the [project README](../README.md), then the [user guide](U
 
 | Page | What it covers |
 |---|---|
+| [Install](../INSTALL.md) | Host vs client, prerequisites, upgrade, uninstall |
 | [User guide](USER-GUIDE.md) | Tasks, classification, the command line, updating, uninstalling |
 | [What Omni OS is](OMNI-OS.md) | How Atma, domains and the platform fit together |
-| [Omni Desktop](OMNI-DESKTOP.md) | The Mac and Windows app: hosts, certificates, builds |
+| [Omni Desktop](OMNI-DESKTOP.md) | The Mac, Windows and Linux app: hosts, certificates, builds |
 | [Web app](../web/README.md) | Pairing a browser or phone, offline use |
 | [Raga](RAGA.md) | Music and listening: [desktop](RAGA-DESKTOP.md), [host](RAGA-HOST.md), [performing](RAGA-PERFORM.md) |
 | [WHOOP](WHOOP-INTEGRATION.md) and [Spotify](SPOTIFY-REMOTE.md) | Connecting outside services |
