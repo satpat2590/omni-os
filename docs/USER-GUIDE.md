@@ -10,18 +10,20 @@ A fresh installation has one domain, Atma, and an empty automation registry. You
 
 ## Start at boot
 
-By default you start Atma by hand, and nothing comes back after a restart. To have it start when the Mac boots, without anyone logging in:
+On macOS, Atma starts when the Mac boots, without anyone logging in. This is on by default. To change it:
 
 ```bash
-./install.sh --autostart          # while installing
-./install.sh autostart on         # or on an existing install
-./install.sh autostart off        # back to starting by hand
+./install.sh --no-autostart       # install without it
+./install.sh autostart off        # turn it off later
+./install.sh autostart on         # turn it back on, or retry
 ./install.sh autostart status
 ```
 
-Rerunning `./install.sh` without either flag keeps your choice.
+The setting is `autostart` in `.omni-local/install.json`; setting it to `false` and rerunning `./install.sh` also turns it off. Rerunning without a flag keeps your choice. An install made before this setting existed counts as on, so its next `./install.sh` adds the boot services.
 
-| | Autostart off (default) | Autostart on |
+If `sudo` is refused or unavailable, the install still completes, then says that start at boot is not on and exits with an error. Atma stays usable by hand. Retry with `./install.sh autostart on`, or run `./install.sh autostart off` to keep it that way. If a service of your own already runs this install's database, the installer leaves it alone and reports that the same way.
+
+| | Autostart off | Autostart on (default) |
 |---|---|---|
 | Database | Start it from the Omni app | Boot service `dev.omni.atma-postgres` |
 | Bridge | `python3 scripts/atma_agent.py serve --transport streamable-http` | Boot service `dev.omni.atma-bridge` |

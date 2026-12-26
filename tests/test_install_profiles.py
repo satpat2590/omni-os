@@ -132,6 +132,7 @@ def test_atma_profile_install_plan_skips_omni_and_syncs_soul_tree(tmp_path):
         status_runner=_fake_status_stopped,
         apps_installer=lambda r, s, apps: installed_apps.append(tuple(apps)),
         schedule_installer=lambda static_only: scheduled.append(static_only),
+        autostart_installer=lambda enabled: None,
     )
 
     step_names = [s.name for s in steps]
@@ -198,6 +199,7 @@ def test_omni_profile_install_plan_includes_base_lib_and_soul_tree(tmp_path):
         status_runner=_fake_status_running,
         apps_installer=lambda r, s, apps: installed_apps.append(tuple(apps)),
         schedule_installer=lambda static_only: scheduled.append(static_only),
+        autostart_installer=lambda enabled: None,
     )
 
     step_names = [s.name for s in steps]

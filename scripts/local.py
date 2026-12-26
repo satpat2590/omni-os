@@ -260,7 +260,14 @@ def _apply_autostart(enabled: bool, *, root: Path, state: Path, bindir: Path) ->
     import autostart
     host = autostart.Host(root=root, state=state, bindir=bindir)
     if enabled:
-        autostart.enable(host)
+        try:
+            autostart.enable(host)
+        except BaseException:
+            # The classifier step skipped the login timer, expecting a boot service.
+            if autostart.CLASSIFIER not in autostart.installed(host):
+                from classifier import install_schedule
+                install_schedule()
+            raise
     else:
         autostart.disable(host, restart=True)
 
@@ -285,7 +292,8 @@ def plan_install(
 ) -> list[InstallStep]:
     """Build the ordered step plan for installing the given profile ('atma' or 'omni').
 
-    ``autostart`` None keeps what the install already records; a new install records it off.
+    ``autostart`` None keeps what the install records. It is on for a new install on macOS,
+    and for one recorded before the setting existed.
     """
     profile = validate_profile(profile)
     if autostart is None:
@@ -293,7 +301,7 @@ def plan_install(
             previous = read_install_state(root, state=state)
         except ValueError:
             previous = None
-        autostart = previous is not None and previous.autostart
+        autostart = platform_name == "darwin" and (previous is None or previous.autostart)
     if autostart and platform_name != "darwin":
         raise SystemExit("Autostart is only supported on macOS.")
     autostart_fn = autostart_installer or (
@@ -304,6 +312,14 @@ def plan_install(
     install_apps_fn = apps_installer or (lambda r, s, a: install_apps_for_profile(r, s, a, runner=runner))
     schedule_fn = schedule_installer or (
         lambda static: _configure_classifier(static, login_agent=not autostart))
+
+    autostart_problems: list[str] = []
+
+    def _autostart() -> None:
+        try:
+            autostart_fn(autostart)
+        except (SystemExit, OSError, subprocess.CalledProcessError) as exc:
+            autostart_problems.append(str(exc))   # reported once the install is complete
 
     steps: list[InstallStep] = [
         InstallStep(
@@ -368,7 +384,7 @@ def plan_install(
                 name="autostart",
                 description="Install boot services (autostart on)" if autostart
                 else "Leave Atma to be started by hand (autostart off)",
-                do=lambda: autostart_fn(autostart),
+                do=_autostart,
             )
         )
 
@@ -386,6 +402,17 @@ def plan_install(
                                      autostart=autostart),
             state=state,
         )
+        if autostart_problems and autostart:
+            raise SystemExit(
+                f"\nOmni is installed, but start at boot is NOT on: {autostart_problems[0]}\n"
+                "Until it is, start Atma by hand. To retry: ./install.sh autostart on\n"
+                "To keep starting it by hand: ./install.sh autostart off"
+            )
+        if autostart_problems:
+            raise SystemExit(
+                f"\nOmni is installed, but its boot services are still there: {autostart_problems[0]}\n"
+                "To retry: ./install.sh autostart off"
+            )
 
     steps.append(
         InstallStep(
@@ -468,7 +495,7 @@ def plan_upgrade(
         write_install_state(
             root,
             InstallState.for_profile("omni", installed_at=installed_at, upgraded_at=upgraded_at,
-                                     autostart=existing is not None and existing.autostart),
+                                     autostart=existing.autostart if existing is not None else platform_name == "darwin"),
             state=state,
         )
 
@@ -521,7 +548,7 @@ def main(argv=None):
         "--autostart",
         action=argparse.BooleanOptionalAction,
         help="start Atma when this Mac boots, as LaunchDaemons (needs sudo); default: keep the "
-             "recorded setting, off for a new install",
+             "recorded setting, on for a new install",
     )
     args = parser.parse_args(argv)
     if args.autostart is not None and args.action != "install":

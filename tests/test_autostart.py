@@ -1,10 +1,11 @@
-"""The autostart install setting: boot services when on, none when off (OMNI-359).
+"""The autostart install setting: on by default, with boot services; none when off (OMNI-359).
 
 launchctl, sudo and pg_ctl are faked; nothing here touches the machine.
 """
 import os
 import plistlib
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -142,7 +143,7 @@ def test_without_sudo_nothing_changes(tmp_path):
     host, mac = make_host(tmp_path, sudo=False)
     mac.pid.write_text("1")
     agent = login_schedule(host)
-    with pytest.raises(SystemExit, match="Nothing was changed"):
+    with pytest.raises(SystemExit, match="No boot service was changed"):
         autostart.enable(host, environ={})
     assert mac.pid.exists() and agent.exists() and not list(host.daemon_dir.iterdir())
 
@@ -188,23 +189,95 @@ def run_setting_steps(steps):
             step.do()
 
 
-def test_install_records_the_setting_and_a_rerun_keeps_it(tmp_path):
+def recorded(tmp_path):
+    root = tmp_path / "repo"
+    return install_profile.read_install_state(root, state=root / ".omni-local").autostart
+
+
+def test_a_new_install_is_on_and_a_rerun_keeps_the_choice(tmp_path):
     applied = []
-    state = tmp_path / "repo/.omni-local"
-
-    def recorded():
-        return install_profile.read_install_state(tmp_path / "repo", state=state).autostart
-
-    run_setting_steps(plan(tmp_path, applied))                    # new install: off
-    assert applied == [False] and recorded() is False
-    run_setting_steps(plan(tmp_path, applied, autostart=True))
-    run_setting_steps(plan(tmp_path, applied))                    # no flag: keep it
-    assert applied == [False, True, True] and recorded() is True
+    run_setting_steps(plan(tmp_path, applied))                    # new install: on
+    assert applied == [True] and recorded(tmp_path) is True
     run_setting_steps(plan(tmp_path, applied, autostart=False))
-    assert applied[-1] is False and recorded() is False
+    run_setting_steps(plan(tmp_path, applied))                    # no flag: stays off
+    assert applied == [True, False, False] and recorded(tmp_path) is False
+    run_setting_steps(plan(tmp_path, applied, autostart=True))
+    assert applied[-1] is True and recorded(tmp_path) is True
 
 
-def test_autostart_is_macos_only(tmp_path):
+def test_config_turns_it_off_and_an_older_record_means_on(tmp_path):
+    marker = tmp_path / "repo/.omni-local/install.json"
+    marker.parent.mkdir(parents=True)
+    for text, expected in (('{"profile": "atma"}', True), ('{"profile": "atma", "autostart": false}', False)):
+        marker.write_text(text)
+        applied = []
+        run_setting_steps(plan(tmp_path, applied))
+        assert applied == [expected] and recorded(tmp_path) is expected
+
+
+def test_the_default_is_macos_only(tmp_path):
     with pytest.raises(SystemExit, match="macOS"):
         plan(tmp_path, [], autostart=True, platform_name="linux")
-    assert "autostart" not in [s.name for s in plan(tmp_path, [], platform_name="linux")]
+    steps = plan(tmp_path, [], platform_name="linux")
+    assert "autostart" not in [s.name for s in steps]
+    run_setting_steps(steps)
+    assert recorded(tmp_path) is False
+
+
+def test_refused_sudo_finishes_the_install_and_says_so(tmp_path, monkeypatch):
+    host, mac = make_host(tmp_path, "repo", sudo=False)
+    mac.pid.write_text("1")
+    timers = []
+    monkeypatch.setattr("classifier.install_schedule", lambda: timers.append(True))
+
+    def apply(enabled):
+        monkeypatch.setattr(autostart, "Host", lambda **_: host)
+        local._apply_autostart(enabled, root=host.root, state=host.state, bindir=host.bindir)
+
+    steps = local.plan_install(
+        "atma", root=host.root, state=host.state, uv="uv", bindir=host.bindir, env={},
+        platform_name="darwin", autostart_installer=apply)
+    with pytest.raises(SystemExit, match="NOT on.*sudo was refused") as error:
+        run_setting_steps(steps)
+    assert "./install.sh autostart on" in str(error.value) and "autostart off" in str(error.value)
+    assert recorded(tmp_path) is True                             # written before the report
+    assert timers == [True] and mac.pid.exists()                  # classifier and database still work
+
+
+def test_a_missing_sudo_is_reported_the_same_way(tmp_path):
+    host, _ = make_host(tmp_path)
+
+    def no_sudo(args, **kwargs):
+        if args[0] == "sudo":
+            raise FileNotFoundError("sudo")
+        return SimpleNamespace(returncode=1)
+
+    host.run = no_sudo
+    with pytest.raises(SystemExit, match="not available"):
+        autostart.enable(host, environ={})
+
+
+def test_a_failure_part_way_restores_the_database_and_login_timer(tmp_path):
+    host, mac = make_host(tmp_path)
+    mac.pid.write_text("1")
+    agent = login_schedule(host)
+
+    def failing(args, **kwargs):
+        if "install" in [str(a) for a in args]:
+            raise subprocess.CalledProcessError(1, args)
+        return mac(args, **kwargs)
+
+    host.run = failing
+    with pytest.raises(subprocess.CalledProcessError):
+        autostart.enable(host, environ={})
+    assert mac.pid.exists() and agent.exists()
+
+
+def test_a_database_another_service_runs_is_left_alone(tmp_path):
+    host, mac = make_host(tmp_path)
+    other = host.daemon_dir / "org.example.postgres.plist"
+    other.write_bytes(plistlib.dumps({"ProgramArguments": ["postgres", "-D", str(host.state / "postgres")]}))
+    mac.pid.write_text("1")
+    with pytest.raises(SystemExit, match="already runs this database"):
+        autostart.enable(host, environ={})
+    assert mac.pid.exists() and not mac.privileged()

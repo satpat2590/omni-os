@@ -63,7 +63,7 @@ class InstallState:
     databases: tuple[str, ...] = ()
     venvs: tuple[str, ...] = ()
     apps: tuple[str, ...] = ()
-    autostart: bool = False
+    autostart: bool = True
 
     def __post_init__(self) -> None:
         validate_profile(self.profile)
@@ -87,7 +87,7 @@ class InstallState:
         *,
         installed_at: Optional[str] = None,
         upgraded_at: Optional[str] = None,
-        autostart: bool = False,
+        autostart: bool = True,
     ) -> "InstallState":
         validate_profile(profile)
         return cls(
@@ -131,7 +131,7 @@ class InstallState:
             databases=tuple(str(x) for x in raw_dbs) if isinstance(raw_dbs, (list, tuple)) else profile_databases(profile),
             venvs=tuple(str(x) for x in raw_venvs) if isinstance(raw_venvs, (list, tuple)) else profile_venvs(profile),
             apps=tuple(str(x) for x in raw_apps) if isinstance(raw_apps, (list, tuple)) else profile_apps(profile),
-            autostart=data.get("autostart") is True,
+            autostart=data.get("autostart") is not False,
         )
 
 

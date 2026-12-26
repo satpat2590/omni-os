@@ -72,6 +72,8 @@ cd omni-os
 ./install.sh
 ```
 
+The installer asks for your password (`sudo`) so Atma can [start when the Mac boots](docs/USER-GUIDE.md#start-at-boot); use `./install.sh --no-autostart` to skip that.
+
 This adds the **Atma** and **Omni** apps to your Applications folder. Open **Atma**, choose **New task**, and you're growing.
 
 **2. Add the desktop app (optional).** Download it from the [latest release](https://github.com/satpat2590/omni-os/releases/latest), then connect it to your host:

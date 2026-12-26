@@ -2,9 +2,9 @@
 
     ./install.sh autostart on|off|status
 
-On: the database, the bridge and the daily classifier are boot-time LaunchDaemons in
-/Library/LaunchDaemons that run as the installing account. Off (the default): nothing is
-installed there, and you start Atma by hand. Writing those files needs root, so this module
+On (the default): the database, the bridge and the daily classifier are boot-time LaunchDaemons
+in /Library/LaunchDaemons that run as the installing account. Off: nothing is installed there,
+and you start Atma by hand. Writing those files needs root, so this module
 runs sudo for those steps only; the installer itself never runs as root.
 """
 from __future__ import annotations
@@ -92,6 +92,23 @@ def loaded(host, label):
     return _succeeded(host.run(["launchctl", "print", f"system/{label}"], capture_output=True))
 
 
+def other_supervisors(host):
+    """Services under other names that already run this install's database."""
+    data = str(host.state / PG.name)
+    found = []
+    for directory in (host.daemon_dir, host.home / "Library/LaunchAgents"):
+        for path in sorted(directory.glob("*.plist")):
+            if path.stem in LABELS:
+                continue
+            try:
+                arguments = plistlib.loads(path.read_bytes()).get("ProgramArguments", [])
+            except Exception:
+                continue
+            if data in arguments:
+                found.append(path)
+    return found
+
+
 def database_running(host):
     if host.bindir is None:
         return (host.state / PG.name / "postmaster.pid").exists()
@@ -142,9 +159,15 @@ def _sudo(host, *args, check=True):
 
 def _require_sudo(host):
     """Fail before anything has changed when this account can't write boot services."""
-    if not _succeeded(host.run(["sudo", "-v"])):
-        raise SystemExit("Boot services live in /Library/LaunchDaemons, which needs sudo. Rerun in a "
-                         "terminal from an administrator account. Nothing was changed.")
+    print("Changing boot services in /Library/LaunchDaemons needs sudo; you may be asked for your password.",
+          flush=True)
+    try:
+        allowed = _succeeded(host.run(["sudo", "-v"]))
+    except OSError:
+        allowed = False
+    if not allowed:
+        raise SystemExit("sudo was refused or is not available. It needs a terminal and an administrator "
+                         "account. No boot service was changed.")
 
 
 def _wait(host, done, problem, seconds=60):
@@ -172,6 +195,12 @@ def _stop_database(host):
                  check=True)
 
 
+def _start_database(host, check=True):
+    """Start the database by hand, outside launchd."""
+    host.run([str(host.bindir / "pg_ctl"), "-D", str(host.state / PG.name),
+              "-l", str(host.state / "postgres.log"), "-w", "start"], check=check, env=runtime_env(host.state))
+
+
 def _login_schedule(host):
     """This install's per-user classifier timer, which the classifier daemon replaces."""
     path = host.home / "Library/LaunchAgents" / f"{CLASSIFIER}.plist"
@@ -183,26 +212,8 @@ def _login_schedule(host):
     return path if program == str(host.state / "api/bin/python") else None
 
 
-def enable(host, environ=None):
-    """Install and load the boot services. Running it again changes nothing that is already right."""
-    taken = foreign(host)
-    if taken:
-        raise SystemExit(f"{', '.join(map(str, taken))} belongs to another installation on this Mac. "
-                         "Only one installation can start at boot: turn it off there first.")
-    if host.bindir is None:
-        raise SystemExit("Can't find PostgreSQL's server tools. Put pg_config on PATH, then rerun.")
-    if not (host.state / "api/bin/python").exists():
-        raise SystemExit("No installation found in .omni-local. Run ./install.sh first.")
-    settings = bridge_settings(host, environ)
-    specs = daemon_specs(host, settings)
-    current = all(
-        host.plist(label).exists() and plistlib.loads(host.plist(label).read_bytes()) == spec
-        and loaded(host, label) for label, spec in specs.items())
-    if current and database_running(host):
-        print("Autostart is already on.")
-        return
-    _require_sudo(host)
-
+def _install(host, specs, settings, agent):
+    """Move this install's services under launchd, writing the plists as root."""
     saved = host.state / BRIDGE_FILE
     saved.write_text(json.dumps(settings, indent=2) + "\n")
     saved.chmod(0o600)
@@ -210,7 +221,6 @@ def enable(host, environ=None):
         _unload(host, label)
     if database_running(host):
         _stop_database(host)
-    agent = _login_schedule(host)
     if agent:
         host.run(["launchctl", "bootout", f"gui/{host.uid}/{CLASSIFIER}"], capture_output=True)
         agent.unlink()
@@ -225,6 +235,45 @@ def enable(host, environ=None):
             if label == POSTGRES:
                 _wait(host, lambda: database_running(host),
                       f"The database did not start. See {host.state / 'postgres.log'}.")
+
+
+def enable(host, environ=None):
+    """Install and load the boot services. Running it again changes nothing that is already right."""
+    taken = foreign(host)
+    if taken:
+        raise SystemExit(f"{', '.join(map(str, taken))} belongs to another installation on this Mac. "
+                         "Only one installation can start at boot: turn it off there first.")
+    others = other_supervisors(host)
+    if others:
+        raise SystemExit(f"{', '.join(map(str, others))} already runs this database. Remove that service "
+                         "first, or keep it and turn this setting off: ./install.sh autostart off")
+    if host.bindir is None:
+        raise SystemExit("Can't find PostgreSQL's server tools. Put pg_config on PATH, then rerun.")
+    if not (host.state / "api/bin/python").exists():
+        raise SystemExit("No installation found in .omni-local. Run ./install.sh first.")
+    settings = bridge_settings(host, environ)
+    specs = daemon_specs(host, settings)
+    current = all(
+        host.plist(label).exists() and plistlib.loads(host.plist(label).read_bytes()) == spec
+        and loaded(host, label) for label, spec in specs.items())
+    if current and database_running(host):
+        print("Autostart is already on.")
+        return
+    _require_sudo(host)
+
+    was_running = database_running(host)
+    agent = _login_schedule(host)
+    agent_plist = agent.read_bytes() if agent else None
+    try:
+        _install(host, specs, settings, agent)
+    except BaseException:
+        # Leave things as usable as they were: the database up and a classifier timer in place.
+        if was_running and not database_running(host):
+            _start_database(host, check=False)
+        if agent and not agent.exists() and CLASSIFIER not in installed(host):
+            agent.write_bytes(agent_plist)
+            host.run(["launchctl", "bootstrap", f"gui/{host.uid}", str(agent)], capture_output=True)
+        raise
     print(f"Autostart is on: Atma starts when this Mac boots. Logs are in {host.state}. If you started "
           "a bridge by hand, stop it so the boot service can take its port.")
 
@@ -247,9 +296,7 @@ def disable(host, *, restart=False):
         if host.bindir is None:
             print("The database is stopped. Start it from the Omni app.")
         else:
-            host.run([str(host.bindir / "pg_ctl"), "-D", str(host.state / PG.name),
-                      "-l", str(host.state / "postgres.log"), "-w", "start"],
-                     check=True, env=runtime_env(host.state))
+            _start_database(host)
     print("Autostart is off: nothing of Atma starts at the next boot. The bridge is stopped; "
           "start it by hand when you want it.")
 
@@ -283,6 +330,8 @@ def main(argv=None):
     host = Host(bindir=find_postgres())
     if value == "status":
         print(f"Autostart: {'on' if recorded(host.root, host.state) else 'off'}")
+        if recorded(host.root, host.state) and not installed(host):
+            print("  No boot services are installed yet: run ./install.sh autostart on")
         for label in installed(host):
             print(f"  {label}: {'loaded' if loaded(host, label) else 'installed, not loaded'}")
         return
