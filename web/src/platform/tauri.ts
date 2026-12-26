@@ -76,11 +76,13 @@ async function writeSecret(invoke: TauriInvokeFn, profileId: string, secret: str
 }
 
 async function deleteSecret(invoke: TauriInvokeFn, profileId: string): Promise<void> {
+  // Mobile delete is a no-op Ok(()) because the secret lives in IndexedDB.
+  // Always drop the fallback key, even when the keychain command succeeds.
+  await kv.delete(mobileSecretKey(profileId)).catch(() => {});
   try {
     await invoke<void>("keychain_delete_secret", { profileId });
   } catch (error) {
     if (!String(error).includes(KEYCHAIN_UNAVAILABLE)) throw error;
-    await kv.delete(mobileSecretKey(profileId));
   }
 }
 
@@ -173,6 +175,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
 
     async deleteProfile(profileId: string): Promise<HostProfile[]> {
       const removed = (await invoke<HostProfile[]>("profiles_list")).find((p) => p.id === profileId);
+      await deleteSecret(invoke, profileId).catch(() => {});
       const remaining = await invoke<HostProfile[]>("profiles_delete", { profileId });
       // Another profile on the same bridge and user shares the data, so keep it for that one.
       if (removed && !remaining.some((p) => hostScope(p) === hostScope(removed))) {

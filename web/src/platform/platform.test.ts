@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import type { Connection } from "../api/client";
-import { cachedRead, clearAll, hostScope, queueStore } from "../store/db";
+import { cachedRead, clearAll, hostScope, kv, queueStore } from "../store/db";
 import {
   createTauriPlatformBridge,
   createWebPlatformBridge,
@@ -202,8 +202,10 @@ describe("PlatformBridge", () => {
       switch (cmd) {
         case "keychain_set_secret":
         case "keychain_get_secret":
-        case "keychain_delete_secret":
           throw new Error("OS keychain is unavailable on this platform");
+        case "keychain_delete_secret":
+          // Matches UnavailableKeyringStore::delete: Ok(()) without touching IndexedDB.
+          return undefined;
         case "profiles_list":
           return profiles;
         case "profiles_upsert": {
@@ -222,16 +224,30 @@ describe("PlatformBridge", () => {
     });
 
     const mobile = createTauriPlatformBridge(invoke as never);
-    await mobile.saveConnection({
+    const conn: Connection = {
       bridge: "https://phone.local:8766",
       credential: "mobile-secret",
       connectionId: "conn-mobile",
       name: "desktop:owner",
       permissions: ["read"],
-    });
+    };
+    await mobile.saveConnection(conn);
+    const saved = (await mobile.listProfiles())[0];
+    expect(saved).toBeDefined();
+    const secretKey = `tauri-mobile-secret:${saved?.id}`;
+    expect(await kv.get<string>(secretKey)).toBe("mobile-secret");
     expect(await mobile.loadConnection()).toMatchObject({ credential: "mobile-secret" });
+
     await mobile.forgetConnection();
+    expect(await kv.get<string>(secretKey)).toBeUndefined();
     expect(await mobile.loadConnection()).toBeUndefined();
+
+    await mobile.saveConnection(conn);
+    const again = (await mobile.listProfiles())[0];
+    const againKey = `tauri-mobile-secret:${again?.id}`;
+    expect(await kv.get<string>(againKey)).toBe("mobile-secret");
+    await mobile.deleteProfile(again?.id ?? "");
+    expect(await kv.get<string>(againKey)).toBeUndefined();
   });
 
   it("never updates the web app itself, and asks the desktop shell's updater", async () => {
