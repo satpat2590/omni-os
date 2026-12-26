@@ -23,6 +23,10 @@ export interface QueuedCheckIn {
 
 export type CheckInResult = { status: "sent"; receipt: CompletionReceipt } | { status: "queued" };
 
+function shouldSignInAgain(conn: Connection, error: unknown) {
+  return conn.auth === "passkey" && error instanceof ApiError && error.status === 401;
+}
+
 function send(conn: Connection, item: QueuedCheckIn) {
   const body = {
     notes: item.notes,
@@ -56,6 +60,7 @@ export async function checkIn(
     await queueStore.delete(item.requestId);
     return { status: "sent", receipt };
   } catch (error) {
+    if (shouldSignInAgain(conn, error)) throw error; // keep the saved check-in for the same connection
     if (error instanceof Offline || (error instanceof ApiError && error.transient)) {
       await queueStore.put({ ...item, attempts: 1, lastError: (error as Error).message });
       return { status: "queued" };
@@ -103,6 +108,7 @@ async function replayOnce(conn: Connection): Promise<ReplayResult> {
       await queueStore.delete(item.requestId);
       result.sent += 1;
     } catch (error) {
+      if (shouldSignInAgain(conn, error)) throw error;
       if (error instanceof Offline) {
         result.remaining = items.length - index;
         return result;

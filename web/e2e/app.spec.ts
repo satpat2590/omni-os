@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createWebUser, invite, requireOwnerFor } from "./fixture";
+import { createWebUser, invite, passkeyInvite, requireOwnerFor } from "./fixture";
 import { BRIDGE_PORT, PREVIEW_PORT } from "./ports";
 
 const unique = (browser: string, label: string) =>
@@ -64,6 +64,49 @@ async function addTask(page: Page, title: string, kind = "task") {
   await expect(page.getByRole("status").filter({ hasText: `Added “${title}”` })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
 }
+
+test("enroll a device-bound passkey and return after signing out", async ({
+  page,
+  browserName,
+  context,
+  request,
+}) => {
+  test.skip(browserName !== "chromium", "The virtual authenticator uses Chromium DevTools.");
+  const origin = `http://localhost:${BRIDGE_PORT}`;
+  const authenticator = await context.newCDPSession(page);
+  await authenticator.send("WebAuthn.enable");
+  await authenticator.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "usb",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const code = passkeyInvite();
+  expect((await request.post(`${origin}/api/pair`, { data: { code } })).status()).toBe(400);
+  await page.goto(`${origin}/app/`);
+  await expect(page.locator("main")).toHaveAttribute("data-auth-ready", "true");
+  await page.getByLabel("Passkey invite").fill(code);
+  await page.getByRole("button", { name: "Enroll a passkey" }).click();
+  await expect(page.getByRole("region", { name: "Soul Tree" })).toBeVisible();
+  await goToDharma(page);
+  await addTask(page, unique(browserName, "Passkey check"));
+  expect(await storedCredential(page)).toBe("");
+  const cookie = (await context.cookies()).find((item) => item.name === "__Host-atma-session");
+  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict" });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Soul Tree" })).toBeVisible();
+  await goToSettings(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Yes, sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  expect((await context.cookies()).some((item) => item.name === "__Host-atma-session")).toBe(false);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("region", { name: "Soul Tree" })).toBeVisible();
+});
 
 test("pair, add, complete and confirm", async ({ page, browserName }) => {
   const logs: string[] = [];
@@ -240,6 +283,9 @@ test("web sign-in lands on Soul Tree Sanctuary, inspects a domain, and signs out
   createWebUser(viewerUser, "viewer-passphrase-1", "viewer");
 
   await page.goto("/app/");
+  await expect(page.locator("main")).toHaveAttribute("data-auth-ready", "true");
+  const passwordToggle = page.getByRole("button", { name: /Sign in with password instead/i });
+  if (await passwordToggle.isVisible().catch(() => false)) await passwordToggle.click();
   await expect(page.getByLabel("Username or email")).toBeVisible();
   await page.getByLabel("Username or email").fill(ownerUser);
   await page.getByLabel("Password").fill("secret-passphrase-1");
@@ -257,6 +303,9 @@ test("web sign-in lands on Soul Tree Sanctuary, inspects a domain, and signs out
   await expect(page.getByText("Connected Guides & Devices")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("button", { name: "Yes, sign out" }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-auth-ready", "true");
+  const passwordAgain = page.getByRole("button", { name: /Sign in with password instead/i });
+  if (await passwordAgain.isVisible().catch(() => false)) await passwordAgain.click();
   await expect(page.getByLabel("Username or email")).toBeVisible();
 
   // Sign in as read-only viewer: can view Soul Tree, cannot add tasks.

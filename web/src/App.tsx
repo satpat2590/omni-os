@@ -31,6 +31,7 @@ import {
   newRequestId,
   Offline,
   type SkillTree,
+  signOutPasskey,
   type Task,
 } from "./api/client";
 import { type HostCapabilities, hostApi } from "./api/host";
@@ -205,7 +206,21 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadConnection().then((saved) => setConn(saved ?? null));
+    void loadConnection().then(async (saved) => {
+      if (saved?.auth === "passkey") {
+        try {
+          const identity = await api.whoami(saved);
+          if (identity.id !== saved.connectionId) setRevoked(true);
+        } catch (error) {
+          // A missing network is not a revoked session: keep the saved connection so the
+          // cached copy and offline check-in queue stay available until the bridge answers.
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+            setRevoked(true);
+          }
+        }
+      }
+      setConn(saved ?? null);
+    });
     void reloadProfiles();
   }, [reloadProfiles]);
 
@@ -303,7 +318,14 @@ export function App() {
 
   const sync = useCallback(
     async (c: Connection) => {
-      const result = await replay(c);
+      const result = await replay(c).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          setRevoked(true);
+          return null;
+        }
+        throw error;
+      });
+      if (!result) return;
       const notes: string[] = [];
       if (result.sent) notes.push(`Sent ${result.sent} saved check-in${result.sent === 1 ? "" : "s"}.`);
       for (const r of result.refused) notes.push(`“${r.item.taskTitle}” wasn't recorded: ${r.error}`);
@@ -314,7 +336,7 @@ export function App() {
   );
 
   useEffect(() => {
-    if (!conn) return;
+    if (!conn || (conn.auth === "passkey" && revoked)) return;
     sync(conn);
     const up = () => {
       setOnline(true);
@@ -333,7 +355,7 @@ export function App() {
       window.removeEventListener("offline", down);
       window.clearInterval(timer);
     };
-  }, [conn, sync]);
+  }, [conn, revoked, sync]);
 
   const handleCreditChange = useCallback(
     (nextCredit: CreditFilter) => {
@@ -358,7 +380,8 @@ export function App() {
   }, []);
 
   if (conn === undefined) return null;
-  if (conn === null || addingHostProfile) {
+  const passkeyLocked = Boolean(conn?.auth === "passkey" && revoked);
+  if (conn === null || addingHostProfile || passkeyLocked) {
     return (
       <>
         {/* An app that can't pair may need exactly the update on offer, so show it here too. */}
@@ -369,8 +392,29 @@ export function App() {
         )}
         <Pair
           suggested={addingHostProfile ? "" : suggestedBridge(window.location)}
+          passkeyRequired={passkeyLocked}
+          onForget={
+            passkeyLocked
+              ? () => {
+                  void forgetDevice().then(() => {
+                    setTasks(null);
+                    setCompletions(null);
+                    setSkillTree(null);
+                    setQueued([]);
+                    setFlash(null);
+                    setRevoked(false);
+                    setConn(null);
+                  });
+                }
+              : undefined
+          }
           onCancel={addingHostProfile ? () => setAddingHostProfile(false) : undefined}
           onPaired={async (paired) => {
+            if (conn && conn.auth === "passkey" && conn.connectionId !== paired.connectionId) {
+              throw new Error(
+                "Sign in with the previous passkey to keep saved check-ins, or forget this browser's saved data first.",
+              );
+            }
             await saveConnection(paired);
             await reloadProfiles();
             setAddingHostProfile(false);
@@ -388,6 +432,11 @@ export function App() {
   const canConfirmPerm = can(conn, "confirm");
 
   async function signOut() {
+    if (conn?.auth === "passkey") {
+      await signOutPasskey().catch(() => {});
+      setRevoked(true);
+      return;
+    }
     if (conn) {
       await api.logout(conn).catch(() => {});
     }
