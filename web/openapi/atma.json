@@ -9076,6 +9076,9 @@
           },
           "pairing_enabled": {
             "type": "boolean"
+          },
+          "passkeys_enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -9308,6 +9311,9 @@
             "type": "boolean"
           },
           "is_current": {
+            "type": "boolean"
+          },
+          "passkey": {
             "type": "boolean"
           }
         },

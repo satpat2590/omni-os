@@ -141,6 +141,8 @@ API_VERSION = "1.0.0"
 def is_public_path(path):
     if path in PUBLIC_PATHS or path == APP_PREFIX or path.startswith(APP_PREFIX + "/"):
         return True
+    if path == "/api/passkeys" or path.startswith("/api/passkeys/"):
+        return True
     return any(path == prefix or path.startswith(prefix + "/") for prefix in OAUTH_DISCOVERY_PREFIXES)
 
 
@@ -1078,9 +1080,10 @@ def path_is_routed(router, scope):
 
 
 class Authenticate:
-    def __init__(self, app, router=None):
+    def __init__(self, app, router=None, passkey_origin=None):
         self.app = app
         self.router = router
+        self.passkey_origin = passkey_origin
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
@@ -1091,20 +1094,42 @@ class Authenticate:
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
+        session = None
+        if not header and path.startswith("/api/") and self.passkey_origin:
+            import browser_passkeys
+            request = Request(scope)
+            session = browser_passkeys.request_session(request, self.passkey_origin)
+            if session and request.method not in {"GET", "HEAD"} and not browser_passkeys.same_origin(
+                    request, self.passkey_origin):
+                response = JSONResponse({"error": "Atma requests must come from the app's origin."}, status_code=403,
+                                        headers=browser_passkeys.NO_STORE)
+                return await response(scope, receive, send)
+            if session:
+                value = session
         try:
-            if scheme.lower() != "bearer":
+            if not session and scheme.lower() != "bearer":
                 raise PermissionError
-            await asyncio.to_thread(connections.read_identity, value)
+            identity = await asyncio.to_thread(connections.read_identity, value)
+            if session and Request(scope).headers.get("x-atma-connection") != str(identity["id"]):
+                raise PermissionError
         except PermissionError:
             request = Request(scope, receive)
             metadata = _base_url(request) + "/.well-known/oauth-protected-resource"
             challenge = f'Bearer realm="atma", resource_metadata="{metadata}", scope="read"'
             response = JSONResponse({"error":"Valid Atma connection required"}, status_code=401,
-                                    headers={"WWW-Authenticate": challenge})
+                                    headers={"WWW-Authenticate": challenge, "Cache-Control": "no-store"})
             return await response(scope, receive, send)
         ctx = http_token.set(value)
         try:
-            await self.app(scope, receive, send)
+            if session:
+                async def send_private(message):
+                    if message["type"] == "http.response.start":
+                        headers = [(name, val) for name, val in message["headers"] if name.lower() != b"cache-control"]
+                        message["headers"] = headers + [(b"cache-control", b"no-store")]
+                    await send(message)
+                await self.app(scope, receive, send_private)
+            else:
+                await self.app(scope, receive, send)
         finally:
             http_token.reset(ctx)
 
@@ -1210,6 +1235,7 @@ def discovery_body(base, env=None):
                      "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}},
                      "password": {"url": base + "/api/auth/login", "method": "POST",
                                   "status_url": base + "/api/auth/status"},
+                     "passkeys": {"url": base + "/api/passkeys", "origin_env": "ATMA_PASSKEY_ORIGIN"},
                      "oauth": {"protected_resource": base + "/.well-known/oauth-protected-resource",
                                "authorization_server": base + "/.well-known/oauth-authorization-server"}},
             "permissions": sorted(connections.PERMISSIONS),
@@ -1298,10 +1324,14 @@ async def rest_pair(request: Request):
                         status_code=201, headers=headers)
 
 
-async def rest_auth_status(_request: Request):
+async def rest_auth_status(request: Request):
     enabled = await asyncio.to_thread(web_auth.has_active_web_users)
+    env = getattr(getattr(request.app, "state", None), "atma_env", None) or os.environ
+    import browser_passkeys
+    origin = browser_passkeys.configured_origin(env)
+    passkeys = bool(origin and request.url.netloc == urlsplit(origin).netloc)
     return JSONResponse(
-        {"password_login_enabled": bool(enabled), "pairing_enabled": True},
+        {"password_login_enabled": bool(enabled), "pairing_enabled": True, "passkeys_enabled": passkeys},
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1775,7 +1805,8 @@ RESPONSE_SCHEMAS = {
         "id": {"type": "integer"}, "comment": {"type": "string"}}, "additionalProperties": True},
     "AuthStatus": {"type": "object", "required": ["password_login_enabled", "pairing_enabled"], "properties": {
         "password_login_enabled": {"type": "boolean"},
-        "pairing_enabled": {"type": "boolean"}}},
+        "pairing_enabled": {"type": "boolean"},
+        "passkeys_enabled": {"type": "boolean"}}},
     "WebLoginResult": {"type": "object", "required": [
         "connection_id", "name", "permissions", "credential", "username", "display_name", "role",
         "expires_at", "mcp_url", "rest_base"], "properties": {
@@ -1819,7 +1850,8 @@ RESPONSE_SCHEMAS = {
         "expires_at": nullable({"type": "string", "format": "date-time"}),
         "revoked_at": nullable({"type": "string", "format": "date-time"}),
         "active": {"type": "boolean"},
-        "is_current": {"type": "boolean"}},
+        "is_current": {"type": "boolean"},
+        "passkey": {"type": "boolean"}},
         "additionalProperties": True},
     "CalendarFeed": {"type": "object", "required": ["id", "url"], "properties": {
         "id": {"type": "string", "format": "uuid"},
@@ -1906,7 +1938,7 @@ def add_cors(app, env=None):
     env = os.environ if env is None else env
     app.add_middleware(CORSMiddleware, allow_origins=cors_origins(env.get("ATMA_CORS_ORIGINS")),
                        allow_origin_regex=CORS_LOOPBACK, allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Atma-Connection"],
                        expose_headers=["Retry-After"], max_age=600)
 
 
@@ -2195,16 +2227,19 @@ def http_app(server, env=None):
     """The authenticated HTTP app: MCP at /mcp, the REST surface under /api, and the app at /app/. CORS sits outside
     authentication, so a browser's preflight (which carries no credential) gets its answer."""
     env = os.environ if env is None else env
+    import browser_passkeys
+    passkey_origin = browser_passkeys.configured_origin(env)
     app = server.streamable_http_app()
     app.state.atma_env = env
     app.router.routes.extend(oauth_discovery_routes())
     app.router.routes.extend(rest_routes())
+    app.router.routes.extend(browser_passkeys.routes(passkey_origin, PAIRING, _client_address))
     built = app_dir(env)
     if built:
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(RejectUnknownQuery, router=app.router)
-    app.add_middleware(Authenticate, router=app.router)
+    app.add_middleware(Authenticate, router=app.router, passkey_origin=passkey_origin)
     add_cors(app, env)
     # Built on the first request, so these are in place before any response is sent.
     # Application errors are already {"error": "..."}. Starlette's defaults are text/plain.

@@ -3463,6 +3463,7 @@ export interface components {
         AuthStatus: {
             password_login_enabled: boolean;
             pairing_enabled: boolean;
+            passkeys_enabled?: boolean;
         };
         WebLoginResult: {
             /** Format: uuid */
@@ -3519,6 +3520,7 @@ export interface components {
             revoked_at?: string | null;
             active: boolean;
             is_current: boolean;
+            passkey?: boolean;
         } & {
             [key: string]: unknown;
         };

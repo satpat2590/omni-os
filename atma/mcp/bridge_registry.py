@@ -109,6 +109,13 @@ def _tool(operation: Operation, token):
 # permission, so a read-only grant gets 403.
 
 def credential_of(request: Request) -> str:
+    try:
+        import local_server
+        incoming = local_server.http_token.get()
+        if incoming is not None:
+            return incoming
+    except Exception:
+        pass
     return request.headers.get("authorization", "").partition(" ")[2]
 
 

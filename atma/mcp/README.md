@@ -208,7 +208,7 @@ For an agent running elsewhere, the host owner can start the authenticated Strea
 - Keep the bridge on loopback without its own TLS; the proxy terminates TLS with a publicly trusted certificate.
 - Set `ATMA_PUBLIC_URL` to the exact external HTTPS URL ending in `/mcp` before launch (comma-separate several). Discovery and pairing answer with it, and MCP accepts only those hosts.
 - Route `/mcp`, `/api/`, `/oauth/` and `/.well-known/` to the bridge. Keep the legacy REST service, the database and the grant commands private.
-- Pair the remote client with `invite` and no `--fingerprint`, or put a granted credential in its secret header configuration as `Authorization: Bearer <credential>`. An access layer in front (Access service tokens, mTLS) adds its own headers; the bridge still requires its bearer credential.
+- Pair the remote client with `invite` and no `--fingerprint`, or put a granted credential in its secret header configuration as `Authorization: Bearer <credential>`. An access layer in front (Access service tokens, mTLS) adds its own headers; the bridge still requires its bearer credential. Browser passkey sessions are optional and sit beside that bearer path: set `ATMA_PASSKEY_ORIGIN` and issue `invite --passkey`. See [remote Atma UI access](../../docs/ATMA-REMOTE-ACCESS.md).
 - Pairing throttles by the `CF-Connecting-IP` or `X-Forwarded-For` address the proxy sends; the total cap holds whatever those headers say.
 
 The installer does not publish an endpoint.

@@ -200,14 +200,14 @@ async def test_auth_status_login_logout_and_rate_limit(clean_db, bridge):
         status_off = await http.get("/api/auth/status")
         assert status_off.status_code == 200
         assert status_off.headers["cache-control"] == "no-store"
-        assert status_off.json() == {"password_login_enabled": False, "pairing_enabled": True}
+        assert status_off.json() == {"password_login_enabled": False, "pairing_enabled": True, "passkeys_enabled": False}
         _conforms(bridge, "AuthStatus", status_off.json())
 
         web_auth.upsert_web_user("owner", "strong-owner-pass", role="owner", display_name="Primary Owner")
 
         status_on = await http.get("/api/auth/status")
         assert status_on.status_code == 200
-        assert status_on.json() == {"password_login_enabled": True, "pairing_enabled": True}
+        assert status_on.json() == {"password_login_enabled": True, "pairing_enabled": True, "passkeys_enabled": False}
 
         # Login success.
         logged_in = await http.post(
