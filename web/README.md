@@ -37,6 +37,8 @@ If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on 
 
 History shows each check-in's credit: **Verified** (a device or the task's policy vouched for it), **Self-verified** (the owner attested it), **Needs you** (Dokim's verdict was `needs_owner`: the task's policy wants evidence or the owner's word), and **Unverified** (the task has no policy). The app's own check-ins come through the REST channel, so on a task with a trust policy they wait for the owner like any agent's. Confirm settles them.
 
+The web and desktop apps use the bridge’s Soul Tree totals. **All** counts eligible points, **Trusted** counts verified and self-verified points, and **Verified** counts verified points alone. A task that requires verified proof contributes nothing to any total until verified. History labels the active filter and shows the recorded awards separately. Those awards stay visible even when a filter or proof requirement excludes them from the total.
+
 ## Develop
 
 ```sh

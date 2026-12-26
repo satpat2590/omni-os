@@ -127,15 +127,19 @@ it("shows external guide attribution, filters by search/domain/credit, and trigg
   expect(onLoadMore).toHaveBeenCalledTimes(1);
 });
 
-it("renders Soul Tree verified vs unverified credit breakdown when provided", () => {
+it.each([
+  ["all", 20, "All"],
+  ["trusted", 10, "Trusted"],
+  ["verified", 10, "Verified"],
+] as const)("separates the %s projection from the stored credit breakdown", (credit, points, label) => {
   render(
     <History
       conn={conn}
       completions={[waiting]}
       skillTree={{
         name: "All Skills",
-        credit: "all",
-        points: 30,
+        credit,
+        points,
         verified_points: 10,
         self_verified_points: 10,
         unverified_points: 10,
@@ -148,11 +152,11 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
             tag_id: null,
             name: "Physical",
             category: "physical",
-            points: 20,
+            points,
             verified_points: 10,
-            self_verified_points: 0,
+            self_verified_points: 10,
             unverified_points: 10,
-            completed_tasks: 2,
+            completed_tasks: 3,
             verified_completions: 1,
             active_tasks: 1,
             last_completed_at: "2026-12-01T10:00:00Z",
@@ -169,7 +173,10 @@ it("renders Soul Tree verified vs unverified credit breakdown when provided", ()
   expect(screen.getByText("Verified: 10 pts")).toBeInTheDocument();
   expect(screen.getByText("Self-verified: 10 pts")).toBeInTheDocument();
   expect(screen.getByText("Unverified: 10 pts")).toBeInTheDocument();
-  expect(screen.getByText("Physical: 10 verified / 20 total")).toBeInTheDocument();
+  expect(screen.getByText(`Soul Tree Points · ${label}`)).toBeInTheDocument();
+  expect(screen.getByText(`${points} pts`, { exact: true })).toBeInTheDocument();
+  expect(screen.getByText("Recorded awards across all filters")).toBeInTheDocument();
+  expect(screen.getByText(`Physical: ${points} counted · 10 verified`)).toBeInTheDocument();
 });
 
 const archived = {
