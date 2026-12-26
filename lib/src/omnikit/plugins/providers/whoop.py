@@ -60,8 +60,9 @@ HEALTH_TIMEOUT_S = 5.0
 DEFAULT_LOOKBACK_DAYS = 7
 DEFAULT_OVERLAP_HOURS = 24
 DEFAULT_PAGE_LIMIT = 25
+MAX_PAGE_LIMIT = 25  # WHOOP collection endpoints reject limit > 25
 MAX_PAGES = 100
-USER_AGENT = "omnikit-plugin-whoop/1.2"
+USER_AGENT = "omnikit-plugin-whoop/1.3"
 
 # WHOOP Developer API v2 collection endpoints. v1 was retired; its workout/recovery paths 404.
 API_ENDPOINTS: Dict[str, str] = {
@@ -69,6 +70,7 @@ API_ENDPOINTS: Dict[str, str] = {
     "workouts": "/v2/activity/workout",
     "cycles": "/v2/cycle",
     "recovery": "/v2/recovery",
+    "sleep": "/v2/activity/sleep",
 }
 
 # Subset of WHOOP v2 sport_id -> canonical snake_case name. Unknown IDs fall back to sport_<id>.
@@ -158,6 +160,30 @@ def _num(value: Any) -> Optional[float]:
         return None
 
 
+def _milli_to_min(value: Any) -> Optional[float]:
+    millis = _num(value)
+    if millis is None:
+        return None
+    return round(millis / 60_000.0, 2)
+
+
+def _clamp_page_limit(limit: Any) -> int:
+    try:
+        parsed = int(limit)
+    except (TypeError, ValueError):
+        parsed = DEFAULT_PAGE_LIMIT
+    return max(1, min(parsed, MAX_PAGE_LIMIT))
+
+
+def _as_int(value: Any) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _normalize_zones(zone_duration: Any) -> Tuple[Dict[str, int], Optional[float]]:
     """Extract zone durations in milliseconds and compute elevated minutes (zones 2..5).
 
@@ -191,7 +217,7 @@ def _normalize_zones(zone_duration: Any) -> Tuple[Dict[str, int], Optional[float
 
 
 class WhoopPlugin:
-    """WHOOP API v2 provider emitting canonical ``workout``, ``daily_hr``, and ``recovery`` records."""
+    """WHOOP API v2 provider emitting canonical ``workout``, ``daily_hr``, ``recovery``, and ``sleep`` records."""
 
     ENV_ACCESS_TOKEN = "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN"
     ENV_REFRESH_TOKEN = "OMNI_PLUGIN_WHOOP_REFRESH_TOKEN"
@@ -203,11 +229,11 @@ class WhoopPlugin:
 
     _MANIFEST = PluginManifest(
         id="whoop",
-        version="1.2.0",
+        version="1.3.0",
         display_name="WHOOP",
         description=(
             "WHOOP Developer API v2 connector pulling logged workouts, physiological daily "
-            "cycles (heart rate + resting HR delta), and recovery telemetry."
+            "cycles (heart rate + resting HR delta), recovery telemetry, and sleep."
         ),
         auth=AuthSpec(
             kind="oauth2",
@@ -221,7 +247,7 @@ class WhoopPlugin:
                 ENV_TOKEN_FILE,
             ),
             refresh_supported=True,
-            scopes=("read:profile", "read:workout", "read:cycles", "read:recovery"),
+            scopes=("read:profile", "read:workout", "read:cycles", "read:recovery", "read:sleep"),
         ),
         streams=(
             StreamSpec(
@@ -239,13 +265,21 @@ class WhoopPlugin:
                 record_type="recovery",
                 description="Daily recovery score, resting HR, HRV (RMSSD), and SpO2.",
             ),
+            StreamSpec(
+                name="sleep",
+                record_type="sleep",
+                description=(
+                    "WHOOP sleep sessions with duration, performance, efficiency, "
+                    "stage minutes, and respiratory rate."
+                ),
+            ),
         ),
         capabilities=("pull", "health_check"),
         default_schedule="every 30m",
         atma_compat=AtmaCompatSpec(
             compatible=True,
             dokim_sources=("whoop",),
-            signal_types=("workout", "daily_hr", "recovery"),
+            signal_types=("workout", "daily_hr", "recovery", "sleep"),
             suggested_subtrees=("physical", "physical/movement", "physical/sleep-and-recovery"),
         ),
     )
@@ -482,14 +516,18 @@ class WhoopPlugin:
     ) -> List[Dict[str, Any]]:
         collected: List[Dict[str, Any]] = []
         next_token: Optional[str] = None
-        seen_tokens: set[str] = set()
+        offset = 0
+        seen_cursors: set[str] = set()
+        page_limit = _clamp_page_limit(limit)
 
         for _page in range(MAX_PAGES):
-            params: Dict[str, str] = {"limit": str(limit)}
+            params: Dict[str, str] = {"limit": str(page_limit)}
             if start is not None:
                 params["start"] = format_utc(start)
             if next_token:
                 params["nextToken"] = next_token
+            elif offset:
+                params["offset"] = str(offset)
             url = f"{api_base}{endpoint}?{urllib.parse.urlencode(params)}"
             status, data, _text = self._request_json(url, token=token, timeout=self._timeout_s)
             if status in (401, 403):
@@ -500,17 +538,34 @@ class WhoopPlugin:
                 raise RuntimeError(f"WHOOP HTTP {status} on {endpoint}")
 
             page_records = data.get("records")
+            page_items: List[Dict[str, Any]] = []
             if isinstance(page_records, list):
-                collected.extend(item for item in page_records if isinstance(item, dict))
+                page_items = [item for item in page_records if isinstance(item, dict)]
+                collected.extend(page_items)
 
             raw_next = data.get("next_token") or data.get("nextToken")
-            if not raw_next:
+            if raw_next:
+                next_str = str(raw_next)
+                if next_str in seen_cursors:
+                    break
+                seen_cursors.add(next_str)
+                next_token = next_str
+                continue
+
+            next_token = None
+            raw_next_offset = data.get("next_offset")
+            if raw_next_offset is None:
+                raw_next_offset = data.get("nextOffset")
+            parsed_next_offset = _as_int(raw_next_offset)
+            if parsed_next_offset is None:
                 break
-            next_str = str(raw_next)
-            if next_str in seen_tokens:
+            if parsed_next_offset <= offset:
                 break
-            seen_tokens.add(next_str)
-            next_token = next_str
+            marker = f"offset:{parsed_next_offset}"
+            if marker in seen_cursors:
+                break
+            seen_cursors.add(marker)
+            offset = parsed_next_offset
 
         return collected
 
@@ -670,6 +725,13 @@ class WhoopPlugin:
                 if rec is not None:
                     records.append(rec)
                     counts["recovery"] += 1
+
+        if "sleep" in requested_streams:
+            for item in fetched_raw.get("sleep", []):
+                rec = self._normalize_sleep(item)
+                if rec is not None:
+                    records.append(rec)
+                    counts["sleep"] += 1
 
         ended_at = datetime.now(timezone.utc)
         next_stream_cursors: Dict[str, str] = {
@@ -841,6 +903,62 @@ class WhoopPlugin:
             record_type="recovery",
             observed_at=obs_dt,
             ended_at=None,
+            normalized=normalized,
+            raw=item,
+        )
+
+    def _normalize_sleep(self, item: Dict[str, Any]) -> Optional[PluginRecord]:
+        sid = item.get("id")
+        start_raw = item.get("start")
+        if sid is None or not start_raw:
+            return None
+        start_dt = ensure_utc(start_raw)
+        end_dt = ensure_utc(item["end"]) if item.get("end") else None
+        duration_min = (
+            round(max(0.0, (end_dt - start_dt).total_seconds()) / 60.0, 2)
+            if end_dt is not None
+            else None
+        )
+        score = item.get("score") if isinstance(item.get("score"), Mapping) else {}
+        stages = score.get("stage_summary") if isinstance(score.get("stage_summary"), Mapping) else {}
+        in_bed_min = _milli_to_min(stages.get("total_in_bed_time_milli"))
+        awake_min = _milli_to_min(stages.get("total_awake_time_milli"))
+        light_min = _milli_to_min(stages.get("total_light_sleep_time_milli"))
+        slow_wave_min = _milli_to_min(stages.get("total_slow_wave_sleep_time_milli"))
+        rem_min = _milli_to_min(stages.get("total_rem_sleep_time_milli"))
+        asleep_min: Optional[float] = None
+        stage_parts = [v for v in (light_min, slow_wave_min, rem_min) if v is not None]
+        if stage_parts:
+            asleep_min = round(sum(stage_parts), 2)
+        elif in_bed_min is not None and awake_min is not None:
+            asleep_min = round(max(0.0, in_bed_min - awake_min), 2)
+
+        normalized: Dict[str, Any] = {
+            "cycle_id": item.get("cycle_id"),
+            "nap": bool(item.get("nap")) if item.get("nap") is not None else False,
+            "duration_min": duration_min,
+            "asleep_min": asleep_min,
+            "in_bed_min": in_bed_min,
+            "awake_min": awake_min,
+            "light_sleep_min": light_min,
+            "slow_wave_sleep_min": slow_wave_min,
+            "rem_sleep_min": rem_min,
+            "sleep_cycle_count": _as_int(stages.get("sleep_cycle_count")),
+            "disturbance_count": _as_int(stages.get("disturbance_count")),
+            "respiratory_rate": _num(score.get("respiratory_rate")),
+            "sleep_performance_pct": _num(score.get("sleep_performance_percentage")),
+            "sleep_efficiency_pct": _num(score.get("sleep_efficiency_percentage")),
+            "sleep_consistency_pct": _num(score.get("sleep_consistency_percentage")),
+        }
+        if item.get("score_state") is not None:
+            normalized["score_state"] = str(item["score_state"])
+        return PluginRecord(
+            plugin_id="whoop",
+            stream="sleep",
+            external_id=f"sleep:{sid}",
+            record_type="sleep",
+            observed_at=start_dt,
+            ended_at=end_dt,
             normalized=normalized,
             raw=item,
         )

@@ -36,7 +36,7 @@ UNCONFIGURED_HEALTH_STATUSES = frozenset({"auth_missing"})
 NOT_CONFIGURED_STATUS = "not_configured"
 NOT_CONFIGURED_REASON = "not configured"
 PLUGIN_SYNC_LOGGER = "omni.plugin_sync"
-CANONICAL_RECORD_TYPES: Tuple[str, ...] = ("workout", "daily_hr", "recovery")
+CANONICAL_RECORD_TYPES: Tuple[str, ...] = ("workout", "daily_hr", "recovery", "sleep")
 
 _PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _ENV_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
