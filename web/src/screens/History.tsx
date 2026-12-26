@@ -11,7 +11,7 @@ import {
   type Task,
 } from "../api/client";
 import type { QueuedCheckIn } from "../store/queue";
-import { CREDIT_LABELS, type Credit, creditOf } from "../tasks";
+import { CREDIT_LABELS, CREDIT_OPTIONS, type Credit, creditOf } from "../tasks";
 import { computeAtmaAura, domainPalette } from "../theme/domains";
 import { type Picked, SoulTreePicker, tagLabel } from "./TaskForm";
 
@@ -523,7 +523,10 @@ export function History({
               />
               <div>
                 <div className="flex items-center gap-2">
-                  <strong className="font-display text-base font-semibold">Soul Tree Points</strong>
+                  <strong className="font-display text-base font-semibold">
+                    Soul Tree Points ·{" "}
+                    {CREDIT_OPTIONS.find((option) => option.value === skillTree.credit)?.label ?? "All"}
+                  </strong>
                   {!aura.dormant && (
                     <span className="text-xs" style={{ color: "var(--ink-secondary)" }}>
                       · {aura.label}
@@ -556,7 +559,8 @@ export function History({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span style={{ color: "var(--ink-secondary)" }}>Recorded awards across all filters</span>
             <span className="sanctuary-pill font-mono-num" style={creditBadgeStyle("verified")}>
               Verified: {skillTree.verified_points} pts
             </span>
@@ -579,7 +583,7 @@ export function History({
                       style={{ backgroundColor: palette.base }}
                       aria-hidden="true"
                     />
-                    {d.name}: {d.verified_points} verified / {d.points} total
+                    {d.name}: {d.points} counted · {d.verified_points} verified
                   </span>
                 );
               })}

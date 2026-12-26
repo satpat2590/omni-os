@@ -31,6 +31,7 @@ import {
   PROGRESSIVE_CANOPY_BUDGET,
   type TreeMode,
 } from "../components/soul-tree/treeLayout";
+import { CREDIT_OPTIONS } from "../tasks";
 import { computeAtmaAura, domainPalette } from "../theme/domains";
 
 export interface SoulTreePulse {
@@ -54,12 +55,6 @@ export interface SoulTreeProps {
   jumpToNodeId?: string | null;
   onJumpConsumed?: () => void;
 }
-
-const CREDIT_OPTIONS: ReadonlyArray<{ value: CreditFilter; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "trusted", label: "Trusted" },
-  { value: "verified", label: "Verified" },
-];
 
 export function SoulTree({
   conn,
