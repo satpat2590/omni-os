@@ -23,6 +23,10 @@ scripts/atma-classify eval         # evaluate hierarchical root -> leaf classifi
 scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 ```
 
+## Atma Guiding Agent
+
+An agent you already use, set up to teach from your Atma record and offer exams. It works with any harness, under whatever name you give it. See [Atma Guiding Agent](guides/README.md).
+
 ## Classification
 
 No model is required: see [tagging tasks with or without a model](../docs/ATMA-CLASSIFIERS.md) for every option, from Dharma only to a fine-tuned model.
