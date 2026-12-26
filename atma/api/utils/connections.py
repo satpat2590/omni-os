@@ -101,11 +101,17 @@ def normalize_code(code):
     return "".join(ch for ch in (code or "").upper() if ch.isalnum())
 
 
-def invite(name, permissions, *, minutes=INVITE_MINUTES, cursor=None):
+def _invite_digest(code, passkey_only):
+    # Keep older bridge versions from redeeming a passkey invite as a bearer during a rollback.
+    return digest(f"passkey:{code}" if passkey_only else code)
+
+
+def invite(name, permissions, *, minutes=INVITE_MINUTES, passkey_only=False, cursor=None):
     """A one-time pairing code for a new client. Returns (invite_id, code, expires_at).
 
     The client redeems the code (``redeem``, ``POST /api/pair``) for its own credential, so the owner
-    never copies a credential file between machines. Only the code's digest is stored."""
+    never copies a credential file between machines. Only the code's digest is stored.
+    A ``passkey_only`` invite can be redeemed only by enrolling a WebAuthn key in the web app."""
     _validate(name, permissions)
     if not 1 <= minutes <= 24 * 60:
         raise ValueError("A pairing code lives between 1 minute and 24 hours")
@@ -114,13 +120,14 @@ def invite(name, permissions, *, minutes=INVITE_MINUTES, cursor=None):
     invite_id = str(uuid.uuid4())
     expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute("""INSERT INTO atma_connection_invites(id,name,permissions,code_digest,expires_at)
-                       VALUES (%s,%s,%s,%s,%s)""",
-                    (invite_id, name.strip(), sorted({"read", *permissions}), digest(normalize_code(raw)), expires))
+        cur.execute("""INSERT INTO atma_connection_invites(id,name,permissions,code_digest,expires_at,passkey_only)
+                       VALUES (%s,%s,%s,%s,%s,%s)""",
+                    (invite_id, name.strip(), sorted({"read", *permissions}),
+                     _invite_digest(normalize_code(raw), passkey_only), expires, passkey_only))
     return invite_id, code, expires
 
 
-def redeem(code, *, cursor=None):
+def redeem(code, *, passkey_only=False, cursor=None):
     """Exchange a live pairing code for a new connection, once. Returns its id, name, permissions and
     credential. Every failure raises the same PermissionError, so a guesser learns nothing."""
     normalized = normalize_code(code)
@@ -128,8 +135,9 @@ def redeem(code, *, cursor=None):
         raise PermissionError(INVALID_CODE)
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute("""SELECT id,name,permissions FROM atma_connection_invites
-                       WHERE code_digest=%s AND redeemed_at IS NULL AND expires_at > now() FOR UPDATE""",
-                    (digest(normalized),))
+                       WHERE code_digest=%s AND passkey_only=%s
+                         AND redeemed_at IS NULL AND expires_at > now() FOR UPDATE""",
+                    (_invite_digest(normalized, passkey_only), passkey_only))
         pending = cur.fetchone()
         if not pending:
             raise PermissionError(INVALID_CODE)
@@ -144,12 +152,20 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+class BrowserSession(str):
+    """A cookie credential checked separately from REST and MCP bearer tokens."""
+
+
 def authorize(cur, token, permission, *, lock=False):
     if not token or len(token) > 512:
         raise PermissionError("Connection credential required")
-    cur.execute("""SELECT id,name,permissions FROM atma_connections
-                   WHERE token_digest=%s AND revoked_at IS NULL
-                     AND (expires_at IS NULL OR expires_at > now())"""
+    credential = "token_digest=%s"
+    if isinstance(token, BrowserSession):
+        credential = """id = (SELECT connection_id FROM atma_browser_sessions
+                              WHERE token_digest=%s AND expires_at > now())"""
+    cur.execute(f"""SELECT id,name,permissions FROM atma_connections
+                    WHERE {credential} AND revoked_at IS NULL
+                      AND (expires_at IS NULL OR expires_at > now())"""
                 + (" FOR UPDATE" if lock else ""), (digest(token),))
     connection = cur.fetchone()
     if not connection or permission not in connection["permissions"]:
@@ -193,6 +209,10 @@ def rotate_connection(connection_id_or_name, *, expires_at=_UNSET, cursor=None):
             if len(active) > 1:
                 raise ValueError("Multiple active connections share that name; specify the connection ID")
             row = active[0]
+
+        cur.execute("SELECT 1 FROM public.atma_passkeys WHERE connection_id=%s", (row["id"],))
+        if cur.fetchone():
+            raise ValueError("Revoke the passkey connection and enroll a new key to replace it")
 
         next_expires = row["expires_at"] if expires_at is _UNSET else _normalize_expires_at(expires_at)
         token = secrets.token_urlsafe(32)
@@ -245,12 +265,13 @@ def list_connections(*, cursor=None):
 def list_connections_summary(*, cursor=None):
     """Safe connection summary for UI display (never exposing token digests)."""
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute("""SELECT id,name,permissions,created_at,revoked_at,last_used_at,expires_at,
-                              (expires_at IS NOT NULL AND expires_at <= now()) AS is_expired
-                       FROM atma_connections
-                       ORDER BY (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())) DESC,
-                                COALESCE(last_used_at, created_at) DESC,
-                                created_at DESC""")
+        cur.execute("""SELECT c.id,c.name,c.permissions,c.created_at,c.revoked_at,c.last_used_at,c.expires_at,
+                              (c.expires_at IS NOT NULL AND c.expires_at <= now()) AS is_expired,
+                              EXISTS(SELECT 1 FROM public.atma_passkeys k WHERE k.connection_id=c.id) AS passkey
+                       FROM atma_connections c
+                       ORDER BY (c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > now())) DESC,
+                                COALESCE(c.last_used_at, c.created_at) DESC,
+                                c.created_at DESC""")
         rows = cur.fetchall()
     return [
         {
@@ -262,6 +283,7 @@ def list_connections_summary(*, cursor=None):
             "expires_at": _iso(row["expires_at"]),
             "revoked_at": _iso(row["revoked_at"]),
             "active": bool(row["revoked_at"] is None and not row["is_expired"]),
+            "passkey": bool(row["passkey"]),
         }
         for row in rows
     ]
@@ -288,7 +310,7 @@ def list_invites(*, include_expired=True, cursor=None):
     """List pairing invites (pending, redeemed, expired) without exposing code digests."""
     where = "" if include_expired else " WHERE redeemed_at IS NOT NULL OR expires_at > now()"
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
-        cur.execute("""SELECT id,name,permissions,created_at,expires_at,redeemed_at,connection_id,
+        cur.execute("""SELECT id,name,permissions,created_at,expires_at,redeemed_at,connection_id,passkey_only,
                               (redeemed_at IS NULL AND expires_at <= now()) AS is_expired
                        FROM atma_connection_invites""" + where + " ORDER BY created_at")
         rows = cur.fetchall()
@@ -309,6 +331,7 @@ def list_invites(*, include_expired=True, cursor=None):
             "expires_at": _iso(row["expires_at"]),
             "redeemed_at": _iso(row["redeemed_at"]),
             "connection_id": str(row["connection_id"]) if row["connection_id"] else None,
+            "passkey_only": bool(row["passkey_only"]),
         })
     return result
 
