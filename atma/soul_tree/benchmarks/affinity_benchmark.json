@@ -1,0 +1,241 @@
+{
+  "name": "omni-soul-tree-affinity-benchmark",
+  "version": 1,
+  "description": "Curated synthetic compatibility benchmark for OMNI-91 person-affinity graph matching (neutral personas only).",
+  "profiles": [
+    {
+      "person_id": "persona_01",
+      "node_weights": {
+        "physical/strength-training/squats": 1.0,
+        "physical/strength-training/deadlifts": 0.9,
+        "physical/endurance/running": 0.5
+      },
+      "facets": {
+        "medium": ["in-person", "gym"],
+        "value": ["discipline", "consistency"],
+        "relationship": ["training-partner"]
+      }
+    },
+    {
+      "person_id": "persona_02",
+      "node_weights": {
+        "physical/strength-training/squats": 0.95,
+        "physical/strength-training/deadlifts": 0.85,
+        "physical/endurance/cycling": 0.4
+      },
+      "facets": {
+        "medium": ["in-person", "gym"],
+        "value": ["discipline", "consistency"],
+        "relationship": ["training-partner"]
+      }
+    },
+    {
+      "person_id": "persona_03",
+      "node_weights": {
+        "physical/endurance/running": 1.0,
+        "physical/endurance/cycling": 0.8,
+        "physical/movement/yoga": 0.6
+      },
+      "facets": {
+        "medium": ["outdoors"],
+        "value": ["longevity", "mindfulness"],
+        "relationship": ["accountability-buddy"]
+      }
+    },
+    {
+      "person_id": "persona_04",
+      "node_weights": {
+        "physical/movement/yoga": 1.0,
+        "physical/culinary-arts/baking-and-pastry": 0.5
+      },
+      "facets": {
+        "medium": ["in-person", "studio"],
+        "value": ["mindfulness", "creativity"],
+        "relationship": ["friendship"]
+      }
+    },
+    {
+      "person_id": "persona_05",
+      "node_weights": {
+        "mental/computer-science/algorithms": 1.0,
+        "mental/computer-science/python": 0.9,
+        "mental/computer-science/machine-learning": 0.8
+      },
+      "facets": {
+        "subject": ["distributed-systems", "ml"],
+        "medium": ["online", "pair-programming"],
+        "value": ["curiosity", "craft"],
+        "relationship": ["study-partner"]
+      }
+    },
+    {
+      "person_id": "persona_06",
+      "node_weights": {
+        "mental/computer-science/algorithms": 0.9,
+        "mental/computer-science/python": 0.95,
+        "financial/income-and-career/career-and-interviews": 0.7
+      },
+      "facets": {
+        "subject": ["distributed-systems", "interviews"],
+        "medium": ["online", "pair-programming"],
+        "value": ["curiosity", "craft"],
+        "relationship": ["study-partner"]
+      }
+    },
+    {
+      "person_id": "persona_07",
+      "node_weights": {
+        "mental/design/ui-and-ux-design": 1.0,
+        "mental/writing/essays-and-articles": 0.5
+      },
+      "facets": {
+        "subject": ["product-design", "interfaces"],
+        "medium": ["online", "async"],
+        "value": ["craft", "empathy"],
+        "relationship": ["collaborator"]
+      }
+    },
+    {
+      "person_id": "persona_08",
+      "node_weights": {
+        "mental/computer-science/software-engineering/frontend-and-ui": 1.0,
+        "mental/computer-science/python": 0.3
+      },
+      "facets": {
+        "subject": ["interfaces"],
+        "medium": ["online", "async"],
+        "value": ["craft"],
+        "relationship": ["collaborator"]
+      }
+    },
+    {
+      "person_id": "persona_09",
+      "node_weights": {
+        "mental/languages/japanese/hiragana": 1.0,
+        "mental/music/piano": 0.8,
+        "mental/reading-and-research/genre-fiction": 0.5
+      },
+      "facets": {
+        "genre": ["classical", "sci-fi"],
+        "medium": ["audio", "books"],
+        "value": ["patience", "aesthetic"],
+        "relationship": ["language-exchange"]
+      }
+    },
+    {
+      "person_id": "persona_10",
+      "node_weights": {
+        "mental/languages/japanese/hiragana": 0.9,
+        "mental/music/piano": 0.85,
+        "mental/languages/spanish": 0.4
+      },
+      "facets": {
+        "genre": ["classical", "sci-fi"],
+        "medium": ["audio", "books"],
+        "value": ["patience", "aesthetic"],
+        "relationship": ["language-exchange"]
+      }
+    },
+    {
+      "person_id": "persona_11",
+      "node_weights": {
+        "mental/languages/spanish": 0.95,
+        "mental/music/guitar": 0.9
+      },
+      "facets": {
+        "genre": ["acoustic", "folk"],
+        "medium": ["in-person"],
+        "value": ["warmth"],
+        "relationship": ["jam-session"]
+      }
+    },
+    {
+      "person_id": "persona_12",
+      "node_weights": {
+        "financial/investing/equities-and-index-funds": 1.0,
+        "financial/budgeting-and-cashflow": 0.9,
+        "financial/entrepreneurship-and-business": 0.6
+      },
+      "facets": {
+        "subject": ["index-investing", "unit-economics"],
+        "medium": ["online", "books"],
+        "value": ["prudence", "autonomy"],
+        "relationship": ["peer-advisor"]
+      }
+    },
+    {
+      "person_id": "persona_13",
+      "node_weights": {
+        "financial/investing/equities-and-index-funds": 0.85,
+        "financial/budgeting-and-cashflow": 0.95
+      },
+      "facets": {
+        "subject": ["index-investing"],
+        "medium": ["online", "books"],
+        "value": ["prudence", "autonomy"],
+        "relationship": ["peer-advisor"]
+      }
+    },
+    {
+      "person_id": "persona_14",
+      "node_weights": {
+        "social/communication-and-mentorship/public-speaking": 1.0,
+        "social/leadership-and-management": 0.9,
+        "social/community-and-volunteering": 0.6
+      },
+      "facets": {
+        "medium": ["in-person", "events"],
+        "value": ["service", "clarity"],
+        "relationship": ["mentorship"]
+      }
+    },
+    {
+      "person_id": "persona_15",
+      "node_weights": {
+        "social/communication-and-mentorship/public-speaking": 0.8,
+        "social/leadership-and-management": 0.85,
+        "social/friendships": 0.7
+      },
+      "facets": {
+        "medium": ["in-person", "events"],
+        "value": ["service", "clarity"],
+        "relationship": ["mentorship"]
+      }
+    },
+    {
+      "person_id": "persona_16",
+      "node_weights": {
+        "physical/culinary-arts/baking-and-pastry": 1.0,
+        "social/family": 0.8,
+        "social/romantic-and-partner": 0.7
+      },
+      "facets": {
+        "medium": ["in-person", "home"],
+        "value": ["hospitality", "warmth"],
+        "relationship": ["friendship"]
+      }
+    }
+  ],
+  "assertions": [
+    {"id": "a01", "kind": "exact_vs_unrelated", "anchor": "persona_01", "higher": "persona_02", "lower": "persona_12"},
+    {"id": "a02", "kind": "exact_vs_sibling_root", "anchor": "persona_01", "higher": "persona_02", "lower": "persona_03"},
+    {"id": "a03", "kind": "same_root_vs_other_root", "anchor": "persona_01", "higher": "persona_03", "lower": "persona_09"},
+    {"id": "a04", "kind": "endurance_vs_finance", "anchor": "persona_03", "higher": "persona_01", "lower": "persona_12"},
+    {"id": "a05", "kind": "yoga_overlap_vs_cs", "anchor": "persona_04", "higher": "persona_03", "lower": "persona_05"},
+    {"id": "a06", "kind": "baking_overlap_vs_investing", "anchor": "persona_04", "higher": "persona_16", "lower": "persona_13"},
+    {"id": "a07", "kind": "cs_exact_vs_social", "anchor": "persona_05", "higher": "persona_06", "lower": "persona_14"},
+    {"id": "a08", "kind": "cs_exact_vs_frontend", "anchor": "persona_05", "higher": "persona_06", "lower": "persona_08"},
+    {"id": "a09", "kind": "tag_dependency_bridge", "anchor": "persona_07", "higher": "persona_08", "lower": "persona_16"},
+    {"id": "a10", "kind": "tag_dependency_vs_strength", "anchor": "persona_07", "higher": "persona_08", "lower": "persona_01"},
+    {"id": "a11", "kind": "jp_piano_vs_strength", "anchor": "persona_09", "higher": "persona_10", "lower": "persona_02"},
+    {"id": "a12", "kind": "jp_piano_vs_spanish_guitar", "anchor": "persona_09", "higher": "persona_10", "lower": "persona_11"},
+    {"id": "a13", "kind": "same_l1_music_lang_vs_finance", "anchor": "persona_09", "higher": "persona_11", "lower": "persona_13"},
+    {"id": "a14", "kind": "finance_exact_vs_music", "anchor": "persona_12", "higher": "persona_13", "lower": "persona_11"},
+    {"id": "a15", "kind": "finance_exact_vs_career_cs", "anchor": "persona_12", "higher": "persona_13", "lower": "persona_06"},
+    {"id": "a16", "kind": "social_exact_vs_strength", "anchor": "persona_14", "higher": "persona_15", "lower": "persona_01"},
+    {"id": "a17", "kind": "social_exact_vs_baking", "anchor": "persona_14", "higher": "persona_15", "lower": "persona_16"},
+    {"id": "a18", "kind": "facet_and_cooking_vs_cs", "anchor": "persona_16", "higher": "persona_04", "lower": "persona_05"},
+    {"id": "a19", "kind": "social_shared_vs_finance", "anchor": "persona_15", "higher": "persona_14", "lower": "persona_12"},
+    {"id": "a20", "kind": "music_lang_vs_social", "anchor": "persona_11", "higher": "persona_10", "lower": "persona_14"}
+  ]
+}

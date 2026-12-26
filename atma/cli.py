@@ -296,6 +296,59 @@ def _cmd_tree_audit(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _cmd_tree_affinity(args: argparse.Namespace) -> int:
+    from .soul_tree.affinity import (
+        DEFAULT_AFFINITY_BENCHMARK_PATH,
+        PersonSoulProfile,
+        compute_affinity,
+        evaluate_affinity_benchmark,
+        load_affinity_benchmark,
+    )
+
+    tree = load_tree(resolve_tree_path(args.file))
+    embeddings = None
+    if getattr(args, "nlp_dir", None):
+        from .soul_tree.audit import _load_onnx_text_encoder, _resolve_nlp_dir, node_positive_doc
+
+        ndir = _resolve_nlp_dir(args.nlp_dir)
+        if ndir is not None:
+            enc = _load_onnx_text_encoder(ndir)
+            ordered = tree.sorted_nodes()
+            vecs = enc.encode([node_positive_doc(n) for n in ordered])
+            embeddings = {n.id: [float(x) for x in v] for n, v in zip(ordered, vecs)}
+
+    if getattr(args, "benchmark", None) is not None:
+        bench_path = args.benchmark if args.benchmark != "__default__" else DEFAULT_AFFINITY_BENCHMARK_PATH
+        report = evaluate_affinity_benchmark(tree, load_affinity_benchmark(bench_path), embeddings=embeddings)
+        if args.json:
+            _emit_json(report)
+        else:
+            print(
+                f"Affinity Benchmark: {report['passed_count']}/{report['assertion_count']} passed "
+                f"(accuracy={report['accuracy']:.1%}, profiles={report['profile_count']}, embeddings={report['used_embeddings']})"
+            )
+        return 0 if report["failed_count"] == 0 else 1
+
+    if not args.profile_a or not args.profile_b:
+        print("error: pass either --benchmark [PATH] or both --profile-a and --profile-b.", file=sys.stderr)
+        return 1
+    prof_a = PersonSoulProfile.from_dict(json.loads(Path(args.profile_a).read_text(encoding="utf-8")))
+    prof_b = PersonSoulProfile.from_dict(json.loads(Path(args.profile_b).read_text(encoding="utf-8")))
+    errors = prof_a.validate(tree) + prof_b.validate(tree)
+    if errors:
+        print("error: invalid profile(s):\n- " + "\n- ".join(errors), file=sys.stderr)
+        return 1
+    result = compute_affinity(tree, prof_a, prof_b, embeddings=embeddings)
+    if args.json:
+        _emit_json(result)
+    else:
+        print(
+            f"Affinity {result['person_a']} <-> {result['person_b']}: score={result['score']:.3f} "
+            f"(graph={result['graph_similarity']:.3f}, facet={result['facet_similarity']:.3f})"
+        )
+    return 0
+
+
 def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
@@ -2146,6 +2199,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_audit)
+
+    p = tree_sub.add_parser("affinity", help="Score person-affinity compatibility or run the curated benchmark (OMNI-91).")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument(
+        "--benchmark",
+        nargs="?",
+        const="__default__",
+        default=None,
+        help="Run curated compatibility benchmark (optional JSON path).",
+    )
+    p.add_argument("--profile-a", default=None, help="Path to first PersonSoulProfile JSON.")
+    p.add_argument("--profile-b", default=None, help="Path to second PersonSoulProfile JSON.")
+    p.add_argument("--nlp-dir", default=None, help="Optional ONNX encoder dir for dense embedding blending.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_affinity)
 
     pk = tree_sub.add_parser(
         "package",

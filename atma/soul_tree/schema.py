@@ -35,7 +35,8 @@ DEFAULT_PACK_CATALOG_FILE = "activity_catalog.yaml"
 DEFAULT_PACK_DOKIM_FILE = "dokim_groups.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
-SUPPORTED_SCHEMA_VERSIONS = (1, 2)
+SUPPORTED_SCHEMA_VERSIONS = (1, 2, 3)
+VALID_FACET_KEYS = ("genre", "subject", "medium", "value", "relationship")
 MAX_TAG_NAME_LEN = 50
 SLUG_SEGMENT_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 MODALITY_SLUG_RE = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)*$")
@@ -87,6 +88,7 @@ class SoulNode:
     # Homes in other roots that a task here also belongs to (Yoga: physical, and mental).
     also_in: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
+    facets: dict[str, list[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -105,6 +107,10 @@ class SoulNode:
             payload["tag_dependencies"] = list(self.tag_dependencies)
         if self.also_in:
             payload["also_in"] = list(self.also_in)
+        if self.facets:
+            payload["facets"] = {
+                str(k): list(v) for k, v in sorted(self.facets.items()) if v
+            }
         payload["governance"] = self.governance
         return payload
 
@@ -148,6 +154,16 @@ class SoulNode:
         if also_raw is not None and not isinstance(also_raw, list):
             raise ValueError(f"Node {raw.get('id')!r} also_in must be a list.")
 
+        facets_raw = raw.get("facets")
+        facets: dict[str, list[str]] = {}
+        if facets_raw is not None:
+            if not isinstance(facets_raw, Mapping):
+                raise ValueError(f"Node {raw.get('id')!r} facets must be a mapping.")
+            for fk, fv in facets_raw.items():
+                if not isinstance(fv, list):
+                    raise ValueError(f"Node {raw.get('id')!r} facets[{fk!r}] must be a list.")
+                facets[str(fk)] = [str(item) for item in fv]
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -161,6 +177,7 @@ class SoulNode:
             tag_dependencies=tag_dependencies,
             also_in=[str(item) for item in also_raw or ()],
             governance=raw.get("governance"),
+            facets=facets,
         )
 
     def copy(self) -> "SoulNode":
@@ -177,6 +194,7 @@ class SoulNode:
             tag_dependencies=list(self.tag_dependencies),
             also_in=list(self.also_in),
             governance=deepcopy(self.governance) if isinstance(self.governance, dict) else self.governance,
+            facets={str(k): list(v) for k, v in self.facets.items()},
         )
 
 
@@ -841,6 +859,24 @@ def validate_tree(tree: SoulTree) -> list[str]:
         if node.governance is not None and not isinstance(node.governance, dict):
             errors.append(f"Node {label!r} governance must be null or a mapping.")
 
+        if not isinstance(node.facets, dict):
+            errors.append(f"Node {label!r} facets must be a mapping of facet key -> list of strings.")
+        else:
+            for fk, fv in node.facets.items():
+                if fk not in VALID_FACET_KEYS:
+                    errors.append(
+                        f"Node {label!r} facets has invalid key {fk!r}; "
+                        f"allowed keys are {', '.join(VALID_FACET_KEYS)}."
+                    )
+                if not isinstance(fv, list) or any(
+                    not isinstance(item, str) or not item.strip() for item in fv
+                ):
+                    errors.append(f"Node {label!r} facets[{fk!r}] must be a list of non-empty strings.")
+                else:
+                    folded = [item.strip().casefold() for item in fv]
+                    if len(set(folded)) != len(folded):
+                        errors.append(f"Node {label!r} facets[{fk!r}] contains duplicate entries.")
+
         # Validate canonical slug id format: category/seg1[/seg2...]
         if node.id:
             parts = node.id.split("/")
@@ -1144,6 +1180,15 @@ def _detect_prerequisite_cycles(prereq_edges: Mapping[str, Sequence[str]]) -> li
     return errors
 
 
+def tag_dependency_graph(tree: SoulTree) -> dict[str, list[str]]:
+    """Return sorted adjacency lists of ``tag_dependencies`` cross-links for ``tree``."""
+    return {
+        node.id: sorted(node.tag_dependencies)
+        for node in tree.sorted_nodes()
+        if node.tag_dependencies
+    }
+
+
 def add_node(
     tree: SoulTree,
     *,
@@ -1157,6 +1202,7 @@ def add_node(
     excludes: Iterable[str] = (),
     tag_dependencies: Iterable[str] = (),
     governance: Optional[dict[str, Any]] = None,
+    facets: Optional[Mapping[str, Iterable[str]]] = None,
 ) -> SoulNode:
     """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
     clean_name = name.strip() if isinstance(name, str) else ""
@@ -1203,6 +1249,13 @@ def add_node(
     clean_includes = [str(item).strip() for item in includes if str(item).strip()]
     clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
     clean_deps = [str(dep).strip() for dep in tag_dependencies if str(dep).strip()]
+    clean_facets: dict[str, list[str]] = {}
+    if facets:
+        for fk, fv in facets.items():
+            key = str(fk).strip().lower()
+            vals = [str(item).strip() for item in fv if str(item).strip()]
+            if vals:
+                clean_facets[key] = vals
     node = SoulNode(
         id=node_id,
         name=clean_name,
@@ -1215,6 +1268,7 @@ def add_node(
         examples=clean_examples,
         tag_dependencies=clean_deps,
         governance=governance,
+        facets=clean_facets,
     )
     tree.nodes.append(node)
     tree.nodes = tree.sorted_nodes()
@@ -1449,7 +1503,7 @@ def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[
     changes: dict[str, dict[str, Any]] = {}
     for attr in (
         "name", "category", "description", "outcome", "includes", "excludes",
-        "examples", "tag_dependencies", "governance",
+        "examples", "tag_dependencies", "governance", "facets",
     ):
         old_val = getattr(old_node, attr)
         new_val = getattr(new_node, attr)
