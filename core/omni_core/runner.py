@@ -8,7 +8,7 @@ starts, the ledger atomically reserves the remaining monthly budget (the maximum
 run is admitted to spend). Finish, failure, and timeout write the actual cost and
 release the reservation. Jobs with no ``monthly_usd`` are uncapped by Omni. Hermes
 cron jobs, external agents, and the Atma host gateway keep their own budgets; Omni
-does not enforce a spend limit on them.
+does not enforce a spend limit on them. Gateway callers pass ``enforce_budget=False``.
 
 Ledger outages. An agent job, and any job with ``monthly_usd``, is refused when the
 ledger is unreachable: its spend could not be recorded or reserved. An unbudgeted
@@ -227,14 +227,16 @@ def _refusal(registry: Registry, job: Job, ledger) -> Optional[str]:
 
 
 def run(registry: Registry, job_name: str, ledger, *, state_dir: Path = STATE_DIR,
-        rules_path: Path = RULES_PATH, out=sys.stdout, err=sys.stderr) -> Result:
+        rules_path: Path = RULES_PATH, out=sys.stdout, err=sys.stderr,
+        enforce_budget: bool = True) -> Result:
     job = registry.job(job_name)
     harness = registry.harnesses[job.harness]
     is_script = harness.kind == "script"
     common = dict(job=job.name, domain=job.domain, harness=job.harness, model=job.model,
                   registry_sha=registry.sha)
 
-    capped = budget_enforced(job)
+    # Host-gateway and other external callers keep their own budgets.
+    capped = enforce_budget and budget_enforced(job)
     ledger_up = True
     try:
         reason = _refusal(registry, job, ledger)

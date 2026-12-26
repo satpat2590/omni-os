@@ -144,6 +144,18 @@ def test_agent_under_budget_runs_with_global_rules_in_front(setup):
     assert out.startswith("RULE ONE\n\n---\n\ndo the thing")
 
 
+def test_enforce_budget_false_skips_the_monthly_cap(setup, tmp_path):
+    """Host-gateway and other external callers keep their own budgets."""
+    _, base = setup
+    ledger = FakeLedger(spent=1.0)
+    out = io.StringIO()
+    result = runner.run(load(base / "registry.yaml"), "agent", ledger,
+                        state_dir=base / "state", rules_path=base / "GLOBAL.md",
+                        out=out, enforce_budget=False)
+    assert result.status == "ok"
+    assert ledger.started and not ledger.refused
+
+
 def test_rules_false_sends_the_bare_prompt(setup):
     go, _ = setup
     _, out = go("bare", FakeLedger())

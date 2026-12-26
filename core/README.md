@@ -45,7 +45,7 @@ Unknown keys are errors.
 - Before a budgeted job starts, Core reserves the remaining monthly budget (the maximum that run is admitted to spend). Concurrent starts cannot share the same remainder.
 - On finish, failure, or timeout, Core writes the actual cost and releases the reservation. A single run may still overshoot if the harness spends more than the reservation; later starts then see the overshoot.
 - Unknown cost on a finished run this month refuses further starts: the cap cannot count what it cannot see.
-- Hermes cron jobs, external agents, and the Atma host gateway keep their own budgets. Omni records Hermes cron spend and does not enforce a cap on those paths.
+- Hermes cron jobs, external agents, and the Atma host gateway keep their own budgets. Omni records Hermes cron spend and does not enforce a cap on those paths. Gateway job runs pass `enforce_budget=False` and never reserve or refuse on `monthly_usd`.
 
 `services` lists the long-running processes launchd keeps alive; `omni status` watches them, and
 the runner never starts them. `plans` group jobs into stages for `omni plan` and the system page.
