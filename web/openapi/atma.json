@@ -648,7 +648,7 @@
       },
       "patch": {
         "operationId": "updateTask",
-        "summary": "Change the fields you send. Explicit null clears a routine or manual tag; kind refiles the task",
+        "summary": "Change the fields you send, including on an archived task. Explicit null clears a routine or manual tag; kind refiles the task. Title or description changes reclassify through the same path as Suggest again",
         "responses": {
           "200": {
             "description": "OK",
