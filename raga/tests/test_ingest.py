@@ -70,8 +70,8 @@ def one(conn, sql, args=()):
 def test_migrations_are_versioned_and_rerun_cleanly(raga_dsn):
     c = db.connect(raga_dsn)
     try:
-        assert db.migrate(c, dry_run=True) == ["001_raga", "002_host"]
-        assert db.migrate(c) == ["001_raga", "002_host"]
+        assert db.migrate(c, dry_run=True) == ["001_raga", "002_host", "003_rhythm"]
+        assert db.migrate(c) == ["001_raga", "002_host", "003_rhythm"]
         assert db.migrate(c) == [] and db.pending(c) == []
         # A hand re-run of the file during recovery is harmless.
         with c, c.cursor() as cur:

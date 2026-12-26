@@ -1,15 +1,14 @@
 import { useEffect, useRef } from "react";
 import { Ink } from "./Ink";
+import {
+  names,
+  type Scene,
+  usesAudio,
+  driveStill,
+  drivePulse,
+} from "./sceneDrive";
 
-export const names = [
-  "Liquid Ink",
-  "Mycelium",
-  "Nebula",
-  "Oscilloscope",
-  "Lotus",
-  "Terminal",
-] as const;
-export type Scene = (typeof names)[number];
+export { names, type Scene };
 export type Preset = {
   warm: boolean;
   speed: number;
@@ -99,7 +98,8 @@ function Field(props: Props) {
         bass = 0;
         spark = 0;
       }
-      const active = playing && !motion.matches;
+      const audio = usesAudio(scene);
+      const active = audio && playing && !motion.matches;
       const spectrum = active ? bands.current : [];
       const energy = (i: number) => Math.min(1, (spectrum[i] || 0) * level);
       bass +=
@@ -109,7 +109,11 @@ function Field(props: Props) {
         ((active ? Math.max(0, ...spectrum.slice(13)) * level : 0) - spark) *
         0.32;
       if (!motion.matches)
-        t += Math.min(dt, 50) * 0.001 * speed * (playing ? 1 : 0.3);
+        t +=
+          Math.min(dt, 50) *
+          0.001 *
+          speed *
+          (audio ? (playing ? 1 : 0.3) : 1);
       const a = warm ? 32 : 161,
         b = warm ? 343 : 263;
       const ctx = g!;
@@ -123,7 +127,46 @@ function Field(props: Props) {
       ctx.globalCompositeOperation = "lighter";
       const pigment = (v: number, l: number, alpha: number) =>
         "hsla(" + v + ",92%," + l + "%," + Math.min(1, alpha * intensity) + ")";
-      if (scene === "Lotus") {
+      if (scene === "Still Garden") {
+        const still = driveStill(t, speed, bands.current, playing);
+        ctx.rotate(still.phase * 0.2);
+        for (let j = 0; j < still.petals; j++) {
+          ctx.beginPath();
+          for (let i = 0; i <= 180; i++) {
+            const angle = (tau * i) / 180;
+            const length =
+              r *
+              (0.18 +
+                0.03 * j +
+                0.12 * sin(angle * 6 + still.phase + j * 0.4));
+            ctx.lineTo(length * cos(angle), length * sin(angle));
+          }
+          ctx.strokeStyle = pigment(
+            a + ((b - a) * j) / still.petals,
+            62,
+            still.glow,
+          );
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      } else if (scene === "Pulse Lattice") {
+        const pulse = drivePulse(bands.current, playing, level);
+        for (let i = 0; i < pulse.particles; i++) {
+          const bin = pulse.bins[i % 32];
+          const d = Math.sqrt(noise(i)) * (1.05 + bin * 0.35);
+          const theta =
+            noise(i + 9) * tau + t * (0.08 + bin * 0.4) + pulse.energy;
+          const x = r * d * cos(theta),
+            y = r * d * sin(theta) * 0.72;
+          const size = 0.4 + bin * 2.4 + pulse.energy * 1.2;
+          ctx.fillStyle = pigment(
+            i % 2 ? a : b,
+            58 + bin * 18,
+            0.08 + 0.4 * bin + 0.12 * pulse.energy,
+          );
+          dot(x, y, size);
+        }
+      } else if (scene === "Lotus") {
         ctx.rotate(t * 0.08);
         for (let j = 0; j < 42; j++) {
           ctx.beginPath();
@@ -272,5 +315,14 @@ function Field(props: Props) {
     handle = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(handle);
   }, []);
-  return <canvas ref={ref} aria-label={props.scene + " audio visualization"} />;
+  return (
+    <canvas
+      ref={ref}
+      aria-label={
+        usesAudio(props.scene)
+          ? props.scene + " audio visualization"
+          : props.scene + " visual art"
+      }
+    />
+  );
 }

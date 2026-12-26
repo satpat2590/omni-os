@@ -37,7 +37,7 @@ Raga keeps one draft on this device, including tempo and muted rows. Leaving Ens
 
 ### Keyboard playing
 
-Press **Space** to play or stop and **R** to start or finish a take. Play the selected part with **A S D G H J K L** (the first four keys for percussion). Add drums with **Z X C V B N** without changing parts. In order these trigger thunder, frame drum, barrel drum, shaker, tambourine and cymbal. In Ensemble, **V** plays the shaker. Press **2** for Visualize.
+Press **Space** to play or stop and **R** to start or finish a take. Play the selected part with **A S D G H J K L** (the first four keys for percussion). Add drums with **Z X C V B N** without changing parts. In order these trigger thunder, frame drum, barrel drum, shaker, tambourine and cymbal. In Ensemble, **V** plays the shaker. Press **2** for Visualize. **Still Garden** is full-screen art with no audio input. **Pulse Lattice** is the heavy local audio-reactive scene. Neither scene talks to Spotify.
 
 Use **↑ ↓** to choose a part and **← →** to move between steps. **Enter** toggles the focused step. For a phrase without live timing, hold **Shift** and play the selected part's keys. Each note replaces the current step and advances one square. While a slider has focus the arrows adjust that slider. Tab moves away from it.
 
