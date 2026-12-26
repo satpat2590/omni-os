@@ -1,5 +1,5 @@
 // Pure helpers for laying out tasks and check-ins. No I/O, so they are unit-tested directly.
-import type { Completion, Task } from "./api/client";
+import type { Completion, CreditFilter, Task } from "./api/client";
 
 export interface Today {
   routines: Task[];
@@ -68,6 +68,12 @@ export function routineLabel(task: Task): string | null {
 export function canCheckIn(task: Task): boolean {
   return task.progress ? task.progress.can_check_in : true;
 }
+
+export const CREDIT_OPTIONS: ReadonlyArray<{ value: CreditFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "trusted", label: "Trusted" },
+  { value: "verified", label: "Verified" },
+];
 
 export type Credit = "verified" | "self_verified" | "needs_owner" | "unverified";
 

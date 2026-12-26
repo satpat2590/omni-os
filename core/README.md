@@ -38,6 +38,15 @@ jobs) or a `prompt`/`prompt_file` (agent jobs). Optional fields are `model`, `pr
 `tools`, `timeout_s`, `monthly_usd`, `enabled`, `rules`, `schedule`, `launchd`, `log` and `workdir`.
 Unknown keys are errors.
 
+### Spend caps
+
+`monthly_usd` is an Omni cap on that Core job for the calendar month. Omit it and Omni does not cap the job.
+
+- Before a budgeted job starts, Core reserves the remaining monthly budget (the maximum that run is admitted to spend). Concurrent starts cannot share the same remainder.
+- On finish, failure, or timeout, Core writes the actual cost and releases the reservation. A single run may still overshoot if the harness spends more than the reservation; later starts then see the overshoot.
+- Unknown cost on a finished run this month refuses further starts: the cap cannot count what it cannot see.
+- Hermes cron jobs, external agents, and the Atma host gateway keep their own budgets. Omni records Hermes cron spend and does not enforce a cap on those paths. Gateway job runs pass `enforce_budget=False` and never reserve or refuse on `monthly_usd`.
+
 `services` lists the long-running processes launchd keeps alive; `omni status` watches them, and
 the runner never starts them. `plans` group jobs into stages for `omni plan` and the system page.
 
@@ -46,7 +55,8 @@ the runner never starts them. `plans` group jobs into stages for `omni plan` and
 - Every run, and every refusal, leaves a row in the ledger.
 - A job is refused, with the reason recorded, when it is disabled, its harness isn't installed, its
   workdir is missing, or its `monthly_usd` cap is reached. A cap also refuses a job when earlier
-  runs this month have unknown cost, so an unpriced harness can't spend without limit.
+  runs this month have unknown cost, so an unpriced harness can't spend without limit. A budgeted
+  job is refused when the ledger is down, because the reservation cannot be written.
 - Agent prompts are prefixed with `rules/GLOBAL.md`, or `rules/GLOBAL.example.md` in base: the
   rules every agent on the machine follows.
 - `bin/omni-job` is what launchd runs. If Omni itself cannot start, it runs a script job's own

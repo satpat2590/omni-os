@@ -183,9 +183,10 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
                     root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
                     route_paths = result.paths
                     node_id = result.paths[0].get("node_id")
-        if not path and not errand and complete:
+        # A declined activity must stay unlinked even if an optional provider is configured.
+        ask_provider = complete and not path and not errand and not taxonomy.declines_activity(text)
+        if ask_provider and stats["calls"] < limit:
             tags = [t for t in tag_paths() if not hint or t["category"] == hint]
-        if not path and not errand and complete and stats["calls"] < limit:
             stats["calls"] += 1
             try:
                 selection = assisted(row, hint, complete, tags, profile if share_context else None)
@@ -197,7 +198,7 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
                     method = "needs_context"
             except Exception:
                 stats["errors"] += 1
-        elif not path and not errand and complete and old.get("method")=="pending":
+        elif ask_provider and old.get("method")=="pending":
             stats["pending"] += 1
             continue
         with db.cursor() as cur:

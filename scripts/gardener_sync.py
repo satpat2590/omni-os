@@ -17,6 +17,9 @@ PACK = TREE / "soul-tree-pack.json"
 SNAPS = TREE / "snapshots"
 BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
 HOME = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
 
 
 def run(*args, env=None):
@@ -157,7 +160,7 @@ def candidate(tier, directory, nlp):
     if failures:
         raise ValueError("; ".join(failures))
     metrics["trained_coverage"] = regression["trained_coverage"]
-    metrics["trained_wrong"] = regression["trained"]["wrong_answer_rate"]
+    metrics["trained_wrong"] = regression["regression_wrong_answer_rate"]
     if Path(str(metadata.get("model_id", ""))).is_absolute():
         metadata["model_id"] = "local-encoder"
     metadata.setdefault("metrics", {})["holdout"] = metrics
@@ -168,6 +171,130 @@ def candidate(tier, directory, nlp):
 def trained_baseline():
     from utils.classifiers.eval import load_latest_trained_snapshot
     return load_latest_trained_snapshot(SNAPS)["tag"]
+
+
+def _load_cohort_cases():
+    import dharma_cohort
+
+    cohort_path = (os.environ.get("OMNI_DHARMA_COHORT") or "").strip()
+    if cohort_path:
+        return dharma_cohort.load_cases(cohort_path)
+    return []
+
+
+def parse_probe_prediction(report):
+    """Read the predicted path from probe JSON ``backends[primary_backend]``."""
+    if not isinstance(report, dict):
+        return {}
+    primary = report.get("primary_backend")
+    backends = report.get("backends") if isinstance(report.get("backends"), dict) else {}
+    backend = backends.get(primary) if primary else None
+    if not isinstance(backend, dict):
+        for item in backends.values():
+            if isinstance(item, dict) and (item.get("path") or item.get("category") or item.get("node_id")):
+                backend = item
+                break
+    if not isinstance(backend, dict):
+        return {}
+    path = list(backend.get("path") or [])
+    category = backend.get("category")
+    if not path and not category and not backend.get("node_id"):
+        return {}
+    return {
+        "category": category,
+        "path": path,
+        "node_id": backend.get("node_id"),
+        "confidence": backend.get("confidence"),
+    }
+
+
+def _candidate_manifest(directory):
+    manifest = Path(directory) / "manifest.json"
+    if not manifest.is_file():
+        return {}
+    try:
+        data = json.loads(manifest.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _load_candidate_model(directory):
+    """Load the trained candidate in ``directory``. Returns None when it cannot be loaded."""
+    directory = Path(directory)
+    metadata = _candidate_manifest(directory)
+    backend = str(metadata.get("backend_type") or "")
+    nlp = Path(os.environ.get("ATMA_NLP_DIR") or os.environ.get("ATMA_TEST_NLP_DIR")
+               or directory)
+    try:
+        if backend == "prototype_head":
+            from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+            return ModernDiscriminativeClassifier(mode="prototype_head", artifact_dir=directory, nlp_dir=nlp)
+        if backend == "pytorch_encoder":
+            from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+            ids = metadata.get("node_ids") or []
+            return ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids))
+        if backend in {"", "reembed_only"}:
+            return production_model(nlp if nlp.is_dir() else directory)
+    except Exception:
+        return None
+    return None
+
+
+def _predict_with_candidate(directory):
+    directory = Path(directory)
+    tree_file = str(TREE / "omni_soul_tree.yaml")
+    model = _load_candidate_model(directory)
+    view = None
+    if model is not None:
+        from utils.classifiers.base import SoulTreeView
+        view = SoulTreeView.load_default(TREE / "omni_soul_tree.yaml")
+
+    def predict(case):
+        title = str(case.get("title") or "")
+        description = str(case.get("description") or "")
+        if model is not None:
+            result = model.classify(title=title, description=description, tree=view)
+            return {
+                "category": getattr(result, "category", None),
+                "path": list(getattr(result, "path", None) or []),
+                "node_id": getattr(result, "node_id", None),
+                "confidence": getattr(result, "confidence", None),
+            }
+        args = ["probe", title, "--file", tree_file, "--nlp-dir", str(directory)]
+        if description:
+            args.extend(["--description", description])
+        backend = str(_candidate_manifest(directory).get("backend_type") or "")
+        if backend in {"prototype_head", "pytorch_encoder", "flat_fusion", "local"}:
+            args.extend(["--backends", backend])
+        return parse_probe_prediction(tree(*args))
+    return predict
+
+
+def release_gates(tier, directory, paths):
+    import dharma_cohort
+    import odin_artifacts
+    import review_triage
+
+    triage = review_triage.triage(paths)
+    cases = _load_cohort_cases()
+    if cases:
+        report = dharma_cohort.replay(cases, _predict_with_candidate(directory))
+        cohort = dharma_cohort.gate(report)
+    else:
+        cohort = {"cases": 0, "regressions": 0, "passed": True}
+    artifact = None
+    if tier:
+        artifact = odin_artifacts.publish(directory)
+        odin_artifacts.stamp_manifest(directory / "manifest.json", artifact)
+        odin_artifacts.assert_retrievable(artifact)
+    return {"triage": triage, "cohort": cohort, "artifact": artifact}
+
+
+def verify_trained_snapshot(snapshot):
+    import odin_artifacts
+
+    return odin_artifacts.verify_snapshot(snapshot)
 
 
 def board_path():
@@ -259,6 +386,7 @@ def release(card, reviewed):
     store.mkdir(exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix=tag + "-", dir=store))
     metrics = candidate(tier, directory, nlp)
+    gates = release_gates(tier, directory, paths)
     if git("rev-parse", "HEAD") != head:
         raise ValueError("Branch changed during training")
     if fingerprint() != reviewed or git("diff", "--cached", "--name-only"):
@@ -272,14 +400,18 @@ def release(card, reviewed):
             f"Tier {tier} against {baseline}. {', '.join(drift['reasons'])}\n\n"
             f"Holdout: {metrics['answered']}/{metrics['cases']} answered, "
             f"{metrics['wrong_answer_rate']:.2%} wrong, {metrics['exact_path_accuracy']:.2%} exact.\n"
-            f"Reviewed tree: {approved}. Candidate retained locally. No production deployment.\n\n"
-            f"Trained coverage {metrics['trained_coverage']:.2%}, wrong {metrics['trained_wrong']:.2%}.\n\n"
+            f"Reviewed tree: {approved}. Candidate published to the artifact store. No production deployment.\n\n"
+            f"Trained coverage {metrics['trained_coverage']:.2%}, wrong {metrics['trained_wrong']:.2%}.\n"
+            f"Second-opinion triage: {gates['triage']['outcome']}. "
+            f"Dharma cohort: {gates['cohort']['cases']} cases, {gates['cohort']['regressions']} regressions.\n\n"
             + git("diff", "--stat", head, approved)
             + f"\n\nGardener-Release: {card}\nCard: OMNI-{card}\nAgent: pi")
     try:
         PACK.write_text(json.dumps(pack, indent=2) + "\n")
         mark = ["--mark-trained", "--manifest", directory / "manifest.json"] if tier else []
         tree("snapshot", "--tag", tag, *mark)
+        if tier:
+            verify_trained_snapshot(snapshot)
         tree("validate")
         run("python3", "scripts/hygiene.py")
         git("add", "--", *paths, PACK, latest, snapshot)
@@ -297,6 +429,8 @@ def release(card, reviewed):
         raise
     print(f"Candidate {directory} passed {metrics}", flush=True)
     publish(card, branch, title, body)
+    if snapshot.exists() and tier:
+        verify_trained_snapshot(snapshot)
 
 
 if __name__ == "__main__":

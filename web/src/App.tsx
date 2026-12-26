@@ -65,6 +65,7 @@ type View =
   | { name: "complete"; task: Task; returnTo: "tree" | "today" };
 
 const PAGE_SIZE = 50;
+const FILTER_ERROR = "Could not change the Soul Tree filter. Try again when connected.";
 const THEME_STORAGE_KEY = "atma:theme";
 const RAIL_STORAGE_KEY = "omni:rail-collapsed";
 
@@ -151,7 +152,6 @@ export function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [sittingExam, setSittingExam] = useState(false);
   const [examsRound, setExamsRound] = useState(0);
-  const [credit, setCredit] = useState<CreditFilter>("all");
   const [dharmaDocked, setDharmaDocked] = useState(false);
   const [jumpToNodeId, setJumpToNodeId] = useState<string | null>(null);
 
@@ -169,8 +169,9 @@ export function App() {
   const [revoked, setRevoked] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
 
-  const creditRef = useRef<CreditFilter>(credit);
-  creditRef.current = credit;
+  // Keep the displayed filter with the returned totals until the requested projection arrives.
+  const credit = skillTree?.credit ?? "all";
+  const treeRead = useRef<{ credit: CreditFilter; fallback?: CreditFilter }>({ credit: "all" });
 
   // Apply theme to document root & meta theme-color
   useEffect(() => {
@@ -222,22 +223,27 @@ export function App() {
   }, [conn]);
 
   const fetchSkillTree = useCallback(
-    async (c: Connection, activeCredit: CreditFilter) => {
+    async (c: Connection) => {
+      if (!isActive(c)) return;
+      // A refresh may overlap a filter change. Only the newest read for this host can win.
+      const request = { ...treeRead.current };
+      treeRead.current = request;
+      const current = () => isActive(c) && treeRead.current === request;
       try {
-        if (activeCredit === "all") {
-          const read = await cachedRead(
-            hostScope(c),
-            "skillTree",
-            () => api.getSkillTree(c, "all"),
-            isOffline,
-          );
-          if (isActive(c)) setSkillTree(read.value);
-        } else {
-          const nextTree = await api.getSkillTree(c, activeCredit);
-          if (isActive(c)) setSkillTree(nextTree);
-        }
+        const tree =
+          request.credit === "all"
+            ? (await cachedRead(hostScope(c), "skillTree", () => api.getSkillTree(c, "all"), isOffline)).value
+            : await api.getSkillTree(c, request.credit);
+        if (!current()) return;
+        treeRead.current = { credit: tree.credit ?? "all" };
+        if (request.fallback) setFlash((message) => (message === FILTER_ERROR ? null : message));
+        setSkillTree(tree);
       } catch {
-        // Optional on older bridges or offline without cache
+        // Older bridges may not provide a tree. Report a failed explicit change only.
+        if (current() && request.fallback) {
+          treeRead.current = { credit: request.fallback };
+          setFlash(FILTER_ERROR);
+        }
       }
     },
     [isActive],
@@ -256,7 +262,7 @@ export function App() {
   );
 
   const refresh = useCallback(
-    async (c: Connection, activeCredit: CreditFilter = creditRef.current) => {
+    async (c: Connection) => {
       const queuedNow = await pending(c);
       if (!isActive(c)) return;
       setQueued(queuedNow);
@@ -290,7 +296,7 @@ export function App() {
         if (!(error instanceof Offline)) setFlash((error as Error).message);
         setCompletions((current) => current ?? []);
       }
-      await Promise.all([fetchSkillTree(c, activeCredit), fetchHostCaps(c)]);
+      await Promise.all([fetchSkillTree(c), fetchHostCaps(c)]);
     },
     [fetchHostCaps, fetchSkillTree, isActive],
   );
@@ -331,12 +337,11 @@ export function App() {
 
   const handleCreditChange = useCallback(
     (nextCredit: CreditFilter) => {
-      setCredit(nextCredit);
-      if (conn) {
-        void fetchSkillTree(conn, nextCredit);
-      }
+      if (!conn) return;
+      treeRead.current = { credit: nextCredit, fallback: credit };
+      void fetchSkillTree(conn);
     },
-    [conn, fetchSkillTree],
+    [conn, credit, fetchSkillTree],
   );
 
   const aura = useMemo(() => computeAtmaAura(skillTree), [skillTree]);
@@ -391,6 +396,7 @@ export function App() {
     setTasks(null);
     setCompletions(null);
     setHasMoreCompletions(false);
+    treeRead.current = { credit: "all" };
     setSkillTree(null);
     setHostCaps(null);
     setQueued([]);
@@ -409,6 +415,7 @@ export function App() {
       if (next) {
         setTasks(null);
         setCompletions(null);
+        treeRead.current = { credit: "all" };
         setSkillTree(null);
         setHostCaps(null);
         setQueued([]);
@@ -478,7 +485,7 @@ export function App() {
     setCompletions(next);
     if (conn) await saveCached(hostScope(conn), "completions", next);
     setFlash(`Confirmed “${updated.task_title}”.`);
-    if (conn) void fetchSkillTree(conn, creditRef.current);
+    if (conn) void fetchSkillTree(conn);
   }
 
   function reclassified(task: Task) {

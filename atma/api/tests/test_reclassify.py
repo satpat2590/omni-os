@@ -116,9 +116,11 @@ def test_setting_an_archived_tasks_node_rerolls_its_credit_without_unarchiving(r
     points = _node(before, "Mental", "Reading", "Fiction")["points"]
     assert points > 0
 
-    # The archive lock still holds for ordinary edits through an owner-scoped caller ...
-    assert governance.edit(task["id"], {"tag_id": right}, owner=1) is None
-    # ... and reclassification gets past it.
+    # Owner-scoped edits now work on archived tasks, matching the CLI.
+    edited = governance.edit(task["id"], {"tag_id": right}, owner=1)
+    assert edited["is_active"] is False and edited["category"] == "physical"
+    # Restore the wrong node so the dedicated reclassify path is still covered.
+    governance.reclassify(task["id"], "set", tag_id=wrong, owner=1)
     row = governance.reclassify(task["id"], "set", tag_id=right, owner=1, actor="connection:test")
     assert row["is_active"] is False and row["category"] == "physical"
     assert _linked(clean_db, task["id"]) == [right]
@@ -320,8 +322,12 @@ async def test_rest_and_mcp_reclassify_an_archived_task(routing, clean_db, bridg
             assert not result["isError"], result
             return result["structuredContent"]
 
-        # Today's PATCH still refuses an archived task; the classification action does not.
-        assert (await http.patch(f"/api/tasks/{task['id']}", json={"tag_id": right},
+        # PATCH edits an archived task without unarchiving it. Classification stays on /classification.
+        patched = await http.patch(f"/api/tasks/{task['id']}", json={"title": "Kettlebell triples"},
+                                   headers=_auth(writer, "p1"))
+        assert patched.status_code == 200, patched.text
+        assert patched.json()["is_active"] is False and patched.json()["title"] == "Kettlebell triples"
+        assert (await http.patch("/api/tasks/999999", json={"title": "Nope"},
                                  headers=_auth(writer))).status_code == 404
         assert (await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(read))).status_code == 403
         moved = await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(writer, "r1"))
@@ -370,6 +376,28 @@ def _cli(*argv):
     with redirect_stdout(out):
         assert atma_cli.main(list(argv)) == 0
     return out.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_patch_archived_automatic_task_resuggests_without_unarchiving(routing, clean_db, bridge):
+    routing(_ByTitle(ROUTES))
+    task = governance.create(TaskCreate(title="Kettlebell triples", priority=2), 1, 1)
+    complete_task_record(task["id"], CompletionData())
+    _, writer = connections.issue("desk", ["manage"])
+    server = bridge.build_server()
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge.http_app(server, {})), base_url=BASE)
+    async with server.session_manager.run(), client as http:
+        patched = await http.patch(
+            f"/api/tasks/{task['id']}", json={"title": "Draft a haiku"}, headers=_auth(writer, "arch-edit"),
+        )
+        assert patched.status_code == 200, patched.text
+        body = patched.json()
+        assert body["is_active"] is False and body["title"] == "Draft a haiku"
+        assert body["category"] == "mental"
+        assert body["classification"]["path"] == ["Reading", "Fiction"]
+        shown = (await http.get(f"/api/tasks/{task['id']}", headers=_auth(writer))).json()
+        assert shown["is_active"] is False
+        assert [c["kind"] for c in shown["classification_history"]][-1] == "resuggest"
 
 
 def test_cli_reclassify_and_edit_follow_the_same_rules(routing, clean_db):

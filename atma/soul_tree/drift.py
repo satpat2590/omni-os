@@ -180,17 +180,27 @@ def build_snapshot(
     }
 
 
+def _require_retrievable_artifact(manifest: Mapping[str, Any]) -> None:
+    """Refuse to mark trained when the artifact is only on the originating machine."""
+    import sys
+
+    scripts = Path(__file__).resolve().parents[2] / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    import odin_artifacts  # noqa: E402
+
+    odin_artifacts.assert_retrievable(manifest)
+
+
 def _load_trained_manifest(
     manifest_path: Optional[Union[str, Path]],
     *,
     structure_hash: str,
 ) -> dict[str, Any]:
     if manifest_path is None:
-        return {
-            "marked_trained": True,
-            "tree_hash": structure_hash,
-            "marked_at": _utc_now_iso(),
-        }
+        raise ValueError(
+            "snapshot cannot be marked trained without a retrievable artifact manifest"
+        )
     target = Path(manifest_path).expanduser()
     if not target.is_file():
         raise FileNotFoundError(f"Training manifest not found: {target}")
@@ -203,7 +213,8 @@ def _load_trained_manifest(
             f"Manifest tree_hash ({manifest_tree_hash[:12]}) does not match current tree "
             f"structure_hash ({structure_hash[:12]})."
         )
-    return {
+    extra = raw.get("extra") if isinstance(raw.get("extra"), Mapping) else {}
+    loaded = {
         "marked_trained": True,
         "manifest_file": target.name,
         "backend_type": raw.get("backend_type"),
@@ -212,7 +223,11 @@ def _load_trained_manifest(
         "hardware_target": raw.get("hardware_target"),
         "created_at": raw.get("created_at"),
         "metrics": dict(raw.get("metrics") or {}),
+        "artifact_locator": raw.get("artifact_locator") or extra.get("artifact_locator"),
+        "artifact_hashes": dict(raw.get("artifact_hashes") or extra.get("artifact_hashes") or {}),
     }
+    _require_retrievable_artifact(loaded)
+    return loaded
 
 
 def resolve_snapshots_dir(

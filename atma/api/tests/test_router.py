@@ -53,6 +53,40 @@ def _paths(db, task_id):
     return sorted((r["category"], list(r["path"])) for r in rows)
 
 
+def test_clocked_errand_and_declined_activity_bypass_models_at_capture(owner, clean_db, monkeypatch):
+    from utils.daily import run
+
+    def unexpected(*args):
+        pytest.fail("A deterministic title reached a model")
+
+    monkeypatch.setattr(router, "_load", unexpected)
+    title = "Pick up dry cleaning before 6pm"
+    assert governance.preview(title)["kind"] == "errand"
+    errand = governance.create(TaskCreate(title=title), 1, 1)
+    assert errand["title"] == title and errand["category"] == "errand"
+    assert errand["classification"]["method"] == "catalog"
+    assert _paths(clean_db, errand["id"]) == []
+
+    for title in ("no run today", "No leg day tonight!", "NO gym this morning"):
+        preview = governance.preview(title)
+        assert preview["abstain_reason"] == "negated_intent" and not preview["suggestions"]
+        task = governance.create(TaskCreate(title=title), 1, 1)
+        assert task["classification"]["method"] == "pending"
+        assert not governance.suggested_paths(task["classification"])
+        assert _paths(clean_db, task["id"]) == []
+    assert run(complete=unexpected)["calls"] == 0
+    assert not clean_db.query("SELECT * FROM task_tags")
+
+
+@pytest.mark.parametrize("title", [
+    "no phone before bed", "no phone in bedroom after 10pm", "no phone today",
+    "no equipment workout today", "no-equipment workout today", "quit smoking today",
+])
+def test_restrictions_and_modifiers_still_reach_the_classifier(monkeypatch, title):
+    _use(monkeypatch, _Stub(("mental", ["Mindfulness and Focus"])))
+    assert router.route(title, errands=False).classifier == "stub"
+
+
 def test_capture_routes_a_task_the_catalog_does_not_know(owner, clean_db):
     task = owner.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design"}).json()
     assert task["classification"]["method"] == "hierarchical"

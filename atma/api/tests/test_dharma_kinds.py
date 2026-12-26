@@ -14,6 +14,7 @@ import difflib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,10 @@ from utils.classifiers.eval import REAL_BENCHMARK_PATH, load_benchmark
 from utils.classifiers.eval_dharma import DHARMA_BENCHMARK_PATH, evaluate, load_cases, predicted_kind
 from utils.classifiers.memory import HashingTextEncoder
 from utils.data import TaskCreate
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 @pytest.fixture
@@ -234,6 +239,46 @@ def test_explicit_kinds(clean_db, offline_router):
         governance.create(TaskCreate(title="Go to the gym", kind="routine"), 1, 1)
     with pytest.raises(ValueError, match="no Soul Tree tag"):
         governance.create(TaskCreate(title="Go to the gym", kind="errand", tag_id=1), 1, 1)
+
+
+def test_errand_routine_rejects_verification(clean_db, offline_router, monkeypatch, capsys):
+    from utils.routines import Routine
+    from atma import cli as atma_cli
+
+    rule = Routine(kind="weekly", count=3, timezone="UTC")
+    policy = {"accept": ["owner"]}
+    with pytest.raises(ValueError, match="errand routine"):
+        governance.create(
+            TaskCreate(title="Collect supplies", kind="errand", routine=rule, verification=policy), 1, 1,
+        )
+    errand = governance.create(TaskCreate(title="Collect supplies", kind="errand", routine=rule), 1, 1)
+    with pytest.raises(ValueError, match="errand routine"):
+        governance.edit(errand["id"], {"verification": policy})
+    growth = governance.create(
+        TaskCreate(title="Practice scales", kind="routine", routine=rule, verification=policy), 1, 1,
+    )
+    with pytest.raises(ValueError, match="errand routine"):
+        governance.edit(growth["id"], {"kind": "errand"})
+
+    monkeypatch.setenv("ATMA_OWNER_ID", "1")
+    rc = atma_cli.main([
+        "task", "add", "Collect parcels", "--kind", "errand", "--schedule", "every day",
+        "--verification", '{"accept":["owner"]}', "--json",
+    ])
+    assert rc != 0
+    err = capsys.readouterr()
+    assert "errand routine" in (err.out + err.err)
+
+
+def test_rest_rejects_errand_routine_verification(owner_app, offline_router):
+    refused = owner_app.post("/api/tasks", json={
+        "title": "Collect supplies",
+        "kind": "errand",
+        "routine": {"kind": "weekly", "count": 2, "timezone": "UTC"},
+        "verification": {"accept": ["owner"]},
+    })
+    assert refused.status_code == 400, refused.text
+    assert "errand routine" in refused.json()["error"]
 
 
 def test_refiling_between_errand_and_growth(clean_db, offline_router):

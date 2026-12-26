@@ -1,12 +1,24 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { Connection, SkillTree } from "./api/client";
+import { api, type Connection, type SkillTree } from "./api/client";
 import type { HostCapabilities } from "./api/host";
 import { createWebPlatformBridge, setPlatformForTest } from "./platform";
+import type { SoulTreeProps } from "./screens/SoulTree";
 
 vi.mock("./screens/SoulTree", () => ({
-  SoulTree: () => <div data-testid="soul-tree-stub" />,
+  SoulTree: ({ credit, skillTree, onCreditChange }: SoulTreeProps) => (
+    <div data-testid="soul-tree-stub">
+      {credit} / {skillTree?.points}
+      <button type="button" onClick={() => onCreditChange("trusted")}>
+        Show trusted
+      </button>
+      <button type="button" onClick={() => onCreditChange("verified")}>
+        Show verified
+      </button>
+    </div>
+  ),
 }));
 
 const OWNER_CONN: Connection = {
@@ -50,11 +62,60 @@ const CAPS_WITH_RAGA: HostCapabilities = {
   ],
 };
 
-describe("App navigation rail and mobile nav", () => {
+describe("App", () => {
   afterEach(() => {
     cleanup();
     setPlatformForTest(null);
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function renderTree() {
+    setPlatformForTest({ ...createWebPlatformBridge(), loadConnection: async () => OWNER_CONN });
+    vi.stubGlobal("fetch", async () => Response.json([]));
+    const load = vi.spyOn(api, "getSkillTree").mockResolvedValue({ ...EMPTY_SKILL_TREE, points: 30 });
+    render(<App />);
+    await screen.findByText("all / 30");
+    return load;
+  }
+
+  it("keeps each filter with its points and ignores a superseded response", async () => {
+    const load = await renderTree();
+    let finish!: (tree: SkillTree) => void;
+    const slow = new Promise<SkillTree>((resolve) => {
+      finish = resolve;
+    });
+    load
+      .mockReturnValueOnce(slow)
+      .mockResolvedValueOnce({ ...EMPTY_SKILL_TREE, credit: "verified", points: 10 });
+
+    await userEvent.click(screen.getByText("Show trusted"));
+    expect(screen.getByTestId("soul-tree-stub")).toHaveTextContent("all / 30");
+    await userEvent.click(screen.getByText("Show verified"));
+    await screen.findByText("verified / 10");
+    await act(async () => {
+      finish({ ...EMPTY_SKILL_TREE, credit: "trusted", points: 20 });
+      await slow;
+    });
+    expect(screen.getByTestId("soul-tree-stub")).toHaveTextContent("verified / 10");
+  });
+
+  it("keeps the previous projection when a filter fails, including on the next refresh", async () => {
+    const load = await renderTree();
+    load.mockRejectedValueOnce(new Error("No connection"));
+    await userEvent.click(screen.getByText("Show verified"));
+    await screen.findByText(/Could not change the Soul Tree filter/);
+    expect(screen.getByTestId("soul-tree-stub")).toHaveTextContent("all / 30");
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(3));
+    expect(load).toHaveBeenLastCalledWith(OWNER_CONN, "all");
+
+    load.mockResolvedValueOnce({ ...EMPTY_SKILL_TREE, credit: "verified", points: 10 });
+    await userEvent.click(screen.getByText("Show verified"));
+    await screen.findByText("verified / 10");
+    expect(screen.queryByText(/Could not change the Soul Tree filter/)).toBeNull();
   });
 
   it("shows only ATMA and OMNI HOST in the rail and History instead of Raga on mobile even when Raga is installed", async () => {

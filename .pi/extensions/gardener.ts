@@ -389,6 +389,7 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "You own Soul Tree and may edit related Odin classifier code and tests when you find connections between them. Explain the association and add regression tests. Stay inside the Gardener manifest. Do not change quality thresholds or tune on holdout.",
     "Use $OMNI_DEV_ROOT/core/bin/omni-board to find or create and claim a base card as pi before curation. Use the same card number for sync.",
     "- **Inspecting Dharma tasks:** Use `dharma_tasks` (read-only) to inspect active/unclassified Dharma tasks and spot missing Soul Tree domains or mis-tags before curating.",
+    "- **Dharma audit:** Use `dharma_audit` (read-only) for aggregate counts of untagged, stale, unresolved, and manual-conflict tasks. It never rewrites tags. Manual owner tags stay as the owner left them.",
     "- **Fast iteration:** Use `soul_tree_inspect` and `soul_tree_blueprint` instead of reading the whole 4,000-line YAML. Use `soul_tree_validate_fast` (<1s structural check) while editing; do NOT run slow semantic audits or retraining after every edit.",
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
     "- **Goals and proof:** When the owner names a goal, first ask what they already know and how far they want to take it, unless they said. Answer from the live tree, not with a general study plan: search every topic of the goal with `soul_tree_inspect`, under all four roots, before you call a node missing. Then report the nodes that already fit, the nodes missing, and the `proof` the tool shows for each. Proof lives in `atma/soul_tree/dokim_groups.yaml` (which nodes share a proof) and `atma/exams/*.yaml` (question packs; follow `atma/exams/README.md`). Name the nodes whose proof is `none` as the gaps to pad out next.",
@@ -708,6 +709,67 @@ export function loadDharmaTasks(
   return { source, target: target.badge, total, returned: sliced.length, tasks: sliced };
 }
 
+export interface DharmaAuditAggregate {
+  read_only: true;
+  source: string;
+  target?: AtmaTargetInfo["badge"];
+  total_scanned: number;
+  counts: Record<string, number>;
+  signals?: Record<string, number>;
+  clusters?: Array<Record<string, unknown>>;
+  error?: string;
+}
+
+export function loadDharmaAudit(
+  repoRoot: string,
+  options: { limit?: number; since?: string } = {},
+): DharmaAuditAggregate {
+  const mockFile = (process.env.OMNI_GARDENER_DHARMA_AUDIT_MOCK || "").trim();
+  const target = detectActiveAtmaTarget(repoRoot);
+  try {
+    let parsed: Record<string, unknown>;
+    if (mockFile) {
+      parsed = JSON.parse(fs.readFileSync(mockFile, "utf-8"));
+    } else {
+      const cliBin = target.cliBin || path.join(repoRoot, "atma", "bin", "atma");
+      const args = ["soul-tree", "dharma-audit", "--json"];
+      if (options.limit) args.push("--limit", String(options.limit));
+      if (options.since) args.push("--since", String(options.since));
+      const res = spawnSync(cliBin, args, { cwd: repoRoot, encoding: "utf-8", timeout: 60_000 });
+      if (res.status !== 0) {
+        return {
+          read_only: true,
+          source: target.source,
+          target: target.badge,
+          total_scanned: 0,
+          counts: {},
+          error: redactSecrets((res.stderr || res.stdout || `exit=${res.status}`).trim()).slice(0, 300),
+        };
+      }
+      parsed = JSON.parse(res.stdout || "{}");
+    }
+    const counts = parsed.counts && typeof parsed.counts === "object" ? (parsed.counts as Record<string, number>) : {};
+    return {
+      read_only: true,
+      source: mockFile ? "mock" : target.source,
+      target: mockFile ? "Mock" : target.badge,
+      total_scanned: Number(parsed.total_scanned || 0),
+      counts,
+      signals: parsed.signals && typeof parsed.signals === "object" ? (parsed.signals as Record<string, number>) : {},
+      clusters: Array.isArray(parsed.clusters) ? (parsed.clusters as Array<Record<string, unknown>>) : [],
+    };
+  } catch (err) {
+    return {
+      read_only: true,
+      source: mockFile ? "mock" : target.source,
+      target: mockFile ? "Mock" : target.badge,
+      total_scanned: 0,
+      counts: {},
+      error: redactSecrets(String(err)).slice(0, 300),
+    };
+  }
+}
+
 export interface GardenerHeaderInfo {
   nodeCount: number;
   roots?: RootCounts;
@@ -751,7 +813,7 @@ export function buildGardenerHeaderLines(
   const statsLine = `${leaf("🌿")} ${bright(`${info.nodeCount} nodes`)}${rootPart}  ${subtle("•")}  ${dim("Atma:")} ${styleAtmaBadge(theme, atmaLabel)}`;
   const dirtyPart = typeof info.dirtyCount === "number" && info.dirtyCount > 0 ? ` ${subtle("•")} ${theme.fg("warning", `${info.dirtyCount} dirty`)}` : "";
   const gitLine = `${subtle("⎇")} ${dim(info.branch || "detached")}  ${subtle("•")}  ${subtle(info.deltaTag || "no-snap")}  ${subtle("•")}  ${styleAuditState(theme, info.auditState)}${dirtyPart}`;
-  const hintLine = subtle("/menu actions • dharma_tasks • 'sync Odin' to ship • /gardener-header");
+  const hintLine = subtle("/menu actions • dharma_tasks • dharma_audit • 'sync Odin' to ship • /gardener-header");
 
   if (safeWidth < 72) {
     const rule = border("─".repeat(Math.max(10, safeWidth - 2)));
@@ -1721,6 +1783,25 @@ export default function (pi: ExtensionAPI) {
         limit: params.limit,
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], details: { source: result.source, returned: result.returned } };
+    },
+  });
+
+  pi.registerTool({
+    name: "dharma_audit",
+    label: "Read-only Dharma Audit",
+    description:
+      "Read-only aggregate audit of active Dharma tasks against the Soul Tree. Returns counts only. Never rewrites tags, including manual owner tags.",
+    parameters: Type.Object({
+      limit: Type.Optional(Type.Number({ description: "Max tasks to scan (default: CLI default)" })),
+      since: Type.Optional(Type.String({ description: "Window such as 90d, 4w, or 12h" })),
+    }),
+    async execute(_id, params, _signal, _onUpdate, ctx) {
+      const repoRoot = findRepoRoot(ctx.cwd || process.cwd()) || process.cwd();
+      const result = loadDharmaAudit(repoRoot, { limit: params.limit, since: params.since });
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        details: { source: result.source, total_scanned: result.total_scanned, read_only: true },
+      };
     },
   });
 

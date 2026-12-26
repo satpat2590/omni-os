@@ -11,7 +11,7 @@ import {
   type Task,
 } from "../api/client";
 import type { QueuedCheckIn } from "../store/queue";
-import { CREDIT_LABELS, type Credit, creditOf } from "../tasks";
+import { CREDIT_LABELS, CREDIT_OPTIONS, type Credit, creditOf } from "../tasks";
 import { computeAtmaAura, domainPalette } from "../theme/domains";
 import { type Picked, SoulTreePicker, tagLabel } from "./TaskForm";
 
@@ -101,6 +101,7 @@ export function ReclassifyPanel({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmResuggest, setConfirmResuggest] = useState(false);
   // One request id per distinct change: a retry of the same change reuses it.
   const attempt = useRef<{ key: string; body: string } | null>(null);
 
@@ -179,10 +180,23 @@ export function ReclassifyPanel({
             type="button"
             className="sanctuary-btn-ghost px-3 py-1.5 text-xs"
             disabled={busy || !task}
-            onClick={() => run({ action: "resuggest" })}
+            onClick={() => {
+              if (task && task.is_active === false && !confirmResuggest) {
+                setConfirmResuggest(true);
+                return;
+              }
+              setConfirmResuggest(false);
+              void run({ action: "resuggest" });
+            }}
           >
-            Suggest again
+            {task?.is_active === false && confirmResuggest ? "Confirm suggest again" : "Suggest again"}
           </button>
+        )}
+        {task?.is_active === false && confirmResuggest && (
+          <p className="basis-full text-xs" style={{ color: "var(--ink-muted)" }}>
+            This replaces the current classification. If the suggestion needs confirmation, the task
+            contributes no Soul Tree points until you choose a tag.
+          </p>
         )}
         {!errand && paths.length > 0 && (
           <button
@@ -523,7 +537,10 @@ export function History({
               />
               <div>
                 <div className="flex items-center gap-2">
-                  <strong className="font-display text-base font-semibold">Soul Tree Points</strong>
+                  <strong className="font-display text-base font-semibold">
+                    Soul Tree Points ·{" "}
+                    {CREDIT_OPTIONS.find((option) => option.value === skillTree.credit)?.label ?? "All"}
+                  </strong>
                   {!aura.dormant && (
                     <span className="text-xs" style={{ color: "var(--ink-secondary)" }}>
                       · {aura.label}
@@ -556,7 +573,8 @@ export function History({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span style={{ color: "var(--ink-secondary)" }}>Recorded awards across all filters</span>
             <span className="sanctuary-pill font-mono-num" style={creditBadgeStyle("verified")}>
               Verified: {skillTree.verified_points} pts
             </span>
@@ -579,7 +597,7 @@ export function History({
                       style={{ backgroundColor: palette.base }}
                       aria-hidden="true"
                     />
-                    {d.name}: {d.verified_points} verified / {d.points} total
+                    {d.name}: {d.points} counted · {d.verified_points} verified
                   </span>
                 );
               })}

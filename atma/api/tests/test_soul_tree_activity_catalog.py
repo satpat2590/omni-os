@@ -56,6 +56,10 @@ def node_of(title, description="", hint=None, **kw):
     ("Practice ひらがな", "mental/languages/japanese/hiragana"),
     ("Pay the electric bill", "financial/bills-and-obligations"),
     ("do the dishes", "errand"),
+    ("Pick up dry cleaning before 6pm", "errand"),
+    ("Do the dishes by 18:30", "errand"),
+    ("Go for a run at 7:15 AM", "physical/endurance/running"),
+    ("Leg day after 09:00.", "physical/strength-training"),
 ])
 def test_catalog_matches_everyday_activities(title, node):
     assert node_of(title) == node
@@ -71,6 +75,14 @@ def test_catalog_matches_everyday_activities(title, node):
     ("read emails", ""),                      # extra content words: not the same activity
     ("watch my friend run", ""),
     ("run the deploy script", ""),
+    ("Pick up dry cleaning before 6pm?", ""),
+    ("Pick up dry cleaning before 6pm", "for the theatre production"),
+    ("Pick up dry cleaning before 6pm and call home", ""),
+    ("Pick up dry cleaning before 25:00", ""),
+    ("Pick up dry cleaning by 13pm", ""),
+    ("Pick up dry cleaning at 6:82", ""),
+    ("Pick up dry cleaning before dinner", ""),
+    ("Skip leg day at 6pm", ""),
 ])
 def test_catalog_is_conservative(title, description):
     assert taxonomy.match(title, description) is None
@@ -82,6 +94,14 @@ def test_hint_and_owner_kind_constrain_catalog_hits():
     # A root hint says "this is growth", and so does turning errands off: no catalog errand.
     assert node_of("do the dishes", hint="physical") is None
     assert node_of("do the dishes", errands=False) is None
+
+
+def test_clock_suffix_respects_owner_override_and_exact_catalog_phrase():
+    assert node_of("Pick up dry cleaning before 6pm", errands=False) is None
+    assert node_of("Pick up dry cleaning before 6pm", hint="physical") is None
+    exact = taxonomy.Activity("Walk at 6pm", kind="errand")
+    catalog = taxonomy.Catalog(entries=(taxonomy.Activity("Walk", kind="errand"), exact))
+    assert catalog.match("Walk at 6pm").activity == exact
 
 
 def test_every_entry_matches_itself_to_its_own_nodes():

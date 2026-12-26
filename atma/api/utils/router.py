@@ -51,6 +51,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from . import taxonomy
+
 DEFAULT_MIN_CONFIDENCE = 0.65
 SUGGESTION_MIN_SCORE = 0.25
 # The right node is in the top three far more often than it is first, so an unsure route offers three.
@@ -599,6 +601,8 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     if title.strip().endswith("?"):
         # A question ("Pay rent?") states no intention yet; it waits for the owner.
         return Route(classifier="router", method="needs_context", confidence=0.0, abstain_reason="question")
+    if taxonomy.declines_activity(title):
+        return Route(classifier="router", method="needs_context", confidence=0.0, abstain_reason="negated_intent")
     try:
         classifier, tree = _load()
         root_hint = hint if hint in tree.roots else None

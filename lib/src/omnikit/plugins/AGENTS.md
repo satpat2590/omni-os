@@ -12,7 +12,7 @@ maps into, plus the storage sinks and the provider implementations themselves.
 | `contract.py` | `Plugin` protocol, `PluginManifest` / `AuthSpec` / `StreamSpec` / `AtmaCompatSpec`, `PluginConfig`, `HealthResult`, `PluginRecord`, `SyncResult`, JSONL + `content_hash` helpers. No third-party deps. |
 | `registry.py` | Built-in provider discovery (`ensure_builtin_plugins`) and register/get/list. |
 | `storage.py` | `RecordSink` protocol; `JsonlDumpSink`, `PostgresSink`, `CompositeSink`. |
-| `providers/whoop.py` | WHOOP Developer API v2 (`workouts`, `cycles`→`daily_hr`, `recovery`), single-flight OAuth2 refresh-on-401 with persisted token rotation, per-stream cursors + 24h overlap window. |
+| `providers/whoop.py` | WHOOP Developer API v2 (`workouts`, `cycles`→`daily_hr`, `recovery`, `sleep`), single-flight OAuth2 refresh-on-401 with persisted token rotation, per-stream cursors + 24h overlap window. |
 | `providers/apple_health.py` | Local XML/JSON export → `workout`, `daily_hr`. |
 | `providers/google_drive.py` | Drive API v3 → `document_activity`, `file_change`. |
 | `providers/spotify.py` | Spotify Web API → `listening_event`, `podcast_episode`. |
@@ -25,10 +25,11 @@ deterministic `sha256:` `content_hash`, and two JSONB payloads:
 - `normalized` — canonical, cross-provider-comparable fields (what Dokim rules evaluate).
 - `raw` — the provider's original payload (audit only; never trusted by rules).
 
-Canonical health/physical `record_type`s are `workout`, `daily_hr`, `recovery`. `whoop` and
-`apple_health` share the exact same `workout`/`daily_hr` shapes so Dokim rules work identically
-regardless of wearable. See `docs/PLUGIN-DATA-MODEL.md` for the full data model and the
-cross-provider precedence question.
+Canonical health/physical `record_type`s are `workout`, `daily_hr`, `recovery`, and `sleep`.
+WHOOP stream `cycles` emits canonical `daily_hr` (the stream name is the provider collection;
+`record_type` is the cross-provider type). `whoop` and `apple_health` share the exact same
+`workout`/`daily_hr` shapes so Dokim rules work identically regardless of wearable. See
+`docs/PLUGIN-DATA-MODEL.md` for the full data model and the cross-provider precedence question.
 
 ## The Plugin protocol
 
