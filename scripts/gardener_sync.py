@@ -182,18 +182,92 @@ def _load_cohort_cases():
     return []
 
 
+def parse_probe_prediction(report):
+    """Read the predicted path from probe JSON ``backends[primary_backend]``."""
+    if not isinstance(report, dict):
+        return {}
+    primary = report.get("primary_backend")
+    backends = report.get("backends") if isinstance(report.get("backends"), dict) else {}
+    backend = backends.get(primary) if primary else None
+    if not isinstance(backend, dict):
+        for item in backends.values():
+            if isinstance(item, dict) and (item.get("path") or item.get("category") or item.get("node_id")):
+                backend = item
+                break
+    if not isinstance(backend, dict):
+        return {}
+    path = list(backend.get("path") or [])
+    category = backend.get("category")
+    if not path and not category and not backend.get("node_id"):
+        return {}
+    return {
+        "category": category,
+        "path": path,
+        "node_id": backend.get("node_id"),
+        "confidence": backend.get("confidence"),
+    }
+
+
+def _candidate_manifest(directory):
+    manifest = Path(directory) / "manifest.json"
+    if not manifest.is_file():
+        return {}
+    try:
+        data = json.loads(manifest.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _load_candidate_model(directory):
+    """Load the trained candidate in ``directory``. Returns None when it cannot be loaded."""
+    directory = Path(directory)
+    metadata = _candidate_manifest(directory)
+    backend = str(metadata.get("backend_type") or "")
+    nlp = Path(os.environ.get("ATMA_NLP_DIR") or os.environ.get("ATMA_TEST_NLP_DIR")
+               or directory)
+    try:
+        if backend == "prototype_head":
+            from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+            return ModernDiscriminativeClassifier(mode="prototype_head", artifact_dir=directory, nlp_dir=nlp)
+        if backend == "pytorch_encoder":
+            from utils.classifiers.flat_discriminative import ModernDiscriminativeClassifier
+            ids = metadata.get("node_ids") or []
+            return ModernDiscriminativeClassifier(scorer_fn=encoder_scorer(directory, ids))
+        if backend in {"", "reembed_only"}:
+            return production_model(nlp if nlp.is_dir() else directory)
+    except Exception:
+        return None
+    return None
+
+
 def _predict_with_candidate(directory):
+    directory = Path(directory)
+    tree_file = str(TREE / "omni_soul_tree.yaml")
+    model = _load_candidate_model(directory)
+    view = None
+    if model is not None:
+        from utils.classifiers.base import SoulTreeView
+        view = SoulTreeView.load_default(TREE / "omni_soul_tree.yaml")
+
     def predict(case):
         title = str(case.get("title") or "")
-        report = tree("probe", title)
-        paths = report.get("paths") or report.get("predicted_paths") or []
-        if paths:
-            first = paths[0]
-            if isinstance(first, dict):
-                return first
-            return {"path": first}
-        predicted = report.get("predicted") or report.get("path")
-        return predicted or {}
+        description = str(case.get("description") or "")
+        if model is not None:
+            result = model.classify(title=title, description=description, tree=view)
+            return {
+                "category": getattr(result, "category", None),
+                "path": list(getattr(result, "path", None) or []),
+                "node_id": getattr(result, "node_id", None),
+                "confidence": getattr(result, "confidence", None),
+            }
+        args = ["probe", title, "--file", tree_file, "--nlp-dir", str(directory)]
+        if description:
+            args.extend(["--description", description])
+        backend = str(_candidate_manifest(directory).get("backend_type") or "")
+        if backend in {"prototype_head", "pytorch_encoder", "flat_fusion", "local"}:
+            args.extend(["--backends", backend])
+        return parse_probe_prediction(tree(*args))
     return predict
 
 

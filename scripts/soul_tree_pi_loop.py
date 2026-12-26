@@ -15,8 +15,9 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import yaml
 
@@ -222,13 +223,61 @@ def load_json_list(path: str | Path | None) -> list[dict[str, Any]]:
     if not path:
         return []
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    return _as_row_list(raw, source=str(path))
+
+
+def _as_row_list(raw: Any, *, source: str) -> list[dict[str, Any]]:
     if isinstance(raw, list):
         return [row for row in raw if isinstance(row, dict)]
     if isinstance(raw, dict):
-        for key in ("tasks", "cases", "rows", "feedback"):
+        for key in ("tasks", "cases", "rows", "feedback", "cards"):
             if isinstance(raw.get(key), list):
                 return [row for row in raw[key] if isinstance(row, dict)]
-    raise ValueError(f"Expected a JSON list: {path}")
+    raise ValueError(f"Expected a JSON list: {source}")
+
+
+def _run_json(argv: Sequence[str], runner: Callable[..., str] | None = None) -> Any:
+    if runner is not None:
+        raw = runner(list(argv))
+    else:
+        result = subprocess.run(list(argv), cwd=HOME, text=True, capture_output=True)
+        if result.returncode:
+            raise RuntimeError(f"{argv[0]} failed: {(result.stdout + result.stderr)[-1200:]}")
+        raw = result.stdout
+    return json.loads(raw or "[]")
+
+
+def load_live_tasks(runner: Callable[..., str] | None = None) -> list[dict[str, Any]]:
+    """Read-only Dharma task list used when --tasks is omitted."""
+    atma = str(HOME / "atma" / "bin" / "atma")
+    return _as_row_list(_run_json([atma, "task", "list", "--json"], runner), source="atma task list")
+
+
+def load_live_feedback(runner: Callable[..., str] | None = None) -> list[dict[str, Any]]:
+    atma = str(HOME / "atma" / "bin" / "atma")
+    return _as_row_list(_run_json([atma, "task", "feedback", "--json"], runner), source="atma task feedback")
+
+
+def load_live_cards(runner: Callable[..., str] | None = None) -> list[dict[str, Any]]:
+    board = str(HOME / "core" / "bin" / "omni-board")
+    return _as_row_list(_run_json([board, "list", "--json"], runner), source="omni-board list")
+
+
+def load_live_audit(runner: Callable[..., str] | None = None) -> dict[str, Any]:
+    """Read-only Dharma audit aggregates. Never rewrites tags."""
+    atma = str(HOME / "atma" / "bin" / "atma")
+    payload = _run_json([atma, "soul-tree", "dharma-audit", "--json"], runner)
+    return payload if isinstance(payload, dict) else {"read_only": True}
+
+
+def load_live_inputs(runner: Callable[..., str] | None = None) -> dict[str, Any]:
+    return {
+        "tasks": load_live_tasks(runner),
+        "feedback": load_live_feedback(runner),
+        "cards": load_live_cards(runner),
+        "audit": load_live_audit(runner),
+        "source": "live",
+    }
 
 
 def run_probe_suites(config: Mapping[str, Any], runner=None) -> dict[str, Any]:
@@ -257,6 +306,8 @@ def plan_loop(
     feedback: Sequence[Mapping[str, Any]] = (),
     existing_cards: Sequence[Mapping[str, Any]] = (),
     probe_results: Mapping[str, Any] | None = None,
+    audit: Mapping[str, Any] | None = None,
+    source: str = "fixture",
 ) -> dict[str, Any]:
     cfg = dict(config or load_config())
     queue = collect_review_queue(tasks, feedback, cfg)
@@ -269,6 +320,8 @@ def plan_loop(
         "queue": queue,
         "cards": cards,
         "probe": dict(probe_results or {}),
+        "audit": dict(audit or {}),
+        "source": source,
         "handoff": {
             "role": cfg.get("handoff") or HANDOFF_ROLE,
             "cards": cards["new"],
@@ -284,6 +337,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--tasks", default=None, help="UAT tasks JSON fixture")
     parser.add_argument("--feedback", default=None, help="Owner feedback JSON fixture")
     parser.add_argument("--cards", default=None, help="Existing board cards JSON fixture")
+    parser.add_argument("--live", action="store_true", help="Load tasks, feedback, cards, and Dharma audit from live read-only CLIs")
     parser.add_argument("--probe", action="store_true", help="Run probe-suite over curated and real benchmarks")
     parser.add_argument("--json", action="store_true", help="Emit the plan as JSON")
     parser.add_argument("--out", default=None, help="Write the curator handoff JSON here")
@@ -291,12 +345,25 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     config = load_config(args.config)
     probe_results = run_probe_suites(config) if args.probe else {}
+    fixture_mode = any([args.tasks, args.feedback, args.cards]) and not args.live
+    if fixture_mode:
+        tasks = load_json_list(args.tasks)
+        feedback = load_json_list(args.feedback)
+        cards = load_json_list(args.cards)
+        audit = {}
+        source = "fixture"
+    else:
+        live = load_live_inputs()
+        tasks, feedback, cards, audit = live["tasks"], live["feedback"], live["cards"], live["audit"]
+        source = "live"
     plan = plan_loop(
         config=config,
-        tasks=load_json_list(args.tasks),
-        feedback=load_json_list(args.feedback),
-        existing_cards=load_json_list(args.cards),
+        tasks=tasks,
+        feedback=feedback,
+        existing_cards=cards,
         probe_results=probe_results,
+        audit=audit,
+        source=source,
     )
     rendered = json.dumps(plan, indent=2, ensure_ascii=False) + "\n"
     if args.out:

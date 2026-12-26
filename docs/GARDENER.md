@@ -65,8 +65,9 @@ daily pass when the tree, its text or the model changes.
 `.pi/soul-tree-dev.yaml` is the Soul Tree Pi dev config. `scripts/soul_tree_pi_loop.py`
 reviews unclassified and below-gate UAT tasks plus owner feedback, can run probe-suite
 over the curated and real benchmarks, deduplicates cards, and hands new cards to the
-curator. The loop is read-only against Dharma. Gardener's `dharma_audit` tool returns
-aggregate counts only and never rewrites manual tags.
+curator. With no fixture flags it loads live read-only `atma task list`, `atma task feedback`,
+`atma soul-tree dharma-audit`, and `omni-board list --json`. The loop never rewrites tags.
+Gardener's `dharma_audit` tool returns aggregate counts only and never rewrites manual tags.
 
 Schedule it from the instance registry using the commented `soul-tree-pi-loop` job in
 `core/registry.example.yaml`.
