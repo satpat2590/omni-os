@@ -174,8 +174,10 @@ export function Settings({
   const activeConnections = (connections ?? []).filter((c) => c.active);
   const isFeed = (c: ConnectionSummary) => c.permissions.includes("calendar_feed");
   const calendarFeeds = activeConnections.filter(isFeed);
-  const externalGuides = activeConnections.filter((c) => !isWebSessionName(c.name) && !isFeed(c));
-  const webSessions = activeConnections.filter((c) => isWebSessionName(c.name));
+  const externalGuides = activeConnections.filter(
+    (c) => !isWebSessionName(c.name) && !isFeed(c) && !c.passkey,
+  );
+  const webSessions = activeConnections.filter((c) => isWebSessionName(c.name) || Boolean(c.passkey));
 
   return (
     <section
@@ -342,8 +344,9 @@ export function Settings({
           style={{ borderColor: "var(--border-subtle)" }}
         >
           <p className="max-w-md text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-            Signing out revokes this browser&apos;s session on the bridge and clears local cached data and any
-            unsent check-ins from this device.
+            {conn.auth === "passkey"
+              ? "Signing out ends this browser session and keeps saved check-ins for the next passkey sign-in. The owner can revoke a lost device from this list."
+              : "Signing out revokes this browser's session on the bridge and clears local cached data and any unsent check-ins from this device."}
           </p>
           {confirmSignOut ? (
             <div className="flex items-center gap-2">
@@ -444,6 +447,9 @@ export function Settings({
                             <span className="font-semibold" style={{ color: "var(--ink-primary)" }}>
                               {item.name}
                             </span>
+                            {item.passkey && (
+                              <span className="sanctuary-pill font-mono text-[11px]">Passkey</span>
+                            )}
                             {item.is_current && (
                               <span
                                 className="sanctuary-pill"

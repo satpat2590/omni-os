@@ -46,6 +46,7 @@ export interface FetchJsonOptions {
   timeoutMs?: number;
   caFingerprint?: string | null;
   caPem?: string | null;
+  credentials?: RequestCredentials;
 }
 
 export interface FetchJsonResponse {

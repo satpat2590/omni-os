@@ -1,5 +1,6 @@
-// The app's only door to the bridge. Every call goes through `request`, which adds the credential as
-// a bearer header and nowhere else: never in a URL, never in a log, never in an error message.
+// The app's only door to the bridge. Passkey sessions use a same-origin cookie managed by the
+// browser. Other connections send their credential as a bearer header and nowhere else: never in a
+// URL, never in a log, never in an error message.
 // The app ships with its bridge (served at /app/ from the same checkout), so every route it
 // calls exists; types come from that bridge's OpenAPI document.
 import { platform } from "../platform";
@@ -57,6 +58,7 @@ export interface Connection {
   profileId?: string;
   label?: string;
   caFingerprint?: string;
+  auth?: "passkey";
 }
 
 /** The bridge answered with an error. */
@@ -112,6 +114,8 @@ export interface RequestOptions {
   idempotencyKey?: string;
   timeoutMs?: number;
   caFingerprint?: string | null;
+  sameOriginSession?: boolean;
+  expectedConnection?: string;
 }
 
 export async function requestBridge<T>(
@@ -123,6 +127,7 @@ export async function requestBridge<T>(
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (credential) headers.Authorization = `Bearer ${credential}`;
+  if (options.expectedConnection) headers["X-Atma-Connection"] = options.expectedConnection;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let response: Awaited<ReturnType<typeof platform.fetchJson>>;
@@ -133,6 +138,7 @@ export async function requestBridge<T>(
       body: options.body,
       timeoutMs: options.timeoutMs ?? 15000,
       caFingerprint: options.caFingerprint ?? null,
+      credentials: options.sameOriginSession ? "same-origin" : "omit",
     });
   } catch {
     throw new Offline();
@@ -217,14 +223,81 @@ export async function pair(bridgeInput: string, code: string, options?: ConnectO
   };
 }
 
+interface PasskeyOptions<T> {
+  challenge_id: string;
+  public_key: T;
+}
+
+const passkeysPath = "/api/passkeys";
+
+type CreationOptionsJSON = Parameters<
+  NonNullable<typeof PublicKeyCredential.parseCreationOptionsFromJSON>
+>[0];
+type RequestOptionsJSON = Parameters<NonNullable<typeof PublicKeyCredential.parseRequestOptionsFromJSON>>[0];
+
+function passkeyApi() {
+  const key = window.PublicKeyCredential;
+  if (!key?.parseCreationOptionsFromJSON || !key.parseRequestOptionsFromJSON || !key.prototype.toJSON) {
+    throw new Error("This browser doesn't support Atma passkeys. Open Atma in a current browser.");
+  }
+  return key;
+}
+
+export async function passkeysEnabled(): Promise<boolean> {
+  const status = await requestBridge<{ enabled: boolean }>(window.location.origin, null, "GET", passkeysPath);
+  return status.enabled;
+}
+
+export async function openPasskeySession(code?: string): Promise<Connection> {
+  const key = passkeyApi();
+  const bridge = window.location.origin;
+  const base = `${passkeysPath}/${code === undefined ? "sign-in" : "register"}`;
+  const options = await requestBridge<PasskeyOptions<CreationOptionsJSON | RequestOptionsJSON>>(
+    bridge,
+    null,
+    "POST",
+    `${base}/options`,
+    { sameOriginSession: true },
+  );
+  const credential =
+    code === undefined
+      ? await navigator.credentials.get({
+          publicKey: key.parseRequestOptionsFromJSON(options.public_key as RequestOptionsJSON),
+        })
+      : await navigator.credentials.create({
+          publicKey: key.parseCreationOptionsFromJSON(options.public_key as CreationOptionsJSON),
+        });
+  if (!(credential instanceof PublicKeyCredential)) throw new Error("Passkey verification was cancelled.");
+  const identity = await requestBridge<Identity>(bridge, null, "POST", `${base}/finish`, {
+    body: { challenge_id: options.challenge_id, credential: credential.toJSON(), code },
+    sameOriginSession: true,
+  });
+  return {
+    bridge,
+    credential: "",
+    auth: "passkey",
+    connectionId: identity.id,
+    name: identity.name,
+    permissions: identity.permissions,
+  };
+}
+
+export async function signOutPasskey(): Promise<void> {
+  await requestBridge(window.location.origin, null, "POST", `${passkeysPath}/sign-out`, {
+    sameOriginSession: true,
+  });
+}
+
 export function can(conn: Connection, permission: Permission): boolean {
   return conn.permissions.includes(permission);
 }
 
 const call = <T>(conn: Connection, method: string, path: string, options?: RequestOptions) =>
-  requestBridge<T>(conn.bridge, conn.credential, method, path, {
+  requestBridge<T>(conn.bridge, conn.auth === "passkey" ? null : conn.credential, method, path, {
     ...options,
     caFingerprint: options?.caFingerprint ?? conn.caFingerprint,
+    sameOriginSession: conn.auth === "passkey",
+    expectedConnection: conn.auth === "passkey" ? conn.connectionId : undefined,
   });
 
 export const api = {
