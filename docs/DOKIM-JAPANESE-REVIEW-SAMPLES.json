@@ -202,9 +202,9 @@
   },
   "limitations": [
     "No live user task or completion was created.",
-    "This fixture uses a synthetic provider and has no durable mastery ledger.",
-    "A trusted adapter must compute grades; arbitrary telemetry is not proof.",
-    "One synthetic session can auto-complete multiple tasks under these rules.",
+    "This fixture uses a synthetic provider; durable mastery lives in OMNI-176.",
+    "A trusted adapter computes grades; arbitrary telemetry is not proof.",
+    "One synthetic session awards participation to at most one task.",
     "Recall intervals are proposed policy, not validated educational thresholds.",
     "Recognition does not establish writing, speaking, listening or all hiragana."
   ]

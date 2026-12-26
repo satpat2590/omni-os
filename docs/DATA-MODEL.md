@@ -6,7 +6,7 @@ Atma's tables map cleanly onto its three decoupled pillars:
 
 - **Dharma** (personal task manager, routines, schedules, and completions — decoupled from any specific Soul Tree so organizations or groups can swap trees): `tasks`, `task_schedule_revisions`, `task_completions`, `atma_connections`, `atma_request_receipts`.
 - **Soul Tree** (unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling, and classification/training pipeline): `tags`, `task_tags`, `classification_feedback`, `agent_domains`, plus the declarative YAML source in `atma/soul_tree/`.
-- **Dokim** (governance rules, verification, testing, and validated point awarding, including future Opt-Out Exams): `evidence`, `completion_evidence` and `dokim_assessments` for completion proof, `verifications` for lesson and artifact grading, governed write locks, and completion award validation.
+- **Dokim** (governance rules, verification, testing, and validated point awarding, including opt-out placement and mastery): `evidence`, `completion_evidence` and `dokim_assessments` for completion proof, `mastery_attempts` / `mastery_assessments` / `mastery_projections` for bounded recall, `curriculum_session_claims` so one study session credits one task, `verifications` for lesson and artifact grading, governed write locks, and completion award validation.
 
 ```mermaid
 erDiagram

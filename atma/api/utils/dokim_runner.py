@@ -1042,6 +1042,19 @@ def run_dokim_checks(
                     if not matched:
                         continue
 
+                    from utils.session_claims import SessionAlreadyClaimed, participation_blocked
+                    blocked = participation_blocked(cur, int(owner_id), int(task["id"]), evidence_items)
+                    if blocked:
+                        counts["skipped"] += 1
+                        results.append({
+                            "kind": "proactive",
+                            "task_id": int(task["id"]),
+                            "task_title": task["title"],
+                            "status": "skipped",
+                            "detail": blocked,
+                        })
+                        continue
+
                     if dry_run:
                         counts["proactive_completed"] += 1
                         projected += 1
@@ -1079,6 +1092,16 @@ def run_dokim_checks(
                             "detail": str(exc.detail),
                         })
                         continue
+                    except SessionAlreadyClaimed as exc:
+                        counts["skipped"] += 1
+                        results.append({
+                            "kind": "proactive",
+                            "task_id": int(task["id"]),
+                            "task_title": task["title"],
+                            "status": "skipped",
+                            "detail": str(exc),
+                        })
+                        continue
 
                     if str(outcome.get("message", "")).startswith("Already recorded"):
                         counts["skipped"] += 1
@@ -1093,6 +1116,11 @@ def run_dokim_checks(
                             break
                         continue
 
+                    from utils.session_claims import claim_participation
+                    claim_participation(
+                        cur, int(owner_id), int(task["id"]), evidence_items,
+                        completion_id=outcome.get("completion_id"),
+                    )
                     counts["proactive_completed"] += 1
                     projected += 1
                     results.append({

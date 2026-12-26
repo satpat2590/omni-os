@@ -322,6 +322,8 @@ def fetch_signals(
         obs = ensure_utc(row["observed_at"])
         ended = _parse_optional_utc(row.get("ended_at"))
         metrics = dict(row.get("normalized") or {})
+        from .trusted_grade import apply_trusted_metrics
+        metrics = apply_trusted_metrics(row["plugin_id"], row["record_type"], metrics)
         if row["record_type"] == "workout":
             if metrics.get("duration_min") is None and ended is not None:
                 metrics["duration_min"] = round((ended - obs).total_seconds() / 60.0, 2)
@@ -378,6 +380,8 @@ def fetch_signals(
         if not (ws <= obs <= we):
             continue
         sig_type = _infer_evidence_signal_type(row, meta)
+        from .trusted_grade import apply_trusted_metrics
+        meta = apply_trusted_metrics(provider, sig_type, meta)
         if wanted_types is not None and sig_type not in wanted_types:
             continue
         if sig_type == "workout":

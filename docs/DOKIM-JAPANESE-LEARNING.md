@@ -1,11 +1,11 @@
 # Japanese learning and Dokim progression
 
-Level exams and the `study_session` signal exist: see [Level exams](../atma/exams/README.md). The daily
-practice, item recall and mastery described below do not.
+Level exams and the `study_session` signal exist: see [Level exams](../atma/exams/README.md).
+Daily practice, item recall and mastery are implemented in [Dokim mastery](DOKIM-MASTERY.md).
 
-Status: proposed design for OMNI-202; no runtime behavior or live routines change here.
-Implementation belongs to OMNI-176 and evidence adapters to OMNI-204. OMNI-176's
-existing dependency on OMNI-126 remains unchanged.
+Runtime mastery, evidence adapters, placement and agent-asked fallback live in
+[Dokim mastery](DOKIM-MASTERY.md) (OMNI-176 / OMNI-204 / OMNI-41 / OMNI-326).
+This page remains the product contract.
 
 ## What exists and what is missing
 
