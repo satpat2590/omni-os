@@ -26,20 +26,46 @@ def tree_path() -> Path:
     return Path(override).expanduser() if override else TREE_PATH
 
 
+def _nodes_from(data: Any) -> Dict[str, Dict[str, Any]]:
+    found: Dict[str, Dict[str, Any]] = {}
+    if not isinstance(data, Mapping):
+        return found
+    for raw in data.get("nodes") or []:
+        if isinstance(raw, Mapping) and raw.get("id"):
+            found[str(raw["id"])] = dict(raw)
+    return found
+
+
 @lru_cache(maxsize=4)
 def _load(path: str, mtime_ns: int) -> Dict[str, Dict[str, Any]]:
     del mtime_ns
-    data = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=SAFE_LOADER) or {}
-    nodes = {}
-    for raw in data.get("nodes") or []:
-        if isinstance(raw, Mapping) and raw.get("id"):
-            nodes[str(raw["id"])] = dict(raw)
+    index = Path(path)
+    data = yaml.load(index.read_text(encoding="utf-8"), Loader=SAFE_LOADER) or {}
+    nodes = _nodes_from(data)
+    shards = data.get("shards") if isinstance(data, Mapping) else None
+    if isinstance(shards, list):
+        for rel in shards:
+            if not isinstance(rel, str) or not rel.strip():
+                continue
+            shard = (index.parent / rel.strip()).resolve()
+            if index.parent.resolve() not in shard.parents and shard != index.parent.resolve():
+                continue
+            if shard.is_file():
+                nodes.update(_nodes_from(yaml.load(shard.read_text(encoding="utf-8"), Loader=SAFE_LOADER) or {}))
     return nodes
 
 
 def nodes() -> Dict[str, Dict[str, Any]]:
     path = tree_path()
     stamp = path.stat().st_mtime_ns if path.is_file() else 0
+    if path.is_file():
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=SAFE_LOADER) or {}
+        shards = data.get("shards") if isinstance(data, Mapping) else None
+        if isinstance(shards, list):
+            for rel in shards:
+                shard = path.parent / str(rel)
+                if shard.is_file():
+                    stamp = max(stamp, shard.stat().st_mtime_ns)
     return _load(str(path), stamp)
 
 
