@@ -208,10 +208,35 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Locate or install the Android SDK and NDK
+        if: matrix.target == 'android'
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
+            if [ -d /usr/local/lib/android/sdk ]; then
+              sdk=/usr/local/lib/android/sdk
+            else
+              sdk="$HOME/android-sdk"
+              mkdir -p "$sdk/cmdline-tools"
+              curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-cli.zip
+              unzip -q /tmp/android-cli.zip -d /tmp/android-cli
+              mv /tmp/android-cli/cmdline-tools "$sdk/cmdline-tools/latest"
+            fi
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null || true
+          "$sdkmanager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+          ndk="$(ls -d "$sdk"/ndk/* | tail -n 1)"
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" >> "$GITHUB_ENV"
       - name: Unsigned Android scaffold
         if: matrix.target == 'android'
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           npx tauri android init --ci
@@ -219,6 +244,7 @@ jobs:
       - name: Unsigned iOS scaffold
         if: matrix.target == 'ios'
         run: |
+          rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
           npx tauri ios init --ci
           npx tauri ios build --debug --target aarch64-sim
       - name: Upload unsigned mobile artifacts
