@@ -105,6 +105,9 @@ class Calibration:
     source: str = ""
     # The auto-tag gate this fit supports (held-out precision at or above the target), if any.
     min_confidence: float | None = None
+    tree_id: str = ""
+    tree_version: str = ""
+    tree_hash: str = ""
 
     def apply(self, confidence: float) -> float:
         return _sigmoid(self.a * _logit(confidence) + self.b)
@@ -117,17 +120,31 @@ class Calibration:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"method": "platt", "a": self.a, "b": self.b, "scorer": self.scorer, "model": self.model,
-                "cases": self.cases, "source": self.source, "min_confidence": self.min_confidence}
+        payload: dict[str, Any] = {
+            "method": "platt", "a": self.a, "b": self.b, "scorer": self.scorer, "model": self.model,
+            "cases": self.cases, "source": self.source, "min_confidence": self.min_confidence,
+        }
+        if self.tree_id:
+            payload["tree_id"] = self.tree_id
+        if self.tree_version:
+            payload["tree_version"] = self.tree_version
+        if self.tree_hash:
+            payload["tree_hash"] = self.tree_hash
+        return payload
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Calibration":
         if data.get("method", "platt") != "platt":
             raise ValueError(f"unsupported calibration method: {data.get('method')!r}")
-        return cls(a=float(data["a"]), b=float(data["b"]), scorer=str(data["scorer"]),
-                   model=str(data.get("model") or ""), cases=int(data.get("cases") or 0),
-                   source=str(data.get("source") or ""),
-                   min_confidence=None if data.get("min_confidence") is None else float(data["min_confidence"]))
+        return cls(
+            a=float(data["a"]), b=float(data["b"]), scorer=str(data["scorer"]),
+            model=str(data.get("model") or ""), cases=int(data.get("cases") or 0),
+            source=str(data.get("source") or ""),
+            min_confidence=None if data.get("min_confidence") is None else float(data["min_confidence"]),
+            tree_id=str(data.get("tree_id") or ""),
+            tree_version=str(data.get("tree_version") or ""),
+            tree_hash=str(data.get("tree_hash") or ""),
+        )
 
     @classmethod
     def load(cls, path: str | Path) -> "Calibration":

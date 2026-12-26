@@ -48,6 +48,7 @@ from .schema import (
     PACK_FORMAT_VERSION,
     PACK_MANIFEST_FILENAME,
     SEMVER_RE,
+    SUPPORTED_SCHEMA_VERSIONS,
     SoulTreePack,
     load_tree,
     read_tree_shards,
@@ -400,8 +401,22 @@ def active_package(registry: Optional[Union[str, Path]] = None) -> PackageEntry:
 
 
 def runtime_accepts(entry: PackageEntry) -> bool:
-    """Whether Atma's runtime can run this tree. Only the reference tree, until OMNI-214 and OMNI-216."""
-    return entry.builtin
+    """Whether Atma's runtime can activate this installed Soul Tree package (OMNI-223).
+
+    Accepts the built-in reference package and any installed format-2 package whose schema
+    version is supported and whose manifest and tree files resolve cleanly.
+    """
+    if entry.builtin:
+        return True
+    if entry.schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        return False
+    if not entry.path.is_dir() or not (entry.path / PACK_MANIFEST_FILENAME).is_file():
+        return False
+    try:
+        pack = resolve_soul_tree_pack(entry.path)
+        return pack.tree_path.is_file()
+    except (OSError, ValueError):
+        return False
 
 
 # ---------------------------------------------------------------- changes
@@ -497,9 +512,8 @@ def use(tree_id: str, version: Optional[str] = None, *,
     entry = find_package(tree_id, version, registry=registry)
     if not runtime_accepts(entry):
         raise SwitchBlocked(
-            f"{entry.ref} is installed but can't be activated yet. Atma's task links point at the "
-            "reference tree's tags (OMNI-214) and Odin is trained on the reference tree (OMNI-216); "
-            "switching now would mis-tag new tasks and strand the points of old ones.",
+            f"{entry.ref} is installed but cannot be activated: schema_version "
+            f"{entry.schema_version} is unsupported or the package files are missing/corrupt.",
         )
     root = registry_dir(registry)
     if entry.builtin and not (root / STATE_FILENAME).is_file():

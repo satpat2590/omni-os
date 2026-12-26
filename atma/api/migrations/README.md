@@ -39,6 +39,7 @@
 | `032_mastery.sql` | Adds durable mastery attempts, assessments, projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
 | `033_mastery_objectives.sql` | Stores mastery projections per curriculum objective so objectives that share a Soul Tree node cannot overwrite each other. |
 | `034_verification_author.sql` | Leaves the author of a new verification unset unless the caller supplies one. Existing authors are preserved. |
+| `035_community_soul_trees.sql` | Adds multi-tree Dharma mapping and node identity (`tree_id`, `node_id`, `retired_at` on `tags`; `tree_id`, `tree_version`, `tree_content_hash`, `node_id` on `task_tags`; `tree_id`, `pack_version` on `dokim_subtree_rules`). |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

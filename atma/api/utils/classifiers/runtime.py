@@ -467,17 +467,63 @@ class ModelArtifactManifest:
     calibration_params: dict[str, Any] = field(default_factory=dict)
     created_at: str = field(default_factory=_utc_now_iso)
     tree_name: str = ""
+    tree_id: str = ""
+    tree_version: str = ""
+    tree_content_hash: str = ""
     node_ids: list[str] = field(default_factory=list)
     metrics: dict[str, Any] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
     schema_version: int = 1
 
-    def matches_tree(self, tree: SoulTreeView) -> bool:
-        """Return True when the manifest was built against the exact same Soul Tree structure."""
-        return self.tree_hash == compute_tree_hash(tree)
+    def matches_tree(
+        self,
+        tree: SoulTreeView,
+        *,
+        tree_id: str | None = None,
+        tree_version: str | None = None,
+        tree_content_hash: str | None = None,
+    ) -> bool:
+        """Return True when the manifest matches the target Soul Tree structure and version identity."""
+        if self.tree_hash != compute_tree_hash(tree):
+            return False
+        if self.tree_id and tree_id and self.tree_id != tree_id:
+            return False
+        if self.tree_version and tree_version and self.tree_version != tree_version:
+            return False
+        if self.tree_content_hash and tree_content_hash and self.tree_content_hash != tree_content_hash:
+            return False
+        return True
+
+    def validate_for_tree(
+        self,
+        tree: SoulTreeView,
+        *,
+        tree_id: str | None = None,
+        tree_version: str | None = None,
+        tree_content_hash: str | None = None,
+    ) -> None:
+        """Raise ``ValueError`` when this artifact does not match the target Soul Tree release."""
+        if self.tree_id and tree_id and self.tree_id != tree_id:
+            raise ValueError(
+                f"Odin artifact {self.model_id!r} targets tree_id {self.tree_id!r}, not {tree_id!r}."
+            )
+        if self.tree_version and tree_version and self.tree_version != tree_version:
+            raise ValueError(
+                f"Odin artifact {self.model_id!r} targets tree_version {self.tree_version!r}, not {tree_version!r}."
+            )
+        if self.tree_content_hash and tree_content_hash and self.tree_content_hash != tree_content_hash:
+            raise ValueError(
+                f"Odin artifact {self.model_id!r} content hash {self.tree_content_hash!r} "
+                f"does not match {tree_content_hash!r}."
+            )
+        actual_hash = compute_tree_hash(tree)
+        if self.tree_hash != actual_hash:
+            raise ValueError(
+                f"Odin artifact {self.model_id!r} tree_hash {self.tree_hash!r} does not match {actual_hash!r}."
+            )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "schema_version": self.schema_version,
             "backend_type": self.backend_type,
             "model_id": self.model_id,
@@ -490,6 +536,13 @@ class ModelArtifactManifest:
             "metrics": dict(self.metrics),
             "extra": dict(self.extra),
         }
+        if self.tree_id:
+            payload["tree_id"] = self.tree_id
+        if self.tree_version:
+            payload["tree_version"] = self.tree_version
+        if self.tree_content_hash:
+            payload["tree_content_hash"] = self.tree_content_hash
+        return payload
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ModelArtifactManifest":
@@ -502,6 +555,9 @@ class ModelArtifactManifest:
             calibration_params=dict(data.get("calibration_params") or {}),
             created_at=str(data.get("created_at") or _utc_now_iso()),
             tree_name=str(data.get("tree_name") or ""),
+            tree_id=str(data.get("tree_id") or ""),
+            tree_version=str(data.get("tree_version") or ""),
+            tree_content_hash=str(data.get("tree_content_hash") or ""),
             node_ids=[str(nid) for nid in (data.get("node_ids") or [])],
             metrics=dict(data.get("metrics") or {}),
             extra=dict(data.get("extra") or {}),

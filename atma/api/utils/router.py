@@ -154,6 +154,20 @@ def calibration():
             if cal is not None and (cal.scorer or "").strip().lower() != key[2].lower():
                 print(f"[WARN] classifier calibration is for {cal.scorer!r}, backend is {key[2]!r}: ignored")
                 cal = None
+            if cal is not None and (cal.tree_id or cal.tree_version):
+                active_tid, active_tver = taxonomy.active_tree_identity()
+                if cal.tree_id and cal.tree_id != active_tid:
+                    print(
+                        f"[WARN] classifier calibration is for tree {cal.tree_id!r}, "
+                        f"active tree is {active_tid!r}: ignored"
+                    )
+                    cal = None
+                elif cal.tree_version and active_tver and cal.tree_version != active_tver:
+                    print(
+                        f"[WARN] classifier calibration is for tree version {cal.tree_version!r}, "
+                        f"active version is {active_tver!r}: ignored"
+                    )
+                    cal = None
             _calibration_cache.clear()
             _calibration_cache[key] = cal
         return _calibration_cache[key]
@@ -222,12 +236,17 @@ class Route:
 
 
 def _settings() -> tuple:
+    active_tid, active_tver = taxonomy.active_tree_identity()
     return (
         _backend(),
         nlp_dir(),
         index_cache_dir(),
         os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0",
         os.environ.get("ATMA_SOUL_TREE_PATH", "").strip(),
+        os.environ.get("ATMA_SOUL_TREE_PACK", "").strip(),
+        os.environ.get("ATMA_SOUL_TREE_REGISTRY", "").strip(),
+        active_tid,
+        active_tver,
     )
 
 
@@ -272,7 +291,7 @@ def _load():
         from .classifiers import HierarchicalClassifier, LocalHybridScorer, SoulTreeView, get_classifier
         from .classifiers.calibration import CalibratedClassifier
 
-        backend, ndir, cdir, multi_root, tree_path, _ = key
+        backend, ndir, cdir, multi_root, tree_path, *_rest = key
         wanted = os.environ.get("ATMA_CLASSIFIER_BACKEND", "").strip()
         if wanted.lower() in RETIRED_BACKENDS:
             print(f"[WARN] classifier backend {wanted!r} was removed: using {backend!r}")
@@ -600,6 +619,8 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     """Classify a task against the Soul Tree; None when routing is off or the classifier fails."""
     if not enabled() or not (title or "").strip():
         return None
+    title, clean_desc = taxonomy.strip_sample_noise(title, description)
+    description = clean_desc
     if title.strip().endswith("?"):
         # A question ("Pay rent?") states no intention yet; it waits for the owner.
         return Route(classifier="router", method="needs_context", confidence=0.0, abstain_reason="question")
@@ -684,28 +705,71 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     )
 
 
-def resolve_tree_tag(cur, category: str, path: list[str], *, create: bool = True) -> int | None:
+def _tags_has_tree_columns(cur) -> bool:
+    cur.execute(
+        "SELECT COUNT(*) AS n FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'tags' "
+        "AND column_name IN ('tree_id', 'node_id', 'retired_at')"
+    )
+    row = cur.fetchone()
+    return int(row["n"] if isinstance(row, dict) else row[0]) == 3
+
+
+def resolve_tree_tag(
+    cur,
+    category: str,
+    path: list[str],
+    *,
+    create: bool = True,
+    tree_id: str | None = None,
+) -> int | None:
     """The tag id for a Soul Tree path, creating governed (not auto) tags for missing levels.
 
-    Matches each level by normalized name under its parent, the same key ``atma tree sync`` uses.
+    Matches each level by normalized name under its parent (scoped by active ``tree_id`` when
+    migration 035 columns exist), recording canonical ``node_id`` on created tags.
     With ``create=False`` it only reads, and returns None when a level is missing.
     """
     from .governance import normalized
 
+    def _slug(seg: str) -> str:
+        import re
+        return re.sub(r"[^a-z0-9]+", "-", str(seg).strip().lower()).strip("-")
+
+    has_tree_cols = _tags_has_tree_columns(cur)
+    active_tid = (tree_id or taxonomy.active_tree_identity()[0]).strip() if has_tree_cols else None
     parent = None
+    slug_parts = [category.strip().lower()]
     for name in path:
-        cur.execute(
-            "SELECT id,name FROM tags WHERE category=%s AND parent_tag_id IS NOT DISTINCT FROM %s ORDER BY id",
-            (category, parent),
-        )
+        seg_slug = _slug(name)
+        if seg_slug:
+            slug_parts.append(seg_slug)
+        node_id = "/".join(slug_parts) if len(slug_parts) >= 2 else None
+        if has_tree_cols:
+            cur.execute(
+                "SELECT id,name FROM tags WHERE tree_id=%s AND category=%s "
+                "AND parent_tag_id IS NOT DISTINCT FROM %s AND retired_at IS NULL ORDER BY id",
+                (active_tid, category, parent),
+            )
+        else:
+            cur.execute(
+                "SELECT id,name FROM tags WHERE category=%s AND parent_tag_id IS NOT DISTINCT FROM %s ORDER BY id",
+                (category, parent),
+            )
         match = next((row["id"] for row in cur.fetchall() if normalized(row["name"]) == normalized(name)), None)
         if match is None:
             if not create:
                 return None
-            cur.execute(
-                "INSERT INTO tags(name,category,parent_tag_id,auto_created) VALUES (%s,%s,%s,false) RETURNING id",
-                (name, category, parent),
-            )
+            if has_tree_cols:
+                cur.execute(
+                    "INSERT INTO tags(name,category,parent_tag_id,auto_created,tree_id,node_id) "
+                    "VALUES (%s,%s,%s,false,%s,%s) RETURNING id",
+                    (name, category, parent, active_tid, node_id),
+                )
+            else:
+                cur.execute(
+                    "INSERT INTO tags(name,category,parent_tag_id,auto_created) VALUES (%s,%s,%s,false) RETURNING id",
+                    (name, category, parent),
+                )
             match = cur.fetchone()["id"]
         parent = match
     return parent

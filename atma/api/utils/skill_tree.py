@@ -44,7 +44,12 @@ def task_point_totals(tasks: List[Dict], completions: List[Dict]) -> Dict[int, D
     return totals
 
 
-def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional[int] = None) -> Dict:
+def build_skill_tree_payload(
+    credit: CreditFilter = "all",
+    *,
+    owner_id: Optional[int] = None,
+    tree_id: Optional[str] = None,
+) -> Dict:
     """Build hierarchical Soul Tree point rollups segmented by Dokim credit_state.
 
     Keeps ``task_completions.points`` immutable ("book credit once") and derives
@@ -63,11 +68,25 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
       which contribute 0 effective points until ``credit_state == 'verified'``)
     - ``trusted``: ``verified`` + ``self_verified`` (respecting ``verified_only``)
     - ``verified``: ``verified`` only
+
+    When migration 035 columns exist, filters tags and task links to ``tree_id`` (defaulting to
+    the active tree from ``taxonomy.active_tree_identity()``), leaving inactive trees' historical
+    links untouched so switching back restores them (OMNI-214).
     """
     if credit not in VALID_CREDIT_FILTERS:
         raise ValueError(f"credit must be one of {VALID_CREDIT_FILTERS}, got {credit!r}")
 
-    tags = db.table("tags").select("*").execute().data or []
+    from utils import taxonomy
+
+    active_tree_id = (tree_id or taxonomy.active_tree_identity()[0]).strip()
+    tags_raw = db.table("tags").select("*").execute().data or []
+    has_tree_id = any("tree_id" in tag for tag in tags_raw)
+    tags = (
+        [tag for tag in tags_raw if (tag.get("tree_id") or "omni-soul-tree") == active_tree_id]
+        if has_tree_id
+        else tags_raw
+    )
+    allowed_tag_ids = {tag["id"] for tag in tags}
     if owner_id is not None:
         tasks = db.query(
             "SELECT id, category, verification, is_active FROM public.tasks WHERE assigned_to = %s OR assigned_to IS NULL",
@@ -75,7 +94,7 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         )
         task_ids_allowed = {t["id"] for t in tasks}
         task_tag_rows = (
-            db.query("SELECT task_id, tag_id FROM public.task_tags WHERE task_id = ANY(%s)", (list(task_ids_allowed),))
+            db.query("SELECT * FROM public.task_tags WHERE task_id = ANY(%s)", (list(task_ids_allowed),))
             if task_ids_allowed
             else []
         )
@@ -93,6 +112,18 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
         completion_rows = (
             db.table("task_completions").select("task_id, points, credit_state, completed_at").execute().data or []
         )
+    all_tagged_task_ids = {row["task_id"] for row in task_tag_rows} if has_tree_id else set()
+    if has_tree_id:
+        task_tag_rows = [
+            row
+            for row in task_tag_rows
+            if row["tag_id"] in allowed_tag_ids
+            and (row.get("tree_id") in (None, active_tree_id))
+        ]
+        active_tree_task_ids = {row["task_id"] for row in task_tag_rows}
+        other_tree_task_ids = all_tagged_task_ids - active_tree_task_ids
+    else:
+        other_tree_task_ids = set()
 
     tags_by_id = {tag["id"]: tag for tag in tags}
     children_by_parent = defaultdict(list)
@@ -158,6 +189,8 @@ def build_skill_tree_payload(credit: CreditFilter = "all", *, owner_id: Optional
 
     for completion in completion_rows:
         task_id = completion["task_id"]
+        if task_id in other_tree_task_ids:
+            continue
         raw_points = float(completion.get("points", 0) or 0)
         state = _normalize_credit_state(completion.get("credit_state"))
         task_mode = task_credit_mode_by_id.get(task_id, "standard")

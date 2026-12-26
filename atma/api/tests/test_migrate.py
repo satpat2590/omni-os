@@ -248,7 +248,7 @@ def test_passkey_migration_preserves_existing_invites(make_database, tmp_path):
     _one(url, "INSERT INTO public.atma_connection_invites(id,name,permissions,code_digest,expires_at) "
               "VALUES (gen_random_uuid(),'legacy',ARRAY['read'],'digest',now()+interval '15 minutes')")
     applied = migrate(url, out=io.StringIO())
-    assert applied[0] == "031" and "032" in applied and "033" in applied
+    assert applied[0] == "031" and "032" in applied and "033" in applied and "034" in applied and "035" in applied
     _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["031"].read_text())
     assert _one(url, "SELECT name,passkey_only FROM public.atma_connection_invites") == [("legacy", False)]
     tables = {t for (t,) in _one(url, "select table_name from information_schema.tables where table_schema='public'")}

@@ -796,9 +796,50 @@ class SoulTreeView:
         env_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip()
         if env_path:
             return cls.from_yaml(env_path)
+        reg_tree = cls._resolve_registry_tree_path()
+        if reg_tree is not None and reg_tree.is_file():
+            return cls.from_yaml(reg_tree)
         if DEFAULT_TREE_PATH.is_file():
             return cls.from_yaml(DEFAULT_TREE_PATH)
         return cls.from_catalog()
+
+    @classmethod
+    def _resolve_registry_tree_path(cls) -> Path | None:
+        """Resolve active tree path from registry.json when an override package is active."""
+        repo_root = Path(__file__).resolve().parents[4]
+        raw_reg = os.environ.get("ATMA_SOUL_TREE_REGISTRY", "").strip()
+        reg_dir = Path(raw_reg).expanduser() if raw_reg else repo_root / ".omni-local" / "soul-trees"
+        state_file = reg_dir / "registry.json"
+        if not state_file.is_file():
+            return None
+        try:
+            state = json.loads(state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        active = state.get("active") if isinstance(state, dict) else None
+        if not isinstance(active, dict):
+            return None
+        active_id = str(active.get("tree_id") or "").strip()
+        active_ver = str(active.get("version") or "").strip()
+        if not active_id or not active_ver:
+            return None
+        for pkg in state.get("packages") or ():
+            if (
+                isinstance(pkg, dict)
+                and str(pkg.get("tree_id") or "").strip() == active_id
+                and str(pkg.get("version") or "").strip() == active_ver
+            ):
+                rel = str(pkg.get("path") or "").strip()
+                if not rel:
+                    continue
+                cand = (reg_dir / rel).resolve()
+                resolved_reg = reg_dir.resolve()
+                if (cand == resolved_reg or resolved_reg in cand.parents) and cand.is_dir():
+                    try:
+                        return cls._resolve_pack_tree_path(cand)
+                    except (OSError, ValueError):
+                        return None
+        return None
 
 
 @runtime_checkable
