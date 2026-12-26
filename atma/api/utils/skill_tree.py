@@ -69,7 +69,7 @@ def build_skill_tree_payload(
     - ``trusted``: ``verified`` + ``self_verified`` (respecting ``verified_only``)
     - ``verified``: ``verified`` only
 
-    When migration 030 columns exist, filters tags and task links to ``tree_id`` (defaulting to
+    When migration 034 columns exist, filters tags and task links to ``tree_id`` (defaulting to
     the active tree from ``taxonomy.active_tree_identity()``), leaving inactive trees' historical
     links untouched so switching back restores them (OMNI-214).
     """

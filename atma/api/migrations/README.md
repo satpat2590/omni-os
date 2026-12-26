@@ -35,6 +35,7 @@
 | `029_exam_offers.sql` | Adds `exam_packs` (exams a learning guide wrote for one owner) and `exam_offers` (its offers to sit an exam, and the owner's answers). |
 | `030_oauth_clients.sql` | Adds OAuth 2.1 dynamic clients, pending consent requests, and authorization codes. Issued access tokens remain `atma_connections` rows. |
 | `031_passkey_connections.sql` | Adds browser-only invites, enrolled WebAuthn public keys, and expiring browser session digests. |
+| `034_community_soul_trees.sql` | Adds multi-tree Dharma mapping and node identity (`tree_id`, `node_id`, `retired_at` on `tags`; `tree_id`, `tree_version`, `tree_content_hash`, `node_id` on `task_tags`; `tree_id`, `pack_version` on `dokim_subtree_rules`). Leaves `032`/`033` open for PR #249. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
