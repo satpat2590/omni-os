@@ -71,13 +71,14 @@ def committed(root=ROOT):
     return files
 
 
-def build_web(files, npm, commit):
+def build_web(files, npm, commit, release=None):
     """Build web/ from the committed sources, so the bundle's app matches its commit.
 
-    The built index.html is stamped with ``commit``. A failed npm exits before any bundle is
-    written, so a release cannot ship a missing or unstamped app.
+    The built app is stamped with ``commit`` and ``release``. A failed npm exits before any
+    bundle is written, so a release cannot ship a missing or unstamped app.
     """
-    env = {**os.environ, "OMNI_WEB_BUILD": commit, "OMNI_VERSION": version()}
+    release = release or version()
+    env = {**os.environ, "OMNI_WEB_BUILD": commit, "OMNI_VERSION": release}
     with tempfile.TemporaryDirectory(prefix="omni-web-") as tmp:
         for path, (mode, data) in files.items():
             if path.startswith("web/"):
@@ -93,7 +94,7 @@ def build_web(files, npm, commit):
                     "stamped for this commit."
                 )
         dist = web / "dist"
-        stamp_dist(dist, commit)
+        stamp_dist(dist, commit, release)
         return {"web/dist/" + p.relative_to(dist).as_posix(): (0o644, p.read_bytes())
                 for p in sorted(dist.rglob("*")) if p.is_file()}
 
@@ -146,7 +147,8 @@ def build(out, *, root=ROOT, skip_web=False, allow_dirty=False, npm=None):
                          "edits would not be in it. --allow-dirty builds HEAD anyway.\n" + changed)
     commit = git("rev-parse", "HEAD", root=root).strip()
     mtime = int(git("log", "-1", "--format=%ct", "HEAD", root=root).strip())
-    release = f"{version(root)}+{commit[:7]}"
+    bundled_release = version(root)
+    release = f"{bundled_release}+{commit[:7]}"
     files = committed(root)
     web = not skip_web
     if web:
@@ -155,7 +157,7 @@ def build(out, *, root=ROOT, skip_web=False, allow_dirty=False, npm=None):
             raise SystemExit("Building the app needs Node 22+ and npm. Install them, or pass --skip-web to "
                              "bundle without the app.")
         try:
-            files.update(build_web(files, npm, commit))
+            files.update(build_web(files, npm, commit, release=bundled_release))
         except WebBuildFailed as exc:
             raise SystemExit(str(exc)) from exc
     committed_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime))

@@ -120,7 +120,7 @@ def test_the_app_is_built_from_the_committed_sources(repo, tmp_path):
     assert b'"edited"' not in index and index.startswith(b"{}\n")
     assert f'name="omni-build" content="{commit}"'.encode() in index
     build_meta = json.loads(next(v for k, v in data.items() if k.endswith("/web/dist/build.json")))
-    assert build_meta == {"commit": commit}
+    assert build_meta == {"commit": commit, "release": "1.2.3"}
     manifest = json.loads(next(v for k, v in data.items() if k.endswith("/MANIFEST.json")))
     assert manifest["web"] is True and "web/dist/assets/app.js" in manifest["files"]
     assert manifest["files"]["web/dist/build.json"]
