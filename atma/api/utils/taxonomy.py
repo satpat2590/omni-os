@@ -15,7 +15,7 @@ Matching is deliberately conservative, in this order:
 
 1. the normalized title equals an entry's phrase or one of its aliases;
 2. the title's content words equal an entry's content words as a set, after dropping filler words
-   ("a", "the", "today", ...) and quantities ("5k" -> km, "20 pages" -> page, "10 min" -> min).
+   ("a", "the", "today", ...), a trailing clock time and quantities ("5k" -> km, "20 pages" -> page, "10 min" -> min).
 
 A question, a negation ("no run today", "don't ...") or a description never matches: those can
 change what the person means, so they go to the classifier or wait for the owner.
@@ -81,6 +81,15 @@ GENERIC = frozenset({
 })
 _QUANTITY = re.compile(r"^(\d+(?:[.,]\d+)?)([^\W\d_]*)$")
 _SETS = re.compile(r"^\d+x\d+$")
+# Require a real clock time, not a quantity ("by 5") or another activity ("before dinner").
+_CLOCK_SUFFIX = re.compile(
+    r"\s+(?:at|by|before|after)\s+(?:(?:0?[1-9]|1[0-2])(?::[0-5]\d)?\s*[ap]m|(?:[01]?\d|2[0-3]):[0-5]\d)[.!]?$",
+    re.IGNORECASE,
+)
+_DECLINED_ACTIVITY = re.compile(
+    r"no\s+(.+?)\s+(?:today|tonight|tomorrow|this\s+(?:morning|afternoon|evening))[.!]?",
+    re.IGNORECASE,
+)
 
 
 def words(value: str) -> str:
@@ -203,7 +212,7 @@ class Catalog:
             return None
         found = self._exact.get(phrase_key(text))
         if found is None:
-            tokens = token_key(text)
+            tokens = token_key(_CLOCK_SUFFIX.sub("", text))
             entry = None if _broad(tokens) else self._tokens.get(tokens)
             found = (entry, "tokens") if entry is not None else None
         if found is None:
@@ -496,6 +505,15 @@ def revision() -> int:
 def match(title: str, description: str | None = "", hint: str | None = None, *,
           errands: bool = True) -> Match | None:
     return load().match(title, description, hint, errands=errands)
+
+
+def declines_activity(title: str) -> bool:
+    """Only treat "no ... today" as a decline when the middle names a known activity.
+
+    "No phone today" and "no equipment workout today" can be positive goals.
+    """
+    declined = _DECLINED_ACTIVITY.fullmatch(title.strip())
+    return declined is not None and match(declined[1]) is not None
 
 
 def catalog_paths(hint: str | None = None) -> dict[str, dict[tuple[str, ...], tuple[str, ...]]]:
