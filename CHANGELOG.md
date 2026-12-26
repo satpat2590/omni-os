@@ -4,9 +4,9 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
-## Unreleased
+## v0.0.19 — 2026-12-26
 
-Covers changes merged to `main` since v0.0.18 (`5a301b7`) toward v0.0.19.
+Covers everything merged since v0.0.18 (`26cf812`).
 
 ### Cross-platform host, desktop, and boot services
 - Host installer and user services for Linux (`systemctl --user`) and Windows (`.\install.ps1`, Task Scheduler), Linux desktop packages (`.AppImage`, `.deb`), and desktop due-routine notifications (#247, OMNI-50)
@@ -24,6 +24,7 @@ Covers changes merged to `main` since v0.0.18 (`5a301b7`) toward v0.0.19.
 - Synthetic Japanese Dokim review model and review samples (#103, OMNI-210)
 - WHOOP sleep and daily recovery ingestion for Dokim rules (#243, OMNI-144)
 - Atma Guiding Agent documentation (#254, OMNI-394)
+- Optional Atma Guiding Agent for Hermes, Pi, and custom hosts: a portable skill for lessons, practice, and progress reviews. Migration 034 drops the implicit verification author (#255, OMNI-395)
 
 ### Soul Tree, Odin, and Gardener
 - Soul Tree sharded by L1 branch under `atma/soul_tree/tree/`, per-root depth budgets, and ANN semantic audit (#246, OMNI-193)
@@ -31,11 +32,15 @@ Covers changes merged to `main` since v0.0.18 (`5a301b7`) toward v0.0.19.
 - Odin route training labels, distillation, Tier 1 prototype refresh (#248, OMNI-35), expanded-node benchmark split (#235, OMNI-356), trailing capture intent handling (#236, OMNI-357), and tie-breaker backoff reliability (#237, OMNI-69)
 - Gardener and Pi loops for Soul Tree curation (#240, OMNI-238)
 - Soul Tree credit filter synced across web views (#234, OMNI-355) and `TreeCanvas` split into focused modules (#242, OMNI-358)
+- Community Soul Trees: several trees side by side with `tree_id`-scoped tags and points, one active-tree resolver, per-tree Odin model binding, and tree-scoped Dokim rules. Migration 035 (#251, OMNI-214)
 
 ### Core, plugins, and Raga
 - Core reserves monthly job spend before starting a run; core migration 006 (#238, OMNI-169)
 - `core.runs` finalized cleanly when a plugin hook fails (#223, OMNI-340), and ineffective registry plugin fields rejected (#229, OMNI-209)
 - Raga Music subtree rhythm sessions and opt-in hook candidates; Raga migration 003 (#239, OMNI-236)
+
+### Docs
+- Documentation refreshed across README, `docs/`, components, and skills to match `main` (#257, OMNI-396)
 
 ## v0.0.18 — 2026-12-25
 
