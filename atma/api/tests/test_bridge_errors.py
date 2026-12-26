@@ -72,9 +72,11 @@ async def test_unknown_routes_and_wrong_methods_are_json(clean_db, bridge):
         _json_error(wrong_pair, 405, "Method Not Allowed")
         assert "POST" in wrong_pair.headers["allow"]
 
-        # No credential: the authenticator still answers JSON, before routing.
+        # Unknown paths are 404 even without a credential. Known protected routes stay 401.
         missing = await http.get("/api/does-not-exist")
-        _json_error(missing, 401, "Valid Atma connection required")
+        _json_error(missing, 404, "Not Found")
+        _json_error(await http.get("/api/tasks"), 401, "Valid Atma connection required")
+        _json_error(await http.put("/api/whoami"), 401, "Valid Atma connection required")
 
         auth = _auth(reader)
         _json_error(await http.get("/api/does-not-exist", headers=auth), 404, "Not Found")

@@ -15,6 +15,9 @@ ERRAND = "errand"  # the category an errand is stored under (see migration 008)
 KINDS = ("task", "routine", "errand")
 RECLASSIFY_ACTIONS = ("set", "clear", "resuggest", "accept")
 UNCLASSIFIED = "unclassified"
+ERRAND_ROUTINE_VERIFICATION = (
+    "An errand routine has no Dokim verification: clear verification, or file it as growth"
+)
 # How each classification_feedback kind reads in a task's history.
 HISTORY_METHOD = {"resuggest": "auto", "confirmation": "accepted", "correction": "manual", "manual": "manual",
                   "category": "manual", "cleared": "manual"}
@@ -27,6 +30,12 @@ def task_kind(row):
     if row.get("category") == ERRAND:
         return "errand"
     return "routine" if row.get("routine") or row.get("is_recurring") else "task"
+
+
+def refuse_errand_routine_verification(*, errand, routine, verification):
+    """Errands earn no points; a scheduled errand with a Dokim rule is refused."""
+    if errand and routine and verification is not None:
+        raise ValueError(ERRAND_ROUTINE_VERIFICATION)
 
 
 def normalized(text):
@@ -266,6 +275,11 @@ def create(task, assigned, creator, *, cursor=None, reporter=None):
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
         category, decision = selection(cur, task.title, task.description, task.category, task.tag_id, kind)
+        refuse_errand_routine_verification(
+            errand=category == ERRAND or kind == "errand",
+            routine=bool(rule) or task.is_recurring,
+            verification=verification,
+        )
         if inferred:
             decision["schedule_inferred"] = dict(inferred.routine.model_dump(), phrase=inferred.phrase)
         cur.execute("""INSERT INTO tasks(title,description,category,priority,due_date,scheduled_on,is_recurring,routine,
@@ -418,7 +432,9 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
         cur.execute(LOCK)
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
         task = cur.fetchone()
-        if not task or (owner and (not task["is_active"] or task["assigned_to"] not in (None, owner))):
+        # Archived tasks stay editable (CLI already did). Classification still goes through
+        # _refile / reclassify; completing or checking in an archived task is a separate refusal.
+        if not task or (owner and task["assigned_to"] not in (None, owner)):
             return None
         if (values.get("scheduled_on", task["scheduled_on"])
                 and (values.get("due_date", task["due_date"]) or values.get("routine", task["routine"])
@@ -497,6 +513,19 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
                 cur, task_id, validated_ver, owner_id=int(task["assigned_to"] or 1), reporter=reporter,
             )
             values["verification"] = Json(validated_ver) if validated_ver is not None else None
+        next_category = values.get("category", task["category"])
+        if isinstance(next_category, Json):
+            next_category = task["category"]
+        next_routine = values["routine"] if "routine" in values else task["routine"]
+        next_recurring = values.get("is_recurring", task["is_recurring"])
+        next_verification = values["verification"] if "verification" in values else task.get("verification")
+        if isinstance(next_verification, Json):
+            next_verification = next_verification.adapted
+        refuse_errand_routine_verification(
+            errand=next_category == ERRAND or kind == "errand",
+            routine=bool(next_routine) or bool(next_recurring),
+            verification=next_verification,
+        )
         if not values:
             return task
         assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(key)) for key in values)

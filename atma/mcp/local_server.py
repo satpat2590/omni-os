@@ -559,7 +559,7 @@ def edit_task(credential, request_id, task_id, changes, operation):
             reporter=f"connection:{identity['id']}",
         )
         if not result:
-            raise NotFound("Unknown or archived task")
+            raise NotFound("Unknown task")
         return result
     args = {"task_id":task_id, **changes}
     if changes.get("routine"):
@@ -568,8 +568,9 @@ def edit_task(credential, request_id, task_id, changes, operation):
 
 
 def update_task(credential, request_id: RequestId, task_id: int, changes: TaskFields) -> dict[str, Any]:
-    """Update selected fields. An explicit null tag_id restores automatic classification.
-    kind refiles the task: errand drops its tags; task or routine reclassifies it as growth."""
+    """Update selected fields, including on an archived task. An explicit null tag_id restores
+    automatic classification. kind refiles the task: errand drops its tags; task or routine
+    reclassifies it as growth. A title or description change refiles an automatic node."""
     values = {key:getattr(changes,key) for key in changes.model_fields_set}
     if not values or ("title" in values and not (values["title"] or "").strip()):
         raise ValueError("Supply changed fields and a nonempty title")
@@ -578,7 +579,20 @@ def update_task(credential, request_id: RequestId, task_id: int, changes: TaskFi
 
 def archive_task(credential, request_id: RequestId, task_id: int) -> dict[str, Any]:
     """Remove a task from the active list and preserve its completion history."""
-    return edit_task(credential, request_id, task_id, {"is_active": False}, "archive")
+    def apply(cur, identity):
+        owner = connections.owner_id()
+        cur.execute("SELECT is_active, assigned_to FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
+        row = cur.fetchone()
+        if not row or row["assigned_to"] not in (None, owner) or not row["is_active"]:
+            raise NotFound("Unknown task")
+        result = governance.edit(
+            task_id, {"is_active": False}, owner=owner, cursor=cur,
+            reporter=f"connection:{identity['id']}",
+        )
+        if not result:
+            raise NotFound("Unknown task")
+        return result
+    return connections.command(credential, "manage", request_id, "archive", {"task_id": task_id}, apply)
 
 
 def reclassify_task(credential, request_id: RequestId, task_id: int, action: ReclassifyAction,
@@ -1050,13 +1064,30 @@ def comment_on_board_card(credential, request_id: RequestId, card_id: Annotated[
     return connections.command(credential, "manage", request_id, "board_comment", args, apply)
 
 
+def path_is_routed(router, scope):
+    """Whether any registered route matches this path. Method is ignored: a wrong verb on a
+    known path is still a protected endpoint (401 without a credential, then 405)."""
+    for route in router.routes:
+        try:
+            matched, _child = route.matches(scope)
+        except Exception:
+            continue
+        if matched != Match.NONE:
+            return True
+    return False
+
+
 class Authenticate:
-    def __init__(self, app):
+    def __init__(self, app, router=None):
         self.app = app
+        self.router = router
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         if scope["type"] != "http" or is_public_path(path):
+            return await self.app(scope, receive, send)
+        # Unknown paths are 404 even without a credential. Known protected routes stay 401.
+        if self.router is not None and not path_is_routed(self.router, scope):
             return await self.app(scope, receive, send)
         header = dict(scope["headers"]).get(b"authorization", b"").decode("latin-1")
         scheme, _, value = header.partition(" ")
@@ -1936,7 +1967,7 @@ OPERATIONS = [
               "read", "Task", tool="atma_get_task", errors=("404",)),
     # PATCH semantics are TaskFields': omitted fields stay, an explicit null clears.
     Operation("updateTask", "PATCH", "/api/tasks/{task_id:int}", update_task,
-              "Change the fields you send. Explicit null clears a routine or manual tag; kind refiles the task",
+              "Change the fields you send, including on an archived task. Explicit null clears a routine or manual tag; kind refiles the task. Title or description changes reclassify through the same path as Suggest again",
               "manage", "Task", tool="atma_update_task", body=TaskFields, body_as="changes",
               invalid="Invalid changes", retry=True, errors=("400", "404", "422")),
     Operation("reclassifyTask", "POST", "/api/tasks/{task_id:int}/classification", reclassify_task,
@@ -2166,7 +2197,7 @@ def http_app(server, env=None):
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
     app.add_middleware(RejectUnknownQuery, router=app.router)
-    app.add_middleware(Authenticate)
+    app.add_middleware(Authenticate, router=app.router)
     add_cors(app, env)
     # Built on the first request, so these are in place before any response is sent.
     # Application errors are already {"error": "..."}. Starlette's defaults are text/plain.

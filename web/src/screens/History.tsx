@@ -101,6 +101,7 @@ export function ReclassifyPanel({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmResuggest, setConfirmResuggest] = useState(false);
   // One request id per distinct change: a retry of the same change reuses it.
   const attempt = useRef<{ key: string; body: string } | null>(null);
 
@@ -179,10 +180,23 @@ export function ReclassifyPanel({
             type="button"
             className="sanctuary-btn-ghost px-3 py-1.5 text-xs"
             disabled={busy || !task}
-            onClick={() => run({ action: "resuggest" })}
+            onClick={() => {
+              if (task && task.is_active === false && !confirmResuggest) {
+                setConfirmResuggest(true);
+                return;
+              }
+              setConfirmResuggest(false);
+              void run({ action: "resuggest" });
+            }}
           >
-            Suggest again
+            {task?.is_active === false && confirmResuggest ? "Confirm suggest again" : "Suggest again"}
           </button>
+        )}
+        {task?.is_active === false && confirmResuggest && (
+          <p className="basis-full text-xs" style={{ color: "var(--ink-muted)" }}>
+            This replaces the current classification. If the suggestion needs confirmation, the task
+            contributes no Soul Tree points until you choose a tag.
+          </p>
         )}
         {!errand && paths.length > 0 && (
           <button
