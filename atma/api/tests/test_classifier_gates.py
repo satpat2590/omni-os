@@ -381,3 +381,48 @@ def test_expansion_regression_gate_splits_trained_and_untrained_cases() -> None:
     real_trained, real_untrained = split_cases_by_trained_nodes(real_cases, repo_trained_ids)
     assert len(real_trained) > 0
     assert len(real_trained) + len(real_untrained) == len(real_cases)
+
+
+def test_expansion_only_projects_new_nodes_to_their_nearest_trained_ancestor():
+    from utils.classifiers.eval import check_expansion_regression_gate, evaluate_trained_split
+
+    base = _build_tree()
+    trail = TreeNode("trail", "Trail", "physical", "physical/movement/hiking",
+                     ("Movement", "Hiking", "Trail"), "Trail routes.")
+    tree = SoulTreeView(name="expanded", roots=base.roots, nodes=[*base.nodes, trail])
+    movement, hiking, walking = "physical/movement", "physical/movement/hiking", "physical/movement/walking"
+    answer = ClassificationResult("physical", list(trail.path), trail.id, 0.95, "flat_fusion")
+    case = {"title": "Trail outing", "expected_category": "physical", "expected_path": ["Movement"]}
+
+    def score(expected=case, result=answer, trained=(movement, walking)):
+        return evaluate_trained_split(
+            _ScriptedClassifier("expansion", {expected["title"]: result}),
+            cases=[expected], trained_node_ids=trained, tree=tree,
+        )
+
+    report = score()
+    assert report["trained"]["exact_path_accuracy"] == 0
+    assert report["trained"]["wrong_answer_rate"] == 1
+    assert report["trained"]["cases"][0]["predicted_node_id"] == "trail"
+    assert report["trained"]["cases"][0]["trained_ancestor"] == movement
+    assert report["new_descendant_answers"] == 1
+    assert report["regression_wrong_answer_rate"] == 0
+    assert not check_expansion_regression_gate(report)
+
+    # A known sub-branch cannot hide behind a broader parent, even after another expansion.
+    for ids in ((movement, hiking), (movement, hiking, trail.id)):
+        assert check_expansion_regression_gate(score(trained=ids))
+    assert check_expansion_regression_gate(score({**case, "expected_path": ["Movement", "Walking"]}))
+    assert check_expansion_regression_gate(score({"title": "Declined", "expect_abstain": True}))
+    assert check_expansion_regression_gate(score(result=replace(answer, node_id="unknown")))
+    assert check_expansion_regression_gate(score(result=replace(answer, category="mental")))
+    assert check_expansion_regression_gate(score(result=replace(answer, path=["Movement", "Invented"])))
+    assert not check_expansion_regression_gate(score({
+        **case, "expected_path": ["Movement", "Walking"], "accepted_paths": [["Movement"]],
+    }))
+    assert not check_expansion_regression_gate(score({
+        "title": "Two activities", "expected_paths": [
+            {"category": "mental", "path": ["Computer Science"]},
+            {"category": "physical", "path": ["Movement"]},
+        ],
+    }, trained=(movement, "mental/cs")))
