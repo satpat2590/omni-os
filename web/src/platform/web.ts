@@ -48,7 +48,7 @@ export async function browserFetchJson(
         : JSON.stringify(options.body)
       : undefined,
     cache: "no-store",
-    credentials: "omit",
+    credentials: options.credentials ?? "omit",
     referrerPolicy: "no-referrer",
     signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
   });
@@ -72,6 +72,7 @@ export function createWebPlatformBridge(): PlatformBridge {
       multiHost: false,
       nativeLauncher: false,
       pinnedLanCa: false,
+      localNotifications: typeof Notification !== "undefined",
     },
 
     loadConnection: () => kv.get<Connection>(CONNECTION_KEY),
@@ -127,6 +128,16 @@ export function createWebPlatformBridge(): PlatformBridge {
 
     async installUpdate(): Promise<void> {
       throw new Error("The web app updates when its host deploys.");
+    },
+
+    async notify(title: string, body: string): Promise<void> {
+      if (typeof Notification === "undefined") return;
+      if (Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      if (Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
     },
   };
 }

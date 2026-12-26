@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "e2e": "playwright test",
+    "tauri": "tauri",
     "gen:api": "openapi-typescript openapi/atma.json --default-non-nullable false -o src/api/schema.d.ts",
     "gen:spec": "${ATMA_PYTHON:-../atma/api/.venv/bin/python} scripts/openapi.py"
   },

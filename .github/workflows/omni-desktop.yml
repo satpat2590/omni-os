@@ -5,6 +5,13 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - ".github/workflows/omni-desktop.yml"
+      - "scripts/omni-desktop"
+      - "scripts/updater_manifest.py"
+      - "web/**"
+      - "VERSION"
 
 permissions:
   contents: read
@@ -20,11 +27,13 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            bundle: app
+            bundles: app,dmg
           - os: windows-latest
-            bundle: nsis
+            bundles: nsis,msi
+          - os: ubuntu-24.04
+            bundles: deb,appimage
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 50
     # The signing key lives only in the "release" environment, whose policy (set by the owner in
     # GitHub, not in this file) admits only v* tags and waits for the owner's approval. A branch
     # that edits this workflow still can't read the key: GitHub refuses the environment to its ref.
@@ -39,6 +48,11 @@ jobs:
           node-version-file: web/.node-version
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
       - name: Update stable Rust toolchain
         run: rustup update stable --no-self-update
       - name: Install, check, test, and build web frontend
@@ -102,7 +116,7 @@ jobs:
           echo "enabled=true" >> "$GITHUB_OUTPUT"
           echo "args=--config $conf" >> "$GITHUB_OUTPUT"
       - name: Package desktop bundle
-        run: npx tauri build --bundles ${{ matrix.bundle }} ${{ steps.updater.outputs.args }}
+        run: npx tauri build --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }}
         env:
           RUSTUP_TOOLCHAIN: stable
           # A path (the throwaway key) or the key itself (a release); empty when the updater is off.
@@ -126,17 +140,32 @@ jobs:
           bundle=src-tauri/target/release/bundle
           if [ "$RUNNER_OS" = "macOS" ]; then
             cp Omni-mac.zip release-out/
+            cp "$bundle"/dmg/*.dmg release-out/ || true
             updates=("$bundle"/macos/*.app.tar.gz "$bundle"/macos/*.app.tar.gz.sig)
-          else
+          elif [ "$RUNNER_OS" = "Windows" ]; then
             cp "$bundle"/nsis/*.exe release-out/
+            cp "$bundle"/msi/*.msi release-out/ || true
             updates=("$bundle"/nsis/*.exe.sig)
+          else
+            cp "$bundle"/deb/*.deb release-out/
+            cp "$bundle"/appimage/*.AppImage release-out/ || true
+            updates=("$bundle"/appimage/*.AppImage.sig "$bundle"/appimage/*.AppImage.tar.gz.sig)
           fi
           if [ "$UPDATER" = "true" ]; then
-            if [ "${#updates[@]}" -eq 0 ]; then
+            signed=()
+            for path in "${updates[@]}"; do
+              [ -f "$path" ] && signed+=("$path")
+            done
+            if [ "$RUNNER_OS" != "Linux" ] && [ "${#signed[@]}" -eq 0 ]; then
               echo "::error::The updater is on but tauri build wrote no signed update bundle"
               exit 1
             fi
-            cp "${updates[@]}" release-out/
+            if [ "${#signed[@]}" -gt 0 ]; then
+              cp "${signed[@]}" release-out/
+              if [ "$RUNNER_OS" = "Linux" ]; then
+                cp "$bundle"/appimage/*.AppImage release-out/ || true
+              fi
+            fi
           fi
           ls -l release-out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -144,6 +173,99 @@ jobs:
           name: Omni-${{ matrix.os }}-${{ runner.arch }}
           path: web/release-out/
           if-no-files-found: error
+          retention-days: 7
+
+  mobile:
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: android
+          - os: macos-latest
+            target: ios
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install Linux and Android build dependencies
+        if: matrix.target == 'android'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev openjdk-17-jdk
+      - name: Update stable Rust toolchain
+        run: rustup update stable --no-self-update
+      - name: Frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Resolve Android SDK and NDK
+        if: matrix.target == 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Resolve in bash. A missing Actions env key expands to empty and would
+          # hide the runner SDK if ANDROID_HOME were set from that context.
+          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$ANDROID_HOME" ]; then
+            echo "::error::Android SDK not found at $ANDROID_HOME"
+            exit 1
+          fi
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1 || true)"
+          fi
+          if [ -n "${NDK_HOME:-}" ] && [ -d "$NDK_HOME" ]; then
+            :
+          elif [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          elif compgen -G "$ANDROID_HOME/ndk/*" > /dev/null; then
+            NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort | tail -n 1)"
+          else
+            if [ -z "$sdkmanager" ] || [ ! -x "$sdkmanager" ]; then
+              echo "::error::No NDK under $ANDROID_HOME/ndk and sdkmanager is missing"
+              exit 1
+            fi
+            yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+            "$sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;26.3.11579264"
+            NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort | tail -n 1)"
+          fi
+          {
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+            echo "NDK_HOME=$NDK_HOME"
+          } >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "NDK_HOME=$NDK_HOME"
+      - name: Unsigned Android scaffold
+        if: matrix.target == 'android'
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          npx tauri android init --ci
+          npx tauri android build --debug --apk
+      - name: Unsigned iOS scaffold
+        if: matrix.target == 'ios'
+        run: |
+          rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
+          npx tauri ios init --ci
+          npx tauri ios build --debug --target aarch64-sim
+      - name: Upload unsigned mobile artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Omni-mobile-${{ matrix.target }}
+          path: |
+            web/src-tauri/gen/android/**/*.apk
+            web/src-tauri/gen/apple/**/*.app
+          if-no-files-found: warn
           retention-days: 7
 
   release:
@@ -185,8 +307,9 @@ jobs:
             gh release create "$tag" --title "Omni $tag" --generate-notes
           fi
           shopt -s nullglob
-          assets=(release-artifacts/*/*.zip release-artifacts/*/*.exe release-artifacts/*/*.tar.gz
-                  release-artifacts/*/*.sig)
+          assets=(release-artifacts/*/*.zip release-artifacts/*/*.exe release-artifacts/*/*.msi
+                  release-artifacts/*/*.dmg release-artifacts/*/*.deb release-artifacts/*/*.AppImage
+                  release-artifacts/*/*.tar.gz release-artifacts/*/*.sig)
           [ -f release-artifacts/latest.json ] && assets+=(release-artifacts/latest.json)
           if [ "${#assets[@]}" -eq 0 ]; then
             echo "No release installers found to upload" >&2

@@ -6,6 +6,7 @@ import { api, type Connection, type SkillTree } from "./api/client";
 import type { HostCapabilities } from "./api/host";
 import { createWebPlatformBridge, setPlatformForTest } from "./platform";
 import type { SoulTreeProps } from "./screens/SoulTree";
+import { clearAll, hostScope, kv, saveCached } from "./store/db";
 
 vi.mock("./screens/SoulTree", () => ({
   SoulTree: ({ credit, skillTree, onCreditChange }: SoulTreeProps) => (
@@ -28,6 +29,15 @@ const OWNER_CONN: Connection = {
   name: "web:owner",
   permissions: ["read", "check_in", "manage", "confirm"],
   role: "owner",
+};
+
+const PASSKEY_CONN: Connection = {
+  bridge: "https://host.example.test",
+  credential: "",
+  connectionId: "conn-passkey",
+  name: "laptop",
+  permissions: ["read", "check_in", "manage", "confirm"],
+  auth: "passkey",
 };
 
 const EMPTY_SKILL_TREE: SkillTree = {
@@ -63,11 +73,12 @@ const CAPS_WITH_RAGA: HostCapabilities = {
 };
 
 describe("App", () => {
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
     setPlatformForTest(null);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    await clearAll();
   });
 
   async function renderTree() {
@@ -170,5 +181,27 @@ describe("App", () => {
     }
     expect(within(mobileNav).queryByText(/^Domains$/i)).not.toBeInTheDocument();
     expect(within(mobileNav).queryByRole("button", { name: /Raga/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps a saved passkey session in the offline cached view when startup whoami cannot reach the bridge", async () => {
+    await kv.set("connection", PASSKEY_CONN);
+    await saveCached(hostScope(PASSKEY_CONN), "skillTree", { ...EMPTY_SKILL_TREE, points: 12 });
+    await saveCached(hostScope(PASSKEY_CONN), "tasks", []);
+    await saveCached(hostScope(PASSKEY_CONN), "completions", []);
+    setPlatformForTest(createWebPlatformBridge());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    render(<App />);
+
+    expect(await screen.findByText("all / 12")).toBeInTheDocument();
+    expect(screen.getByTestId("soul-tree-stub")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in with a passkey" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Sign in to Atma" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
 });
