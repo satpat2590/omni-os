@@ -13,7 +13,7 @@ guide for the mental side of the Soul Tree.
 ## Quizzes
 
 Ask the guide to quiz you for a short check in chat. The guide writes and marks it, so it counts for nothing:
-no points, no proof, no level. With an agent that reads images, you can draw characters and send the picture.
+no points, no proof, no level.
 
 ## What happens in an exam
 

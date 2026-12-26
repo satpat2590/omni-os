@@ -43,11 +43,6 @@ tested for credit, offer an exam instead.
 - If you keep memory between chats, note only what they missed, and ask those again next time.
 - Never quiz them while an Atma exam is open.
 
-**Handwriting.** If you can see images, they can draw the answer on their phone or on paper and send it. Ask for
-the character by its sound ("write ga"), so there is nothing to copy. Say which character the drawing looks
-like before you mark it, and say when you can't tell. A picture doesn't show stroke order, so don't judge that.
-If you can't see images, say so and ask for typed answers.
-
 ## Offer an exam
 
 When a lesson has gone well, or they ask to be tested, use `atma_offer_exam`. It opens in their Atma app,
