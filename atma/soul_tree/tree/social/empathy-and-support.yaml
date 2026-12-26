@@ -1,0 +1,133 @@
+nodes:
+  - id: social/empathy-and-support
+    name: Empathy and Support
+    category: social
+    parent: null
+    description: Developing emotional attunement, compassionate presence, inclusion, and mutual-support practices.
+    outcome: I intend to be a caring presence.
+    includes:
+      - Developing emotional attunement and compassionate presence
+      - Inclusion and mutual-support practices
+    excludes:
+      - Nurturing bonds with parents (use social/family)
+      - Practicing vulnerability and responsiveness (use social/romantic-and-partner/emotional-intimacy-and-trust)
+    examples:
+      - Check in on someone who is struggling
+      - Practice taking another's perspective
+      - Learn how to offer support without fixing
+      - Notice who has been quiet lately
+      - Learn about compassion fatigue
+    governance: null
+  - id: social/empathy-and-support/celebrating-others-milestones
+    name: Celebrating Others' Milestones
+    category: social
+    parent: social/empathy-and-support
+    description: Recognizing promotions, births, recoveries, and personal wins with genuine enthusiasm.
+    outcome: I intend to celebrate other people.
+    includes:
+      - Recognizing promotions and births
+      - Recoveries and personal wins with genuine enthusiasm
+    excludes:
+      - Expressing specific and timely thanks to colleagues (use social/empathy-and-support/gratitude-and-appreciation-practice)
+      - Championing deserving colleagues for stretch opportunities (use social/professional-network/sponsorship-and-career-advocacy)
+    examples:
+      - Send congratulations on a promotion
+      - Plan a small celebration for a friend
+      - Remember colleagues' work anniversaries
+      - Toast a friend's recovery
+      - Celebrate a teammate's launch
+    governance: null
+  - id: social/empathy-and-support/emotional-intelligence
+    name: Emotional Intelligence
+    category: social
+    parent: social/empathy-and-support
+    description: Reading emotional cues accurately, naming feelings, and responding with grounded empathy.
+    outcome: I intend to read and respond to feelings.
+    includes:
+      - Reading emotional cues accurately and naming feelings
+      - Responding with grounded empathy
+    excludes:
+      - Holding space for bereaved or struggling loved ones without rushing to fix (use social/empathy-and-support/grief-and-crisis-companionship)
+      - Cognitive reappraisal and naming emotional triggers (use mental/mindfulness-and-focus/emotional-regulation)
+    examples:
+      - Name the feeling behind a complaint
+      - Practice reflecting emotions back
+      - Ask how someone feels before advising
+      - Notice my tone in a tense talk
+      - Study facial expressions
+    governance: null
+  - id: social/empathy-and-support/gratitude-and-appreciation-practice
+    name: Gratitude and Appreciation Practice
+    category: social
+    parent: social/empathy-and-support
+    description: Expressing specific, timely thanks to colleagues, family, mentors, and community helpers.
+    outcome: I intend to thank people specifically.
+    includes:
+      - Expressing specific, timely thanks to colleagues and family
+      - Mentors and community helpers
+    excludes:
+      - Recognizing promotions and births (use social/empathy-and-support/celebrating-others-milestones)
+      - Daily written introspection and morning pages (use mental/mindfulness-and-focus/meditation-and-reflection/reflective-and-gratitude-journaling)
+    examples:
+      - Thank a colleague by name for one thing
+      - Write to a teacher who helped me
+      - Tell my family what I appreciate
+      - Send one appreciation a day
+      - Thank the building staff
+    governance: null
+  - id: social/empathy-and-support/grief-and-crisis-companionship
+    name: Grief and Crisis Companionship
+    category: social
+    parent: social/empathy-and-support
+    description: Holding space for bereaved or struggling loved ones without rushing to fix.
+    outcome: I intend to stay with people in grief.
+    includes:
+      - Holding space for bereaved or struggling loved ones without rushing to fix
+    excludes:
+      - Participating in or facilitating mutual-support (use social/empathy-and-support/peer-support-circles)
+      - Showing up for a friend during illness and grief (use social/friendships/supporting-friends-through-hardship)
+    examples:
+      - Sit with a grieving friend
+      - Bring a meal to a bereaved family
+      - Learn what not to say after a loss
+      - Call on the anniversary of a death
+      - Learn suicide-prevention first response
+    governance: null
+  - id: social/empathy-and-support/inclusion-and-allyship
+    name: Inclusion and Allyship
+    category: social
+    parent: social/empathy-and-support
+    description: Listening across lived experiences, widening participation, and advocating for fairness.
+    outcome: I intend to include everyone fairly.
+    includes:
+      - Listening across lived experiences and widening participation
+      - Advocating for fairness
+    excludes:
+      - Participating in or facilitating mutual-support (use social/empathy-and-support/peer-support-circles)
+      - Contributing to shared communities through mutual aid (use social/community-and-volunteering)
+    examples:
+      - Learn a colleague's preferred pronouns
+      - Interrupt a biased remark
+      - Amplify an overlooked idea
+      - Attend an inclusion workshop
+      - Make an event accessible
+    governance: null
+  - id: social/empathy-and-support/peer-support-circles
+    name: Peer Support Circles
+    category: social
+    parent: social/empathy-and-support
+    description: Participating in or facilitating mutual-support, recovery, or life-transition groups.
+    outcome: I intend to give and get support in a group.
+    includes:
+      - Taking part in or facilitating mutual-support groups
+      - Recovery and life-transition groups
+    excludes:
+      - Listening across lived experiences (use social/empathy-and-support/inclusion-and-allyship)
+      - Showing up for a friend during illness and grief (use social/friendships/supporting-friends-through-hardship)
+    examples:
+      - Attend a recovery meeting
+      - Join a new-parents support group
+      - Facilitate a peer circle
+      - Share honestly in my group
+      - Start a grief support circle
+    governance: null

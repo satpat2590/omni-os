@@ -34,16 +34,24 @@ DEFAULT_MAX_LINES = 400
 SOUL_TREE_MAX_LINES = 1200
 
 SOUL_TREE_YAML_PATH = "atma/soul_tree/omni_soul_tree.yaml"
+SOUL_TREE_SHARDS_PREFIX = "atma/soul_tree/tree/"
 
 # Soul Tree YAML + benchmark/snapshot expansion globs eligible for SOUL_TREE_MAX_LINES
 # when the diff is purely within the `soul-tree` domain and Drift Tier is 0 or 1.
 SOUL_TREE_EXPANSION_GLOBS: tuple[str, ...] = (
     "atma/soul_tree/*.yaml",
+    "atma/soul_tree/tree/**/*.yaml",
     "atma/soul_tree/soul-tree-pack.json",
     "atma/soul_tree/PACKAGES.md",
     "atma/soul_tree/snapshots/*.json",
     "atma/api/utils/classifiers/benchmark*.json",
 )
+
+
+def is_soul_tree_path(path: str) -> bool:
+    """Return True for the Soul Tree index YAML or any per-L1 shard YAML file."""
+    norm = _normalize_path(path)
+    return norm == SOUL_TREE_YAML_PATH or (norm.startswith(SOUL_TREE_SHARDS_PREFIX) and norm.endswith(".yaml"))
 
 # High-risk paths grouped by category. Each entry is (pattern, category_label).
 HIGH_RISK_RULES: tuple[tuple[str, str], ...] = (
@@ -474,10 +482,44 @@ def _evaluate_soul_tree_drift_stdlib(base_yaml: str, head_yaml: str) -> tuple[in
     return 0, []
 
 
+def _parse_shard_list_stdlib(yaml_text: str) -> list[str]:
+    """Extract top-level ``shards:`` relative YAML paths without requiring PyYAML."""
+    shards: list[str] = []
+    in_shards = False
+    for raw in yaml_text.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            in_shards = stripped.startswith("shards:")
+            continue
+        if in_shards and stripped.startswith("- "):
+            item = stripped[2:].strip().strip('"').strip("'")
+            if item:
+                shards.append(item)
+    return shards
+
+
+def _load_tree_files_from_git(repo_root: Path, rev: str, index_yaml: str) -> dict[str, str]:
+    """Load the index YAML plus every shard referenced by ``shards:`` at ``rev``."""
+    files: dict[str, str] = {"omni_soul_tree.yaml": index_yaml}
+    for rel in _parse_shard_list_stdlib(index_yaml):
+        if rel.startswith("/") or ".." in Path(rel).parts:
+            continue
+        content = _git_show_file(repo_root, rev, f"atma/soul_tree/{rel}")
+        if content is not None:
+            files[rel] = content
+    return files
+
+
 def _evaluate_soul_tree_drift_via_atma(
     repo_root: Path,
     base_yaml: str,
     head_yaml: str,
+    *,
+    base_files: dict[str, str] | None = None,
+    head_files: dict[str, str] | None = None,
 ) -> tuple[int, list[str]] | None:
     """Evaluate drift using canonical ``atma.soul_tree.drift`` (in-process or repo venv)."""
     atma_root = (
@@ -493,10 +535,20 @@ def _evaluate_soul_tree_drift_via_atma(
         policy_file = atma_root / "atma" / "soul_tree" / "drift_policy.yaml"
 
     with tempfile.TemporaryDirectory(prefix="omni-review-drift-") as tmpdir:
-        base_path = Path(tmpdir) / "base.yaml"
-        head_path = Path(tmpdir) / "head.yaml"
-        base_path.write_text(base_yaml, encoding="utf-8")
-        head_path.write_text(head_yaml, encoding="utf-8")
+        base_dir = Path(tmpdir) / "base"
+        head_dir = Path(tmpdir) / "head"
+        base_dir.mkdir(parents=True, exist_ok=True)
+        head_dir.mkdir(parents=True, exist_ok=True)
+        base_path = base_dir / "omni_soul_tree.yaml"
+        head_path = head_dir / "omni_soul_tree.yaml"
+        for rel, content in (base_files or {"omni_soul_tree.yaml": base_yaml}).items():
+            dest = base_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(content, encoding="utf-8")
+        for rel, content in (head_files or {"omni_soul_tree.yaml": head_yaml}).items():
+            dest = head_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(content, encoding="utf-8")
 
         # 1. Try in-process when PyYAML is available.
         try:
@@ -551,14 +603,30 @@ def _evaluate_soul_tree_drift_via_atma(
         return None
 
 
+def _combine_nodes_stdlib(files: dict[str, str]) -> str:
+    """Concatenate ``nodes:`` blocks across index + shard files for pure-stdlib drift diffing."""
+    index = files.get("omni_soul_tree.yaml", "")
+    extra_blocks: list[str] = []
+    for rel in sorted(files):
+        if rel == "omni_soul_tree.yaml":
+            continue
+        for line in files[rel].splitlines():
+            if line.strip() == "nodes:":
+                continue
+            extra_blocks.append(line)
+    if not extra_blocks:
+        return index
+    return index.rstrip() + "\nnodes:\n" + "\n".join(extra_blocks) + "\n"
+
+
 def compute_soul_tree_drift(
     repo_root: Path,
     diff_range: str,
     changed_files: Iterable[str],
 ) -> tuple[int | None, list[str]]:
-    """Compute ``(soul_tree_drift_tier, reasons)`` if ``omni_soul_tree.yaml`` changed in ``diff_range``."""
+    """Compute ``(soul_tree_drift_tier, reasons)`` if the Soul Tree index or any shard changed."""
     files = {_normalize_path(f) for f in changed_files}
-    if SOUL_TREE_YAML_PATH not in files:
+    if not any(is_soul_tree_path(f) for f in files):
         return None, []
 
     base_rev, head_rev = _resolve_diff_endpoints(repo_root, diff_range)
@@ -570,11 +638,19 @@ def compute_soul_tree_drift(
     if base_yaml is None:
         return 2, [f"{SOUL_TREE_YAML_PATH} was newly introduced (no baseline in {base_rev})"]
 
-    via_atma = _evaluate_soul_tree_drift_via_atma(repo_root, base_yaml, head_yaml)
+    base_files = _load_tree_files_from_git(repo_root, base_rev, base_yaml)
+    head_files = _load_tree_files_from_git(repo_root, head_rev, head_yaml)
+
+    via_atma = _evaluate_soul_tree_drift_via_atma(
+        repo_root, base_yaml, head_yaml, base_files=base_files, head_files=head_files
+    )
     if via_atma is not None:
         return via_atma
 
-    return _evaluate_soul_tree_drift_stdlib(base_yaml, head_yaml)
+    return _evaluate_soul_tree_drift_stdlib(
+        _combine_nodes_stdlib(base_files),
+        _combine_nodes_stdlib(head_files),
+    )
 
 
 def _script_path(repo_root: Path, name: str) -> Path:

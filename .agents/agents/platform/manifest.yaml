@@ -22,6 +22,7 @@ allowed_globs:
 
 denied_globs:
   - "atma/soul_tree/omni_soul_tree.yaml"
+  - "atma/soul_tree/tree/**"
   - ".env"
   - "**/*.env"
 

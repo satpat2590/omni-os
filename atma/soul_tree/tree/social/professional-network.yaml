@@ -1,0 +1,256 @@
+nodes:
+  - id: social/professional-network
+    name: Professional Network
+    category: social
+    parent: null
+    description: Cultivating long-term professional relationships, industry reputation, and peer visibility.
+    outcome: I intend to maintain and grow my professional network.
+    includes:
+      - Broad relationship-tracking CRM updates, curating professional contacts, and staying visible in one's field
+      - Strategic professional networking spanning events and outreach
+    excludes:
+      - Attending meetups/conferences (use events-and-meetups) or 1:1 outreach (use peer-outreach)
+      - Applying for jobs or updating a resume (use financial/income-and-career/career-and-interviews)
+    examples:
+      - Update professional contact list with recent introductions
+      - Share helpful industry insights with former colleagues
+      - Make a warm email introduction between two peers
+      - Audit professional community memberships for the year
+      - Maintain quarterly touchpoints with key industry allies
+    governance: null
+  - id: social/professional-network/alumni-and-cohort-communities
+    name: Alumni and Cohort Communities
+    category: social
+    parent: social/professional-network
+    description: Staying active in university alumni chapters, fellowship cohorts, accelerator groups, and former-colleague
+      networks.
+    outcome: I intend to stay connected with alumni and cohort peers across career stages.
+    includes:
+      - Participating in alumni chapters, bootcamp cohorts, and fellowship reunions
+      - Contributing updates and peer help inside former-employer alumni groups
+    excludes:
+      - General industry conferences with strangers (use social/professional-network/events-and-meetups)
+      - Local neighborhood or civic clubs outside career/education cohorts (use social/community-and-volunteering/civic-and-local-groups)
+    examples:
+      - Attend the regional university alumni mixer downtown
+      - Post a career milestone update in the fellowship cohort forum
+      - Reconnect with three classmates from the graduate program directory
+      - Volunteer to organize an annual former-team alumni reunion dinner
+      - Answer a younger alumnus's career transition question in the chapter Slack
+    governance: null
+  - id: social/professional-network/client-and-stakeholder-relations
+    name: Client and Stakeholder Relations
+    category: social
+    parent: social/professional-network
+    description: Building durable trust with external clients, executive sponsors, and partner organizations through proactive
+      alignment and reliability.
+    outcome: I intend to cultivate trusted, resilient relationships with clients and key stakeholders.
+    includes:
+      - Quarterly partner check-ins, executive alignment briefings, and managing expectations
+      - Maintaining long-term client rapport and navigating cross-org stakeholder interests
+    excludes:
+      - Prospecting cold leads or closing pipeline revenue deals (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Casual peer coffee chats outside formal partner roles (use social/professional-network/peer-outreach)
+    examples:
+      - Hold a quarterly relationship health check-in with an anchor client
+      - Align project expectations with cross-departmental executive sponsors early
+      - Send a proactive milestone update before a partner has to ask
+      - Map key stakeholder priorities ahead of a joint organizational launch
+      - Debrief a completed engagement with a client to strengthen long-term trust
+    tag_dependencies:
+      - social/communication-and-mentorship/persuasion-and-rhetoric
+    governance: null
+  - id: social/professional-network/events-and-meetups
+    name: Events and Meetups
+    category: social
+    parent: social/professional-network
+    description: Attending professional meetups, industry conferences, workshops, panels, and peer mixers.
+    outcome: I intend to attend a professional event or industry meetup.
+    includes:
+      - Local tech/design/finance meetups, industry summits, conference hallway tracks, and alumni mixers
+      - RSVPing and showing up to meet industry peers in person
+    excludes:
+      - 1:1 coffee chats or LinkedIn DMs (use social/professional-network/peer-outreach)
+      - Giving a prepared keynote speech (use social/communication-and-mentorship/public-speaking)
+    examples:
+      - Attend a networking event
+      - Go to the local Python developers meetup
+      - Register for the autumn systems engineering summit
+      - Attend university alumni professional mixer
+      - Join an evening product builders panel discussion
+    governance: null
+  - id: social/professional-network/events-and-meetups/conferences-and-summits
+    name: Conferences and Summits
+    category: social
+    parent: social/professional-network/events-and-meetups
+    description: Attending industry conferences, hallway tracks, and multi-day professional gatherings.
+    outcome: I intend to make the most of conferences.
+    includes:
+      - Attending industry conferences and hallway tracks
+      - Multi-day professional gatherings
+    excludes:
+      - Neighborhood tech, founder and craft meetups (use social/professional-network/events-and-meetups/local-meetups-and-mixers)
+      - Organizing milestones and weddings (use social/hospitality-and-etiquette/event-planning-and-coordination)
+    examples:
+      - Pick sessions for the conference
+      - Talk to five new people at a summit
+      - Follow up after the conference
+      - Volunteer at a conference
+      - Submit a conference meetup
+    governance: null
+  - id: social/professional-network/events-and-meetups/local-meetups-and-mixers
+    name: Local Meetups and Mixers
+    category: social
+    parent: social/professional-network/events-and-meetups
+    description: Joining neighborhood tech, founder, or craft meetups and evening peer mixers.
+    outcome: I intend to meet peers locally.
+    includes:
+      - Neighborhood tech, founder and craft meetups
+      - Evening peer mixers
+    excludes:
+      - Attending industry conferences (use social/professional-network/events-and-meetups/conferences-and-summits)
+      - Planning board-game nights and group hikes (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Go to a local tech meetup
+      - Attend a founder mixer
+      - Introduce myself to three people
+      - Host a small craft meetup
+      - Go to a chamber of commerce mixer
+    governance: null
+  - id: social/professional-network/mastermind-and-peer-advisory-groups
+    name: Mastermind and Peer Advisory Groups
+    category: social
+    parent: social/professional-network
+    description: Participating in recurring founder, executive, or craft peer accountability circles.
+    outcome: I intend to grow with a peer group.
+    includes:
+      - Recurring founder and executive peer groups
+      - Craft peer accountability circles
+    excludes:
+      - Building durable trust with external clients (use social/professional-network/client-and-stakeholder-relations)
+      - Holding structured advisory sessions (use social/communication-and-mentorship/mentoring-and-coaching/peer-advising-and-office-hours)
+    examples:
+      - Join a mastermind
+      - Prepare my update for the peer group
+      - Share a challenge in a hot seat
+      - Follow up on commitments
+      - Start a founder circle
+    governance: null
+  - id: social/professional-network/peer-outreach
+    name: Peer Outreach
+    category: social
+    parent: social/professional-network
+    description: One-on-one coffee chats, LinkedIn messages, informational interviews, and staying in touch with colleagues.
+    outcome: I intend to reach out to a colleague, peer, or professional contact.
+    includes:
+      - Scheduling 1:1 coffee chats with founders/colleagues, LinkedIn outreach, and thank-you follow-ups
+      - Reconnecting with former managers, alumni, or domain experts
+    excludes:
+      - Group industry events and conferences (use events-and-meetups)
+      - Social dinners with personal friends (use social/friendships)
+    examples:
+      - Schedule coffee chat with a fellow engineer
+      - Message a former colleague on LinkedIn to reconnect
+      - Send follow-up thank-you note after an informational chat
+      - Reach out to an alum working in climate tech
+      - Catch up over lunch with a past teammate
+    governance: null
+  - id: social/professional-network/peer-outreach/coffee-chats-and-catch-ups
+    name: Coffee Chats and Catch-Ups
+    category: social
+    parent: social/professional-network/peer-outreach
+    description: One-on-one informal lunches, coffee meetings, and keeping warm ties with peers.
+    outcome: I intend to keep professional ties warm.
+    includes:
+      - One-on-one informal lunches and coffee meetings
+      - Keeping warm ties with peers
+    excludes:
+      - Reaching out to practitioners in new domains to learn about roles and craft (use social/professional-network/peer-outreach/informational-interviews)
+      - Intentionally meeting compatible new people (use social/friendships/making-new-friends)
+    examples:
+      - Have coffee with a former colleague
+      - Schedule a catch-up lunch
+      - Message two contacts a week
+      - Meet someone from another team
+      - Keep notes on contacts
+    governance: null
+  - id: social/professional-network/peer-outreach/informational-interviews
+    name: Informational Interviews
+    category: social
+    parent: social/professional-network/peer-outreach
+    description: Reaching out to practitioners in new domains to learn about roles and craft.
+    outcome: I intend to learn about work by asking.
+    includes:
+      - Reaching out to practitioners in new domains to learn about roles and craft
+    excludes:
+      - One-on-one informal lunches and coffee meetings (use social/professional-network/peer-outreach/coffee-chats-and-catch-ups)
+      - Practicing business cases and portfolio walkthroughs (use financial/income-and-career/career-and-interviews/case-and-role-specific-interviews)
+    examples:
+      - Request an informational interview
+      - Prepare questions for a data scientist
+      - Talk to someone in the job I want
+      - Send a thank-you after the chat
+      - Interview three people about nursing careers
+    also_in:
+      - financial/income-and-career/career-and-interviews
+    governance: null
+  - id: social/professional-network/public-professional-visibility
+    name: Public Professional Visibility
+    category: social
+    parent: social/professional-network
+    description: Sharing helpful insights, open discussions, and thoughtful commentary in industry forums.
+    outcome: I intend to be known for useful work.
+    includes:
+      - Sharing helpful insights and open discussions
+      - Thoughtful commentary in industry forums
+    excludes:
+      - One-on-one coffee chats and LinkedIn messages (use social/professional-network/peer-outreach)
+      - Moderating forums and welcoming contributors (use social/community-and-volunteering/open-source-and-online-communities)
+    examples:
+      - Post an insight on LinkedIn
+      - Comment thoughtfully in my field
+      - Share a lesson from a project
+      - Answer a question in an industry forum
+      - Offer to be a podcast guest
+    also_in:
+      - financial/income-and-career/personal-brand-and-career-portfolio
+    governance: null
+  - id: social/professional-network/sponsorship-and-career-advocacy
+    name: Sponsorship and Career Advocacy
+    category: social
+    parent: social/professional-network
+    description: Championing deserving colleagues for stretch opportunities, speaking slots, and promotions.
+    outcome: I intend to open doors for others.
+    includes:
+      - Championing colleagues for stretch opportunities and speaking slots
+      - Making the case for a colleague's promotion
+    excludes:
+      - Attending professional meetups (use social/professional-network/events-and-meetups)
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+    examples:
+      - Recommend a colleague for a stretch role
+      - Nominate a teammate for an award
+      - Put someone forward to speak
+      - Advocate for a report's promotion
+      - Credit a colleague in front of leaders
+    governance: null
+  - id: social/professional-network/warm-introductions-and-referrals
+    name: Warm Introductions and Referrals
+    category: social
+    parent: social/professional-network
+    description: Making thoughtful double-opt-in introductions, writing strong endorsement referrals, and connecting complementary
+      people in your network.
+    outcome: I intend to connect people thoughtfully through generous introductions and referrals.
+    includes:
+      - Writing double-opt-in intro emails and tailored referral endorsements
+      - Matching job candidates, founders, or collaborators with helpful contacts
+    excludes:
+      - One-on-one catch-up outreach for yourself (use social/professional-network/peer-outreach)
+      - Attending large networking panels or mixers (use social/professional-network/events-and-meetups)
+    examples:
+      - Request double opt-in before introducing a founder to a domain advisor
+      - Write a detailed referral endorsement for a former colleague's role
+      - Draft a crisp forwardable blurb to make an introduction effortless
+      - Connect two peers solving complementary problems in different industries
+      - Follow up with a thank-you note after a warm referral lands an interview
+    governance: null

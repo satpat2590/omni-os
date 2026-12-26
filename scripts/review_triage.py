@@ -23,6 +23,7 @@ SEVERITY = {name: index for index, name in enumerate(OUTCOMES)}
 
 STRUCTURAL_GLOBS = (
     "atma/soul_tree/*.yaml",
+    "atma/soul_tree/tree/**/*.yaml",
     "atma/soul_tree/soul-tree-pack.json",
     "atma/soul_tree/snapshots/*.json",
     "atma/soul_tree/dokim_groups.yaml",

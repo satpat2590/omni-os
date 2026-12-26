@@ -252,9 +252,11 @@ def test_validate_catches_bad_entries(entry, message):
 
 
 def test_pack_ships_its_own_catalog(tmp_path, monkeypatch):
+    from atma.soul_tree.schema import save_tree
+
     pack = tmp_path / "pack"
     pack.mkdir()
-    shutil.copy(TREE, pack / "tree.yaml")
+    save_tree(load_tree(TREE), pack / "tree.yaml", sharded=False)
     doc = {"version": 1, "revision": 1, "entries": [
         {"phrase": "Climb the stairs", "nodes": ["physical/endurance"], "kind": "routine"}]}
     (pack / "my_catalog.yaml").write_text(yaml.safe_dump(doc), encoding="utf-8")

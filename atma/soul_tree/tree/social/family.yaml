@@ -1,0 +1,311 @@
+nodes:
+  - id: social/family
+    name: Family
+    category: social
+    parent: null
+    description: Nurturing bonds with parents, siblings, children, and extended relatives through calls, visits, and traditions.
+    outcome: I intend to connect with or care for family members.
+    includes:
+      - Calling mom, dad, siblings, or grandparents, and planning family dinners, holidays, or birthdays
+      - Organizing family visits, reunions, and shared milestones
+    excludes:
+      - Hangouts with non-family friends (use social/friendships) or partner dates (use social/romantic-and-partner)
+      - Passively photographing a relative's sports lesson without social focus (abstain)
+    examples:
+      - Call mom
+      - Call dad
+      - Plan sibling birthday dinner with relatives
+      - Video chat with grandparents on Sunday afternoon
+      - Coordinate holiday travel visit home to family
+    governance: null
+  - id: social/family/aging-parent-caregiving
+    name: Aging Parent Caregiving
+    category: social
+    parent: social/family
+    description: Supporting elderly parents or older relatives with medical appointments, home safety, mobility logistics,
+      and compassionate elder care.
+    outcome: I intend to care for aging parents with dignity, coordination, and steadiness.
+    includes:
+      - Coordinating elder medical visits, medication organizers, and home accessibility checks
+      - Sharing caregiving shifts with siblings and supporting senior independence
+    excludes:
+      - Raising children or kids' schooling (use social/family/parenting)
+      - Legal wills, trusts, or beneficiary paperwork (use financial/estate-planning)
+    examples:
+      - Accompany an aging parent to their cardiology follow-up and take notes
+      - Install hallway grab bars and brighter nightlights at a parent's house
+      - Organize a shared sibling calendar for weekly elder care check-ins
+      - Review a parent's weekly pill organizer and pharmacy refill schedule
+      - Research local senior transportation options for routine errands
+    governance: null
+  - id: social/family/co-parenting-coordination
+    name: Co-Parenting Coordination
+    category: social
+    parent: social/family
+    description: Aligning schedules, shared values, and respectful communication across households.
+    outcome: I intend to parent well across two homes.
+    includes:
+      - Aligning schedules and shared values
+      - Respectful communication across households
+    excludes:
+      - 'Raising and caring for children: routines (use social/family/parenting)'
+      - Coordinating joint expenses and split accounts (use financial/budgeting-and-cashflow/shared-household-budgeting)
+    examples:
+      - Agree on a custody calendar
+      - Share school updates with my co-parent
+      - Plan a calm handoff
+      - Align house rules across homes
+      - Settle holiday schedules early
+    governance: null
+  - id: social/family/extended-family
+    name: Extended Family
+    category: social
+    parent: social/family
+    description: 'Relationships with relatives beyond the immediate household: grandparents, siblings, cousins, and in-laws.'
+    outcome: I intend to maintain relationships with extended family.
+    includes:
+      - Keeping in touch with grandparents, siblings, cousins, and in-laws
+      - Organizing reunions, holiday gatherings, and family check-ins
+    excludes:
+      - Day-to-day parenting of one's own children (use social/family/parenting)
+      - Non-family friendships (use social/friendships)
+    examples:
+      - Call a grandparent on the weekend
+      - Plan a holiday visit with cousins
+      - Organize a family reunion
+      - Check in on an elderly aunt
+      - Catch up with a sibling over video call
+    governance: null
+  - id: social/family/extended-family/family-reunions-and-visits
+    name: Family Reunions and Visits
+    category: social
+    parent: social/family/extended-family
+    description: Coordinating multi-family get-togethers, milestone birthdays, and cross-country visits.
+    outcome: I intend to bring the wider family together.
+    includes:
+      - Coordinating multi-family get-togethers and milestone birthdays
+      - Cross-country visits
+    excludes:
+      - Regular calls and shared trips (use social/family/extended-family/sibling-and-cousin-bonds)
+      - Planning annual friend reunions (use social/friendships/friend-group-rituals-and-trips)
+    examples:
+      - Plan the family reunion
+      - Book a visit to my grandparents
+      - Organize grandma's 80th
+      - Coordinate flights with cousins
+      - Host relatives for a weekend
+    governance: null
+  - id: social/family/extended-family/in-law-relationships
+    name: In-Law Relationships
+    category: social
+    parent: social/family/extended-family
+    description: Building warmth, healthy boundaries, and mutual respect with a partner's family.
+    outcome: I intend to build warmth with my in-laws.
+    includes:
+      - Building warmth and healthy boundaries
+      - Mutual respect with a partner's family
+    excludes:
+      - Regular calls and shared trips (use social/family/extended-family/sibling-and-cousin-bonds)
+      - Attending couples workshops and premarital prep (use social/romantic-and-partner/relationship-growth-and-counseling)
+    examples:
+      - Call my mother-in-law
+      - Plan dinner with my in-laws
+      - Set a kind boundary about visits
+      - Learn my father-in-law's stories
+      - Help my in-laws with their garden
+    governance: null
+  - id: social/family/extended-family/sibling-and-cousin-bonds
+    name: Sibling and Cousin Bonds
+    category: social
+    parent: social/family/extended-family
+    description: Regular calls, shared trips, and staying invested in brothers, sisters, and cousins.
+    outcome: I intend to stay close to siblings and cousins.
+    includes:
+      - Regular calls, shared trips and staying invested in brothers
+      - Sisters and cousins
+    excludes:
+      - Coordinating multi-family get-togethers (use social/family/extended-family/family-reunions-and-visits)
+      - Navigating generational differences (use social/family/family-communication-and-repair)
+    examples:
+      - Call my brother every Sunday
+      - Plan a sisters' trip
+      - Start a cousins group chat
+      - Visit my sibling's new place
+      - Send my cousin a birthday video
+    governance: null
+  - id: social/family/family-communication-and-repair
+    name: Family Communication and Repair
+    category: social
+    parent: social/family
+    description: Navigating generational differences, family tensions, and honest check-ins with relatives.
+    outcome: I intend to talk honestly as a family.
+    includes:
+      - Navigating generational differences and family tensions
+      - Honest check-ins with relatives
+    excludes:
+      - 'Relationships with relatives beyond the immediate household: grandparents (use social/family/extended-family)'
+      - Making up with a partner after an argument (use social/romantic-and-partner/couples-conflict-repair)
+    examples:
+      - Hold a family meeting
+      - Repair things with my dad
+      - Discuss an old hurt calmly
+      - Ask my mother how she's really doing
+      - Agree on how we handle disagreements
+    governance: null
+  - id: social/family/family-history-and-storytelling
+    name: Family History and Storytelling
+    category: social
+    parent: social/family
+    description: Recording relatives' stories, preserving heirlooms, and sharing multi-generational heritage.
+    outcome: I intend to keep our family's story.
+    includes:
+      - Recording relatives' stories and preserving heirlooms
+      - Sharing multi-generational heritage
+    excludes:
+      - Creating and preserving meaningful family holiday rituals (use social/family/family-traditions-and-rituals)
+      - Coordinating multi-family get-togethers (use social/family/extended-family/family-reunions-and-visits)
+    examples:
+      - Record my grandfather's stories
+      - Build a family tree
+      - Scan old family photos
+      - Write down a family recipe's story
+      - Interview an older relative
+    governance: null
+  - id: social/family/family-traditions-and-rituals
+    name: Family Traditions and Rituals
+    category: social
+    parent: social/family
+    description: Creating and preserving meaningful family holiday rituals, Sunday dinners, annual celebrations, and intergenerational
+      keepsakes.
+    outcome: I intend to nurture shared family traditions that anchor belonging across generations.
+    includes:
+      - Planning annual holiday rituals, milestone birthdays, and recurring Sunday family meals
+      - Recording family recipes, photo albums, and cherished seasonal customs
+    excludes:
+      - Day-to-day child homework or discipline routines (use social/family/parenting)
+      - Elder medical caregiving logistics (use social/family/aging-parent-caregiving)
+    examples:
+      - Host the monthly Sunday afternoon multigenerational family dinner
+      - Compile grandmother's handwritten holiday recipes into a family keepsake book
+      - Plan the annual autumn apple-picking ritual with the whole family
+      - Record audio stories of older relatives recounting childhood memories
+      - Curate a yearly printed photo album celebrating family milestones
+    governance: null
+  - id: social/family/parenting
+    name: Parenting
+    category: social
+    parent: social/family
+    description: 'Raising and caring for children: routines, education, discipline, and family time.'
+    outcome: I intend to plan or handle parenting responsibilities.
+    includes:
+      - Parenting that spans routines, rules and family time
+      - Parenting books and classes
+    excludes:
+      - Maintaining adult family relationships (use social/family or social/family/extended-family)
+      - Volunteering or mentoring non-family youth (use social/community-and-volunteering/volunteering-and-service)
+    examples:
+      - Plan the weekly kids schedule
+      - Take a parenting class
+      - Spend more time with my kids
+      - Read a parenting book
+      - Agree on parenting rules with my co-parent
+    governance: null
+  - id: social/family/parenting/early-childhood-nurturing
+    name: Early Childhood Nurturing
+    category: social
+    parent: social/family/parenting
+    description: Infant and toddler attachment routines, play, sleep transitions, and developmental bonding.
+    outcome: I intend to nurture a baby or toddler.
+    includes:
+      - Infant and toddler attachment routines and play
+      - Sleep transitions and developmental bonding
+    excludes:
+      - Setting calm household boundaries (use social/family/parenting/positive-guidance-and-discipline)
+      - Lifespan cognitive and attachment (use mental/social-sciences/psychology/developmental-psychology)
+    examples:
+      - Do tummy time
+      - Read to the baby at bedtime
+      - Follow a toddler nap routine
+      - Play on the floor for 20 minutes
+      - Practice responsive soothing
+      - Read a parenting book on toddler sleep
+    governance: null
+  - id: social/family/parenting/learning-and-school-support
+    name: Learning and School Support
+    category: social
+    parent: social/family/parenting
+    description: Reading together, homework guidance, teacher conferences, and nurturing curiosity.
+    outcome: I intend to support my child's learning.
+    includes:
+      - Reading together and homework guidance
+      - Teacher conferences and nurturing curiosity
+    excludes:
+      - Supporting adolescents' independence (use social/family/parenting/teen-mentorship-and-autonomy)
+      - Volunteer tutoring and after-school mentoring (use social/community-and-volunteering/volunteering-and-service/youth-and-literacy-volunteering)
+    examples:
+      - Help with math homework
+      - Read together every night
+      - Meet my child's teacher
+      - Set up a homework routine
+      - Practice spelling words together
+      - Help with school homework and projects
+    governance: null
+  - id: social/family/parenting/positive-guidance-and-discipline
+    name: Positive Guidance and Discipline
+    category: social
+    parent: social/family/parenting
+    description: Setting calm household boundaries, emotional coaching, and age-appropriate consequences.
+    outcome: I intend to guide behavior calmly.
+    includes:
+      - Setting calm household boundaries and emotional coaching
+      - Age-appropriate consequences
+    excludes:
+      - Supporting adolescents' independence (use social/family/parenting/teen-mentorship-and-autonomy)
+      - Aligning schedules and shared values (use social/family/co-parenting-coordination)
+    examples:
+      - Set a clear screen-time rule
+      - Use natural consequences
+      - Stay calm in a tantrum
+      - Practice emotion coaching
+      - Agree on bedtime rules
+      - Set screen-time rules for the kids
+    governance: null
+  - id: social/family/parenting/quality-family-play-and-outings
+    name: Quality Family Play and Outings
+    category: social
+    parent: social/family/parenting
+    description: Dedicated screen-free games, weekend adventures, and one-on-one parent-child time.
+    outcome: I intend to enjoy time with my kids.
+    includes:
+      - Dedicated screen-free games and weekend adventures
+      - One-on-one parent-child time
+    excludes:
+      - Infant and toddler attachment routines (use social/family/parenting/early-childhood-nurturing)
+      - Planning board-game nights and group hikes (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Take the kids to the zoo
+      - Have a family game night
+      - Build a fort together
+      - Plan a one-on-one outing with my son
+      - Go to the playground
+      - Plan a family outing with the children
+    governance: null
+  - id: social/family/parenting/teen-mentorship-and-autonomy
+    name: Teen Mentorship and Autonomy
+    category: social
+    parent: social/family/parenting
+    description: Supporting adolescents' independence, open dialogue, digital habits, and life transitions.
+    outcome: I intend to support my teenager.
+    includes:
+      - Supporting adolescents' independence and open dialogue
+      - Digital habits and life transitions
+    excludes:
+      - Setting calm household boundaries (use social/family/parenting/positive-guidance-and-discipline)
+      - Mentoring junior peers and holding office hours (use social/communication-and-mentorship/mentoring-and-coaching)
+    examples:
+      - Talk with my teen about driving
+      - Agree on phone rules together
+      - Go for a walk and listen
+      - Help my teen plan for college
+      - Let my daughter manage her own schedule
+    governance: null

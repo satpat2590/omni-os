@@ -1,0 +1,333 @@
+nodes:
+  - id: mental/earth-and-astronomy
+    name: Earth and Astronomy
+    category: mental
+    parent: null
+    description: Planetary sciences bridging terrestrial geospheres, solar-system exploration, and observational sky literacy.
+    outcome: I intend to study broad planetary, earth, or space sciences.
+    includes:
+      - Comparative planetology across Mars, Venus, Europa, and terrestrial planetary habitability
+      - General space-mission engineering literacy, amateur skywatching logs, and earth-system science overviews
+    excludes:
+      - 'Dedicated children: Geology and Earth Science, Astronomy and Astrophysics, or Climate and Atmospheric Science'
+      - Classical orbital physics derivations alone (use mental/science/physics/classical-mechanics)
+      - Scientific method philosophy (use mental/science)
+    examples:
+      - Compare icy moon subsurface ocean habitability on Europa and Enceladus
+      - Plan a backyard stargazing log with planetary ephemeris charts
+      - Study comparative terrestrial planet magnetospheres and solar wind stripping
+      - Audit an introductory planetary science and astrobiology syllabus
+      - Examine lunar regolith sample return geology from Apollo missions
+    governance: null
+  - id: mental/earth-and-astronomy/astronomy-and-astrophysics
+    name: Astronomy and Astrophysics
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Stellar evolution, Hertzsprung-Russell diagrams, exoplanet transit detection, galactic dynamics, black holes,
+      and cosmology.
+    outcome: I intend to study or solve astronomy and astrophysics problems.
+    includes:
+      - Main-sequence nucleosynthesis, supernovae, neutron stars, Schwarzschild radii, and stellar parallax
+      - Keplerian orbital periods, exoplanet transit photometry, Hubble expansion redshift, and cosmic microwave background
+    excludes:
+      - Earth crust mineralogy and plate tectonics (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Terrestrial weather and greenhouse climate (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Laboratory quantum mechanics without astrophysical context (use mental/science/physics/quantum-and-modern-physics)
+    examples:
+      - Estimate an exoplanet radius from the fractional dip in its host star transit light curve
+      - Compute the distance in parsecs to a star with measured annual parallax of 0.04 arcseconds
+      - Trace a solar-mass star's evolutionary track off the Hertzsprung-Russell main sequence
+      - Calculate galactic recession velocity from observed hydrogen-alpha Doppler redshift
+      - Determine the Schwarzschild event-horizon radius of a ten-solar-mass black hole
+      - Review Cepheid period-luminosity calibration along the cosmic distance ladder
+    governance: null
+  - id: mental/earth-and-astronomy/astronomy-and-astrophysics/cosmology-and-exoplanets
+    name: Cosmology and Exoplanets
+    category: mental
+    parent: mental/earth-and-astronomy/astronomy-and-astrophysics
+    description: Cosmic microwave background, dark matter, expansion history, and exoplanet characterization.
+    outcome: I intend to understand the universe and other worlds.
+    includes:
+      - Cosmic microwave background and dark matter
+      - Expansion history and exoplanet characterization
+    excludes:
+      - Star formation and nucleosynthesis (use mental/earth-and-astronomy/astronomy-and-astrophysics/stellar-and-galactic-astrophysics)
+      - General-reader books explaining cosmology (use mental/reading-and-research/science-and-nature-reading/popular-physics-and-math-reading)
+    examples:
+      - Study dark matter evidence
+      - Learn the cosmic distance ladder
+      - Read about exoplanet transits
+      - Work through the Friedmann equation
+      - Compare inflation models
+    governance: null
+  - id: mental/earth-and-astronomy/astronomy-and-astrophysics/stellar-and-galactic-astrophysics
+    name: Stellar and Galactic Astrophysics
+    category: mental
+    parent: mental/earth-and-astronomy/astronomy-and-astrophysics
+    description: Star formation, nucleosynthesis, compact remnants, and galaxy evolution dynamics.
+    outcome: I intend to understand stars and galaxies.
+    includes:
+      - Star formation and nucleosynthesis
+      - Compact remnants and galaxy evolution dynamics
+    excludes:
+      - Cosmic microwave background and dark matter (use mental/earth-and-astronomy/astronomy-and-astrophysics/cosmology-and-exoplanets)
+      - Solar-system worlds and moons (use mental/earth-and-astronomy/planetary-science)
+    examples:
+      - Trace a star's life on the HR diagram
+      - Study neutron stars
+      - Learn galaxy classification
+      - Compute a star's luminosity
+      - Read about nucleosynthesis
+    governance: null
+  - id: mental/earth-and-astronomy/cartography-and-gis
+    name: Cartography and GIS
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Map projections, spatial analysis, remote sensing imagery, and geographic information systems.
+    outcome: I intend to make and analyze maps.
+    includes:
+      - Map projections and spatial analysis
+      - Remote sensing imagery and geographic information systems
+    excludes:
+      - Plate tectonics and mineralogy (use mental/earth-and-astronomy/geology-and-earth-science)
+      - One- to three-point perspective (use mental/arts-and-visual-craft/drawing-and-sketching/perspective-and-architectural-sketching)
+    examples:
+      - Make a map in QGIS
+      - Compare map projections
+      - Digitize parcels
+      - Do a buffer analysis
+      - Classify satellite imagery
+    governance: null
+  - id: mental/earth-and-astronomy/climate-and-atmospheric-science
+    name: Climate and Atmospheric Science
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Meteorology, atmospheric circulation, radiative forcing, greenhouse budgets, ocean currents, and paleoclimate
+      records.
+    outcome: I intend to study or solve meteorology and climate science problems.
+    includes:
+      - Coriolis deflection, Hadley and Ferrel cells, geostrophic winds, lapse rates, and frontogenesis
+      - Albedo feedback, Stefan-Boltzmann planetary energy balance, ENSO oscillations, thermohaline circulation, and ice cores
+    excludes:
+      - Solid-earth plate tectonics and rocks (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Deep-space stars and galaxies (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Energy policy essays without atmospheric physics (use mental/reading-and-research)
+    examples:
+      - Compute Earth's zero-dimensional radiative equilibrium temperature given solar irradiance and albedo
+      - Explain how Coriolis deflection shapes mid-latitude westerlies and subtropical jet streams
+      - Analyze Antarctic ice-core deuterium and CO2 proxies across glacial-interglacial cycles
+      - Compare dry versus moist adiabatic lapse rates in convective thunderstorm formation
+      - Trace El Nino Southern Oscillation Pacific trade-wind and thermocline shifts
+      - Quantify ice-albedo positive feedback sensitivity in global climate energy budgets
+    governance: null
+  - id: mental/earth-and-astronomy/climate-and-atmospheric-science/climate-dynamics-and-paleoclimate
+    name: Climate Dynamics and Paleoclimate
+    category: mental
+    parent: mental/earth-and-astronomy/climate-and-atmospheric-science
+    description: Radiative forcing, carbon budgets, ocean-atmosphere coupling, and ice-core climate records.
+    outcome: I intend to understand how climate changes.
+    includes:
+      - Radiative forcing and carbon budgets
+      - Ocean-atmosphere coupling and ice-core climate records
+    excludes:
+      - Synoptic fronts and jet streams (use mental/earth-and-astronomy/climate-and-atmospheric-science/meteorology-and-weather-systems)
+      - Fossil records and evolutionary stratigraphy (use mental/earth-and-astronomy/paleontology)
+    examples:
+      - Study radiative forcing
+      - Read an IPCC chapter
+      - Learn ice core proxies
+      - Compute a carbon budget
+      - Study ocean heat uptake
+    governance: null
+  - id: mental/earth-and-astronomy/climate-and-atmospheric-science/meteorology-and-weather-systems
+    name: Meteorology and Weather Systems
+    category: mental
+    parent: mental/earth-and-astronomy/climate-and-atmospheric-science
+    description: Synoptic fronts, jet streams, convection, storm dynamics, and weather forecasting.
+    outcome: I intend to understand and forecast weather.
+    includes:
+      - Synoptic fronts, jet streams and convection
+      - Storm dynamics and weather forecasting
+    excludes:
+      - Radiative forcing and carbon budgets (use mental/earth-and-astronomy/climate-and-atmospheric-science/climate-dynamics-and-paleoclimate)
+      - Thermohaline circulation and marine chemistry (use mental/earth-and-astronomy/oceanography)
+    examples:
+      - Read a synoptic chart
+      - Learn cloud types
+      - Make a three-day forecast
+      - Study supercell storms
+      - Interpret a skew-T diagram
+    governance: null
+  - id: mental/earth-and-astronomy/geology-and-earth-science
+    name: Geology and Earth Science
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Plate tectonics, mineralogy, rock cycles, stratigraphy, seismology, volcanology, and watershed hydrology.
+    outcome: I intend to study or solve geology and solid-earth science problems.
+    includes:
+      - Subduction zones, transform faults, seismic P/S-wave triangulation, and magma differentiation
+      - Igneous/sedimentary/metamorphic classification, Mohs mineral hardness, radiometric dating, and karst aquifers
+    excludes:
+      - Atmospheric meteorology and climate forcing (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Stars, galaxies, and cosmology (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Outdoor mountain trail hiking workouts (use physical/movement/hiking)
+    examples:
+      - Locate an earthquake epicenter using P-wave and S-wave arrival lag from three seismographs
+      - Apply stratigraphic superposition and cross-cutting laws to order rock layers
+      - Differentiate basaltic shield volcanoes from andesitic stratovolcanoes at subduction margins
+      - Identify quartz, feldspar, and calcite specimens using cleavage and Mohs scratch tests
+      - Calculate geological sample age from uranium-238 to lead-206 radiometric isotope ratios
+      - Review Bowen's reaction series for silicate crystallization in cooling magma chambers
+    governance: null
+  - id: mental/earth-and-astronomy/geology-and-earth-science/mineralogy-and-petrology
+    name: Mineralogy and Petrology
+    category: mental
+    parent: mental/earth-and-astronomy/geology-and-earth-science
+    description: Crystal structures, igneous/metamorphic/sedimentary rocks, and mineral identification.
+    outcome: I intend to identify rocks and minerals.
+    includes:
+      - Crystal structures and igneous/metamorphic/sedimentary rocks
+      - Mineral identification
+    excludes:
+      - Lithospheric plates and fault mechanics (use mental/earth-and-astronomy/geology-and-earth-science/tectonics-and-seismology)
+      - Solar-system worlds and moons (use mental/earth-and-astronomy/planetary-science)
+    examples:
+      - Identify ten hand samples
+      - Learn the Mohs scale
+      - Study igneous textures
+      - Look at thin sections
+      - Sort metamorphic facies
+    governance: null
+  - id: mental/earth-and-astronomy/geology-and-earth-science/tectonics-and-seismology
+    name: Tectonics and Seismology
+    category: mental
+    parent: mental/earth-and-astronomy/geology-and-earth-science
+    description: Lithospheric plates, fault mechanics, earthquakes, volcanism, and mountain building.
+    outcome: I intend to understand plates and quakes.
+    includes:
+      - Lithospheric plates, fault mechanics and earthquakes
+      - Volcanism and mountain building
+    excludes:
+      - Crystal structures and igneous/metamorphic/sedimentary rocks (use mental/earth-and-astronomy/geology-and-earth-science/mineralogy-and-petrology)
+      - Solar-system worlds and moons (use mental/earth-and-astronomy/planetary-science)
+    examples:
+      - Study plate boundaries
+      - Locate an epicenter from three stations
+      - Learn fault types
+      - Read about subduction volcanoes
+      - Interpret a seismogram
+    governance: null
+  - id: mental/earth-and-astronomy/hydrology-and-glaciology
+    name: Hydrology and Glaciology
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Watersheds, groundwater aquifers, river geomorphology, and glacier mass balance.
+    outcome: I intend to understand water and ice on land.
+    includes:
+      - Watersheds and groundwater aquifers
+      - River geomorphology and glacier mass balance
+    excludes:
+      - Plate tectonics and mineralogy (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Biogeochemical cycles and pollution remediation (use mental/science/environmental-science)
+    examples:
+      - Delineate a watershed
+      - Study aquifer recharge
+      - Learn glacier mass balance
+      - Analyze a stream hydrograph
+      - Read about river meanders
+    governance: null
+  - id: mental/earth-and-astronomy/observational-astronomy
+    name: Observational Astronomy
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Telescope optics, stargazing, constellation navigation, and amateur astrophotography.
+    outcome: I intend to observe the night sky.
+    includes:
+      - Telescope optics and stargazing
+      - Constellation navigation and amateur astrophotography
+    excludes:
+      - Stellar evolution and Hertzsprung-Russell diagrams (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Golden-hour light and long exposures (use mental/photography-and-film/landscape-and-wildlife-photography)
+    examples:
+      - Set up my telescope
+      - Find Saturn
+      - Photograph the Orion Nebula
+      - Learn ten constellations
+      - Keep an observing log
+    governance: null
+  - id: mental/earth-and-astronomy/oceanography
+    name: Oceanography
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Thermohaline circulation, marine chemistry, tides, waves, and seafloor bathymetry.
+    outcome: I intend to understand the oceans.
+    includes:
+      - Thermohaline circulation, marine chemistry and tides
+      - Waves and seafloor bathymetry
+    excludes:
+      - Meteorology and atmospheric circulation (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Ocean ecosystems and coral reefs (use mental/science/biology-and-neuroscience/marine-biology)
+    examples:
+      - Study thermohaline circulation
+      - Learn how tides work
+      - Read about El Nino
+      - Interpret a CTD profile
+      - Study seafloor mapping
+    governance: null
+  - id: mental/earth-and-astronomy/paleontology
+    name: Paleontology
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Fossil records, evolutionary stratigraphy, prehistoric ecosystems, and mass extinctions.
+    outcome: I intend to understand ancient life.
+    includes:
+      - Fossil records and evolutionary stratigraphy
+      - Prehistoric ecosystems and mass extinctions
+    excludes:
+      - Meteorology and atmospheric circulation (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Excavation methods and material culture (use mental/humanities/archaeology-and-prehistory)
+    examples:
+      - Learn the geologic time scale
+      - Study dinosaur evolution
+      - Read about the Permian extinction
+      - Identify a fossil
+      - Go on a fossil dig
+    governance: null
+  - id: mental/earth-and-astronomy/planetary-science
+    name: Planetary Science
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Solar-system worlds, moons, asteroids, comparative planetology, and impact geology.
+    outcome: I intend to understand planets and moons.
+    includes:
+      - Solar-system worlds, moons and asteroids
+      - Comparative planetology and impact geology
+    excludes:
+      - Plate tectonics and mineralogy (use mental/earth-and-astronomy/geology-and-earth-science)
+      - Scientific methodology and experimental design (use mental/science)
+    examples:
+      - Study Martian geology
+      - Compare icy moons
+      - Learn how craters form
+      - Read about asteroid samples
+      - Compare Venus and Earth
+    governance: null
+  - id: mental/earth-and-astronomy/spaceflight-and-orbital-mechanics
+    name: Spaceflight and Orbital Mechanics
+    category: mental
+    parent: mental/earth-and-astronomy
+    description: Keplerian trajectories, delta-v budgets, launch systems, and spacecraft mission design.
+    outcome: I intend to understand how spacecraft fly.
+    includes:
+      - Keplerian trajectories and delta-v budgets
+      - Launch systems and spacecraft mission design
+    excludes:
+      - Stellar evolution and Hertzsprung-Russell diagrams (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+      - Aerodynamics and propulsion (use mental/engineering/aerospace-engineering)
+    examples:
+      - Compute a Hohmann transfer
+      - Study delta-v budgets
+      - Learn staging
+      - Fly a Mun mission in Kerbal
+      - Read about reentry
+    governance: null

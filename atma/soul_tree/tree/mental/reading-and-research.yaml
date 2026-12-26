@@ -1,0 +1,752 @@
+nodes:
+  - id: mental/reading-and-research
+    name: Reading and Research
+    category: mental
+    parent: null
+    description: Reading books, history, philosophy, biographies, documentaries, and synthesizing deep-dive research.
+    outcome: I intend to read books or research a topic deeply.
+    includes:
+      - Reading non-fiction or literary books (history, biography, philosophy, classics)
+      - Watching educational documentaries, synthesizing articles, and conducting literature deep dives
+      - Literary fiction, classic novels, popular science, and narrative non-fiction
+    excludes:
+      - Studying structured domain subjects like CS, Math, Science, Music, or Languages (use dedicated branches)
+      - Meta-learning techniques and spaced-repetition systems (use mental/learning)
+    examples:
+      - Read a book
+      - Finish two chapters of a world history biography
+      - Watch a documentary on ancient Roman engineering
+      - Synthesize primary sources on stoic philosophy
+      - Deep-dive research on renewable grid battery policy
+      - Read a nineteenth-century literary classic cover to cover
+      - Finish a popular-science bestseller about human history
+      - Read a philosophy book and take margin notes on the arguments
+      - Read the opening chapter of a classic novel
+      - Read a novel by a nineteenth-century Russian author
+      - Finish a best-selling non-fiction book and summarize its thesis
+    governance: null
+  - id: mental/reading-and-research/art-and-culture-reading
+    name: Art and Culture Reading
+    category: mental
+    parent: mental/reading-and-research
+    description: Criticism, cultural essays, architecture, music, and design books for general readers.
+    outcome: I intend to read about art and culture.
+    includes:
+      - Criticism, cultural essays and architecture
+      - Music and design books for general readers
+    excludes:
+      - Poetry collections and plays (use mental/reading-and-research/poetry-and-drama)
+      - Movements and iconography (use mental/arts-and-visual-craft/art-history-and-visual-analysis)
+    examples:
+      - Read Ways of Seeing
+      - Read a book on modern architecture
+      - Read a music critic's essays
+      - Read a design history
+      - Finish a book on cinema culture
+    governance: null
+  - id: mental/reading-and-research/business-and-economics-reading
+    name: Business and Economics Reading
+    category: mental
+    parent: mental/reading-and-research
+    description: General-audience books on markets, company histories, strategy, and economic ideas.
+    outcome: I intend to read about business and markets.
+    includes:
+      - General-audience books on markets and company histories
+      - Strategy and economic ideas
+    excludes:
+      - Books about historical events (use mental/reading-and-research/history-and-biography)
+      - General-audience psychology and behavioral insight (use mental/reading-and-research/self-improvement-and-psychology/popular-psychology-reading)
+    examples:
+      - Read Shoe Dog
+      - Finish a book on market history
+      - Read a chapter of The Big Short
+      - Read a popular economics book
+      - Read a company history
+    governance: null
+  - id: mental/reading-and-research/essays-and-literary-nonfiction
+    name: Essays and Literary Nonfiction
+    category: mental
+    parent: mental/reading-and-research
+    description: Essay collections, long-form journalism, travelogues, and narrative reportage.
+    outcome: I intend to read essays and reportage.
+    includes:
+      - Essay collections and long-form journalism
+      - Travelogues and narrative reportage
+    excludes:
+      - Literary novels and short fiction valued for prose (use mental/reading-and-research/literary-fiction)
+      - Personal essays and autobiographical storytelling (use mental/writing/memoir-and-narrative-nonfiction)
+    examples:
+      - Read a Joan Didion essay
+      - Finish a New Yorker long read
+      - Read a travelogue
+      - Read James Baldwin's essays
+      - Read a book of reportage
+    governance: null
+  - id: mental/reading-and-research/genre-fiction
+    name: Genre Fiction
+    category: mental
+    parent: mental/reading-and-research
+    description: 'Plot-driven fiction organized by genre: science fiction, fantasy, mystery, thriller, romance, and horror.'
+    outcome: I intend to read a genre novel or series.
+    includes:
+      - Reading for plot without a named genre
+      - Series and page-turners
+    excludes:
+      - Literary fiction prized for prose and theme (use mental/reading-and-research/literary-fiction)
+      - Non-fiction books or reference reading (use the matching reading branches)
+    examples:
+      - Read a page-turner
+      - Start the next book in my series
+      - Read an escapist novel on vacation
+      - Pick a genre novel for the flight
+      - Listen to a fiction audiobook
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/fantasy
+    name: Fantasy
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: Epic, urban, mythic, and secondary-world fantasy novels and series.
+    outcome: I intend to read fantasy.
+    includes:
+      - Epic and urban
+      - Mythic and secondary-world fantasy novels and series
+    excludes:
+      - Supernatural and cosmic (use mental/reading-and-research/genre-fiction/horror-and-gothic)
+      - Literary novels and short fiction valued for prose (use mental/reading-and-research/literary-fiction)
+    examples:
+      - Read The Name of the Wind
+      - Start a Discworld book
+      - Read a chapter of Tolkien
+      - Read an urban fantasy novel
+      - Continue The Wheel of Time
+      - Start a fantasy epic series
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/historical-fiction
+    name: Historical Fiction
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: Period-grounded novels dramatizing past eras, settings, and historical figures.
+    outcome: I intend to read historical novels.
+    includes:
+      - Novels set in and dramatizing past eras
+      - Fiction about real historical figures
+    excludes:
+      - Contemporary and historical (use mental/reading-and-research/genre-fiction/romance)
+      - Enduring canonical novels and foundational works from earlier literary eras (use mental/reading-and-research/literary-fiction/classic-literature)
+    examples:
+      - Read Wolf Hall
+      - Read a novel set in wartime Paris
+      - Finish Pachinko
+      - Read a Tudor-era novel
+      - Read a novel about ancient Rome
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/horror-and-gothic
+    name: Horror and Gothic
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: Supernatural, cosmic, gothic, and psychological horror stories and novels.
+    outcome: I intend to read horror.
+    includes:
+      - Supernatural and cosmic
+      - Gothic and psychological horror stories and novels
+    excludes:
+      - Epic and urban (use mental/reading-and-research/genre-fiction/fantasy)
+      - Fiction and short stories (use mental/writing/creative-writing)
+    examples:
+      - Read a Stephen King novel
+      - Read Dracula
+      - Read Shirley Jackson
+      - Read Lovecraft stories
+      - Finish a haunted house novel
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/mystery-and-thriller
+    name: Mystery and Thriller
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: Detective whodunits, crime fiction, espionage, and psychological suspense novels.
+    outcome: I intend to read mysteries and thrillers.
+    includes:
+      - Detective whodunits and crime fiction
+      - Espionage and psychological suspense novels
+    excludes:
+      - Supernatural and cosmic (use mental/reading-and-research/genre-fiction/horror-and-gothic)
+      - Literary novels and short fiction valued for prose (use mental/reading-and-research/literary-fiction)
+    examples:
+      - Read an Agatha Christie
+      - Finish a Tana French novel
+      - Read a spy thriller
+      - Start a Sherlock Holmes collection
+      - Read a police procedural
+      - Read a mystery whodunit
+      - Finish a psychological thriller
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/romance
+    name: Romance
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: 'Love stories with a happy ending: historical romance, romantic comedy, and slow-burn or enemies-to-lovers
+      plots.'
+    outcome: I intend to read romance.
+    includes:
+      - Courtship plots, romantic comedies and Regency love stories
+      - Slow-burn, second-chance and enemies-to-lovers books
+    excludes:
+      - Period-grounded novels dramatizing past eras (use mental/reading-and-research/genre-fiction/historical-fiction)
+      - Modern character- and prose-driven novels exploring present-day themes (use mental/reading-and-research/literary-fiction/contemporary-literary-fiction)
+    examples:
+      - Read an Emily Henry novel
+      - Read a Regency romance
+      - Finish a romantasy book
+      - Read a rom-com novel
+      - Read an enemies-to-lovers story
+    governance: null
+  - id: mental/reading-and-research/genre-fiction/science-fiction
+    name: Science Fiction
+    category: mental
+    parent: mental/reading-and-research/genre-fiction
+    description: Speculative hard sci-fi, space opera, cyberpunk, and future-society fiction reading.
+    outcome: I intend to read science fiction.
+    includes:
+      - Speculative hard sci-fi and space opera
+      - Cyberpunk and future-society fiction reading
+    excludes:
+      - Detective whodunits and crime fiction (use mental/reading-and-research/genre-fiction/mystery-and-thriller)
+      - Literary novels and short fiction valued for prose (use mental/reading-and-research/literary-fiction)
+    examples:
+      - Read Dune
+      - Finish The Left Hand of Darkness
+      - Read a cyberpunk novel
+      - Start The Three-Body Problem
+      - Read Ted Chiang's stories
+      - Read a space-opera science fiction novel
+    governance: null
+  - id: mental/reading-and-research/history-and-biography
+    name: History and Biography
+    category: mental
+    parent: mental/reading-and-research
+    description: Books about historical events, periods, and the lives of notable people.
+    outcome: I intend to read history or biography.
+    includes:
+      - History reading that spans periods
+      - Narrative non-fiction about the past
+    excludes:
+      - Structured history study for exams or academic research synthesis (use mental/reading-and-research/research-and-synthesis)
+      - Fiction set in historical periods (use genre-fiction or literary-fiction)
+    examples:
+      - Pick my next history read
+      - Read a sweeping history of the world
+      - Pick a history audiobook
+      - Read narrative non-fiction about the past
+      - Finish my history reading list
+    governance: null
+  - id: mental/reading-and-research/history-and-biography/ancient-and-medieval-history-reading
+    name: Ancient and Medieval History Reading
+    category: mental
+    parent: mental/reading-and-research/history-and-biography
+    description: General-reader history books covering antiquity, classical empires, and medieval eras.
+    outcome: I intend to read about the ancient and medieval past.
+    includes:
+      - General-reader books on antiquity and classical empires
+      - General-reader books on the medieval world
+    excludes:
+      - Accessible narrative histories of early modern (use mental/reading-and-research/history-and-biography/modern-history-reading)
+      - Accessible readings in Stoic (use mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading)
+    examples:
+      - Read SPQR
+      - Read a book on the Vikings
+      - Read about the Bronze Age collapse
+      - Finish a book on Byzantium
+      - Read a popular history of Egypt
+      - Read a history of the Roman Empire
+    governance: null
+  - id: mental/reading-and-research/history-and-biography/biographies-and-memoirs
+    name: Biographies and Memoirs
+    category: mental
+    parent: mental/reading-and-research/history-and-biography
+    description: Life stories, autobiographies, and historical portraits of notable individuals.
+    outcome: I intend to read real lives.
+    includes:
+      - Life stories and autobiographies
+      - Historical portraits of notable individuals
+    excludes:
+      - Accessible narrative histories of early modern (use mental/reading-and-research/history-and-biography/modern-history-reading)
+      - Personal essays and autobiographical storytelling (use mental/writing/memoir-and-narrative-nonfiction)
+    examples:
+      - Read a biography of Lincoln
+      - Read Michelle Obama's memoir
+      - Finish the Einstein biography
+      - Read an athlete's autobiography
+      - Read Educated
+      - Finish a memoir by a public figure
+    governance: null
+  - id: mental/reading-and-research/history-and-biography/cultural-and-microhistory-reading
+    name: Cultural and Microhistory Reading
+    category: mental
+    parent: mental/reading-and-research/history-and-biography
+    description: Focused histories of everyday life, ideas, trade goods, and social movements.
+    outcome: I intend to read the history of everyday things.
+    includes:
+      - Focused histories of everyday life and ideas
+      - Trade goods and social movements
+    excludes:
+      - Accessible narrative histories of early modern (use mental/reading-and-research/history-and-biography/modern-history-reading)
+      - Renaissance and global maritime trade (use mental/humanities/world-history/early-modern-history)
+    examples:
+      - Read a history of salt
+      - Read a book on the history of color
+      - Read about the history of tea
+      - Read The Cheese and the Worms
+      - Read a social history of sleep
+    governance: null
+  - id: mental/reading-and-research/history-and-biography/modern-history-reading
+    name: Modern History Reading
+    category: mental
+    parent: mental/reading-and-research/history-and-biography
+    description: Accessible narrative histories of early modern, industrial, and contemporary centuries.
+    outcome: I intend to read modern history.
+    includes:
+      - Narrative histories of the early modern and industrial eras
+      - Narrative histories of the twentieth century onward
+    excludes:
+      - General-reader history books covering antiquity (use mental/reading-and-research/history-and-biography/ancient-and-medieval-history-reading)
+      - Period-grounded novels dramatizing past eras (use mental/reading-and-research/genre-fiction/historical-fiction)
+    examples:
+      - Read The Guns of August
+      - Read a book on the Cold War
+      - Read about the Great Depression
+      - Finish a history of modern China
+      - Read a book on the space race
+      - Read a history of the Cold War
+    governance: null
+  - id: mental/reading-and-research/literary-criticism-and-book-clubs
+    name: Literary Criticism and Book Clubs
+    category: mental
+    parent: mental/reading-and-research
+    description: Close textual analysis, thematic interpretation, and structured discussion of books.
+    outcome: I intend to discuss and interpret books.
+    includes:
+      - Close textual analysis and thematic interpretation
+      - Structured discussion of books
+    excludes:
+      - Criticism and cultural essays (use mental/reading-and-research/art-and-culture-reading)
+      - Curated literary short-story anthologies and novella volumes (use mental/reading-and-research/literary-fiction/short-fiction-collections)
+    examples:
+      - Prepare questions for book club
+      - Close-read a passage
+      - Write a literary analysis
+      - Read criticism of Beloved
+      - Lead our book discussion
+    governance: null
+  - id: mental/reading-and-research/literary-fiction
+    name: Literary Fiction
+    category: mental
+    parent: mental/reading-and-research
+    description: Literary novels and short fiction valued for prose, theme, and character rather than genre formula.
+    outcome: I intend to read literary novels or short fiction.
+    includes:
+      - Literary novels, classic and contemporary, and short story collections
+      - Book-club fiction with thematic and character depth
+    excludes:
+      - Plot-driven genre fiction such as mystery, romance, or sci-fi (use mental/reading-and-research/genre-fiction)
+      - Non-fiction, history, or biography (use the matching reading branches)
+    examples:
+      - Read a Booker Prize shortlisted novel
+      - Finish a collection of short stories
+      - Read a classic novel by a Russian author
+      - Discuss a literary novel in book club
+      - Read a contemporary literary debut
+    governance: null
+  - id: mental/reading-and-research/literary-fiction/classic-literature
+    name: Classic Literature
+    category: mental
+    parent: mental/reading-and-research/literary-fiction
+    description: Enduring canonical novels and foundational works from earlier literary eras.
+    outcome: I intend to read the classics.
+    includes:
+      - Enduring canonical novels
+      - Foundational works from earlier literary eras
+    excludes:
+      - Modern character- and prose-driven novels exploring present-day themes (use mental/reading-and-research/literary-fiction/contemporary-literary-fiction)
+      - Period-grounded novels dramatizing past eras (use mental/reading-and-research/genre-fiction/historical-fiction)
+    examples:
+      - Read Middlemarch
+      - Finish Crime and Punishment
+      - Read Pride and Prejudice
+      - Start Moby-Dick
+      - Read The Great Gatsby again
+    governance: null
+  - id: mental/reading-and-research/literary-fiction/contemporary-literary-fiction
+    name: Contemporary Literary Fiction
+    category: mental
+    parent: mental/reading-and-research/literary-fiction
+    description: Modern character- and prose-driven novels exploring present-day themes.
+    outcome: I intend to read today's literary novels.
+    includes:
+      - Recent prize-listed and prose-driven novels
+      - Character studies exploring present-day themes
+    excludes:
+      - Enduring canonical novels and foundational works from earlier literary eras (use mental/reading-and-research/literary-fiction/classic-literature)
+      - Contemporary and historical (use mental/reading-and-research/genre-fiction/romance)
+    examples:
+      - Read the Booker winner
+      - Read a Sally Rooney novel
+      - Finish Klara and the Sun
+      - Read Zadie Smith
+      - Read a debut novel
+    governance: null
+  - id: mental/reading-and-research/literary-fiction/short-fiction-collections
+    name: Short Fiction Collections
+    category: mental
+    parent: mental/reading-and-research/literary-fiction
+    description: Curated literary short-story anthologies and novella volumes.
+    outcome: I intend to read short stories.
+    includes:
+      - Curated literary short-story anthologies
+      - Novella volumes
+    excludes:
+      - Modern character- and prose-driven novels exploring present-day themes (use mental/reading-and-research/literary-fiction/contemporary-literary-fiction)
+      - Compact narrative arcs and economy of detail (use mental/writing/creative-writing/short-story-writing)
+    examples:
+      - Read an Alice Munro story
+      - Read a Chekhov collection
+      - Read three stories from an anthology
+      - Read a novella in a sitting
+      - Read George Saunders
+    governance: null
+  - id: mental/reading-and-research/literary-fiction/world-and-translated-fiction
+    name: World and Translated Fiction
+    category: mental
+    parent: mental/reading-and-research/literary-fiction
+    description: International literary works read in translation across global traditions.
+    outcome: I intend to read fiction from around the world.
+    includes:
+      - International literary works read in translation across global traditions
+    excludes:
+      - Modern character- and prose-driven novels exploring present-day themes (use mental/reading-and-research/literary-fiction/contemporary-literary-fiction)
+      - Rendering literary, technical or cultural texts across human languages (use mental/writing/translation-and-localization)
+    examples:
+      - Read a Murakami novel in translation
+      - Read One Hundred Years of Solitude
+      - Read a translated Korean novel
+      - Read Elena Ferrante
+      - Read an African novelist new to me
+    governance: null
+  - id: mental/reading-and-research/philosophy-and-ethics
+    name: Philosophy and Ethics
+    category: mental
+    parent: mental/reading-and-research
+    description: Reading moral, political, and general philosophy and ethics texts, from primary works to accessible explainers;
+      not professional finance codes or fiduciary compliance.
+    outcome: I intend to read philosophy or think through ethical questions.
+    includes:
+      - Primary philosophy texts, histories of philosophy, and accessible philosophy explainers
+      - Moral, political, and applied ethics books and general normative reasoning
+      - Reading and reflecting on ethical theory, thought experiments, and philosophers arguments
+    excludes:
+      - Financial or investment ethics, CFA Code of Ethics, professional standards, and fiduciary compliance (use financial/investing/investment-ethics-and-standards)
+      - Corporate compliance, auditing controls, or market-conduct regulation (use financial/accounting-and-corporate-finance
+        or financial/investing/investment-ethics-and-standards)
+      - Academic study of economics or decision theory (use mental/science/economics-and-decision-science)
+      - Self-help or productivity reading (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Read a primary text by a philosopher
+      - Read an introduction to ethics
+      - Read a history of philosophy
+      - Work through a book on moral philosophy
+      - Read a dialogue by an ancient philosopher
+    governance: null
+  - id: mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading
+    name: Ancient and Eastern Philosophy Reading
+    category: mental
+    parent: mental/reading-and-research/philosophy-and-ethics
+    description: Accessible readings in Stoic, classical Greek, Buddhist, Daoist, and Indian wisdom texts.
+    outcome: I intend to read old wisdom.
+    includes:
+      - Accessible readings in Stoic, classical Greek and Buddhist
+      - Daoist and Indian wisdom texts
+    excludes:
+      - General-audience books on moral dilemmas (use mental/reading-and-research/philosophy-and-ethics/modern-and-applied-ethics-reading)
+      - Indian and Buddhist (use mental/humanities/philosophy/eastern-philosophy)
+    examples:
+      - Read Meditations
+      - Read the Tao Te Ching
+      - Read a Plato dialogue
+      - Read the Dhammapada
+      - Read Seneca's letters
+    governance: null
+  - id: mental/reading-and-research/philosophy-and-ethics/modern-and-applied-ethics-reading
+    name: Modern and Applied Ethics Reading
+    category: mental
+    parent: mental/reading-and-research/philosophy-and-ethics
+    description: General-audience books on moral dilemmas, political philosophy, and contemporary ethics.
+    outcome: I intend to read about modern moral questions.
+    includes:
+      - General-audience books on moral dilemmas and political philosophy
+      - Contemporary ethics
+    excludes:
+      - Accessible readings in Stoic (use mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading)
+      - Normative frameworks and virtue ethics (use mental/humanities/philosophy/ethics-and-moral-philosophy)
+    examples:
+      - Read Justice by Michael Sandel
+      - Read a book on animal ethics
+      - Read about effective altruism
+      - Read a book on moral luck
+      - Read a public philosopher on technology
+    governance: null
+  - id: mental/reading-and-research/poetry-and-drama
+    name: Poetry and Drama
+    category: mental
+    parent: mental/reading-and-research
+    description: Poetry collections, plays, and dramatic literature read for enjoyment and analysis.
+    outcome: I intend to read poetry or plays.
+    includes:
+      - Reading poems and plays together
+      - Verse drama and anthologies
+    excludes:
+      - Novels and prose fiction (use literary-fiction or genre-fiction)
+      - Writing one's own poetry or fiction (use mental/writing/creative-writing)
+    examples:
+      - Read a verse drama
+      - Read a poem and a scene aloud
+      - Read poetry and plays this month
+      - Join a verse reading evening
+      - Read an epic poem
+    governance: null
+  - id: mental/reading-and-research/poetry-and-drama/plays-and-dramatic-literature
+    name: Plays and Dramatic Literature
+    category: mental
+    parent: mental/reading-and-research/poetry-and-drama
+    description: Reading stage scripts, classical tragedies, and contemporary plays.
+    outcome: I intend to read plays.
+    includes:
+      - Reading stage scripts and classical tragedies
+      - Reading contemporary plays
+    excludes:
+      - Reading classical and modern (use mental/reading-and-research/poetry-and-drama/poetry-collections-reading)
+      - Acting craft and dramaturgy (use mental/humanities/theater-and-performing-arts-studies)
+    examples:
+      - Read Hamlet
+      - Read Death of a Salesman
+      - Read a Greek tragedy
+      - Read an August Wilson play
+      - Read Waiting for Godot
+      - Read a Shakespeare play
+    governance: null
+  - id: mental/reading-and-research/poetry-and-drama/poetry-collections-reading
+    name: Poetry Collections Reading
+    category: mental
+    parent: mental/reading-and-research/poetry-and-drama
+    description: Reading classical, modern, and translated poetry volumes for craft and enjoyment.
+    outcome: I intend to read poetry.
+    includes:
+      - Reading classical and modern
+      - Translated poetry volumes for craft and enjoyment
+    excludes:
+      - Reading stage scripts and classical tragedies (use mental/reading-and-research/poetry-and-drama/plays-and-dramatic-literature)
+      - Imagery and meter (use mental/writing/creative-writing/poetry-writing)
+    examples:
+      - Read a Mary Oliver collection
+      - Read ten Rumi poems
+      - Read Emily Dickinson
+      - Read a poem every morning
+      - Read a contemporary poetry book
+      - Read a poetry collection
+      - Read an anthology of sonnets
+    governance: null
+  - id: mental/reading-and-research/research-and-synthesis
+    name: Research and Synthesis
+    category: mental
+    parent: mental/reading-and-research
+    description: 'Structured deep-dive research: gathering sources, synthesizing, and writing up a topic.'
+    outcome: I intend to research a topic in depth and synthesize what I find.
+    includes:
+      - Literature review, source gathering, and note-taking across many sources
+      - Synthesizing a topic into notes, summaries, or an essay
+    excludes:
+      - Leisure reading of a single book (use the matching reading branches)
+      - Studying a structured subject with exercises (use the matching subject branch)
+    examples:
+      - Gather sources for a research topic
+      - Synthesize notes from ten papers
+      - Write a literature review
+      - Deep-dive a policy question with primary sources
+      - Outline an essay from gathered sources
+    governance: null
+  - id: mental/reading-and-research/research-and-synthesis/fact-checking-and-source-evaluation
+    name: Fact-Checking and Source Evaluation
+    category: mental
+    parent: mental/reading-and-research/research-and-synthesis
+    description: Verifying claims, assessing methodology, and distinguishing evidence from spin.
+    outcome: I intend to check what is true.
+    includes:
+      - Verifying claims and assessing methodology
+      - Distinguishing evidence from spin
+    excludes:
+      - Collecting authoritative papers (use mental/reading-and-research/research-and-synthesis/source-gathering-and-literature-scans)
+      - Interviewing sources and investigative reporting (use mental/writing/journalism-and-reporting)
+    examples:
+      - Verify a statistic at its source
+      - Check a study's sample size
+      - Compare three sources on one claim
+      - Look up a quote's origin
+      - Rate the evidence for a health claim
+    governance: null
+  - id: mental/reading-and-research/research-and-synthesis/source-gathering-and-literature-scans
+    name: Source Gathering and Literature Scans
+    category: mental
+    parent: mental/reading-and-research/research-and-synthesis
+    description: Collecting authoritative papers, books, and primary references across a topic.
+    outcome: I intend to find the right sources.
+    includes:
+      - Collecting authoritative papers and books
+      - Primary references across a topic
+    excludes:
+      - Verifying claims and assessing methodology (use mental/reading-and-research/research-and-synthesis/fact-checking-and-source-evaluation)
+      - Scholarly papers and literature reviews (use mental/writing/academic-and-research-writing)
+    examples:
+      - Search Google Scholar for reviews
+      - Build a reading list on a topic
+      - Collect ten papers
+      - Set up Zotero
+      - Follow citations backward
+    governance: null
+  - id: mental/reading-and-research/research-and-synthesis/synthesis-memos-and-briefs
+    name: Synthesis Memos and Briefs
+    category: mental
+    parent: mental/reading-and-research/research-and-synthesis
+    description: Distilling multi-source research into structured takeaways, outlines, and clear briefs.
+    outcome: I intend to turn research into a clear brief.
+    includes:
+      - Distilling multi-source research into structured takeaways and outlines
+      - Clear briefs
+    excludes:
+      - Collecting authoritative papers (use mental/reading-and-research/research-and-synthesis/source-gathering-and-literature-scans)
+      - Drafting oral scripts and rhetorical cadence (use mental/writing/speechwriting)
+    examples:
+      - Write a two-page brief from six sources
+      - Summarize a paper's findings
+      - Build an evidence table
+      - Write a research memo
+      - Outline what sources agree on
+    governance: null
+  - id: mental/reading-and-research/science-and-nature-reading
+    name: Science and Nature Reading
+    category: mental
+    parent: mental/reading-and-research
+    description: Popular science and nature writing for the general reader, distinct from structured study.
+    outcome: I intend to read popular science or nature writing.
+    includes:
+      - Popular science reading spanning fields
+      - Science magazines and journalism
+    excludes:
+      - Structured study of science with problem sets or exams (use mental/science or mental/chemistry)
+      - Academic research literature review (use mental/reading-and-research/research-and-synthesis)
+    examples:
+      - Read an explainer on the climate
+      - Pick up a popular science title outside my field
+      - Read a science magazine
+      - Listen to a science audiobook
+      - Read a long science feature
+    governance: null
+  - id: mental/reading-and-research/science-and-nature-reading/natural-history-and-biology-reading
+    name: Natural History and Biology Reading
+    category: mental
+    parent: mental/reading-and-research/science-and-nature-reading
+    description: Narrative nature writing, ecology, wildlife, and evolutionary biology books.
+    outcome: I intend to read about living things.
+    includes:
+      - Narrative nature writing and ecology
+      - Wildlife and evolutionary biology books
+    excludes:
+      - General-reader books explaining cosmology (use mental/reading-and-research/science-and-nature-reading/popular-physics-and-math-reading)
+      - Books about historical events (use mental/reading-and-research/history-and-biography)
+    examples:
+      - Read Braiding Sweetgrass
+      - Read The Selfish Gene
+      - Read a book on octopuses
+      - Read about bird migration
+      - Read Entangled Life
+      - Read a book about the natural world
+      - Read science journalism on genetics
+      - Read a nature-writing classic
+    governance: null
+  - id: mental/reading-and-research/science-and-nature-reading/popular-physics-and-math-reading
+    name: Popular Physics and Math Reading
+    category: mental
+    parent: mental/reading-and-research/science-and-nature-reading
+    description: General-reader books explaining cosmology, physics, mathematics, and computation.
+    outcome: I intend to read about physics and math for fun.
+    includes:
+      - General-reader books explaining cosmology and physics
+      - Mathematics and computation
+    excludes:
+      - Narrative nature writing and ecology (use mental/reading-and-research/science-and-nature-reading/natural-history-and-biology-reading)
+      - Stellar evolution and Hertzsprung-Russell diagrams (use mental/earth-and-astronomy/astronomy-and-astrophysics)
+    examples:
+      - Read A Brief History of Time
+      - Read a book on infinity
+      - Read Carlo Rovelli
+      - Read about the history of zero
+      - Read Godel, Escher, Bach
+      - Read a popular science book on physics
+    governance: null
+  - id: mental/reading-and-research/self-improvement-and-psychology
+    name: Self-Improvement and Psychology
+    category: mental
+    parent: mental/reading-and-research
+    description: Self-help, psychology, habits, and personal growth books for practical application.
+    outcome: I intend to read self-improvement or psychology.
+    includes:
+      - Self-help and personal growth reading
+      - Mindset and decision-making books
+    excludes:
+      - Meditation or mindfulness practice (use mental/mindfulness-and-focus)
+      - Meta-learning and study techniques (use mental/learning)
+      - Academic psychology study (use mental/science/biology-and-neuroscience or economics-and-decision-science)
+    examples:
+      - Read a book on mindset
+      - Read a book on decision making
+      - Read a self-help book
+      - Finish a personal growth audiobook
+      - Read a book on confidence
+    governance: null
+  - id: mental/reading-and-research/self-improvement-and-psychology/habits-and-productivity-reading
+    name: Habits and Productivity Reading
+    category: mental
+    parent: mental/reading-and-research/self-improvement-and-psychology
+    description: Practical books on personal systems, habit formation, focus, and intentional routines.
+    outcome: I intend to read about working and living better.
+    includes:
+      - Practical books on personal systems and habit formation
+      - Focus and intentional routines
+    excludes:
+      - General-audience psychology and behavioral insight (use mental/reading-and-research/self-improvement-and-psychology/popular-psychology-reading)
+      - Cue-routine-reward loops and friction design (use mental/mindfulness-and-focus/habit-design-and-behavior-change)
+    examples:
+      - Read Atomic Habits
+      - Read Deep Work
+      - Read Getting Things Done
+      - Read a book on routines
+      - Read Four Thousand Weeks
+      - Read a book on building habits
+    governance: null
+  - id: mental/reading-and-research/self-improvement-and-psychology/popular-psychology-reading
+    name: Popular Psychology Reading
+    category: mental
+    parent: mental/reading-and-research/self-improvement-and-psychology
+    description: General-audience psychology, behavioral insight, emotional well-being, and meaning books.
+    outcome: I intend to read about the mind and emotions.
+    includes:
+      - General-audience psychology and behavioral insight
+      - Emotional well-being and meaning books
+    excludes:
+      - Practical books on personal systems (use mental/reading-and-research/self-improvement-and-psychology/habits-and-productivity-reading)
+      - Popular science and nature writing for the general reader (use mental/reading-and-research/science-and-nature-reading)
+    examples:
+      - Read Thinking, Fast and Slow
+      - Read Man's Search for Meaning
+      - Read a book on attachment
+      - Read The Body Keeps the Score
+      - Read Brene Brown
+      - Read a general-audience psychology book
+    governance: null
