@@ -114,10 +114,24 @@ def test_gardener_launch_and_reuse(tmp_path):
     assert first.returncode == 0, first.stderr
     assert first.stdout.splitlines()[:2] == [str(tree.resolve()), "gardener"]
     assert str(GARDENER_EXT) in first.stdout and "omni-scope-fence.ts" in first.stdout
+    assert "--approve" not in first.stdout.splitlines()
     assert "--continue" in first.stdout
     fresh = launch("--new")
     assert "--session-dir" in fresh.stdout and "--continue" not in fresh.stdout
     assert "--session-dir" not in launch("-p", "inspect").stdout
+    assert launch("--approve").stdout.splitlines().count("--approve") == 1
+    approved_env = subprocess.run(
+        [str(GARDENER_SCRIPT), "--new"], env={**env, "OMNI_GARDENER_APPROVE": "1"},
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert approved_env.returncode == 0, approved_env.stderr
+    assert approved_env.stdout.splitlines().count("--approve") == 1
+    approved_both = subprocess.run(
+        [str(GARDENER_SCRIPT), "--approve", "--new"], env={**env, "OMNI_GARDENER_APPROVE": "1"},
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert approved_both.returncode == 0, approved_both.stderr
+    assert approved_both.stdout.splitlines().count("--approve") == 1
     assert launch("--branch", "unrelated").returncode == 2
     assert launch("--worktree", str(base)).returncode == 2
     assert launch("--worktree", str(tmp_path)).returncode == 2

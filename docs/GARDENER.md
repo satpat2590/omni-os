@@ -78,6 +78,12 @@ Link `scripts/gardener` into PATH from a persistent checkout. Install Pi, Git an
 authenticated GitHub CLI. The launcher defaults to `~/omni-main` and
 `~/omni-worktrees/gardener`. Override these with `OMNI_DEV_ROOT` and
 `OMNI_GARDENER_WORKTREE`. The base checkout supplies the board CLI and its environment. The board is [the one repository board](DEVELOPMENT.md#the-one-board), not a board of its own.
+
+By default the launcher leaves tool-call approval to Pi. For an unattended run, opt in for that
+launch with `OMNI_GARDENER_APPROVE=1 gardener` or `gardener --approve`; either auto-approves
+every tool call in the session, including headless `-p` runs. The scope fence and manifest remain
+guardrails, not an operating-system sandbox.
+
 For model training, from the repository root run
 
 ```sh

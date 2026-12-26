@@ -5,6 +5,7 @@
 #   gardener                          # open/resume persistent interactive Gardener session
 #   gardener --new                    # start a fresh Gardener session
 #   gardener --no-menu                # launch interactive TUI without the startup menu
+#   gardener --approve                # auto-approve tool calls for this run (also OMNI_GARDENER_APPROVE=1)
 #   gardener -p "..."                 # one-shot headless Gardener prompt
 #   gardener --worktree PATH          # override worktree path (default: ~/omni-worktrees/gardener)
 #   gardener --branch NAME            # override branch name (default: agent/pi/gardener-soul-tree)
@@ -33,6 +34,7 @@ BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
 
 NEW_SESSION=0
 NO_MENU=0
+APPROVE="${OMNI_GARDENER_APPROVE:-0}"
 PASSTHROUGH=()
 
 while [ "$#" -gt 0 ]; do
@@ -43,6 +45,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --no-menu)
             NO_MENU=1
+            shift
+            ;;
+        --approve)
+            APPROVE=1
             shift
             ;;
         --worktree)
@@ -207,7 +213,10 @@ if [ "$NO_MENU" -eq 1 ] || [ "$IS_PRINT" -eq 1 ]; then
     export OMNI_GARDENER_NO_MENU="1"
 fi
 
-PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
+PI_ARGS=(--no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
+if [ "$APPROVE" = "1" ]; then
+    PI_ARGS+=(--approve)
+fi
 
 THEME_FILE="$EXT/../themes/gardener.json"
 if [ "$IS_PRINT" -eq 0 ] && [ "$HAS_THEME_FLAG" -eq 0 ] && [ -r "$THEME_FILE" ]; then
