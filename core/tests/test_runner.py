@@ -12,8 +12,8 @@ from omni_core.registry import load
 
 
 class FakeLedger:
-    def __init__(self, spent=0.0, unknown=0, down=False):
-        self.spent, self.unknown, self.down = spent, unknown, down
+    def __init__(self, spent=0.0, unknown=0, down=False, reserved=0.0):
+        self.spent, self.unknown, self.down, self.reserved = spent, unknown, down, reserved
         self.started, self.finished, self.refused = [], [], []
 
     def _check(self):
@@ -33,8 +33,21 @@ class FakeLedger:
         self.started.append(kw)
         return 7
 
+    def admit(self, *, monthly_usd, **kw):
+        self._check()
+        if self.unknown:
+            return None, (f"{self.unknown} run(s) this month have unknown cost, so the "
+                          f"${monthly_usd:.2f} monthly cap cannot be enforced")
+        held = self.spent + self.reserved
+        if held >= monthly_usd:
+            return None, f"monthly budget reached: ${held:.4f} spent of ${monthly_usd:.2f}"
+        self.reserved += monthly_usd - held
+        self.started.append(kw)
+        return 7, None
+
     def finish(self, run_id, **kw):
         self._check()
+        self.reserved = 0.0
         self.finished.append((run_id, kw))
 
     def refuse(self, **kw):
@@ -129,6 +142,18 @@ def test_agent_under_budget_runs_with_global_rules_in_front(setup):
     result, out = go("agent", FakeLedger(spent=0.99))
     assert result.status == "ok"
     assert out.startswith("RULE ONE\n\n---\n\ndo the thing")
+
+
+def test_enforce_budget_false_skips_the_monthly_cap(setup, tmp_path):
+    """Host-gateway and other external callers keep their own budgets."""
+    _, base = setup
+    ledger = FakeLedger(spent=1.0)
+    out = io.StringIO()
+    result = runner.run(load(base / "registry.yaml"), "agent", ledger,
+                        state_dir=base / "state", rules_path=base / "GLOBAL.md",
+                        out=out, enforce_budget=False)
+    assert result.status == "ok"
+    assert ledger.started and not ledger.refused
 
 
 def test_rules_false_sends_the_bare_prompt(setup):

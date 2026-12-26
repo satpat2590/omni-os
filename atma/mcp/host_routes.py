@@ -1131,6 +1131,7 @@ def run_host_job(
         state_dir=state_dir,
         out=io.StringIO(),
         err=io.StringIO(),
+        enforce_budget=False,  # gateway users keep their own budgets
     )
     payload: dict[str, Any] = {
         "name": cleaned,
