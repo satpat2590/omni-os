@@ -30,10 +30,10 @@ function releaseVersion(): string {
   }
 }
 
-function omniBuildMeta(): Plugin {
+export function omniBuildMeta(): Plugin {
   const commit = gitBuildId();
   const meta = commit ? `<meta name="omni-build" content="${commit}" />` : "";
-  const version = releaseVersion();
+  const release = releaseVersion();
   return {
     name: "omni-build-meta",
     transformIndexHtml(html) {
@@ -47,7 +47,7 @@ function omniBuildMeta(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "build.json",
-        source: `${JSON.stringify(version ? { commit, version } : { commit })}\n`,
+        source: `${JSON.stringify({ commit, release })}\n`,
       });
     },
   };
