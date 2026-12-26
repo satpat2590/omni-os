@@ -754,13 +754,27 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
         tree_name=base_tree.name,
     )
     manifest.save(manifest_file)
-    snap, snap_path, latest_path = save_snapshot(
-        base_tree,
-        tag="v2-trained",
-        snapshots_dir=tmp_path / "snaps",
-        mark_trained=True,
-        manifest_path=manifest_file,
-    )
+    artifact_dir = tmp_path / "candidate"
+    artifact_dir.mkdir()
+    (artifact_dir / "model.onnx").write_bytes(b"onnx-bytes")
+    store = tmp_path / "artifact-store"
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import odin_artifacts  # noqa: E402
+
+    receipt = odin_artifacts.publish(artifact_dir, store=store)
+    odin_artifacts.stamp_manifest(manifest_file, receipt)
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("ATMA_ODIN_ARTIFACT_STORE", str(store))
+    try:
+        snap, snap_path, latest_path = save_snapshot(
+            base_tree,
+            tag="v2-trained",
+            snapshots_dir=tmp_path / "snaps",
+            mark_trained=True,
+            manifest_path=manifest_file,
+        )
+    finally:
+        monkeypatch.undo()
     assert snap_path.is_file()
     assert latest_path is not None and latest_path.is_file()
     assert json.loads(latest_path.read_text(encoding="utf-8")) == {"snapshot": snap_path.name}
@@ -782,6 +796,22 @@ def test_drift_engine_covers_tier0_tier1_tier2_and_mark_trained(tmp_path):
             snapshots_dir=tmp_path / "snaps",
             mark_trained=True,
             manifest_path=bad_manifest_file,
+        )
+    local_only = tmp_path / "local-only.json"
+    local_only.write_text(json.dumps({
+        "backend_type": "pytorch_encoder",
+        "model_id": "test-encoder",
+        "tree_hash": compute_structure_hash(base_tree),
+        "hardware_target": "cpu",
+        "artifact_locator": str(artifact_dir),
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="originating machine"):
+        save_snapshot(
+            base_tree,
+            tag="v2-local",
+            snapshots_dir=tmp_path / "snaps",
+            mark_trained=True,
+            manifest_path=local_only,
         )
 
 

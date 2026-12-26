@@ -30,7 +30,18 @@ Never tune on holdout. Failed gates leave the version and snapshot unchanged.
 A Tier 0 snapshot records a refresh without claiming retraining. Other tiers record
 a trained snapshot with candidate metrics. The tree schema version stays unchanged.
 
-Gardener retains model files under the worktree Git directory in `gardener-candidates`.
+Release also runs:
+
+- cheap second-opinion triage (`scripts/review_triage.py`): structural and classifier
+  changes always require review
+- Dharma cohort replay (`scripts/dharma_cohort.py`): zero regressions on owner-confirmed labels
+- artifact publish (`scripts/odin_artifacts.py`): a snapshot is never marked trained if
+  the candidate exists only on the originating machine. After merge, verify retrievability
+  with `python3 scripts/odin_artifacts.py verify --snapshot <snapshot.json>`
+
+Gardener publishes candidate files to `ATMA_ODIN_ARTIFACT_STORE` (default cache under the
+user cache dir) and records a content-hash locator. The worktree `gardener-candidates`
+directory is a staging area, not a trained artifact.
 It pushes a review branch, opens or updates the PR and links the board card.
 Review the metrics, classifier changes and snapshot before merging. Model activation
 and production deployment remain separate. A failed push or PR creation can be
@@ -48,6 +59,18 @@ file; the ID is the parent's ID plus the name) and `cases` (`id`, `title`, `node
 After a large batch, refit the confidence with `scripts/fit_flat_fusion.py` (dev_cal only), then
 check `--report`. Tasks that were routed automatically or are still waiting are routed again by the
 daily pass when the tree, its text or the model changes.
+
+## Pi tester loop
+
+`.pi/soul-tree-dev.yaml` is the Soul Tree Pi dev config. `scripts/soul_tree_pi_loop.py`
+reviews unclassified and below-gate UAT tasks plus owner feedback, can run probe-suite
+over the curated and real benchmarks, deduplicates cards, and hands new cards to the
+curator. With no fixture flags it loads live read-only `atma task list`, `atma task feedback`,
+`atma soul-tree dharma-audit`, and `omni-board list --json`. The loop never rewrites tags.
+Gardener's `dharma_audit` tool returns aggregate counts only and never rewrites manual tags.
+
+Schedule it from the instance registry using the commented `soul-tree-pi-loop` job in
+`core/registry.example.yaml`.
 
 ## Local setup
 

@@ -38,3 +38,9 @@ jobs: {}
 #     schedule: "every 1h"
 #     command: ["bin/atma", "dokim", "run", "--tier", "agentic", "--json"]
 #     enabled: false
+#   soul-tree-pi-loop:          # tester + curation triage; read-only against Dharma
+#     domain: atma
+#     harness: script
+#     schedule: "every 6h"
+#     command: ["python3", "scripts/soul_tree_pi_loop.py", "--json"]
+#     enabled: false

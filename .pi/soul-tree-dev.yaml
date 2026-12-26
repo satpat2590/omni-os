@@ -1,0 +1,19 @@
+# Soul Tree Pi development config for the tester + curation loop.
+# Base ships this file. An instance may override it with .pi/soul-tree-dev.local.yaml
+# (gitignored) or OMNI_SOUL_TREE_DEV_CONFIG.
+version: 1
+schedule: "every 6h"
+review:
+  unclassified: true
+  below_gate: true
+  owner_feedback: true
+  below_gate_confidence: 0.65
+  uat_limit: 50
+benchmarks:
+  curated: atma/api/utils/classifiers/benchmark_curated.json
+  real: atma/api/utils/classifiers/benchmark_real.json
+probe:
+  backends: [instant, flat_fusion, local]
+  create_card: false
+dedupe: true
+handoff: curator
