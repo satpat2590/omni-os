@@ -1,0 +1,382 @@
+nodes:
+  - id: mental/humanities
+    name: Humanities
+    category: mental
+    parent: null
+    description: Structured scholarly study of human history, philosophy, religion, heritage, and culture.
+    outcome: I intend to study human culture and thought seriously.
+    includes:
+      - Structured scholarly study of human history, philosophy and religion
+      - Heritage and culture
+    excludes:
+      - Reading books and history (use mental/reading-and-research)
+      - Cultural fieldwork and human evolution (use mental/social-sciences/anthropology-and-ethnography)
+    examples:
+      - Take a humanities survey course
+      - Read a primary source with notes
+      - Write a short seminar paper
+      - Attend a public lecture on history
+      - Compare two traditions' answers to one question
+    governance: null
+  - id: mental/humanities/aesthetics-and-art-philosophy
+    name: Aesthetics and Art Philosophy
+    category: mental
+    parent: mental/humanities
+    description: Theories of beauty, taste, artistic meaning, representation, and aesthetic judgment.
+    outcome: I intend to think about beauty and art.
+    includes:
+      - Theories of beauty, taste and artistic meaning
+      - Representation and aesthetic judgment
+    excludes:
+      - Rigorous philosophical inquiry (use mental/humanities/philosophy)
+      - Movements and iconography (use mental/arts-and-visual-craft/art-history-and-visual-analysis)
+    examples:
+      - Read Kant on taste
+      - Compare theories of art
+      - Discuss whether games are art
+      - Study Dewey's Art as Experience
+      - Write on the sublime
+    governance: null
+  - id: mental/humanities/archaeology-and-prehistory
+    name: Archaeology and Prehistory
+    category: mental
+    parent: mental/humanities
+    description: Excavation methods, material culture, radiocarbon dating, and ancient human societies.
+    outcome: I intend to understand the deep human past.
+    includes:
+      - Excavation methods and material culture
+      - Radiocarbon dating and ancient human societies
+    excludes:
+      - Systematic historical analysis of civilizations (use mental/humanities/world-history)
+      - Fossil records and evolutionary stratigraphy (use mental/earth-and-astronomy/paleontology)
+    examples:
+      - Study radiocarbon dating
+      - Learn about Gobekli Tepe
+      - Volunteer on a dig
+      - Read about Neolithic farming
+      - Learn stratigraphy
+    governance: null
+  - id: mental/humanities/classics-and-mythology
+    name: Classics and Mythology
+    category: mental
+    parent: mental/humanities
+    description: Greco-Roman antiquity, comparative world mythologies, and ancient literary traditions.
+    outcome: I intend to know the ancient world's stories.
+    includes:
+      - Greco-Roman antiquity and comparative world mythologies
+      - Ancient literary traditions
+    excludes:
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+      - Enduring canonical novels and foundational works from earlier literary eras (use mental/reading-and-research/literary-fiction/classic-literature)
+    examples:
+      - Study the Homeric epics
+      - Compare flood myths
+      - Learn the Olympian family tree
+      - Read Ovid with notes
+      - Study Norse myths
+    governance: null
+  - id: mental/humanities/comparative-religion-and-theology
+    name: Comparative Religion and Theology
+    category: mental
+    parent: mental/humanities
+    description: Historical doctrines, scriptures, rituals, and comparative study of world religious traditions.
+    outcome: I intend to understand religions side by side.
+    includes:
+      - Historical doctrines and scriptures
+      - Rituals and comparative study of world religious traditions
+    excludes:
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+      - Cultural fieldwork and human evolution (use mental/social-sciences/anthropology-and-ethnography)
+    examples:
+      - Compare creation accounts
+      - Study the five pillars of Islam
+      - Read the Upanishads with commentary
+      - Learn the history of the Reformation
+      - Compare pilgrimage traditions
+    governance: null
+  - id: mental/humanities/cultural-studies-and-folklore
+    name: Cultural Studies and Folklore
+    category: mental
+    parent: mental/humanities
+    description: Oral traditions, cultural symbolism, subcultures, and comparative cultural history.
+    outcome: I intend to study culture and tradition.
+    includes:
+      - Oral traditions and cultural symbolism
+      - Subcultures and comparative cultural history
+    excludes:
+      - Greco-Roman antiquity and comparative world mythologies (use mental/humanities/classics-and-mythology)
+      - Cultural fieldwork and human evolution (use mental/social-sciences/anthropology-and-ethnography)
+    examples:
+      - Collect local folk tales
+      - Study a subculture
+      - Analyze a festival's symbolism
+      - Read about oral traditions
+      - Compare Cinderella variants
+    governance: null
+  - id: mental/humanities/historiography
+    name: Historiography
+    category: mental
+    parent: mental/humanities
+    description: Historical methodology, archival critique, and competing schools of historical interpretation.
+    outcome: I intend to study how history is written.
+    includes:
+      - Historical methodology and archival critique
+      - Competing schools of historical interpretation
+    excludes:
+      - Systematic historical analysis of civilizations (use mental/humanities/world-history)
+      - Accessible narrative histories of early modern (use mental/reading-and-research/history-and-biography/modern-history-reading)
+    examples:
+      - Compare two accounts of the same war
+      - Learn about the Annales school
+      - Critique an archive's bias
+      - Read E. H. Carr
+      - Write a historiographical review
+    governance: null
+  - id: mental/humanities/museum-and-archival-studies
+    name: Museum and Archival Studies
+    category: mental
+    parent: mental/humanities
+    description: Curation, conservation principles, cataloging, and historical preservation.
+    outcome: I intend to preserve and present the past.
+    includes:
+      - Curation and conservation principles
+      - Cataloging and historical preservation
+    excludes:
+      - Historical methodology and archival critique (use mental/humanities/historiography)
+      - Recording relatives' stories (use social/family/family-history-and-storytelling)
+    examples:
+      - Catalog a small collection
+      - Learn paper conservation
+      - Write an exhibit label
+      - Study provenance research
+      - Digitize family archives to standard
+    governance: null
+  - id: mental/humanities/philosophy
+    name: Philosophy
+    category: mental
+    parent: mental/humanities
+    description: Rigorous philosophical inquiry, formal argumentation, and systematic study of major traditions.
+    outcome: I intend to do philosophy rigorously.
+    includes:
+      - Rigorous philosophical inquiry and formal argumentation
+      - Systematic study of major traditions
+    excludes:
+      - Historical doctrines and scriptures (use mental/humanities/comparative-religion-and-theology)
+      - Reading moral and political (use mental/reading-and-research/philosophy-and-ethics)
+    examples:
+      - Reconstruct an argument from Descartes
+      - Take a philosophy course
+      - Write a philosophy paper
+      - Join a philosophy seminar
+      - Map objections to a thesis
+    governance: null
+  - id: mental/humanities/philosophy/eastern-philosophy
+    name: Eastern Philosophy
+    category: mental
+    parent: mental/humanities/philosophy
+    description: Indian, Buddhist, Daoist, and Confucian philosophical schools and primary texts.
+    outcome: I intend to study Asian philosophical schools.
+    includes:
+      - Indian and Buddhist
+      - Daoist and Confucian philosophical schools and primary texts
+    excludes:
+      - Knowledge justification and skepticism (use mental/humanities/philosophy/epistemology-and-metaphysics)
+      - Accessible readings in Stoic (use mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading)
+    examples:
+      - Study Nagarjuna on emptiness
+      - Compare Confucius and Mencius
+      - Work through Advaita Vedanta
+      - Study Zhuangzi in depth
+      - Outline Nyaya logic
+    governance: null
+  - id: mental/humanities/philosophy/epistemology-and-metaphysics
+    name: Epistemology and Metaphysics
+    category: mental
+    parent: mental/humanities/philosophy
+    description: Knowledge justification, skepticism, ontology, causation, and philosophy of mind.
+    outcome: I intend to study knowledge and reality.
+    includes:
+      - Knowledge justification, skepticism and ontology
+      - Causation and philosophy of mind
+    excludes:
+      - Scientific realism and paradigm shifts (use mental/humanities/philosophy/philosophy-of-science-and-language)
+      - Scientific methodology and experimental design (use mental/science)
+    examples:
+      - Study the Gettier problem
+      - Compare theories of causation
+      - Read about personal identity
+      - Analyze skepticism
+      - Study the mind-body problem
+    governance: null
+  - id: mental/humanities/philosophy/ethics-and-moral-philosophy
+    name: Ethics and Moral Philosophy
+    category: mental
+    parent: mental/humanities/philosophy
+    description: Normative frameworks, virtue ethics, consequentialism, deontology, and applied bioethics.
+    outcome: I intend to study right and wrong.
+    includes:
+      - Normative frameworks, virtue ethics and consequentialism
+      - Deontology and applied bioethics
+    excludes:
+      - Justice and liberty (use mental/humanities/philosophy/political-philosophy)
+      - Informed consent and clinical trial ethics (use mental/medicine-and-health-sciences/bioethics-and-medical-humanities)
+    examples:
+      - Compare Kant and Mill
+      - Study virtue ethics
+      - Analyze a trolley problem
+      - Work through a bioethics case
+      - Read Rossian duties
+    governance: null
+  - id: mental/humanities/philosophy/philosophy-of-science-and-language
+    name: Philosophy of Science and Language
+    category: mental
+    parent: mental/humanities/philosophy
+    description: Scientific realism, paradigm shifts, meaning, reference, and speech-act theory.
+    outcome: I intend to study science and meaning.
+    includes:
+      - Scientific realism, paradigm shifts and meaning
+      - Reference and speech-act theory
+    excludes:
+      - Knowledge justification and skepticism (use mental/humanities/philosophy/epistemology-and-metaphysics)
+      - 'Scientific study of human language structure: IPA phonetics (use mental/languages/linguistics-and-phonetics)'
+    examples:
+      - Study Popper on falsification
+      - Read Kuhn on paradigms
+      - Study Frege on sense and reference
+      - Learn speech act theory
+      - Debate scientific realism
+    governance: null
+  - id: mental/humanities/philosophy/political-philosophy
+    name: Political Philosophy
+    category: mental
+    parent: mental/humanities/philosophy
+    description: Justice, liberty, social contract theory, rights, and legitimacy of institutions.
+    outcome: I intend to study justice and power.
+    includes:
+      - Justice, liberty and social contract theory
+      - Rights and legitimacy of institutions
+    excludes:
+      - Normative frameworks and virtue ethics (use mental/humanities/philosophy/ethics-and-moral-philosophy)
+      - Reading moral and political (use mental/reading-and-research/philosophy-and-ethics)
+    examples:
+      - Read Rawls on justice
+      - Compare Hobbes and Locke
+      - Study Nozick's critique
+      - Analyze positive and negative liberty
+      - Write on civil disobedience
+    governance: null
+  - id: mental/humanities/theater-and-performing-arts-studies
+    name: Theater and Performing Arts Studies
+    category: mental
+    parent: mental/humanities
+    description: Dramaturgy, stagecraft, theater criticism, and the history of world performance traditions.
+    outcome: I intend to understand how theater works.
+    includes:
+      - Dramaturgy, staging and theater criticism
+      - Stagecraft and historical theater traditions
+    excludes:
+      - Acting, rehearsing and auditioning (use mental/performing-arts/acting-and-scene-work)
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+      - Reading stage scripts and classical tragedies (use mental/reading-and-research/poetry-and-drama/plays-and-dramatic-literature)
+    examples:
+      - Learn stage lighting basics
+      - Analyze a play's staging
+      - Study the history of Noh theater
+      - Compare Brecht and naturalist staging
+      - Write a review of the production I saw
+    governance: null
+  - id: mental/humanities/world-history
+    name: World History
+    category: mental
+    parent: mental/humanities
+    description: Systematic historical analysis of civilizations, primary sources, and causal historical change.
+    outcome: I intend to understand how the world came to be.
+    includes:
+      - Systematic historical analysis of civilizations and primary sources
+      - Causal historical change
+    excludes:
+      - Historical methodology and archival critique (use mental/humanities/historiography)
+      - Focused histories of everyday life (use mental/reading-and-research/history-and-biography/cultural-and-microhistory-reading)
+    examples:
+      - Take a world history course
+      - Build a timeline across regions
+      - Write a causal essay
+      - Study a primary source
+      - Prepare for AP World
+    governance: null
+  - id: mental/humanities/world-history/ancient-civilizations
+    name: Ancient Civilizations
+    category: mental
+    parent: mental/humanities/world-history
+    description: Mesopotamia, Egypt, Greece, Rome, Indus, and early dynasties through primary sources.
+    outcome: I intend to study the first civilizations.
+    includes:
+      - Mesopotamia, Egypt and Greece
+      - Rome, Indus and early dynasties through primary sources
+    excludes:
+      - Renaissance and global maritime trade (use mental/humanities/world-history/early-modern-history)
+      - Excavation methods and material culture (use mental/humanities/archaeology-and-prehistory)
+    examples:
+      - Study Mesopotamian law codes
+      - Learn Egyptian dynasties
+      - Compare Athens and Sparta
+      - Study the fall of the Roman Republic
+      - Learn about the Indus Valley
+    governance: null
+  - id: mental/humanities/world-history/early-modern-history
+    name: Early Modern History
+    category: mental
+    parent: mental/humanities/world-history
+    description: Renaissance, global maritime trade, scientific revolution, and early empires.
+    outcome: I intend to study 1450 to 1800.
+    includes:
+      - Renaissance and global maritime trade
+      - Scientific revolution and early empires
+    excludes:
+      - Industrialization and nation-states (use mental/humanities/world-history/modern-and-contemporary-history)
+      - Focused histories of everyday life (use mental/reading-and-research/history-and-biography/cultural-and-microhistory-reading)
+    examples:
+      - Study the Columbian exchange
+      - Learn about the Ottoman court
+      - Study the Scientific Revolution
+      - Compare early empires
+      - Write on the Reformation's politics
+    governance: null
+  - id: mental/humanities/world-history/medieval-history
+    name: Medieval History
+    category: mental
+    parent: mental/humanities/world-history
+    description: Feudal Europe, Islamic Golden Age, Song-Ming China, and medieval Eurasian networks.
+    outcome: I intend to study the medieval world.
+    includes:
+      - Feudal Europe and Islamic Golden Age
+      - Song-Ming China and medieval Eurasian networks
+    excludes:
+      - Renaissance and global maritime trade (use mental/humanities/world-history/early-modern-history)
+      - General-reader history books covering antiquity (use mental/reading-and-research/history-and-biography/ancient-and-medieval-history-reading)
+    examples:
+      - Study the Black Death
+      - Learn about the Abbasid caliphate
+      - Study feudal obligations
+      - Trace the Silk Road under the Mongols
+      - Write on the Crusades
+    governance: null
+  - id: mental/humanities/world-history/modern-and-contemporary-history
+    name: Modern and Contemporary History
+    category: mental
+    parent: mental/humanities/world-history
+    description: Industrialization, nation-states, world wars, decolonization, and late-modern geopolitics.
+    outcome: I intend to study 1800 to now.
+    includes:
+      - Industrialization, nation-states and world wars
+      - Decolonization and late-modern geopolitics
+    excludes:
+      - Renaissance and global maritime trade (use mental/humanities/world-history/early-modern-history)
+      - Focused histories of everyday life (use mental/reading-and-research/history-and-biography/cultural-and-microhistory-reading)
+    examples:
+      - Study the causes of World War I
+      - Learn about decolonization
+      - Compare industrial revolutions
+      - Study the Cold War
+      - Write on the Partition of India
+    governance: null

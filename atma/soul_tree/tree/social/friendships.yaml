@@ -1,0 +1,157 @@
+nodes:
+  - id: social/friendships
+    name: Friendships
+    category: social
+    parent: null
+    description: Staying close with friends through catch-ups, shared meals, hosting gatherings, and thoughtful check-ins.
+    outcome: I intend to spend time with or check in on friends.
+    includes:
+      - Catching up over dinner/coffee with college or hometown friends, hosting game nights, and texting old pals
+      - Checking in on a friend going through a transition or celebrating a friend's milestone
+    excludes:
+      - Relatives and family gatherings (use social/family) or romantic date nights (use social/romantic-and-partner)
+      - Career coffee chats with industry peers (use social/professional-network/peer-outreach)
+      - Meeting brand-new acquaintances or planning large group hobby outings (use making-new-friends or group-outings-and-shared-hobbies)
+    examples:
+      - Catch up with a friend
+      - Host Friday board-game night for close friends
+      - Grab dinner with old college roommates
+      - Text a hometown buddy I have not seen lately
+      - Write a thoughtful birthday card for my best friend
+    governance: null
+  - id: social/friendships/close-friend-maintenance
+    name: Close Friend Maintenance
+    category: social
+    parent: social/friendships
+    description: Consistent one-on-one catch-ups, voice notes, and showing up for core lifelong friends.
+    outcome: I intend to keep close friends close.
+    includes:
+      - Consistent one-on-one catch-ups and voice notes
+      - Showing up for core lifelong friends
+    excludes:
+      - Reaching out warmly to dormant contacts and reviving meaningful past friendships (use social/friendships/reconnecting-with-old-friends)
+      - Writing thoughtful emails and sensitive messages (use social/communication-and-mentorship/interpersonal-written-messages)
+    examples:
+      - Call my best friend
+      - Have dinner with an old roommate
+      - Send a voice note to a friend
+      - Plan a monthly catch-up
+      - Remember a friend's big day
+    governance: null
+  - id: social/friendships/friend-group-rituals-and-trips
+    name: Friend-Group Rituals and Trips
+    category: social
+    parent: social/friendships
+    description: Planning annual friend reunions, milestone celebrations, and shared group getaways.
+    outcome: I intend to keep the group together.
+    includes:
+      - Planning annual friend reunions and milestone celebrations
+      - Shared group getaways
+    excludes:
+      - Planning board-game nights and group hikes (use social/friendships/group-outings-and-shared-hobbies)
+      - Coordinating shared trips and balancing preferences (use social/hospitality-and-etiquette/group-travel-companionship)
+    examples:
+      - Plan the annual friends trip
+      - Host our monthly game night
+      - Organize a birthday weekend
+      - Book the reunion cabin
+      - Start a standing Thursday dinner
+    governance: null
+  - id: social/friendships/group-outings-and-shared-hobbies
+    name: Group Outings and Shared Hobbies
+    category: social
+    parent: social/friendships
+    description: Planning board-game nights, group hikes, potlucks, trivia evenings, and recurring hobby hangouts with circles
+      of friends.
+    outcome: I intend to strengthen friendships through joyful shared activities and group outings.
+    includes:
+      - Hosting game nights, group dinners, weekend cabin trips, and trivia teams
+      - Coordinating shared recreational outings across a circle of friends
+    excludes:
+      - Meeting brand-new acquaintances to start friendships (use social/friendships/making-new-friends)
+      - Solo athletic training sessions (use physical/sports-and-athletics or physical/endurance)
+    examples:
+      - Host a Friday night strategy board-game gathering with six friends
+      - Coordinate a weekend group camping cabin trip and shared grocery list
+      - Organize a neighborhood pub trivia team outing for Thursday evening
+      - Plan a Saturday picnic and frisbee afternoon at the botanical park
+      - Set up a monthly rotating supper club with close college friends
+    governance: null
+  - id: social/friendships/long-distance-friendships
+    name: Long-Distance Friendships
+    category: social
+    parent: social/friendships
+    description: Scheduled video calls, travel visits, and thoughtful check-ins across time zones.
+    outcome: I intend to stay close across distance.
+    includes:
+      - Scheduled video calls and travel visits
+      - Thoughtful check-ins across time zones
+    excludes:
+      - Consistent one-on-one catch-ups (use social/friendships/close-friend-maintenance)
+      - Coordinating shared trips and balancing preferences (use social/hospitality-and-etiquette/group-travel-companionship)
+    examples:
+      - Schedule a video call with a friend abroad
+      - Mail a letter to a faraway friend
+      - Watch a film together online
+      - Plan a visit across the country
+      - Keep a shared photo album
+    governance: null
+  - id: social/friendships/making-new-friends
+    name: Making New Friends
+    category: social
+    parent: social/friendships
+    description: Intentionally meeting compatible new people, turning friendly acquaintances into real friendships, and showing
+      up consistently in social spaces.
+    outcome: I intend to cultivate genuine new friendships with openness and initiative.
+    includes:
+      - Joining recurring hobby circles to meet peers and initiating first coffee hangouts
+      - Following up warmly with new acquaintances to build real camaraderie
+    excludes:
+      - Career-focused networking for job opportunities (use social/professional-network)
+      - Romantic dating and courtship (use social/romantic-and-partner)
+      - Recurring outings with an already-established friend circle (use social/friendships/group-outings-and-shared-hobbies)
+    examples:
+      - Invite a friendly acquaintance from climbing class for post-session tacos
+      - Attend a third consecutive neighborhood book club meeting to build familiarity
+      - Follow up with someone I clicked with at a friend's birthday gathering
+      - Say yes to a casual newcomer potluck after moving to a new city
+      - Suggest a low-pressure weekend park walk to get to know a new neighbor
+    governance: null
+  - id: social/friendships/reconnecting-with-old-friends
+    name: Reconnecting with Old Friends
+    category: social
+    parent: social/friendships
+    description: Reaching out warmly to dormant contacts and reviving meaningful past friendships.
+    outcome: I intend to revive old friendships.
+    includes:
+      - Reaching out warmly to dormant contacts
+      - Reviving meaningful past friendships
+    excludes:
+      - Intentionally meeting compatible new people (use social/friendships/making-new-friends)
+      - Holding space for bereaved or struggling loved ones without rushing to fix (use social/empathy-and-support/grief-and-crisis-companionship)
+    examples:
+      - Message a college friend
+      - Invite an old colleague to lunch
+      - Look up a childhood friend
+      - Apologize for losing touch
+      - Attend a class reunion
+    governance: null
+  - id: social/friendships/supporting-friends-through-hardship
+    name: Supporting Friends Through Hardship
+    category: social
+    parent: social/friendships
+    description: Showing up during illness, grief, moves, or career setbacks with practical care.
+    outcome: I intend to show up when friends struggle.
+    includes:
+      - Showing up for a friend during illness and grief
+      - Practical help through moves or career setbacks
+    excludes:
+      - Reaching out warmly to dormant contacts and reviving meaningful past friendships (use social/friendships/reconnecting-with-old-friends)
+      - Holding space for bereaved or struggling loved ones without rushing to fix (use social/empathy-and-support/grief-and-crisis-companionship)
+    examples:
+      - Bring soup to a sick friend
+      - Help a friend move after a breakup
+      - Drive a friend to chemo
+      - Check in weekly after a layoff
+      - Offer to babysit for a stressed friend
+    governance: null

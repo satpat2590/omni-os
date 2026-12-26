@@ -1,0 +1,136 @@
+nodes:
+  - id: financial/estate-planning
+    name: Estate Planning
+    category: financial
+    parent: null
+    description: Wills, trusts, beneficiaries, power of attorney, and inheritance planning.
+    outcome: I intend to organize my estate and inheritance documents.
+    includes:
+      - Drafting or updating a will, trust, and beneficiary designations
+      - Setting durable power of attorney and advance healthcare directives
+    excludes:
+      - Filing income tax returns or estimated payments (use financial/taxes-and-compliance)
+      - Paying down debt or managing credit (use financial/debt-and-credit)
+    examples:
+      - Draft a will and name beneficiaries
+      - Set up a revocable living trust
+      - Assign durable power of attorney
+      - Document advance healthcare directives
+      - Update the beneficiary on a life insurance policy
+    governance: null
+  - id: financial/estate-planning/beneficiaries-and-account-titling
+    name: Beneficiaries and Account Titling
+    category: financial
+    parent: financial/estate-planning
+    description: Auditing TOD/POD designations, joint ownership, and retirement account beneficiaries.
+    outcome: I intend to make sure accounts go to the right people.
+    includes:
+      - Auditing TOD/POD designations and joint ownership
+      - Retirement account beneficiaries
+    excludes:
+      - Drafting and updating last wills (use financial/estate-planning/wills-and-guardianship)
+      - Archiving receipts and mileage logs (use financial/taxes-and-compliance/tax-recordkeeping-and-audits)
+    examples:
+      - Update my 401k beneficiary
+      - Add a payable-on-death name
+      - Review joint account titles
+      - Check beneficiaries after the wedding
+      - List every account's beneficiary
+    governance: null
+  - id: financial/estate-planning/digital-legacy-and-vaults
+    name: Digital Legacy and Vaults
+    category: financial
+    parent: financial/estate-planning
+    description: Documenting accounts, password emergency access, and clear instructions for executors.
+    outcome: I intend to leave clear digital instructions.
+    includes:
+      - Documenting accounts and password emergency access
+      - Clear instructions for executors
+    excludes:
+      - Auditing TOD/POD designations (use financial/estate-planning/beneficiaries-and-account-titling)
+      - Self-custody security and portfolio sizing (use financial/investing/alternative-investments/cryptocurrency-and-digital-assets)
+    examples:
+      - Set up emergency access in my password manager
+      - List important accounts for my executor
+      - Choose a legacy contact
+      - Write instructions for my crypto keys
+      - Store documents in a vault
+    governance: null
+  - id: financial/estate-planning/philanthropy-and-donor-advised-funds
+    name: Philanthropy and Donor-Advised Funds
+    category: financial
+    parent: financial/estate-planning
+    description: Structuring charitable giving, appreciated-stock donations, and donor-advised fund grants.
+    outcome: I intend to give effectively.
+    includes:
+      - Structuring charitable giving and appreciated-stock donations
+      - Donor-advised fund grants
+    excludes:
+      - Revocable living trusts and irrevocable structures (use financial/estate-planning/trusts-and-wealth-transfer)
+      - Organizing donation campaigns (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Open a donor-advised fund
+      - Plan annual giving
+      - Donate appreciated stock
+      - Research charities' effectiveness
+      - Set a giving percentage
+    also_in:
+      - social/community-and-volunteering
+    governance: null
+  - id: financial/estate-planning/power-of-attorney-and-directives
+    name: Power of Attorney and Directives
+    category: financial
+    parent: financial/estate-planning
+    description: Establishing durable financial power of attorney, healthcare proxies, and advance directives.
+    outcome: I intend to choose who decides for me.
+    includes:
+      - Establishing durable financial power of attorney and healthcare proxies
+      - Advance directives
+    excludes:
+      - Drafting and updating last wills (use financial/estate-planning/wills-and-guardianship)
+      - Reviewing MSAs and IP clauses (use financial/income-and-career/freelance-and-consulting-admin/contracts-and-statements-of-work)
+    examples:
+      - Sign a healthcare proxy
+      - Draft a durable power of attorney
+      - Write a living will
+      - Discuss my wishes with my agent
+      - File an advance directive
+    governance: null
+  - id: financial/estate-planning/trusts-and-wealth-transfer
+    name: Trusts and Wealth Transfer
+    category: financial
+    parent: financial/estate-planning
+    description: Revocable living trusts, irrevocable structures, probate avoidance, and multi-generational planning.
+    outcome: I intend to pass on wealth smoothly.
+    includes:
+      - Revocable living trusts and irrevocable structures
+      - Probate avoidance and multi-generational planning
+    excludes:
+      - Drafting and updating last wills (use financial/estate-planning/wills-and-guardianship)
+      - Publicly traded real estate investment trusts and passive syndication vehicles (use financial/investing/fixed-income-and-real-estate/reits-and-real-estate-funds)
+    examples:
+      - Meet a trust attorney
+      - Fund a revocable living trust
+      - Learn about irrevocable trusts
+      - Plan annual gift exclusions
+      - Compare probate and trust costs
+    governance: null
+  - id: financial/estate-planning/wills-and-guardianship
+    name: Wills and Guardianship
+    category: financial
+    parent: financial/estate-planning
+    description: Drafting and updating last wills, asset distribution wishes, and minor guardianship designations.
+    outcome: I intend to say what happens to my things and children.
+    includes:
+      - Drafting and updating last wills and asset distribution wishes
+      - Minor guardianship designations
+    excludes:
+      - Revocable living trusts and irrevocable structures (use financial/estate-planning/trusts-and-wealth-transfer)
+      - Calculating income-replacement needs for dependents (use financial/insurance-and-risk/life-insurance-planning)
+    examples:
+      - Draft my will
+      - Name a guardian for the kids
+      - Update the will after a move
+      - Sign the will with witnesses
+      - Choose an executor
+    governance: null

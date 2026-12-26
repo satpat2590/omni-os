@@ -1,0 +1,304 @@
+nodes:
+  - id: mental/chemistry
+    name: Chemistry
+    category: mental
+    parent: null
+    description: Chemical matter, laboratory safety, periodic classification, and multi-subdiscipline chemistry synthesis.
+    outcome: I intend to study broad chemistry concepts or cross-subdiscipline chemistry prep.
+    includes:
+      - Comprehensive AP or undergraduate chemistry exam review spanning general, organic, physical, and bio chemistry
+      - Wet-lab glassware techniques, MSDS chemical safety protocols, and analytical spectroscopy overview
+    excludes:
+      - 'Dedicated children: General Chemistry, Organic Chemistry, Physical Chemistry, or Biochemistry'
+      - Physics laws and electromagnetism (use mental/science/physics)
+      - Scientific method philosophy without chemical focus (use mental/science)
+    examples:
+      - Review lab fume-hood safety and reagent disposal protocols
+      - Audit the full undergraduate chemistry curriculum roadmap
+      - Compare analytical chromatography and mass spectrometry workflows
+      - Prepare a comprehensive chemistry olympiad formula sheet
+      - Synthesize periodic table trends across inorganic and organic labs
+    governance: null
+  - id: mental/chemistry/analytical-chemistry
+    name: Analytical Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Spectroscopy, chromatography, mass spectrometry, titration, and quantitative assay methods.
+    outcome: I intend to measure what is in a sample.
+    includes:
+      - Spectroscopy, chromatography and mass spectrometry
+      - Titration and quantitative assay methods
+    excludes:
+      - Structure-activity relationships (use mental/chemistry/medicinal-chemistry)
+      - Chirality and conformational analysis (use mental/chemistry/organic-chemistry/stereochemistry-and-spectroscopy)
+    examples:
+      - Work through HPLC theory
+      - Interpret a mass spectrum
+      - Do titration calculations
+      - Learn atomic absorption
+      - Compute a detection limit
+    governance: null
+  - id: mental/chemistry/biochemistry
+    name: Biochemistry
+    category: mental
+    parent: mental/chemistry
+    description: Amino acid chemistry, protein folding, Michaelis-Menten enzyme kinetics, cofactors, and metabolic pathway
+      stoichiometry.
+    outcome: I intend to study or solve biochemistry structure and metabolism problems.
+    includes:
+      - Biochemistry coursework spanning several topics
+      - Amino acids, lipids and biomolecule structure overview
+    excludes:
+      - Eukaryotic organelles, mitosis, and transcriptional regulation (use mental/science/biology-and-neuroscience/cell-and-molecular-biology)
+      - Non-biological carbon synthesis reactions (use mental/chemistry/organic-chemistry)
+      - Personal meal macros and grocery prep (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Determine the isoelectric point pI of a tripeptide containing lysine and glutamate
+      - Explain how pyridoxal phosphate cofactor stabilizes transamination Schiff-base intermediates
+      - Practice MCAT passages on cellular respiration and enzyme kinetics
+      - Study for my biochemistry midterm
+      - Review biochemistry lecture notes
+      - Work through a biochem textbook chapter
+    governance: null
+  - id: mental/chemistry/biochemistry/metabolism-and-bioenergetics
+    name: Metabolism and Bioenergetics
+    category: mental
+    parent: mental/chemistry/biochemistry
+    description: Glycolysis, citric acid cycle, oxidative phosphorylation, and lipid/nucleotide pathways.
+    outcome: I intend to understand how cells make energy.
+    includes:
+      - Glycolysis and citric acid cycle
+      - Oxidative phosphorylation and lipid/nucleotide pathways
+    excludes:
+      - Protein structure and folding dynamics (use mental/chemistry/biochemistry/proteins-and-enzyme-kinetics)
+      - Substitution and elimination (use mental/chemistry/organic-chemistry/organic-mechanisms-and-synthesis)
+    examples:
+      - Draw glycolysis from memory
+      - Trace the citric acid cycle
+      - Count ATP from palmitate
+      - Learn oxidative phosphorylation
+      - Compare fed and fasted metabolism
+      - Calculate net ATP, NADH, and FADH2 yield from complete oxidation of one palmitate fatty acid
+      - Trace allosteric regulation of phosphofructokinase-1 in hepatic glycolysis
+      - Diagram the Krebs (citric acid) cycle and count its ATP and NADH yield
+    governance: null
+  - id: mental/chemistry/biochemistry/proteins-and-enzyme-kinetics
+    name: Proteins and Enzyme Kinetics
+    category: mental
+    parent: mental/chemistry/biochemistry
+    description: Protein structure, folding dynamics, catalysis, inhibition, and ligand binding.
+    outcome: I intend to understand proteins and catalysis.
+    includes:
+      - Protein structure, folding dynamics and catalysis
+      - Inhibition and ligand binding
+    excludes:
+      - Glycolysis and citric acid cycle (use mental/chemistry/biochemistry/metabolism-and-bioenergetics)
+      - Structure-activity relationships (use mental/chemistry/medicinal-chemistry)
+    examples:
+      - Solve Michaelis-Menten problems
+      - Compare competitive and noncompetitive inhibition
+      - Study protein folding
+      - Learn amino acid side chains
+      - Interpret a Lineweaver-Burk plot
+      - Interpret a Lineweaver-Burk double-reciprocal plot to identify competitive enzyme inhibition
+      - Review hemoglobin Bohr effect oxygen-binding cooperativity curves
+    governance: null
+  - id: mental/chemistry/computational-chemistry
+    name: Computational Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Quantum molecular modeling, density functional theory, and molecular dynamics simulations.
+    outcome: I intend to model molecules on a computer.
+    includes:
+      - Quantum molecular modeling and density functional theory
+      - Molecular dynamics simulations
+    excludes:
+      - Chemical reaction kinetics and Arrhenius rate laws (use mental/chemistry/physical-chemistry)
+      - Crystal lattices and band structure (use mental/science/physics/condensed-matter-physics)
+    examples:
+      - Run a DFT geometry optimization
+      - Set up a molecular dynamics simulation
+      - Compare basis sets
+      - Compute a torsional profile
+      - Learn to use ORCA
+    governance: null
+  - id: mental/chemistry/environmental-chemistry
+    name: Environmental Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Atmospheric chemistry, water contaminants, green synthesis, and geochemical cycling.
+    outcome: I intend to understand chemicals in air, water and soil.
+    includes:
+      - Atmospheric chemistry and water contaminants
+      - Green synthesis and geochemical cycling
+    excludes:
+      - Stoichiometry and atomic orbitals (use mental/chemistry/general-chemistry)
+      - Biogeochemical cycles and pollution remediation (use mental/science/environmental-science)
+    examples:
+      - Study ozone chemistry
+      - Test water for nitrates
+      - Learn how PFAS persist
+      - Review green chemistry principles
+      - Model acid rain equilibrium
+    governance: null
+  - id: mental/chemistry/general-chemistry
+    name: General Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Stoichiometry, atomic orbitals, covalent and ionic bonding, VSEPR geometry, acid-base buffers, and redox
+      balancing.
+    outcome: I intend to study or solve general chemistry problems.
+    includes:
+      - Mole conversions, limiting reactants, electron configurations, Lewis structures, and molecular polarity
+      - pH calculations, Henderson-Hasselbalch buffers, acid-base titrations, Ksp solubility, and oxidation numbers
+    excludes:
+      - Carbon synthesis mechanisms and stereoisomers (use mental/chemistry/organic-chemistry)
+      - Reaction rate laws, Arrhenius kinetics, and Gibbs phase diagrams (use mental/chemistry/physical-chemistry)
+      - Enzyme catalysis and metabolic pathways (use mental/chemistry/biochemistry)
+    examples:
+      - Balance a redox half-reaction in acidic aqueous permanganate solution
+      - Compute the pH after adding 25 mL of 0.1 M NaOH to 50 mL of 0.1 M acetic acid
+      - Predict VSEPR molecular geometry and dipole moment of sulfur tetrafluoride
+      - Calculate limiting reagent and percent yield for magnesium chloride synthesis
+      - Drill periodic ionization energy and atomic radius trend flashcards
+      - Determine molar solubility of silver chromate from its Ksp constant
+    governance: null
+  - id: mental/chemistry/inorganic-chemistry
+    name: Inorganic Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Coordination complexes, transition metals, crystal-field theory, and organometallic catalysis.
+    outcome: I intend to understand metals and coordination compounds.
+    includes:
+      - Coordination complexes and transition metals
+      - Crystal-field theory and organometallic catalysis
+    excludes:
+      - Stoichiometry and atomic orbitals (use mental/chemistry/general-chemistry)
+      - Chirality and conformational analysis (use mental/chemistry/organic-chemistry/stereochemistry-and-spectroscopy)
+    examples:
+      - Learn crystal field splitting
+      - Name coordination complexes
+      - Assign point groups
+      - Study organometallic catalysis
+      - Practice 18-electron counting
+    governance: null
+  - id: mental/chemistry/medicinal-chemistry
+    name: Medicinal Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Structure-activity relationships, drug design, pharmacokinetics, and receptor binding.
+    outcome: I intend to understand how drugs are designed.
+    includes:
+      - Structure-activity relationships and drug design
+      - Pharmacokinetics and receptor binding
+    excludes:
+      - Stoichiometry and atomic orbitals (use mental/chemistry/general-chemistry)
+      - Drug mechanisms and dosing kinetics (use mental/medicine-and-health-sciences/pharmacology-and-toxicology)
+    examples:
+      - Study structure-activity relationships
+      - Apply Lipinski's rules
+      - Read about kinase inhibitors
+      - Compare bioisosteres
+      - Trace a drug's optimization story
+    governance: null
+  - id: mental/chemistry/organic-chemistry
+    name: Organic Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Carbon-based functional groups, stereochemistry, nucleophilic substitution, elimination, synthesis, and NMR
+      elucidation.
+    outcome: I intend to study or solve organic chemistry mechanisms and synthesis.
+    includes:
+      - SN1/SN2/E1/E2 competition, alkene additions, electrophilic aromatic substitution, and carbonyl condensations
+      - Chirality, R/S Cahn-Ingold-Prelog naming, chair conformations, and 1H/13C NMR or IR peak assignment
+    excludes:
+      - Aqueous acid-base titrations and general stoichiometry (use mental/chemistry/general-chemistry)
+      - Enzyme active sites and cellular metabolism (use mental/chemistry/biochemistry)
+      - Thermodynamic phase equilibria and chemical kinetics (use mental/chemistry/physical-chemistry)
+    examples:
+      - Predict the stereochemical product when (R)-2-bromobutane reacts with NaCN in DMSO
+      - Assign R/S configurations to chiral centers on a cyclohexane chair conformer
+      - Propose a multi-step retrosynthesis converting benzene into meta-bromoaniline
+      - Interpret proton NMR splitting patterns and IR carbonyl peaks to identify an unknown ester
+      - Compare regioselectivity of hydroboration-oxidation versus oxymercuration on 1-methylcyclohexene
+      - Practice curved-arrow electron pushing for aldol condensation mechanisms
+    governance: null
+  - id: mental/chemistry/organic-chemistry/organic-mechanisms-and-synthesis
+    name: Organic Mechanisms and Synthesis
+    category: mental
+    parent: mental/chemistry/organic-chemistry
+    description: Substitution, elimination, addition, carbonyl reactions, and multi-step retrosynthesis.
+    outcome: I intend to push electrons and plan syntheses.
+    includes:
+      - Substitution, elimination and addition
+      - Carbonyl reactions and multi-step retrosynthesis
+    excludes:
+      - Chirality and conformational analysis (use mental/chemistry/organic-chemistry/stereochemistry-and-spectroscopy)
+      - Glycolysis and citric acid cycle (use mental/chemistry/biochemistry/metabolism-and-bioenergetics)
+    examples:
+      - Draw SN1 and SN2 mechanisms
+      - Plan a five-step retrosynthesis
+      - Practice aldol reactions
+      - Learn Grignard additions
+      - Work through E1 and E2 problems
+    governance: null
+  - id: mental/chemistry/organic-chemistry/stereochemistry-and-spectroscopy
+    name: Stereochemistry and Spectroscopy
+    category: mental
+    parent: mental/chemistry/organic-chemistry
+    description: Chirality, conformational analysis, NMR, IR, and mass-spec structure elucidation.
+    outcome: I intend to determine structure and handedness.
+    includes:
+      - Chirality, conformational analysis and NMR
+      - IR and mass-spec structure elucidation
+    excludes:
+      - Substitution and elimination (use mental/chemistry/organic-chemistry/organic-mechanisms-and-synthesis)
+      - Coordination complexes and transition metals (use mental/chemistry/inorganic-chemistry)
+    examples:
+      - Assign R and S centers
+      - Interpret a proton NMR
+      - Draw chair conformations
+      - Solve an unknown from IR and NMR
+      - Practice Newman projections
+    governance: null
+  - id: mental/chemistry/physical-chemistry
+    name: Physical Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Chemical reaction kinetics, Arrhenius rate laws, Gibbs free energy, Nernst electrochemistry, and molecular
+      spectroscopy.
+    outcome: I intend to study or solve physical chemistry kinetics and thermochemistry problems.
+    includes:
+      - Integrated first/second-order rate laws, steady-state approximation, activation energy, and catalysis rates
+      - Hess's law enthalpy, chemical potential, Clausius-Clapeyron phase boundaries, and galvanic Nernst cell potentials
+    excludes:
+      - Heat engines, Carnot cycles, and optical lenses (use mental/science/physics/thermodynamics-and-optics)
+      - Subatomic particles and relativistic wavefunctions (use mental/science/physics/quantum-and-modern-physics)
+      - Stoichiometry and Lewis structures (use mental/chemistry/general-chemistry)
+    examples:
+      - Compute standard cell voltage and Nernst shift for a Zn/Cu galvanic battery
+      - Determine reaction order and rate constant from initial concentration table measurements
+      - Apply the Arrhenius equation to find activation energy from two temperature rate constants
+      - Evaluate delta G and equilibrium constant Kp for ammonia Haber synthesis at 500 K
+      - Sketch a binary liquid-vapor Raoult azeotrope phase composition diagram
+      - Derive steady-state rate expression for a consecutive unimolecular decomposition mechanism
+    governance: null
+  - id: mental/chemistry/polymer-and-materials-chemistry
+    name: Polymer and Materials Chemistry
+    category: mental
+    parent: mental/chemistry
+    description: Macromolecular synthesis, polymerization mechanisms, plastics, composites, and nanomaterials.
+    outcome: I intend to understand how large molecules and materials are made.
+    includes:
+      - Macromolecular synthesis, polymerization mechanisms and plastics
+      - Composites and nanomaterials
+    excludes:
+      - Carbon-based functional groups (use mental/chemistry/organic-chemistry)
+      - Substitution and elimination (use mental/chemistry/organic-chemistry/organic-mechanisms-and-synthesis)
+    examples:
+      - Compare step and chain polymerization
+      - Study glass transition
+      - Learn how nylon is made
+      - Read about graphene synthesis
+      - Calculate molecular weight distribution
+    governance: null

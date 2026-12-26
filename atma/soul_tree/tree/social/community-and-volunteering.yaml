@@ -1,0 +1,288 @@
+nodes:
+  - id: social/community-and-volunteering
+    name: Community and Volunteering
+    category: social
+    parent: null
+    description: Contributing to shared communities through mutual aid, philanthropy, neighborhood care, and civic involvement.
+    outcome: I intend to contribute to or participate in my wider community.
+    includes:
+      - General community engagement, donating supplies, and helping neighbors outside formal clubs or volunteer shifts
+      - Organizing local mutual aid and community support efforts
+    excludes:
+      - Hands-on volunteer shifts (use volunteering-and-service) or civic boards/clubs (use civic-and-local-groups)
+      - Professional industry meetups (use social/professional-network/events-and-meetups)
+    examples:
+      - Help an elderly neighbor carry heavy yard supplies
+      - Donate winter coats to the neighborhood drive
+      - Contribute homemade food to the block potluck
+      - Support a local mutual-aid community pantry
+      - Welcome new neighbors who just moved onto the street
+    governance: null
+  - id: social/community-and-volunteering/civic-advocacy-and-organizing
+    name: Civic Advocacy and Organizing
+    category: social
+    parent: social/community-and-volunteering
+    description: Attending public hearings, contacting representatives, voter registration, and policy advocacy.
+    outcome: I intend to help shape public decisions.
+    includes:
+      - Attending public hearings and contacting representatives
+      - Voter registration and policy advocacy
+    excludes:
+      - Neighborhood associations and town halls (use social/community-and-volunteering/civic-and-local-groups)
+      - Participating in city council meetings (use social/community-and-volunteering/civic-and-local-groups/town-halls-and-civic-boards)
+    examples:
+      - Call my representative
+      - Register voters
+      - Testify at a hearing
+      - Organize a petition
+      - Canvass my neighborhood
+    governance: null
+  - id: social/community-and-volunteering/civic-and-local-groups
+    name: Civic and Local Groups
+    category: social
+    parent: social/community-and-volunteering
+    description: Neighborhood associations, town halls, local clubs, school boards, and civic participation.
+    outcome: I intend to participate in a local civic body or community club.
+    includes:
+      - Attending city council hearings, HOA/neighborhood meetings, library boards, and voter registration drives
+      - Participating in local book clubs, cycling clubs, or community garden committees
+    excludes:
+      - Direct charity labor shifts (use volunteering-and-service)
+      - Industry-specific career conferences (use social/professional-network/events-and-meetups)
+    examples:
+      - Attend monthly neighborhood association meeting
+      - Participate in city council transit zoning hearing
+      - Join the local community garden committee
+      - Register to serve as a local election poll worker
+      - Meet with the neighborhood book club chapter
+    governance: null
+  - id: social/community-and-volunteering/civic-and-local-groups/local-clubs-and-associations
+    name: Local Clubs and Associations
+    category: social
+    parent: social/community-and-volunteering/civic-and-local-groups
+    description: Organizing and contributing to civic clubs, neighborhood councils, and community chapters.
+    outcome: I intend to take part in local groups.
+    includes:
+      - Organizing and contributing to civic clubs and neighborhood councils
+      - Community chapters
+    excludes:
+      - Participating in city council meetings (use social/community-and-volunteering/civic-and-local-groups/town-halls-and-civic-boards)
+      - Attending public hearings and contacting representatives (use social/community-and-volunteering/civic-advocacy-and-organizing)
+    examples:
+      - Attend the Rotary meeting
+      - Help run the community garden club
+      - Join the neighborhood association
+      - Organize a club event
+      - Volunteer as club treasurer
+    governance: null
+  - id: social/community-and-volunteering/civic-and-local-groups/town-halls-and-civic-boards
+    name: Town Halls and Civic Boards
+    category: social
+    parent: social/community-and-volunteering/civic-and-local-groups
+    description: Participating in city council meetings, school boards, and local governance committees.
+    outcome: I intend to take part in local government.
+    includes:
+      - Participating in city council meetings and school boards
+      - Local governance committees
+    excludes:
+      - Organizing and contributing to civic clubs (use social/community-and-volunteering/civic-and-local-groups/local-clubs-and-associations)
+      - Attending public hearings and contacting representatives (use social/community-and-volunteering/civic-advocacy-and-organizing)
+    examples:
+      - Attend a city council meeting
+      - Apply to a town board
+      - Read the school board agenda
+      - Speak at public comment
+      - Serve on a parks committee
+    governance: null
+  - id: social/community-and-volunteering/environmental-stewardship
+    name: Environmental Stewardship
+    category: social
+    parent: social/community-and-volunteering
+    description: 'Hands-on local conservation service: park cleanups, native tree planting, watershed restoration, and habitat
+      stewardship days.'
+    outcome: I intend to care for shared local ecosystems through community conservation service.
+    includes:
+      - Riverbank trash cleanups, invasive species removal, and community tree planting
+      - Trail maintenance workdays and local urban-park conservation crews
+    excludes:
+      - Studying atmospheric or climate science theory (use mental/earth-and-astronomy/climate-and-atmospheric-science)
+      - Recreational backcountry hiking without conservation service (use physical/movement/hiking)
+    examples:
+      - Join a Saturday shoreline plastic cleanup crew at the local bay
+      - Plant native saplings with the municipal urban forestry volunteers
+      - Pull invasive ivy along the creek trail with a land trust group
+      - Help build erosion-control water bars during a trail stewardship workday
+      - Sort compost and recycling stations at a neighborhood sustainability fair
+    governance: null
+  - id: social/community-and-volunteering/fundraising-and-charity-drives
+    name: Fundraising and Charity Drives
+    category: social
+    parent: social/community-and-volunteering
+    description: Organizing donation campaigns, charity drives, benefit events, and grassroots fundraising for nonprofit causes.
+    outcome: I intend to mobilize community resources and donations for worthy charitable causes.
+    includes:
+      - Coordinating winter coat, toy, blood, or school-supply charity drives
+      - Peer-to-peer nonprofit fundraising campaigns and benefit event outreach
+    excludes:
+      - Personal household budgeting or tax deduction tracking (use financial/taxes-and-compliance)
+      - Raising venture capital or business grants (use financial/entrepreneurship-and-business/venture-fundraising-and-pitching)
+    examples:
+      - Organize a winter coat collection drive for the local family shelter
+      - Launch a peer-to-peer fundraising page for a community literacy charity
+      - Coordinate raffle sponsors for a neighborhood school benefit night
+      - Pack donated school backpacks during an autumn charity assembly
+      - Send personalized donor thank-you letters after a nonprofit campaign
+    governance: null
+  - id: social/community-and-volunteering/neighborhood-and-mutual-aid
+    name: Neighborhood and Mutual Aid
+    category: social
+    parent: social/community-and-volunteering
+    description: 'Practical everyday solidarity with nearby neighbors: tool lending, meal trains, block check-ins, and mutual-aid
+      networks.'
+    outcome: I intend to build resilient, reciprocal support on my block and in my neighborhood.
+    includes:
+      - Organizing meal trains for recovering neighbors, snow shoveling, and tool libraries
+      - Block association welcome kits, neighborhood emergency check-ins, and mutual aid
+    excludes:
+      - Formal town-hall hearings or municipal policy boards (use social/community-and-volunteering/civic-and-local-groups)
+      - Caring for your own aging parents or relatives (use social/family/aging-parent-caregiving)
+    examples:
+      - Drop off a homemade casserole for a neighbor recovering from surgery
+      - Help set up a shared tool-lending spreadsheet for our residential block
+      - Check on elderly neighbors during a severe winter power outage
+      - Coordinate a weekend block stoop swap for kids' clothes and books
+      - Welcome newly moved-in neighbors with a local transit and park guide
+    governance: null
+  - id: social/community-and-volunteering/nonprofit-governance-and-boards
+    name: Nonprofit Governance and Boards
+    category: social
+    parent: social/community-and-volunteering
+    description: Serving on nonprofit boards, advisory committees, and community grant panels.
+    outcome: I intend to govern a nonprofit well.
+    includes:
+      - Serving on nonprofit boards and advisory committees
+      - Community grant panels
+    excludes:
+      - Hands-on volunteer shifts at food banks (use social/community-and-volunteering/volunteering-and-service)
+      - Participating in city council meetings (use social/community-and-volunteering/civic-and-local-groups/town-halls-and-civic-boards)
+    examples:
+      - Prepare for a board meeting
+      - Review a nonprofit's budget as trustee
+      - Join an advisory committee
+      - Recruit a board member
+      - Score grant applications
+    governance: null
+  - id: social/community-and-volunteering/open-source-and-online-communities
+    name: Open-Source and Online Communities
+    category: social
+    parent: social/community-and-volunteering
+    description: Moderating forums, welcoming contributors, and stewarding healthy digital communities.
+    outcome: I intend to build healthy online communities.
+    includes:
+      - Moderating forums and welcoming contributors
+      - Stewarding healthy digital communities
+    excludes:
+      - Serving on nonprofit boards and advisory committees (use social/community-and-volunteering/nonprofit-governance-and-boards)
+      - Sharing helpful insights and open discussions (use social/professional-network/public-professional-visibility)
+    examples:
+      - Welcome new contributors
+      - Moderate the forum
+      - Write a code of conduct
+      - Triage community issues
+      - Host an online community call
+    governance: null
+  - id: social/community-and-volunteering/spiritual-and-faith-fellowship
+    name: Spiritual and Faith Fellowship
+    category: social
+    parent: social/community-and-volunteering
+    description: Participating in congregation life, study circles, and shared spiritual community service.
+    outcome: I intend to share in a faith community.
+    includes:
+      - Participating in congregation life and study circles
+      - Shared spiritual community service
+    excludes:
+      - Hands-on volunteer shifts at food banks (use social/community-and-volunteering/volunteering-and-service)
+      - Hosting welcoming gatherings (use social/hospitality-and-etiquette)
+    examples:
+      - Attend Friday prayers with my community
+      - Join a scripture study group
+      - Help serve at the temple
+      - Sing at Sunday service
+      - Visit a homebound congregant
+    governance: null
+  - id: social/community-and-volunteering/volunteering-and-service
+    name: Volunteering and Service
+    category: social
+    parent: social/community-and-volunteering
+    description: Hands-on volunteer shifts at food banks, shelters, environmental cleanups, and nonprofit service programs.
+    outcome: I intend to volunteer my time in hands-on service.
+    includes:
+      - Serving meals at a soup kitchen, packing food-bank boxes, park/beach cleanups, and animal shelter shifts
+      - Tutoring underserved students or staffing nonprofit charity events
+    excludes:
+      - Neighborhood council meetings and hobby clubs (use civic-and-local-groups)
+      - Career mentorship of industry peers (use social/communication-and-mentorship/mentoring-and-coaching)
+    examples:
+      - Volunteer in my community
+      - Pack grocery boxes at the regional food bank
+      - Join Saturday morning riverfront park cleanup
+      - Serve warm meals at the downtown soup kitchen
+      - Walk rescue dogs during animal shelter volunteer shift
+    governance: null
+  - id: social/community-and-volunteering/volunteering-and-service/crisis-and-disaster-relief
+    name: Crisis and Disaster Relief
+    category: social
+    parent: social/community-and-volunteering/volunteering-and-service
+    description: Community emergency response teams, blood donation drives, and disaster aid volunteering.
+    outcome: I intend to help when disaster strikes.
+    includes:
+      - Community emergency response teams and blood donation drives
+      - Disaster aid volunteering
+    excludes:
+      - Hands-on pantry packing and meal kitchens (use social/community-and-volunteering/volunteering-and-service/food-bank-and-shelter-service)
+      - Organizing donation campaigns (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Donate blood
+      - Join a CERT team
+      - Pack disaster relief kits
+      - Volunteer at an emergency shelter
+      - Train with the Red Cross
+    governance: null
+  - id: social/community-and-volunteering/volunteering-and-service/food-bank-and-shelter-service
+    name: Food Bank and Shelter Service
+    category: social
+    parent: social/community-and-volunteering/volunteering-and-service
+    description: Hands-on pantry packing, community meal service, and unhoused neighbor support shifts.
+    outcome: I intend to help feed and shelter people.
+    includes:
+      - Hands-on pantry packing and serving community meals
+      - Shifts supporting unhoused neighbors
+    excludes:
+      - Community emergency response teams (use social/community-and-volunteering/volunteering-and-service/crisis-and-disaster-relief)
+      - Curating guest lists and warm ambiance (use social/hospitality-and-etiquette/hosting-dinners-and-gatherings)
+    examples:
+      - Sort cans at the food bank
+      - Serve dinner at the shelter
+      - Deliver meals to seniors
+      - Ladle meals at the soup line
+      - Drive a food rescue route
+    governance: null
+  - id: social/community-and-volunteering/volunteering-and-service/youth-and-literacy-volunteering
+    name: Youth and Literacy Volunteering
+    category: social
+    parent: social/community-and-volunteering/volunteering-and-service
+    description: Volunteer tutoring, after-school mentoring, and community library literacy support.
+    outcome: I intend to help young people learn.
+    includes:
+      - Volunteer tutoring and after-school mentoring
+      - Community library literacy support
+    excludes:
+      - Hands-on pantry packing and meal kitchens (use social/community-and-volunteering/volunteering-and-service/food-bank-and-shelter-service)
+      - Reading together and homework guidance (use social/family/parenting/learning-and-school-support)
+    examples:
+      - Tutor at the after-school program
+      - Read aloud at the library
+      - Mentor a teen
+      - Coach a youth team as a volunteer
+      - Help with adult literacy classes
+    governance: null

@@ -1,0 +1,370 @@
+nodes:
+  - id: financial/income-and-career
+    name: Income and Career
+    category: financial
+    parent: null
+    description: Growing earning power, career planning, promotion strategy, and personal income stream administration.
+    outcome: I intend to advance my career trajectory or personal earning capacity.
+    includes:
+      - Long-term career roadmap planning, promotion packets, and exploring higher-income roles
+      - Broad income-growth strategy spanning employment and independent work
+    excludes:
+      - Resume/job interviews (use career-and-interviews), salary negotiation (use compensation-and-negotiation), or client
+        billing (use freelance-and-consulting-admin)
+      - Casual industry coffee chats or meetups (use social/professional-network/*)
+    examples:
+      - Draft quarterly promotion impact brag document
+      - Map two-year career progression milestones
+      - Review annual income growth targets and skills gap
+      - Prepare performance review self-evaluation summary
+      - Evaluate internal transfer opportunities for growth
+    governance: null
+  - id: financial/income-and-career/benefits-and-workplace-perks
+    name: Benefits and Workplace Perks
+    category: financial
+    parent: financial/income-and-career
+    description: Optimizing ESPP, commuter benefits, tuition stipends, FSA elections, and leave policies.
+    outcome: I intend to use my benefits fully.
+    includes:
+      - Optimizing ESPP, commuter benefits and tuition stipends
+      - FSA elections and leave policies
+    excludes:
+      - Benchmarking market salaries (use financial/income-and-career/compensation-and-negotiation)
+      - Triple-tax-advantaged HSA investing (use financial/investing/retirement-accounts/health-savings-accounts)
+    examples:
+      - Compare health plans at open enrollment
+      - Enroll in the ESPP
+      - Set my FSA election
+      - Use my tuition stipend
+      - Read the parental leave policy
+    governance: null
+  - id: financial/income-and-career/career-and-interviews
+    name: Career and Interviews
+    category: financial
+    parent: financial/income-and-career
+    description: Updating resumes, applying for jobs, preparing behavioral interviews, and evaluating job prospects.
+    outcome: I intend to prepare for job applications or career interviews.
+    includes:
+      - Polishing resumes, cover letters, portfolios, and submitting job applications
+      - Practicing behavioral STAR interview answers and researching target employers
+    excludes:
+      - Algorithmic LeetCode coding drills (use mental/computer-science/algorithms)
+      - Negotiating salary or equity once an offer arrives (use compensation-and-negotiation)
+      - System design or technical interview preparation (use mental/computer-science/software-engineering/architecture)
+    examples:
+      - Update resume with recent project outcomes
+      - Practice behavioral STAR interview stories
+      - Apply to three senior engineering job openings
+      - Research target company interview rubric and team
+      - Refresh portfolio case studies before recruiters reach out
+    governance: null
+  - id: financial/income-and-career/career-and-interviews/behavioral-interview-prep
+    name: Behavioral Interview Prep
+    category: financial
+    parent: financial/income-and-career/career-and-interviews
+    description: Structuring STAR stories, leadership examples, and role-fit interview responses.
+    outcome: I intend to answer behavioral questions well.
+    includes:
+      - Structuring STAR stories and leadership examples
+      - Role-fit interview responses
+    excludes:
+      - Practicing business cases and portfolio walkthroughs (use financial/income-and-career/career-and-interviews/case-and-role-specific-interviews)
+      - Designing structured interviews (use social/leadership-and-management/hiring-and-talent-assessment)
+    examples:
+      - Write five STAR stories
+      - Practice telling a conflict story
+      - Rehearse why this company
+      - Do a mock behavioral interview
+      - Prepare leadership examples
+    governance: null
+  - id: financial/income-and-career/career-and-interviews/case-and-role-specific-interviews
+    name: Case and Role-Specific Interviews
+    category: financial
+    parent: financial/income-and-career/career-and-interviews
+    description: Practicing business cases, portfolio walkthroughs, and domain-specific hiring assessments.
+    outcome: I intend to pass role-specific interviews.
+    includes:
+      - Practicing business cases and portfolio walkthroughs
+      - Domain-specific hiring assessments
+    excludes:
+      - Tailoring resumes and quantifiable impact bullets (use financial/income-and-career/career-and-interviews/resume-and-cover-letters)
+      - Curating public case studies (use financial/income-and-career/personal-brand-and-career-portfolio)
+    examples:
+      - Practice a consulting case
+      - Prepare a portfolio walkthrough
+      - Do a mock system design interview
+      - Practice a sales role-play
+      - Prepare a take-home assignment
+    governance: null
+  - id: financial/income-and-career/career-and-interviews/job-search-pipeline
+    name: Job Search Pipeline
+    category: financial
+    parent: financial/income-and-career/career-and-interviews
+    description: Sourcing roles, tracking applications, requesting referrals, and managing recruiter outreach.
+    outcome: I intend to run an organized job search.
+    includes:
+      - Sourcing roles and tracking applications
+      - Requesting referrals and managing recruiter outreach
+    excludes:
+      - Practicing business cases and portfolio walkthroughs (use financial/income-and-career/career-and-interviews/case-and-role-specific-interviews)
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+    examples:
+      - Apply to five jobs
+      - Track applications in a sheet
+      - Ask for a referral
+      - Follow up with a recruiter
+      - Set up job alerts
+    governance: null
+  - id: financial/income-and-career/career-and-interviews/resume-and-cover-letters
+    name: Resume and Cover Letters
+    category: financial
+    parent: financial/income-and-career/career-and-interviews
+    description: Tailoring resumes, quantifiable impact bullets, and targeted application materials.
+    outcome: I intend to write strong applications.
+    includes:
+      - Tailoring resumes and quantifiable impact bullets
+      - Targeted application materials
+    excludes:
+      - Practicing business cases and portfolio walkthroughs (use financial/income-and-career/career-and-interviews/case-and-role-specific-interviews)
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+    examples:
+      - Update my resume
+      - Tailor a cover letter
+      - Quantify my achievements
+      - Trim my CV to one page
+      - Get resume feedback
+    governance: null
+  - id: financial/income-and-career/career-planning-and-promotions
+    name: Career Planning and Promotions
+    category: financial
+    parent: financial/income-and-career
+    description: Mapping role ladders, impact documentation, sponsor alignment, and advancement milestones.
+    outcome: I intend to move my career forward.
+    includes:
+      - Mapping role ladders and impact documentation
+      - Sponsor alignment and advancement milestones
+    excludes:
+      - Updating resumes and applying for jobs (use financial/income-and-career/career-and-interviews)
+      - Championing deserving colleagues for stretch opportunities (use social/professional-network/sponsorship-and-career-advocacy)
+    examples:
+      - Map skills for the next level
+      - Write a brag document
+      - Draft my promotion case
+      - Set a three-year career plan
+      - Discuss growth with my manager
+    governance: null
+  - id: financial/income-and-career/compensation-and-negotiation
+    name: Compensation and Negotiation
+    category: financial
+    parent: financial/income-and-career
+    description: Benchmarking market salaries, negotiating job offers or raises, and reviewing equity and benefits packages.
+    outcome: I intend to evaluate or negotiate my compensation, salary, or equity.
+    includes:
+      - Researching market compensation bands, preparing raise proposals, and negotiating offer letters
+      - Reviewing RSU vesting schedules, stock options, bonuses, and total compensation benefits
+    excludes:
+      - Resume polishing and interview prep (use career-and-interviews)
+      - Managing investment brokerage accounts (use financial/investing/*)
+    examples:
+      - Benchmark market salary bands for my role level
+      - Prepare counteroffer script for base and equity
+      - Draft annual merit raise justification memo
+      - Review RSU vesting calendar and bonus structure
+      - Compare total compensation benefits between two offers
+    governance: null
+  - id: financial/income-and-career/compensation-and-negotiation/equity-and-stock-options-evaluation
+    name: Equity and Stock Options Evaluation
+    category: financial
+    parent: financial/income-and-career/compensation-and-negotiation
+    description: Modeling RSU vesting, strike prices, dilution, 409A valuations, and liquidity scenarios.
+    outcome: I intend to understand my equity.
+    includes:
+      - Modeling RSU vesting, strike prices and dilution
+      - 409A valuations and liquidity scenarios
+    excludes:
+      - Researching salary bands and level equity norms (use financial/income-and-career/compensation-and-negotiation/market-compensation-benchmarking)
+      - Covered calls and cash-secured puts (use financial/investing/equities-and-index-funds/options-and-derivatives)
+    examples:
+      - Model my RSU vesting
+      - Compare two offers' equity
+      - Learn about the 83(b) election
+      - Estimate dilution
+      - Decide when to exercise options
+    governance: null
+  - id: financial/income-and-career/compensation-and-negotiation/market-compensation-benchmarking
+    name: Market Compensation Benchmarking
+    category: financial
+    parent: financial/income-and-career/compensation-and-negotiation
+    description: Researching salary bands, level equity norms, and geographic pay differentials.
+    outcome: I intend to know my market value.
+    includes:
+      - Researching salary bands and level equity norms
+      - Geographic pay differentials
+    excludes:
+      - Counter-offering base salary (use financial/income-and-career/compensation-and-negotiation/offer-and-raise-negotiation)
+      - Designing pricing tiers and packaging (use financial/entrepreneurship-and-business/pricing-and-unit-economics)
+    examples:
+      - Look up salary bands
+      - Compare pay on Levels.fyi
+      - Ask peers about pay ranges
+      - Benchmark my role by city
+      - Update my target salary
+    governance: null
+  - id: financial/income-and-career/compensation-and-negotiation/offer-and-raise-negotiation
+    name: Offer and Raise Negotiation
+    category: financial
+    parent: financial/income-and-career/compensation-and-negotiation
+    description: Counter-offering base salary, sign-on bonuses, and promotion compensation packages.
+    outcome: I intend to negotiate my pay.
+    includes:
+      - Counter-offering base salary and sign-on bonuses
+      - Promotion compensation packages
+    excludes:
+      - Researching salary bands and level equity norms (use financial/income-and-career/compensation-and-negotiation/market-compensation-benchmarking)
+      - Interest-based bargaining and BATNA preparation (use social/collaboration-and-facilitation/negotiation-and-deal-making)
+    examples:
+      - Prepare a counteroffer
+      - Ask for a raise
+      - Rehearse a salary negotiation
+      - Negotiate a sign-on bonus
+      - Write my raise justification
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin
+    name: Freelance and Consulting Admin
+    category: financial
+    parent: financial/income-and-career
+    description: Independent consulting contracts, client invoicing, hourly rate setting, and self-employed bookkeeping.
+    outcome: I intend to manage freelance or consulting income administration.
+    includes:
+      - Running a freelance practice day to day
+      - Freelance admin that spans clients, contracts and billing
+    excludes:
+      - Filing quarterly estimated taxes (use financial/taxes-and-compliance)
+      - Writing software code for a technical deliverable (use mental/computer-science/software-engineering/*)
+      - Building a client's application backend or API even when invoicing or billable hours are mentioned (use mental/computer-science/software-engineering/backend-and-apis)
+    examples:
+      - Catch up on freelance admin
+      - Set up my consulting business processes
+      - Plan next quarter's client work
+      - Organize my freelance paperwork
+      - Onboard a new consulting client
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin/client-proposals-and-rate-setting
+    name: Client Proposals and Rate Setting
+    category: financial
+    parent: financial/income-and-career/freelance-and-consulting-admin
+    description: Scoping project deliverables, value-based pricing, and drafting winning consulting proposals.
+    outcome: I intend to win work at good rates.
+    includes:
+      - Scoping project deliverables and value-based pricing
+      - Drafting winning consulting proposals
+    excludes:
+      - Reviewing MSAs and IP clauses (use financial/income-and-career/freelance-and-consulting-admin/contracts-and-statements-of-work)
+      - Designing pricing tiers and packaging (use financial/entrepreneurship-and-business/pricing-and-unit-economics)
+    examples:
+      - Set my hourly rate
+      - Write a client proposal
+      - Try value-based pricing
+      - Scope a project's deliverables
+      - Raise rates for new clients
+      - Recalculate hourly consulting rate for renewals
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin/contracts-and-statements-of-work
+    name: Contracts and Statements of Work
+    category: financial
+    parent: financial/income-and-career/freelance-and-consulting-admin
+    description: Reviewing MSAs, IP clauses, payment milestones, and scope-change terms.
+    outcome: I intend to work under clear terms.
+    includes:
+      - Reviewing MSAs and IP clauses
+      - Payment milestones and scope-change terms
+    excludes:
+      - Scoping project deliverables (use financial/income-and-career/freelance-and-consulting-admin/client-proposals-and-rate-setting)
+      - Interest-based bargaining and BATNA preparation (use social/collaboration-and-facilitation/negotiation-and-deal-making)
+    examples:
+      - Draft a statement of work
+      - Review an MSA
+      - Add a kill fee clause
+      - Clarify IP ownership
+      - Write a change-order template
+      - Review statement-of-work contract payment terms
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin/invoicing-and-accounts-receivable
+    name: Invoicing and Accounts Receivable
+    category: financial
+    parent: financial/income-and-career/freelance-and-consulting-admin
+    description: Sending timely client invoices, tracking retainers, and following up on overdue payments.
+    outcome: I intend to get paid on time.
+    includes:
+      - Sending timely client invoices and tracking retainers
+      - Following up on overdue payments
+    excludes:
+      - Separating business banking and categorizing deductible expenses (use financial/income-and-career/freelance-and-consulting-admin/self-employed-bookkeeping)
+      - Configuring scheduled payments (use financial/bills-and-obligations/autopay-and-payment-hygiene)
+    examples:
+      - Send this month's invoices
+      - Follow up on a late invoice
+      - Set up online payment
+      - Track retainer hours
+      - Add net-15 terms
+      - Send monthly consulting invoice to client billing
+      - Log billable freelance hours for October payout
+    governance: null
+  - id: financial/income-and-career/freelance-and-consulting-admin/self-employed-bookkeeping
+    name: Self-Employed Bookkeeping
+    category: financial
+    parent: financial/income-and-career/freelance-and-consulting-admin
+    description: Separating business banking, categorizing deductible expenses, and reconciling monthly P&L.
+    outcome: I intend to keep clean business books.
+    includes:
+      - Separating business banking and categorizing deductible expenses
+      - Reconciling monthly P&L
+    excludes:
+      - Sending timely client invoices (use financial/income-and-career/freelance-and-consulting-admin/invoicing-and-accounts-receivable)
+      - Logging daily transactions and reconciling accounts (use financial/budgeting-and-cashflow/expense-tracking)
+    examples:
+      - Reconcile the business account
+      - Categorize business expenses
+      - Open a separate business account
+      - Review my monthly profit and loss
+      - Set up QuickBooks
+      - Reconcile independent contractor bookkeeping ledger
+    governance: null
+  - id: financial/income-and-career/personal-brand-and-career-portfolio
+    name: Personal Brand and Career Portfolio
+    category: financial
+    parent: financial/income-and-career
+    description: Curating public case studies, professional profiles, and proof-of-work career assets.
+    outcome: I intend to show my work professionally.
+    includes:
+      - Curating public case studies and professional profiles
+      - Proof-of-work career assets
+    excludes:
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+      - Practicing business cases and portfolio walkthroughs (use financial/income-and-career/career-and-interviews/case-and-role-specific-interviews)
+    examples:
+      - Update my portfolio site
+      - Write a case study
+      - Refresh my LinkedIn profile
+      - Collect testimonials
+      - Record a demo reel
+    governance: null
+  - id: financial/income-and-career/side-income-and-monetization
+    name: Side Income and Monetization
+    category: financial
+    parent: financial/income-and-career
+    description: Building supplemental income streams through digital products, advising, or part-time ventures.
+    outcome: I intend to earn extra income.
+    includes:
+      - Supplemental income from digital products and advising
+      - Part-time ventures and side gigs
+    excludes:
+      - Independent consulting contracts (use financial/income-and-career/freelance-and-consulting-admin)
+      - Building online storefronts and digital products (use financial/entrepreneurship-and-business/e-commerce-and-digital-revenue)
+    examples:
+      - Launch a digital product
+      - Offer tutoring on weekends
+      - Test a side hustle for a month
+      - Sell prints online
+      - Price an advisory hour
+    governance: null

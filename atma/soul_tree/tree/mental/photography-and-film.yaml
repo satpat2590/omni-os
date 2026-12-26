@@ -1,0 +1,269 @@
+nodes:
+  - id: mental/photography-and-film
+    name: Photography and Film
+    category: mental
+    parent: null
+    description: Lens-based visual storytelling across still photography, cinematography, lighting, sound, and nonlinear post-production.
+    outcome: I intend to capture and craft evocative stories through still images and motion pictures.
+    includes:
+      - Visual shot lists, storyboarding, lighting setups, and lens-based storytelling projects
+      - Studying cinematography framing, documentary pacing, and photographic portfolios
+    excludes:
+      - Hand-drawn illustration or traditional painting (use mental/arts-and-visual-craft)
+      - Graphic layout posters or UI screens (use mental/design)
+    examples:
+      - Storyboard key camera angles and lighting mood for a three-minute short film
+      - Curate a cohesive twenty-image photographic zine sequence with pacing arcs
+      - Analyze classic film scenes for blocking, depth of field, and cut rhythm
+      - Test three-point studio key, fill, and rim lighting ratios on a subject
+      - Plan golden-hour location scouting notes for an outdoor documentary shoot
+    governance: null
+  - id: mental/photography-and-film/analog-film-and-darkroom
+    name: Analog Film and Darkroom
+    category: mental
+    parent: mental/photography-and-film
+    description: 35mm and medium-format film shooting, chemical developing, and silver-gelatin printing.
+    outcome: I intend to shoot and develop film.
+    includes:
+      - 35mm and medium-format film shooting and chemical developing
+      - Silver-gelatin printing
+    excludes:
+      - RAW processing and color grading (use mental/photography-and-film/photo-editing-and-retouching)
+      - Linocut and woodblock (use mental/arts-and-visual-craft/printmaking)
+    examples:
+      - Shoot a roll of Tri-X
+      - Develop black-and-white film
+      - Make a darkroom print
+      - Meter for slide film
+      - Test push processing
+    governance: null
+  - id: mental/photography-and-film/animation-and-motion-graphics
+    name: Animation and Motion Graphics
+    category: mental
+    parent: mental/photography-and-film
+    description: 2D frame-by-frame, 3D rigging, keyframe timing, stop-motion, and motion design.
+    outcome: I intend to bring images to life.
+    includes:
+      - 2D frame-by-frame, 3D rigging and keyframe timing
+      - Stop-motion and motion design
+    excludes:
+      - Location audio capture and dialogue cleanup (use mental/photography-and-film/sound-design-and-foley)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Animate a bouncing ball
+      - Rig a character
+      - Make a stop-motion short
+      - Learn After Effects
+      - Practice a walk cycle
+    governance: null
+  - id: mental/photography-and-film/cinematography-and-camera-craft
+    name: Cinematography and Camera Craft
+    category: mental
+    parent: mental/photography-and-film
+    description: Camera movement, lens choice, cinema lighting setups, and visual shot lists.
+    outcome: I intend to light and shoot scenes.
+    includes:
+      - Camera movement and lens choice
+      - Cinema lighting setups and visual shot lists
+    excludes:
+      - 'Still camera mastery: manual exposure triangle (aperture (use mental/photography-and-film/photography-fundamentals)'
+      - Long-form plot architecture and scene pacing (use mental/writing/creative-writing/novel-and-fiction-craft)
+    examples:
+      - Plan a shot list
+      - Practice three-point lighting
+      - Shoot a scene with one lens
+      - Learn gimbal moves
+      - Study Deakins's lighting
+    governance: null
+  - id: mental/photography-and-film/film-directing-and-production
+    name: Film Directing and Production
+    category: mental
+    parent: mental/photography-and-film
+    description: Blocking actors, pre-production scheduling, set leadership, and narrative realization.
+    outcome: I intend to make films.
+    includes:
+      - Blocking actors and pre-production scheduling
+      - Set leadership and narrative realization
+    excludes:
+      - Cinema history and auteur theory (use mental/photography-and-film/film-studies-and-criticism)
+      - Visual scripts and dramatic dialogue (use mental/writing/creative-writing/screenwriting-and-playwriting)
+    examples:
+      - Block a two-person scene
+      - Schedule a short film shoot
+      - Direct actors in rehearsal
+      - Break down a script
+      - Produce a three-minute film
+    governance: null
+  - id: mental/photography-and-film/film-studies-and-criticism
+    name: Film Studies and Criticism
+    category: mental
+    parent: mental/photography-and-film
+    description: Cinema history, auteur theory, mise-en-scene analysis, and critical film essays.
+    outcome: I intend to understand cinema.
+    includes:
+      - Cinema history and auteur theory
+      - Mise-en-scene analysis and critical film essays
+    excludes:
+      - Blocking actors and pre-production scheduling (use mental/photography-and-film/film-directing-and-production)
+      - Period-grounded novels dramatizing past eras (use mental/reading-and-research/genre-fiction/historical-fiction)
+    examples:
+      - Watch and analyze Citizen Kane
+      - Write a film review
+      - Study Italian neorealism
+      - Compare two Kurosawa films
+      - Learn mise-en-scene
+    governance: null
+  - id: mental/photography-and-film/landscape-and-wildlife-photography
+    name: Landscape and Wildlife Photography
+    category: mental
+    parent: mental/photography-and-film
+    description: Golden-hour light, long exposures, field patience, and outdoor nature photography.
+    outcome: I intend to photograph nature.
+    includes:
+      - Golden-hour light and long exposures
+      - Field patience and outdoor nature photography
+    excludes:
+      - 'Still camera mastery: manual exposure triangle (aperture (use mental/photography-and-film/photography-fundamentals)'
+      - Wilderness travel and self-reliant backcountry skills (use physical/outdoor-and-adventure)
+    examples:
+      - Shoot a sunrise landscape
+      - Practice long-exposure water
+      - Photograph birds in flight
+      - Scout a location
+      - Focus-stack a wide scene
+    governance: null
+  - id: mental/photography-and-film/photo-editing-and-retouching
+    name: Photo Editing and Retouching
+    category: mental
+    parent: mental/photography-and-film
+    description: RAW processing, color grading, tonal curves, masking, and archival print prep.
+    outcome: I intend to finish photos well.
+    includes:
+      - RAW processing, color grading and tonal curves
+      - Masking and archival print prep
+    excludes:
+      - Nonlinear motion editing and narrative assembly cuts (use mental/photography-and-film/video-editing-and-color-grading)
+      - Tonal charcoal rendering and cross-hatching (use mental/arts-and-visual-craft/drawing-and-sketching/ink-and-charcoal-drawing)
+    examples:
+      - Edit a RAW set in Lightroom
+      - Learn luminosity masks
+      - Retouch a portrait
+      - Build a color grade
+      - Prepare files for print
+    governance: null
+  - id: mental/photography-and-film/photography-fundamentals
+    name: Photography Fundamentals
+    category: mental
+    parent: mental/photography-and-film
+    description: 'Still camera mastery: manual exposure triangle (aperture, shutter, ISO), focal lengths, framing composition,
+      natural light, and RAW editing.'
+    outcome: I intend to control exposure, focus, and light intentionally to make compelling photographs.
+    includes:
+      - Manual-mode shooting drills, lens focal-length framing, street/portrait/landscape shoots
+      - Histogram metering, RAW tone-curve development in Lightroom, and print proofing
+    excludes:
+      - Motion-picture timeline cuts and video color grading (use mental/photography-and-film/video-editing-and-color-grading)
+      - Drawing or painting still lifes by hand (use mental/arts-and-visual-craft)
+    examples:
+      - Shoot a roll-style thirty-six-frame manual exposure walk with a 35mm prime lens
+      - Practice freezing fast motion with high shutter speeds versus panning blur
+      - Cull and develop a batch of landscape RAW files adjusting tone curves in Lightroom
+      - Study window-light portrait ratios using a simple collapsible reflector
+      - Read camera histograms in harsh noon light to protect highlight detail
+    governance: null
+  - id: mental/photography-and-film/podcasting-and-audio-storytelling
+    name: Podcasting and Audio Storytelling
+    category: mental
+    parent: mental/photography-and-film
+    description: Episode structuring, vocal recording, audio editing, and narrative sound production.
+    outcome: I intend to make a podcast people finish.
+    includes:
+      - Episode structuring and vocal recording
+      - Audio editing and narrative sound production
+    excludes:
+      - Location audio capture and dialogue cleanup (use mental/photography-and-film/sound-design-and-foley)
+      - Structuring memorable narrative arcs (use social/communication-and-mentorship/public-speaking/presentation-storytelling)
+    examples:
+      - Outline an episode
+      - Record and edit an interview
+      - Improve my mic technique
+      - Write narration
+      - Publish episode one
+    governance: null
+  - id: mental/photography-and-film/portrait-and-studio-photography
+    name: Portrait and Studio Photography
+    category: mental
+    parent: mental/photography-and-film
+    description: Posing, studio strobes, natural-light modifiers, and expressive human portraiture.
+    outcome: I intend to photograph people.
+    includes:
+      - Posing and studio strobes
+      - Natural-light modifiers and expressive human portraiture
+    excludes:
+      - 'Still camera mastery: manual exposure triangle (aperture (use mental/photography-and-film/photography-fundamentals)'
+      - Human anatomy proportions and likeness capture (use mental/arts-and-visual-craft/drawing-and-sketching/figure-and-portrait-drawing)
+    examples:
+      - Set up a two-light portrait
+      - Practice posing
+      - Shoot natural-light headshots
+      - Use a reflector
+      - Photograph a family session
+    governance: null
+  - id: mental/photography-and-film/sound-design-and-foley
+    name: Sound Design and Foley
+    category: mental
+    parent: mental/photography-and-film
+    description: Location audio capture, dialogue cleanup, ambient layering, and cinematic sound effects.
+    outcome: I intend to design sound for picture.
+    includes:
+      - Location audio capture and dialogue cleanup
+      - Ambient layering and cinematic sound effects
+    excludes:
+      - Episode structuring and vocal recording (use mental/photography-and-film/podcasting-and-audio-storytelling)
+      - EQ and compression (use mental/music/mixing-and-audio-engineering)
+    examples:
+      - Record foley footsteps
+      - Clean up dialogue
+      - Layer an ambient bed
+      - Design a creature sound
+      - Mix sound for a short
+    governance: null
+  - id: mental/photography-and-film/street-and-documentary-photography
+    name: Street and Documentary Photography
+    category: mental
+    parent: mental/photography-and-film
+    description: Candid decisive moments, visual essays, and ethical documentary storytelling.
+    outcome: I intend to photograph real life.
+    includes:
+      - Candid decisive moments and visual essays
+      - Ethical documentary storytelling
+    excludes:
+      - Camera movement and lens choice (use mental/photography-and-film/cinematography-and-camera-craft)
+      - Personal essays and autobiographical storytelling (use mental/writing/memoir-and-narrative-nonfiction)
+    examples:
+      - Shoot street photos for an hour
+      - Build a photo essay
+      - Practice zone focusing
+      - Document a local market
+      - Study Cartier-Bresson
+    governance: null
+  - id: mental/photography-and-film/video-editing-and-color-grading
+    name: Video Editing and Color Grading
+    category: mental
+    parent: mental/photography-and-film
+    description: Nonlinear motion editing, narrative assembly cuts, J/L audio transitions, DaVinci/Premiere color grading,
+      scopes, and export mastering.
+    outcome: I intend to assemble rhythmic video edits with cinematic color balance and clean sound.
+    includes:
+      - Rough-cut pacing, multicam syncing, sound-level mixing, and kinetic cut rhythm
+      - Log-to-Rec.709 color transforms, waveform scopes, skin-tone matching, and LUT grading
+    excludes:
+      - Still-photo camera exposure drills (use mental/photography-and-film/photography-fundamentals)
+      - Music composition or instrumental practice (use mental/music)
+    examples:
+      - Assemble a tight two-minute documentary rough cut using J- and L-cut audio overlaps
+      - Grade 10-bit Log footage in DaVinci Resolve balancing waveform scopes and skin tones
+      - Sync dual-system lavalier audio tracks and duck background music under dialogue
+      - Tighten montage pacing by trimming reaction frames on the beat
+      - Export clean ProRes master and H.265 web deliverables with loudness normalization
+    governance: null

@@ -1,0 +1,210 @@
+nodes:
+  - id: physical/target-and-precision-sports
+    name: Target and Precision Sports
+    category: physical
+    parent: null
+    description: Fine motor-control sports focused on aim, consistency, vehicle control, or animal partnership.
+    outcome: I intend to develop aim, control and consistency.
+    includes:
+      - Fine motor-control sports focused on aim and consistency
+      - Sports built on vehicle control or partnership with an animal
+    excludes:
+      - Competitive and recreational (use physical/sports-and-athletics)
+      - Walled-court shot placement and T-position control (use physical/sports-and-athletics/team-and-racket-sports/squash-and-racquetball)
+    examples:
+      - Pick a precision sport and take a first lesson
+      - Keep a score log to track consistency
+      - Practice a pre-shot routine
+      - Work on steady breathing before each attempt
+      - Book weekly range or lane time
+    governance: null
+  - id: physical/target-and-precision-sports/archery
+    name: Archery
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Recurve and compound bow stance, draw alignment, anchor point, and target grouping.
+    outcome: I intend to shoot tight groups.
+    includes:
+      - Recurve and compound bow stance and draw alignment
+      - Anchor point and target grouping
+    excludes:
+      - Consistent release mechanics (use physical/target-and-precision-sports/darts)
+      - Straight bow tracking and detache (use mental/music/violin/violin-bowing-and-tone-craft)
+    examples:
+      - Shoot 60 arrows at 18 m
+      - Work on a consistent anchor point
+      - Tune my recurve
+      - Practice back tension release
+      - Enter an indoor archery round
+    governance: null
+  - id: physical/target-and-precision-sports/billiards-and-snooker
+    name: Billiards and Snooker
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Cue-ball English, shot geometry, positional break building, and table strategy.
+    outcome: I intend to control the cue ball.
+    includes:
+      - Cue-ball English and shot geometry
+      - Positional break building and table strategy
+    excludes:
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+      - Batting technique and seam and spin bowling (use physical/sports-and-athletics/team-and-racket-sports/cricket)
+    examples:
+      - Practice stop, follow and draw shots
+      - Run a rack of nine-ball
+      - Build a 30 break in snooker
+      - Drill bank shots
+      - Work on my bridge hand
+    governance: null
+  - id: physical/target-and-precision-sports/bowling
+    name: Bowling
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Approach footwork, lane oil reading, hook release, and spare-conversion accuracy.
+    outcome: I intend to bowl higher scores.
+    includes:
+      - Approach footwork and lane oil reading
+      - Hook release and spare-conversion accuracy
+    excludes:
+      - Consistent release mechanics (use physical/target-and-precision-sports/darts)
+      - Batting technique and seam and spin bowling (use physical/sports-and-athletics/team-and-racket-sports/cricket)
+    examples:
+      - Practice my spare shots
+      - Work on a hook release
+      - Bowl three games and log scores
+      - Adjust to oily lanes
+      - Join a bowling league
+    governance: null
+  - id: physical/target-and-precision-sports/darts
+    name: Darts
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Consistent release mechanics, treble-segment grouping, and checkout arithmetic.
+    outcome: I intend to throw accurate darts.
+    includes:
+      - Consistent release mechanics and treble-segment grouping
+      - Checkout arithmetic
+    excludes:
+      - Approach footwork and lane oil reading (use physical/target-and-precision-sports/bowling)
+      - Shot put and discus (use physical/sports-and-athletics/track-and-field/throwing-events)
+    examples:
+      - Practice treble 20 for 15 minutes
+      - Learn checkout combinations
+      - Play 501 legs
+      - Fix my release
+      - Track my three-dart average
+    governance: null
+  - id: physical/target-and-precision-sports/disc-golf
+    name: Disc Golf
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Backhand and forehand disc throws, wind reading, putting, and wooded course lines.
+    outcome: I intend to throw better lines.
+    includes:
+      - Backhand and forehand disc throws and wind reading
+      - Putting and wooded course lines
+    excludes:
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+      - Backhand and forehand throws (use physical/sports-and-athletics/team-and-racket-sports/ultimate-frisbee)
+    examples:
+      - Play 18 holes of disc golf
+      - Practice putting from 6 m
+      - Work on a flat backhand drive
+      - Learn a forehand roller
+      - Try a wooded course
+    governance: null
+  - id: physical/target-and-precision-sports/equestrian-riding
+    name: Equestrian Riding
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Dressage, show jumping, trail horsemanship, posting balance, and equine cues.
+    outcome: I intend to ride with balance and feel.
+    includes:
+      - Dressage, show jumping and trail horsemanship
+      - Posting balance and equine cues
+    excludes:
+      - Board balance and street tricks (use physical/target-and-precision-sports/skateboarding-and-roller-sports)
+      - Off-road singletrack handling (use physical/endurance/cycling/mountain-biking)
+    examples:
+      - Practice posting trot
+      - Take a dressage lesson
+      - Jump a small course
+      - Work on seat without stirrups
+      - Go on a trail ride
+    governance: null
+  - id: physical/target-and-precision-sports/golf
+    name: Golf
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Full-swing mechanics, chipping, putting, course management, and stroke-play rounds.
+    outcome: I intend to lower my golf score.
+    includes:
+      - Full-swing mechanics, chipping and putting
+      - Course management and stroke-play rounds
+    excludes:
+      - Backhand and forehand disc throws (use physical/target-and-precision-sports/disc-golf)
+      - Shooting mechanics and ball handling (use physical/sports-and-athletics/team-and-racket-sports/basketball)
+    examples:
+      - Hit a bucket at the driving range
+      - Practice lag putting
+      - Play nine holes
+      - Work on bunker shots
+      - Take a swing lesson
+    governance: null
+  - id: physical/target-and-precision-sports/motorsport-and-karting
+    name: Motorsport and Karting
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Racing lines, trail braking, apex timing, and track-day or karting lap craft.
+    outcome: I intend to drive faster, cleaner laps.
+    includes:
+      - Racing lines and trail braking
+      - Apex timing and track-day or karting lap craft
+    excludes:
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+      - Paved endurance rides and peloton drafting (use physical/endurance/cycling/road-cycling)
+    examples:
+      - Do a karting session
+      - Study racing lines for the local track
+      - Practice trail braking
+      - Book a track day
+      - Review lap telemetry
+    governance: null
+  - id: physical/target-and-precision-sports/skateboarding-and-roller-sports
+    name: Skateboarding and Roller Sports
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Board balance, street tricks, bowl carving, inline skating, and roller-derby agility.
+    outcome: I intend to ride and trick with control.
+    includes:
+      - Board balance, street tricks and bowl carving
+      - Inline skating and roller-derby agility
+    excludes:
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+      - Edge balance and crossovers (use physical/winter-and-snow-sports/ice-skating-and-speed-skating)
+    examples:
+      - Learn to ollie
+      - Practice kickflips
+      - Inline skate for an hour
+      - Drop in on the mini ramp
+      - Learn crossovers for roller derby
+    governance: null
+  - id: physical/target-and-precision-sports/target-shooting-sports
+    name: Target Shooting Sports
+    category: physical
+    parent: physical/target-and-precision-sports
+    description: Sight alignment, trigger control, breath steadiness, and range safety discipline.
+    outcome: I intend to shoot safely and accurately.
+    includes:
+      - Sight alignment and trigger control
+      - Breath steadiness and range safety discipline
+    excludes:
+      - Recurve and compound bow stance (use physical/target-and-precision-sports/archery)
+      - Cradling and stick passing (use physical/sports-and-athletics/team-and-racket-sports/lacrosse)
+    examples:
+      - Practice dry fire
+      - Shoot a 25 m pistol group
+      - Take a range safety course
+      - Work on trigger control
+      - Shoot a round of trap
+    governance: null

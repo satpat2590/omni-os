@@ -1,0 +1,224 @@
+nodes:
+  - id: financial/entrepreneurship-and-business
+    name: Entrepreneurship and Business
+    category: financial
+    parent: null
+    description: Building, operating, monetizing, and scaling independent businesses, startups, and commercial ventures from
+      validation to execution.
+    outcome: I intend to build and run a sustainable, revenue-generating business venture.
+    includes:
+      - Customer discovery interviews, business model design, and launch roadmaps
+      - Cross-cutting founder decisions spanning revenue, operations, and venture growth
+    excludes:
+      - W-2 employee salary negotiation or job applications (use financial/income-and-career)
+      - GAAP financial statements, corporate auditing, or M&A valuation exams (use financial/accounting-and-corporate-finance)
+    examples:
+      - Draft a one-page lean business model canvas for a new venture idea
+      - Run ten structured customer discovery interviews to validate willingness to pay
+      - Review monthly startup runway, burn rate, and top growth bottlenecks
+      - Map out a ninety-day launch checklist for an independent service business
+      - Evaluate franchise versus bootstrapped startup tradeoffs for a side venture
+    governance: null
+  - id: financial/entrepreneurship-and-business/business-exit-and-valuation
+    name: Business Exit and Valuation
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Preparing financials, broker outreach, due diligence, and structuring business sales.
+    outcome: I intend to sell or value a business.
+    includes:
+      - Preparing financials and broker outreach
+      - Due diligence and structuring business sales
+    excludes:
+      - 'Running commercial B2B or B2C sales motions: lead qualification (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)'
+      - Pricing strategy and agent negotiation (use financial/real-estate-and-housing/home-selling-and-valuation)
+    examples:
+      - Estimate my business's value
+      - Prepare clean financials for buyers
+      - Talk with a business broker
+      - Plan a due diligence folder
+      - Compare an asset and a stock sale
+    governance: null
+  - id: financial/entrepreneurship-and-business/business-formation-and-registration
+    name: Business Formation and Registration
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Choosing legal entity structures (LLC, C-Corp, S-Corp), filing incorporation documents, obtaining an EIN,
+      and maintaining state compliance.
+    outcome: I intend to form and register my business entity cleanly and compliantly.
+    includes:
+      - Entity selection, articles of incorporation/organization, EIN, and registered agent setup
+      - Business bank accounts, local permits, DBA filings, and annual state reports
+    excludes:
+      - Academic study of corporate or contract law doctrine (use mental/law-and-legal-studies/contract-and-commercial-law)
+      - Co-founder stock vesting and cap table dilution (use financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables)
+    examples:
+      - File articles of organization for a single-member LLC with the state
+      - Apply for a federal employer identification number and open a business checking account
+      - Compare Delaware C-Corp versus LLC tradeoffs with a startup CPA
+      - Submit an annual state business registration renewal and franchise fee
+      - Register a local municipal business license and doing-business-as name
+    governance: null
+  - id: financial/entrepreneurship-and-business/co-founder-equity-and-cap-tables
+    name: Co-Founder Equity and Cap Tables
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Structuring founder equity splits, vesting schedules, 83(b) elections, employee option pools, and cap-table
+      dilution scenarios.
+    outcome: I intend to manage startup equity ownership and cap tables fairly and accurately.
+    includes:
+      - Four-year vesting cliffs, 83(b) tax filings, advisor shares, and option pool sizing
+      - Modeling dilution waterfalls across SAFEs, convertible notes, and priced rounds
+    excludes:
+      - Retail stock-market brokerage investing (use financial/investing/equities-and-index-funds)
+      - Negotiating an employee job offer at an existing firm (use financial/income-and-career)
+    examples:
+      - Model cap-table dilution after expanding the employee option pool to fifteen percent
+      - Draft a co-founder equity split and four-year vesting schedule agreement
+      - Submit an IRS 83(b) election within thirty days of restricted stock grant
+      - Review 409A valuation strike price paperwork before issuing employee options
+      - Audit advisor equity cliff terms in the company cap-table platform
+    tag_dependencies:
+      - financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a
+    governance: null
+  - id: financial/entrepreneurship-and-business/e-commerce-and-digital-revenue
+    name: E-Commerce and Digital Revenue
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Building online storefronts, digital products, checkout conversion funnels, marketplace listings, and subscription
+      monetization.
+    outcome: I intend to grow reliable online revenue through effective storefronts and digital channels.
+    includes:
+      - Online store checkout optimization, product listings, fulfillment shipping, and digital downloads
+      - Conversion rate experiments, email cart recovery, and subscription retention flows
+    excludes:
+      - Writing frontend web code or React components (use mental/computer-science/software-engineering/frontend-and-ui)
+      - High-touch B2B outbound sales calls (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+    examples:
+      - Optimize product page copy and checkout flow to reduce cart abandonment
+      - Set up an automated welcome email sequence for digital course buyers
+      - Configure third-party logistics fulfillment rates for an online storefront
+      - Analyze return-on-ad-spend across search and marketplace product listings
+      - Launch a paid digital template bundle with tiered licensing options
+    governance: null
+  - id: financial/entrepreneurship-and-business/grants-and-non-dilutive-funding
+    name: Grants and Non-Dilutive Funding
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Identifying and applying for SBIR/STTR innovation grants, foundation awards, municipal business grants, and
+      R&D credits without giving up equity.
+    outcome: I intend to secure non-dilutive grant capital to fund research and venture milestones.
+    includes:
+      - Researching eligibility, writing grant narratives, and preparing line-item grant budgets
+      - Managing milestone reporting and compliance for awarded non-dilutive funds
+    excludes:
+      - Dilutive angel or VC equity rounds (use financial/entrepreneurship-and-business/venture-fundraising-and-pitching)
+      - Community charity drives for external nonprofits (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Draft the technical commercialization plan for an SBIR Phase I grant
+      - Build a compliant line-item budget justification for a municipal innovation grant
+      - Screen federal and state small-business grant deadlines for Q2 applications
+      - Compile quarterly progress deliverables required by a foundation grant officer
+      - Gather letters of support from research partners for a non-dilutive fellowship
+    governance: null
+  - id: financial/entrepreneurship-and-business/pricing-and-unit-economics
+    name: Pricing and Unit Economics
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Designing pricing tiers, packaging, gross margin models, CAC/LTV payback ratios, and contribution-margin
+      analysis.
+    outcome: I intend to price products profitably with healthy, repeatable unit economics.
+    includes:
+      - Value-based pricing experiments, tier packaging, and discount guardrails
+      - Modeling customer acquisition cost, lifetime value, churn impact, and gross margin
+    excludes:
+      - Corporate three-statement accounting or GAAP reporting (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Sales call prospecting and deal closing tactics (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+    examples:
+      - Model gross margin and CAC payback period across three subscription tiers
+      - Test willingness-to-pay pricing brackets with prospective B2B buyers
+      - Audit per-unit fulfillment and payment processing costs for a physical product
+      - Redesign annual-plan discount structure to improve upfront cash collection
+      - Calculate break-even customer volume after adding a new usage-based add-on
+    tag_dependencies:
+      - mental/science/economics-and-decision-science/microeconomics
+    governance: null
+  - id: financial/entrepreneurship-and-business/procurement-and-vendor-negotiation
+    name: Procurement and Vendor Negotiation
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: Sourcing suppliers, comparing vendor RFPs, negotiating SaaS or manufacturing contracts, and controlling external
+      spend.
+    outcome: I intend to source dependable vendors and negotiate favorable purchasing terms.
+    includes:
+      - Running multi-vendor RFPs, auditing SaaS renewals, and negotiating volume discounts
+      - Reviewing SLA commitments, payment terms (Net-30/60), and supplier lead times
+    excludes:
+      - Selling your own product to customers (use financial/entrepreneurship-and-business/sales-pipeline-and-closing)
+      - Personal household bill payments (use financial/bills-and-obligations)
+    examples:
+      - Compare three packaging manufacturer quotes and negotiate lower unit MOQs
+      - Renegotiate an annual cloud software contract before auto-renewal
+      - Draft a concise vendor RFP scoring rubric covering quality, SLA, and cost
+      - Negotiate Net-60 payment terms with a primary wholesale materials supplier
+      - Audit unused software seats across company tools to trim recurring vendor spend
+    governance: null
+  - id: financial/entrepreneurship-and-business/sales-pipeline-and-closing
+    name: Sales Pipeline and Closing
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Running commercial B2B or B2C sales motions: lead qualification, product demos, objection handling, CRM
+      hygiene, and contract closing.'
+    outcome: I intend to convert qualified prospects into paying customers reliably.
+    includes:
+      - Discovery calls, solution demos, proposal follow-ups, and commercial deal closing
+      - Managing CRM pipeline stages, conversion rates, and outbound sales outreach
+    excludes:
+      - Long-term non-sales partner stewardship (use social/professional-network/client-and-stakeholder-relations)
+      - Negotiating supplier or vendor purchase costs (use financial/entrepreneurship-and-business/procurement-and-vendor-negotiation)
+    examples:
+      - Qualify twelve inbound leads and update CRM deal stages for the week
+      - Prepare a tailored product demo script addressing buyer security questions
+      - Follow up on three pending commercial proposals before quarter-end
+      - Review lost-deal notes to sharpen objection responses on pricing calls
+      - Send a redlined order form and close a new annual B2B subscription
+    governance: null
+  - id: financial/entrepreneurship-and-business/small-business-operations
+    name: Small Business Operations
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Running day-to-day small business execution: SOPs, payroll administration, inventory control, invoicing,
+      and service delivery workflows.'
+    outcome: I intend to run reliable, repeatable operations for my small business.
+    includes:
+      - Standard operating procedures, client invoicing, bookkeeping hygiene, and payroll runs
+      - Scheduling staff shifts, inventory reordering, and operational process checklists
+    excludes:
+      - Online storefront funnels and digital ad attribution (use financial/entrepreneurship-and-business/e-commerce-and-digital-revenue)
+      - Entity formation and initial state registration (use financial/entrepreneurship-and-business/business-formation-and-registration)
+    examples:
+      - Document step-by-step client onboarding SOPs for a boutique studio
+      - Reconcile monthly contractor invoices and run biweekly small-business payroll
+      - Audit shop floor inventory counts and set automatic reorder thresholds
+      - Send overdue client invoice reminders and update accounts receivable aging
+      - Streamline weekly appointment scheduling and fulfillment handoff checklists
+    governance: null
+  - id: financial/entrepreneurship-and-business/venture-fundraising-and-pitching
+    name: Venture Fundraising and Pitching
+    category: financial
+    parent: financial/entrepreneurship-and-business
+    description: 'Raising equity capital from angel investors and venture funds: pitch decks, data rooms, investor pipelines,
+      and term sheet negotiation.'
+    outcome: I intend to prepare compelling fundraising materials and close investor rounds thoughtfully.
+    includes:
+      - Building seed/Series A pitch decks, diligence data rooms, and investor target lists
+      - Evaluating SAFE notes, priced-round term sheets, and investor updates
+    excludes:
+      - Non-dilutive government or foundation grants (use financial/entrepreneurship-and-business/grants-and-non-dilutive-funding)
+      - Charitable nonprofit fundraising drives (use social/community-and-volunteering/fundraising-and-charity-drives)
+    examples:
+      - Refine a twelve-slide seed pitch deck narrative and traction metrics
+      - Organize financials and cohort retention charts inside an investor data room
+      - Compare post-money SAFE valuation caps across two angel commitments
+      - Rehearse tough investor Q&A on market size and competitive moat
+      - Send a crisp quarterly progress update to existing seed backers
+    governance: null

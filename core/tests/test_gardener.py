@@ -820,9 +820,10 @@ def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
 
 
 def test_gardener_shows_the_proof_dokim_would_use():
+    from atma.soul_tree.schema import load_tree
+
     groups = yaml.safe_load((REPO_ROOT / "atma/soul_tree/dokim_groups.yaml").read_text(encoding="utf-8"))["groups"]
-    nodes = [n["id"] for n in yaml.safe_load(
-        (REPO_ROOT / "atma/soul_tree/omni_soul_tree.yaml").read_text(encoding="utf-8"))["nodes"]]
+    nodes = [n.id for n in load_tree(REPO_ROOT / "atma/soul_tree/omni_soul_tree.yaml").nodes]
     claimed = {node: (f"none ({g['name']})" if g["rule"] is None else f"{g['proof']}: {g['name']}")
                for g in groups for node in g["nodes"]}
 

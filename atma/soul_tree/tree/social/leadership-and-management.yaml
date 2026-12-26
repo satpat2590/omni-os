@@ -1,0 +1,191 @@
+nodes:
+  - id: social/leadership-and-management
+    name: Leadership and Management
+    category: social
+    parent: null
+    description: Guiding teams, developing people, aligning organizations, and modeling accountable leadership.
+    outcome: I intend to lead people responsibly.
+    includes:
+      - Guiding teams and developing people
+      - Aligning organizations and modeling accountable leadership
+    excludes:
+      - Developing spoken presence and persuasive clarity (use social/communication-and-mentorship)
+      - Guiding mentees through role growth (use social/communication-and-mentorship/mentoring-and-coaching/career-mentorship)
+    examples:
+      - Take a leadership course
+      - Write my leadership principles
+      - Ask my team for feedback on my leadership
+      - Shadow a leader I respect
+      - Reflect on a leadership mistake
+    governance: null
+  - id: social/leadership-and-management/change-and-crisis-leadership
+    name: Change and Crisis Leadership
+    category: social
+    parent: social/leadership-and-management
+    description: Communicating calmly during transitions, reorganizations, or high-stakes incidents.
+    outcome: I intend to lead through change.
+    includes:
+      - Communicating calmly during transitions and reorganizations
+      - Leading through high-stakes incidents
+    excludes:
+      - Aligning priorities with leaders (use social/leadership-and-management/managing-upward)
+      - Delivering hard news and addressing tension directly (use social/communication-and-mentorship/interpersonal-and-conflict/difficult-conversations)
+    examples:
+      - Write a reorganization announcement
+      - Lead an incident calmly
+      - Plan a change rollout
+      - Hold a town hall after bad news
+      - Prepare a crisis communication plan
+    governance: null
+  - id: social/leadership-and-management/cross-functional-alignment
+    name: Cross-Functional Alignment
+    category: social
+    parent: social/leadership-and-management
+    description: Rallying peer teams without formal authority, resolving dependencies, and building consensus.
+    outcome: I intend to align teams without authority.
+    includes:
+      - Rallying peer teams without formal authority and resolving dependencies
+      - Building consensus
+    excludes:
+      - Fostering trust and candid debate (use social/leadership-and-management/team-culture-and-psychological-safety)
+      - Building cohesion and clear handoffs (use social/collaboration-and-facilitation/remote-and-async-collaboration)
+    examples:
+      - Map stakeholders for a project
+      - Resolve a dependency with another team
+      - Write a shared decision document
+      - Hold an alignment meeting
+      - Agree on one priority across teams
+    governance: null
+  - id: social/leadership-and-management/delegation-and-empowerment
+    name: Delegation and Empowerment
+    category: social
+    parent: social/leadership-and-management
+    description: Handing off ownership clearly, setting guardrails, and coaching without micromanaging.
+    outcome: I intend to hand over ownership.
+    includes:
+      - Handing off ownership clearly and setting guardrails
+      - Coaching without micromanaging
+    excludes:
+      - Aligning priorities with leaders (use social/leadership-and-management/managing-upward)
+      - Using open-ended inquiry and accountability check-ins to unlock others' own solutions (use social/communication-and-mentorship/mentoring-and-coaching/coaching-conversations)
+    examples:
+      - Delegate a project with clear outcomes
+      - Stop reviewing every detail
+      - Agree check-in points
+      - Match a task to someone's growth
+      - Write a delegation brief
+    governance: null
+  - id: social/leadership-and-management/executive-communication
+    name: Executive Communication
+    category: social
+    parent: social/leadership-and-management
+    description: Briefing senior stakeholders concisely, framing trade-offs, and driving crisp decisions.
+    outcome: I intend to brief leaders crisply.
+    includes:
+      - Briefing senior stakeholders concisely and framing trade-offs
+      - Driving crisp decisions
+    excludes:
+      - Aligning priorities with leaders (use social/leadership-and-management/managing-upward)
+      - Setting crisp agendas and managing time (use social/collaboration-and-facilitation/meeting-facilitation)
+    examples:
+      - Write a one-page executive brief
+      - Lead with the recommendation
+      - Prepare a board update
+      - Frame trade-offs for a decision
+      - Practice a two-minute status
+    governance: null
+  - id: social/leadership-and-management/hiring-and-talent-assessment
+    name: Hiring and Talent Assessment
+    category: social
+    parent: social/leadership-and-management
+    description: Designing structured interviews, calibrating rubrics, and onboarding new teammates well.
+    outcome: I intend to hire well.
+    includes:
+      - Designing structured interviews and calibrating rubrics
+      - Onboarding new teammates well
+    excludes:
+      - Setting clear expectations and writing fair evaluations (use social/leadership-and-management/performance-coaching-and-reviews)
+      - Updating resumes and applying for jobs (use financial/income-and-career/career-and-interviews)
+    examples:
+      - Write a structured interview guide
+      - Calibrate the hiring panel
+      - Screen ten candidates
+      - Write a job description
+      - Plan a new hire's first month
+    governance: null
+  - id: social/leadership-and-management/managing-upward
+    name: Managing Upward
+    category: social
+    parent: social/leadership-and-management
+    description: Aligning priorities with leaders, surfacing risks early, and building executive trust.
+    outcome: I intend to work well with my manager.
+    includes:
+      - Aligning priorities with leaders and surfacing risks early
+      - Building executive trust
+    excludes:
+      - Briefing senior stakeholders concisely (use social/leadership-and-management/executive-communication)
+      - Setting crisp agendas and managing time (use social/collaboration-and-facilitation/meeting-facilitation)
+    examples:
+      - Send my manager a weekly update
+      - Raise a risk early
+      - Align priorities with my boss
+      - Ask how my manager likes to decide
+      - Bring solutions with a problem
+    governance: null
+  - id: social/leadership-and-management/people-management-and-one-on-ones
+    name: People Management and One-on-Ones
+    category: social
+    parent: social/leadership-and-management
+    description: Running structured 1-on-1s, unblocking reports, and supporting team career growth.
+    outcome: I intend to support the people I manage.
+    includes:
+      - Running structured 1-on-1s and unblocking reports
+      - Supporting team career growth
+    excludes:
+      - Designing structured interviews (use social/leadership-and-management/hiring-and-talent-assessment)
+      - Mapping role ladders and impact documentation (use financial/income-and-career/career-planning-and-promotions)
+    examples:
+      - Hold weekly 1:1s
+      - Ask a report about career goals
+      - Unblock a teammate
+      - Keep notes from each 1:1
+      - Discuss workload with my team
+    governance: null
+  - id: social/leadership-and-management/performance-coaching-and-reviews
+    name: Performance Coaching and Reviews
+    category: social
+    parent: social/leadership-and-management
+    description: Setting clear expectations, writing fair evaluations, and addressing underperformance early.
+    outcome: I intend to give fair, useful reviews.
+    includes:
+      - Setting clear expectations and writing fair evaluations
+      - Addressing underperformance early
+    excludes:
+      - Designing structured interviews (use social/leadership-and-management/hiring-and-talent-assessment)
+      - Delivering specific and actionable (use social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback)
+    examples:
+      - Write performance reviews
+      - Set clear expectations with a report
+      - Address underperformance early
+      - Collect peer feedback
+      - Prepare a growth plan
+    governance: null
+  - id: social/leadership-and-management/team-culture-and-psychological-safety
+    name: Team Culture and Psychological Safety
+    category: social
+    parent: social/leadership-and-management
+    description: Fostering trust, candid debate, shared norms, and high-morale team cohesion.
+    outcome: I intend to build a team that trusts each other.
+    includes:
+      - Fostering trust and candid debate
+      - Shared norms and high-morale team cohesion
+    excludes:
+      - Communicating calmly during transitions (use social/leadership-and-management/change-and-crisis-leadership)
+      - Workplace motivation and team effectiveness (use mental/social-sciences/psychology/organizational-psychology)
+    examples:
+      - Run a blameless retrospective
+      - Ask for dissent in a meeting
+      - Agree on team norms
+      - Plan a team lunch
+      - Admit my own mistake first
+    governance: null

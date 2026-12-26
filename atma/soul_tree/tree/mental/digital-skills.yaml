@@ -1,0 +1,116 @@
+nodes:
+  - id: mental/digital-skills
+    name: Digital Skills
+    category: mental
+    parent: null
+    description: Everyday command of computers, office software, AI assistants, automation, and personal data safety.
+    outcome: I intend to get more done with everyday technology.
+    includes:
+      - General computer literacy and office software
+      - Learning a new app or device for daily use
+    excludes:
+      - Programming and computing theory (use mental/computer-science)
+      - Cutting back on screen time (use mental/mindfulness-and-focus/digital-minimalism)
+    examples:
+      - Take a basic computer skills class
+      - Learn the keyboard shortcuts I use most
+      - Set up my new laptop properly
+      - Learn my calendar app's features
+      - Get comfortable with office software
+    governance: null
+  - id: mental/digital-skills/ai-assistants-and-prompting
+    name: AI Assistants and Prompting
+    category: mental
+    parent: mental/digital-skills
+    description: 'Using chatbots and AI assistants well: clear prompts, custom instructions, and checking their answers.'
+    outcome: I intend to work effectively with AI assistants.
+    includes:
+      - Prompt writing, custom instructions and saved workflows
+      - Checking AI answers and using AI for daily work
+    excludes:
+      - Building software on language models (use mental/computer-science/artificial-intelligence/llm-applications-and-agents)
+      - Triggered no-code workflows (use mental/digital-skills/no-code-tools-and-automation)
+      - Learning how AI itself works (use mental/computer-science/artificial-intelligence)
+    examples:
+      - Learn better prompt engineering techniques
+      - Write a reusable prompt for meeting summaries
+      - Set custom instructions in my AI assistant
+      - Compare two chatbots on the same question
+      - Fact-check a chatbot's answer
+    governance: null
+  - id: mental/digital-skills/no-code-tools-and-automation
+    name: No-Code Tools and Automation
+    category: mental
+    parent: mental/digital-skills
+    description: Connecting apps, building trackers and simple tools, and automating repetitive steps without programming.
+    outcome: I intend to automate repetitive work without code.
+    includes:
+      - Zapier, Make, Shortcuts and similar triggers
+      - Notion or Airtable trackers and no-code apps
+    excludes:
+      - Shell, CI and deployment tooling (use mental/computer-science/software-engineering/devops-and-tooling)
+      - Prompt writing (use mental/digital-skills/ai-assistants-and-prompting)
+    examples:
+      - Build a Zapier workflow for new leads
+      - Make an iPhone shortcut for my morning
+      - Build an Airtable tracker
+      - Automate email sorting rules
+      - Prototype an app with a no-code builder
+    governance: null
+  - id: mental/digital-skills/personal-security-and-backups
+    name: Personal Security and Backups
+    category: mental
+    parent: mental/digital-skills
+    description: Password managers, two-factor login, device backups, account cleanup, and phishing awareness.
+    outcome: I intend to keep my accounts and files safe.
+    includes:
+      - Password managers, two-factor login and account cleanup
+      - Photo and device backups, phishing awareness
+    excludes:
+      - Securing software and networks professionally (use mental/computer-science/cybersecurity-and-cryptography)
+      - Credit freezes and identity theft (use financial/debt-and-credit/fraud-and-identity-protection)
+    examples:
+      - Set up a password manager
+      - Turn on two-factor login everywhere
+      - Back up my photos to a second drive
+      - Delete old online accounts
+      - Test restoring a file from backup
+    governance: null
+  - id: mental/digital-skills/spreadsheets-and-excel
+    name: Spreadsheets and Excel
+    category: mental
+    parent: mental/digital-skills
+    description: Formulas, lookups, pivot tables, charts, and clean spreadsheet models in Excel or Google Sheets.
+    outcome: I intend to answer questions quickly in a spreadsheet.
+    includes:
+      - Formulas, lookups, conditional formatting and macros
+      - Pivot tables, charts and clean sheet models
+    excludes:
+      - Setting spending caps (use financial/budgeting-and-cashflow)
+      - Programmatic data analysis (use mental/computer-science/data-science-and-analytics)
+    examples:
+      - Practice INDEX MATCH in Excel
+      - Summarize sales data with a pivot table
+      - Learn Google Sheets array formulas
+      - Write my first Excel macro
+      - Clean up messy columns in a spreadsheet
+    governance: null
+  - id: mental/digital-skills/touch-typing
+    name: Touch Typing
+    category: mental
+    parent: mental/digital-skills
+    description: Typing without looking, words-per-minute drills, accuracy, and alternative keyboard layouts.
+    outcome: I intend to type quickly and accurately without looking.
+    includes:
+      - Home-row drills, accuracy and words per minute
+      - Learning Dvorak, Colemak or a split keyboard
+    excludes:
+      - Learning shortcuts and office software (use mental/digital-skills)
+      - Handwriting and lettering (use mental/arts-and-visual-craft/calligraphy-and-hand-lettering)
+    examples:
+      - Do ten minutes of typing drills
+      - Raise my typing speed to 80 wpm
+      - Practice home-row keys
+      - Learn the Colemak layout
+      - Take a typing speed test
+    governance: null

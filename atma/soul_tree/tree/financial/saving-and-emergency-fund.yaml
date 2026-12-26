@@ -1,0 +1,138 @@
+nodes:
+  - id: financial/saving-and-emergency-fund
+    name: Saving and Emergency Fund
+    category: financial
+    parent: null
+    description: Building liquid emergency cash reserves, high-yield savings transfers, and targeted sinking-fund goals.
+    outcome: I intend to save money or strengthen my cash reserves.
+    includes:
+      - Saving money in general and automating transfers
+      - Setting a savings goal for the year
+    excludes:
+      - Buying stocks, ETFs, or retirement fund securities (use financial/investing/*)
+      - Tracking monthly spending categories (use financial/budgeting-and-cashflow)
+    examples:
+      - Set up recurring payday automatic savings sweep
+      - Save more money each month
+      - Set a savings goal for the year
+      - Start a 52-week savings challenge
+      - Put part of my bonus into savings
+    governance: null
+  - id: financial/saving-and-emergency-fund/banking-setup-and-optimization
+    name: Banking Setup and Optimization
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Evaluating checking accounts, avoiding fees, setting up direct deposit splits, and bank hygiene.
+    outcome: I intend to bank without fees.
+    includes:
+      - Evaluating checking accounts and avoiding fees
+      - Setting up direct deposit splits and bank hygiene
+    excludes:
+      - Optimizing interest rates across high-yield savings (use financial/saving-and-emergency-fund/high-yield-cash-management)
+      - Managing credit-limit ratios (use financial/debt-and-credit/credit-health/utilization-and-score-optimization)
+    examples:
+      - Open a fee-free checking account
+      - Split my direct deposit
+      - Close an unused account
+      - Switch banks
+      - Set up account nicknames
+    governance: null
+  - id: financial/saving-and-emergency-fund/credit-card-rewards-optimization
+    name: Credit Card Rewards Optimization
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Maximizing cash-back, travel points, and statement credits without carrying balances.
+    outcome: I intend to earn rewards without debt.
+    includes:
+      - Maximizing cash-back and travel points
+      - Statement credits without carrying balances
+    excludes:
+      - Optimizing interest rates across high-yield savings (use financial/saving-and-emergency-fund/high-yield-cash-management)
+      - Managing credit-limit ratios (use financial/debt-and-credit/credit-health/utilization-and-score-optimization)
+    examples:
+      - Pick a cash-back card
+      - Plan a sign-up bonus
+      - Transfer points to an airline
+      - Match cards to spending categories
+      - Use my card credits before they expire
+    governance: null
+  - id: financial/saving-and-emergency-fund/emergency-cash-reserves
+    name: Emergency Cash Reserves
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Sizing, funding, and maintaining multi-month liquid safety-net cash buffers.
+    outcome: I intend to keep a safety net.
+    includes:
+      - Sizing and funding
+      - Maintaining multi-month liquid safety-net cash buffers
+    excludes:
+      - Optimizing interest rates across high-yield savings (use financial/saving-and-emergency-fund/high-yield-cash-management)
+      - Projecting irregular income and seasonal expenses (use financial/budgeting-and-cashflow/cashflow-forecasting)
+    examples:
+      - Save one month of expenses
+      - Automate $200 to my emergency fund
+      - Refill the fund after a repair
+      - Set a six-month target
+      - Keep emergency cash separate
+      - Build an emergency fund
+      - Check six-month liquid emergency reserve target
+    governance: null
+  - id: financial/saving-and-emergency-fund/high-yield-cash-management
+    name: High-Yield Cash Management
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Optimizing interest rates across high-yield savings, CDs, and cash sweep accounts.
+    outcome: I intend to earn interest on cash.
+    includes:
+      - Optimizing interest rates across high-yield savings and CDs
+      - Cash sweep accounts
+    excludes:
+      - Sizing and funding (use financial/saving-and-emergency-fund/emergency-cash-reserves)
+      - Short-duration T-bill ladders and money-market funds for safe yield (use financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets)
+    examples:
+      - Open a high-yield savings account
+      - Compare CD rates
+      - Move cash to a better rate
+      - Build a CD ladder
+      - Check my sweep account yield
+      - Transfer cash into high-yield savings account
+    governance: null
+  - id: financial/saving-and-emergency-fund/sinking-funds-and-goal-saving
+    name: Sinking Funds and Goal Saving
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Dedicated sub-accounts funding planned travel, home repairs, education, or gifts.
+    outcome: I intend to save ahead for known costs.
+    includes:
+      - Dedicated sub-accounts for planned travel and home repairs
+      - Saving toward education, gifts or another dated goal
+    excludes:
+      - Sizing and funding (use financial/saving-and-emergency-fund/emergency-cash-reserves)
+      - Funding and investing 529 plans (use financial/investing/education-savings-accounts)
+    examples:
+      - Start a sinking fund for car repairs
+      - Save monthly for holiday gifts
+      - Set a savings goal for a trip
+      - Create a home repair bucket
+      - Track my down payment savings
+      - Fund travel sinking account for autumn trip
+    governance: null
+  - id: financial/saving-and-emergency-fund/travel-budgeting-and-currency
+    name: Travel Budgeting and Currency
+    category: financial
+    parent: financial/saving-and-emergency-fund
+    description: Planning trip budgets, foreign exchange fees, travel cards, and multi-currency cash prep.
+    outcome: I intend to spend well on trips.
+    includes:
+      - Planning trip budgets and foreign exchange fees
+      - Travel cards and multi-currency cash prep
+    excludes:
+      - Evaluating checking accounts (use financial/saving-and-emergency-fund/banking-setup-and-optimization)
+      - Tracking expenses and categorizing transactions (use financial/budgeting-and-cashflow)
+    examples:
+      - Make a trip budget
+      - Compare foreign transaction fees
+      - Order foreign currency
+      - Track spending while abroad
+      - Set a daily travel limit
+    governance: null

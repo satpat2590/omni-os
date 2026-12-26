@@ -1,0 +1,136 @@
+nodes:
+  - id: mental/driving-and-vehicles
+    name: Driving and Vehicles
+    category: mental
+    parent: null
+    description: Learning to operate, pilot, and maintain cars, motorcycles, bicycles, aircraft, and drones.
+    outcome: I intend to handle and look after vehicles with skill.
+    includes:
+      - Vehicle knowledge that spans driving and upkeep
+      - Choosing which vehicle skill to learn
+    excludes:
+      - Circuit racing and karting (use physical/target-and-precision-sports/motorsport-and-karting)
+      - Buying or insuring a car (use financial/debt-and-credit/auto-and-consumer-loans)
+    examples:
+      - Learn the basics of owning a car
+      - Read my vehicle's owner manual
+      - Take a roadside emergency class
+      - Put together a car emergency kit
+      - Compare hybrid and electric drivetrains
+    governance: null
+  - id: mental/driving-and-vehicles/bicycle-maintenance
+    name: Bicycle Maintenance
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: 'Fixing and tuning bicycles: punctures, chains, derailleurs, brakes, and wheel truing.'
+    outcome: I intend to keep my bike running well by myself.
+    includes:
+      - Punctures, chains, cassettes and cable replacement
+      - Indexing gears, adjusting brakes and truing wheels
+    excludes:
+      - Riding for fitness (use physical/endurance/cycling)
+      - Fixing and servicing a car (use mental/driving-and-vehicles/car-maintenance-and-repair)
+    examples:
+      - Index the rear derailleur
+      - Clean and lube my bike chain
+      - True a wobbly bicycle wheel
+      - Adjust the V-brakes on my bicycle
+      - Learn to patch an inner tube
+    governance: null
+  - id: mental/driving-and-vehicles/car-maintenance-and-repair
+    name: Car Maintenance and Repair
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: 'Servicing and fixing your own car: oil changes, brake jobs, engine tune-ups, and diagnosing fault codes.'
+    outcome: I intend to maintain and repair my own car.
+    includes:
+      - Oil changes, brake jobs, tire rotation and engine tune-ups
+      - Reading fault codes and restoring an old car
+    excludes:
+      - Household repairs (use mental/crafts-and-making/home-repair-and-restoration-craft)
+      - Engine theory as an academic subject (use mental/engineering/mechanical-engineering)
+    examples:
+      - Do an oil change on my car in the garage
+      - Rotate the tires in the driveway
+      - Diagnose the check engine light
+      - Bleed the brake lines
+      - Rebuild the carburetor on an old truck
+      - Change the front brake pads and rotors on my car
+    governance: null
+  - id: mental/driving-and-vehicles/drone-piloting
+    name: Drone Piloting
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: Flying camera and racing drones, remote pilot certification, airspace checks, and drone upkeep.
+    outcome: I intend to fly drones skillfully and legally.
+    includes:
+      - Remote pilot certification and no-fly zone checks
+      - Manual flight drills, FPV racing and drone upkeep
+    excludes:
+      - Crewed aircraft lessons (use mental/driving-and-vehicles/pilot-training)
+      - Shot composition for landscapes (use mental/photography-and-film/landscape-and-wildlife-photography)
+    examples:
+      - Practice figure eights with the drone
+      - Study for the Part 107 drone exam
+      - Check no-fly zones before a drone flight
+      - Build an FPV racing quad
+      - Calibrate the drone compass
+    governance: null
+  - id: mental/driving-and-vehicles/learning-to-drive
+    name: Learning to Drive
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: Road rules, supervised driving practice, parallel parking, merging, manual transmission, and the license
+      road test.
+    outcome: I intend to become a safe, confident driver.
+    includes:
+      - Learner's license, traffic rules and the road test
+      - Parallel parking, merging, night driving and manual transmission
+    excludes:
+      - Two-wheeled motor riding (use mental/driving-and-vehicles/motorcycle-riding)
+      - Fixing and servicing a car (use mental/driving-and-vehicles/car-maintenance-and-repair)
+    examples:
+      - Take a driving lesson
+      - Practice merging onto the freeway
+      - Memorize road signs for the written driving test
+      - Practice clutch control in a manual car
+      - Do a mock driving test
+    governance: null
+  - id: mental/driving-and-vehicles/motorcycle-riding
+    name: Motorcycle Riding
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: Rider safety courses, clutch and throttle control, cornering, gear, and motorcycle licensing.
+    outcome: I intend to ride a motorcycle safely.
+    includes:
+      - Rider safety courses and motorcycle licensing
+      - Cornering, braking drills and riding gear
+    excludes:
+      - Racing on a circuit (use physical/target-and-precision-sports/motorsport-and-karting)
+      - Pedal bikes (use physical/endurance/cycling)
+    examples:
+      - Sign up for a motorcycle safety course
+      - Practice emergency braking on my motorcycle
+      - Work on motorcycle cornering lines
+      - Pass the motorcycle endorsement test
+      - Ride the scooter through slow-speed cones
+    governance: null
+  - id: mental/driving-and-vehicles/pilot-training
+    name: Pilot Training
+    category: mental
+    parent: mental/driving-and-vehicles
+    description: Flight lessons, ground school, airspace, aviation weather, navigation, and pilot certificates.
+    outcome: I intend to earn and keep a pilot certificate.
+    includes:
+      - Flight lessons, landings and pilot checkrides
+      - Airspace, aviation weather and flight planning
+    excludes:
+      - Remote-controlled aircraft (use mental/driving-and-vehicles/drone-piloting)
+      - Aircraft design theory (use mental/engineering/aerospace-engineering)
+    examples:
+      - Log an hour of dual flight instruction
+      - Practice crosswind landings in the Cessna
+      - Study airspace classes for my pilot written
+      - Plan a cross-country flight with sectional charts
+      - Fly instrument approaches in the simulator
+    governance: null

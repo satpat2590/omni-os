@@ -1150,3 +1150,73 @@ def test_soul_tree_ci_workflow_and_repos_example(tmp_path: Path):
     assert isinstance(omni_gates, dict)
     assert "atma/soul_tree/**" in omni_gates
     assert "soul-tree expand-check" in omni_gates["atma/soul_tree/**"]
+
+
+def test_review_gate_treats_single_to_sharded_conversion_as_tier_0(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "config", "user.name", "Test")
+    st_dir = repo / "atma" / "soul_tree"
+    st_dir.mkdir(parents=True)
+    node_yaml = (
+        "version: 2\n"
+        "name: test-tree\n"
+        "roots:\n"
+        "  - mental\n"
+        "nodes:\n"
+        "  - id: mental/alpha\n"
+        "    name: Alpha\n"
+        "    category: mental\n"
+        "    parent: null\n"
+        "    description: Alpha node.\n"
+        "    outcome: Learn alpha.\n"
+        "    includes:\n"
+        "      - alpha\n"
+        "    excludes:\n"
+        "      - beta\n"
+        "    examples:\n"
+        "      - one\n"
+        "    governance: null\n"
+    )
+    (st_dir / "omni_soul_tree.yaml").write_text(node_yaml, encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "base single file")
+
+    (st_dir / "tree" / "mental").mkdir(parents=True)
+    (st_dir / "tree" / "mental" / "alpha.yaml").write_text(
+        "nodes:\n"
+        "  - id: mental/alpha\n"
+        "    name: Alpha\n"
+        "    category: mental\n"
+        "    parent: null\n"
+        "    description: Alpha node.\n"
+        "    outcome: Learn alpha.\n"
+        "    includes:\n"
+        "      - alpha\n"
+        "    excludes:\n"
+        "      - beta\n"
+        "    examples:\n"
+        "      - one\n"
+        "    governance: null\n",
+        encoding="utf-8",
+    )
+    (st_dir / "omni_soul_tree.yaml").write_text(
+        "version: 2\n"
+        "name: test-tree\n"
+        "roots:\n"
+        "  - mental\n"
+        "shards:\n"
+        "  - tree/mental/alpha.yaml\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "shard tree")
+
+    tier, reasons = review_gate.compute_soul_tree_drift(
+        repo,
+        "HEAD~1..HEAD",
+        ["atma/soul_tree/omni_soul_tree.yaml", "atma/soul_tree/tree/mental/alpha.yaml"],
+    )
+    assert tier == 0, f"Expected Tier 0 for lossless sharding, got tier={tier}, reasons={reasons}"

@@ -1,0 +1,78 @@
+nodes:
+  - id: financial/bills-and-obligations
+    name: Bills and Obligations
+    category: financial
+    parent: null
+    description: Paying recurring obligations including rent, mortgage, utilities, insurance premiums, and disputing billing
+      errors.
+    outcome: I intend to pay, settle, or resolve a bill or recurring financial obligation.
+    includes:
+      - Rent, mortgage, electricity, gas, water, internet, phone, and insurance premium payments
+      - Disputing duplicate charges, paying credit-card statements on time, and setting up autopay
+    excludes:
+      - Categorizing monthly spending or forecasting budgets (use financial/budgeting-and-cashflow)
+      - Aggressive extra debt-payoff strategies (use financial/debt-and-credit/debt-payoff) or taxes (use taxes-and-compliance)
+    examples:
+      - Pay rent
+      - Pay the electric and broadband utility bills
+      - Dispute a duplicate charge on my billing statement
+      - Renew auto and renters insurance policy payment
+      - Settle monthly credit card statement before due date
+    governance: null
+  - id: financial/bills-and-obligations/autopay-and-payment-hygiene
+    name: Autopay and Payment Hygiene
+    category: financial
+    parent: financial/bills-and-obligations
+    description: Configuring scheduled payments, payment reminders, and preventing late fees or overdrafts.
+    outcome: I intend to never miss a payment.
+    includes:
+      - Configuring scheduled payments and payment reminders
+      - Preventing late fees or overdrafts
+    excludes:
+      - Managing rent and mortgage (use financial/bills-and-obligations/housing-and-utility-payments)
+      - Sending timely client invoices (use financial/income-and-career/freelance-and-consulting-admin/invoicing-and-accounts-receivable)
+    examples:
+      - Set up autopay for utilities
+      - Add bill due dates to my calendar
+      - Check that autopay went through
+      - Move due dates to match payday
+      - Turn on low-balance alerts
+    governance: null
+  - id: financial/bills-and-obligations/billing-disputes-and-refunds
+    name: Billing Disputes and Refunds
+    category: financial
+    parent: financial/bills-and-obligations
+    description: Contesting erroneous charges, medical billing errors, overcharges, and merchant refunds.
+    outcome: I intend to get wrong charges fixed.
+    includes:
+      - Contesting erroneous charges and medical billing errors
+      - Overcharges and merchant refunds
+    excludes:
+      - Configuring scheduled payments (use financial/bills-and-obligations/autopay-and-payment-hygiene)
+      - Reviewing recurring charges and canceling unused memberships (use financial/budgeting-and-cashflow/subscription-and-cost-audits)
+    examples:
+      - Dispute a card charge
+      - Ask for an itemized medical bill
+      - Request a refund
+      - Appeal a parking charge
+      - Contest a duplicate payment
+    governance: null
+  - id: financial/bills-and-obligations/housing-and-utility-payments
+    name: Housing and Utility Payments
+    category: financial
+    parent: financial/bills-and-obligations
+    description: Managing rent, mortgage, HOA, electricity, water, and internet payment schedules.
+    outcome: I intend to keep housing and utilities paid.
+    includes:
+      - Managing rent, mortgage and HOA
+      - Electricity, water and internet payment schedules
+    excludes:
+      - Configuring scheduled payments (use financial/bills-and-obligations/autopay-and-payment-hygiene)
+      - Executing residential buying (use financial/real-estate-and-housing)
+    examples:
+      - Pay rent by the first
+      - Review the electric bill
+      - Pay the mortgage
+      - Compare internet plans
+      - Pay the HOA dues
+    governance: null

@@ -1,0 +1,295 @@
+nodes:
+  - id: physical/nutrition
+    name: Nutrition
+    category: physical
+    parent: null
+    description: Nourishing eating habits, whole-food choices, kitchen planning, and dietary balance.
+    outcome: I intend to improve my diet and nutritional habits.
+    includes:
+      - Broad nutrition overhauls, dietary check-ins, and healthy eating habits spanning meals and hydration
+      - Consulting nutrition guidelines or resetting weekly eating patterns
+    excludes:
+      - Cooking/meal prep tasks (use physical/nutrition/cooking-and-meal-prep)
+      - Macro tracking or hydration/supplements (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Plan healthy meals
+      - Audit weekly dietary habits for whole foods
+      - Cut back on ultra-processed afternoon snacks
+      - Design a balanced Mediterranean eating plan
+      - Stock the pantry with nutritious staples
+    governance: null
+  - id: physical/nutrition/cooking-and-meal-prep
+    name: Cooking and Meal Prep
+    category: physical
+    parent: physical/nutrition
+    description: Preparing home-cooked meals, batch meal prepping, trying recipes, and healthy grocery shopping.
+    outcome: I intend to cook or prep nutritious meals.
+    includes:
+      - Cooking dinner from scratch, learning a new recipe, and batch-prepping lunches
+      - Making a healthy grocery list and shopping for fresh produce and lean proteins
+    excludes:
+      - Dining out socially with friends (use social/friendships) or budgeting grocery spend (use financial/budgeting-and-cashflow)
+      - Logging calories, protein grams, or water intake (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Batch prep chicken and roasted vegetable lunches
+      - Cook a homemade lentil curry recipe
+      - Shop for fresh produce and lean groceries
+      - Roast sheet-pan salmon and quinoa for dinner
+      - Chop overnight oats and breakfast bowls for weekdays
+    governance: null
+  - id: physical/nutrition/cooking-and-meal-prep/batch-meal-prep
+    name: Batch Meal Prep
+    category: physical
+    parent: physical/nutrition/cooking-and-meal-prep
+    description: Portioning multi-day nutritious lunches, proteins, grains, and washed produce ahead.
+    outcome: I intend to have healthy meals ready for the week.
+    includes:
+      - Portioning multi-day nutritious lunches and proteins
+      - Grains and washed produce ahead
+    excludes:
+      - Cooking balanced weeknight whole-food meals aligned with personal nutrition goals (use physical/nutrition/cooking-and-meal-prep/everyday-healthy-cooking)
+      - Designing balanced weekly menus and nutrition-focused shopping plans ahead of cooking (use physical/nutrition/weekly-meal-planning)
+    examples:
+      - Cook five lunches on Sunday
+      - Portion rice, chicken and greens into boxes
+      - Wash and chop vegetables for the week
+      - Batch-cook lentil soup and freeze half
+      - Prep overnight oats for four days
+    governance: null
+  - id: physical/nutrition/cooking-and-meal-prep/everyday-healthy-cooking
+    name: Everyday Healthy Cooking
+    category: physical
+    parent: physical/nutrition/cooking-and-meal-prep
+    description: Cooking balanced weeknight whole-food meals aligned with personal nutrition goals.
+    outcome: I intend to cook balanced meals on ordinary nights.
+    includes:
+      - Cooking balanced weeknight whole-food meals aligned with personal nutrition goals
+    excludes:
+      - Portioning multi-day nutritious lunches (use physical/nutrition/cooking-and-meal-prep/batch-meal-prep)
+      - Designing balanced weekly menus and nutrition-focused shopping plans ahead of cooking (use physical/nutrition/weekly-meal-planning)
+    examples:
+      - Cook a sheet-pan salmon with vegetables
+      - Make dinner at home four nights this week
+      - Swap takeout for a stir-fry
+      - Cook a high-protein pasta
+      - Try one new weeknight recipe
+    governance: null
+  - id: physical/nutrition/dietary-patterns-and-protocols
+    name: Dietary Patterns and Protocols
+    category: physical
+    parent: physical/nutrition
+    description: Structured plant-based, Mediterranean, elimination, or clinician-guided therapeutic diets.
+    outcome: I intend to follow an eating pattern that suits me.
+    includes:
+      - Structured plant-based, Mediterranean or low-FODMAP eating patterns
+      - Elimination diets and diets set by a clinician
+    excludes:
+      - Diverse plant intake and prebiotic fibers (use physical/nutrition/gut-health-and-fiber)
+      - Portioning multi-day nutritious lunches (use physical/nutrition/cooking-and-meal-prep/batch-meal-prep)
+    examples:
+      - Eat Mediterranean for a month
+      - Do a low-FODMAP elimination phase
+      - Go vegetarian on weekdays
+      - Follow my dietitian's anti-inflammatory plan
+      - Reintroduce dairy and log symptoms
+    governance: null
+  - id: physical/nutrition/gut-health-and-fiber
+    name: Gut Health and Fiber
+    category: physical
+    parent: physical/nutrition
+    description: Diverse plant intake, prebiotic fibers, probiotic foods, and digestive tolerance tracking.
+    outcome: I intend to look after my digestion.
+    includes:
+      - Diverse plant intake and prebiotic fibers
+      - Probiotic foods and digestive tolerance tracking
+    excludes:
+      - Structured plant-based, Mediterranean or low-FODMAP eating patterns (use physical/nutrition/dietary-patterns-and-protocols)
+      - Logging macronutrients and portion sizes (use physical/nutrition/macros-and-hydration/protein-and-calorie-tracking)
+    examples:
+      - Eat 30 grams of fiber a day
+      - Try thirty different plants this week
+      - Add kefir or kimchi to one meal daily
+      - Note which foods cause bloating
+      - Swap white rice for beans
+    governance: null
+  - id: physical/nutrition/macros-and-hydration
+    name: Macros and Hydration
+    category: physical
+    parent: physical/nutrition
+    description: Tracking protein, calories, micronutrients, daily water intake, electrolytes, and supplements.
+    outcome: I intend to hit my nutrition targets, hydration, or supplement routine.
+    includes:
+      - Tracking food and drink together
+      - Daily intake targets across nutrients and water
+    excludes:
+      - Cooking recipes or grocery trips (use physical/nutrition/cooking-and-meal-prep)
+      - Filling medical prescriptions from a doctor (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Log everything I eat and drink
+      - Use a food tracking app
+      - Review my nutrition log for the week
+      - Set daily intake targets
+      - Track meals and water together
+    governance: null
+  - id: physical/nutrition/macros-and-hydration/hydration-and-electrolytes
+    name: Hydration and Electrolytes
+    category: physical
+    parent: physical/nutrition/macros-and-hydration
+    description: Meeting daily fluid targets, sodium-potassium balance, and sweat-loss rehydration.
+    outcome: I intend to stay well hydrated.
+    includes:
+      - Meeting daily fluid targets and sodium-potassium balance
+      - Sweat-loss rehydration
+    excludes:
+      - Logging macronutrients and portion sizes (use physical/nutrition/macros-and-hydration/protein-and-calorie-tracking)
+      - 'Targeted athletic fueling around workouts and races: pre-session carbohydrates (use physical/nutrition/sports-and-performance-nutrition)'
+    examples:
+      - Drink 2.5 litres of water today
+      - Add electrolytes on hot training days
+      - Weigh before and after a run to estimate sweat loss
+      - Start the morning with a glass of water
+      - Set a water reminder every two hours
+      - Drink three liters of water across the day
+      - Mix electrolytes before summer training
+    governance: null
+  - id: physical/nutrition/macros-and-hydration/protein-and-calorie-tracking
+    name: Protein and Calorie Tracking
+    category: physical
+    parent: physical/nutrition/macros-and-hydration
+    description: Logging macronutrients, portion sizes, and energy balance to match fitness goals.
+    outcome: I intend to eat to my numbers.
+    includes:
+      - Logging macronutrients and portion sizes
+      - Energy balance to match fitness goals
+    excludes:
+      - Meeting daily fluid targets and sodium-potassium balance (use physical/nutrition/macros-and-hydration/hydration-and-electrolytes)
+      - 'Targeted athletic fueling around workouts and races: pre-session carbohydrates (use physical/nutrition/sports-and-performance-nutrition)'
+    examples:
+      - Log every meal this week
+      - Hit 150 g of protein
+      - Weigh portions for a few days
+      - Set a 300-calorie deficit
+      - Review my weekly calorie average
+      - Log daily protein and fiber macros
+      - Hit one hundred fifty grams of daily protein
+    governance: null
+  - id: physical/nutrition/meal-timing-and-fasting
+    name: Meal Timing and Fasting
+    category: physical
+    parent: physical/nutrition
+    description: Circadian eating windows, overnight fasting intervals, and blood-glucose meal steadiness.
+    outcome: I intend to time my meals deliberately.
+    includes:
+      - Circadian eating windows and overnight fasting intervals
+      - Blood-glucose meal steadiness
+    excludes:
+      - Designing balanced weekly menus and nutrition-focused shopping plans ahead of cooking (use physical/nutrition/weekly-meal-planning)
+      - Morning daylight exposure and evening light dimming (use physical/sleep-and-recovery/circadian-alignment)
+    examples:
+      - Eat within a ten-hour window
+      - Stop eating three hours before bed
+      - Try a 16:8 fast on weekdays
+      - Eat breakfast at the same time daily
+      - Test how a late lunch affects my energy
+    governance: null
+  - id: physical/nutrition/micronutrients-and-supplementation
+    name: Micronutrients and Supplementation
+    category: physical
+    parent: physical/nutrition
+    description: Evaluating vitamin and mineral intake, lab-guided deficiencies, and evidence-based supplements.
+    outcome: I intend to cover vitamins and minerals sensibly.
+    includes:
+      - Evaluating vitamin and mineral intake and lab-guided deficiencies
+      - Evidence-based supplements
+    excludes:
+      - Tracking protein and calories (use physical/nutrition/macros-and-hydration)
+      - Logging macronutrients and portion sizes (use physical/nutrition/macros-and-hydration/protein-and-calorie-tracking)
+    examples:
+      - Take vitamin D as my doctor advised
+      - Check whether I get enough iron
+      - Compare third-party-tested magnesium
+      - Take creatine daily
+      - Review my supplements against evidence
+      - Take vitamin D and omega-three supplements
+    governance: null
+  - id: physical/nutrition/mindful-eating
+    name: Mindful Eating
+    category: physical
+    parent: physical/nutrition
+    description: Hunger-satiety awareness, paced eating habits, and intentional relationship with food.
+    outcome: I intend to eat with attention.
+    includes:
+      - Hunger-satiety awareness and paced eating habits
+      - Intentional relationship with food
+    excludes:
+      - Circadian eating windows and overnight fasting intervals (use physical/nutrition/meal-timing-and-fasting)
+      - Practical books on personal systems (use mental/reading-and-research/self-improvement-and-psychology/habits-and-productivity-reading)
+    examples:
+      - Eat lunch without a screen
+      - Pause halfway through dinner to check hunger
+      - Chew slowly for one meal a day
+      - Notice when I snack from stress
+      - Rate fullness before seconds
+    also_in:
+      - mental/mindfulness-and-focus/habit-design-and-behavior-change
+    governance: null
+  - id: physical/nutrition/sports-and-performance-nutrition
+    name: Sports and Performance Nutrition
+    category: physical
+    parent: physical/nutrition
+    description: 'Targeted athletic fueling around workouts and races: pre-session carbohydrates, intra-workout gels/electrolytes,
+      carb loading, and glycogen recovery.'
+    outcome: I intend to fuel workouts and endurance events precisely for peak energy and recovery.
+    includes:
+      - Testing race-day gels, carb-per-hour gut training, and pre-workout meal timing
+      - Post-session carbohydrate-plus-protein recovery shakes and multi-day carb loading
+    excludes:
+      - Everyday general calorie or protein tracking unrelated to training timing (use physical/nutrition/macros-and-hydration)
+      - Artisan baking, fermentation, or gastronomy craft (use physical/culinary-arts)
+    examples:
+      - Test sixty grams of carbohydrates per hour with gels during a long tempo run
+      - Plan a two-day glycogen carb-loading menu ahead of a half-marathon race
+      - Mix a fast-digesting post-lift carbohydrate and whey recovery shake
+      - Dial in pre-workout oatmeal timing two hours before morning intervals
+      - Calculate sweat-rate sodium replacement targets for hot-weather cycling
+    tag_dependencies:
+      - physical/endurance
+    governance: null
+  - id: physical/nutrition/weekly-meal-planning
+    name: Weekly Meal Planning
+    category: physical
+    parent: physical/nutrition
+    description: Designing balanced weekly menus and nutrition-focused shopping plans ahead of cooking.
+    outcome: I intend to plan the week's food ahead.
+    includes:
+      - Designing balanced weekly menus
+      - Nutrition-focused shopping plans ahead of cooking
+    excludes:
+      - Preparing home-cooked meals and batch meal prepping (use physical/nutrition/cooking-and-meal-prep)
+      - Cooking balanced weeknight whole-food meals aligned with personal nutrition goals (use physical/nutrition/cooking-and-meal-prep/everyday-healthy-cooking)
+    examples:
+      - Plan seven dinners and a shopping list
+      - Build a menu around what is in the fridge
+      - Pick three vegetable-heavy recipes for the week
+      - Rotate protein sources across the week
+      - Write the week's menu on the board
+    governance: null
+  - id: physical/nutrition/weight-management
+    name: Weight Management
+    category: physical
+    parent: physical/nutrition
+    description: Steady fat loss, healthy weight gain, weigh-ins, calorie deficit plans, and maintenance after a cut.
+    outcome: I intend to reach and keep a healthy weight.
+    includes:
+      - Goal weight plans, weigh-ins and plateaus
+      - Healthy gaining and maintenance after losing
+    excludes:
+      - Logging grams of macros each day (use physical/nutrition/macros-and-hydration/protein-and-calorie-tracking)
+      - Building muscle size (use physical/strength-training/hypertrophy-training)
+    examples:
+      - Weigh in every Monday morning
+      - Plan a gentle calorie deficit
+      - Get past my weight loss plateau
+      - Gain weight in a healthy way
+      - Maintain my goal weight after the cut
+    governance: null

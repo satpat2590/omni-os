@@ -1,0 +1,191 @@
+nodes:
+  - id: physical/winter-and-snow-sports
+    name: Winter and Snow Sports
+    category: physical
+    parent: null
+    description: Cold-weather sliding, skating, and mountain snow disciplines practiced on ice or alpine terrain.
+    outcome: I intend to enjoy and progress in snow and ice sports.
+    includes:
+      - Cold-weather sliding and skating
+      - Mountain snow disciplines practiced on ice or alpine terrain
+    excludes:
+      - Competitive and recreational (use physical/sports-and-athletics)
+      - Board balance and street tricks (use physical/target-and-precision-sports/skateboarding-and-roller-sports)
+    examples:
+      - Plan a ski and skate season
+      - Get fit for winter sports
+      - Take a beginner day on the snow
+      - Rent gear and try two winter sports
+      - Learn mountain weather basics
+    governance: null
+  - id: physical/winter-and-snow-sports/alpine-skiing
+    name: Alpine Skiing
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Downhill carving, mogul absorption, powder turns, and groomed or off-piste ski technique.
+    outcome: I intend to ski downhill with better technique.
+    includes:
+      - Downhill carving and mogul absorption
+      - Powder turns and groomed or off-piste ski technique
+    excludes:
+      - Classic diagonal stride and skate-skiing aerobic endurance on groomed Nordic trails (use physical/winter-and-snow-sports/cross-country-skiing)
+      - High-altitude snow and ice (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Practice carving on blue runs
+      - Ski moguls
+      - Take a lesson on parallel turns
+      - Ski powder off the groomers
+      - Work on pole plants
+    governance: null
+  - id: physical/winter-and-snow-sports/backcountry-ski-touring
+    name: Backcountry Ski Touring
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Uphill skinning, avalanche terrain assessment, beacon drills, and remote mountain descents.
+    outcome: I intend to tour safely in avalanche terrain.
+    includes:
+      - Uphill skinning and avalanche terrain assessment
+      - Beacon drills and remote mountain descents
+    excludes:
+      - Classic diagonal stride and skate-skiing aerobic endurance on groomed Nordic trails (use physical/winter-and-snow-sports/cross-country-skiing)
+      - High-altitude snow and ice (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Practice beacon searches
+      - Skin 1000 m of climbing
+      - Take an avalanche level 1 course
+      - Read the avalanche bulletin
+      - Plan a hut-to-hut tour
+    governance: null
+  - id: physical/winter-and-snow-sports/cross-country-skiing
+    name: Cross-Country Skiing
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Classic diagonal stride and skate-skiing aerobic endurance on groomed Nordic trails.
+    outcome: I intend to glide farther on Nordic trails.
+    includes:
+      - Classic diagonal stride
+      - Skate-skiing aerobic endurance on groomed Nordic trails
+    excludes:
+      - Downhill carving and mogul absorption (use physical/winter-and-snow-sports/alpine-skiing)
+      - Off-road singletrack handling (use physical/endurance/cycling/mountain-biking)
+    examples:
+      - Ski 15 km classic
+      - Learn V2 skate technique
+      - Wax skis for minus ten
+      - Train for a Nordic race
+      - Practice diagonal stride
+    governance: null
+  - id: physical/winter-and-snow-sports/curling
+    name: Curling
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Slide delivery, stone curl weight control, sweeping strategy, and house tactics.
+    outcome: I intend to deliver and sweep stones well.
+    includes:
+      - Slide delivery and stone curl weight control
+      - Sweeping strategy and house tactics
+    excludes:
+      - Heel-toe edge transitions and carving (use physical/winter-and-snow-sports/snowboarding)
+      - Shot put and discus (use physical/sports-and-athletics/track-and-field/throwing-events)
+    examples:
+      - Practice my slide delivery
+      - Work on draw weight
+      - Learn sweeping calls
+      - Play in a curling league
+      - Drill takeouts
+    governance: null
+  - id: physical/winter-and-snow-sports/figure-skating
+    name: Figure Skating
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Spins, jumps, step sequences, and expressive choreographed routines on ice.
+    outcome: I intend to skate jumps, spins and programs.
+    includes:
+      - Spins and jumps
+      - Step sequences and expressive choreographed routines on ice
+    excludes:
+      - Edge balance and crossovers (use physical/winter-and-snow-sports/ice-skating-and-speed-skating)
+      - Board balance and street tricks (use physical/target-and-precision-sports/skateboarding-and-roller-sports)
+    examples:
+      - Land a clean waltz jump
+      - Practice a scratch spin
+      - Work on three-turns
+      - Rehearse my skating program
+      - Improve my edges and extension
+    governance: null
+  - id: physical/winter-and-snow-sports/ice-hockey
+    name: Ice Hockey
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Skating agility, puck handling, slap shots, checking rules, and rink team scrimmages.
+    outcome: I intend to play better hockey on ice.
+    includes:
+      - Skating agility, puck handling and slap shots
+      - Checking rules and rink team scrimmages
+    excludes:
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+      - Turf hockey drag flicks and penalty corners (use physical/sports-and-athletics/team-and-racket-sports/field-hockey-and-handball)
+    examples:
+      - Do puck-handling drills
+      - Practice backward crossovers with a stick
+      - Play beer-league hockey
+      - Work on my wrist shot
+      - Attend stick-and-puck
+    governance: null
+  - id: physical/winter-and-snow-sports/ice-skating-and-speed-skating
+    name: Ice Skating and Speed Skating
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Edge balance, crossovers, forward-backward glide, and oval speed-skating intervals.
+    outcome: I intend to skate smoothly and fast.
+    includes:
+      - Edge balance and crossovers
+      - Forward-backward glide and oval speed-skating intervals
+    excludes:
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+      - Board balance and street tricks (use physical/target-and-precision-sports/skateboarding-and-roller-sports)
+    examples:
+      - Go to public skating
+      - Practice crossovers on both sides
+      - Do speed skating intervals
+      - Learn to stop on both feet
+      - Skate 20 laps
+    governance: null
+  - id: physical/winter-and-snow-sports/snowboarding
+    name: Snowboarding
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Heel-toe edge transitions, carving, freeride lines, and terrain-park board control.
+    outcome: I intend to ride a snowboard with control.
+    includes:
+      - Heel-toe edge transitions and carving
+      - Freeride lines and terrain-park board control
+    excludes:
+      - Deep-snow winter trail trekking and cold-weather aerobic conditioning (use physical/winter-and-snow-sports/snowshoeing)
+      - Board balance and street tricks (use physical/target-and-precision-sports/skateboarding-and-roller-sports)
+    examples:
+      - Link heel and toe turns
+      - Practice riding switch
+      - Hit small jumps in the park
+      - Carve on blue runs
+      - Ride powder in the trees
+    governance: null
+  - id: physical/winter-and-snow-sports/snowshoeing
+    name: Snowshoeing
+    category: physical
+    parent: physical/winter-and-snow-sports
+    description: Deep-snow winter trail trekking and cold-weather aerobic conditioning.
+    outcome: I intend to trek through deep snow.
+    includes:
+      - Deep-snow winter trail trekking
+      - Cold-weather aerobic conditioning
+    excludes:
+      - Classic diagonal stride and skate-skiing aerobic endurance on groomed Nordic trails (use physical/winter-and-snow-sports/cross-country-skiing)
+      - Local park trails and elevation loops (use physical/movement/hiking/day-hiking-and-trail-fitness)
+    examples:
+      - Snowshoe a 6 km forest loop
+      - Break trail after a storm
+      - Go on a moonlit snowshoe hike
+      - Fit my snowshoe bindings
+      - Snowshoe uphill for conditioning
+    governance: null

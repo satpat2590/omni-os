@@ -99,7 +99,7 @@ check_branch_domain_gates() {
     local needs_expand_check=0
     while IFS= read -r path; do
         case "$path" in
-            atma/soul_tree/omni_soul_tree.yaml|atma/api/utils/classifiers/benchmark_real.json)
+            atma/soul_tree/omni_soul_tree.yaml|atma/soul_tree/tree/*.yaml|atma/soul_tree/tree/*/*.yaml|atma/api/utils/classifiers/benchmark_real.json)
                 needs_expand_check=1
                 break
                 ;;

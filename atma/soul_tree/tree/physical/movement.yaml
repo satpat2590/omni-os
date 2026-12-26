@@ -1,0 +1,573 @@
+nodes:
+  - id: physical/movement
+    name: Movement
+    category: physical
+    parent: null
+    description: Everyday active living, low-impact movement habits, and general kinetic routines.
+    outcome: I intend to stay physically active through everyday movement.
+    includes:
+      - General non-specific movement breaks, dance flow, or staying active across the day
+      - Light active-recovery movement that spans multiple styles
+    excludes:
+      - Heavy barbell lifting (use physical/strength-training) or sustained cardio (use physical/endurance)
+      - Dedicated walking, hiking, yoga, pilates, or mobility/stretching children
+    examples:
+      - Take hourly movement breaks at home
+      - Light calisthenic flow for daily energy
+      - Dance around the living room for twenty minutes
+      - Active outdoor movement circuit
+      - Keep my body moving between errands
+    governance: null
+  - id: physical/movement/balance-and-proprioception
+    name: Balance and Proprioception
+    category: physical
+    parent: physical/movement
+    description: Single-leg stability, balance-board drills, and vestibular coordination exercises.
+    outcome: I intend to steady my balance.
+    includes:
+      - Single-leg stability and balance-board drills
+      - Vestibular coordination exercises
+    excludes:
+      - Active joint range-of-motion drills (use physical/movement/mobility-and-stretching)
+      - Freestanding handstands and line alignment (use physical/gymnastics-and-acrobatics/handbalancing)
+    examples:
+      - Stand on one leg for a minute with eyes closed
+      - Use the wobble board for ten minutes
+      - Do single-leg reaches after brushing my teeth
+      - Practice heel-to-toe walking
+      - Train balance on a BOSU ball
+    governance: null
+  - id: physical/movement/breathwork-conditioning
+    name: Breathwork Conditioning
+    category: physical
+    parent: physical/movement
+    description: Diaphragmatic breathing, nasal-breathing endurance drills, and respiratory muscle training.
+    outcome: I intend to train how I breathe.
+    includes:
+      - Diaphragmatic breathing and nasal-breathing endurance drills
+      - Respiratory muscle training
+    excludes:
+      - Slow meditative martial forms (use physical/movement/tai-chi-and-qigong)
+      - Sustained aerobic and cardiovascular conditioning that raises heart rate and stamina (use physical/endurance)
+    examples:
+      - Do ten minutes of diaphragmatic breathing drills
+      - Nose-breathe through an easy workout
+      - Use an inspiratory muscle trainer
+      - Raise my CO2 tolerance with breath holds
+      - Practice box breathing at a set cadence
+    also_in:
+      - mental/mindfulness-and-focus/stress-management-and-resilience
+    governance: null
+  - id: physical/movement/dance
+    name: Dance
+    category: physical
+    parent: physical/movement
+    description: 'Dance practice and choreography as movement: ballet, contemporary, hip-hop, ballroom, and social dance.'
+    outcome: I intend to practice or learn a form of dance.
+    includes:
+      - Dance classes or sessions without a chosen style
+      - Freestyle dance and general rhythm
+    excludes:
+      - Competitive racket or team sports (use physical/sports-and-athletics/team-and-racket-sports)
+      - Static stretching or yoga flows (use physical/movement/yoga or physical/movement/mobility-and-stretching)
+    examples:
+      - Freestyle dance for cardio and fun
+      - Go to a dance class
+      - Learn to dance
+      - Dance around the living room for exercise
+      - Practice the choreography for our recital
+    governance: null
+  - id: physical/movement/dance/ballet
+    name: Ballet
+    category: physical
+    parent: physical/movement/dance
+    description: Classical barre work, turnout alignment, center adagio, and pointe or allegro technique.
+    outcome: I intend to build ballet technique.
+    includes:
+      - Classical barre work and turnout alignment
+      - Center adagio and pointe or allegro technique
+    excludes:
+      - Partnered salsa and bachata (use physical/movement/dance/ballroom-and-latin-dance)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Do a full barre at home
+      - Practice tendus and plies to counts
+      - Work on turnout and alignment
+      - Rehearse an adagio in center
+      - Take a beginner pointe class
+      - Take a ballet barre class
+    governance: null
+  - id: physical/movement/dance/ballroom-and-latin-dance
+    name: Ballroom and Latin Dance
+    category: physical
+    parent: physical/movement/dance
+    description: Partnered salsa, bachata, tango, swing, waltz, and social ballroom footwork.
+    outcome: I intend to dance well with a partner.
+    includes:
+      - Partnered salsa, bachata and tango
+      - Swing, waltz and social ballroom footwork
+    excludes:
+      - Expressive floor work and improvisation (use physical/movement/dance/contemporary-and-modern-dance)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Learn the salsa cross-body lead
+      - Practice a bachata basic with my partner
+      - Take a tango lesson
+      - Waltz a full song without stopping
+      - Go to a swing dance social
+      - Learn ballroom waltz footwork
+    governance: null
+  - id: physical/movement/dance/contemporary-and-modern-dance
+    name: Contemporary and Modern Dance
+    category: physical
+    parent: physical/movement/dance
+    description: Expressive floor work, improvisation, release technique, and modern choreography.
+    outcome: I intend to express ideas through modern movement.
+    includes:
+      - Expressive floor work and improvisation
+      - Release technique and modern choreography
+    excludes:
+      - Popping and locking (use physical/movement/dance/hip-hop-and-street-dance)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Take a contemporary class
+      - Improvise for ten minutes to one track
+      - Practice fall and recovery on the floor
+      - Learn a Graham contraction sequence
+      - Rehearse the modern dance piece
+    governance: null
+  - id: physical/movement/dance/hip-hop-and-street-dance
+    name: Hip-Hop and Street Dance
+    category: physical
+    parent: physical/movement/dance
+    description: Popping, locking, breaking, house grooves, and urban choreography drills.
+    outcome: I intend to groove and learn street styles.
+    includes:
+      - Popping, locking and breaking
+      - House grooves and urban choreography drills
+    excludes:
+      - Expressive floor work and improvisation (use physical/movement/dance/contemporary-and-modern-dance)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Drill popping and locking
+      - Learn a hip-hop choreography from class
+      - Practice a six-step and a freeze
+      - Work on house footwork
+      - Join a breaking cypher
+      - Practice a hip-hop choreography routine
+    governance: null
+  - id: physical/movement/dance/traditional-and-folk-dance
+    name: Traditional and Folk Dance
+    category: physical
+    parent: physical/movement/dance
+    description: Cultural, classical, and regional dance traditions practiced for movement and heritage.
+    outcome: I intend to carry on a cultural dance.
+    includes:
+      - Cultural and classical
+      - Regional dance traditions practiced for movement and heritage
+    excludes:
+      - Expressive floor work and improvisation (use physical/movement/dance/contemporary-and-modern-dance)
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+    examples:
+      - Practice Bharatanatyam adavus
+      - Learn an Irish reel
+      - Rehearse garba steps for Navratri
+      - Join a Greek folk dance group
+      - Practice hula hand motions
+    governance: null
+  - id: physical/movement/foot-and-ankle-conditioning
+    name: Foot and Ankle Conditioning
+    category: physical
+    parent: physical/movement
+    description: Intrinsic foot strengthening, barefoot transition drills, and ankle stability routines.
+    outcome: I intend to strengthen my feet and ankles.
+    includes:
+      - Intrinsic foot strengthening and barefoot transition drills
+      - Ankle stability routines
+    excludes:
+      - Active joint range-of-motion drills (use physical/movement/mobility-and-stretching)
+      - Controlled articular rotations and loaded end-range joint conditioning (use physical/movement/mobility-and-stretching/joint-mobility-drills)
+    examples:
+      - Do short-foot exercises daily
+      - Walk barefoot on grass for ten minutes
+      - Do three sets of banded ankle eversions
+      - Practice toe yoga
+      - Build up to single-leg calf raises on a step
+    governance: null
+  - id: physical/movement/ground-flow-and-locomotion
+    name: Ground Flow and Locomotion
+    category: physical
+    parent: physical/movement
+    description: Quadrupedal animal-flow sequences, rolling mechanics, and floor-based movement transitions.
+    outcome: I intend to move fluidly on the ground.
+    includes:
+      - Quadrupedal animal-flow sequences and rolling mechanics
+      - Floor-based movement transitions
+    excludes:
+      - Low-impact daily walking for step targets (use physical/movement/walking)
+      - Rolls and cartwheels (use physical/gymnastics-and-acrobatics/tumbling-and-floor-acrobatics)
+    examples:
+      - Practice beast and crab in an animal flow
+      - Do bear crawls across the room
+      - Link shoulder rolls into a floor flow
+      - Learn a scorpion reach transition
+      - Move on the floor for fifteen minutes
+    governance: null
+  - id: physical/movement/hiking
+    name: Hiking
+    category: physical
+    parent: physical/movement
+    description: Outdoor trail trekking, elevation climbs, and backcountry day hikes.
+    outcome: I intend to hike an outdoor trail.
+    includes:
+      - Mountain summit hikes, state park loops, ridge scrambles, and backpacking treks
+      - Planning and completing elevation trail outings
+    excludes:
+      - Flat neighborhood walking or daily step errands (use physical/movement/walking)
+      - Trail running for race pace (use physical/endurance/running)
+    examples:
+      - Go hiking
+      - Climb the ridge trail this weekend
+      - State park loop hike with elevation gain
+      - Pack daypack for a mountain summit trek
+      - Forest trail outing to the scenic lookout
+    governance: null
+  - id: physical/movement/hiking/day-hiking-and-trail-fitness
+    name: Day Hiking and Trail Fitness
+    category: physical
+    parent: physical/movement/hiking
+    description: Local park trails, elevation loops, and sustained day-hike conditioning.
+    outcome: I intend to hike regularly on local trails.
+    includes:
+      - Local park trails and elevation loops
+      - Sustained day-hike conditioning
+    excludes:
+      - Steep alpine ridgelines and class-2/3 scrambling (use physical/movement/hiking/scrambling-and-peak-bagging)
+      - Multi-day overnight wilderness trekking with full pack systems (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+    examples:
+      - Hike the 10 km loop in the state park
+      - Do a two-hour hike with 300 m of climbing
+      - Try a new local trail this month
+      - Hike with a light daypack every Sunday
+      - Finish the lake circuit before lunch
+    governance: null
+  - id: physical/movement/hiking/scrambling-and-peak-bagging
+    name: Scrambling and Peak Bagging
+    category: physical
+    parent: physical/movement/hiking
+    description: Steep alpine ridgelines, class-2/3 scrambling, and summit day climbs.
+    outcome: I intend to reach summits safely.
+    includes:
+      - Steep alpine ridgelines and class-2/3 scrambling
+      - Summit day climbs
+    excludes:
+      - Local park trails and elevation loops (use physical/movement/hiking/day-hiking-and-trail-fitness)
+      - High-altitude snow and ice (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Climb a class 3 ridge
+      - Tick off another 4000-footer
+      - Plan an early start for a summit day
+      - Practice moving on loose scree
+      - Scramble to the peak by the north ridge
+    governance: null
+  - id: physical/movement/mobility-and-stretching
+    name: Mobility and Stretching
+    category: physical
+    parent: physical/movement
+    description: Active joint range-of-motion drills, dynamic warmups, and muscle-lengthening flexibility stretches.
+    outcome: I intend to improve joint mobility and muscular flexibility.
+    includes:
+      - Full-body stretching and mobility sessions
+      - General flexibility work
+    excludes:
+      - Prescribed injury rehabilitation exercises (use physical/sleep-and-recovery/rest-and-rehab)
+      - Full yoga classes (use physical/movement/yoga) or loaded lifting sets (use physical/strength-training)
+    examples:
+      - Do stretches
+      - Do a full-body stretching and mobility routine
+      - Follow a mobility video
+      - Work on my flexibility
+      - Loosen up after a long flight
+    governance: null
+  - id: physical/movement/mobility-and-stretching/dynamic-warmup-routines
+    name: Dynamic Warmup Routines
+    category: physical
+    parent: physical/movement/mobility-and-stretching
+    description: Pre-workout tissue preparation, movement activation, and range-of-motion priming.
+    outcome: I intend to warm up well before training.
+    includes:
+      - Pre-workout tissue preparation and movement activation
+      - Range-of-motion priming
+    excludes:
+      - Controlled articular rotations and loaded end-range joint conditioning (use physical/movement/mobility-and-stretching/joint-mobility-drills)
+      - Bodyweight horizontal pushing exercises (use physical/strength-training/push-ups)
+    examples:
+      - Do leg swings and hip openers before lifting
+      - Follow a ten-minute dynamic warmup
+      - Activate glutes with bands before squats
+      - Do arm circles and inchworms before class
+      - Write a warmup for leg day
+    governance: null
+  - id: physical/movement/mobility-and-stretching/joint-mobility-drills
+    name: Joint Mobility Drills
+    category: physical
+    parent: physical/movement/mobility-and-stretching
+    description: Controlled articular rotations and loaded end-range joint conditioning.
+    outcome: I intend to own my full range of motion.
+    includes:
+      - Controlled articular rotations
+      - Loaded end-range joint conditioning
+    excludes:
+      - Pre-workout tissue preparation (use physical/movement/mobility-and-stretching/dynamic-warmup-routines)
+      - Proactive joint-resilience and tendon-loading drills targeting shoulders (use physical/sleep-and-recovery/injury-prevention-and-prehab)
+    examples:
+      - Do hip CARs every morning
+      - Work on ankle dorsiflexion against the wall
+      - Practice shoulder dislocates with a band
+      - Load end range in the 90/90 position
+      - Improve thoracic rotation
+      - Ninety-ninety hip switches and ankle mobility drills
+      - Shoulder dislocates and scapular wall slides before overhead work
+    governance: null
+  - id: physical/movement/mobility-and-stretching/static-flexibility-stretching
+    name: Static Flexibility Stretching
+    category: physical
+    parent: physical/movement/mobility-and-stretching
+    description: Splits progression, hamstring lengthening, and post-session passive muscle stretching.
+    outcome: I intend to become more flexible.
+    includes:
+      - Splits progression and hamstring lengthening
+      - Post-session passive muscle stretching
+    excludes:
+      - Controlled articular rotations and loaded end-range joint conditioning (use physical/movement/mobility-and-stretching/joint-mobility-drills)
+      - Maximal static holds and overcoming isometrics (use physical/strength-training/isometrics-and-tendon-strength)
+    examples:
+      - Hold a hamstring stretch for two minutes
+      - Work toward front splits
+      - Stretch hip flexors after sitting
+      - Do a full-body stretch before bed
+      - Hold a pancake stretch
+      - Full-body hamstring and hip-flexor flexibility routine
+      - Post-desk neck and thoracic spine stretching
+    governance: null
+  - id: physical/movement/pilates
+    name: Pilates
+    category: physical
+    parent: physical/movement
+    description: Controlled core stabilization, reformer conditioning, and mat Pilates sequences.
+    outcome: I intend to practice Pilates.
+    includes:
+      - Pilates practice without a chosen style
+      - Core control and posture through Pilates
+    excludes:
+      - Yoga flows and sun salutations (use physical/movement/yoga)
+      - Heavy barbell resistance lifting (use physical/strength-training)
+    examples:
+      - Do Pilates
+      - Controlled pelvic and spinal Pilates drill
+      - Try a beginner Pilates class
+      - Do Pilates twice a week
+      - Find a Pilates studio nearby
+    governance: null
+  - id: physical/movement/pilates/mat-pilates
+    name: Mat Pilates
+    category: physical
+    parent: physical/movement/pilates
+    description: Bodyweight mat sequences emphasizing breath, pelvic control, and spinal articulation.
+    outcome: I intend to strengthen my core with mat pilates.
+    includes:
+      - Bodyweight mat sequences emphasizing breath and pelvic control
+      - Spinal articulation
+    excludes:
+      - Spring-loaded reformer and Cadillac (use physical/movement/pilates/reformer-and-apparatus-pilates)
+      - Structured primary series sequences and precision posture alignment practice (use physical/movement/yoga/ashtanga-and-alignment-yoga)
+    examples:
+      - Do the pilates hundred
+      - Follow a 30-minute mat class
+      - Practice roll-ups slowly
+      - Do a side-kick series
+      - Learn the teaser
+      - Mat Pilates core stabilization routine
+      - Follow a thirty-minute Pilates video
+    governance: null
+  - id: physical/movement/pilates/reformer-and-apparatus-pilates
+    name: Reformer and Apparatus Pilates
+    category: physical
+    parent: physical/movement/pilates
+    description: Spring-loaded reformer, Cadillac, and chair workouts for resisted core precision.
+    outcome: I intend to train on spring-loaded equipment.
+    includes:
+      - Spring-loaded reformer and Cadillac
+      - Chair workouts for resisted core precision
+    excludes:
+      - Bodyweight mat sequences emphasizing breath (use physical/movement/pilates/mat-pilates)
+      - Unilateral dumbbell bench and incline pressing for upper-chest and shoulder balance (use physical/strength-training/bench-press/dumbbell-and-incline-pressing)
+    examples:
+      - Take a reformer class
+      - Practice footwork on the reformer
+      - Do long-box pulls
+      - Try the Cadillac with an instructor
+      - Hold a plank on the moving carriage
+      - Book a reformer Pilates studio session
+    governance: null
+  - id: physical/movement/tai-chi-and-qigong
+    name: Tai Chi and Qigong
+    category: physical
+    parent: physical/movement
+    description: Slow meditative martial forms, weight-shifting balance, and coordinated breath movement.
+    outcome: I intend to move slowly with awareness.
+    includes:
+      - Slow meditative martial forms and weight-shifting balance
+      - Coordinated breath movement
+    excludes:
+      - Asana postures and vinyasa flows (use physical/movement/yoga)
+      - Traditional forms and precision kicks (use physical/sports-and-athletics/martial-arts-and-climbing/karate-and-taekwondo)
+    examples:
+      - Practice the 24-form in the park
+      - Do eight brocades qigong
+      - Hold standing meditation for five minutes
+      - Learn cloud hands
+      - Attend a tai chi class
+    also_in:
+      - mental/mindfulness-and-focus
+    governance: null
+  - id: physical/movement/walking
+    name: Walking
+    category: physical
+    parent: physical/movement
+    description: Low-impact daily walking for step targets, fresh air, and gentle circulation.
+    outcome: I intend to go for a walk.
+    includes:
+      - Neighborhood strolls, lunchtime walks, walking commutes, and step-count goals
+      - Incline treadmill walking for low-impact steps
+    excludes:
+      - Mountain or elevation trail hikes (use physical/movement/hiking)
+      - Running or jogging workouts (use physical/endurance/running)
+    examples:
+      - Go for a walk
+      - Hit ten thousand daily steps
+      - Stroll around the neighborhood after dinner
+      - Walk to the coffee shop instead of driving
+      - Brisk lunchtime walk through the park
+    governance: null
+  - id: physical/movement/walking/brisk-and-nordic-walking
+    name: Brisk and Nordic Walking
+    category: physical
+    parent: physical/movement/walking
+    description: Elevated-pace fitness walking and pole-assisted Nordic walking for aerobic output.
+    outcome: I intend to walk fast enough to train.
+    includes:
+      - Elevated-pace fitness walking
+      - Pole-assisted Nordic walking for aerobic output
+    excludes:
+      - Consistent everyday step-count walks (use physical/movement/walking/daily-step-walking)
+      - Classic diagonal stride and skate-skiing aerobic endurance on groomed Nordic trails (use physical/winter-and-snow-sports/cross-country-skiing)
+    examples:
+      - Walk 5 km at a brisk pace
+      - Learn Nordic pole technique
+      - Keep my heart rate up on a power walk
+      - Do a 30-minute fast walk at lunch
+      - Join a Nordic walking group
+    governance: null
+  - id: physical/movement/walking/daily-step-walking
+    name: Daily Step Walking
+    category: physical
+    parent: physical/movement/walking
+    description: Consistent everyday step-count walks, post-meal strolls, and active commuting.
+    outcome: I intend to move every day by walking.
+    includes:
+      - Consistent everyday step-count walks and post-meal strolls
+      - Active commuting
+    excludes:
+      - Elevated-pace fitness walking and pole-assisted Nordic walking for aerobic output (use physical/movement/walking/brisk-and-nordic-walking)
+      - Outdoor trail trekking and elevation climbs (use physical/movement/hiking)
+    examples:
+      - Hit 10,000 steps
+      - Take a ten-minute walk after dinner
+      - Walk to work instead of driving
+      - Pace during phone calls
+      - Walk the dog the long way
+    governance: null
+  - id: physical/movement/yoga
+    name: Yoga
+    category: physical
+    parent: physical/movement
+    description: Asana postures, vinyasa flows, pranayama breath, and mindful yoga classes.
+    outcome: I intend to practice yoga.
+    includes:
+      - Yoga practice without a chosen style
+      - General classes combining postures and breath
+    excludes:
+      - Seated silent meditation without postures (use mental/mindfulness-and-focus/meditation-and-reflection)
+      - Non-yoga static stretching or joint warmups (use physical/movement/mobility-and-stretching)
+    examples:
+      - Practice yoga
+      - Morning sun salutations on the mat
+      - Hot yoga balance and breath sequence
+      - Go to a yoga class
+      - Do yoga three times a week
+      - Learn beginner yoga poses
+    also_in:
+      - mental/mindfulness-and-focus
+    governance: null
+  - id: physical/movement/yoga/ashtanga-and-alignment-yoga
+    name: Ashtanga and Alignment Yoga
+    category: physical
+    parent: physical/movement/yoga
+    description: Structured primary series sequences and precision posture alignment practice.
+    outcome: I intend to refine posture through a set sequence.
+    includes:
+      - Structured primary series sequences
+      - Precision posture alignment practice
+    excludes:
+      - Long-held passive postures and supported props targeting fascia and nervous-system calm (use physical/movement/yoga/yin-and-restorative-yoga)
+      - Periodic sit-stand intervals (use physical/preventive-health/posture-and-ergonomics/spinal-alignment-and-standing-breaks)
+    examples:
+      - Practice the Ashtanga primary series
+      - Hold trikonasana with a block for alignment
+      - Attend a Mysore class
+      - Study Iyengar shoulderstand with props
+      - Learn the standing sequence by heart
+    governance: null
+  - id: physical/movement/yoga/vinyasa-and-power-yoga
+    name: Vinyasa and Power Yoga
+    category: physical
+    parent: physical/movement/yoga
+    description: Dynamic breath-synchronized flow sequences building heat, strength, and fluid transitions.
+    outcome: I intend to build heat and strength in a flow.
+    includes:
+      - Dynamic breath-synchronized flow sequences building heat and strength
+      - Fluid transitions
+    excludes:
+      - Structured primary series sequences and precision posture alignment practice (use physical/movement/yoga/ashtanga-and-alignment-yoga)
+      - Slow meditative martial forms (use physical/movement/tai-chi-and-qigong)
+    examples:
+      - Do a 60-minute vinyasa flow
+      - Repeat ten sun salutations
+      - Practice chaturanga transitions
+      - Take a power yoga class
+      - Flow through warrior sequences
+      - Attend an evening vinyasa flow class
+    governance: null
+  - id: physical/movement/yoga/yin-and-restorative-yoga
+    name: Yin and Restorative Yoga
+    category: physical
+    parent: physical/movement/yoga
+    description: Long-held passive postures and supported props targeting fascia and nervous-system calm.
+    outcome: I intend to release tension in long, quiet poses.
+    includes:
+      - Long-held passive postures
+      - Supported props targeting fascia and nervous-system calm
+    excludes:
+      - Structured primary series sequences and precision posture alignment practice (use physical/movement/yoga/ashtanga-and-alignment-yoga)
+      - Slow meditative martial forms (use physical/movement/tai-chi-and-qigong)
+    examples:
+      - Hold dragon pose for four minutes
+      - Do a restorative session with bolsters
+      - Practice yin yoga before bed
+      - Rest in legs-up-the-wall
+      - Follow a gentle yoga nidra class
+      - Restorative yin yoga wind-down
+    also_in:
+      - mental/mindfulness-and-focus/stress-management-and-resilience
+    governance: null

@@ -1,0 +1,96 @@
+nodes:
+  - id: mental/pets-and-animal-care
+    name: Pets and Animal Care
+    category: mental
+    parent: null
+    description: Raising, training, and caring for companion animals at home.
+    outcome: I intend to be a skilled, reliable companion to my animals.
+    includes:
+      - Choosing and preparing for a companion animal
+      - General pet routines that span more than one kind of animal
+    excludes:
+      - Raising livestock and poultry (use mental/horticulture-and-agriculture/animal-husbandry-and-aquaponics)
+      - Clinical diagnosis and animal disease study (use mental/medicine-and-health-sciences/veterinary-medicine)
+    examples:
+      - Research whether a rescue animal suits our home
+      - Write a care sheet for the pet sitter
+      - Read a book on understanding pets
+      - Pet-proof the apartment
+      - Plan daily pet care with my roommates
+    governance: null
+  - id: mental/pets-and-animal-care/aquariums-and-terrariums
+    name: Aquariums and Terrariums
+    category: mental
+    parent: mental/pets-and-animal-care
+    description: Home fish tanks, water chemistry, planted aquascapes, and reptile or amphibian enclosures.
+    outcome: I intend to keep a healthy, balanced tank.
+    includes:
+      - Fish tanks, nitrogen cycle, filtration and aquascaping
+      - Reptile and amphibian heat, light and humidity
+    excludes:
+      - Food-producing fish and plant systems (use mental/horticulture-and-agriculture/animal-husbandry-and-aquaponics)
+      - Potted plants indoors (use mental/horticulture-and-agriculture/houseplants-and-indoor-gardening)
+    examples:
+      - Test the nitrate level in my fish tank
+      - Aquascape a planted tank
+      - Set up a gecko enclosure
+      - Quarantine new fish before adding them
+      - Balance humidity for a tree frog
+    governance: null
+  - id: mental/pets-and-animal-care/cat-care-and-enrichment
+    name: Cat Care and Enrichment
+    category: mental
+    parent: mental/pets-and-animal-care
+    description: Feline play, litter habits, scratching, introductions, and indoor enrichment.
+    outcome: I intend to keep my cat stimulated and content.
+    includes:
+      - Feline play sessions, scratching and climbing setups
+      - Litter habits and introducing cats to each other
+    excludes:
+      - Obedience and recall for canines (use mental/pets-and-animal-care/dog-training-and-behavior)
+      - Vet visits, vaccines and coat care (use mental/pets-and-animal-care/pet-health-and-grooming)
+    examples:
+      - Play with the cat using a wand toy
+      - Introduce the new kitten to our older cat
+      - Stop the cat from scratching the couch
+      - Build a cat climbing shelf
+      - Clicker-train my cat to come
+    governance: null
+  - id: mental/pets-and-animal-care/dog-training-and-behavior
+    name: Dog Training and Behavior
+    category: mental
+    parent: mental/pets-and-animal-care
+    description: Obedience, recall, loose-leash manners, puppy socialization, and working through canine behavior problems.
+    outcome: I intend to train a calm, responsive dog.
+    includes:
+      - Obedience cues, recall and loose-leash manners
+      - Puppy socialization, house training and barking or reactivity
+    excludes:
+      - Walking for my own daily steps (use physical/movement/walking/daily-step-walking)
+      - Vet visits, vaccines and coat care (use mental/pets-and-animal-care/pet-health-and-grooming)
+    examples:
+      - Practice recall in the backyard with treats
+      - Work on loose-leash walking with my dog
+      - House-train the new puppy
+      - Go to a dog obedience class
+      - Socialize my pup with other dogs
+    governance: null
+  - id: mental/pets-and-animal-care/pet-health-and-grooming
+    name: Pet Health and Grooming
+    category: mental
+    parent: mental/pets-and-animal-care
+    description: Routine vet visits, vaccines, parasite prevention, pet diet, nail trims, and coat brushing.
+    outcome: I intend to keep my pets healthy and well groomed.
+    includes:
+      - Vet checkups, vaccines, flea and tick prevention
+      - Nail trims, brushing, bathing and pet diet
+    excludes:
+      - My own doctor and dentist visits (use physical/preventive-health/medical-and-dental)
+      - Obedience and recall for canines (use mental/pets-and-animal-care/dog-training-and-behavior)
+    examples:
+      - Book the vet for annual shots
+      - Trim the dog's nails
+      - Brush the cat's coat weekly
+      - Give monthly flea and tick medicine
+      - Switch my dog to a new diet slowly
+    governance: null

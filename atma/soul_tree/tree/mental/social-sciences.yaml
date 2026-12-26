@@ -1,0 +1,337 @@
+nodes:
+  - id: mental/social-sciences
+    name: Social Sciences
+    category: mental
+    parent: null
+    description: Empirical and theoretical study of human behavior, social institutions, governance, demography, and cultural
+      dynamics.
+    outcome: I intend to understand human societies, behavior, and institutions through rigorous social science.
+    includes:
+      - Qualitative and quantitative social research methods, ethnography, and institutional analysis
+      - Cross-disciplinary study spanning psychology, sociology, political systems, and public policy
+    excludes:
+      - Economic markets, econometrics, or GDP modeling (use mental/science/economics-and-decision-science)
+      - Statutory legal doctrine and court cases (use mental/law-and-legal-studies)
+      - Casual non-academic self-help reading (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Compare survey sampling bias and ethnography methods in a social research seminar
+      - Analyze census migration patterns and urban demographic shifts across regions
+      - Review institutional theory readings explaining how public norms evolve
+      - Critique causality claims in a longitudinal social-policy evaluation paper
+      - Synthesize interdisciplinary findings on civic trust across democracies
+    governance: null
+  - id: mental/social-sciences/anthropology-and-ethnography
+    name: Anthropology and Ethnography
+    category: mental
+    parent: mental/social-sciences
+    description: Cultural fieldwork, human evolution, kinship systems, and comparative ethnography.
+    outcome: I intend to study human cultures.
+    includes:
+      - Cultural fieldwork and human evolution
+      - Kinship systems and comparative ethnography
+    excludes:
+      - Study of social stratification (use mental/social-sciences/sociology)
+      - Oral traditions and cultural symbolism (use mental/humanities/cultural-studies-and-folklore)
+    examples:
+      - Do participant observation
+      - Study kinship systems
+      - Read an ethnography
+      - Write field notes
+      - Compare ritual practices
+    governance: null
+  - id: mental/social-sciences/criminology-and-justice-studies
+    name: Criminology and Justice Studies
+    category: mental
+    parent: mental/social-sciences
+    description: Crime etiology, policing models, corrections, and empirical justice-system research.
+    outcome: I intend to study crime and justice.
+    includes:
+      - Crime etiology and policing models
+      - Corrections and empirical justice-system research
+    excludes:
+      - Study of social stratification (use mental/social-sciences/sociology)
+      - Elements of offenses and evidentiary standards (use mental/law-and-legal-studies/criminal-law-and-procedure)
+    examples:
+      - Study recidivism research
+      - Compare policing models
+      - Learn strain theory
+      - Analyze sentencing data
+      - Read about restorative justice
+    governance: null
+  - id: mental/social-sciences/human-geography-and-demography
+    name: Human Geography and Demography
+    category: mental
+    parent: mental/social-sciences
+    description: Migration, population dynamics, spatial economies, and regional settlement patterns.
+    outcome: I intend to study people and place.
+    includes:
+      - Migration and population dynamics
+      - Spatial economies and regional settlement patterns
+    excludes:
+      - Zoning and transit systems (use mental/social-sciences/urban-planning)
+      - Population dynamics and food webs (use mental/science/biology-and-neuroscience/ecology-and-ecosystems)
+    examples:
+      - Study migration patterns
+      - Read a population pyramid
+      - Learn urbanization trends
+      - Analyze census data
+      - Compare fertility transitions
+    governance: null
+  - id: mental/social-sciences/international-relations
+    name: International Relations
+    category: mental
+    parent: mental/social-sciences
+    description: Diplomacy, security studies, international organizations, and global geopolitical dynamics.
+    outcome: I intend to study world politics.
+    includes:
+      - Diplomacy and security studies
+      - International organizations and global geopolitical dynamics
+    excludes:
+      - Study of comparative government (use mental/social-sciences/political-science)
+      - Industrialization and nation-states (use mental/humanities/world-history/modern-and-contemporary-history)
+    examples:
+      - Compare realism and liberalism
+      - Study the UN Security Council
+      - Analyze a trade war's diplomacy
+      - Follow a peace negotiation
+      - Prepare for Model UN
+    governance: null
+  - id: mental/social-sciences/media-and-communication-studies
+    name: Media and Communication Studies
+    category: mental
+    parent: mental/social-sciences
+    description: Mass media effects, public opinion, journalism systems, and digital platform sociology.
+    outcome: I intend to study media and its effects.
+    includes:
+      - Mass media effects and public opinion
+      - Journalism systems and digital platform sociology
+    excludes:
+      - Study of social stratification (use mental/social-sciences/sociology)
+      - Interviewing sources and investigative reporting (use mental/writing/journalism-and-reporting)
+    examples:
+      - Analyze news framing
+      - Study agenda-setting theory
+      - Compare platform algorithms' effects
+      - Read McLuhan
+      - Study propaganda techniques
+    governance: null
+  - id: mental/social-sciences/political-science
+    name: Political Science
+    category: mental
+    parent: mental/social-sciences
+    description: Study of comparative government, electoral systems, legislative institutions, international relations, and
+      political behavior.
+    outcome: I intend to understand how political institutions, elections, and global diplomacy function.
+    includes:
+      - Parliamentary versus presidential systems, proportional representation, and coalition dynamics
+      - Public policy analysis, geopolitical security studies, and voter turnout behavior
+    excludes:
+      - Court precedent and constitutional legal doctrine (use mental/law-and-legal-studies/constitutional-law)
+      - Macroeconomic monetary policy and inflation models (use mental/science/economics-and-decision-science/macroeconomics)
+    examples:
+      - Compare proportional representation versus single-member district electoral incentives
+      - Analyze legislative committee veto points in parliamentary and presidential governments
+      - Study realist and liberal institutionalist frameworks in international relations
+      - Examine historical voter turnout shifts across municipal and national elections
+      - Review public policy cost-benefit evaluations for municipal transit reforms
+    governance: null
+  - id: mental/social-sciences/psychology
+    name: Psychology
+    category: mental
+    parent: mental/social-sciences
+    description: Scientific study of human cognition, memory, emotion, lifespan development, personality psychometrics, and
+      experimental behavioral psychology.
+    outcome: I intend to study the scientific mechanisms of mind, emotion, development, and behavior.
+    includes:
+      - Introductory psychology and research methods
+      - Reading psychology studies across subfields
+    excludes:
+      - Personal daily meditation or stress journaling (use mental/mindfulness-and-focus)
+      - Cellular neural anatomy and synaptic electrophysiology (use mental/science/biology-and-neuroscience/neuroscience)
+      - Popular self-help books without empirical methodology (use mental/reading-and-research/self-improvement-and-psychology)
+    examples:
+      - Compare the major schools of psychological thought
+      - Learn how psychology became a science
+      - Learn how psychology experiments are designed
+      - Watch an introductory lecture series on the mind
+      - Survey the subfields of psychology
+    tag_dependencies:
+      - mental/science/biology-and-neuroscience/neuroscience
+    governance: null
+  - id: mental/social-sciences/psychology/clinical-and-abnormal-psychology
+    name: Clinical and Abnormal Psychology
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Psychopathology frameworks, evidence-based therapies, and diagnostic science.
+    outcome: I intend to study mental disorders and therapy.
+    includes:
+      - Psychopathology frameworks and evidence-based therapies
+      - Diagnostic science
+    excludes:
+      - Group dynamics and persuasion (use mental/social-sciences/psychology/social-psychology)
+      - Neuropsychiatry and psychopharmacology (use mental/medicine-and-health-sciences/psychiatry-and-behavioral-medicine)
+    examples:
+      - Study DSM categories
+      - Compare CBT and psychodynamic therapy
+      - Learn about anxiety disorders
+      - Read a therapy outcome study
+      - Study case formulations
+      - Read a meta-analysis comparing cognitive-behavioral clinical intervention efficacy
+    governance: null
+  - id: mental/social-sciences/psychology/cognitive-psychology
+    name: Cognitive Psychology
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Memory encoding, attention, perception, judgment, and mental representation studies.
+    outcome: I intend to study thinking and memory.
+    includes:
+      - Memory encoding, attention and perception
+      - Judgment and mental representation studies
+    excludes:
+      - Lifespan cognitive and attachment (use mental/social-sciences/psychology/developmental-psychology)
+      - Perception and attention (use mental/science/cognitive-science)
+    examples:
+      - Study memory encoding experiments
+      - Learn attention theories
+      - Read about cognitive biases research
+      - Replicate a Stroop task
+      - Study problem solving
+      - Study working-memory capacity models and dual-process cognitive psychology experiments
+    governance: null
+  - id: mental/social-sciences/psychology/developmental-psychology
+    name: Developmental Psychology
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Lifespan cognitive, attachment, moral, and social growth from infancy to aging.
+    outcome: I intend to study growth across life.
+    includes:
+      - Lifespan cognitive and attachment
+      - Moral and social growth from infancy to aging
+    excludes:
+      - Group dynamics and persuasion (use mental/social-sciences/psychology/social-psychology)
+      - Infant and toddler attachment routines (use social/family/parenting/early-childhood-nurturing)
+    examples:
+      - Study Piaget's stages
+      - Learn attachment theory
+      - Compare adolescent brain studies
+      - Study aging and cognition
+      - Read about language acquisition
+      - Review developmental attachment stages and longitudinal childhood outcomes research
+    governance: null
+  - id: mental/social-sciences/psychology/organizational-psychology
+    name: Organizational Psychology
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Workplace motivation, team effectiveness, job design, and personnel assessment science.
+    outcome: I intend to study people at work.
+    includes:
+      - Workplace motivation and team effectiveness
+      - Job design and personnel assessment science
+    excludes:
+      - Group dynamics and persuasion (use mental/social-sciences/psychology/social-psychology)
+      - Reporting structures and incentive alignment (use mental/business-and-strategy/organizational-design)
+    examples:
+      - Study job satisfaction research
+      - Learn about selection tests
+      - Read about team effectiveness
+      - Study burnout measures
+      - Compare leadership theories
+    governance: null
+  - id: mental/social-sciences/psychology/personality-and-psychometrics
+    name: Personality and Psychometrics
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Trait models, test validity, reliability, and individual-differences measurement.
+    outcome: I intend to study traits and measurement.
+    includes:
+      - Trait models and test validity
+      - Reliability and individual-differences measurement
+    excludes:
+      - Group dynamics and persuasion (use mental/social-sciences/psychology/social-psychology)
+      - Reading emotional cues accurately (use social/empathy-and-support/emotional-intelligence)
+    examples:
+      - Study the Big Five
+      - Compute Cronbach's alpha
+      - Learn item response theory
+      - Compare test validity types
+      - Evaluate a personality test
+      - Compare Big Five personality factor validity and psychometric reliability metrics
+    governance: null
+  - id: mental/social-sciences/psychology/social-psychology
+    name: Social Psychology
+    category: mental
+    parent: mental/social-sciences/psychology
+    description: Group dynamics, persuasion, conformity, attribution, and interpersonal behavior.
+    outcome: I intend to study people in groups.
+    includes:
+      - Group dynamics, persuasion and conformity
+      - Attribution and interpersonal behavior
+    excludes:
+      - Workplace motivation and team effectiveness (use mental/social-sciences/psychology/organizational-psychology)
+      - General-audience psychology and behavioral insight (use mental/reading-and-research/self-improvement-and-psychology/popular-psychology-reading)
+    examples:
+      - Study conformity experiments
+      - Learn attribution theory
+      - Read about persuasion research
+      - Analyze the bystander effect
+      - Study intergroup bias
+      - Analyze classic social-psychology experiments on conformity and attribution bias
+    governance: null
+  - id: mental/social-sciences/public-policy-and-governance
+    name: Public Policy and Governance
+    category: mental
+    parent: mental/social-sciences
+    description: Policy design, regulatory impact analysis, program evaluation, and public administration.
+    outcome: I intend to study how policy works.
+    includes:
+      - Policy design and regulatory impact analysis
+      - Program evaluation and public administration
+    excludes:
+      - Zoning and transit systems (use mental/social-sciences/urban-planning)
+      - Public goods and externalities (use mental/science/economics-and-decision-science/public-economics-and-policy)
+    examples:
+      - Write a policy memo
+      - Evaluate a housing program
+      - Do a cost-benefit analysis
+      - Study regulatory impact
+      - Compare health systems
+    governance: null
+  - id: mental/social-sciences/sociology
+    name: Sociology
+    category: mental
+    parent: mental/social-sciences
+    description: Study of social stratification, community networks, cultural norms, organizations, urban sociology, and collective
+      social change.
+    outcome: I intend to analyze how social structures, networks, and norms shape collective human life.
+    includes:
+      - Social mobility, weak-tie network theory, institutional norms, and demographic inequality
+      - Classical and contemporary sociological theory (Durkheim, Weber, Bourdieu, Granovetter)
+    excludes:
+      - Individual cognitive experiments or clinical psychopathology (use mental/social-sciences/psychology)
+      - Electoral voting mechanics and legislative institutions (use mental/social-sciences/political-science)
+    examples:
+      - Read Mark Granovetter's theory on the strength of weak ties in social networks
+      - Examine intergenerational social mobility data across metropolitan cohorts
+      - Compare Max Weber's bureaucracy model with modern organizational culture studies
+      - Study Pierre Bourdieu's concepts of cultural capital and social stratification
+      - Analyze how neighborhood third places foster local civic cohesion
+    governance: null
+  - id: mental/social-sciences/urban-planning
+    name: Urban Planning
+    category: mental
+    parent: mental/social-sciences
+    description: Zoning, transit systems, housing policy, walkability, and sustainable city design.
+    outcome: I intend to study how cities work.
+    includes:
+      - Zoning, transit systems and housing policy
+      - Walkability and sustainable city design
+    excludes:
+      - Policy design and regulatory impact analysis (use mental/social-sciences/public-policy-and-governance)
+      - Building form and structural aesthetics (use mental/design/architecture-and-spatial-design)
+    examples:
+      - Study a zoning code's effects
+      - Analyze a transit network
+      - Read Jane Jacobs
+      - Design a walkable block
+      - Compare housing policies across cities
+    governance: null

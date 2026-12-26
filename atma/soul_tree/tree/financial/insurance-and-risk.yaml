@@ -1,0 +1,180 @@
+nodes:
+  - id: financial/insurance-and-risk
+    name: Insurance and Risk
+    category: financial
+    parent: null
+    description: Evaluating personal and business insurance coverage, deductibles, policy renewals, risk transfer, and coverage
+      gaps.
+    outcome: I intend to protect my household and assets against catastrophic financial risk.
+    includes:
+      - Annual multi-policy insurance audits, coverage gap reviews, and deductible comparisons
+      - Comparing insurance carriers, bundling quotes, and coordinating risk protection
+    excludes:
+      - Market hedging with options or futures contracts (use financial/investing/derivatives-and-risk-management)
+      - Cash emergency savings buffers (use financial/saving-and-emergency-fund)
+      - Wills, trusts, and inheritance documents (use financial/estate-planning)
+    examples:
+      - Conduct an annual audit of all household insurance policies and coverage limits
+      - Compare multi-policy renewal quotes across three insurance brokers
+      - Review deductible tradeoffs against our cash reserve capacity
+      - Create a binder summarizing active policy numbers and agent contacts
+      - Identify underinsured risks across health, home, and income protection
+    governance: null
+  - id: financial/insurance-and-risk/business-and-professional-insurance
+    name: Business and Professional Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Securing commercial general liability, errors and omissions (E&O), cyber liability, D&O, and workers' compensation
+      for businesses and consultants.
+    outcome: I intend to protect my company or consulting practice with compliant commercial insurance.
+    includes:
+      - Professional liability (E&O), commercial general liability, cyber, and D&O quotes
+      - Generating certificates of insurance (COIs) required by enterprise client contracts
+    excludes:
+      - Personal household umbrella or auto insurance (use financial/insurance-and-risk/umbrella-and-liability-coverage)
+      - Registering an LLC or corporate entity (use financial/entrepreneurship-and-business/business-formation-and-registration)
+    examples:
+      - Obtain a professional errors-and-omissions insurance quote for a consulting LLC
+      - Request a certificate of insurance naming an enterprise client as additional insured
+      - Compare cyber liability coverage limits for a SaaS startup
+      - Review directors-and-officers insurance terms ahead of a seed board seat
+      - Verify workers' compensation policy requirements before hiring the first employee
+    governance: null
+  - id: financial/insurance-and-risk/disability-insurance
+    name: Disability Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Protecting earning capacity against illness or injury through short-term, long-term, and own-occupation disability
+      coverage.
+    outcome: I intend to protect my household paycheck against disabling illness or injury.
+    includes:
+      - Evaluating own-occupation definitions, elimination periods, and benefit ratios
+      - Comparing employer group disability benefits against supplemental individual policies
+    excludes:
+      - Death-benefit coverage for surviving dependents (use financial/insurance-and-risk/life-insurance-planning)
+      - Routine medical plan networks and co-pays (use financial/insurance-and-risk/health-insurance-navigation)
+    examples:
+      - Review own-occupation versus any-occupation wording in a disability policy
+      - Check employer long-term disability benefit caps and taxability rules
+      - Compare 90-day versus 180-day elimination periods for income protection
+      - Price an individual supplemental disability policy with a cost-of-living rider
+      - Verify short-term disability coverage rules before a planned medical leave
+    governance: null
+  - id: financial/insurance-and-risk/health-insurance-navigation
+    name: Health Insurance Navigation
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Choosing medical, dental, and vision plans during open enrollment, comparing HDHP/PPO networks, and managing
+      HSA/FSA benefits.
+    outcome: I intend to choose cost-effective health coverage and navigate medical benefits smoothly.
+    includes:
+      - Open enrollment comparison of premiums, deductibles, out-of-pocket maximums, and networks
+      - Checking specialist in-network status, pre-authorizations, and HSA or FSA elections
+    excludes:
+      - Booking actual doctor or dental checkups (use physical/preventive-health/medical-and-dental)
+      - Appealing a denied insurance claim payout (use financial/insurance-and-risk/insurance-claims-and-appeals)
+    examples:
+      - Compare PPO versus high-deductible HSA medical plans during open enrollment
+      - Verify whether a specialist clinic is in-network before scheduling care
+      - Calculate annual FSA election amounts based on expected medical expenses
+      - Review an explanation of benefits statement against a clinic invoice
+      - Check prescription formulary tiers across two competing health plans
+    governance: null
+  - id: financial/insurance-and-risk/insurance-claims-and-appeals
+    name: Insurance Claims and Appeals
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Filing documented insurance claims, working with adjusters, contesting underpaid settlements, and appealing
+      wrongful coverage denials.
+    outcome: I intend to navigate insurance claims and appeals methodically to secure fair payouts.
+    includes:
+      - Gathering incident photos, receipts, and medical necessity letters for claim filings
+      - Escalating denied claims, requesting itemized reviews, and negotiating with adjusters
+    excludes:
+      - Shopping for new policies during open enrollment (use financial/insurance-and-risk/health-insurance-navigation)
+      - Everyday utility or medical bill autopay (use financial/bills-and-obligations)
+    examples:
+      - Assemble repair estimates and photos to submit a storm-damage claim
+      - Write a formal internal appeal letter for a denied medical procedure claim
+      - Walk a property adjuster through water-damage documentation room by room
+      - Track claim reimbursement timelines and follow up with the carrier case number
+      - Request an independent external review after a second-level claim denial
+    governance: null
+  - id: financial/insurance-and-risk/life-insurance-planning
+    name: Life Insurance Planning
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Calculating income-replacement needs for dependents, comparing term versus permanent life policies, and updating
+      beneficiaries.
+    outcome: I intend to safeguard dependents financially with appropriate life insurance coverage.
+    includes:
+      - Sizing 20-year or 30-year term life death benefits for mortgage and family needs
+      - Completing underwriting exams and reviewing beneficiary designations
+    excludes:
+      - Replacing your own income while alive after injury or illness (use financial/insurance-and-risk/disability-insurance)
+      - Drafting wills, living trusts, or power of attorney (use financial/estate-planning)
+    examples:
+      - Calculate term life coverage needed to cover mortgage and college costs
+      - Compare 20-year versus 30-year level term life policy quotes
+      - Schedule a paramedical underwriting exam for a new life policy
+      - Audit primary and contingent beneficiaries on all life insurance contracts
+      - Evaluate whether an employer supplemental life rider is worth keeping
+    governance: null
+  - id: financial/insurance-and-risk/long-term-care-and-travel-insurance
+    name: Long-Term Care and Travel Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Evaluating aging-care financial hedges and trip cancellation or medical evacuation policies.
+    outcome: I intend to insure travel and later life.
+    includes:
+      - Evaluating aging-care financial hedges
+      - Trip cancellation or medical evacuation policies
+    excludes:
+      - Calculating income-replacement needs for dependents (use financial/insurance-and-risk/life-insurance-planning)
+      - Supporting elderly parents or older relatives with medical appointments (use social/family/aging-parent-caregiving)
+    examples:
+      - Compare long-term care policies
+      - Buy travel insurance for our trip
+      - Check medical evacuation cover
+      - Ask about hybrid life and care policies
+      - Read a trip cancellation clause
+    governance: null
+  - id: financial/insurance-and-risk/property-and-auto-insurance
+    name: Property and Auto Insurance
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Insuring homes, rental apartments, vehicles, and valuables against fire, flood, theft, and collision losses.
+    outcome: I intend to insure residential property, vehicles, and belongings accurately.
+    includes:
+      - Homeowners, renters, flood, earthquake, and comprehensive auto policy comparisons
+      - Updating replacement-cost dwelling limits and home inventory documentation
+    excludes:
+      - Excess personal liability protection above base limits (use financial/insurance-and-risk/umbrella-and-liability-coverage)
+      - Filing or disputing an active damage claim (use financial/insurance-and-risk/insurance-claims-and-appeals)
+    examples:
+      - Compare homeowners dwelling replacement-cost estimates after a renovation
+      - Shop auto collision and comprehensive deductibles before policy renewal
+      - Document serial numbers and photos for a renters home inventory list
+      - Check whether separate flood or earthquake riders are needed for our zip code
+      - Add a scheduled personal property rider for a musical instrument
+    governance: null
+  - id: financial/insurance-and-risk/umbrella-and-liability-coverage
+    name: Umbrella and Liability Coverage
+    category: financial
+    parent: financial/insurance-and-risk
+    description: Securing excess personal umbrella liability insurance above underlying home and auto limits to shield net
+      worth from major lawsuits.
+    outcome: I intend to shield household net worth from severe personal liability judgments.
+    includes:
+      - Sizing $1M-$5M personal umbrella liability limits relative to net worth
+      - Aligning underlying auto and homeowner bodily-injury minimums with umbrella rules
+    excludes:
+      - Base physical damage coverage for house or car repairs (use financial/insurance-and-risk/property-and-auto-insurance)
+      - Commercial errors-and-omissions or company policies (use financial/insurance-and-risk/business-and-professional-insurance)
+    examples:
+      - Price a two-million-dollar personal umbrella liability policy
+      - Verify underlying auto liability minimums required by an umbrella carrier
+      - Assess personal liability exposure from hosting guests or owning rental units
+      - Confirm uninsured motorist excess coverage options under an umbrella policy
+      - Update personal umbrella limits as household investment net worth grows
+    governance: null
