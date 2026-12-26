@@ -666,12 +666,29 @@ def resolve_task_rule(cur, task: Mapping[str, Any], owner_id: int) -> Optional[R
         return None
 
     cur.execute(
-        "SELECT id, subtree_slug, name, priority, rule "
-        "FROM public.dokim_subtree_rules "
-        "WHERE owner_id = %s AND enabled = TRUE AND subtree_slug = ANY(%s) "
-        "ORDER BY priority ASC, id ASC",
-        (int(owner_id), ancestry),
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'dokim_subtree_rules' AND column_name = 'tree_id'"
     )
+    has_tree_col = cur.fetchone() is not None
+    if has_tree_col:
+        from . import taxonomy
+
+        active_tree_id = taxonomy.active_tree_identity()[0]
+        cur.execute(
+            "SELECT id, subtree_slug, name, priority, rule "
+            "FROM public.dokim_subtree_rules "
+            "WHERE owner_id = %s AND enabled = TRUE AND tree_id = %s AND subtree_slug = ANY(%s) "
+            "ORDER BY priority ASC, id ASC",
+            (int(owner_id), active_tree_id, ancestry),
+        )
+    else:
+        cur.execute(
+            "SELECT id, subtree_slug, name, priority, rule "
+            "FROM public.dokim_subtree_rules "
+            "WHERE owner_id = %s AND enabled = TRUE AND subtree_slug = ANY(%s) "
+            "ORDER BY priority ASC, id ASC",
+            (int(owner_id), ancestry),
+        )
     rows = cur.fetchall()
     if not rows:
         if spec is not None and spec.get("verifier") == "manual":

@@ -90,6 +90,24 @@ _DECLINED_ACTIVITY = re.compile(
     r"no\s+(.+?)\s+(?:today|tonight|tomorrow|this\s+(?:morning|afternoon|evening))[.!]?",
     re.IGNORECASE,
 )
+_TRAILING_SAMPLE_TAG = re.compile(
+    r"\s*[\(\[]\s*(?:sample|test|uat|demo|example|smoke)(?:\s*[#\-_:]?\s*\w+)?\s*[\)\]]\s*$",
+    re.IGNORECASE,
+)
+_UAT_NOISE_DESC = re.compile(
+    r"^\s*(?:uat(?:\s+test)?\s+sample|test\s+sample|sample\s+(?:task|item|entry)|smoke\s+test)\b",
+    re.IGNORECASE,
+)
+
+
+def strip_sample_noise(title: str, description: str | None = "") -> tuple[str, str]:
+    """Strip trailing UAT/sample markers like ``(sample)`` and ignore boilerplate test descriptions."""
+    clean_title = _TRAILING_SAMPLE_TAG.sub("", (title or "").strip()).strip()
+    if not clean_title:
+        clean_title = (title or "").strip()
+    raw_desc = (description or "").strip()
+    clean_desc = "" if (raw_desc and _UAT_NOISE_DESC.match(raw_desc)) else raw_desc
+    return clean_title, clean_desc
 
 
 def words(value: str) -> str:
@@ -205,8 +223,8 @@ class Catalog:
     def match(self, title: str, description: str | None = "", hint: str | None = None, *,
               errands: bool = True) -> Match | None:
         """The catalog activity a bare title names, or None (see the module docstring)."""
-        text = (title or "").strip()
-        if not text or (description or "").strip() or text.endswith("?"):
+        text, clean_desc = strip_sample_noise(title, description)
+        if not text or clean_desc or text.endswith("?"):
             return None
         if set(words(text).split()) & NEGATIONS:
             return None
@@ -375,6 +393,59 @@ def _pack_member(pack_dir: str | Path, filename: str, key: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def _active_registry_pack_dir() -> Path | None:
+    """Active Soul Tree pack dir from registry.json (explicit env or default), if set."""
+    repo_root = Path(__file__).resolve().parents[3]
+    raw_reg = os.environ.get("ATMA_SOUL_TREE_REGISTRY", "").strip()
+    reg_dir = Path(raw_reg).expanduser() if raw_reg else repo_root / ".omni-local" / "soul-trees"
+    state_file = reg_dir / "registry.json"
+    if not state_file.is_file():
+        return None
+    try:
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    active = state.get("active") if isinstance(state, dict) else None
+    if not isinstance(active, dict):
+        return None
+    active_id = str(active.get("tree_id") or "").strip()
+    active_ver = str(active.get("version") or "").strip()
+    for pkg in state.get("packages") or ():
+        if (
+            isinstance(pkg, dict)
+            and str(pkg.get("tree_id") or "").strip() == active_id
+            and str(pkg.get("version") or "").strip() == active_ver
+        ):
+            rel = str(pkg.get("path") or "").strip()
+            if not rel:
+                continue
+            cand = (reg_dir / rel).resolve()
+            resolved_reg = reg_dir.resolve()
+            if (cand == resolved_reg or resolved_reg in cand.parents) and cand.is_dir():
+                return cand
+    return None
+
+
+def active_tree_identity() -> tuple[str, str]:
+    """Return ``(tree_id, tree_version)`` for the active Soul Tree package."""
+    pack_env = os.environ.get("ATMA_SOUL_TREE_PACK", "").strip()
+    pack_dir: Path | None = Path(pack_env).expanduser() if pack_env else None
+    if pack_dir is None and not os.environ.get("ATMA_SOUL_TREE_PATH", "").strip():
+        pack_dir = _active_registry_pack_dir()
+    if pack_dir is None and not os.environ.get("ATMA_SOUL_TREE_PATH", "").strip():
+        pack_dir = _SOUL_TREE_DIR
+    if pack_dir is not None and (pack_dir / PACK_MANIFEST_FILENAME).is_file():
+        try:
+            raw = json.loads((pack_dir / PACK_MANIFEST_FILENAME).read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                tid = str(raw.get("tree_id") or raw.get("name") or "omni-soul-tree").strip()
+                tver = str(raw.get("version") or "").strip()
+                return tid or "omni-soul-tree", tver
+        except (OSError, ValueError):
+            pass
+    return "omni-soul-tree", ""
+
+
 def companion_path(filename: str, key: str, env: str, tree_path: str | Path | None = None) -> Path | None:
     """A file that ships with a Soul Tree (YAML file or pack dir), or with the active one; None when off.
 
@@ -387,7 +458,14 @@ def companion_path(filename: str, key: str, env: str, tree_path: str | Path | No
         pack = os.environ.get("ATMA_SOUL_TREE_PACK", "").strip()
         if pack:
             return _pack_member(pack, filename, key)
-        tree_path = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or DEFAULT_TREE_PATH
+        env_tree = os.environ.get("ATMA_SOUL_TREE_PATH", "").strip()
+        if env_tree:
+            tree_path = env_tree
+        else:
+            reg_pack = _active_registry_pack_dir()
+            if reg_pack is not None:
+                return _pack_member(reg_pack, filename, key)
+            tree_path = DEFAULT_TREE_PATH
     tree_path = Path(tree_path).expanduser()
     if tree_path.is_dir():
         return _pack_member(tree_path, filename, key)
@@ -453,6 +531,14 @@ def _tree_key() -> tuple:
                 return (raw, index.stat().st_mtime_ns, _shards_mtime_key(index))
             except OSError:
                 return (raw, None, ())
+    reg_pack = _active_registry_pack_dir()
+    if reg_pack is not None:
+        index = _pack_member(reg_pack, "tree.yaml", "tree_file")
+        if index is not None:
+            try:
+                return (str(reg_pack), index.stat().st_mtime_ns, _shards_mtime_key(index))
+            except OSError:
+                return (str(reg_pack), None, ())
     try:
         return ("", DEFAULT_TREE_PATH.stat().st_mtime_ns, _shards_mtime_key(DEFAULT_TREE_PATH))
     except OSError:

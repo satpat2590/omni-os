@@ -44,14 +44,23 @@ def normalized(text):
 
 def resolve_tag(cur, category, path):
     # Catalog nodes can move. Anchor at the deepest label that still
-    # identifies one catalog path and one tag in this category.
-    cur.execute("SELECT id,name FROM tags WHERE category=%s", (category,))
+    # identifies one catalog path and one tag in this category (scoped to active tree_id when migrated).
+    has_tree_cols = router._tags_has_tree_columns(cur)
+    active_tid = taxonomy.active_tree_identity()[0] if has_tree_cols else None
+    if has_tree_cols:
+        cur.execute(
+            "SELECT id,name FROM tags WHERE tree_id=%s AND category=%s AND retired_at IS NULL",
+            (active_tid, category),
+        )
+    else:
+        cur.execute("SELECT id,name FROM tags WHERE category=%s", (category,))
     ids_by_name = {}
     for row in cur.fetchall():
         ids_by_name.setdefault(normalized(row["name"]), []).append(row["id"])
     catalog = taxonomy.catalog_paths().get(category, {})
     parent = None
     remaining = path
+    slug_parts = [category.strip().lower()]
     for depth in range(len(path), 0, -1):
         prefix = tuple(path[:depth])
         if prefix not in catalog:
@@ -61,16 +70,44 @@ def resolve_tag(cur, category, path):
         if len(ids) == 1 and sum(p[-1] == name for p in catalog) == 1:
             parent = ids[0]
             remaining = path[depth:]
+            for seg in prefix:
+                seg_slug = re.sub(r"[^a-z0-9]+", "-", str(seg).strip().lower()).strip("-")
+                if seg_slug:
+                    slug_parts.append(seg_slug)
             break
     for name in remaining:
-        cur.execute("SELECT id,name FROM tags WHERE category=%s AND parent_tag_id IS NOT DISTINCT FROM %s ORDER BY id", (category, parent))
+        seg_slug = re.sub(r"[^a-z0-9]+", "-", str(name).strip().lower()).strip("-")
+        if seg_slug:
+            slug_parts.append(seg_slug)
+        node_id = "/".join(slug_parts) if len(slug_parts) >= 2 else None
+        if has_tree_cols:
+            cur.execute(
+                "SELECT id,name FROM tags WHERE tree_id=%s AND category=%s "
+                "AND parent_tag_id IS NOT DISTINCT FROM %s AND retired_at IS NULL ORDER BY id",
+                (active_tid, category, parent),
+            )
+        else:
+            cur.execute(
+                "SELECT id,name FROM tags WHERE category=%s AND parent_tag_id IS NOT DISTINCT FROM %s ORDER BY id",
+                (category, parent),
+            )
         candidates = cur.fetchall()
         target = normalized(name)
         matches = [(SequenceMatcher(None, target, normalized(row["name"])).ratio(), -row["id"]) for row in candidates]
         if matches and max(matches)[0] >= 0.92:
             parent = -max(matches)[1]
         else:
-            cur.execute("INSERT INTO tags(name,category,parent_tag_id,auto_created) VALUES (%s,%s,%s,true) RETURNING id", (name, category, parent))
+            if has_tree_cols:
+                cur.execute(
+                    "INSERT INTO tags(name,category,parent_tag_id,auto_created,tree_id,node_id) "
+                    "VALUES (%s,%s,%s,true,%s,%s) RETURNING id",
+                    (name, category, parent, active_tid, node_id),
+                )
+            else:
+                cur.execute(
+                    "INSERT INTO tags(name,category,parent_tag_id,auto_created) VALUES (%s,%s,%s,true) RETURNING id",
+                    (name, category, parent),
+                )
             parent = cur.fetchone()["id"]
     return parent
 
@@ -187,6 +224,34 @@ def selection(cur, title, description, hint, tag_id, kind=None):
     return category, decision
 
 
+def _task_tags_has_tree_columns(cur) -> bool:
+    cur.execute(
+        "SELECT COUNT(*) AS n FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'task_tags' "
+        "AND column_name IN ('tree_id', 'tree_version', 'tree_content_hash', 'node_id')"
+    )
+    row = cur.fetchone()
+    return int(row["n"] if isinstance(row, dict) else row[0]) == 4
+
+
+def _insert_task_tag(cur, task_id, tag_id, decision=None, *, ignore_conflicts: bool = False):
+    conflict = " ON CONFLICT DO NOTHING" if ignore_conflicts else ""
+    if _task_tags_has_tree_columns(cur):
+        active_tid, active_tver = taxonomy.active_tree_identity()
+        tree_content_hash = (decision or {}).get("tree_content_hash")
+        cur.execute("SELECT tree_id, node_id FROM public.tags WHERE id = %s", (tag_id,))
+        tag_row = cur.fetchone()
+        tag_tree_id = (tag_row["tree_id"] if tag_row and tag_row.get("tree_id") else active_tid)
+        tag_node_id = (tag_row["node_id"] if tag_row and tag_row.get("node_id") else (decision or {}).get("node_id"))
+        cur.execute(
+            f"INSERT INTO public.task_tags(task_id, tag_id, tree_id, tree_version, tree_content_hash, node_id) "
+            f"VALUES (%s, %s, %s, %s, %s, %s){conflict}",
+            (task_id, tag_id, tag_tree_id, active_tver or None, tree_content_hash, tag_node_id),
+        )
+    else:
+        cur.execute(f"INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s){conflict}", (task_id, tag_id))
+
+
 def decision_tags(decision):
     """Every tag a classification decision links, primary first."""
     if not decision:
@@ -300,7 +365,7 @@ def create(task, assigned, creator, *, cursor=None, reporter=None):
         if recorded is not None and recorded.get("spec") is not None:
             row["verification_version"] = int(recorded["version"])
         for tag in decision_tags(decision):
-            cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (row["id"], tag))
+            _insert_task_tag(cur, row["id"], tag, decision)
         if decision["method"] == "manual":
             router.record_feedback(cur, row["id"], None, kind="manual", corrected_tag_ids=decision_tags(decision),
                                    corrected_category=ERRAND if category == ERRAND else None, actor=reporter)
@@ -360,7 +425,7 @@ def _refile(cur, task, tag_id, *, title, description, hint=None, kind=None, acto
             decision.setdefault(key, previous[key])
     cur.execute("DELETE FROM task_tags WHERE task_id=%s", (task["id"],))
     for tag in decision_tags(decision):
-        cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s)", (task["id"], tag))
+        _insert_task_tag(cur, task["id"], tag, decision)
     tags = decision_tags(decision)
     feedback = owner_feedback_kind(cur, previous, decision) if decision["method"] == "manual" else "resuggest"
     router.record_feedback(cur, task["id"], previous, kind=feedback, corrected_tag_ids=tags,
@@ -484,7 +549,7 @@ def edit(task_id, changes, owner=None, *, cursor=None, reporter=None):
             decision["kind_source"] = "owner"
             values.update(category=category, classification=Json(decision))
             for tag in decision_tags(decision):
-                cur.execute("INSERT INTO task_tags(task_id,tag_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (task_id, tag))
+                _insert_task_tag(cur, task_id, tag, decision, ignore_conflicts=True)
             refiled = True
         if refiled:
             pass

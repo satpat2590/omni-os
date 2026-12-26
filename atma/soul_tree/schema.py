@@ -514,43 +514,164 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     )
 
 
+@dataclass(frozen=True)
+class ActiveTreeResolution:
+    """Unified active Soul Tree resolution result (OMNI-223).
+
+    Precedence: explicit path > ATMA_SOUL_TREE_PACK > ATMA_SOUL_TREE_PATH >
+    registry active package > bundled reference package.
+    """
+
+    tree_path: Path
+    pack: Optional[SoulTreePack]
+    tree_id: str
+    tree_version: str
+    source: str  # "explicit" | "env_pack" | "env_path" | "registry" | "bundled"
+
+
+def _registry_active_pack(
+    *,
+    env: Mapping[str, str],
+    registry_path: Optional[Union[str, Path]] = None,
+) -> Optional[SoulTreePack]:
+    """Return the active pack recorded in the registry when one is explicitly active."""
+    repo_root = Path(__file__).resolve().parents[2]
+    if registry_path is not None:
+        reg_dir = Path(registry_path).expanduser()
+    else:
+        raw = (env.get("ATMA_SOUL_TREE_REGISTRY") or "").strip()
+        reg_dir = Path(raw).expanduser() if raw else repo_root / ".omni-local" / "soul-trees"
+    state_file = reg_dir / "registry.json"
+    if not state_file.is_file():
+        return None
+    try:
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, Mapping):
+        return None
+    active = state.get("active")
+    if not isinstance(active, Mapping):
+        return None
+    active_id = str(active.get("tree_id") or "").strip()
+    active_ver = str(active.get("version") or "").strip()
+    if not active_id or not active_ver:
+        return None
+    for raw_pkg in state.get("packages") or ():
+        if (
+            isinstance(raw_pkg, Mapping)
+            and str(raw_pkg.get("tree_id") or "").strip() == active_id
+            and str(raw_pkg.get("version") or "").strip() == active_ver
+        ):
+            rel = str(raw_pkg.get("path") or "").strip()
+            if not rel:
+                continue
+            cand = (reg_dir / rel).resolve()
+            resolved_reg = reg_dir.resolve()
+            if (cand == resolved_reg or resolved_reg in cand.parents) and cand.is_dir():
+                try:
+                    return resolve_soul_tree_pack(cand)
+                except (OSError, ValueError):
+                    return None
+    return None
+
+
+def _bundled_pack_safe() -> Optional[SoulTreePack]:
+    pack_dir = DEFAULT_TREE_PATH.parent
+    if (pack_dir / PACK_MANIFEST_FILENAME).is_file():
+        try:
+            return resolve_soul_tree_pack(pack_dir)
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def resolve_runtime_tree(
+    path: Optional[Union[str, Path]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+    registry: Optional[Union[str, Path]] = None,
+) -> ActiveTreeResolution:
+    """Resolve the active Soul Tree with canonical precedence across CLI and runtime."""
+    env_map = os.environ if env is None else env
+    if path is not None:
+        cand = Path(path).expanduser()
+        if cand.is_dir():
+            pack = resolve_soul_tree_pack(cand)
+            return ActiveTreeResolution(
+                tree_path=pack.tree_path,
+                pack=pack,
+                tree_id=pack.tree_id or pack.name,
+                tree_version=pack.version or "",
+                source="explicit",
+            )
+        return ActiveTreeResolution(
+            tree_path=cand,
+            pack=None,
+            tree_id="omni-soul-tree",
+            tree_version="",
+            source="explicit",
+        )
+    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
+    if pack_env:
+        pack = resolve_soul_tree_pack(pack_env)
+        return ActiveTreeResolution(
+            tree_path=pack.tree_path,
+            pack=pack,
+            tree_id=pack.tree_id or pack.name,
+            tree_version=pack.version or "",
+            source="env_pack",
+        )
+    tree_env = (env_map.get("ATMA_SOUL_TREE_PATH") or "").strip()
+    if tree_env:
+        return ActiveTreeResolution(
+            tree_path=Path(tree_env).expanduser(),
+            pack=None,
+            tree_id="omni-soul-tree",
+            tree_version="",
+            source="env_path",
+        )
+    reg_pack = _registry_active_pack(env=env_map, registry_path=registry)
+    if reg_pack is not None:
+        return ActiveTreeResolution(
+            tree_path=reg_pack.tree_path,
+            pack=reg_pack,
+            tree_id=reg_pack.tree_id or reg_pack.name,
+            tree_version=reg_pack.version or "",
+            source="registry",
+        )
+    bundled = _bundled_pack_safe()
+    return ActiveTreeResolution(
+        tree_path=bundled.tree_path if bundled is not None else DEFAULT_TREE_PATH,
+        pack=bundled,
+        tree_id=(bundled.tree_id or bundled.name) if bundled is not None else "omni-soul-tree",
+        tree_version=(bundled.version or "") if bundled is not None else "",
+        source="bundled",
+    )
+
+
 def resolve_active_pack(
     path: Optional[Union[str, Path]] = None,
     *,
     env: Optional[Mapping[str, str]] = None,
+    registry: Optional[Union[str, Path]] = None,
 ) -> Optional[SoulTreePack]:
-    """Return the active SoulTreePack if `path` or ATMA_SOUL_TREE_PACK points to a pack directory."""
-    if path is not None:
-        cand = Path(path).expanduser()
-        if cand.is_dir():
-            return resolve_soul_tree_pack(cand)
+    """Return the active SoulTreePack from explicit path, env, registry, or None for bare YAML."""
+    res = resolve_runtime_tree(path, env=env, registry=registry)
+    if path is None and res.source == "bundled":
+        # Preserve legacy behavior: callers passing no path get None unless a pack override/registry is active.
         return None
-    env_map = os.environ if env is None else env
-    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
-    if pack_env:
-        return resolve_soul_tree_pack(pack_env)
-    return None
+    return res.pack
 
 
 def resolve_tree_path(
     path: Optional[Union[str, Path]] = None,
     *,
     env: Optional[Mapping[str, str]] = None,
+    registry: Optional[Union[str, Path]] = None,
 ) -> Path:
-    """Resolve Soul Tree YAML path via explicit path/pack, ATMA_SOUL_TREE_PACK, ATMA_SOUL_TREE_PATH, or default."""
-    if path is not None:
-        cand = Path(path).expanduser()
-        if cand.is_dir():
-            return resolve_soul_tree_pack(cand).tree_path
-        return cand
-    env_map = os.environ if env is None else env
-    pack_env = (env_map.get("ATMA_SOUL_TREE_PACK") or "").strip()
-    if pack_env:
-        return resolve_soul_tree_pack(pack_env).tree_path
-    tree_env = (env_map.get("ATMA_SOUL_TREE_PATH") or "").strip()
-    if tree_env:
-        return Path(tree_env).expanduser()
-    return DEFAULT_TREE_PATH
+    """Resolve Soul Tree YAML path via explicit > ATMA_SOUL_TREE_PACK > ATMA_SOUL_TREE_PATH > registry > bundled."""
+    return resolve_runtime_tree(path, env=env, registry=registry).tree_path
 
 
 def shard_rel_path(node: SoulNode) -> str:
@@ -1645,12 +1766,32 @@ def render_text(tree: SoulTree, category: Optional[str] = None, *, show_governan
     return "\n".join(lines)
 
 
-def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[str, Any]:
+def _tags_columns(cur) -> set[str]:
+    cur.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'tags'"
+    )
+    return {str(row["column_name"]) for row in cur.fetchall()}
+
+
+def sync_to_db(
+    tree: SoulTree,
+    db_url: str,
+    *,
+    dry_run: bool = False,
+    tree_id: Optional[str] = None,
+    rename_map: Optional[Mapping[str, str]] = None,
+    retire_missing: bool = False,
+) -> dict[str, Any]:
     """Idempotently sync Soul Tree nodes into `public.tags` without touching user tasks or completions.
 
-    Matches existing tags by `(category, parent_tag_id, lower(name))`. Creates missing nodes with
-    `auto_created = false` and promotes matching `auto_created = true` nodes to `false`.
-    Never deletes existing tags, `tasks`, `task_tags`, or `task_completions`.
+    When migration 030 columns (``tree_id``, ``node_id``, ``retired_at``) are present, matches by:
+      1. ``(tree_id, node_id == node.id)``
+      2. ``(tree_id, node_id == old_id)`` from ``rename_map`` (``old_id -> new_id``)
+      3. fallback ``(tree_id, category, parent_tag_id, LOWER(name))``
+    updating ``name``, ``parent_tag_id``, ``node_id``, ``auto_created=false``, and ``retired_at=NULL``
+    in place so renames and reparents preserve ``tags.id`` and task/completion history (OMNI-167).
+    Never deletes tags, ``tasks``, ``task_tags``, or ``task_completions``.
     """
     errors = validate_tree(tree)
     if errors:
@@ -1661,17 +1802,28 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
     import psycopg2
     import psycopg2.extras
 
+    active_tree_id = (tree_id or tree.name or "omni-soul-tree").strip()
+    # Invert rename_map (old_id -> new_id) for lookup by new node.id
+    old_id_for_new: dict[str, str] = {}
+    for old_id, new_id in (rename_map or {}).items():
+        old_id_for_new[str(new_id)] = str(old_id)
+
     ordered = tree.sorted_nodes()
     created: list[dict[str, Any]] = []
     updated: list[dict[str, Any]] = []
     unchanged: list[dict[str, Any]] = []
+    retired: list[dict[str, Any]] = []
     tag_ids: dict[str, Optional[int]] = {}
+    synced_node_ids = {node.id for node in ordered}
 
     con = psycopg2.connect(db_url)
     try:
         with con.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             if not dry_run:
                 cur.execute("LOCK TABLE public.tags IN SHARE ROW EXCLUSIVE MODE")
+
+            cols = _tags_columns(cur)
+            has_identity = {"tree_id", "node_id", "retired_at"} <= cols
 
             for node in ordered:
                 parent_db_id: Optional[int]
@@ -1684,7 +1836,36 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
                         parent_pending = True
 
                 existing = None
-                if not parent_pending:
+                if has_identity:
+                    # 1. Exact stable identity match
+                    cur.execute(
+                        "SELECT id, name, category, parent_tag_id, auto_created, node_id, retired_at "
+                        "FROM public.tags WHERE tree_id = %s AND node_id = %s "
+                        "ORDER BY retired_at NULLS FIRST, id LIMIT 1",
+                        (active_tree_id, node.id),
+                    )
+                    existing = cur.fetchone()
+                    # 2. Explicit rename_map match (old_node_id -> new_node_id)
+                    if existing is None and node.id in old_id_for_new:
+                        cur.execute(
+                            "SELECT id, name, category, parent_tag_id, auto_created, node_id, retired_at "
+                            "FROM public.tags WHERE tree_id = %s AND node_id = %s "
+                            "ORDER BY retired_at NULLS FIRST, id LIMIT 1",
+                            (active_tree_id, old_id_for_new[node.id]),
+                        )
+                        existing = cur.fetchone()
+                    # 3. Legacy name/parent fallback within the same tree_id
+                    if existing is None and not parent_pending:
+                        cur.execute(
+                            "SELECT id, name, category, parent_tag_id, auto_created, node_id, retired_at "
+                            "FROM public.tags "
+                            "WHERE tree_id = %s AND category = %s AND parent_tag_id IS NOT DISTINCT FROM %s "
+                            "AND LOWER(name) = LOWER(%s) "
+                            "ORDER BY retired_at NULLS FIRST, id LIMIT 1",
+                            (active_tree_id, node.category, parent_db_id, node.name),
+                        )
+                        existing = cur.fetchone()
+                elif not parent_pending:
                     cur.execute(
                         "SELECT id, name, auto_created FROM public.tags "
                         "WHERE category = %s AND parent_tag_id IS NOT DISTINCT FROM %s "
@@ -1697,19 +1878,48 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
                 if existing is not None:
                     tid = int(existing["id"])
                     tag_ids[node.id] = tid
+                    changes: list[str] = []
                     if existing["auto_created"]:
+                        changes.append("promoted_from_auto_created")
+                    if has_identity:
+                        if existing["node_id"] != node.id:
+                            changes.append("node_id_updated")
+                        if existing["name"] != node.name:
+                            changes.append("renamed")
+                        if existing["category"] != node.category:
+                            changes.append("recategorized")
+                        if not parent_pending and existing["parent_tag_id"] != parent_db_id:
+                            changes.append("reparented")
+                        if existing["retired_at"] is not None:
+                            changes.append("restored")
+                    if changes:
                         if not dry_run:
-                            cur.execute(
-                                "UPDATE public.tags SET auto_created = false WHERE id = %s",
-                                (tid,),
-                            )
+                            if has_identity:
+                                cur.execute(
+                                    "UPDATE public.tags "
+                                    "SET name = %s, category = %s, parent_tag_id = %s, "
+                                    "    node_id = %s, auto_created = false, retired_at = NULL "
+                                    "WHERE id = %s",
+                                    (
+                                        node.name,
+                                        node.category,
+                                        existing["parent_tag_id"] if parent_pending else parent_db_id,
+                                        node.id,
+                                        tid,
+                                    ),
+                                )
+                            else:
+                                cur.execute(
+                                    "UPDATE public.tags SET auto_created = false WHERE id = %s",
+                                    (tid,),
+                                )
                         updated.append(
                             {
                                 "node_id": node.id,
                                 "name": node.name,
                                 "category": node.category,
                                 "tag_id": tid,
-                                "change": "promoted_from_auto_created",
+                                "change": ",".join(changes),
                             }
                         )
                     else:
@@ -1734,11 +1944,18 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
                             }
                         )
                     else:
-                        cur.execute(
-                            "INSERT INTO public.tags (name, category, parent_tag_id, auto_created) "
-                            "VALUES (%s, %s, %s, false) RETURNING id",
-                            (node.name, node.category, parent_db_id),
-                        )
+                        if has_identity:
+                            cur.execute(
+                                "INSERT INTO public.tags (name, category, parent_tag_id, auto_created, tree_id, node_id) "
+                                "VALUES (%s, %s, %s, false, %s, %s) RETURNING id",
+                                (node.name, node.category, parent_db_id, active_tree_id, node.id),
+                            )
+                        else:
+                            cur.execute(
+                                "INSERT INTO public.tags (name, category, parent_tag_id, auto_created) "
+                                "VALUES (%s, %s, %s, false) RETURNING id",
+                                (node.name, node.category, parent_db_id),
+                            )
                         tid = int(cur.fetchone()["id"])
                         tag_ids[node.id] = tid
                         created.append(
@@ -1748,6 +1965,27 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
                                 "category": node.category,
                                 "parent": node.parent,
                                 "tag_id": tid,
+                            }
+                        )
+
+            if retire_missing and has_identity:
+                cur.execute(
+                    "SELECT id, node_id, name FROM public.tags "
+                    "WHERE tree_id = %s AND node_id IS NOT NULL AND retired_at IS NULL",
+                    (active_tree_id,),
+                )
+                for row in cur.fetchall():
+                    if row["node_id"] not in synced_node_ids:
+                        if not dry_run:
+                            cur.execute(
+                                "UPDATE public.tags SET retired_at = NOW() WHERE id = %s",
+                                (row["id"],),
+                            )
+                        retired.append(
+                            {
+                                "tag_id": int(row["id"]),
+                                "node_id": row["node_id"],
+                                "name": row["name"],
                             }
                         )
 
@@ -1763,14 +2001,17 @@ def sync_to_db(tree: SoulTree, db_url: str, *, dry_run: bool = False) -> dict[st
 
     return {
         "tree": tree.name,
+        "tree_id": active_tree_id,
         "version": tree.version,
         "dry_run": dry_run,
         "total_nodes": len(ordered),
         "created_count": len(created),
         "updated_count": len(updated),
         "unchanged_count": len(unchanged),
+        "retired_count": len(retired),
         "created": created,
         "updated": updated,
         "unchanged": unchanged,
+        "retired": retired,
         "tag_ids": tag_ids,
     }

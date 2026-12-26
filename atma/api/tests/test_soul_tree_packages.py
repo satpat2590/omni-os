@@ -153,16 +153,23 @@ def test_install_refuses_a_failing_package_and_the_reference_id(tmp_path):
     assert not list(reg.glob("packages/*/*")) and not list(reg.glob("packages/*"))
 
 
-def test_use_accepts_only_the_reference_tree_for_now(tmp_path):
+def test_use_accepts_valid_community_trees_and_blocks_incompatible(tmp_path):
     reg = tmp_path / "registry"
     registry.install(make_pack(tmp_path / "src"), registry=reg)
-    with pytest.raises(registry.SwitchBlocked, match="OMNI-214"):
-        registry.use("language-learning", registry=reg)
-    assert registry.active_package(reg).builtin
+    activated = registry.use("language-learning", registry=reg)
+    assert activated.ref == "language-learning@1.0.0" and activated.active is True
+    assert registry.active_package(reg).ref == "language-learning@1.0.0"
     assert registry.use("omni-soul-tree", registry=reg).active is True
     assert json.loads((reg / "registry.json").read_text())["active"] is None
     with pytest.raises(registry.RegistryError, match="No Soul Tree package"):
         registry.use("nowhere", registry=reg)
+    # Tampered schema_version in registry metadata is still blocked
+    state_file = reg / "registry.json"
+    state = json.loads(state_file.read_text())
+    state["packages"][0]["schema_version"] = 99
+    state_file.write_text(json.dumps(state))
+    with pytest.raises(registry.SwitchBlocked, match="unsupported"):
+        registry.use("language-learning", registry=reg)
 
 
 def test_remove_keeps_the_reference_and_the_active_tree(tmp_path, monkeypatch):
@@ -299,9 +306,9 @@ def test_cli_package_commands(tmp_path, capsys):
     assert cli_main(["soul-tree", "package", "show", "language-learning", "--registry", reg]) == 0
     assert "a-community-group" in capsys.readouterr().out
 
-    assert cli_main(["soul-tree", "package", "use", "language-learning", "--registry", reg, "--json"]) == 1
-    blocked = json.loads(capsys.readouterr().out)
-    assert blocked["blocked"] is True and "OMNI-216" in blocked["error"]
+    assert cli_main(["soul-tree", "package", "use", "language-learning", "--registry", reg, "--json"]) == 0
+    used = json.loads(capsys.readouterr().out)
+    assert used["active"] is True and used["ref"] == "language-learning@1.0.0"
     assert cli_main(["soul-tree", "package", "use", "omni-soul-tree", "--registry", reg]) == 0
     assert "Active: omni-soul-tree@" in capsys.readouterr().out
 
