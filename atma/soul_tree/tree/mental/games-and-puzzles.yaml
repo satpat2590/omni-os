@@ -1,0 +1,307 @@
+nodes:
+  - id: mental/games-and-puzzles
+    name: Games and Puzzles
+    category: mental
+    parent: null
+    description: Strategic tabletop, card, logic, and competitive mind sports practiced for analytical mastery.
+    outcome: I intend to play and think strategically.
+    includes:
+      - Strategic tabletop and card
+      - Logic and competitive mind sports practiced for analytical mastery
+    excludes:
+      - Analytical management disciplines spanning product (use mental/business-and-strategy)
+      - Core loops and mechanics balancing (use mental/design/game-design)
+    examples:
+      - Join a weekly strategy game group
+      - Learn one new classic game
+      - Review a lost game for mistakes
+      - Practice puzzles for twenty minutes
+      - Study general game strategy
+    governance: null
+  - id: mental/games-and-puzzles/bridge-and-trick-taking-games
+    name: Bridge and Trick-Taking Games
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Bidding conventions, card counting, partner signaling, and declarer play.
+    outcome: I intend to bid and play tricks well.
+    includes:
+      - Bidding conventions and card counting
+      - Partner signaling and declarer play
+    excludes:
+      - Expected value and range construction (use mental/games-and-puzzles/poker-and-card-strategy)
+      - Prospect theory and cognitive biases (use mental/science/economics-and-decision-science/behavioral-and-decision-science)
+    examples:
+      - Learn Stayman and transfers
+      - Practice counting trumps
+      - Play duplicate bridge
+      - Study defensive signals
+      - Plan declarer play
+    governance: null
+  - id: mental/games-and-puzzles/chess
+    name: Chess
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Full-game chess study, match analysis, and structured rating improvement.
+    outcome: I intend to become a stronger chess player.
+    includes:
+      - Full-game chess study and match analysis
+      - Structured rating improvement
+    excludes:
+      - Eurogame engine building and resource optimization (use mental/games-and-puzzles/modern-board-game-strategy)
+      - Overhead clears and drop shots (use physical/sports-and-athletics/team-and-racket-sports/badminton)
+    examples:
+      - Play a rated rapid game
+      - Analyze my last tournament game
+      - Join the chess club
+      - Build a chess study plan
+      - Play a classical game and annotate it
+    governance: null
+  - id: mental/games-and-puzzles/chess/chess-endgames
+    name: Chess Endgames
+    category: mental
+    parent: mental/games-and-puzzles/chess
+    description: King-and-pawn opposition, rook endings, theoretical draws, and endgame conversion.
+    outcome: I intend to win won endings.
+    includes:
+      - King-and-pawn opposition and rook endings
+      - Theoretical draws and endgame conversion
+    excludes:
+      - Repertoire preparation and opening principles (use mental/games-and-puzzles/chess/chess-openings)
+      - Core loops and mechanics balancing (use mental/design/game-design)
+    examples:
+      - Practice king and pawn opposition
+      - Learn the Lucena position
+      - Drill rook endings
+      - Study Philidor's defense
+      - Convert a bishop pair ending
+    governance: null
+  - id: mental/games-and-puzzles/chess/chess-openings
+    name: Chess Openings
+    category: mental
+    parent: mental/games-and-puzzles/chess
+    description: Repertoire preparation, opening principles, pawn structures, and key theoretical lines.
+    outcome: I intend to start games with a plan.
+    includes:
+      - Repertoire preparation and opening principles
+      - Pawn structures and key theoretical lines
+    excludes:
+      - King-and-pawn opposition and rook endings (use mental/games-and-puzzles/chess/chess-endgames)
+      - Expected value and range construction (use mental/games-and-puzzles/poker-and-card-strategy)
+    examples:
+      - Learn the Italian Game
+      - Prepare the Caro-Kann
+      - Build a repertoire for White
+      - Study Sicilian structures
+      - Review opening mistakes
+    governance: null
+  - id: mental/games-and-puzzles/chess/chess-strategy-and-positional-play
+    name: Chess Strategy and Positional Play
+    category: mental
+    parent: mental/games-and-puzzles/chess
+    description: Outposts, weak squares, piece activity, imbalances, and long-term middlegame planning.
+    outcome: I intend to plan in the middlegame.
+    includes:
+      - Outposts, weak squares and piece activity
+      - Imbalances and long-term middlegame planning
+    excludes:
+      - Pins and forks (use mental/games-and-puzzles/chess/chess-tactics-and-calculation)
+      - Eurogame engine building and resource optimization (use mental/games-and-puzzles/modern-board-game-strategy)
+    examples:
+      - Study weak squares and outposts
+      - Learn when to trade pieces
+      - Read My System
+      - Practice planning in quiet positions
+      - Study pawn majorities
+    governance: null
+  - id: mental/games-and-puzzles/chess/chess-tactics-and-calculation
+    name: Chess Tactics and Calculation
+    category: mental
+    parent: mental/games-and-puzzles/chess
+    description: Pins, forks, sacrifices, visualization depth, and daily tactical puzzle solving.
+    outcome: I intend to spot tactics and calculate.
+    includes:
+      - Pins, forks and sacrifices
+      - Visualization depth and daily tactical puzzle solving
+    excludes:
+      - Outposts and weak squares (use mental/games-and-puzzles/chess/chess-strategy-and-positional-play)
+      - Eurogame engine building and resource optimization (use mental/games-and-puzzles/modern-board-game-strategy)
+    examples:
+      - Solve twenty tactics puzzles
+      - Practice forks and pins
+      - Calculate three moves deep without moving
+      - Do puzzle rush
+      - Study mating patterns
+    governance: null
+  - id: mental/games-and-puzzles/competitive-esports-strategy
+    name: Competitive Esports Strategy
+    category: mental
+    parent: mental/games-and-puzzles
+    description: VOD review, aim/mechanics drills, macro map control, and team tactics in competitive games.
+    outcome: I intend to improve at competitive games.
+    includes:
+      - VOD review and aim/mechanics drills
+      - Macro map control and team tactics in competitive games
+    excludes:
+      - Eurogame engine building and resource optimization (use mental/games-and-puzzles/modern-board-game-strategy)
+      - Outposts and weak squares (use mental/games-and-puzzles/chess/chess-strategy-and-positional-play)
+    examples:
+      - Review a ranked match VOD
+      - Practice aim for 20 minutes
+      - Learn map rotations
+      - Scrim with my team
+      - Study the current meta
+    governance: null
+  - id: mental/games-and-puzzles/crosswords-and-word-games
+    name: Crosswords and Word Games
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Cryptic and themed crosswords, Scrabble racks, anagrams, and lexical puzzle play.
+    outcome: I intend to get better at word puzzles.
+    includes:
+      - Cryptic and themed crosswords and Scrabble racks
+      - Anagrams and lexical puzzle play
+    excludes:
+      - Sudoku and nonograms (use mental/games-and-puzzles/logic-puzzles-and-deduction)
+      - High-frequency Spanish word decks (use mental/languages/spanish/vocabulary)
+    examples:
+      - Finish the Saturday crossword
+      - Learn cryptic clue types
+      - Memorize two-letter Scrabble words
+      - Solve ten anagrams
+      - Construct a mini crossword
+    governance: null
+  - id: mental/games-and-puzzles/go-and-abstract-strategy
+    name: Go and Abstract Strategy
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Go (Baduk/Weiqi) joseki, life-and-death tsumego, shogi, and perfect-information board games.
+    outcome: I intend to play deeper abstract games.
+    includes:
+      - Go (Baduk/Weiqi) joseki and life-and-death tsumego
+      - Shogi and perfect-information board games
+    excludes:
+      - Eurogame engine building and resource optimization (use mental/games-and-puzzles/modern-board-game-strategy)
+      - Outposts and weak squares (use mental/games-and-puzzles/chess/chess-strategy-and-positional-play)
+    examples:
+      - Solve twenty tsumego
+      - Learn a joseki
+      - Play a 19x19 game
+      - Study shogi openings
+      - Review a Go game with an AI
+    governance: null
+  - id: mental/games-and-puzzles/logic-puzzles-and-deduction
+    name: Logic Puzzles and Deduction
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Sudoku, nonograms, constraint puzzles, cryptic reasoning, and lateral logic games.
+    outcome: I intend to reason through puzzles.
+    includes:
+      - Sudoku, nonograms and constraint puzzles
+      - Cryptic reasoning and lateral logic games
+    excludes:
+      - CFOP/Roux cube algorithms and finger tricks (use mental/games-and-puzzles/speedcubing-and-mechanical-puzzles)
+      - Combinatorics and graph theory (use mental/mathematics/discrete-mathematics)
+    examples:
+      - Solve a hard sudoku
+      - Finish a nonogram
+      - Do a logic grid puzzle
+      - Learn the X-wing technique
+      - Solve a riddle set
+    governance: null
+  - id: mental/games-and-puzzles/magic-and-sleight-of-hand
+    name: Magic and Sleight of Hand
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Card manipulation, misdirection, coin sleights, and close-up illusion rehearsal.
+    outcome: I intend to perform convincing magic.
+    includes:
+      - Card manipulation and misdirection
+      - Coin sleights and close-up illusion rehearsal
+    excludes:
+      - Expected value and range construction (use mental/games-and-puzzles/poker-and-card-strategy)
+      - Rolls and cartwheels (use physical/gymnastics-and-acrobatics/tumbling-and-floor-acrobatics)
+    examples:
+      - Practice the double lift
+      - Learn a French drop
+      - Rehearse a three-trick set
+      - Work on misdirection
+      - Practice the pass
+    governance: null
+  - id: mental/games-and-puzzles/modern-board-game-strategy
+    name: Modern Board Game Strategy
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Eurogame engine building, resource optimization, negotiation games, and deck-builders.
+    outcome: I intend to play modern board games well.
+    includes:
+      - Eurogame engine building and resource optimization
+      - Negotiation games and deck-builders
+    excludes:
+      - Expected value and range construction (use mental/games-and-puzzles/poker-and-card-strategy)
+      - Outposts and weak squares (use mental/games-and-puzzles/chess/chess-strategy-and-positional-play)
+    examples:
+      - Learn Terraforming Mars strategy
+      - Study engine building
+      - Teach a new eurogame
+      - Review our Catan openings
+      - Play Wingspan and track scores
+    governance: null
+  - id: mental/games-and-puzzles/poker-and-card-strategy
+    name: Poker and Card Strategy
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Expected value, range construction, pot odds, bankroll discipline, and game-theory play.
+    outcome: I intend to make better decisions at cards.
+    includes:
+      - Expected value, range construction and pot odds
+      - Bankroll discipline and game-theory play
+    excludes:
+      - Bidding conventions and card counting (use mental/games-and-puzzles/bridge-and-trick-taking-games)
+      - Outposts and weak squares (use mental/games-and-puzzles/chess/chess-strategy-and-positional-play)
+    examples:
+      - Study preflop ranges
+      - Practice pot odds
+      - Review a session's hands
+      - Learn blackjack basic strategy
+      - Use a solver for one spot
+    governance: null
+  - id: mental/games-and-puzzles/speedcubing-and-mechanical-puzzles
+    name: Speedcubing and Mechanical Puzzles
+    category: mental
+    parent: mental/games-and-puzzles
+    description: CFOP/Roux cube algorithms, finger tricks, blindfolded solving, and twisty puzzles.
+    outcome: I intend to solve twisty puzzles fast.
+    includes:
+      - CFOP/Roux cube algorithms and finger tricks
+      - Blindfolded solving and twisty puzzles
+    excludes:
+      - Sudoku and nonograms (use mental/games-and-puzzles/logic-puzzles-and-deduction)
+      - Timed algorithmic contests and tricky edge cases (use mental/computer-science/algorithms/competitive-programming)
+    examples:
+      - Learn full PLL
+      - Practice F2L without rotations
+      - Average five solves
+      - Learn a blindfold method
+      - Solve a 4x4
+    governance: null
+  - id: mental/games-and-puzzles/tabletop-roleplaying-games
+    name: Tabletop Roleplaying Games
+    category: mental
+    parent: mental/games-and-puzzles
+    description: Game mastering, campaign preparation, collaborative storytelling, and rules systems.
+    outcome: I intend to run and play better RPGs.
+    includes:
+      - Game mastering and campaign preparation
+      - Collaborative storytelling and rules systems
+    excludes:
+      - VOD review and aim/mechanics drills (use mental/games-and-puzzles/competitive-esports-strategy)
+      - Core loops and mechanics balancing (use mental/design/game-design)
+    examples:
+      - Prep a D&D session
+      - Write a campaign arc
+      - Create an NPC voice
+      - Learn Call of Cthulhu rules
+      - Play in a one-shot
+    also_in:
+      - social/friendships/group-outings-and-shared-hobbies
+    governance: null

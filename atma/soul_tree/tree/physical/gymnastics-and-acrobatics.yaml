@@ -1,0 +1,134 @@
+nodes:
+  - id: physical/gymnastics-and-acrobatics
+    name: Gymnastics and Acrobatics
+    category: physical
+    parent: null
+    description: Body-control disciplines emphasizing spatial awareness, inversion, apparatus skill, and aerial grace.
+    outcome: I intend to gain body control upside down and in the air.
+    includes:
+      - Body-control disciplines emphasizing spatial awareness and inversion
+      - Apparatus skill and aerial grace
+    excludes:
+      - Competitive and recreational (use physical/sports-and-athletics)
+      - Single-leg stability and balance-board drills (use physical/movement/balance-and-proprioception)
+    examples:
+      - Take an adult gymnastics class
+      - Learn basic body shapes, hollow and arch
+      - Try a beginner acrobatics session
+      - Build a weekly tumbling and handstand routine
+      - Get comfortable being inverted
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/aerial-silks-and-circus-arts
+    name: Aerial Silks and Circus Arts
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Vertical silks, lyra hoop, trapeze climbs, wraps, and suspended choreographic strength.
+    outcome: I intend to move with strength in the air.
+    includes:
+      - Vertical silks, lyra hoop and trapeze climbs
+      - Wraps and suspended choreographic strength
+    excludes:
+      - Bar and beam (use physical/gymnastics-and-acrobatics/artistic-gymnastics)
+      - Hand embroidery and cross-stitch (use mental/crafts-and-making/embroidery-and-weaving)
+    examples:
+      - Climb the silks with a basic foot lock
+      - Practice a lyra hoop sequence
+      - Learn a hip key on aerial fabric
+      - Try a flying trapeze class
+      - Hold a straddle inversion on the silks
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/artistic-gymnastics
+    name: Artistic Gymnastics
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Bar, beam, vault, pommel, and floor skill progressions requiring strength and precision.
+    outcome: I intend to progress on gymnastics apparatus.
+    includes:
+      - Bar, beam and vault
+      - Pommel and floor skill progressions requiring strength and precision
+    excludes:
+      - Aerial bounce control and body shapes (use physical/gymnastics-and-acrobatics/trampoline-and-rebound)
+      - Ring dips and muscle-ups (use physical/strength-training/core-and-calisthenics/gymnastics-rings)
+    examples:
+      - Swing a giant on high bar
+      - Practice a vault run-up and block
+      - Walk a routine on the balance beam
+      - Work on pommel horse circles
+      - Train a kip on the uneven bars
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/handbalancing
+    name: Handbalancing
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Freestanding handstands, line alignment, press entries, and one-arm balance drills.
+    outcome: I intend to hold a clean freestanding handstand.
+    includes:
+      - Freestanding handstands and line alignment
+      - Press entries and one-arm balance drills
+    excludes:
+      - Aerial bounce control and body shapes (use physical/gymnastics-and-acrobatics/trampoline-and-rebound)
+      - Single-leg stability and balance-board drills (use physical/movement/balance-and-proprioception)
+    examples:
+      - Kick up to a wall handstand for five sets
+      - Hold a freestanding handstand for 20 seconds
+      - Work on a tuck press to handstand
+      - Shift weight toward one arm against the wall
+      - Film my handstand line and fix the arch
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/slacklining
+    name: Slacklining
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Tensioned webbing walk balance, trickline bounces, and dynamic core stabilization.
+    outcome: I intend to balance and move on a line.
+    includes:
+      - Tensioned webbing walk balance and trickline bounces
+      - Dynamic core stabilization
+    excludes:
+      - Aerial bounce control and body shapes (use physical/gymnastics-and-acrobatics/trampoline-and-rebound)
+      - Anti-rotation planks and hollow holds (use physical/strength-training/core-and-calisthenics/core-stability-and-bracing)
+    examples:
+      - Walk the full 15 m slackline
+      - Practice a drop knee turn on the line
+      - Set up the slackline in the park
+      - Learn a chest bounce on the trickline
+      - Hold one foot for thirty seconds on the line
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/trampoline-and-rebound
+    name: Trampoline and Rebound
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Aerial bounce control, body shapes, twists, and spatial orientation drills.
+    outcome: I intend to control my body on a trampoline.
+    includes:
+      - Aerial bounce control and body shapes
+      - Twists and spatial orientation drills
+    excludes:
+      - Rolls and cartwheels (use physical/gymnastics-and-acrobatics/tumbling-and-floor-acrobatics)
+      - Anti-rotation planks and hollow holds (use physical/strength-training/core-and-calisthenics/core-stability-and-bracing)
+    examples:
+      - Practice seat drops and swivel hips
+      - Bounce for 20 minutes on the rebounder
+      - Learn a back tuck on the trampoline
+      - Hold tight body position through ten jumps
+      - Take a trampoline coaching session
+    governance: null
+  - id: physical/gymnastics-and-acrobatics/tumbling-and-floor-acrobatics
+    name: Tumbling and Floor Acrobatics
+    category: physical
+    parent: physical/gymnastics-and-acrobatics
+    description: Rolls, cartwheels, handsprings, flips, and linked dynamic floor passes.
+    outcome: I intend to link floor skills smoothly.
+    includes:
+      - Rolls, cartwheels and handsprings
+      - Flips and linked dynamic floor passes
+    excludes:
+      - Aerial bounce control and body shapes (use physical/gymnastics-and-acrobatics/trampoline-and-rebound)
+      - Spins and jumps (use physical/winter-and-snow-sports/figure-skating)
+    examples:
+      - Drill cartwheels on both sides
+      - Learn a round-off back handspring
+      - Practice forward rolls to standing
+      - Train an aerial on the sprung floor
+      - Link three skills into one floor pass
+    governance: null

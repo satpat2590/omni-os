@@ -1,10 +1,10 @@
 # Omni user guide
 
-Installing, using, updating and removing Omni on a Mac. For what Omni is, see the [project README](../README.md).
+Installing, using, updating and removing Omni. Host setup for each OS is in [INSTALL.md](../INSTALL.md). For what Omni is, see the [project README](../README.md).
 
 ## Install
 
-Use a regular Mac account with Xcode Command Line Tools, uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` for prerequisites and `./install.sh` to install. The installer builds two native applications in your user Applications folder and provisions a private PostgreSQL cluster inside the checkout's ignored `.omni-local` directory. The apps use that installation's code and data. After moving a checkout, rerun the installer from its new location.
+Use a regular user account with uv and PostgreSQL 16 or later. Keep the checkout where you install it. Run `./install.sh check` (Windows: `.\install.ps1 check`) and then the installer. It provisions a private PostgreSQL cluster in `.omni-local`, starts the Atma bridge as a user service, and on macOS builds Atma.app and Omni.app. After moving a checkout, rerun the installer from its new location.
 
 A fresh installation has one domain, Atma, and an empty automation registry. Your tasks, tags, completions and settings belong to your local installation.
 

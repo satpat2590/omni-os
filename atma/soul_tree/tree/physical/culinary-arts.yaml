@@ -1,0 +1,253 @@
+nodes:
+  - id: physical/culinary-arts
+    name: Culinary Arts
+    category: physical
+    parent: null
+    description: 'Deliberate hands-on culinary craftsmanship: classical cooking technique, knife skills, sauces, baking, fermentation,
+      and specialty beverage craft.'
+    outcome: I intend to develop skilled, expressive culinary technique in the kitchen.
+    includes:
+      - Mastering heat control, emulsions, knife cuts, regional recipes, and plating craft
+      - Intentional gastronomy study and technique practice beyond routine fueling
+    excludes:
+      - Routine weekday meal prepping and macro-balanced grocery fueling (use physical/nutrition/cooking-and-meal-prep)
+      - Tracking calories, protein grams, or supplements (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Practice consistent brunoise and julienne knife cuts with a sharpened chef's knife
+      - Build a classic French mother sauce emulsion without breaking the butter
+      - Learn pan-searing fond deglazing technique for a restaurant-style reduction
+      - Whetstone-sharpen kitchen knives at a steady fifteen-degree bevel angle
+      - Experiment with balancing acid, salt, fat, and aromatic spices in a new dish
+    governance: null
+  - id: physical/culinary-arts/baking-and-pastry
+    name: Baking and Pastry
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Precision pastry and dessert craft: laminated doughs, choux pastry, tarts, custards, meringues, tempering
+      chocolate, and patisserie technique.'
+    outcome: I intend to master fine pastry techniques, delicate textures, and oven precision.
+    includes:
+      - Laminating butter layers for croissants, puff pastry, galettes, and flaky pie crusts
+      - Tempering couverture chocolate, whipping Swiss meringue, and setting smooth custards
+    excludes:
+      - Wild-yeast hearth loaves and sourdough fermentation (use physical/culinary-arts/bread-and-sourdough)
+      - Everyday weeknight healthy cooking (use physical/nutrition/cooking-and-meal-prep)
+    examples:
+      - Laminate cold butter turns for handmade flaky croissant dough
+      - Pipe uniform choux pastry shells and fill with vanilla bean diplomat cream
+      - Temper dark couverture chocolate to a glossy snap for bonbon shells
+      - Blind-bake a crisp pate sucree tart shell without slumping edges
+      - Whip glossy Italian meringue peaks to top a citrus curd tart
+    governance: null
+  - id: physical/culinary-arts/bread-and-sourdough
+    name: Bread and Sourdough
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Artisan yeast and naturally leavened breadmaking: sourdough starter care, baker''s percentages, coil folds,
+      cold proofing, and steam baking.'
+    outcome: I intend to bake crusty, open-crumb artisan breads with repeatable fermentation control.
+    includes:
+      - Maintaining wild sourdough levain, hydration math, autolyse, and gluten shaping
+      - Scoring boules, Dutch-oven steam baking, and reading crumb structure
+    excludes:
+      - Cakes, laminated croissants, tarts, and sweet custards (use physical/culinary-arts/baking-and-pastry)
+      - Vegetable lacto-fermentation or kombucha (use physical/culinary-arts/fermentation-and-pickling)
+    examples:
+      - Refresh rye-fed sourdough starter at a 1:5:5 ratio for weekend baking
+      - Mix a seventy-eight percent hydration country boule and perform four coil folds
+      - Shape tight batards into rice-floured bannetons for an overnight cold proof
+      - Score an ear pattern with a curved lame and bake in a preheated Dutch oven
+      - Evaluate oven spring and crumb fermentation notes in a baking log
+    governance: null
+  - id: physical/culinary-arts/cocktails-and-mixology
+    name: Cocktails and Mixology
+    category: physical
+    parent: physical/culinary-arts
+    description: Classic cocktails, shaking and stirring, syrups, balance, garnishes, and alcohol-free mixed drinks.
+    outcome: I intend to mix balanced, memorable drinks.
+    includes:
+      - Classic builds, shaking, stirring and garnishes
+      - Homemade syrups and alcohol-free mixed drinks
+    excludes:
+      - Tasting wine and beer (use physical/culinary-arts/wine-and-beer-tasting)
+      - Coffee drinks (use physical/culinary-arts/coffee-and-espresso-craft)
+    examples:
+      - Make a proper Negroni
+      - Learn the difference between shaking and stirring
+      - Make homemade ginger syrup
+      - Invent an alcohol-free cocktail
+      - Stock a small home bar
+    governance: null
+  - id: physical/culinary-arts/coffee-and-espresso-craft
+    name: Coffee and Espresso Craft
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Specialty coffee brewing and barista craft: pour-over extraction ratios, espresso grind dial-in, milk microfoam
+      texturing, and cupping.'
+    outcome: I intend to brew balanced, aromatic specialty coffee and espresso with precision.
+    includes:
+      - Dialing in burr grind size, brew temperature, yield ratios, and shot extraction times
+      - V60/Chemex pour-over blooming, latte art microfoam steaming, and sensory cupping
+    excludes:
+      - General daily water and electrolyte hydration tracking (use physical/nutrition/macros-and-hydration)
+      - Pastry baking or breadmaking (use physical/culinary-arts/baking-and-pastry)
+    examples:
+      - Dial in burr grinder settings for a 1:2 espresso shot in twenty-eight seconds
+      - Brew a washed Ethiopian single-origin pour-over using a 1:16 V60 recipe
+      - Practice steaming silky milk microfoam and pouring a symmetrical rosetta
+      - Run a blind two-bean sensory cupping to identify acidity and sweetness notes
+      - Backflush the espresso group head and clean burrs for consistent extraction
+    governance: null
+  - id: physical/culinary-arts/fermentation-and-pickling
+    name: Fermentation and Pickling
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Live-culture vegetable and beverage fermentation: lacto-fermented kimchi, sauerkraut, brine pickles, kombucha,
+      kefir, and koji miso.'
+    outcome: I intend to craft flavorful, safe live-culture ferments and bright pickled preserves.
+    includes:
+      - Salt-percentage lacto-fermentation brines, anaerobic weights, and pH monitoring
+      - Culturing kombucha SCOBYs, hot-sauce mashes, quick pickles, and koji ferments
+    excludes:
+      - Sourdough bread starters and hearth loaves (use physical/culinary-arts/bread-and-sourdough)
+      - Daily dietary macro or calorie logging (use physical/nutrition/macros-and-hydration)
+    examples:
+      - Pack a two-percent salt brine jar of shredded cabbage for crisp sauerkraut
+      - Prepare napa cabbage kimchi paste with Korean chili flakes, ginger, and radish
+      - Bottle second-ferment kombucha with crushed blackberries for natural carbonation
+      - Ferment roasted habanero and garlic mash for homemade aged hot sauce
+      - Check brine pH and burp airlock lids on lacto-fermented dill cucumbers
+    governance: null
+  - id: physical/culinary-arts/food-preservation-and-canning
+    name: Food Preservation and Canning
+    category: physical
+    parent: physical/culinary-arts
+    description: Water-bath canning, jams, curing, dehydrating, and seasonal harvest preservation.
+    outcome: I intend to preserve seasonal food safely for months.
+    includes:
+      - Water-bath canning, jams and curing
+      - Dehydrating and seasonal harvest preservation
+    excludes:
+      - 'Live-culture vegetable and beverage fermentation: lacto-fermented kimchi (use physical/culinary-arts/fermentation-and-pickling)'
+      - Portioning multi-day nutritious lunches (use physical/nutrition/cooking-and-meal-prep/batch-meal-prep)
+    examples:
+      - Water-bath can six jars of peach jam
+      - Dehydrate apple rings and herbs for the pantry
+      - Cure a side of salmon with salt and dill
+      - Check headspace and seals on canned tomatoes
+      - Pressure-can green beans from the garden
+    governance: null
+  - id: physical/culinary-arts/grilling-and-smoking
+    name: Grilling and Smoking
+    category: physical
+    parent: physical/culinary-arts
+    description: Live-fire heat zones, charcoal management, low-and-slow smoking, and sear control.
+    outcome: I intend to cook well over live fire and smoke.
+    includes:
+      - Live-fire heat zones and charcoal management
+      - Low-and-slow smoking and sear control
+    excludes:
+      - Precision chopping and julienne (use physical/culinary-arts/knife-skills-and-prep-craft)
+      - 'Hands-on campcraft skills: tarp and tent shelter pitching (use physical/outdoor-and-adventure/camping-and-bushcraft)'
+    examples:
+      - Smoke a pork shoulder low and slow for ten hours
+      - Set up a two-zone charcoal fire
+      - Reverse-sear a thick ribeye on the grill
+      - Test hickory against applewood on ribs
+      - Hold the smoker steady at 225 degrees
+    governance: null
+  - id: physical/culinary-arts/knife-skills-and-prep-craft
+    name: Knife Skills and Prep Craft
+    category: physical
+    parent: physical/culinary-arts
+    description: Precision chopping, julienne, dicing, knife sharpening, and safe culinary mise en place.
+    outcome: I intend to cut quickly, evenly and safely.
+    includes:
+      - Precision chopping, julienne and dicing
+      - Knife sharpening and safe culinary mise en place
+    excludes:
+      - 'Precision pastry and dessert craft: laminated doughs (use physical/culinary-arts/baking-and-pastry)'
+      - Preparing home-cooked meals and batch meal prepping (use physical/nutrition/cooking-and-meal-prep)
+    examples:
+      - Dice ten onions to an even quarter inch
+      - Practice the claw grip at slow speed
+      - Hone and strop my chef's knife
+      - Break down a whole chicken into eight pieces
+      - Chiffonade basil without bruising it
+    governance: null
+  - id: physical/culinary-arts/sauces-and-flavor-building
+    name: Sauces and Flavor Building
+    category: physical
+    parent: physical/culinary-arts
+    description: Stocks, emulsions, reductions, spice blooming, and balancing acid, salt, fat, and heat.
+    outcome: I intend to build deep, balanced flavor in sauces.
+    includes:
+      - Stocks, emulsions, reductions and spice blooming
+      - Balancing acid, salt, fat and heat
+    excludes:
+      - Learning regional ingredients (use physical/culinary-arts/world-cuisines)
+      - Portioning multi-day nutritious lunches (use physical/nutrition/cooking-and-meal-prep/batch-meal-prep)
+    examples:
+      - Reduce a veal stock to demi-glace
+      - Whisk a hollandaise without splitting it
+      - Bloom whole spices in ghee before the onions
+      - Balance a vinaigrette by tasting acid against fat
+      - Make a roux-based veloute
+    governance: null
+  - id: physical/culinary-arts/tea-and-beverage-craft
+    name: Tea and Beverage Craft
+    category: physical
+    parent: physical/culinary-arts
+    description: Gongfu and traditional tea brewing, mocktail crafting, and balanced mixology technique.
+    outcome: I intend to brew tea and mix drinks with care.
+    includes:
+      - Gongfu and traditional tea brewing and mocktail crafting
+      - Balanced mixology technique
+    excludes:
+      - 'Specialty coffee brewing and barista craft: pour-over extraction ratios (use physical/culinary-arts/coffee-and-espresso-craft)'
+      - Wheel throwing and handbuilding (use mental/crafts-and-making/ceramics-and-pottery)
+    examples:
+      - Brew oolong gongfu style in a gaiwan
+      - Compare steep times for sencha at 70 degrees
+      - Mix a balanced shrub mocktail
+      - Whisk matcha to a fine foam
+      - Batch a clarified milk punch
+    governance: null
+  - id: physical/culinary-arts/wine-and-beer-tasting
+    name: Wine and Beer Tasting
+    category: physical
+    parent: physical/culinary-arts
+    description: 'Tasting wine, beer, and spirits with intent: regions, styles, tasting notes, and food pairing.'
+    outcome: I intend to taste and describe drinks with understanding.
+    includes:
+      - Grape varieties, regions, beer styles and tasting notes
+      - Pairing drinks with food and sommelier study
+    excludes:
+      - Mixing drinks (use physical/culinary-arts/cocktails-and-mixology)
+      - Brewing and fermenting (use physical/culinary-arts/fermentation-and-pickling)
+    examples:
+      - Taste two Pinot Noirs side by side
+      - Write tasting notes for a new wine
+      - Study for the sommelier exam
+      - Pair a wine with dinner
+      - Learn the major beer styles
+    governance: null
+  - id: physical/culinary-arts/world-cuisines
+    name: World Cuisines
+    category: physical
+    parent: physical/culinary-arts
+    description: Learning regional ingredients, traditional methods, and authentic dishes across global cuisines.
+    outcome: I intend to cook dishes from cuisines I don't know yet.
+    includes:
+      - Learning regional ingredients and traditional methods
+      - Authentic dishes across global cuisines
+    excludes:
+      - Stocks and emulsions (use physical/culinary-arts/sauces-and-flavor-building)
+      - Designing balanced weekly menus and nutrition-focused shopping plans ahead of cooking (use physical/nutrition/weekly-meal-planning)
+    examples:
+      - Cook a Oaxacan mole from dried chiles
+      - Fold and steam Shanghai soup dumplings
+      - Make injera batter and a doro wat
+      - Learn a Thai green curry paste in a mortar
+      - Work through a regional Italian cookbook chapter
+    governance: null

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import platform
 import shutil
 import tempfile
 from pathlib import Path
@@ -9,12 +10,47 @@ from urllib.request import urlopen
 
 ENCODER = "sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 VERIFIER = "cross-encoder/nli-deberta-v3-xsmall/resolve/a150876415327c80daeff35ca6f68f5ed8cf5c24"
-ASSETS = {
-    "encoder.onnx": (ENCODER, "onnx/model_qint8_arm64.onnx", "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474"),
+
+# Tokenizers are architecture-independent. Encoder/verifier ONNX builds are architecture-specific:
+# Apple silicon and other arm64 hosts use the qint8 arm64 export; Intel Macs, Linux x86_64 and
+# Windows x86_64 use the quint8 AVX2 export. Both stay pinned to the same Hugging Face revisions.
+TOKENIZER_ASSETS = {
     "tokenizer.json": (ENCODER, "tokenizer.json", "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"),
-    "verifier.onnx": (VERIFIER, "onnx/model_qint8_arm64.onnx", "ef41fe8474f6070373f97fbe8362461d55108f387723280fcdb64f8015133db2"),
     "verifier.json": (VERIFIER, "tokenizer.json", "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"),
 }
+ONNX_BUILDS = {
+    "arm64": {
+        "encoder.onnx": (ENCODER, "onnx/model_qint8_arm64.onnx", "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474"),
+        "verifier.onnx": (VERIFIER, "onnx/model_qint8_arm64.onnx", "ef41fe8474f6070373f97fbe8362461d55108f387723280fcdb64f8015133db2"),
+    },
+    "x86_64": {
+        "encoder.onnx": (ENCODER, "onnx/model_quint8_avx2.onnx", "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21"),
+        "verifier.onnx": (VERIFIER, "onnx/model_quint8_avx2.onnx", "21b14751a95520953bfcc607ceeb617de7cbeaeb6d60f4c8966716c743985337"),
+    },
+}
+
+
+def onnx_arch(machine=None):
+    """Return 'arm64' or 'x86_64' for a CPU machine name, or raise on an unsupported arch."""
+    name = (machine if machine is not None else platform.machine()).strip().lower()
+    if name in {"arm64", "aarch64"}:
+        return "arm64"
+    if name in {"x86_64", "amd64", "x64"}:
+        return "x86_64"
+    raise ValueError(
+        f"No pinned ONNX NLP build for architecture {name!r}. "
+        "Supported: arm64/aarch64 and x86_64/amd64. Use --static-only on other hosts."
+    )
+
+
+def standard_assets(machine=None):
+    """Pinned standard-profile files for this CPU, including architecture-specific ONNX models."""
+    assets = dict(TOKENIZER_ASSETS)
+    assets.update(ONNX_BUILDS[onnx_arch(machine)])
+    return assets
+
+
+ASSETS = standard_assets()
 
 # Named local ONNX model profiles. Downloads are ALWAYS explicit and SHA-256 checksum-verified.
 # 'standard' is the default lightweight (~110MB int8) offline profile.
@@ -90,7 +126,7 @@ def digest(path):
         return checksum.hexdigest()
 
 
-def _resolve_assets(profile, manifest=None):
+def _resolve_assets(profile, manifest=None, machine=None):
     key = (profile or "standard").strip().lower()
     if key not in MODEL_PROFILES:
         raise ValueError(f"Unknown NLP model profile {profile!r}. Choose from: {sorted(MODEL_PROFILES)}")
@@ -110,13 +146,14 @@ def _resolve_assets(profile, manifest=None):
             f"Profile {key!r} is opt-in and requires a pinned SHA-256 asset manifest "
             "to guarantee checksum-verified downloads."
         )
-    return key, spec, spec["assets"]
+    assets = standard_assets(machine) if key == "standard" else spec["assets"]
+    return key, spec, assets
 
 
-def install(directory, *, profile="standard", manifest=None):
+def install(directory, *, profile="standard", manifest=None, machine=None):
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
-    key, spec, asset_map = _resolve_assets(profile, manifest=manifest)
+    key, spec, asset_map = _resolve_assets(profile, manifest=manifest, machine=machine)
     for name, (repo, remote, expected) in asset_map.items():
         dest = target / name
         if dest.is_file() and digest(dest) == expected:
@@ -134,6 +171,7 @@ def install(directory, *, profile="standard", manifest=None):
         "name": key,
         "encoder_model": spec["encoder_model"],
         "verifier_model": spec["verifier_model"],
+        "onnx_arch": onnx_arch(machine) if key == "standard" and manifest is None else None,
     }
     fd_m, tmp_m = tempfile.mkstemp(dir=target, suffix=".json")
     try:

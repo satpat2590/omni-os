@@ -1,0 +1,275 @@
+nodes:
+  - id: physical/sleep-and-recovery
+    name: Sleep and Recovery
+    category: physical
+    parent: null
+    description: Restorative sleep, deliberate recovery protocols, and physical down-regulation between training days.
+    outcome: I intend to prioritize physical rest and recovery.
+    includes:
+      - General recovery planning balancing sleep, deload weeks, and stress reduction
+      - Contrast therapy, sauna, cold plunge, or restorative rest planning
+    excludes:
+      - Sleep schedule and bedtime habits (use physical/sleep-and-recovery/sleep-hygiene)
+      - Injury rehab, physical therapy, and foam rolling (use physical/sleep-and-recovery/rest-and-rehab)
+    examples:
+      - Plan a deload recovery week after heavy training
+      - Sauna and cold-plunge contrast recovery
+      - Track resting heart rate and recovery readiness
+      - Schedule an unhurried restoration afternoon
+      - Balance weekly training load with recovery
+    governance: null
+  - id: physical/sleep-and-recovery/active-recovery
+    name: Active Recovery
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Low-effort flushing walks, easy spinning, and gentle movement between hard training days.
+    outcome: I intend to recover by moving gently.
+    includes:
+      - Low-effort flushing walks and easy spinning
+      - Gentle movement between hard training days
+    excludes:
+      - Deliberate rest days and physical therapy exercises (use physical/sleep-and-recovery/rest-and-rehab)
+      - Clinician-prescribed mobility (use physical/sleep-and-recovery/rest-and-rehab/physical-therapy-rehab)
+    examples:
+      - Take a 30-minute easy spin after race day
+      - Do a light swim on my off day
+      - Walk gently the day after leg day
+      - Do ten minutes of easy movement to loosen up
+      - Schedule a low-effort recovery session
+    governance: null
+  - id: physical/sleep-and-recovery/autonomic-recovery-and-hrv
+    name: Autonomic Recovery and HRV
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Tracking heart-rate variability, resting pulse, and training readiness to avoid overtraining.
+    outcome: I intend to train by readiness.
+    includes:
+      - Tracking heart-rate variability and resting pulse
+      - Training readiness to avoid overtraining
+    excludes:
+      - Low-effort flushing walks and easy spinning (use physical/sleep-and-recovery/active-recovery)
+      - Sustained aerobic and cardiovascular conditioning that raises heart rate and stamina (use physical/endurance)
+    examples:
+      - Check HRV each morning
+      - Skip intervals when recovery is red
+      - Track resting heart rate for a month
+      - Compare HRV after alcohol and without
+      - Review my weekly strain and recovery
+    governance: null
+  - id: physical/sleep-and-recovery/circadian-alignment
+    name: Circadian Alignment
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Morning daylight exposure, evening light dimming, caffeine cutoffs, and jet-lag adjustment.
+    outcome: I intend to keep my body clock on time.
+    includes:
+      - Morning daylight exposure and evening light dimming
+      - Caffeine cutoffs and jet-lag adjustment
+    excludes:
+      - Consistent bedtimes and circadian alignment (use physical/sleep-and-recovery/sleep-hygiene)
+      - Consistent sleep-wake windows (use physical/sleep-and-recovery/sleep-hygiene/wind-down-and-bedtime-consistency)
+    examples:
+      - Get ten minutes of sunlight after waking
+      - Stop caffeine at noon
+      - Dim the lights after nine
+      - Shift bedtime before a flight east
+      - Use a light therapy lamp in winter
+    governance: null
+  - id: physical/sleep-and-recovery/cold-plunge-and-hydrotherapy
+    name: Cold Plunge and Hydrotherapy
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Cold-water immersion, contrast showers, and vascular recovery protocols.
+    outcome: I intend to use cold and contrast for recovery.
+    includes:
+      - Cold-water immersion and contrast showers
+      - Vascular recovery protocols
+    excludes:
+      - Deliberate dry sauna and infrared sauna (use physical/sleep-and-recovery/sauna-and-heat-therapy)
+      - Lake and river (use physical/endurance/swimming-and-rowing/open-water-swimming)
+    examples:
+      - Sit in a 10 degree plunge for three minutes
+      - End my shower with 60 seconds of cold
+      - Alternate hot and cold for three rounds
+      - Build cold tolerance over four weeks
+      - Take an ice bath after the tournament
+    governance: null
+  - id: physical/sleep-and-recovery/injury-prevention-and-prehab
+    name: Injury Prevention and Prehab
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Proactive joint-resilience and tendon-loading drills targeting shoulders, knees, hips, and ankles to prevent
+      overuse injuries before they occur.
+    outcome: I intend to fortify vulnerable joints and tendons to stay resilient and injury-free.
+    includes:
+      - Rotator-cuff external rotations, Nordic hamstring eccentrics, and Copenhagen adductors
+      - Tibialis raises, scapular stability, and progressive tendon-capacity prehab circuits
+    excludes:
+      - Post-injury medical physical therapy prescribed after a tear (use physical/sleep-and-recovery/rest-and-rehab)
+      - Passive full-body flexibility stretching or yoga (use physical/movement/mobility-and-stretching)
+    examples:
+      - Complete banded rotator-cuff external rotations and face pulls for shoulder prehab
+      - Perform eccentric calf drops and tibialis raises to bullet-proof Achilles tendons
+      - Run a fifteen-minute knee-stability circuit with split squats and terminal knee extensions
+      - Do Copenhagen adductor planks and banded clamshells for hip durability
+      - Log wrist and elbow tendon-glide prehab drills before heavy pressing days
+    tag_dependencies:
+      - physical/movement/mobility-and-stretching
+    governance: null
+  - id: physical/sleep-and-recovery/massage-and-soft-tissue-work
+    name: Massage and Soft Tissue Work
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Sports massage, trigger-point release, foam rolling, and percussive tissue recovery.
+    outcome: I intend to ease tight muscles.
+    includes:
+      - Sports massage and trigger-point release
+      - Foam rolling and percussive tissue recovery
+    excludes:
+      - Deliberate rest days and physical therapy exercises (use physical/sleep-and-recovery/rest-and-rehab)
+      - Vertical and horizontal upper-body pulling exercises targeting lats (use physical/strength-training/pulling-and-back)
+    examples:
+      - Foam roll my quads for ten minutes
+      - Book a sports massage
+      - Use a lacrosse ball on my glutes
+      - Use the massage gun on my calves
+      - Release my upper traps
+    governance: null
+  - id: physical/sleep-and-recovery/rest-and-rehab
+    name: Rest and Rehab
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Deliberate rest days, physical therapy exercises, myofascial release, and injury rehabilitation.
+    outcome: I intend to rehabilitate an injury or take restorative physical recovery.
+    includes:
+      - Physical therapy appointments and prescribed tendon/joint rehab exercises
+      - Foam rolling, lacrosse-ball release, icing, and scheduled complete rest days
+    excludes:
+      - Routine flexibility stretching on healthy joints (use physical/movement/mobility-and-stretching)
+      - Annual checkups, dental cleanings, and vaccinations (use physical/preventive-health/medical-and-dental)
+    examples:
+      - Complete prescribed knee physical therapy exercises
+      - Take a full rest day for sore muscles
+      - Foam roll calves and upper back after long mileage
+      - Attend sports physiotherapy evaluation for ankle sprain
+      - Ice inflamed elbow and do eccentric rehab reps
+    governance: null
+  - id: physical/sleep-and-recovery/rest-and-rehab/deload-and-rest-days
+    name: Deload and Rest Days
+    category: physical
+    parent: physical/sleep-and-recovery/rest-and-rehab
+    description: Planned low-load deload weeks and complete physical rest days preventing burnout.
+    outcome: I intend to rest on purpose.
+    includes:
+      - Planned low-load deload weeks
+      - Complete physical rest days preventing burnout
+    excludes:
+      - Clinician-prescribed mobility (use physical/sleep-and-recovery/rest-and-rehab/physical-therapy-rehab)
+      - Low-effort flushing walks and easy spinning (use physical/sleep-and-recovery/active-recovery)
+    examples:
+      - Take a full rest day
+      - Cut lifting volume in half this week
+      - Plan a deload every fifth week
+      - Skip the gym and recover
+      - Take a week off after the race
+    governance: null
+  - id: physical/sleep-and-recovery/rest-and-rehab/physical-therapy-rehab
+    name: Physical Therapy Rehab
+    category: physical
+    parent: physical/sleep-and-recovery/rest-and-rehab
+    description: Clinician-prescribed mobility, tendon-loading, and post-injury recovery protocols.
+    outcome: I intend to recover from injury with a plan.
+    includes:
+      - Clinician-prescribed mobility and tendon-loading
+      - Post-injury recovery protocols
+    excludes:
+      - Planned low-load deload weeks and complete physical rest days preventing burnout (use physical/sleep-and-recovery/rest-and-rehab/deload-and-rest-days)
+      - Orthopedic physical therapy and occupational therapy theory (use mental/medicine-and-health-sciences/rehabilitation-science)
+    examples:
+      - Do my PT exercises for the knee
+      - Attend physical therapy
+      - Progress eccentric heel drops for my Achilles
+      - Log pain levels during rehab
+      - Return to running with the PT's plan
+    governance: null
+  - id: physical/sleep-and-recovery/sauna-and-heat-therapy
+    name: Sauna and Heat Therapy
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Deliberate dry sauna, infrared sauna, steam room, and contrast heat-exposure sessions for cardiovascular
+      relaxation, heat acclimation, and recovery.
+    outcome: I intend to use deliberate heat exposure safely to support circulation and recovery.
+    includes:
+      - Timed Finnish dry sauna rounds, steam sessions, and post-workout heat acclimation
+      - Paired cool-down rests and electrolyte replenishment around thermal sessions
+    excludes:
+      - Bedtime wind-down and circadian sleep schedules (use physical/sleep-and-recovery/sleep-hygiene)
+      - Active cardio intervals or gym lifting (use physical/endurance)
+    examples:
+      - Complete two fifteen-minute dry Finnish sauna rounds at 185 degrees Fahrenheit
+      - Alternate sauna heat exposure with cool shower rests for contrast recovery
+      - Schedule a post-long-run steam room session for summer heat acclimation
+      - Hydrate with electrolytes after a twenty-minute infrared sauna recovery block
+      - Track heart-rate cooldown between three relaxed sauna intervals
+    governance: null
+  - id: physical/sleep-and-recovery/sleep-hygiene
+    name: Sleep Hygiene
+    category: physical
+    parent: physical/sleep-and-recovery
+    description: Consistent bedtimes, circadian alignment, wind-down routines, and restorative sleep duration.
+    outcome: I intend to improve my sleep schedule and quality.
+    includes:
+      - Sleeping longer and better overall
+      - Fixing an irregular sleep schedule
+    excludes:
+      - Daytime injury rehabilitation or physical therapy (use physical/sleep-and-recovery/rest-and-rehab)
+      - Evening meditation practice (use mental/mindfulness-and-focus/meditation-and-reflection)
+    examples:
+      - Set a consistent morning wake-up alarm
+      - Avoid late-afternoon caffeine to protect deep sleep
+      - Catch some sleep with an early bedtime
+      - Squeeze in extra sleep to catch up on the week
+      - Get eight hours of sleep
+      - Fix my sleep schedule
+    governance: null
+  - id: physical/sleep-and-recovery/sleep-hygiene/sleep-environment-optimization
+    name: Sleep Environment Optimization
+    category: physical
+    parent: physical/sleep-and-recovery/sleep-hygiene
+    description: Bedroom darkness, cool temperature, noise masking, and mattress or pillow ergonomics.
+    outcome: I intend to make my bedroom good for sleep.
+    includes:
+      - Bedroom darkness and cool temperature
+      - Noise masking and mattress or pillow ergonomics
+    excludes:
+      - Consistent sleep-wake windows (use physical/sleep-and-recovery/sleep-hygiene/wind-down-and-bedtime-consistency)
+      - Morning daylight exposure and evening light dimming (use physical/sleep-and-recovery/circadian-alignment)
+    examples:
+      - Install blackout curtains
+      - Set the bedroom to 18 degrees
+      - Try a white noise machine
+      - Replace my old pillow
+      - Move the charger out of the bedroom
+    governance: null
+  - id: physical/sleep-and-recovery/sleep-hygiene/wind-down-and-bedtime-consistency
+    name: Wind-Down and Bedtime Consistency
+    category: physical
+    parent: physical/sleep-and-recovery/sleep-hygiene
+    description: Consistent sleep-wake windows, evening screen curfews, and pre-sleep relaxation habits.
+    outcome: I intend to go to bed on time, relaxed.
+    includes:
+      - Consistent sleep-wake windows and evening screen curfews
+      - Pre-sleep relaxation habits
+    excludes:
+      - Bedroom darkness and cool temperature (use physical/sleep-and-recovery/sleep-hygiene/sleep-environment-optimization)
+      - Morning daylight exposure and evening light dimming (use physical/sleep-and-recovery/circadian-alignment)
+    examples:
+      - Go to bed at 10:30 every night
+      - Turn off screens an hour before sleep
+      - Read on paper before bed
+      - Wake at the same time on weekends
+      - Start a wind-down alarm at 9:45
+      - Get into bed by eleven for eight hours of sleep
+      - Dim bedroom lights for circadian wind-down
+      - Wind down in time to be asleep by eleven
+    governance: null

@@ -145,6 +145,47 @@ def test_daily_revisits_hierarchical_task_when_fingerprint_is_stale(clean_db, of
     assert manual_after == manual
 
 
+def test_daily_revisits_flat_fusion_task_when_fingerprint_is_stale(clean_db, offline_router, monkeypatch):
+    tree = SoulTreeView.load_default()
+    node = _leaf_nodes(tree)[0]
+    tag = _tag_for(clean_db, node.category, list(node.path))
+    title = "Refresh flat fusion telemetry"
+    stale = {
+        "policy_version": 2,
+        "policy": "stale-policy",
+        "method": "flat_fusion",
+        "tag_id": tag,
+        "node_id": node.id,
+        "path": list(node.path),
+        "hint": None,
+        "assigned_category": node.category,
+        "input_title": title,
+        "input_description": None,
+        "kind": "task",
+        "tree_hash": "old-tree",
+        "tree_content_hash": "old-content",
+        "model_id": "old-model",
+        "model_hash": "old-model-hash",
+        "classified_at": "2020-01-01T00:00:00+00:00",
+    }
+    task_id = _add_task(clean_db, title, node.category, stale, links=[tag])
+    monkeypatch.setattr(
+        router,
+        "route",
+        lambda *args, **kwargs: router.Route(
+            classifier="flat_fusion",
+            method="flat_fusion",
+            confidence=0.95,
+            paths=[{"category": node.category, "path": list(node.path), "node_id": node.id, "confidence": 0.95}],
+        ),
+    )
+    stats = daily.run(mode="offline")
+    assert stats["classified"] == 1
+    after = clean_db.query("SELECT classification FROM tasks WHERE id=%s", (task_id,))[0]["classification"]
+    assert after["method"] == "flat_fusion"
+    assert after["tree_hash"] == classification_fingerprint()["tree_hash"]
+
+
 # ---------------------------------------------------------------------------
 # Audit buckets
 # ---------------------------------------------------------------------------

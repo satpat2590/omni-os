@@ -1,0 +1,181 @@
+nodes:
+  - id: financial/accounting-and-corporate-finance
+    name: Accounting and Corporate Finance
+    category: financial
+    parent: null
+    description: Financial accounting and reporting, managerial and cost accounting, corporate finance, valuation, financial
+      planning and analysis, auditing and internal controls, and treasury operations.
+    outcome: I intend to study or apply accounting and corporate finance concepts.
+    includes:
+      - Financial statement preparation and interpretation, accrual accounting, and reporting standards
+      - Corporate valuation, capital budgeting, cost accounting, auditing controls, and treasury management
+      - Accounting exam and professional finance study spanning statements, analysis, and reporting
+    excludes:
+      - Personal taxes, household budgets, or retail brokerage investing (use financial/taxes-and-compliance or financial/investing)
+      - Academic economics theory without firm accounting or finance application (use mental/science/economics-and-decision-science)
+      - Investment ethics, institutional portfolio construction, or derivatives pricing (use financial/investing/*)
+    examples:
+      - Study intermediate financial accounting statements
+      - Prepare a corporate annual report analysis
+      - Review the accounting cycle and adjusting journal entries
+      - Calculate free cash flow from firm earnings
+      - Work through cost accounting variance problems
+      - Build a three-statement financial model
+    tag_dependencies:
+      - mental/science/economics-and-decision-science/microeconomics
+    governance: null
+  - id: financial/accounting-and-corporate-finance/auditing-and-internal-controls
+    name: Auditing and Internal Controls
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Financial audit procedures, internal controls over reporting, segregation of duties, audit evidence, and
+      compliance reconciliation.
+    outcome: I intend to prepare for, perform, or study financial auditing and internal controls.
+    includes:
+      - Audit planning, materiality, risk assessment, and substantive or tests-of-control procedures
+      - Internal control frameworks such as COSO, segregation of duties, and reconciliation controls
+      - Audit evidence sampling, working papers, and compliance readiness
+    excludes:
+      - Preparing financial statements or accounting policy choices (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Investment ethics and CFA professional standards (use financial/investing/investment-ethics-and-standards)
+      - Corporate treasury liquidity operations and debt covenants (use financial/accounting-and-corporate-finance/treasury-and-working-capital)
+    examples:
+      - Study auditing and attestation standards
+      - Design segregation of duties for cash disbursements
+      - Prepare audit evidence samples for accounts receivable
+      - Draft an internal control risk assessment matrix
+      - Reconcile subledger balances before audit fieldwork
+      - Review audit working papers for materiality thresholds
+    tag_dependencies:
+      - financial/accounting-and-corporate-finance/financial-accounting-and-statements
+    governance: null
+  - id: financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a
+    name: Corporate Valuation and M and A
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Discounted cash flow valuation, comparable company and transaction multiples, cost of capital, capital budgeting,
+      and merger or acquisition financial analysis.
+    outcome: I intend to value a company or analyze a corporate transaction.
+    includes:
+      - DCF modeling, WACC and cost of equity, terminal value, and enterprise versus equity value
+      - Comparable company multiples, precedent transactions, LBO math, and merger accretion and dilution
+      - Capital budgeting NPV and IRR, payback, and corporate investment decision analysis
+      - 'Corporate issuers as a subject: capital structure, governance, and capital allocation'
+    excludes:
+      - Financial statement preparation and accounting standards (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Personal stock or ETF portfolio selection (use financial/investing/equities-and-index-funds)
+      - Corporate operating budgets and KPI forecasting (use financial/accounting-and-corporate-finance/financial-planning-and-analysis)
+    examples:
+      - Study CFA corporate finance cost of capital
+      - Build a discounted cash flow enterprise valuation
+      - Calculate WACC from beta and capital structure
+      - Compare EV/EBITDA multiples across peer companies
+      - Evaluate an acquisition accretion dilution model
+      - Compute NPV and IRR for a capital project
+      - Study corporate issuers for CFA Level 1
+      - Learn capital structure and corporate governance for CFA
+    tag_dependencies:
+      - mental/science/economics-and-decision-science
+      - mental/mathematics/probability-and-statistics
+    governance: null
+  - id: financial/accounting-and-corporate-finance/financial-accounting-and-statements
+    name: Financial Accounting and Statements
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Preparing and interpreting balance sheets, income statements, cash-flow statements, accrual adjustments,
+      revenue recognition, and financial reporting standards.
+    outcome: I intend to study or apply financial accounting and financial statement analysis.
+    includes:
+      - Income statement, balance sheet, statement of cash flows, and statement of changes in equity
+      - Accrual versus cash basis accounting, adjusting entries, revenue and expense recognition, IFRS and GAAP reporting
+      - Financial ratio analysis, DuPont decomposition, common-size statements, and earnings quality
+    excludes:
+      - Corporate valuation models, DCF, or merger diligence (use financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a)
+      - Operating budgets, variance dashboards, and FP&A forecasting (use financial/accounting-and-corporate-finance/financial-planning-and-analysis)
+      - Personal tax filing or household bookkeeping (use financial/taxes-and-compliance or financial/budgeting-and-cashflow)
+    examples:
+      - Study CFA financial statement analysis
+      - Prepare an adjusted trial balance and closing entries
+      - Analyze an income statement with common-size ratios
+      - Reconcile net income to operating cash flow
+      - Practice revenue recognition under accrual accounting
+      - Compute inventory turnover and days sales outstanding
+      - Study CFA Level 1 financial statement analysis
+    tag_dependencies:
+      - mental/science/economics-and-decision-science/microeconomics
+    governance: null
+  - id: financial/accounting-and-corporate-finance/financial-planning-and-analysis
+    name: Financial Planning and Analysis
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Operating budgets, rolling forecasts, variance analysis, scenario modeling, and KPI dashboards for corporate
+      finance teams.
+    outcome: I intend to build or analyze a company operating budget, forecast, or performance metrics.
+    includes:
+      - Annual operating budgets, three-statement corporate forecasts, and rolling reforecasts
+      - Budget versus actual variance analysis, driver-based revenue and expense modeling, and scenario planning
+      - Finance business-partner KPI reporting and unit-economics dashboards
+    excludes:
+      - Audited financial statement preparation and GAAP or IFRS policy (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Company valuation multiples or M&A deal models (use financial/accounting-and-corporate-finance/corporate-valuation-and-m-and-a)
+      - Personal household budgeting or cashflow tracking (use financial/budgeting-and-cashflow)
+    examples:
+      - Study FP&A forecasting methods
+      - Build a department operating budget and headcount plan
+      - Prepare a monthly budget-versus-actual variance deck
+      - Refresh a 13-week cash flow forecast for finance
+      - Model a downside revenue scenario for the board
+      - Design a SaaS KPI dashboard for FP&A
+    tag_dependencies:
+      - mental/science/economics-and-decision-science
+    governance: null
+  - id: financial/accounting-and-corporate-finance/managerial-and-cost-accounting
+    name: Managerial and Cost Accounting
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Job-order and process costing, activity-based costing, cost behavior, standard-cost analysis, break-even,
+      and transfer pricing.
+    outcome: I intend to study or apply cost and managerial accounting for internal decisions.
+    includes:
+      - Job-order, process, and activity-based product costing and overhead allocation
+      - Standard cost price and efficiency variances, contribution margin, break-even, and CVP analysis
+      - Segment profitability, transfer pricing, and relevant-cost make-or-buy decisions
+    excludes:
+      - Financial statement reporting and external disclosure (use financial/accounting-and-corporate-finance/financial-accounting-and-statements)
+      - Corporate budgeting, forecasting, and KPI dashboards (use financial/accounting-and-corporate-finance/financial-planning-and-analysis)
+      - Personal credit card debt payoff or household spending (use financial/debt-and-credit or financial/budgeting-and-cashflow)
+    examples:
+      - Study cost accounting overhead allocation
+      - Compute material and labor price variances
+      - Build an activity-based costing model for product lines
+      - Calculate break-even units and target operating income
+      - Prepare a contribution margin income statement
+      - Evaluate a make-or-buy relevant cost decision
+    tag_dependencies:
+      - financial/accounting-and-corporate-finance/financial-planning-and-analysis
+    governance: null
+  - id: financial/accounting-and-corporate-finance/treasury-and-working-capital
+    name: Treasury and Working Capital
+    category: financial
+    parent: financial/accounting-and-corporate-finance
+    description: Corporate cash management, liquidity forecasting, accounts payable and receivable cycles, debt covenants,
+      and foreign-exchange hedging.
+    outcome: I intend to manage or study corporate treasury and working-capital operations.
+    includes:
+      - Cash conversion cycle, receivables and payables policy, and short-term corporate liquidity forecasting
+      - Bank credit facilities, debt covenant compliance, and interest-rate or FX hedging
+      - Corporate cash pooling, payment operations, and treasury risk controls
+    excludes:
+      - Personal emergency savings or household bills (use financial/saving-and-emergency-fund or financial/bills-and-obligations)
+      - Bond portfolio duration or fixed-income investing (use financial/investing/fixed-income-and-real-estate)
+      - Auditing internal controls and audit sampling (use financial/accounting-and-corporate-finance/auditing-and-internal-controls)
+    examples:
+      - Study CFA working capital management
+      - Build a 13-week corporate liquidity forecast
+      - Compute the cash conversion cycle for a manufacturer
+      - Review debt covenant compliance for a credit facility
+      - Model a EUR/USD payable hedge for treasury
+      - Set accounts receivable collection policy terms
+    tag_dependencies:
+      - financial/investing/fixed-income-and-real-estate
+    governance: null

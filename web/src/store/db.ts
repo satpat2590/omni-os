@@ -1,6 +1,6 @@
 // The app's storage, all in this browser's IndexedDB: the connection (with its credential), the last
 // copy of what it read (for offline use), and the queue of check-ins waiting to be sent.
-// Nothing here goes to localStorage, a cookie or a URL.
+// Nothing here goes to localStorage or a URL. Passkey sessions use an HttpOnly cookie the page cannot read.
 const NAME = "atma";
 const VERSION = 1;
 const KV = "kv";

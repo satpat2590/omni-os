@@ -62,19 +62,57 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
+def _exe(name):
+    return f"{name}.exe" if os.name == "nt" else name
+
+
+def _postgres_tools_present(bindir: Path) -> bool:
+    return all((bindir / _exe(tool)).is_file() for tool in ("pg_ctl", "initdb", "psql", "createdb", "postgres"))
+
+
+def _candidate_bindirs():
+    """Likely PostgreSQL bin directories on macOS, Linux and Windows."""
+    found = []
+    pg_config = shutil.which("pg_config")
+    if pg_config:
+        found.append(Path(pg_config).resolve().parent)
+        try:
+            found.append(Path(subprocess.check_output([pg_config, "--bindir"], text=True).strip()))
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    for prefix in ("/opt/homebrew", "/usr/local"):
+        found.extend(sorted(Path(prefix, "opt").glob("postgresql@*/bin"), reverse=True))
+    linux_root = Path("/usr/lib/postgresql")
+    if linux_root.is_dir():
+        found.extend(sorted(linux_root.glob("*/bin"), reverse=True))
+    for env_name in ("ProgramFiles", "ProgramFiles(x86)", "PROGRAMFILES"):
+        base = os.environ.get(env_name)
+        if base:
+            found.extend(sorted(Path(base).glob("PostgreSQL/*/bin"), reverse=True))
+    # Preserve order while dropping duplicates.
+    unique = []
+    seen = set()
+    for path in found:
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
 def find_postgres():
     """The bin directory of a PostgreSQL 16+ with server tools that can run this cluster, or None."""
-    configs = [shutil.which("pg_config")]
-    for prefix in ("/opt/homebrew", "/usr/local"):
-        configs.extend(str(p) for p in sorted(Path(prefix, "opt").glob("postgresql@*/bin/pg_config"), reverse=True))
-    for config in filter(None, configs):
-        bindir = Path(subprocess.check_output([config, "--bindir"], text=True).strip())
-        if all((bindir / tool).is_file() for tool in ("pg_ctl", "initdb", "psql", "createdb", "postgres")):
-            version = subprocess.check_output([bindir / "postgres", "--version"], text=True).split()[2]
+    installed = PG / "PG_VERSION"
+    for bindir in _candidate_bindirs():
+        if not _postgres_tools_present(bindir):
+            continue
+        try:
+            version = subprocess.check_output([str(bindir / _exe("postgres")), "--version"], text=True).split()[2]
             major = int(version.split(".")[0])
-            installed = PG / "PG_VERSION"
-            if major >= 16 and (not installed.exists() or str(major) == installed.read_text().strip()):
-                return bindir
+        except (OSError, subprocess.CalledProcessError, IndexError, ValueError):
+            continue
+        if major >= 16 and (not installed.exists() or str(major) == installed.read_text().strip()):
+            return bindir
     return None
 
 
@@ -84,17 +122,27 @@ def preflight():
     if bindir is None:
         raise SystemExit("Install PostgreSQL 16+ including server tools. Put pg_config on PATH.")
     if not uv:
-        raise SystemExit("Install uv and Python 3.12, then rerun ./install.sh.")
-    if os.getuid() == 0:
+        raise SystemExit("Install uv and Python 3.12, then rerun ./install.sh (or .\\install.ps1 on Windows).")
+    if hasattr(os, "getuid") and os.getuid() == 0:
         raise SystemExit("Run as the local user who will own the cluster.")
-    if len(os.fsencode(SOCKET / ".s.PGSQL.5432")) >= 104:
+    if os.name != "nt" and len(os.fsencode(SOCKET / ".s.PGSQL.5432")) >= 104:
         raise SystemExit("Use a shorter checkout path for the PostgreSQL socket.")
 
     return uv, bindir
 
 
 def python(component, *, state: Path = STATE):
+    if os.name == "nt":
+        return state / component / "Scripts" / "python.exe"
     return state / component / "bin/python"
+
+
+def pg_port():
+    """Private cluster port. Unix installs keep 5432 on a socket; Windows uses TCP 55432."""
+    override = os.environ.get("OMNI_PGPORT", "").strip()
+    if override:
+        return override
+    return "55432" if os.name == "nt" else "5432"
 
 
 def component_packages(root: Path = ROOT) -> dict[str, list]:
@@ -134,21 +182,28 @@ def cluster(
     socket = state / SOCKET.name
     socket.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not (pg / "PG_VERSION").exists():
-        runner(bindir / "initdb", "-D", pg, "-A", "trust", "--encoding=UTF8", "--locale=C")
+        runner(bindir / _exe("initdb"), "-D", pg, "-A", "trust", "--encoding=UTF8", "--locale=C")
         with (pg / "postgresql.conf").open("a") as conf:
-            socket_dir = str(socket).replace("'", "''")
-            conf.write("\nlisten_addresses = ''\nunix_socket_directories = '" + socket_dir + "'\nport = 5432\n")
-    if status_runner([bindir / "pg_ctl", "-D", pg, "status"], stdout=subprocess.DEVNULL).returncode:
-        runner(bindir / "pg_ctl", "-D", pg, "-l", state / "postgres.log", "-w", "start", env=env)
+            if os.name == "nt":
+                conf.write("\nlisten_addresses = '127.0.0.1'\nport = " + pg_port() + "\n")
+            else:
+                socket_dir = str(socket).replace("'", "''")
+                conf.write("\nlisten_addresses = ''\nunix_socket_directories = '" + socket_dir + "'\nport = 5432\n")
+        if os.name == "nt":
+            hba = pg / "pg_hba.conf"
+            with hba.open("a") as handle:
+                handle.write("\nhost all all 127.0.0.1/32 trust\nhost all all ::1/128 trust\n")
+    if status_runner([bindir / _exe("pg_ctl"), "-D", pg, "status"], stdout=subprocess.DEVNULL).returncode:
+        runner(bindir / _exe("pg_ctl"), "-D", pg, "-l", state / "postgres.log", "-w", "start", env=env)
     targets = profile_databases(DEFAULT_PROFILE) if databases is None else tuple(databases)
     for db in targets:
         exists = runner(
-            bindir / "psql", "-XAt", "-d", "postgres", "-c",
+            bindir / _exe("psql"), "-XAt", "-d", "postgres", "-c",
             "select 1 from pg_database where datname='" + db + "'",
             env=env, capture_output=True,
         )
         if not exists.stdout.strip():
-            runner(bindir / "createdb", db, env=env)
+            runner(bindir / _exe("createdb"), db, env=env)
 
 
 def owner_id(env=None) -> int:
@@ -177,8 +232,8 @@ def runtime_env(state=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "ATMA_", "PYTHON"))}
     env.update(
         LC_ALL="C",
-        PGHOST=str(socket),
-        PGPORT="5432",
+        PGHOST="127.0.0.1" if os.name == "nt" else str(socket),
+        PGPORT=pg_port(),
         ATMA_DATABASE_URL="dbname=atma",
         OMNI_DATABASE_URL="dbname=omni",
         ATMA_GOVERNANCE="1",
@@ -272,6 +327,11 @@ def _apply_autostart(enabled: bool, *, root: Path, state: Path, bindir: Path) ->
         autostart.disable(host, restart=True)
 
 
+def _install_bridge_service() -> None:
+    from host_service import install_bridge
+    install_bridge()
+
+
 def plan_install(
     profile: str = DEFAULT_PROFILE,
     *,
@@ -288,6 +348,7 @@ def plan_install(
     schedule_installer: Optional[Callable[[bool], None]] = None,
     autostart: Optional[bool] = None,
     autostart_installer: Optional[Callable[[bool], None]] = None,
+    service_installer: Optional[Callable[[], None]] = None,
     owner_uid: Optional[int] = None,
 ) -> list[InstallStep]:
     """Build the ordered step plan for installing the given profile ('atma' or 'omni').
@@ -312,6 +373,7 @@ def plan_install(
     install_apps_fn = apps_installer or (lambda r, s, a: install_apps_for_profile(r, s, a, runner=runner))
     schedule_fn = schedule_installer or (
         lambda static: _configure_classifier(static, login_agent=not autostart))
+    service_fn = service_installer or _install_bridge_service
 
     autostart_problems: list[str] = []
 
@@ -341,7 +403,7 @@ def plan_install(
             name="seed_owner",
             description="Ensure Atma owner row exists",
             do=lambda: runner(
-                bindir / "psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", "atma", "-c",
+                bindir / _exe("psql"), "-X", "-v", "ON_ERROR_STOP=1", "-d", "atma", "-c",
                 seed_owner_sql(owner_id() if owner_uid is None else owner_uid), env=env,
             ),
         ),
@@ -377,6 +439,14 @@ def plan_install(
             do=lambda: schedule_fn(static_only),
         )
     )
+    if not (platform_name == "darwin" and autostart):
+        steps.append(
+            InstallStep(
+                name="bridge_service",
+                description="Install the Atma HTTP bridge as a per-user service",
+                do=service_fn,
+            )
+        )
 
     if platform_name == "darwin":
         steps.append(
@@ -561,7 +631,8 @@ def main(argv=None):
         if sys.platform == "darwin":
             run("xcrun", "--find", "swiftc")
         return
-    os.umask(0o077)
+    if hasattr(os, "umask"):
+        os.umask(0o077)
     STATE.mkdir(exist_ok=True)
     env = runtime_env()
     if not args.static_only and args.action != "upgrade":

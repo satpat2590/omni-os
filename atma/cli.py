@@ -248,20 +248,44 @@ def _cmd_tree_package(args: argparse.Namespace) -> int:
         return 1
 
 
+def _parse_root_max_depths(raw_items: Optional[list[str]]) -> Optional[dict[str, int]]:
+    if not raw_items:
+        return None
+    parsed: dict[str, int] = {}
+    for raw in raw_items:
+        if "=" not in raw:
+            raise ValueError(f"Invalid --root-max-depth {raw!r}; expected root=N (e.g. mental=4).")
+        root, val_str = raw.split("=", 1)
+        root = root.strip().lower()
+        try:
+            val = int(val_str.strip())
+        except ValueError as exc:
+            raise ValueError(f"Invalid depth integer in --root-max-depth {raw!r}.") from exc
+        parsed[root] = val
+    return parsed
+
+
 def _cmd_tree_audit(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
-    report = audit_tree(
-        tree,
-        max_depth=args.max_depth,
-        min_examples=args.min_examples,
-        semantic=bool(getattr(args, "semantic", False)),
-        embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
-        cross_branch_embed_threshold=float(
-            getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
-        ),
-        nlp_dir=getattr(args, "nlp_dir", None),
-    )
+    try:
+        root_max_depths = _parse_root_max_depths(getattr(args, "root_max_depth", None))
+        report = audit_tree(
+            tree,
+            max_depth=args.max_depth,
+            root_max_depths=root_max_depths,
+            min_examples=args.min_examples,
+            semantic=bool(getattr(args, "semantic", False)),
+            semantic_mode=str(getattr(args, "semantic_mode", "auto")),
+            embed_threshold=float(getattr(args, "embed_threshold", DEFAULT_SEMANTIC_SIBLING_THRESHOLD)),
+            cross_branch_embed_threshold=float(
+                getattr(args, "cross_embed_threshold", DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD)
+            ),
+            nlp_dir=getattr(args, "nlp_dir", None),
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     report["file"] = str(path)
     report["strict"] = bool(args.strict)
     ok = report["strict_passed"] if args.strict else report["passed"]
@@ -270,6 +294,59 @@ def _cmd_tree_audit(args: argparse.Namespace) -> int:
     else:
         print(render_audit_report(report, strict=bool(args.strict)))
     return 0 if ok else 1
+
+
+def _cmd_tree_affinity(args: argparse.Namespace) -> int:
+    from .soul_tree.affinity import (
+        DEFAULT_AFFINITY_BENCHMARK_PATH,
+        PersonSoulProfile,
+        compute_affinity,
+        evaluate_affinity_benchmark,
+        load_affinity_benchmark,
+    )
+
+    tree = load_tree(resolve_tree_path(args.file))
+    embeddings = None
+    if getattr(args, "nlp_dir", None):
+        from .soul_tree.audit import _load_onnx_text_encoder, _resolve_nlp_dir, node_positive_doc
+
+        ndir = _resolve_nlp_dir(args.nlp_dir)
+        if ndir is not None:
+            enc = _load_onnx_text_encoder(ndir)
+            ordered = tree.sorted_nodes()
+            vecs = enc.encode([node_positive_doc(n) for n in ordered])
+            embeddings = {n.id: [float(x) for x in v] for n, v in zip(ordered, vecs)}
+
+    if getattr(args, "benchmark", None) is not None:
+        bench_path = args.benchmark if args.benchmark != "__default__" else DEFAULT_AFFINITY_BENCHMARK_PATH
+        report = evaluate_affinity_benchmark(tree, load_affinity_benchmark(bench_path), embeddings=embeddings)
+        if args.json:
+            _emit_json(report)
+        else:
+            print(
+                f"Affinity Benchmark: {report['passed_count']}/{report['assertion_count']} passed "
+                f"(accuracy={report['accuracy']:.1%}, profiles={report['profile_count']}, embeddings={report['used_embeddings']})"
+            )
+        return 0 if report["failed_count"] == 0 else 1
+
+    if not args.profile_a or not args.profile_b:
+        print("error: pass either --benchmark [PATH] or both --profile-a and --profile-b.", file=sys.stderr)
+        return 1
+    prof_a = PersonSoulProfile.from_dict(json.loads(Path(args.profile_a).read_text(encoding="utf-8")))
+    prof_b = PersonSoulProfile.from_dict(json.loads(Path(args.profile_b).read_text(encoding="utf-8")))
+    errors = prof_a.validate(tree) + prof_b.validate(tree)
+    if errors:
+        print("error: invalid profile(s):\n- " + "\n- ".join(errors), file=sys.stderr)
+        return 1
+    result = compute_affinity(tree, prof_a, prof_b, embeddings=embeddings)
+    if args.json:
+        _emit_json(result)
+    else:
+        print(
+            f"Affinity {result['person_a']} <-> {result['person_b']}: score={result['score']:.3f} "
+            f"(graph={result['graph_similarity']:.3f}, facet={result['facet_similarity']:.3f})"
+        )
+    return 0
 
 
 def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
@@ -2087,12 +2164,25 @@ def build_parser() -> argparse.ArgumentParser:
     p = tree_sub.add_parser("audit", help="Lint a Soul Tree for structural hygiene, rubrics, duplicates, and collisions.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
     p.add_argument("--strict", action="store_true", help="Fail on warnings as well as errors.")
-    p.add_argument("--max-depth", type=int, default=3, help="Maximum allowed depth below root (default: 3).")
+    p.add_argument("--max-depth", type=int, default=3, help="Default maximum allowed depth below root (default: 3).")
+    p.add_argument(
+        "--root-max-depth",
+        action="append",
+        default=None,
+        metavar="ROOT=N",
+        help="Repeatable per-root depth budget override in 1..5 (e.g. --root-max-depth mental=4).",
+    )
     p.add_argument("--min-examples", type=int, default=5, help="Minimum examples required per node (default: 5).")
     p.add_argument(
         "--semantic",
         action="store_true",
         help="Run optional dense ONNX embedding collision and cross-branch duplicate detection.",
+    )
+    p.add_argument(
+        "--semantic-mode",
+        choices=("auto", "ann", "exact"),
+        default="auto",
+        help="Semantic pair search mode: auto (ANN for >=256 nodes), ann (LSH), or exact (default: auto).",
     )
     p.add_argument(
         "--embed-threshold",
@@ -2109,6 +2199,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nlp-dir", default=None, help="Directory containing encoder.onnx and tokenizer.json.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_audit)
+
+    p = tree_sub.add_parser("affinity", help="Score person-affinity compatibility or run the curated benchmark (OMNI-91).")
+    p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+    p.add_argument(
+        "--benchmark",
+        nargs="?",
+        const="__default__",
+        default=None,
+        help="Run curated compatibility benchmark (optional JSON path).",
+    )
+    p.add_argument("--profile-a", default=None, help="Path to first PersonSoulProfile JSON.")
+    p.add_argument("--profile-b", default=None, help="Path to second PersonSoulProfile JSON.")
+    p.add_argument("--nlp-dir", default=None, help="Optional ONNX encoder dir for dense embedding blending.")
+    p.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p.set_defaults(func=_cmd_tree_affinity)
 
     pk = tree_sub.add_parser(
         "package",

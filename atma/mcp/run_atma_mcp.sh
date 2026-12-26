@@ -6,7 +6,9 @@ root=$(dirname "$(dirname "$dir")")
 python=""
 for candidate in \
     "$root/.omni-local/api/bin/python" \
+    "$root/.omni-local/api/Scripts/python.exe" \
     "$root/atma/api/.venv/bin/python" \
+    "$root/atma/api/.venv/Scripts/python.exe" \
     "$dir/.venv/bin/python"
 do
     if [ -x "$candidate" ]; then

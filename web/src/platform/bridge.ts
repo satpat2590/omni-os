@@ -36,6 +36,7 @@ export interface PlatformCapabilities {
   multiHost: boolean;
   nativeLauncher: boolean;
   pinnedLanCa: boolean;
+  localNotifications: boolean;
 }
 
 export interface FetchJsonOptions {
@@ -45,6 +46,7 @@ export interface FetchJsonOptions {
   timeoutMs?: number;
   caFingerprint?: string | null;
   caPem?: string | null;
+  credentials?: RequestCredentials;
 }
 
 export interface FetchJsonResponse {
@@ -76,6 +78,9 @@ export interface PlatformBridge {
   checkForUpdate(): Promise<UpdateStatus>;
   /** Download, verify and install the newer build, then restart into it. */
   installUpdate(): Promise<void>;
+
+  /** Show a local OS notification for a due routine. No-ops when unsupported. */
+  notify(title: string, body: string): Promise<void>;
 }
 
 /** Build a safe Tauri keychain/profile id: 1..64 chars of [a-zA-Z0-9_-]. */

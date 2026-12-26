@@ -139,7 +139,7 @@ def test_setting_an_archived_tasks_node_rerolls_its_credit_without_unarchiving(r
 def test_clear_then_resuggest_an_archived_task(routing, clean_db):
     routing(_ByTitle(ROUTES))
     task = governance.create(TaskCreate(title="Kettlebell triples", priority=2), 1, 1)
-    assert task["classification"]["method"] == "hierarchical"
+    assert task["classification"]["method"] == "stub"
     complete_task_record(task["id"], CompletionData())
     [auto] = _linked(clean_db, task["id"])
 
@@ -149,7 +149,7 @@ def test_clear_then_resuggest_an_archived_task(routing, clean_db):
     assert _node(build_skill_tree_payload(owner_id=1), "Physical")["points"] == 0
 
     again = governance.reclassify(task["id"], "resuggest", owner=1, actor="cli")
-    assert again["category"] == "physical" and again["classification"]["method"] == "hierarchical"
+    assert again["category"] == "physical" and again["classification"]["method"] == "stub"
     assert "kind_source" not in again["classification"]
     assert _linked(clean_db, task["id"]) == [auto]
     assert _node(build_skill_tree_payload(owner_id=1), "Physical")["points"] > 0

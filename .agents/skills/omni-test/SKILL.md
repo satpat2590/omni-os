@@ -76,6 +76,11 @@ manual smoke script and is exempt from the layout check.
 - **During Tier 2 retrain promotion (`soul-tree-retrain`):** the **absolute full-benchmark holdout
   gate** applies across every node in `benchmark_real.json` (including newly trained nodes) before
   promoting the retrained artifacts and recording a new `--mark-trained` snapshot.
+- **When expansion mode ends (`OMNI-226`):** `evaluate_trained_split` reports
+  `untrained_nodes=X/Y (Z%)` alongside `untrained.wrong_answer_rate`. Expansion mode ends and a
+  Tier 2 retrain + absolute holdout gate is required once the expansion wave completes (e.g. before
+  cutting a release / UAT sign-off), or if `max_untrained_node_ratio` /
+  `max_untrained_wrong_answer_rate` guardrails are exceeded.
 
 The macOS installer and the SwiftUI apps aren't covered by CI: changes to
 `install.sh`, `scripts/local.py`, `scripts/bundles.py` or `mac/` need `./install.sh` plus a manual

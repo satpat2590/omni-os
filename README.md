@@ -63,23 +63,25 @@ Omni suggests the skill for each task and asks when it isn't sure — and that g
 
 Omni has two parts: a **host**, which stores your data, and the **apps** that connect to it.
 
-**1. Install the host.** The backend services (Atma, Dharma, Dokim, Core, and the MCP/REST bridge) are platform-agnostic Python and PostgreSQL. The automated `./install.sh` script currently targets macOS (automated Linux and Windows host installers are planned); on macOS you need Xcode Command Line Tools, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 or later, and Node 22 or later for the web app.
+**1. Install the host.** See [INSTALL.md](INSTALL.md). On macOS and Linux run `./install.sh`; on Windows run `.\install.ps1`. You need [uv](https://docs.astral.sh/uv/), PostgreSQL 16 or later, and Node 22 or later to build the web app.
 
 ```bash
 git clone https://github.com/satpat2590/omni-os.git
 cd omni-os
 ./install.sh check
 ./install.sh
+./install.sh update
 ```
 
 The installer asks for your password (`sudo`) so Atma can [start when the Mac boots](docs/USER-GUIDE.md#start-at-boot); use `./install.sh --no-autostart` to skip that.
 
-This adds the **Atma** and **Omni** apps to your Applications folder. Open **Atma**, choose **New task**, and you're growing.
+On macOS this also adds **Atma** and **Omni** to Applications. Open the web app at `http://127.0.0.1:8765/app/`, choose **New task**, and you're growing.
 
-**2. Add the desktop app (optional).** Download it from the [latest release](https://github.com/satpat2590/omni-os/releases/latest), then connect it to your host:
+**2. Add the desktop app (optional).** Download it from the [latest release](https://github.com/satpat2590/omni-os/releases/latest):
 
-- **Mac (Apple silicon):** `Omni-mac.zip`
-- **Windows (64-bit):** the `x64-setup.exe` installer
+- **Mac:** `.dmg` or `Omni-mac.zip`
+- **Windows:** `.msi` or the `x64-setup.exe` installer
+- **Linux:** `.AppImage` or `.deb`
 
 The desktop builds aren't notarized or code-signed yet, so your system will warn you the first time you open one.
 
@@ -125,7 +127,7 @@ Every change is in the [changelog](CHANGELOG.md). Downloads are on the [releases
 
 ## Project status
 
-Omni is in **alpha**. The backend services are platform-agnostic Python and PostgreSQL; the automated `./install.sh` host installer currently targets macOS (Linux and Windows host installers are planned), and the web and desktop apps run on macOS, Windows, and modern browsers. Expect rough edges, and keep backups of anything you'd miss.
+Omni is in **alpha**. The host installer runs on macOS, Linux and Windows. The web and desktop apps run on those systems and in modern browsers. Expect rough edges, and keep backups of anything you'd miss.
 
 ## Contributing
 

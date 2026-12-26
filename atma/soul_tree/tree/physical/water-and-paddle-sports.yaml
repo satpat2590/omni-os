@@ -1,0 +1,210 @@
+nodes:
+  - id: physical/water-and-paddle-sports
+    name: Water and Paddle Sports
+    category: physical
+    parent: null
+    description: Aquatic board, paddle, wind, diving, and vessel sports performed on pools, rivers, lakes, or oceans.
+    outcome: I intend to get confident on and in the water.
+    includes:
+      - Board, paddle, wind and diving sports
+      - Sailing and other sports on pools, rivers, lakes and oceans
+    excludes:
+      - Competitive and recreational (use physical/sports-and-athletics)
+      - Pool freestyle and breaststroke (use physical/endurance/swimming-and-rowing/lap-swimming)
+    examples:
+      - Try a new water sport this summer
+      - Take a beginner lesson at the lake
+      - Learn water safety and self-rescue
+      - Rent a boat or board for the day
+      - Check wind and tide before going out
+    governance: null
+  - id: physical/water-and-paddle-sports/canoeing
+    name: Canoeing
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Tandem and solo J-stroke paddling, portaging, and river or lake canoe tripping.
+    outcome: I intend to paddle a canoe well.
+    includes:
+      - Tandem and solo J-stroke paddling and portaging
+      - River or lake canoe tripping
+    excludes:
+      - Flatwater touring and sea kayaking (use physical/water-and-paddle-sports/kayaking)
+      - Outdoor trail trekking and elevation climbs (use physical/movement/hiking)
+    examples:
+      - Practice the J-stroke
+      - Paddle a tandem canoe across the lake
+      - Plan a two-day canoe trip
+      - Portage a canoe 500 m
+      - Learn to steer from the stern
+    governance: null
+  - id: physical/water-and-paddle-sports/freediving-and-snorkeling
+    name: Freediving and Snorkeling
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Breath-hold apnea technique, ear equalization, finning efficiency, and reef safety.
+    outcome: I intend to dive on one breath.
+    includes:
+      - Breath-hold apnea technique and ear equalization
+      - Finning efficiency and reef safety
+    excludes:
+      - Buoyancy control and dive planning (use physical/water-and-paddle-sports/scuba-diving)
+      - Diaphragmatic breathing and nasal-breathing endurance drills (use physical/movement/breathwork-conditioning)
+    examples:
+      - Practice frenzel equalization
+      - Do a static apnea table
+      - Snorkel the reef
+      - Take a freediving course
+      - Work on finning technique
+    governance: null
+  - id: physical/water-and-paddle-sports/kayaking
+    name: Kayaking
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Flatwater touring, sea kayaking, and whitewater river paddling and rolling technique.
+    outcome: I intend to paddle a kayak in varied water.
+    includes:
+      - Flatwater touring and sea kayaking
+      - Whitewater river paddling and rolling technique
+    excludes:
+      - Tandem and solo J-stroke paddling (use physical/water-and-paddle-sports/canoeing)
+      - 'Freshwater and saltwater angling craft: fly-casting mechanics (use physical/outdoor-and-adventure/fishing-and-angling)'
+    examples:
+      - Learn to roll a kayak
+      - Paddle 10 km on flat water
+      - Run a class II rapid
+      - Practice wet exits
+      - Take a sea kayaking course
+    governance: null
+  - id: physical/water-and-paddle-sports/sailing
+    name: Sailing
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Wind reading, sail trim, tacking, jibing, and dinghy or keelboat seamanship.
+    outcome: I intend to sail a boat competently.
+    includes:
+      - Wind reading, sail trim and tacking
+      - Jibing and dinghy or keelboat seamanship
+    excludes:
+      - Wave reading and paddling out (use physical/water-and-paddle-sports/surfing)
+      - Sculling and sweep shell technique (use physical/endurance/swimming-and-rowing/on-water-rowing)
+    examples:
+      - Practice tacking and jibing
+      - Take a dinghy course
+      - Learn to trim the jib
+      - Crew in a club race
+      - Tie a bowline and cleat hitch
+    governance: null
+  - id: physical/water-and-paddle-sports/scuba-diving
+    name: Scuba Diving
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Buoyancy control, dive planning, underwater navigation, and open-water certification skills.
+    outcome: I intend to dive safely with good buoyancy.
+    includes:
+      - Buoyancy control and dive planning
+      - Underwater navigation and open-water certification skills
+    excludes:
+      - Flatwater touring and sea kayaking (use physical/water-and-paddle-sports/kayaking)
+      - Pool freestyle and breaststroke (use physical/endurance/swimming-and-rowing/lap-swimming)
+    examples:
+      - Finish my open water certification
+      - Practice neutral buoyancy
+      - Plan a dive with tables
+      - Do a night dive
+      - Service my regulator
+    governance: null
+  - id: physical/water-and-paddle-sports/springboard-and-platform-diving
+    name: Springboard and Platform Diving
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Acrobatic water entries, hurdle takeoffs, tucks, pikes, and twisting dives.
+    outcome: I intend to dive cleanly from the board.
+    includes:
+      - Acrobatic water entries, hurdle takeoffs and tucks
+      - Pikes and twisting dives
+    excludes:
+      - Buoyancy control and dive planning (use physical/water-and-paddle-sports/scuba-diving)
+      - Long jump and triple jump (use physical/sports-and-athletics/track-and-field/jumping-events)
+    examples:
+      - Practice a forward pike
+      - Drill hurdle approaches on the 1 m board
+      - Learn an inward dive
+      - Work on vertical entries
+      - Try the 5 m platform
+    governance: null
+  - id: physical/water-and-paddle-sports/stand-up-paddleboarding
+    name: Stand-Up Paddleboarding
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Board balance, forward stroke efficiency, and touring or surf paddleboarding.
+    outcome: I intend to paddle standing with ease.
+    includes:
+      - Board balance and forward stroke efficiency
+      - Touring or surf paddleboarding
+    excludes:
+      - Tandem and solo J-stroke paddling (use physical/water-and-paddle-sports/canoeing)
+      - Heel-toe edge transitions and carving (use physical/winter-and-snow-sports/snowboarding)
+    examples:
+      - Paddle a SUP for an hour
+      - Practice step-back turns
+      - Tour the bay by paddleboard
+      - Fall and remount safely
+      - Try SUP surfing
+    governance: null
+  - id: physical/water-and-paddle-sports/surfing
+    name: Surfing
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Wave reading, paddling out, pop-up mechanics, bottom turns, and ocean surf sessions.
+    outcome: I intend to catch and ride waves.
+    includes:
+      - Wave reading, paddling out and pop-up mechanics
+      - Bottom turns and ocean surf sessions
+    excludes:
+      - Flatwater touring and sea kayaking (use physical/water-and-paddle-sports/kayaking)
+      - Lake and river (use physical/endurance/swimming-and-rowing/open-water-swimming)
+    examples:
+      - Practice pop-ups on the beach
+      - Paddle out on a green-wave day
+      - Learn a bottom turn
+      - Read the forecast and pick a break
+      - Take a surf lesson
+    governance: null
+  - id: physical/water-and-paddle-sports/water-polo
+    name: Water Polo
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Eggbeater treading, wet-ball handling, swimming sprints, and aquatic team match play.
+    outcome: I intend to play water polo.
+    includes:
+      - Eggbeater treading and wet-ball handling
+      - Swimming sprints and aquatic team match play
+    excludes:
+      - Wave reading and paddling out (use physical/water-and-paddle-sports/surfing)
+      - Sculling and sweep shell technique (use physical/endurance/swimming-and-rowing/on-water-rowing)
+    examples:
+      - Practice eggbeater kick
+      - Drill wet passes
+      - Scrimmage with the water polo team
+      - Work on shooting off the water
+      - Swim sprints with a ball
+    governance: null
+  - id: physical/water-and-paddle-sports/windsurfing-and-kitesurfing
+    name: Windsurfing and Kitesurfing
+    category: physical
+    parent: physical/water-and-paddle-sports
+    description: Harness control, board edging, water starts, and wind-powered gliding maneuvers.
+    outcome: I intend to ride with the wind.
+    includes:
+      - Harness control and board edging
+      - Water starts and wind-powered gliding maneuvers
+    excludes:
+      - Wind reading and sail trim (use physical/water-and-paddle-sports/sailing)
+      - Aerial bounce control and body shapes (use physical/gymnastics-and-acrobatics/trampoline-and-rebound)
+    examples:
+      - Practice kite control on land
+      - Learn a water start
+      - Go windsurfing in 15 knots
+      - Work on riding upwind
+      - Take a kitesurfing course
+    governance: null

@@ -55,8 +55,10 @@ def _standing(db):
 
 @pytest.mark.parametrize("path", PACK_FILES, ids=lambda p: p.stem)
 def test_a_shipped_pack_is_fair_and_fits_the_tree(path):
+    from atma.soul_tree.schema import load_tree
+
     doc = taxonomy.load_document(path)
-    nodes = [n["id"] for n in taxonomy.load_document(taxonomy.DEFAULT_TREE_PATH)["nodes"]]
+    nodes = [n.id for n in load_tree(taxonomy.DEFAULT_TREE_PATH).nodes]
     assert exams.problems(exams.parse(doc), nodes) == []
     # A stray comma in an `a` list would quietly add or split a choice.
     rows = []

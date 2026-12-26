@@ -27,8 +27,19 @@
   },
   "bundle": {
     "active": true,
+    "targets": "all",
     "macOS": {
       "signingIdentity": "-"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1"]
+      }
     },
     "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
   }

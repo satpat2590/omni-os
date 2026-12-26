@@ -188,6 +188,7 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
     nodes: list[dict[str, Any]] = []
     in_nodes = False
     in_roots_list = False
+    in_shards_list = False
     in_root_descriptions = False
     current_root_desc_key: str | None = None
     current_node: dict[str, Any] | None = None
@@ -202,6 +203,7 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
         if indent == 0:
             in_nodes = False
             in_roots_list = False
+            in_shards_list = False
             in_root_descriptions = False
             current_root_desc_key = None
             current_node = None
@@ -222,6 +224,12 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
                 else:
                     data["roots"] = []
                     in_roots_list = True
+            elif key == "shards":
+                if rest:
+                    data["shards"] = _parse_yaml_scalar(rest)
+                else:
+                    data["shards"] = []
+                    in_shards_list = True
             elif key == "root_descriptions":
                 if rest:
                     data["root_descriptions"] = _parse_yaml_scalar(rest)
@@ -234,6 +242,10 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
 
         if in_roots_list and stripped.startswith("- "):
             data.setdefault("roots", []).append(_parse_yaml_scalar(stripped[2:]))
+            continue
+
+        if in_shards_list and stripped.startswith("- "):
+            data.setdefault("shards", []).append(_parse_yaml_scalar(stripped[2:]))
             continue
 
         if in_root_descriptions and ":" in stripped:
@@ -322,9 +334,14 @@ class TreeNode:
     governance: Any = None
     # Nodes in other roots that a task here also belongs to (Yoga: physical, and mental).
     also_in: tuple[str, ...] = ()
+    tag_dependencies: tuple[str, ...] = ()
+    facets: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    def facets_dict(self) -> dict[str, list[str]]:
+        return {k: list(v) for k, v in self.facets}
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "category": self.category,
@@ -335,10 +352,13 @@ class TreeNode:
             "includes": list(self.includes),
             "excludes": list(self.excludes),
             "examples": list(self.examples),
-            "includes": list(self.includes),
-            "excludes": list(self.excludes),
             "governance": self.governance,
         }
+        if self.tag_dependencies:
+            payload["tag_dependencies"] = list(self.tag_dependencies)
+        if self.facets:
+            payload["facets"] = self.facets_dict()
+        return payload
 
 
 SoulTreeNode = TreeNode
@@ -557,12 +577,38 @@ class SoulTreeView:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "SoulTreeView":
-        """The view of a tree file. Reused while the file's text is unchanged: a view is immutable."""
-        return cls._from_text(Path(path).read_text(encoding="utf-8"), str(path), _yaml is not None)
+        """The view of a tree file (single YAML or sharded index). Reused while texts are unchanged."""
+        target = Path(path)
+        header_raw = target.read_text(encoding="utf-8")
+        has_yaml = _yaml is not None
+        header_doc = _parse_yaml_document(header_raw, target)
+        raw_shards = header_doc.get("shards")
+        shard_texts: tuple[tuple[str, str], ...] = ()
+        if isinstance(raw_shards, list) and raw_shards:
+            base_dir = target.parent.resolve()
+            loaded: list[tuple[str, str]] = []
+            for entry in raw_shards:
+                rel = str(entry).strip()
+                if not rel or os.path.isabs(rel):
+                    raise ValueError(f"Soul Tree shard path must be a relative path: {rel!r}")
+                shard_path = (base_dir / rel).resolve()
+                if shard_path != base_dir and base_dir not in shard_path.parents:
+                    raise ValueError(f"Soul Tree shard path escapes tree directory: {rel!r}")
+                if not shard_path.is_file():
+                    raise FileNotFoundError(f"Soul Tree shard file not found: {shard_path}")
+                loaded.append((rel, shard_path.read_text(encoding="utf-8")))
+            shard_texts = tuple(loaded)
+        return cls._from_text(header_raw, str(target), has_yaml, shard_texts)
 
     @classmethod
     @lru_cache(maxsize=8)
-    def _from_text(cls, raw: str, path: str, _has_yaml: bool) -> "SoulTreeView":
+    def _from_text(
+        cls,
+        raw: str,
+        path: str,
+        _has_yaml: bool,
+        shard_texts: tuple[tuple[str, str], ...] = (),
+    ) -> "SoulTreeView":
         doc = _parse_yaml_document(raw, path)
         version = int(doc.get("version", 1))
         name = str(doc.get("name") or Path(path).stem)
@@ -575,9 +621,15 @@ class SoulTreeView:
         if raw_root_descriptions is not None and not isinstance(raw_root_descriptions, dict):
             raise ValueError("Soul Tree YAML 'root_descriptions' must be a mapping.")
 
-        raw_nodes = doc.get("nodes") or []
-        if not isinstance(raw_nodes, list):
+        raw_nodes = list(doc.get("nodes") or [])
+        if not isinstance(doc.get("nodes") or [], list):
             raise ValueError("Soul Tree YAML 'nodes' must be a list.")
+        for shard_rel, shard_raw in shard_texts:
+            shard_doc = _parse_yaml_document(shard_raw, shard_rel)
+            shard_nodes = shard_doc.get("nodes") or []
+            if not isinstance(shard_nodes, list):
+                raise ValueError(f"Soul Tree shard 'nodes' must be a list: {shard_rel}")
+            raw_nodes.extend(shard_nodes)
 
         by_id_raw: dict[str, dict[str, Any]] = {}
         ordered_ids: list[str] = []
@@ -630,6 +682,16 @@ class SoulTreeView:
             examples = _parse_str_tuple(entry.get("examples"))
             includes = _parse_str_tuple(entry.get("includes"))
             excludes = _parse_str_tuple(entry.get("excludes"))
+            raw_facets = entry.get("facets")
+            facet_items: tuple[tuple[str, tuple[str, ...]], ...] = ()
+            if isinstance(raw_facets, dict):
+                facet_items = tuple(
+                    sorted(
+                        (str(fk), _parse_str_tuple(fv))
+                        for fk, fv in raw_facets.items()
+                        if _parse_str_tuple(fv)
+                    )
+                )
             tree_nodes.append(
                 TreeNode(
                     id=nid,
@@ -644,6 +706,8 @@ class SoulTreeView:
                     excludes=excludes,
                     governance=entry.get("governance"),
                     also_in=_parse_str_tuple(entry.get("also_in")),
+                    tag_dependencies=_parse_str_tuple(entry.get("tag_dependencies")),
+                    facets=facet_items,
                 )
             )
 

@@ -1,0 +1,411 @@
+nodes:
+  - id: physical/endurance
+    name: Endurance
+    category: physical
+    parent: null
+    description: Sustained aerobic and cardiovascular conditioning that raises heart rate and stamina.
+    outcome: I intend to build cardiovascular stamina and aerobic capacity.
+    includes:
+      - Mixed-modality cardio, jump rope, stair climber, elliptical, or zone-2 aerobic blocks
+      - General cardiovascular conditioning not specific to running, cycling, or swimming/rowing
+    excludes:
+      - Running (use physical/endurance/running), cycling (use physical/endurance/cycling), or swimming/rowing
+      - Casual low-effort strolls (use physical/movement/walking) or resistance lifting (use physical/strength-training)
+    examples:
+      - Zone-2 aerobic cardio block
+      - Thirty minutes on the stair climber
+      - Jump rope conditioning intervals
+      - Elliptical heart-rate endurance drill
+      - Cross-training aerobic stamina circuit
+    governance: null
+  - id: physical/endurance/cycling
+    name: Cycling
+    category: physical
+    parent: physical/endurance
+    description: Outdoor road, gravel, mountain, or indoor stationary biking for cardiovascular fitness.
+    outcome: I intend to ride a bicycle or train on an indoor bike.
+    includes:
+      - Riding for fitness without a chosen style
+      - Bike commuting for cardio
+    excludes:
+      - Running or rowing cardio (use sibling endurance nodes)
+      - Bicycle repair errands without riding (abstain)
+    examples:
+      - Go cycling
+      - Bike commute round trip for cardio
+      - Get back into cycling
+      - Ride my bike to work
+      - Cycle three times this week
+    governance: null
+  - id: physical/endurance/cycling/gravel-and-bikepacking
+    name: Gravel and Bikepacking
+    category: physical
+    parent: physical/endurance/cycling
+    description: Mixed-surface gravel endurance riding and self-supported multi-day cycling routes.
+    outcome: I intend to ride long mixed-surface routes self-supported.
+    includes:
+      - Mixed-surface gravel endurance riding
+      - Self-supported multi-day cycling routes
+    excludes:
+      - Off-road singletrack handling (use physical/endurance/cycling/mountain-biking)
+      - Multi-day overnight wilderness trekking with full pack systems (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+    examples:
+      - Ride a 60 km gravel loop on 40 mm tires
+      - Pack frame bags for an overnight bike trip
+      - Plan water stops for a two-day dirt route
+      - Practice loose-gravel descents in the drops
+      - Test my bikepacking shelter on a local overnighter
+    governance: null
+  - id: physical/endurance/cycling/indoor-cycling-and-spin
+    name: Indoor Cycling and Spin
+    category: physical
+    parent: physical/endurance/cycling
+    description: Structured smart-trainer ERG sessions, FTP intervals, and indoor spin classes.
+    outcome: I intend to build bike fitness indoors.
+    includes:
+      - Structured smart-trainer ERG sessions and FTP intervals
+      - Indoor spin classes
+    excludes:
+      - Off-road singletrack handling (use physical/endurance/cycling/mountain-biking)
+      - Indoor Concept2 or water-rower split pacing (use physical/endurance/swimming-and-rowing/rowing-ergometer)
+    examples:
+      - Do a 45-minute ERG workout on the smart trainer
+      - Take a spin class at the studio
+      - Ride 2x20 at FTP on Zwift
+      - Repeat a ramp test to reset my FTP
+      - Spin easy on the exercise bike for thirty minutes
+      - Forty-five minute indoor spin ride
+      - Threshold cadence intervals on stationary trainer
+    governance: null
+  - id: physical/endurance/cycling/mountain-biking
+    name: Mountain Biking
+    category: physical
+    parent: physical/endurance/cycling
+    description: Off-road singletrack handling, technical descents, and cross-country trail cycling.
+    outcome: I intend to ride technical trails with control.
+    includes:
+      - Off-road singletrack handling and technical descents
+      - Cross-country trail cycling
+    excludes:
+      - Paved endurance rides and peloton drafting (use physical/endurance/cycling/road-cycling)
+      - Outdoor trail trekking and elevation climbs (use physical/movement/hiking)
+    examples:
+      - Session a rock garden until it is smooth
+      - Ride blue singletrack at the trail center
+      - Practice bunny hops and manuals
+      - Drill cornering on flat and bermed turns
+      - Descend with my dropper post down
+    governance: null
+  - id: physical/endurance/cycling/road-cycling
+    name: Road Cycling
+    category: physical
+    parent: physical/endurance/cycling
+    description: Paved endurance rides, peloton drafting, climbing repeats, and century preparation.
+    outcome: I intend to ride farther and faster on the road.
+    includes:
+      - Paved endurance rides and peloton drafting
+      - Climbing repeats and century preparation
+    excludes:
+      - Off-road singletrack handling (use physical/endurance/cycling/mountain-biking)
+      - Road and trail (use physical/endurance/running)
+    examples:
+      - Ride 80 km with the club on Sunday
+      - Do hill repeats on the local climb
+      - Practice riding in a paceline
+      - Prepare for a century ride in June
+      - Hold a steady endurance pace for three hours on tarmac
+      - Road bike climb along the river loop
+      - Crush a twenty-mile road ride at tempo pace
+      - Ride sixty kilometres over rolling hills
+    governance: null
+  - id: physical/endurance/high-intensity-interval-training
+    name: High-Intensity Interval Training
+    category: physical
+    parent: physical/endurance
+    description: Structured anaerobic intervals, Tabata blocks, and VO2-max threshold conditioning circuits.
+    outcome: I intend to raise my anaerobic and aerobic ceiling with intervals.
+    includes:
+      - Structured anaerobic intervals and Tabata blocks
+      - VO2-max threshold conditioning circuits
+    excludes:
+      - Rhythmic single-under and double-under (use physical/endurance/jump-rope-conditioning)
+      - Diaphragmatic breathing and nasal-breathing endurance drills (use physical/movement/breathwork-conditioning)
+    examples:
+      - Do eight rounds of Tabata burpees
+      - Finish a 20-minute HIIT circuit
+      - Run 30/30 intervals on the assault bike
+      - Complete a four-by-four VO2 max block
+      - Do an EMOM of thrusters and sprints
+    governance: null
+  - id: physical/endurance/jump-rope-conditioning
+    name: Jump Rope Conditioning
+    category: physical
+    parent: physical/endurance
+    description: Rhythmic single-under, double-under, and footwork jump rope intervals for aerobic stamina.
+    outcome: I intend to build stamina and footwork with a rope.
+    includes:
+      - Rhythmic single-under and double-under
+      - Footwork jump rope intervals for aerobic stamina
+    excludes:
+      - Structured anaerobic intervals (use physical/endurance/high-intensity-interval-training)
+      - Local park trails and elevation loops (use physical/movement/hiking/day-hiking-and-trail-fitness)
+    examples:
+      - Skip rope for ten one-minute rounds
+      - Learn double-unders
+      - Practice the boxer step for five minutes
+      - String together 100 unbroken singles
+      - Alternate criss-cross and side swings
+    governance: null
+  - id: physical/endurance/rucking
+    name: Rucking
+    category: physical
+    parent: physical/endurance
+    description: Weighted backpack marching over varied terrain for low-impact aerobic work capacity.
+    outcome: I intend to walk far under load without injury.
+    includes:
+      - Weighted backpack marching over varied terrain for low-impact aerobic work capacity
+    excludes:
+      - Low-impact aquatic lap swimming and rowing ergometer endurance workouts (use physical/endurance/swimming-and-rowing)
+      - Multi-day overnight wilderness trekking with full pack systems (use physical/outdoor-and-adventure/backpacking-and-thru-hiking)
+    examples:
+      - Ruck five miles with a 30 lb pack
+      - Add five pounds to my weekly ruck
+      - Test boots on a loaded two-hour march
+      - Join a GORUCK event
+      - Keep a 15-minute mile pace while rucking
+    governance: null
+  - id: physical/endurance/running
+    name: Running
+    category: physical
+    parent: physical/endurance
+    description: Road, trail, treadmill, and track running for pace, distance, and race preparation.
+    outcome: I intend to go running or train for a running distance.
+    includes:
+      - Running without a chosen distance or surface
+      - Starting or returning to a running habit
+    excludes:
+      - Casual walking or trail hiking (use physical/movement/walking or physical/movement/hiking)
+      - Cycling or swimming cardio (use sibling endurance nodes)
+    examples:
+      - Go for a run
+      - Five-kilometer tempo jog in the park
+      - Go jogging
+      - Start couch to 5k
+      - Run three times this week
+    governance: null
+  - id: physical/endurance/running/road-and-distance-running
+    name: Road and Distance Running
+    category: physical
+    parent: physical/endurance/running
+    description: Paved 5K to marathon mileage, tempo runs, and long slow distance preparation.
+    outcome: I intend to cover longer distances on the road.
+    includes:
+      - Paved 5K to marathon mileage and tempo runs
+      - Long slow distance preparation
+    excludes:
+      - Off-road technical singletrack running (use physical/endurance/running/trail-and-ultra-running)
+      - Paced 800m to 10,000m oval track racing (use physical/sports-and-athletics/track-and-field/middle-and-long-distance-track)
+    examples:
+      - Run a long slow 16 km on Sunday
+      - Follow week six of my marathon plan
+      - Run a tempo 8 km on pavement
+      - Finish a half marathon under two hours
+      - Jog an easy 5 km around the neighborhood
+      - Half-marathon long slow distance run
+    governance: null
+  - id: physical/endurance/running/speedwork-and-interval-running
+    name: Speedwork and Interval Running
+    category: physical
+    parent: physical/endurance/running
+    description: Repeats, fartleks, hill sprints, and threshold intervals improving running economy.
+    outcome: I intend to run faster with better economy.
+    includes:
+      - Repeats and fartleks
+      - Hill sprints and threshold intervals improving running economy
+    excludes:
+      - Off-road technical singletrack running (use physical/endurance/running/trail-and-ultra-running)
+      - Block starts and acceleration mechanics (use physical/sports-and-athletics/track-and-field/sprinting-and-hurdles)
+    examples:
+      - Run eight 400 m repeats at 5K pace
+      - Do six hill sprints
+      - Finish a fartlek with ten surges
+      - Run three one-mile threshold repeats
+      - Add strides after an easy run
+      - Track intervals eight by four hundred meters
+      - Treadmill hill sprint progression
+    governance: null
+  - id: physical/endurance/running/trail-and-ultra-running
+    name: Trail and Ultra Running
+    category: physical
+    parent: physical/endurance/running
+    description: Off-road technical singletrack running, elevation gain pacing, and ultramarathon endurance.
+    outcome: I intend to run long on trails and hills.
+    includes:
+      - Off-road technical singletrack running and elevation gain pacing
+      - Ultramarathon endurance
+    excludes:
+      - Paved 5K to marathon mileage (use physical/endurance/running/road-and-distance-running)
+      - Hybrid running and obstacle-rig mastery combining grip endurance with trail speed (use physical/sports-and-athletics/obstacle-course-racing)
+    examples:
+      - Run 20 km of singletrack with 800 m of climbing
+      - Practice eating on a four-hour trail run
+      - Train for a 50K ultramarathon
+      - Power-hike the steep sections of a mountain run
+      - Run downhill on technical rock
+    governance: null
+  - id: physical/endurance/stair-and-incline-conditioning
+    name: Stair and Incline Conditioning
+    category: physical
+    parent: physical/endurance
+    description: Stair climber, stadium steps, and steep uphill incline intervals for lower-body cardio.
+    outcome: I intend to build leg endurance on stairs and hills.
+    includes:
+      - Stair climber and stadium steps
+      - Steep uphill incline intervals for lower-body cardio
+    excludes:
+      - Rhythmic single-under and double-under (use physical/endurance/jump-rope-conditioning)
+      - Unilateral dumbbell bench and incline pressing for upper-chest and shoulder balance (use physical/strength-training/bench-press/dumbbell-and-incline-pressing)
+    examples:
+      - Climb the stadium steps for 20 minutes
+      - Do a 12-3-30 treadmill session
+      - Use the stair climber at level eight
+      - Walk ten flights at the office twice
+      - Repeat the hill staircase ten times
+    governance: null
+  - id: physical/endurance/swimming-and-rowing
+    name: Swimming and Rowing
+    category: physical
+    parent: physical/endurance
+    description: Low-impact aquatic lap swimming and rowing ergometer endurance workouts.
+    outcome: I intend to swim laps or row for cardiovascular conditioning.
+    includes:
+      - Water cardio that combines swimming and rowing
+      - Learning to swim
+    excludes:
+      - Watching someone else swim or photographing a pool lesson (abstain)
+      - Barbell or cable back rows for hypertrophy (use physical/strength-training/pulling-and-back)
+    examples:
+      - Go swimming
+      - Take an adult swimming lesson
+      - Learn to swim better
+      - Swim twice a week
+      - Mix swimming and rowing for cardio
+    governance: null
+  - id: physical/endurance/swimming-and-rowing/lap-swimming
+    name: Lap Swimming
+    category: physical
+    parent: physical/endurance/swimming-and-rowing
+    description: Pool freestyle, breaststroke, backstroke, and butterfly endurance sets and stroke drills.
+    outcome: I intend to swim farther with better strokes.
+    includes:
+      - Pool freestyle and breaststroke
+      - Backstroke and butterfly endurance sets and stroke drills
+    excludes:
+      - Lake and river (use physical/endurance/swimming-and-rowing/open-water-swimming)
+      - Aquatic board and paddle (use physical/water-and-paddle-sports)
+    examples:
+      - Swim 40 lengths of freestyle
+      - Drill bilateral breathing with a pull buoy
+      - Practice flip turns
+      - Do a 10x100 m set on two minutes
+      - Clean up my breaststroke timing
+      - Freestyle pool laps for thirty minutes
+    governance: null
+  - id: physical/endurance/swimming-and-rowing/on-water-rowing
+    name: On-Water Rowing
+    category: physical
+    parent: physical/endurance/swimming-and-rowing
+    description: Sculling and sweep shell technique, crew synchronization, and regatta race conditioning.
+    outcome: I intend to row a shell well with a crew.
+    includes:
+      - Sculling and sweep shell technique and crew synchronization
+      - Regatta race conditioning
+    excludes:
+      - Pool freestyle and breaststroke (use physical/endurance/swimming-and-rowing/lap-swimming)
+      - Wind reading and sail trim (use physical/water-and-paddle-sports/sailing)
+    examples:
+      - Scull a single on the river at dawn
+      - Row steady state in an eight
+      - Practice blade work at the catch
+      - Race a head regatta with my crew
+      - Take a learn-to-row course at the boathouse
+    governance: null
+  - id: physical/endurance/swimming-and-rowing/open-water-swimming
+    name: Open Water Swimming
+    category: physical
+    parent: physical/endurance/swimming-and-rowing
+    description: Lake, river, and ocean distance swimming with sighting, currents, and cold-water pacing.
+    outcome: I intend to swim confidently in lakes and the sea.
+    includes:
+      - Lake, river and ocean distance swimming with sighting
+      - Currents and cold-water pacing
+    excludes:
+      - Pool freestyle and breaststroke (use physical/endurance/swimming-and-rowing/lap-swimming)
+      - Aquatic board and paddle (use physical/water-and-paddle-sports)
+    examples:
+      - Swim a mile in the lake with a tow float
+      - Practice sighting every eight strokes
+      - Acclimatize to 14 degree water
+      - Enter an open water race
+      - Swim along the shoreline with a buddy
+      - Open-water endurance swim drill
+    governance: null
+  - id: physical/endurance/swimming-and-rowing/rowing-ergometer
+    name: Rowing Ergometer
+    category: physical
+    parent: physical/endurance/swimming-and-rowing
+    description: Indoor Concept2 or water-rower split pacing, 2K testing, and steady-state erg workouts.
+    outcome: I intend to get stronger and fitter on the rowing machine.
+    includes:
+      - Indoor Concept2 or water-rower split pacing and 2K testing
+      - Steady-state erg workouts
+    excludes:
+      - Sculling and sweep shell technique (use physical/endurance/swimming-and-rowing/on-water-rowing)
+      - Structured smart-trainer ERG sessions (use physical/endurance/cycling/indoor-cycling-and-spin)
+    examples:
+      - Row a 2K test on the Concept2
+      - Do 5x500 m on the erg
+      - Row 30 minutes at 20 strokes per minute
+      - Work on my drive sequence on the rowing machine
+      - Beat my 5K erg split
+      - Five-kilometer ergometer rowing piece
+      - Two-thousand-meter rowing split benchmark
+    governance: null
+  - id: physical/endurance/triathlon-and-multisport
+    name: Triathlon and Multisport
+    category: physical
+    parent: physical/endurance
+    description: Combined swim-bike-run brick workouts, transitions, and multisport race conditioning.
+    outcome: I intend to train three sports into one race.
+    includes:
+      - Combined swim-bike-run brick workouts and transitions
+      - Multisport race conditioning
+    excludes:
+      - Road and trail (use physical/endurance/running)
+      - Off-road technical singletrack running (use physical/endurance/running/trail-and-ultra-running)
+    examples:
+      - Do a bike-to-run brick workout
+      - Practice T1 and T2 transitions
+      - Follow a sprint triathlon plan
+      - Rehearse race-day fueling for a 70.3
+      - Swim, bike and run in one weekend block
+    governance: null
+  - id: physical/endurance/zone-2-aerobic-base
+    name: Zone 2 Aerobic Base
+    category: physical
+    parent: physical/endurance
+    description: Low-intensity steady-state aerobic sessions building mitochondrial density and cardiac efficiency.
+    outcome: I intend to build my aerobic base at low intensity.
+    includes:
+      - Low-intensity steady-state aerobic sessions building mitochondrial density
+      - Cardiac efficiency
+    excludes:
+      - Structured anaerobic intervals (use physical/endurance/high-intensity-interval-training)
+      - Tracking heart-rate variability (use physical/sleep-and-recovery/autonomic-recovery-and-hrv)
+    examples:
+      - Keep my heart rate under 140 for an hour
+      - Do three zone 2 sessions this week
+      - Track cardiac drift on a long easy effort
+      - Pass the talk test on every easy session
+      - Hold 60 minutes of steady low-intensity cardio
+    governance: null

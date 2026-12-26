@@ -1,0 +1,706 @@
+nodes:
+  - id: physical/sports-and-athletics
+    name: Sports and Athletics
+    category: physical
+    parent: null
+    description: Competitive, recreational, and skill-based athletic sports outside solo gym or cardio routines.
+    outcome: I intend to play or train in an athletic sport.
+    includes:
+      - General multi-sport athletic play, agility drills, and recreational league participation
+      - Skill sports not covered by a single child node
+    excludes:
+      - Watching sports on television or attending a game as a spectator (abstain)
+      - Solo running, cycling, swimming (use physical/endurance) or lifting (use physical/strength-training)
+      - Weight-room resistance training, even phrased as a 'leg day' or 'chest day' (use physical/strength-training)
+    examples:
+      - Cone agility and footwork drills on the field
+      - Play a recreational pickup sport at the park
+      - Train athletic hand-eye coordination drills
+      - Join weekend intramural athletic scrimmage
+      - Skiing or snowboarding day on the slopes
+    governance: null
+  - id: physical/sports-and-athletics/agility-and-speed-conditioning
+    name: Agility and Speed Conditioning
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Cone drills, deceleration mechanics, lateral quickness, and multi-directional field athleticism.
+    outcome: I intend to move quickly in every direction.
+    includes:
+      - Cone drills and deceleration mechanics
+      - Lateral quickness and multi-directional field athleticism
+    excludes:
+      - Running and jumping (use physical/sports-and-athletics/track-and-field)
+      - Box jumps and medicine ball throws (use physical/strength-training/plyometrics-and-explosive-power)
+    examples:
+      - Run ladder drills
+      - Do a 5-10-5 shuttle
+      - Practice deceleration and cutting
+      - Drill lateral bounds
+      - Do reaction-ball work
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing
+    name: Martial Arts and Climbing
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Combat sport sparring, martial arts technique, indoor bouldering, and rock climbing.
+    outcome: I intend to train martial arts or go climbing.
+    includes:
+      - Cross-training across several combat sports
+      - Combat or climbing gym visits without a chosen discipline
+    excludes:
+      - Ball, field, and racket games (use physical/sports-and-athletics/team-and-racket-sports)
+      - Hiking mountain trails without technical climbing (use physical/movement/hiking)
+      - Dedicated boxing, Brazilian jiu-jitsu, bouldering, or roped sport/trad climbing sessions (use the dedicated child
+        nodes)
+    examples:
+      - Mixed climbing and martial arts conditioning session
+      - Choose a martial art to start
+      - Go sparring at the fight gym
+      - Try a new combat sport
+      - Cross-train climbing and grappling
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/bouldering
+    name: Bouldering
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Unroped short-wall rock climbing over crash pads emphasizing finger strength, body tension, heel hooks, dynamic
+      moves, and sequence beta.
+    outcome: I intend to solve harder bouldering problems with stronger fingers and cleaner body tension.
+    includes:
+      - Indoor bouldering gym circuits, outdoor crash-pad projecting, and MoonBoard sessions
+      - Hangboard finger-strength conditioning, footwork precision, and crux beta reading
+    excludes:
+      - Roped top-rope, lead sport, or trad multipitch climbing (use physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing)
+      - Combat sports like boxing or grappling (use physical/sports-and-athletics/martial-arts-and-climbing/boxing)
+    examples:
+      - Project a steep V5 overhang boulder problem working out the heel-hook beta
+      - Run a quiet-feet technical slab bouldering warmup across twelve problems
+      - Complete a structured 20mm edge hangboard repeaters session for crimp strength
+      - Spot a partner and stack crash pads at an outdoor granite boulder field
+      - Attempt three benchmark Kilter Board problems focusing on core tension
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/boxing
+    name: Boxing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Stand-up punching combat craft: boxing stance, footwork pivots, jab-cross-hook combinations, heavy-bag rounds,
+      pad work, and defensive slips.'
+    outcome: I intend to sharpen boxing footwork, crisp striking combinations, and defensive head movement.
+    includes:
+      - Shadowboxing rounds, heavy-bag intervals, focus-mitt combinations, and light sparring
+      - Slip-and-counter defense, guard discipline, and ring-cutting footwork drills
+    excludes:
+      - Ground grappling, guard passes, and joint submissions (use physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu)
+      - Rock climbing or bouldering sessions (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+    examples:
+      - Complete six three-minute heavy-bag rounds drilling jab-cross-lead-hook combos
+      - Work slip-roll defensive head movement with a coach on focus mitts
+      - Shadowbox three rounds focusing strictly on balanced pivots and high guard
+      - Practice double-end bag rhythm and hand-eye timing between conditioning rounds
+      - Spar four controlled technical rounds emphasizing distance and jab feints
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu
+    name: Brazilian Jiu-Jitsu
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Gi and no-gi ground grappling martial art: guard retention, sweeps, positional passes, pin escapes, submission
+      mechanics, and live rolling.'
+    outcome: I intend to develop composed leverage, positional control, and grappling fluency on the mat.
+    includes:
+      - Drilling guard passes, side-control escapes, sweeps, chokes, and joint locks
+      - Positional sparring and live gi or no-gi open-mat rolling rounds
+    excludes:
+      - Stand-up boxing punches and heavy-bag rounds (use physical/sports-and-athletics/martial-arts-and-climbing/boxing)
+      - Wall climbing or bouldering (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+    examples:
+      - Drill hip-escape mount exits and scissor sweeps during evening gi class
+      - Roll five five-minute no-gi sparring rounds focusing on guard retention
+      - Practice knee-cut guard passing sequences with a drilling partner
+      - Review back-control hand-fighting details before open-mat rounds
+      - Work underhook half-guard entries and sweep timing from bottom position
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/fencing
+    name: Fencing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Foil, epee, and sabre blade work, lunging distance, parries, and bout tactics.
+    outcome: I intend to fence with good distance and blade work.
+    includes:
+      - Foil, epee and sabre blade work
+      - Lunging distance, parries and bout tactics
+    excludes:
+      - 'Stand-up punching combat craft: boxing stance (use physical/sports-and-athletics/martial-arts-and-climbing/boxing)'
+      - Passing and route running (use physical/sports-and-athletics/team-and-racket-sports/rugby-and-american-football)
+    examples:
+      - Practice foil parry-ripostes
+      - Drill advance-lunge footwork
+      - Fence three epee bouts
+      - Take a sabre lesson
+      - Review video of my last bout
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/judo
+    name: Judo
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Off-balancing throws, grip fighting, breakfalls, and standing-to-ground transitions.
+    outcome: I intend to throw and fall safely.
+    includes:
+      - Off-balancing throws and grip fighting
+      - Breakfalls and standing-to-ground transitions
+    excludes:
+      - 'Gi and no-gi ground grappling martial art: guard retention (use physical/sports-and-athletics/martial-arts-and-climbing/brazilian-jiu-jitsu)'
+      - Bar and beam (use physical/gymnastics-and-acrobatics/artistic-gymnastics)
+    examples:
+      - Drill osoto gari with a partner
+      - Practice breakfalls
+      - Work on grip fighting
+      - Do randori rounds
+      - Study transitions to pins
+      - Practice judo breakfalls and throwing mechanics on the dojo mat
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/karate-and-taekwondo
+    name: Karate and Taekwondo
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Traditional forms, precision kicks, striking mechanics, and point-sparring footwork.
+    outcome: I intend to sharpen forms and kicks.
+    includes:
+      - Traditional forms and precision kicks
+      - Striking mechanics and point-sparring footwork
+    excludes:
+      - Punches and kicks (use physical/sports-and-athletics/martial-arts-and-climbing/muay-thai-and-kickboxing)
+      - Slow meditative martial forms (use physical/movement/tai-chi-and-qigong)
+    examples:
+      - Practice Heian Shodan kata
+      - Drill roundhouse kicks on the pad
+      - Prepare for my green belt test
+      - Learn a taekwondo poomsae
+      - Do point sparring
+      - Karate kata sequence and timing drills
+      - Taekwondo kicking combinations and footwork sparring
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/mixed-martial-arts
+    name: Mixed Martial Arts
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Integrated striking, cage wrestling, and ground-and-pound fight-sport training.
+    outcome: I intend to combine striking and grappling.
+    includes:
+      - Integrated striking and cage wrestling
+      - Ground-and-pound fight-sport training
+    excludes:
+      - Punches and kicks (use physical/sports-and-athletics/martial-arts-and-climbing/muay-thai-and-kickboxing)
+      - Slow meditative martial forms (use physical/movement/tai-chi-and-qigong)
+    examples:
+      - Drill takedowns off the jab
+      - Do MMA sparring rounds
+      - Practice cage wall work
+      - Work ground-and-pound on the dummy
+      - Train in 4 oz gloves
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/muay-thai-and-kickboxing
+    name: Muay Thai and Kickboxing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Punches, kicks, knees, elbows, clinch control, and pad or sparring rounds.
+    outcome: I intend to strike with fists, kicks, knees and elbows.
+    includes:
+      - Punches, kicks and knees
+      - Elbows, clinch control and pad or sparring rounds
+    excludes:
+      - Traditional forms and precision kicks (use physical/sports-and-athletics/martial-arts-and-climbing/karate-and-taekwondo)
+      - Ballistic swings and Turkish get-ups (use physical/strength-training/kettlebell-training)
+    examples:
+      - Do five pad rounds
+      - Drill low kicks and checks
+      - Practice clinch knees
+      - Shadowbox with teeps
+      - Attend kickboxing class
+      - Muay Thai pad work and clinching class
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/sport-and-trad-climbing
+    name: Sport and Trad Climbing
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: 'Roped climbing on bolted sport routes and traditional gear-protected cliffs: lead belaying, clipping quickdraws,
+      cam placement, and multipitch anchors.'
+    outcome: I intend to climb roped sport and trad routes with solid rope systems and endurance.
+    includes:
+      - Lead clipping practice, dynamic lead belaying, cleaning anchors, and rappelling
+      - Placing cams and nuts, building equalized trad anchors, and route endurance
+    excludes:
+      - Short unroped bouldering over crash pads (use physical/sports-and-athletics/martial-arts-and-climbing/bouldering)
+      - Glacier snow and crampon mountaineering (use physical/outdoor-and-adventure/mountaineering-and-alpinism)
+    examples:
+      - Lead four 5.10 bolted sport routes at the crag practicing smooth quickdraw clips
+      - Practice building equalized three-piece trad gear anchors at ground level
+      - Take controlled practice lead falls with a partner to refine soft belay catches
+      - Run endurance laps on a fifty-foot top-rope wall to build forearm stamina
+      - Rehearse multipitch belay transitions and backup-knot rappels before a cliff trip
+    governance: null
+  - id: physical/sports-and-athletics/martial-arts-and-climbing/wrestling
+    name: Wrestling
+    category: physical
+    parent: physical/sports-and-athletics/martial-arts-and-climbing
+    description: Takedown entries, hand fighting, top control, mat returns, and folkstyle or freestyle drilling.
+    outcome: I intend to control an opponent from takedown to mat.
+    includes:
+      - Takedown entries, hand fighting and top control
+      - Mat returns and folkstyle or freestyle drilling
+    excludes:
+      - Integrated striking and cage wrestling (use physical/sports-and-athletics/martial-arts-and-climbing/mixed-martial-arts)
+      - Backhand and forehand throws (use physical/sports-and-athletics/team-and-racket-sports/ultimate-frisbee)
+    examples:
+      - Drill double-leg entries
+      - Practice sprawls
+      - Work on hand fighting
+      - Do mat returns
+      - Wrestle live goes
+    governance: null
+  - id: physical/sports-and-athletics/obstacle-course-racing
+    name: Obstacle Course Racing
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Hybrid running and obstacle-rig mastery combining grip endurance with trail speed.
+    outcome: I intend to run and beat obstacles.
+    includes:
+      - Hybrid running
+      - Obstacle-rig mastery combining grip endurance with trail speed
+    excludes:
+      - Cone drills and deceleration mechanics (use physical/sports-and-athletics/agility-and-speed-conditioning)
+      - Paved endurance rides and peloton drafting (use physical/endurance/cycling/road-cycling)
+    examples:
+      - Train for a Spartan Race
+      - Practice the monkey bars and rig
+      - Climb a rope three times
+      - Carry a bucket uphill
+      - Mix 800 m runs with burpees
+    governance: null
+  - id: physical/sports-and-athletics/self-defense
+    name: Self-Defense
+    category: physical
+    parent: physical/sports-and-athletics
+    description: 'Practical personal safety training: escapes, striking basics, awareness, and scenario drills.'
+    outcome: I intend to be able to protect myself.
+    includes:
+      - Escapes from grabs, basic strikes and scenario drills
+      - Situational awareness and Krav Maga classes
+    excludes:
+      - Competitive combat sports (use physical/sports-and-athletics/martial-arts-and-climbing)
+      - Emergency medical response (use physical/preventive-health/first-aid-and-emergency-readiness)
+    examples:
+      - Take a self-defense class
+      - Practice escaping a wrist grab
+      - Go to Krav Maga
+      - Drill situational awareness
+      - Learn to break a choke hold
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports
+    name: Team and Racket Sports
+    category: physical
+    parent: physical/sports-and-athletics
+    description: Court and field games including basketball, soccer, volleyball, tennis, pickleball, and badminton.
+    outcome: I intend to play or drill a team or racket sport.
+    includes:
+      - Joining leagues or trying several court and field games
+      - Team practice without a named sport
+    excludes:
+      - Combat sports or climbing (use physical/sports-and-athletics/martial-arts-and-climbing)
+      - Spectating a professional basketball or soccer broadcast (abstain)
+    examples:
+      - Join a recreational sports league
+      - Go to team practice
+      - Play a game with the office team
+      - Find a local team to play for
+      - Try a new racket sport
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/badminton
+    name: Badminton
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Overhead clears, drop shots, net play, smash technique, and court agility.
+    outcome: I intend to play faster, smarter badminton.
+    includes:
+      - Overhead clears, drop shots and net play
+      - Smash technique and court agility
+    excludes:
+      - Groundstrokes and serve mechanics (use physical/sports-and-athletics/team-and-racket-sports/tennis)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Practice overhead clears
+      - Work on net shots
+      - Play doubles at the hall
+      - Drill smash and recover
+      - Improve my split step
+      - Badminton footwork and smash drills
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/baseball-and-softball
+    name: Baseball and Softball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Batting mechanics, pitching, fielding drills, baserunning, and diamond team play.
+    outcome: I intend to hit, throw and field better.
+    includes:
+      - Batting mechanics, pitching and fielding drills
+      - Baserunning and diamond team play
+    excludes:
+      - Batting technique and seam and spin bowling (use physical/sports-and-athletics/team-and-racket-sports/cricket)
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+    examples:
+      - Take fifty swings in the batting cage
+      - Practice ground balls
+      - Play in the softball league
+      - Work on my changeup
+      - Run the bases at practice
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/basketball
+    name: Basketball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Shooting mechanics, ball handling, court spacing, and pickup or league basketball games.
+    outcome: I intend to shoot and play better basketball.
+    includes:
+      - Shooting mechanics and ball handling
+      - Court spacing and pickup or league basketball games
+    excludes:
+      - Indoor and beach serving and passing (use physical/sports-and-athletics/team-and-racket-sports/volleyball)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Make 100 free throws
+      - Drill left-hand dribbling
+      - Play pickup at the gym
+      - Work on corner threes
+      - Practice the pick and roll
+      - Pickup basketball run at the community gym
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/cricket
+    name: Cricket
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Batting technique, seam and spin bowling, wicketkeeping, and match strategy.
+    outcome: I intend to bat, bowl and field better.
+    includes:
+      - Batting technique and seam and spin bowling
+      - Wicketkeeping and match strategy
+    excludes:
+      - Batting mechanics and pitching (use physical/sports-and-athletics/team-and-racket-sports/baseball-and-softball)
+      - Cue-ball English and shot geometry (use physical/target-and-precision-sports/billiards-and-snooker)
+    examples:
+      - Have a net session on the forward defence
+      - Bowl six overs of leg spin
+      - Practice slip catching
+      - Play a weekend T20
+      - Work on my cover drive
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/field-hockey-and-handball
+    name: Field Hockey and Handball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Turf hockey drag flicks and penalty corners, handball court movement, and jump shots.
+    outcome: I intend to play turf hockey or team handball well.
+    includes:
+      - Turf hockey drag flicks and penalty corners and handball court movement
+      - Jump shots
+    excludes:
+      - Cradling and stick passing (use physical/sports-and-athletics/team-and-racket-sports/lacrosse)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Practice drag flicks on astroturf
+      - Learn the penalty corner routine
+      - Work on handball jump shots
+      - Play a handball match at the sports hall
+      - Practice the three-step rule in handball
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/lacrosse
+    name: Lacrosse
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Cradling, stick passing, dodging, shooting, and field or box lacrosse scrimmages.
+    outcome: I intend to pass, dodge and shoot in lacrosse.
+    includes:
+      - Cradling, stick passing and dodging
+      - Shooting and field or box lacrosse scrimmages
+    excludes:
+      - Turf hockey drag flicks and penalty corners (use physical/sports-and-athletics/team-and-racket-sports/field-hockey-and-handball)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Do wall ball for 15 minutes
+      - Practice cradling with both hands
+      - Drill split dodges
+      - Scrimmage with the lacrosse club
+      - Work on shooting on the run
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/padel
+    name: Padel
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Glass-wall rebounds, lob placement, and partnered doubles court strategy.
+    outcome: I intend to play good padel doubles.
+    includes:
+      - Glass-wall rebounds and lob placement
+      - Partnered doubles court strategy
+    excludes:
+      - Walled-court shot placement and T-position control (use physical/sports-and-athletics/team-and-racket-sports/squash-and-racquetball)
+      - Cue-ball English and shot geometry (use physical/target-and-precision-sports/billiards-and-snooker)
+    examples:
+      - Practice the bandeja
+      - Learn to play off the back glass
+      - Book a padel court with friends
+      - Work on lobs
+      - Play a padel tournament
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/pickleball
+    name: Pickleball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Dinking, third-shot drops, kitchen positioning, and recreational or tournament pickleball.
+    outcome: I intend to win more points at the kitchen.
+    includes:
+      - Dinking and third-shot drops
+      - Kitchen positioning and recreational or tournament pickleball
+    excludes:
+      - Shooting mechanics and ball handling (use physical/sports-and-athletics/team-and-racket-sports/basketball)
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+    examples:
+      - Practice third-shot drops
+      - Dink cross-court for ten minutes
+      - Play open-play pickleball
+      - Work on my serve depth
+      - Enter a doubles pickleball ladder
+      - Pickleball doubles match with partners
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/rugby-and-american-football
+    name: Rugby and American Football
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Passing, route running, set-piece execution, flag or contact field tactics.
+    outcome: I intend to play the oval-ball game well.
+    includes:
+      - Passing and route running
+      - Set-piece execution and flag or contact field tactics
+    excludes:
+      - Ball control and passing drills (use physical/sports-and-athletics/team-and-racket-sports/soccer)
+      - Foil and epee (use physical/sports-and-athletics/martial-arts-and-climbing/fencing)
+    examples:
+      - Practice spiral passes
+      - Run route trees with the quarterback
+      - Drill lineout throws
+      - Play flag football
+      - Work on safe tackling
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/soccer
+    name: Soccer
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Ball control, passing drills, tactical positioning, and small-sided or full-field soccer.
+    outcome: I intend to control and move the ball better.
+    includes:
+      - Ball control and passing drills
+      - Tactical positioning and small-sided or full-field soccer
+    excludes:
+      - Shooting mechanics and ball handling (use physical/sports-and-athletics/team-and-racket-sports/basketball)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Juggle the ball 50 times
+      - Play five-a-side
+      - Practice weak-foot passing
+      - Do a rondo with the team
+      - Take twenty penalties
+      - Evening recreational soccer league game
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/squash-and-racquetball
+    name: Squash and Racquetball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Walled-court shot placement, T-position control, and high-tempo rally conditioning.
+    outcome: I intend to control the T and the rally.
+    includes:
+      - Walled-court shot placement and T-position control
+      - High-tempo rally conditioning
+    excludes:
+      - Overhead clears and drop shots (use physical/sports-and-athletics/team-and-racket-sports/badminton)
+      - Cone drills and deceleration mechanics (use physical/sports-and-athletics/agility-and-speed-conditioning)
+    examples:
+      - Drill straight drives
+      - Play a squash ladder match
+      - Practice the boast
+      - Work on racquetball serves
+      - Ghost for ten minutes on court
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/table-tennis
+    name: Table Tennis
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Spin serves, topspin loops, paddle angles, and rapid-reflex table rallies.
+    outcome: I intend to spin and react faster.
+    includes:
+      - Spin serves and topspin loops
+      - Paddle angles and rapid-reflex table rallies
+    excludes:
+      - Groundstrokes and serve mechanics (use physical/sports-and-athletics/team-and-racket-sports/tennis)
+      - Cue-ball English and shot geometry (use physical/target-and-precision-sports/billiards-and-snooker)
+    examples:
+      - Practice topspin loops
+      - Serve with sidespin
+      - Play in the ping pong league
+      - Drill forehand-backhand transitions
+      - Learn to read spin
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/tennis
+    name: Tennis
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Groundstrokes, serve mechanics, net volleys, footwork, and singles or doubles match play.
+    outcome: I intend to play better tennis.
+    includes:
+      - Groundstrokes, serve mechanics and net volleys
+      - Footwork and singles or doubles match play
+    excludes:
+      - Overhead clears and drop shots (use physical/sports-and-athletics/team-and-racket-sports/badminton)
+      - Full-swing mechanics and chipping (use physical/target-and-precision-sports/golf)
+    examples:
+      - Hit 100 serves
+      - Take a tennis lesson
+      - Work on my backhand slice
+      - Play a singles match
+      - Drill approach shots and volleys
+      - Play tennis singles at the neighborhood courts
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/ultimate-frisbee
+    name: Ultimate Frisbee
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Backhand and forehand throws, cutting lanes, zone defense, and spirited disc matches.
+    outcome: I intend to throw and cut better in ultimate.
+    includes:
+      - Backhand and forehand throws and cutting lanes
+      - Zone defense and spirited disc matches
+    excludes:
+      - Overhead clears and drop shots (use physical/sports-and-athletics/team-and-racket-sports/badminton)
+      - Backhand and forehand disc throws (use physical/target-and-precision-sports/disc-golf)
+    examples:
+      - Practice forehand flicks
+      - Drill endzone cuts
+      - Play pickup ultimate
+      - Learn a zone cup defense
+      - Throw 100 backhands
+    governance: null
+  - id: physical/sports-and-athletics/team-and-racket-sports/volleyball
+    name: Volleyball
+    category: physical
+    parent: physical/sports-and-athletics/team-and-racket-sports
+    description: Indoor and beach serving, passing, setting, spiking, and team rotation play.
+    outcome: I intend to pass, set and hit better.
+    includes:
+      - Indoor and beach serving, passing and setting
+      - Spiking and team rotation play
+    excludes:
+      - Groundstrokes and serve mechanics (use physical/sports-and-athletics/team-and-racket-sports/tennis)
+      - Skating agility and puck handling (use physical/winter-and-snow-sports/ice-hockey)
+    examples:
+      - Pepper with a partner
+      - Practice jump serves
+      - Play beach volleyball doubles
+      - Work on my platform passing
+      - Drill approach timing
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field
+    name: Track and Field
+    category: physical
+    parent: physical/sports-and-athletics
+    description: 'Running, jumping, and throwing events: sprints, distance track, hurdles, jumps, and throws.'
+    outcome: I intend to train or compete in a track and field event.
+    includes:
+      - Track practice spanning several events
+      - Meets and general athletics training
+    excludes:
+      - Recreational jogging or marathon training outside a track program (use physical/endurance/running)
+      - Team field games like soccer or basketball (use physical/sports-and-athletics/team-and-racket-sports)
+    examples:
+      - Go to track practice
+      - Compete in a track meet
+      - Join a masters athletics club
+      - Train for the decathlon
+      - Warm up for the track meet
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field/jumping-events
+    name: Jumping Events
+    category: physical
+    parent: physical/sports-and-athletics/track-and-field
+    description: Long jump, triple jump, high jump, and pole vault approach and takeoff mechanics.
+    outcome: I intend to jump farther and higher.
+    includes:
+      - Long jump and triple jump
+      - High jump and pole vault approach and takeoff mechanics
+    excludes:
+      - Shot put and discus (use physical/sports-and-athletics/track-and-field/throwing-events)
+      - Acrobatic water entries and hurdle takeoffs (use physical/water-and-paddle-sports/springboard-and-platform-diving)
+    examples:
+      - Work on my long jump approach
+      - Drill high jump curves
+      - Practice triple jump phases
+      - Learn pole vault plant timing
+      - Measure ten standing broad jumps
+      - Drill long jump approach and takeoff
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field/middle-and-long-distance-track
+    name: Middle and Long Distance Track
+    category: physical
+    parent: physical/sports-and-athletics/track-and-field
+    description: Paced 800m to 10,000m oval track racing, tactical kicks, and steeplechase drills.
+    outcome: I intend to race the oval with tactics.
+    includes:
+      - Paced 800m to 10,000m oval track racing and tactical kicks
+      - Steeplechase drills
+    excludes:
+      - Block starts and acceleration mechanics (use physical/sports-and-athletics/track-and-field/sprinting-and-hurdles)
+      - Paved 5K to marathon mileage (use physical/endurance/running/road-and-distance-running)
+    examples:
+      - Race an 800 m
+      - Run 5x1000 m at 3K pace on the track
+      - Practice a finishing kick
+      - Prepare for a 5000 m race
+      - Drill steeplechase water jumps
+      - Run 400m repeats on the track
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field/sprinting-and-hurdles
+    name: Sprinting and Hurdles
+    category: physical
+    parent: physical/sports-and-athletics/track-and-field
+    description: Block starts, acceleration mechanics, max-velocity sprinting, and hurdle rhythm.
+    outcome: I intend to sprint at top speed.
+    includes:
+      - Block starts and acceleration mechanics
+      - Max-velocity sprinting and hurdle rhythm
+    excludes:
+      - Paced 800m to 10,000m oval track racing (use physical/sports-and-athletics/track-and-field/middle-and-long-distance-track)
+      - Repeats and fartleks (use physical/endurance/running/speedwork-and-interval-running)
+    examples:
+      - Practice block starts
+      - Run 6x60 m sprints
+      - Drill hurdle trail leg
+      - Work on max-velocity mechanics
+      - Time a flying 30
+      - Practice block starts for the 100m sprint
+      - Do hurdle mobility and technique work
+    governance: null
+  - id: physical/sports-and-athletics/track-and-field/throwing-events
+    name: Throwing Events
+    category: physical
+    parent: physical/sports-and-athletics/track-and-field
+    description: Shot put, discus, javelin, and hammer rotational power and release technique.
+    outcome: I intend to throw with power and technique.
+    includes:
+      - Shot put and discus
+      - Javelin and hammer rotational power and release technique
+    excludes:
+      - Long jump and triple jump (use physical/sports-and-athletics/track-and-field/jumping-events)
+      - Bar and beam (use physical/gymnastics-and-acrobatics/artistic-gymnastics)
+    examples:
+      - Practice the shot put glide
+      - Throw the discus from a full turn
+      - Work on javelin run-up
+      - Drill hammer winds
+      - Take ten standing throws
+      - Throw shot put with proper glide technique
+    governance: null

@@ -33,6 +33,7 @@ function run(...args: string[]): string {
 
 /** A one-time pairing code for the app, with every permission the app uses. */
 export const invite = (...allow: string[]) => run("invite", ...(allow.length ? ["--allow", ...allow] : []));
+export const passkeyInvite = () => run("invite", "--passkey");
 
 /** Give the task a policy under which the app's check-in waits for the owner (needs_owner). */
 export const requireOwnerFor = (title: string) => run("policy", "--title", title);

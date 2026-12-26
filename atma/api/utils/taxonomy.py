@@ -410,19 +410,53 @@ def _tree_view():
     return SoulTreeView.load_default()  # same resolution as the router: pack, path, bundled tree
 
 
+def _shards_mtime_key(index_path: Path) -> tuple:
+    try:
+        raw = index_path.read_text(encoding="utf-8")
+    except OSError:
+        return ()
+    if "shards:" not in raw:
+        return ()
+    shards: list[str] = []
+    in_shards = False
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_shards = stripped.startswith("shards:")
+            continue
+        if in_shards and stripped.startswith("- "):
+            item = stripped[2:].strip().strip("'\"")
+            if item:
+                shards.append(item)
+    stamps: list[tuple[str, int | None]] = []
+    for rel in shards:
+        shard_path = index_path.parent / rel
+        try:
+            stamps.append((rel, shard_path.stat().st_mtime_ns))
+        except OSError:
+            stamps.append((rel, None))
+    return tuple(stamps)
+
+
 def _tree_key() -> tuple:
     for name in ("ATMA_SOUL_TREE_PACK", "ATMA_SOUL_TREE_PATH"):
         raw = os.environ.get(name, "").strip()
         if raw:
             target = Path(raw).expanduser()
             try:
-                return (raw, target.stat().st_mtime)
+                index = _pack_member(target, "tree.yaml", "tree_file") if target.is_dir() else target
+                if index is None:
+                    return (raw, target.stat().st_mtime_ns, ())
+                return (raw, index.stat().st_mtime_ns, _shards_mtime_key(index))
             except OSError:
-                return (raw, None)
+                return (raw, None, ())
     try:
-        return ("", DEFAULT_TREE_PATH.stat().st_mtime)
+        return ("", DEFAULT_TREE_PATH.stat().st_mtime_ns, _shards_mtime_key(DEFAULT_TREE_PATH))
     except OSError:
-        return ("", None)
+        return ("", None, ())
 
 
 def load() -> Catalog:

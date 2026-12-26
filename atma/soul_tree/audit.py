@@ -19,7 +19,11 @@ from typing import Any, Mapping, Optional, Union
 from .schema import GRADED_EVIDENCE_MODES, SoulNode, SoulTree, validate_tree
 
 DEFAULT_MAX_DEPTH = 3
+MIN_DEPTH_BUDGET = 1
+MAX_DEPTH_BUDGET = 5
 DEFAULT_MIN_EXAMPLES = 5
+DEFAULT_ANN_MIN_NODES = 256
+VALID_SEMANTIC_MODES = ("auto", "ann", "exact")
 DEFAULT_DUP_JACCARD_THRESHOLD = 0.75
 DEFAULT_CROSS_DUP_JACCARD_THRESHOLD = 0.80
 DEFAULT_SIBLING_OVERLAP_THRESHOLD = 0.45
@@ -227,6 +231,114 @@ def _dense_cosine(vec_a: list[float], vec_b: list[float]) -> float:
     return sum(a * b for a, b in zip(vec_a, vec_b))
 
 
+class SemanticANNIndex:
+    """Deterministic multi-table random-hyperplane LSH index for sub-quadratic semantic audit.
+
+    Indexes L2-normalized dense node embeddings using seeded random projections and retrieves
+    candidate duplicate pairs with 1-bit Hamming multi-probe before exact cosine verification.
+    Requires only NumPy (zero extra native wheels).
+    """
+
+    def __init__(
+        self,
+        vectors: Any,
+        *,
+        num_tables: int = 16,
+        bits_per_table: Optional[int] = None,
+        multi_probe: bool = True,
+        seed: int = 42,
+    ) -> None:
+        import numpy as np
+
+        mat = np.asarray(vectors, dtype=np.float32)
+        if mat.ndim != 2:
+            raise ValueError(f"Expected 2D embedding matrix, got shape {mat.shape}.")
+        norms = np.linalg.norm(mat, axis=1, keepdims=True)
+        norms = np.where(norms == 0.0, 1.0, norms)
+        self.matrix = mat / norms
+        self.n_items, self.dim = self.matrix.shape
+        self.num_tables = int(num_tables)
+        if bits_per_table is None:
+            auto_bits = int(round(math.log2(max(self.n_items, 2))))
+            self.bits_per_table = max(8, min(14, auto_bits))
+        else:
+            self.bits_per_table = max(4, min(20, int(bits_per_table)))
+        self.multi_probe = bool(multi_probe)
+        self.seed = int(seed)
+        self._tables: list[dict[int, list[int]]] = []
+        self._codes: Optional[Any] = None
+        self._build()
+
+    def _build(self) -> None:
+        import numpy as np
+
+        if self.n_items == 0 or self.dim == 0:
+            return
+        rng = np.random.default_rng(self.seed)
+        planes = rng.standard_normal(
+            (self.num_tables, self.bits_per_table, self.dim),
+            dtype=np.float32,
+        )
+        # (T, B, D) @ (D, N) -> (T, B, N)
+        projections = np.einsum("tbd,nd->tbn", planes, self.matrix)
+        bits = (projections >= 0.0).astype(np.int64)
+        weights = (1 << np.arange(self.bits_per_table, dtype=np.int64))[None, :, None]
+        codes = np.sum(bits * weights, axis=1)  # (T, N)
+        self._codes = codes
+        tables: list[dict[int, list[int]]] = []
+        for t in range(self.num_tables):
+            buckets: dict[int, list[int]] = {}
+            row = codes[t].tolist()
+            for idx, bucket_id in enumerate(row):
+                buckets.setdefault(bucket_id, []).append(idx)
+            tables.append(buckets)
+        self._tables = tables
+
+    def candidate_pairs(self) -> set[tuple[int, int]]:
+        """Return unique ``(i, j)`` candidate pairs with ``i < j`` from LSH collisions."""
+        pairs: set[tuple[int, int]] = set()
+        if self._codes is None or self.n_items < 2:
+            return pairs
+        masks = [1 << b for b in range(self.bits_per_table)] if self.multi_probe else []
+        for t in range(self.num_tables):
+            buckets = self._tables[t]
+            # Exact-bucket collisions
+            for members in buckets.values():
+                m_len = len(members)
+                if m_len < 2:
+                    continue
+                for a_pos in range(m_len):
+                    i = members[a_pos]
+                    for b_pos in range(a_pos + 1, m_len):
+                        j = members[b_pos]
+                        pairs.add((i, j) if i < j else (j, i))
+            # 1-bit Hamming neighbor collisions (only visit each unordered bucket pair once)
+            if masks:
+                for bucket_id, members_a in buckets.items():
+                    for mask in masks:
+                        neighbor_id = bucket_id ^ mask
+                        if neighbor_id <= bucket_id:
+                            continue
+                        members_b = buckets.get(neighbor_id)
+                        if not members_b:
+                            continue
+                        for i in members_a:
+                            for j in members_b:
+                                pairs.add((i, j) if i < j else (j, i))
+        return pairs
+
+    def score_pairs(self, pairs: list[tuple[int, int]]) -> list[float]:
+        """Compute exact cosine similarity for each ``(i, j)`` pair in a single vectorized pass."""
+        import numpy as np
+
+        if not pairs:
+            return []
+        idx_a = np.fromiter((p[0] for p in pairs), dtype=np.int64, count=len(pairs))
+        idx_b = np.fromiter((p[1] for p in pairs), dtype=np.int64, count=len(pairs))
+        sims = np.sum(self.matrix[idx_a] * self.matrix[idx_b], axis=1)
+        return sims.astype(float).tolist()
+
+
 def _run_semantic_audit(
     ordered: list[SoulNode],
     *,
@@ -235,8 +347,14 @@ def _run_semantic_audit(
     nlp_dir: Optional[Union[str, Path]],
     encoder: Any,
     top_overlaps: int,
+    semantic_mode: str = "auto",
+    ann_min_nodes: int = DEFAULT_ANN_MIN_NODES,
 ) -> tuple[list[AuditFinding], dict[str, Any]]:
     """Run dense embedding sibling collision and cross-branch duplicate audit with offline fallback."""
+    if semantic_mode not in VALID_SEMANTIC_MODES:
+        raise ValueError(
+            f"Invalid semantic_mode {semantic_mode!r}; expected one of {', '.join(VALID_SEMANTIC_MODES)}."
+        )
     resolved_dir: Optional[Path] = None
     active_encoder = encoder
     if active_encoder is None:
@@ -254,6 +372,7 @@ def _run_semantic_audit(
                 "reason": reason,
                 "embed_threshold": embed_threshold,
                 "cross_branch_embed_threshold": cross_branch_embed_threshold,
+                "index_mode": semantic_mode,
                 "top_sibling_collisions": [],
                 "top_cross_branch_duplicates": [],
             }
@@ -268,6 +387,7 @@ def _run_semantic_audit(
                 "reason": f"Failed to initialize ONNXTextEncoder ({type(exc).__name__}: {exc}).",
                 "embed_threshold": embed_threshold,
                 "cross_branch_embed_threshold": cross_branch_embed_threshold,
+                "index_mode": semantic_mode,
                 "top_sibling_collisions": [],
                 "top_cross_branch_duplicates": [],
             }
@@ -279,7 +399,11 @@ def _run_semantic_audit(
             "nlp_dir": str(resolved_dir) if resolved_dir is not None else None,
             "embed_threshold": embed_threshold,
             "cross_branch_embed_threshold": cross_branch_embed_threshold,
+            "index_mode": "exact",
             "nodes_embedded": 0,
+            "candidate_pairs_evaluated": 0,
+            "total_possible_pairs": 0,
+            "pair_reduction_ratio": 0.0,
             "sibling_collision_count": 0,
             "cross_branch_duplicate_count": 0,
             "top_sibling_collisions": [],
@@ -289,68 +413,132 @@ def _run_semantic_audit(
     positive_docs = [node_positive_doc(node) for node in ordered]
     raw_embeddings = active_encoder.encode(positive_docs)
     vectors = _l2_normalize_rows(raw_embeddings)
+    n_nodes = len(ordered)
+    total_possible_pairs = n_nodes * (n_nodes - 1) // 2
+
+    has_numpy = False
     try:
         import numpy as np
 
-        matrix = np.asarray(vectors, dtype=float)
-        similarity = (matrix @ matrix.T).tolist()
-    except (ImportError, ValueError):  # no numpy, or an encoder whose vectors differ in length
-        similarity = None
+        matrix = np.asarray(vectors, dtype=np.float32)
+        has_numpy = matrix.ndim == 2
+    except (ImportError, ValueError):
+        matrix = None
+
+    use_ann = has_numpy and (
+        semantic_mode == "ann" or (semantic_mode == "auto" and n_nodes >= ann_min_nodes)
+    )
 
     semantic_warnings: list[AuditFinding] = []
     sibling_pairs: list[dict[str, Any]] = []
     cross_branch_pairs: list[dict[str, Any]] = []
     sibling_hits = 0
     cross_hits = 0
+    evaluated_pairs = 0
+    index_mode = "ann" if use_ann else "exact"
 
-    for i in range(len(ordered)):
-        a = ordered[i]
-        vec_a = vectors[i]
-        for j in range(i + 1, len(ordered)):
-            b = ordered[j]
-            if _is_ancestor(a.id, b.id):
+    if use_ann:
+        ann = SemanticANNIndex(matrix)
+        candidate_set = ann.candidate_pairs()
+        # Always include exact sibling pairs (siblings share parent, so count is O(N * branching)).
+        by_parent: dict[tuple[str, Optional[str]], list[int]] = {}
+        for idx, node in enumerate(ordered):
+            by_parent.setdefault((node.category, node.parent), []).append(idx)
+        for members in by_parent.values():
+            if len(members) < 2:
                 continue
-            sim = similarity[i][j] if similarity is not None else _dense_cosine(vec_a, vectors[j])
-            pair_info = {
-                "node_a": a.id,
-                "node_b": b.id,
-                "embedding_cosine": round(sim, 4),
-            }
-            if a.category == b.category and a.parent == b.parent:
-                sibling_pairs.append(pair_info)
-                if sim >= embed_threshold:
-                    sibling_hits += 1
-                    semantic_warnings.append(
-                        AuditFinding(
-                            "warning",
-                            "sibling_semantic_collision",
-                            f"Dense semantic sibling collision between {a.id!r} and {b.id!r} "
-                            f"(embedding_cosine={sim:.3f} >= {embed_threshold:.2f}); "
-                            f"sharpen contrastive includes/excludes or merge.",
-                            node_id=a.id,
-                            peer_id=b.id,
-                            metric=sim,
-                        )
-                    )
-            else:
-                cross_branch_pairs.append(pair_info)
-                if sim >= cross_branch_embed_threshold:
-                    cross_hits += 1
-                    semantic_warnings.append(
-                        AuditFinding(
-                            "warning",
-                            "cross_branch_semantic_duplicate",
-                            f"Cross-branch semantic duplicate candidate between {a.id!r} and {b.id!r} "
-                            f"(embedding_cosine={sim:.3f} >= {cross_branch_embed_threshold:.2f}); "
-                            f"sharpen boundaries, merge, or cross-link via tag_dependencies.",
-                            node_id=a.id,
-                            peer_id=b.id,
-                            metric=sim,
-                        )
-                    )
+            for a_pos in range(len(members)):
+                i = members[a_pos]
+                for b_pos in range(a_pos + 1, len(members)):
+                    j = members[b_pos]
+                    candidate_set.add((i, j) if i < j else (j, i))
+        filtered_pairs = [
+            (i, j) for i, j in sorted(candidate_set) if not _is_ancestor(ordered[i].id, ordered[j].id)
+        ]
+        sims = ann.score_pairs(filtered_pairs)
+        evaluated_pairs = len(filtered_pairs)
+        pair_iter = zip(filtered_pairs, sims)
+    else:
+        similarity = (matrix.astype(float) @ matrix.astype(float).T).tolist() if has_numpy and matrix is not None else None
+        exact_pairs: list[tuple[int, int]] = []
+        exact_sims: list[float] = []
+        for i in range(n_nodes):
+            a = ordered[i]
+            vec_a = vectors[i]
+            for j in range(i + 1, n_nodes):
+                b = ordered[j]
+                if _is_ancestor(a.id, b.id):
+                    continue
+                sim = similarity[i][j] if similarity is not None else _dense_cosine(vec_a, vectors[j])
+                exact_pairs.append((i, j))
+                exact_sims.append(sim)
+        evaluated_pairs = len(exact_pairs)
+        pair_iter = zip(exact_pairs, exact_sims)
 
-    sibling_pairs.sort(key=lambda p: (-p["embedding_cosine"], p["node_a"], p["node_b"]))
-    cross_branch_pairs.sort(key=lambda p: (-p["embedding_cosine"], p["node_a"], p["node_b"]))
+    import heapq
+
+    sib_heap: list[tuple[float, str, str]] = []
+    cross_heap: list[tuple[float, str, str]] = []
+    heap_cap = max(top_overlaps, 0)
+
+    def _record_top(heap: list[tuple[float, str, str]], sim_val: float, id_a: str, id_b: str) -> None:
+        if heap_cap == 0:
+            return
+        item = (sim_val, id_a, id_b)
+        if len(heap) < heap_cap:
+            heapq.heappush(heap, item)
+        elif sim_val > heap[0][0]:
+            heapq.heapreplace(heap, item)
+
+    for (i, j), sim in pair_iter:
+        a = ordered[i]
+        b = ordered[j]
+        if a.category == b.category and a.parent == b.parent:
+            _record_top(sib_heap, sim, a.id, b.id)
+            if sim >= embed_threshold:
+                sibling_hits += 1
+                semantic_warnings.append(
+                    AuditFinding(
+                        "warning",
+                        "sibling_semantic_collision",
+                        f"Dense semantic sibling collision between {a.id!r} and {b.id!r} "
+                        f"(embedding_cosine={sim:.3f} >= {embed_threshold:.2f}); "
+                        f"sharpen contrastive includes/excludes or merge.",
+                        node_id=a.id,
+                        peer_id=b.id,
+                        metric=sim,
+                    )
+                )
+        else:
+            _record_top(cross_heap, sim, a.id, b.id)
+            if sim >= cross_branch_embed_threshold:
+                cross_hits += 1
+                semantic_warnings.append(
+                    AuditFinding(
+                        "warning",
+                        "cross_branch_semantic_duplicate",
+                        f"Cross-branch semantic duplicate candidate between {a.id!r} and {b.id!r} "
+                        f"(embedding_cosine={sim:.3f} >= {cross_branch_embed_threshold:.2f}); "
+                        f"sharpen boundaries, merge, or cross-link via tag_dependencies.",
+                        node_id=a.id,
+                        peer_id=b.id,
+                        metric=sim,
+                    )
+                )
+
+    sibling_pairs = [
+        {"node_a": id_a, "node_b": id_b, "embedding_cosine": round(s_val, 4)}
+        for s_val, id_a, id_b in sorted(sib_heap, key=lambda x: (-x[0], x[1], x[2]))
+    ]
+    cross_branch_pairs = [
+        {"node_a": id_a, "node_b": id_b, "embedding_cosine": round(s_val, 4)}
+        for s_val, id_a, id_b in sorted(cross_heap, key=lambda x: (-x[0], x[1], x[2]))
+    ]
+    reduction = (
+        round(1.0 - (evaluated_pairs / total_possible_pairs), 4)
+        if total_possible_pairs > 0
+        else 0.0
+    )
 
     return semantic_warnings, {
         "enabled": True,
@@ -358,7 +546,11 @@ def _run_semantic_audit(
         "nlp_dir": str(resolved_dir) if resolved_dir is not None else None,
         "embed_threshold": embed_threshold,
         "cross_branch_embed_threshold": cross_branch_embed_threshold,
-        "nodes_embedded": len(ordered),
+        "index_mode": index_mode,
+        "nodes_embedded": n_nodes,
+        "candidate_pairs_evaluated": evaluated_pairs,
+        "total_possible_pairs": total_possible_pairs,
+        "pair_reduction_ratio": reduction,
         "sibling_collision_count": sibling_hits,
         "cross_branch_duplicate_count": cross_hits,
         "top_sibling_collisions": sibling_pairs[:top_overlaps],
@@ -411,16 +603,47 @@ def _has_root_description(root_descriptions: Mapping[str, Any], root: str) -> bo
     return False
 
 
+def _effective_depth_budgets(
+    tree: SoulTree,
+    *,
+    max_depth: int,
+    root_max_depths: Optional[Mapping[str, int]] = None,
+) -> dict[str, int]:
+    """Resolve effective per-root depth budgets: CLI override > tree.depth_budgets > max_depth."""
+    if not isinstance(max_depth, int) or isinstance(max_depth, bool) or not MIN_DEPTH_BUDGET <= max_depth <= MAX_DEPTH_BUDGET:
+        raise ValueError(
+            f"max_depth must be an integer in {MIN_DEPTH_BUDGET}..{MAX_DEPTH_BUDGET}, got {max_depth!r}."
+        )
+    budgets: dict[str, int] = {root: max_depth for root in tree.roots}
+    for root, val in (tree.depth_budgets or {}).items():
+        if root in budgets and isinstance(val, int) and not isinstance(val, bool) and MIN_DEPTH_BUDGET <= val <= MAX_DEPTH_BUDGET:
+            budgets[root] = val
+    if root_max_depths:
+        for root, val in root_max_depths.items():
+            if root not in budgets:
+                raise ValueError(
+                    f"root_max_depths entry {root!r} is not in tree roots {tree.roots!r}."
+                )
+            if not isinstance(val, int) or isinstance(val, bool) or not MIN_DEPTH_BUDGET <= val <= MAX_DEPTH_BUDGET:
+                raise ValueError(
+                    f"root_max_depths[{root!r}] must be an integer in {MIN_DEPTH_BUDGET}..{MAX_DEPTH_BUDGET}, got {val!r}."
+                )
+            budgets[root] = val
+    return budgets
+
+
 def audit_tree(
     tree: SoulTree,
     *,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    root_max_depths: Optional[Mapping[str, int]] = None,
     min_examples: int = DEFAULT_MIN_EXAMPLES,
     dup_jaccard_threshold: float = DEFAULT_DUP_JACCARD_THRESHOLD,
     cross_dup_jaccard_threshold: float = DEFAULT_CROSS_DUP_JACCARD_THRESHOLD,
     sibling_overlap_threshold: float = DEFAULT_SIBLING_OVERLAP_THRESHOLD,
     cross_branch_overlap_threshold: float = DEFAULT_CROSS_BRANCH_OVERLAP_THRESHOLD,
     semantic: bool = False,
+    semantic_mode: str = "auto",
     embed_threshold: float = DEFAULT_SEMANTIC_SIBLING_THRESHOLD,
     cross_branch_embed_threshold: float = DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD,
     nlp_dir: Optional[Union[str, Path]] = None,
@@ -434,13 +657,15 @@ def audit_tree(
     Enforces local structural & semantic hygiene with NO artificial global node count cap so the
     Soul Tree can expand across the full universe of skills and subjects.
 
-    Root balance is report-only: a root outside ``[min_root_share_pct, max_root_share_pct]`` is
-    surfaced as an ``info`` note, never as a warning, so it cannot fail ``--strict``. Subjects
-    naturally concentrate in some roots as the tree grows; local hygiene is what is enforced.
+    Per-root depth budgets default to ``max_depth`` (3) and can be widened per root via
+    ``tree.depth_budgets`` or ``root_max_depths`` (1..5). Root balance is report-only: a root
+    outside ``[min_root_share_pct, max_root_share_pct]`` is surfaced as an ``info`` note, never
+    as a warning, so it cannot fail ``--strict``.
     """
     errors: list[AuditFinding] = []
     warnings: list[AuditFinding] = []
     notes: list[AuditFinding] = []
+    depth_budgets = _effective_depth_budgets(tree, max_depth=max_depth, root_max_depths=root_max_depths)
 
     # 0. Schema invariants
     for schema_err in validate_tree(tree):
@@ -452,7 +677,7 @@ def audit_tree(
         if node.parent is not None:
             children_by_parent.setdefault(node.parent, []).append(node)
 
-    # (a) Max depth & zero 1-child degenerate chains
+    # (a) Per-root max depth & zero 1-child degenerate chains
     depth_dist: Counter[int] = Counter()
     observed_max_depth = 0
     for node in ordered:
@@ -460,12 +685,13 @@ def audit_tree(
         depth_dist[depth] += 1
         if depth > observed_max_depth:
             observed_max_depth = depth
-        if depth > max_depth:
+        root_budget = depth_budgets.get(node.category, max_depth)
+        if depth > root_budget:
             errors.append(
                 AuditFinding(
                     "error",
                     "max_depth_exceeded",
-                    f"Node {node.id!r} has depth {depth} (max allowed: {max_depth}).",
+                    f"Node {node.id!r} has depth {depth} (max allowed for root {node.category!r}: {root_budget}).",
                     node_id=node.id,
                     metric=float(depth),
                 )
@@ -687,6 +913,7 @@ def audit_tree(
             nlp_dir=nlp_dir,
             encoder=encoder,
             top_overlaps=top_overlaps,
+            semantic_mode=semantic_mode,
         )
         warnings.extend(sem_warnings)
 
@@ -707,6 +934,7 @@ def audit_tree(
             "internal": r_count - r_leaves,
             "share_pct": share_pct,
             "max_depth": r_depth,
+            "depth_budget": depth_budgets.get(root, max_depth),
         }
         if total_nodes > 0 and len(tree.roots) >= 2:
             if share_pct < min_root_share_pct:
@@ -759,6 +987,14 @@ def audit_tree(
                         )
                     )
 
+    tag_dep_edges = sum(len(n.tag_dependencies) for n in ordered)
+    facets_annotated = sum(1 for n in ordered if n.facets)
+    facet_counts: Counter[str] = Counter()
+    for n in ordered:
+        for fk, fv in n.facets.items():
+            if fv:
+                facet_counts[fk] += 1
+
     summary = {
         "tree": tree.name,
         "version": tree.version,
@@ -780,6 +1016,11 @@ def audit_tree(
             "annotated_nodes": governance_annotated,
             "by_progress_mode": dict(sorted(governance_by_mode.items())),
             "prerequisite_edges": governance_prereq_edges,
+        },
+        "search_metadata": {
+            "tag_dependency_edges": tag_dep_edges,
+            "facets_annotated_nodes": facets_annotated,
+            "facet_counts_by_key": dict(sorted(facet_counts.items())),
         },
         "root_balance": root_balance,
     }
@@ -829,9 +1070,11 @@ def render_audit_report(report: Mapping[str, Any], *, strict: bool = False) -> s
     )
     lines.append("  Root balance:")
     for root, info in s["root_balance"].items():
+        budget = info.get("depth_budget")
+        budget_note = f"/L{budget}" if budget is not None else ""
         lines.append(
             f"    - {root:<10} {info['nodes']:>3} nodes ({info['share_pct']:>5.1f}%), "
-            f"{info['leaves']:>2} leaves, max depth L{info['max_depth']}"
+            f"{info['leaves']:>2} leaves, max depth L{info['max_depth']}{budget_note}"
         )
 
     lines.append(
@@ -866,8 +1109,15 @@ def render_audit_report(report: Mapping[str, Any], *, strict: bool = False) -> s
     sem = report.get("diagnostics", {}).get("semantic_audit")
     if isinstance(sem, Mapping):
         if sem.get("available"):
+            mode_label = sem.get("index_mode", "exact")
+            pairs_note = ""
+            if sem.get("total_possible_pairs"):
+                pairs_note = (
+                    f", pairs={sem.get('candidate_pairs_evaluated', 0)}/{sem.get('total_possible_pairs')} "
+                    f"({sem.get('pair_reduction_ratio', 0.0):.1%} reduced)"
+                )
             lines.append(
-                f"  Semantic audit (ONNX positive-only): {sem.get('nodes_embedded', 0)} nodes embedded, "
+                f"  Semantic audit (ONNX positive-only) [{mode_label}]: {sem.get('nodes_embedded', 0)} nodes embedded{pairs_note}, "
                 f"{sem.get('sibling_collision_count', 0)} sibling collision(s) (>={sem.get('embed_threshold')}), "
                 f"{sem.get('cross_branch_duplicate_count', 0)} cross-branch duplicate candidate(s) "
                 f"(>={sem.get('cross_branch_embed_threshold')})"

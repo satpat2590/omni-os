@@ -1,0 +1,246 @@
+nodes:
+  - id: financial/debt-and-credit
+    name: Debt and Credit
+    category: financial
+    parent: null
+    description: Managing liabilities, borrowing terms, refinancing options, and overall credit profile health.
+    outcome: I intend to manage my debt obligations or credit profile.
+    includes:
+      - Evaluating debt refinancing, loan consolidation, and overall liability-to-asset strategy
+      - Balancing debt reduction alongside creditworthiness
+    excludes:
+      - Specific payoff plans (use debt-payoff) or credit score/report checks (use credit-health)
+      - Routine monthly utility or rent payments (use financial/bills-and-obligations)
+    examples:
+      - Review total outstanding loan balances and APRs
+      - Compare refinancing quotes for lower interest rate
+      - Audit household debt-to-income ratio
+      - Evaluate zero-percent balance transfer terms
+      - Check amortization table across active loans
+    governance: null
+  - id: financial/debt-and-credit/auto-and-consumer-loans
+    name: Auto and Consumer Loans
+    category: financial
+    parent: financial/debt-and-credit
+    description: Evaluating loan APRs, payoff trade-offs, and avoiding underwater personal financing.
+    outcome: I intend to borrow sensibly for cars and goods.
+    includes:
+      - Evaluating loan APRs and payoff trade-offs
+      - Avoiding underwater personal financing
+    excludes:
+      - Comparing mortgage rates and points (use financial/debt-and-credit/mortgage-financing-and-refinancing)
+      - Modeling accelerated mortgage or installment payoff vs investing surplus cash (use financial/debt-and-credit/debt-payoff/extra-loan-principal-prepayment)
+    examples:
+      - Compare auto loan APRs
+      - Refinance my car loan
+      - Read a personal loan's terms
+      - Check if I'm underwater on the car
+      - Get a credit union quote
+    governance: null
+  - id: financial/debt-and-credit/credit-health
+    name: Credit Health
+    category: financial
+    parent: financial/debt-and-credit
+    description: Monitoring credit reports, protecting against fraud, managing utilization ratios, and optimizing credit scores.
+    outcome: I intend to check or protect my credit score and credit reports.
+    includes:
+      - Pulling annual Equifax/Experian/TransUnion reports, placing security freezes, and disputing report errors
+      - Checking credit utilization percentage, card age, and credit-score factors
+    excludes:
+      - Paying down loan principal (use financial/debt-and-credit/debt-payoff)
+      - Paying a monthly utility invoice (use financial/bills-and-obligations)
+    examples:
+      - Pull free annual credit reports from all bureaus
+      - Place security freeze on credit bureau files
+      - Check revolving credit utilization stays under ten percent
+      - Dispute an unrecognized inquiry on credit history
+      - Review credit score factors before mortgage preapproval
+    governance: null
+  - id: financial/debt-and-credit/credit-health/credit-report-monitoring
+    name: Credit Report Monitoring
+    category: financial
+    parent: financial/debt-and-credit/credit-health
+    description: Pulling bureau reports, disputing inaccuracies, and auditing open credit lines.
+    outcome: I intend to keep my credit report right.
+    includes:
+      - Pulling bureau reports and disputing inaccuracies
+      - Auditing open credit lines
+    excludes:
+      - Managing credit-limit ratios (use financial/debt-and-credit/credit-health/utilization-and-score-optimization)
+      - Freezing credit bureaus and monitoring alerts (use financial/debt-and-credit/fraud-and-identity-protection)
+    examples:
+      - Pull my free credit reports
+      - Dispute an error on my report
+      - Check for accounts I don't know
+      - Set up report alerts
+      - Review old closed accounts
+    governance: null
+  - id: financial/debt-and-credit/credit-health/utilization-and-score-optimization
+    name: Utilization and Score Optimization
+    category: financial
+    parent: financial/debt-and-credit/credit-health
+    description: Managing credit-limit ratios, statement closing dates, and account age hygiene.
+    outcome: I intend to raise my credit score.
+    includes:
+      - Managing credit-limit ratios and statement closing dates
+      - Account age hygiene
+    excludes:
+      - Pulling bureau reports and disputing inaccuracies (use financial/debt-and-credit/credit-health/credit-report-monitoring)
+      - Maximizing cash-back and travel points (use financial/saving-and-emergency-fund/credit-card-rewards-optimization)
+    examples:
+      - Pay cards before the statement closes
+      - Request a credit limit increase
+      - Keep utilization under 10 percent
+      - Keep my oldest card open
+      - Track my FICO monthly
+    governance: null
+  - id: financial/debt-and-credit/debt-consolidation-strategy
+    name: Debt Consolidation Strategy
+    category: financial
+    parent: financial/debt-and-credit
+    description: Evaluating balance transfers, consolidation loans, and interest-rate reduction options.
+    outcome: I intend to simplify and cheapen my debt.
+    includes:
+      - Evaluating balance transfers and consolidation loans
+      - Interest-rate reduction options
+    excludes:
+      - Paying down student loans and auto loans (use financial/debt-and-credit/debt-payoff)
+      - Comparing interest-first vs smallest-balance payoff plans and tracking debt milestones (use financial/debt-and-credit/debt-payoff/avalanche-and-snowball-paydown)
+    examples:
+      - Compare balance transfer offers
+      - Get a consolidation loan quote
+      - Model the total cost of consolidating
+      - Talk to a credit counselor
+      - Combine three debts into one payment
+    governance: null
+  - id: financial/debt-and-credit/debt-payoff
+    name: Debt Payoff
+    category: financial
+    parent: financial/debt-and-credit
+    description: Paying down student loans, auto loans, mortgages, or revolving balances via avalanche or snowball plans.
+    outcome: I intend to pay down debt principal and reduce interest.
+    includes:
+      - Making extra principal payments on student loans, car notes, or high-APR balances
+      - Building a debt snowball or avalanche payoff schedule
+    excludes:
+      - Paying routine monthly utilities or rent (use financial/bills-and-obligations)
+      - Monitoring credit scores or freezing credit bureaus (use financial/debt-and-credit/credit-health)
+    examples:
+      - Make extra principal payment toward student loan
+      - Update debt avalanche payoff tracker spreadsheet
+      - Pay off remaining high-interest auto loan balance
+      - Allocate bonus cash to eliminate revolving card debt
+      - Calculate interest saved from biweekly mortgage payments
+    governance: null
+  - id: financial/debt-and-credit/debt-payoff/avalanche-and-snowball-paydown
+    name: Avalanche and Snowball Paydown
+    category: financial
+    parent: financial/debt-and-credit/debt-payoff
+    description: Comparing interest-first vs smallest-balance payoff plans and tracking debt milestones.
+    outcome: I intend to pay off debts in a smart order.
+    includes:
+      - Comparing interest-first vs smallest-balance payoff plans
+      - Tracking debt milestones
+    excludes:
+      - Eliminating high-APR credit card balances via structured monthly paydown targets (use financial/debt-and-credit/debt-payoff/revolving-credit-card-payoff)
+      - Evaluating balance transfers (use financial/debt-and-credit/debt-consolidation-strategy)
+    examples:
+      - List debts by interest rate
+      - Start a snowball plan
+      - Compare avalanche and snowball timelines
+      - Roll a paid-off payment into the next debt
+      - Track my debt milestones
+    governance: null
+  - id: financial/debt-and-credit/debt-payoff/extra-loan-principal-prepayment
+    name: Extra Loan Principal Prepayment
+    category: financial
+    parent: financial/debt-and-credit/debt-payoff
+    description: Modeling accelerated mortgage or installment payoff vs investing surplus cash.
+    outcome: I intend to pay loans down early.
+    includes:
+      - Modeling accelerated mortgage or installment payoff vs investing surplus cash
+    excludes:
+      - Comparing interest-first vs smallest-balance payoff plans and tracking debt milestones (use financial/debt-and-credit/debt-payoff/avalanche-and-snowball-paydown)
+      - Comparing mortgage rates and points (use financial/debt-and-credit/mortgage-financing-and-refinancing)
+    examples:
+      - Make an extra principal payment
+      - Model paying the mortgage early
+      - Compare prepaying to investing
+      - Switch to biweekly payments
+      - Check for prepayment penalties
+    governance: null
+  - id: financial/debt-and-credit/debt-payoff/revolving-credit-card-payoff
+    name: Revolving Credit Card Payoff
+    category: financial
+    parent: financial/debt-and-credit/debt-payoff
+    description: Eliminating high-APR credit card balances via structured monthly paydown targets.
+    outcome: I intend to clear credit card balances.
+    includes:
+      - Eliminating high-APR credit card balances via structured monthly paydown targets
+    excludes:
+      - Comparing interest-first vs smallest-balance payoff plans and tracking debt milestones (use financial/debt-and-credit/debt-payoff/avalanche-and-snowball-paydown)
+      - Maximizing cash-back and travel points (use financial/saving-and-emergency-fund/credit-card-rewards-optimization)
+    examples:
+      - Pay $500 toward the credit card
+      - Stop using cards until they are paid off
+      - Set a payoff date for my Visa
+      - Ask for a lower card APR
+      - Pay above the minimum every month
+    governance: null
+  - id: financial/debt-and-credit/fraud-and-identity-protection
+    name: Fraud and Identity Protection
+    category: financial
+    parent: financial/debt-and-credit
+    description: Freezing credit bureaus, monitoring alerts, and resolving unauthorized financial activity.
+    outcome: I intend to protect my money and identity.
+    includes:
+      - Freezing credit bureaus and monitoring alerts
+      - Resolving unauthorized financial activity
+    excludes:
+      - Monitoring credit reports and protecting against fraud (use financial/debt-and-credit/credit-health)
+      - Pulling bureau reports and disputing inaccuracies (use financial/debt-and-credit/credit-health/credit-report-monitoring)
+    examples:
+      - Freeze my credit at all bureaus
+      - Report a fraudulent charge
+      - Turn on transaction alerts
+      - Set up an IRS identity PIN
+      - Change passwords on bank accounts
+    governance: null
+  - id: financial/debt-and-credit/mortgage-financing-and-refinancing
+    name: Mortgage Financing and Refinancing
+    category: financial
+    parent: financial/debt-and-credit
+    description: Comparing mortgage rates, points, amortization schedules, and refinance break-even math.
+    outcome: I intend to get the right mortgage.
+    includes:
+      - Comparing mortgage rates and points
+      - Amortization schedules and refinance break-even math
+    excludes:
+      - Navigating repayment plans and forgiveness eligibility (use financial/debt-and-credit/student-loan-management)
+      - Modeling accelerated mortgage or installment payoff vs investing surplus cash (use financial/debt-and-credit/debt-payoff/extra-loan-principal-prepayment)
+    examples:
+      - Compare mortgage rates
+      - Calculate refinance break-even
+      - Learn about points
+      - Get pre-approved by three lenders
+      - Read a loan estimate
+    governance: null
+  - id: financial/debt-and-credit/student-loan-management
+    name: Student Loan Management
+    category: financial
+    parent: financial/debt-and-credit
+    description: Navigating repayment plans, forgiveness eligibility, interest subsidies, and refinancing.
+    outcome: I intend to handle student loans well.
+    includes:
+      - Navigating repayment plans and forgiveness eligibility
+      - Interest subsidies and refinancing
+    excludes:
+      - Paying down student loans and auto loans (use financial/debt-and-credit/debt-payoff)
+      - Funding and investing 529 plans (use financial/investing/education-savings-accounts)
+    examples:
+      - Apply for an income-driven plan
+      - Check forgiveness eligibility
+      - Recertify my income
+      - Compare refinancing my student loans
+      - Update my loan servicer details
+    governance: null

@@ -134,7 +134,10 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
              OR (classification->>'method'='catalog' AND classification->>'catalog_revision' IS DISTINCT FROM %s)
              OR (classification->>'method'='needs_context' AND classification->>'policy' IS DISTINCT FROM %s)
              OR (%s AND classification->>'method'='nlp' AND classification->>'policy' IS DISTINCT FROM %s)
-             OR (classification->>'method' IN ('hierarchical','provider') AND (
+             OR ((classification->>'method' IN ('hierarchical','flat_fusion','onnx_flat','decision','llm','hosted','compound','provider')
+                  OR classification->>'method' LIKE 'hierarchical:%%'
+                  OR classification->>'method' LIKE 'flat:%%'
+                  OR classification->>'method' LIKE 'flat_fusion:%%') AND (
                   classification->>'tree_hash' IS DISTINCT FROM %s
                   OR classification->>'tree_content_hash' IS DISTINCT FROM %s
                   OR classification->>'model_id' IS DISTINCT FROM %s
@@ -180,7 +183,11 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
                 if result.is_errand:
                     root, method, errand = governance.ERRAND, "errand", True
                 elif result.confident:
-                    root, path, method = result.paths[0]["category"], list(result.paths[0]["path"]), "hierarchical"
+                    root, path, method = (
+                        result.paths[0]["category"],
+                        list(result.paths[0]["path"]),
+                        result.method or "hierarchical",
+                    )
                     route_paths = result.paths
                     node_id = result.paths[0].get("node_id")
         # A declined activity must stay unlinked even if an optional provider is configured.

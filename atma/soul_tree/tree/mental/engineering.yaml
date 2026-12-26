@@ -1,0 +1,286 @@
+nodes:
+  - id: mental/engineering
+    name: Engineering
+    category: mental
+    parent: null
+    description: Applied physical-science design, analysis, and fabrication of machines, structures, and systems.
+    outcome: I intend to understand how engineers design and analyze.
+    includes:
+      - Applied physical-science design, analysis and fabrication of machines
+      - Structures and systems
+    excludes:
+      - Hands-on tactile fabrication (use mental/crafts-and-making)
+      - Ergonomics and physical prototyping (use mental/design/industrial-and-product-design)
+    examples:
+      - Study for the FE exam
+      - Learn the engineering design process
+      - Do unit and dimensional analysis practice
+      - Read a failure case study
+      - Take an intro engineering course
+    governance: null
+  - id: mental/engineering/acoustical-engineering
+    name: Acoustical Engineering
+    category: mental
+    parent: mental/engineering
+    description: Room acoustics, vibration damping, transducer design, and noise-control engineering.
+    outcome: I intend to control sound and vibration.
+    includes:
+      - Room acoustics and vibration damping
+      - Transducer design and noise-control engineering
+    excludes:
+      - Statics and dynamics (use mental/engineering/mechanical-engineering)
+      - Navier-Stokes dynamics and turbulence (use mental/science/physics/fluid-mechanics-and-acoustics)
+    examples:
+      - Measure a room's reverberation time
+      - Design bass traps
+      - Study transducers
+      - Model a muffler
+      - Learn vibration isolation
+    governance: null
+  - id: mental/engineering/aerospace-engineering
+    name: Aerospace Engineering
+    category: mental
+    parent: mental/engineering
+    description: Aerodynamics, propulsion, flight stability, and aircraft or spacecraft structural design.
+    outcome: I intend to understand aircraft and spacecraft.
+    includes:
+      - Aerodynamics and propulsion
+      - Flight stability and aircraft or spacecraft structural design
+    excludes:
+      - Statics and dynamics (use mental/engineering/mechanical-engineering)
+      - Keplerian trajectories and delta-v budgets (use mental/earth-and-astronomy/spaceflight-and-orbital-mechanics)
+    examples:
+      - Compute lift on an airfoil
+      - Study jet propulsion
+      - Analyze static stability
+      - Run a CFD case on a wing
+      - Size a small rocket motor
+    governance: null
+  - id: mental/engineering/biomedical-engineering
+    name: Biomedical Engineering
+    category: mental
+    parent: mental/engineering
+    description: Medical devices, biomechanics, tissue engineering, and diagnostic imaging systems.
+    outcome: I intend to engineer for medicine.
+    includes:
+      - Medical devices and biomechanics
+      - Tissue engineering and diagnostic imaging systems
+    excludes:
+      - Analog circuits and power systems (use mental/engineering/electrical-engineering)
+      - Animal anatomy and clinical veterinary diagnostics (use mental/medicine-and-health-sciences/veterinary-medicine)
+    examples:
+      - Study prosthetic design
+      - Learn how MRI works
+      - Model blood flow
+      - Design a wearable sensor
+      - Read about tissue scaffolds
+    governance: null
+  - id: mental/engineering/chemical-and-process-engineering
+    name: Chemical and Process Engineering
+    category: mental
+    parent: mental/engineering
+    description: Reactor design, transport phenomena, separations, and industrial process control.
+    outcome: I intend to design chemical processes.
+    includes:
+      - Reactor design and transport phenomena
+      - Separations and industrial process control
+    excludes:
+      - Manufacturing workflows and reliability engineering (use mental/engineering/industrial-and-systems-engineering)
+      - Chemical matter and laboratory safety (use mental/chemistry)
+    examples:
+      - Do a mass balance
+      - Size a distillation column
+      - Learn reactor design
+      - Simulate a process in Aspen
+      - Study heat exchanger networks
+    governance: null
+  - id: mental/engineering/civil-and-structural-engineering
+    name: Civil and Structural Engineering
+    category: mental
+    parent: mental/engineering
+    description: Load-bearing structures, bridges, geotechnical soil mechanics, and transportation infrastructure.
+    outcome: I intend to design safe structures.
+    includes:
+      - Load-bearing structures and bridges
+      - Geotechnical soil mechanics and transportation infrastructure
+    excludes:
+      - Statics and dynamics (use mental/engineering/mechanical-engineering)
+      - Plate tectonics and mineralogy (use mental/earth-and-astronomy/geology-and-earth-science)
+    examples:
+      - Analyze a truss
+      - Design a reinforced concrete beam
+      - Study soil bearing capacity
+      - Calculate wind load
+      - Learn bridge types
+    governance: null
+  - id: mental/engineering/control-systems-engineering
+    name: Control Systems Engineering
+    category: mental
+    parent: mental/engineering
+    description: Feedback loops, PID tuning, state-space stability, Kalman filters, and optimal control.
+    outcome: I intend to make systems behave.
+    includes:
+      - Feedback loops, PID tuning and state-space stability
+      - Kalman filters and optimal control
+    excludes:
+      - Reactor design and transport phenomena (use mental/engineering/chemical-and-process-engineering)
+      - Optimal substructure and state transitions (use mental/computer-science/algorithms/dynamic-programming)
+    examples:
+      - Tune a PID controller
+      - Draw a Bode plot
+      - Implement a Kalman filter
+      - Study state-space models
+      - Analyze stability with root locus
+    governance: null
+  - id: mental/engineering/electrical-engineering
+    name: Electrical Engineering
+    category: mental
+    parent: mental/engineering
+    description: Analog circuits, power systems, signal processing, RF antennas, and electromagnetics.
+    outcome: I intend to understand circuits, signals and power.
+    includes:
+      - Analog circuits, power systems and signal processing
+      - RF antennas and electromagnetics
+    excludes:
+      - Grid engineering and solar/wind renewables (use mental/engineering/energy-and-power-engineering)
+      - Digital logic design and HDL/FPGA synthesis (use mental/computer-science/hardware-and-electronics)
+    examples:
+      - Analyze an RC circuit
+      - Study Fourier transforms of signals
+      - Learn three-phase power
+      - Design an antenna
+      - Solve Kirchhoff problems
+    governance: null
+  - id: mental/engineering/energy-and-power-engineering
+    name: Energy and Power Engineering
+    category: mental
+    parent: mental/engineering
+    description: Grid engineering, solar/wind renewables, energy storage, nuclear reactors, and power electronics.
+    outcome: I intend to understand how energy is made and moved.
+    includes:
+      - Grid engineering, solar/wind renewables and energy storage
+      - Nuclear reactors and power electronics
+    excludes:
+      - Analog circuits and power systems (use mental/engineering/electrical-engineering)
+      - Digital logic design and HDL/FPGA synthesis (use mental/computer-science/hardware-and-electronics)
+    examples:
+      - Size a solar array
+      - Study grid stability
+      - Model grid-scale energy storage
+      - Learn how nuclear reactors work
+      - Model wind output
+    governance: null
+  - id: mental/engineering/environmental-engineering
+    name: Environmental Engineering
+    category: mental
+    parent: mental/engineering
+    description: Water treatment, waste remediation, air quality controls, and sustainable infrastructure.
+    outcome: I intend to protect air, water and soil by design.
+    includes:
+      - Water treatment and waste remediation
+      - Air quality controls and sustainable infrastructure
+    excludes:
+      - Grid engineering and solar/wind renewables (use mental/engineering/energy-and-power-engineering)
+      - Biogeochemical cycles and pollution remediation (use mental/science/environmental-science)
+    examples:
+      - Design a water treatment train
+      - Study landfill liners
+      - Model an air pollutant plume
+      - Learn wastewater biology
+      - Plan a stormwater basin
+    governance: null
+  - id: mental/engineering/industrial-and-systems-engineering
+    name: Industrial and Systems Engineering
+    category: mental
+    parent: mental/engineering
+    description: Manufacturing workflows, reliability engineering, ergonomics, and systems integration.
+    outcome: I intend to improve whole systems.
+    includes:
+      - Manufacturing workflows and reliability engineering
+      - Ergonomics and systems integration
+    excludes:
+      - Statics and dynamics (use mental/engineering/mechanical-engineering)
+      - Ergonomics and physical prototyping (use mental/design/industrial-and-product-design)
+    examples:
+      - Do a time study
+      - Balance an assembly line
+      - Learn reliability block diagrams
+      - Simulate a factory
+      - Write a systems requirements document
+    governance: null
+  - id: mental/engineering/materials-science-and-engineering
+    name: Materials Science and Engineering
+    category: mental
+    parent: mental/engineering
+    description: Metals, ceramics, semiconductors, crystallography, failure analysis, and mechanical testing.
+    outcome: I intend to understand why materials behave as they do.
+    includes:
+      - Metals, ceramics and semiconductors
+      - Crystallography, failure analysis and mechanical testing
+    excludes:
+      - Statics and dynamics (use mental/engineering/mechanical-engineering)
+      - Crystal lattices and band structure (use mental/science/physics/condensed-matter-physics)
+    examples:
+      - Read a phase diagram
+      - Study dislocations
+      - Interpret a stress-strain curve
+      - Learn heat treatment of steel
+      - Analyze a fracture surface
+    governance: null
+  - id: mental/engineering/mechanical-engineering
+    name: Mechanical Engineering
+    category: mental
+    parent: mental/engineering
+    description: Statics, dynamics, machine design, heat transfer, CAD stress analysis, and mechanisms.
+    outcome: I intend to design machines.
+    includes:
+      - Statics, dynamics and machine design
+      - Heat transfer, CAD stress analysis and mechanisms
+    excludes:
+      - Load-bearing structures and bridges (use mental/engineering/civil-and-structural-engineering)
+      - Parametric 3D CAD design and tolerance engineering (use mental/crafts-and-making/3d-printing-and-cad-modeling)
+    examples:
+      - Draw free-body diagrams
+      - Design a gearbox
+      - Run FEA on a bracket
+      - Study heat transfer
+      - Model a mechanism in SolidWorks
+    governance: null
+  - id: mental/engineering/optical-and-photonics-engineering
+    name: Optical and Photonics Engineering
+    category: mental
+    parent: mental/engineering
+    description: Lasers, fiber optics, imaging lenses, and photonic sensor instrumentation.
+    outcome: I intend to engineer with light.
+    includes:
+      - Lasers and fiber optics
+      - Imaging lenses and photonic sensor instrumentation
+    excludes:
+      - Medical devices and biomechanics (use mental/engineering/biomedical-engineering)
+      - Rendering pipelines and shaders (use mental/computer-science/computer-graphics)
+    examples:
+      - Ray-trace a lens system
+      - Study laser cavities
+      - Learn fiber optics
+      - Align an interferometer
+      - Compute diffraction limits
+    governance: null
+  - id: mental/engineering/robotics-and-mechatronics
+    name: Robotics and Mechatronics
+    category: mental
+    parent: mental/engineering
+    description: Kinematics, actuators, sensor fusion, SLAM, and integrated electromechanical robots.
+    outcome: I intend to build machines that sense and move.
+    includes:
+      - Kinematics, actuators and sensor fusion
+      - SLAM and integrated electromechanical robots
+    excludes:
+      - Manufacturing workflows and reliability engineering (use mental/engineering/industrial-and-systems-engineering)
+      - Search and planning (use mental/computer-science/artificial-intelligence)
+    examples:
+      - Solve inverse kinematics
+      - Build a line-following robot
+      - Learn ROS
+      - Implement SLAM
+      - Tune a servo loop
+    governance: null

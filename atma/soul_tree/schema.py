@@ -35,7 +35,8 @@ DEFAULT_PACK_CATALOG_FILE = "activity_catalog.yaml"
 DEFAULT_PACK_DOKIM_FILE = "dokim_groups.yaml"
 VALID_ROOTS = ("physical", "mental", "financial", "social")
 SCHEMA_VERSION = 2
-SUPPORTED_SCHEMA_VERSIONS = (1, 2)
+SUPPORTED_SCHEMA_VERSIONS = (1, 2, 3)
+VALID_FACET_KEYS = ("genre", "subject", "medium", "value", "relationship")
 MAX_TAG_NAME_LEN = 50
 SLUG_SEGMENT_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 MODALITY_SLUG_RE = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)*$")
@@ -87,6 +88,7 @@ class SoulNode:
     # Homes in other roots that a task here also belongs to (Yoga: physical, and mental).
     also_in: list[str] = field(default_factory=list)
     governance: Optional[dict[str, Any]] = None
+    facets: dict[str, list[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -105,6 +107,10 @@ class SoulNode:
             payload["tag_dependencies"] = list(self.tag_dependencies)
         if self.also_in:
             payload["also_in"] = list(self.also_in)
+        if self.facets:
+            payload["facets"] = {
+                str(k): list(v) for k, v in sorted(self.facets.items()) if v
+            }
         payload["governance"] = self.governance
         return payload
 
@@ -148,6 +154,16 @@ class SoulNode:
         if also_raw is not None and not isinstance(also_raw, list):
             raise ValueError(f"Node {raw.get('id')!r} also_in must be a list.")
 
+        facets_raw = raw.get("facets")
+        facets: dict[str, list[str]] = {}
+        if facets_raw is not None:
+            if not isinstance(facets_raw, Mapping):
+                raise ValueError(f"Node {raw.get('id')!r} facets must be a mapping.")
+            for fk, fv in facets_raw.items():
+                if not isinstance(fv, list):
+                    raise ValueError(f"Node {raw.get('id')!r} facets[{fk!r}] must be a list.")
+                facets[str(fk)] = [str(item) for item in fv]
+
         return cls(
             id=str(raw.get("id", "")),
             name=str(raw.get("name", "")),
@@ -161,6 +177,7 @@ class SoulNode:
             tag_dependencies=tag_dependencies,
             also_in=[str(item) for item in also_raw or ()],
             governance=raw.get("governance"),
+            facets=facets,
         )
 
     def copy(self) -> "SoulNode":
@@ -177,6 +194,7 @@ class SoulNode:
             tag_dependencies=list(self.tag_dependencies),
             also_in=list(self.also_in),
             governance=deepcopy(self.governance) if isinstance(self.governance, dict) else self.governance,
+            facets={str(k): list(v) for k, v in self.facets.items()},
         )
 
 
@@ -197,6 +215,7 @@ class SoulTree:
     roots: list[str] = field(default_factory=lambda: list(VALID_ROOTS))
     nodes: list[SoulNode] = field(default_factory=list)
     root_descriptions: dict[str, Any] = field(default_factory=dict)
+    depth_budgets: dict[str, int] = field(default_factory=dict)
 
     def node_map(self) -> dict[str, SoulNode]:
         return {node.id: node for node in self.nodes}
@@ -255,6 +274,15 @@ class SoulTree:
                 if root not in ordered_rd:
                     ordered_rd[root] = val
             payload["root_descriptions"] = _copy_root_descriptions(ordered_rd)
+        if self.depth_budgets:
+            ordered_db: dict[str, int] = {}
+            for root in self.roots:
+                if root in self.depth_budgets:
+                    ordered_db[root] = int(self.depth_budgets[root])
+            for root, val in self.depth_budgets.items():
+                if root not in ordered_db:
+                    ordered_db[root] = int(val)
+            payload["depth_budgets"] = ordered_db
         payload["nodes"] = [node.to_dict() for node in self.sorted_nodes()]
         return payload
 
@@ -265,6 +293,7 @@ class SoulTree:
             roots=list(self.roots),
             nodes=[node.copy() for node in self.nodes],
             root_descriptions=_copy_root_descriptions(self.root_descriptions),
+            depth_budgets={str(k): int(v) for k, v in self.depth_budgets.items()},
         )
 
 
@@ -298,6 +327,7 @@ class SoulTreePack:
     schema_version: Optional[int] = None
     license: Optional[str] = None
     governance: dict[str, Any] = field(default_factory=dict)
+    tree_files: tuple[str, ...] = ()
 
     @property
     def ref(self) -> Optional[str]:
@@ -305,7 +335,7 @@ class SoulTreePack:
         return f"{self.tree_id}@{self.version}" if self.tree_id and self.version else None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "pack_dir": str(self.pack_dir),
             "name": self.name,
             "pack_version": self.pack_version,
@@ -323,6 +353,9 @@ class SoulTreePack:
             "catalog_path": str(self.catalog_path) if self.catalog_path is not None else None,
             "dokim_path": str(self.dokim_path) if self.dokim_path is not None else None,
         }
+        if self.tree_files:
+            payload["tree_files"] = list(self.tree_files)
+        return payload
 
 
 def _resolve_pack_member(pack_root: Path, rel_path: str, *, field_name: str) -> Path:
@@ -413,6 +446,19 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
     if not tree_path.is_file():
         raise FileNotFoundError(f"Soul Tree Pack tree file not found: {tree_path}")
 
+    raw_tree_files = raw_manifest.get("tree_files")
+    tree_files: list[str] = []
+    if raw_tree_files is not None:
+        if not isinstance(raw_tree_files, list) or any(
+            not isinstance(item, str) or not item.strip() for item in raw_tree_files
+        ):
+            raise ValueError(f"{manifest_path}: tree_files must be a list of relative file paths.")
+        for item in raw_tree_files:
+            resolved_member = _resolve_pack_member(root, item, field_name="tree_files")
+            if not resolved_member.is_file():
+                raise FileNotFoundError(f"Soul Tree Pack shard file not found: {resolved_member}")
+            tree_files.append(item.strip())
+
     snapshots_dir: Optional[Path] = None
     if raw_manifest.get("snapshots_dir"):
         snapshots_dir = _resolve_pack_member(
@@ -463,6 +509,7 @@ def resolve_soul_tree_pack(pack_dir: Union[str, Path]) -> SoulTreePack:
         manifest=dict(raw_manifest),
         catalog_path=catalog_path,
         dokim_path=dokim_path,
+        tree_files=tuple(tree_files),
         **identity,
     )
 
@@ -506,6 +553,44 @@ def resolve_tree_path(
     return DEFAULT_TREE_PATH
 
 
+def shard_rel_path(node: SoulNode) -> str:
+    """Return the canonical per-L1 shard path relative to the tree index YAML."""
+    parts = [p for p in node.id.split("/") if p]
+    l1_slug = parts[1] if len(parts) >= 2 else slugify(node.name)
+    return f"tree/{node.category}/{l1_slug}.yaml"
+
+
+def _resolve_shard_path(base_dir: Path, rel_path: str) -> Path:
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise ValueError(f"Soul Tree shard path must be a non-empty relative path, got {rel_path!r}.")
+    clean = rel_path.strip()
+    if os.path.isabs(clean):
+        raise ValueError(f"Soul Tree shard path {clean!r} must be relative, not absolute.")
+    resolved_base = base_dir.resolve()
+    candidate = (resolved_base / clean).resolve()
+    if candidate != resolved_base and resolved_base not in candidate.parents:
+        raise ValueError(f"Soul Tree shard path {clean!r} escapes tree directory {resolved_base}.")
+    return candidate
+
+
+def read_tree_shards(path: Union[str, Path]) -> list[str]:
+    """Return the declared relative ``shards`` list from a Soul Tree index YAML, if any."""
+    target = resolve_tree_path(path)
+    if not target.is_file():
+        return []
+    try:
+        with target.open("r", encoding="utf-8") as fh:
+            data = yaml.load(fh, Loader=SAFE_LOADER)
+    except yaml.YAMLError:
+        return []
+    if not isinstance(data, Mapping):
+        return []
+    raw_shards = data.get("shards")
+    if not isinstance(raw_shards, list):
+        return []
+    return [str(s).strip() for s in raw_shards if isinstance(s, str) and s.strip()]
+
+
 def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
     """Load a SoulTree from a YAML file or Soul Tree Pack (defaults to ATMA_SOUL_TREE_PACK/PATH or canonical YAML)."""
     target = resolve_tree_path(path)
@@ -530,6 +615,15 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
         root_descriptions = _copy_root_descriptions(raw_root_desc)
     else:
         raise ValueError("Soul Tree 'root_descriptions' must be a mapping.")
+    raw_depth_budgets = data.get("depth_budgets")
+    depth_budgets: dict[str, int] = {}
+    if raw_depth_budgets is not None:
+        if not isinstance(raw_depth_budgets, Mapping):
+            raise ValueError("Soul Tree 'depth_budgets' must be a mapping of root -> max depth int.")
+        for rk, rv in raw_depth_budgets.items():
+            if not isinstance(rv, int) or isinstance(rv, bool):
+                raise ValueError(f"Soul Tree depth_budgets[{rk!r}] must be an integer, got {rv!r}.")
+            depth_budgets[str(rk)] = rv
     raw_nodes = data.get("nodes")
     if raw_nodes is None:
         nodes: list[SoulNode] = []
@@ -537,6 +631,29 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
         nodes = [SoulNode.from_dict(item) for item in raw_nodes]
     else:
         raise ValueError("Soul Tree 'nodes' must be a list.")
+    raw_shards = data.get("shards")
+    if raw_shards is not None:
+        if not isinstance(raw_shards, list):
+            raise ValueError("Soul Tree 'shards' must be a list of relative YAML paths.")
+        for shard_entry in raw_shards:
+            if not isinstance(shard_entry, str) or not shard_entry.strip():
+                raise ValueError(f"Soul Tree shard entry must be a non-empty string, got {shard_entry!r}.")
+            shard_file = _resolve_shard_path(target.parent, shard_entry)
+            if not shard_file.is_file():
+                raise FileNotFoundError(f"Soul Tree shard file not found: {shard_file}")
+            try:
+                with shard_file.open("r", encoding="utf-8") as sfh:
+                    shard_data = yaml.load(sfh, Loader=SAFE_LOADER)
+            except yaml.YAMLError as exc:
+                raise ValueError(f"Invalid YAML in shard {shard_file}: {exc}") from exc
+            if not isinstance(shard_data, Mapping):
+                raise ValueError(f"Soul Tree shard YAML must be a mapping at top level: {shard_file}")
+            shard_nodes = shard_data.get("nodes")
+            if shard_nodes is None:
+                continue
+            if not isinstance(shard_nodes, list):
+                raise ValueError(f"Soul Tree shard 'nodes' must be a list in {shard_file}.")
+            nodes.extend(SoulNode.from_dict(item) for item in shard_nodes)
     version = data.get("version")
     if not isinstance(version, int) or isinstance(version, bool):
         version_val = -1
@@ -549,19 +666,12 @@ def load_tree(path: Optional[Union[str, Path]] = None) -> SoulTree:
         roots=roots,
         nodes=nodes,
         root_descriptions=root_descriptions,
+        depth_budgets=depth_budgets,
     )
 
 
-def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, validate: bool = True) -> Path:
-    """Write a SoulTree to YAML with deterministic ordering for clean PR diffs."""
-    if validate:
-        errors = validate_tree(tree)
-        if errors:
-            raise ValueError("Cannot save invalid Soul Tree:\n- " + "\n- ".join(errors))
-    target = resolve_tree_path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    payload = tree.to_dict()
-    rendered = yaml.dump(
+def _dump_yaml(payload: Mapping[str, Any]) -> str:
+    return yaml.dump(
         payload,
         Dumper=_IndentedSafeDumper,
         sort_keys=False,
@@ -569,7 +679,73 @@ def save_tree(tree: SoulTree, path: Optional[Union[str, Path]] = None, *, valida
         default_flow_style=False,
         width=120,
     )
-    target.write_text(rendered, encoding="utf-8")
+
+
+def save_tree(
+    tree: SoulTree,
+    path: Optional[Union[str, Path]] = None,
+    *,
+    validate: bool = True,
+    sharded: Optional[bool] = None,
+) -> Path:
+    """Write a SoulTree to YAML with deterministic ordering for clean PR diffs.
+
+    When ``sharded=True`` (or when overwriting an existing index YAML that already declares
+    ``shards`` and ``sharded is None``), writes one YAML file per L1 branch under
+    ``tree/<root>/<l1-slug>.yaml`` and writes the header index YAML listing ``shards``.
+    """
+    if validate:
+        errors = validate_tree(tree)
+        if errors:
+            raise ValueError("Cannot save invalid Soul Tree:\n- " + "\n- ".join(errors))
+    target = resolve_tree_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    existing_shards: list[str] = []
+    if target.is_file():
+        existing_shards = read_tree_shards(target)
+    use_sharded = bool(existing_shards) if sharded is None else bool(sharded)
+
+    if not use_sharded:
+        target.write_text(_dump_yaml(tree.to_dict()), encoding="utf-8")
+        return target
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for node in tree.sorted_nodes():
+        rel = shard_rel_path(node)
+        grouped.setdefault(rel, []).append(node.to_dict())
+
+    shard_rels = list(grouped.keys())
+    for rel, node_dicts in grouped.items():
+        shard_path = _resolve_shard_path(target.parent, rel)
+        shard_path.parent.mkdir(parents=True, exist_ok=True)
+        shard_path.write_text(_dump_yaml({"nodes": node_dicts}), encoding="utf-8")
+
+    # Remove stale shard files that were previously declared or sit under tree/<root>/
+    new_rel_set = set(shard_rels)
+    stale_rels = [rel for rel in existing_shards if rel not in new_rel_set]
+    tree_subdir = (target.parent / "tree").resolve()
+    for rel in stale_rels:
+        stale_path = _resolve_shard_path(target.parent, rel)
+        if stale_path.is_file():
+            stale_path.unlink()
+            # Clean empty root subdirectory if nothing remains
+            parent = stale_path.parent
+            if parent != tree_subdir and tree_subdir in parent.parents and not any(parent.iterdir()):
+                parent.rmdir()
+    if tree_subdir.is_dir():
+        for extra in sorted(tree_subdir.rglob("*.yaml")):
+            rel_posix = extra.relative_to(target.parent.resolve()).as_posix()
+            if rel_posix not in new_rel_set:
+                extra.unlink()
+                parent = extra.parent
+                if parent != tree_subdir and tree_subdir in parent.parents and not any(parent.iterdir()):
+                    parent.rmdir()
+
+    header = tree.to_dict()
+    header.pop("nodes", None)
+    header["shards"] = shard_rels
+    target.write_text(_dump_yaml(header), encoding="utf-8")
     return target
 
 
@@ -615,6 +791,19 @@ def validate_tree(tree: SoulTree) -> list[str]:
             else:
                 errors.append(
                     f"root_descriptions[{root_key!r}] must be a non-empty string or mapping with description/outcome."
+                )
+
+    if not isinstance(tree.depth_budgets, dict):
+        errors.append("Soul Tree 'depth_budgets' must be a mapping of root -> integer (1..5).")
+    else:
+        for root_key, budget in tree.depth_budgets.items():
+            if root_key not in seen_roots:
+                errors.append(
+                    f"depth_budgets entry {root_key!r} is not in declared roots {tree.roots!r}."
+                )
+            if not isinstance(budget, int) or isinstance(budget, bool) or not 1 <= budget <= 5:
+                errors.append(
+                    f"depth_budgets[{root_key!r}] must be an integer in 1..5 (got {budget!r})."
                 )
 
     nodes_by_id: dict[str, SoulNode] = {}
@@ -669,6 +858,24 @@ def validate_tree(tree: SoulTree) -> list[str]:
 
         if node.governance is not None and not isinstance(node.governance, dict):
             errors.append(f"Node {label!r} governance must be null or a mapping.")
+
+        if not isinstance(node.facets, dict):
+            errors.append(f"Node {label!r} facets must be a mapping of facet key -> list of strings.")
+        else:
+            for fk, fv in node.facets.items():
+                if fk not in VALID_FACET_KEYS:
+                    errors.append(
+                        f"Node {label!r} facets has invalid key {fk!r}; "
+                        f"allowed keys are {', '.join(VALID_FACET_KEYS)}."
+                    )
+                if not isinstance(fv, list) or any(
+                    not isinstance(item, str) or not item.strip() for item in fv
+                ):
+                    errors.append(f"Node {label!r} facets[{fk!r}] must be a list of non-empty strings.")
+                else:
+                    folded = [item.strip().casefold() for item in fv]
+                    if len(set(folded)) != len(folded):
+                        errors.append(f"Node {label!r} facets[{fk!r}] contains duplicate entries.")
 
         # Validate canonical slug id format: category/seg1[/seg2...]
         if node.id:
@@ -973,6 +1180,15 @@ def _detect_prerequisite_cycles(prereq_edges: Mapping[str, Sequence[str]]) -> li
     return errors
 
 
+def tag_dependency_graph(tree: SoulTree) -> dict[str, list[str]]:
+    """Return sorted adjacency lists of ``tag_dependencies`` cross-links for ``tree``."""
+    return {
+        node.id: sorted(node.tag_dependencies)
+        for node in tree.sorted_nodes()
+        if node.tag_dependencies
+    }
+
+
 def add_node(
     tree: SoulTree,
     *,
@@ -986,6 +1202,7 @@ def add_node(
     excludes: Iterable[str] = (),
     tag_dependencies: Iterable[str] = (),
     governance: Optional[dict[str, Any]] = None,
+    facets: Optional[Mapping[str, Iterable[str]]] = None,
 ) -> SoulNode:
     """Add a new node to `tree` (mutating `tree.nodes`) after enforcing all invariants."""
     clean_name = name.strip() if isinstance(name, str) else ""
@@ -1032,6 +1249,13 @@ def add_node(
     clean_includes = [str(item).strip() for item in includes if str(item).strip()]
     clean_excludes = [str(item).strip() for item in excludes if str(item).strip()]
     clean_deps = [str(dep).strip() for dep in tag_dependencies if str(dep).strip()]
+    clean_facets: dict[str, list[str]] = {}
+    if facets:
+        for fk, fv in facets.items():
+            key = str(fk).strip().lower()
+            vals = [str(item).strip() for item in fv if str(item).strip()]
+            if vals:
+                clean_facets[key] = vals
     node = SoulNode(
         id=node_id,
         name=clean_name,
@@ -1044,6 +1268,7 @@ def add_node(
         examples=clean_examples,
         tag_dependencies=clean_deps,
         governance=governance,
+        facets=clean_facets,
     )
     tree.nodes.append(node)
     tree.nodes = tree.sorted_nodes()
@@ -1278,7 +1503,7 @@ def _node_field_diffs(old_node: SoulNode, new_node: SoulNode) -> dict[str, dict[
     changes: dict[str, dict[str, Any]] = {}
     for attr in (
         "name", "category", "description", "outcome", "includes", "excludes",
-        "examples", "tag_dependencies", "governance",
+        "examples", "tag_dependencies", "governance", "facets",
     ):
         old_val = getattr(old_node, attr)
         new_val = getattr(new_node, attr)

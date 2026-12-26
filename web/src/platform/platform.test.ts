@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import type { Connection } from "../api/client";
-import { cachedRead, clearAll, hostScope, queueStore } from "../store/db";
+import { cachedRead, clearAll, hostScope, kv, queueStore } from "../store/db";
 import {
   createTauriPlatformBridge,
   createWebPlatformBridge,
@@ -26,6 +26,7 @@ describe("PlatformBridge", () => {
       multiHost: false,
       nativeLauncher: false,
       pinnedLanCa: false,
+      localNotifications: typeof Notification !== "undefined",
     });
   });
 
@@ -38,6 +39,7 @@ describe("PlatformBridge", () => {
       multiHost: true,
       nativeLauncher: true,
       pinnedLanCa: true,
+      localNotifications: true,
     });
   });
 
@@ -121,6 +123,8 @@ describe("PlatformBridge", () => {
           return { installed: true, path: "/Applications/Raga.app", platform: "macos" };
         case "launch_domain_app":
           return { launched: true, detail: "Opened Raga" };
+        case "notify_show":
+          return undefined;
         default:
           throw new Error(`Unexpected command: ${cmd}`);
       }
@@ -189,6 +193,61 @@ describe("PlatformBridge", () => {
     await desktop.forgetConnection();
     expect(await desktop.loadConnection()).toBeUndefined();
     expect(secrets.size).toBe(0);
+  });
+
+  it("falls back to IndexedDB when the mobile shell has no OS keychain", async () => {
+    await clearAll();
+    let profiles: HostProfile[] = [];
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      switch (cmd) {
+        case "keychain_set_secret":
+        case "keychain_get_secret":
+          throw new Error("OS keychain is unavailable on this platform");
+        case "keychain_delete_secret":
+          // Matches UnavailableKeyringStore::delete: Ok(()) without touching IndexedDB.
+          return undefined;
+        case "profiles_list":
+          return profiles;
+        case "profiles_upsert": {
+          const p = args?.profile as HostProfile;
+          profiles = [...profiles.filter((x) => x.id !== p.id), p];
+          return profiles;
+        }
+        case "profiles_set_active":
+          return profiles;
+        case "profiles_delete":
+          profiles = profiles.filter((p) => p.id !== String(args?.profileId));
+          return profiles;
+        default:
+          throw new Error(`Unexpected command: ${cmd}`);
+      }
+    });
+
+    const mobile = createTauriPlatformBridge(invoke as never);
+    const conn: Connection = {
+      bridge: "https://phone.local:8766",
+      credential: "mobile-secret",
+      connectionId: "conn-mobile",
+      name: "desktop:owner",
+      permissions: ["read"],
+    };
+    await mobile.saveConnection(conn);
+    const saved = (await mobile.listProfiles())[0];
+    expect(saved).toBeDefined();
+    const secretKey = `tauri-mobile-secret:${saved?.id}`;
+    expect(await kv.get<string>(secretKey)).toBe("mobile-secret");
+    expect(await mobile.loadConnection()).toMatchObject({ credential: "mobile-secret" });
+
+    await mobile.forgetConnection();
+    expect(await kv.get<string>(secretKey)).toBeUndefined();
+    expect(await mobile.loadConnection()).toBeUndefined();
+
+    await mobile.saveConnection(conn);
+    const again = (await mobile.listProfiles())[0];
+    const againKey = `tauri-mobile-secret:${again?.id}`;
+    expect(await kv.get<string>(againKey)).toBe("mobile-secret");
+    await mobile.deleteProfile(again?.id ?? "");
+    expect(await kv.get<string>(againKey)).toBeUndefined();
   });
 
   it("never updates the web app itself, and asks the desktop shell's updater", async () => {

@@ -1,4 +1,4 @@
-"""Swappable two-stage hierarchical Soul Tree classification package."""
+"""Swappable Soul Tree classification package (flat_fusion, ONNX, hierarchical, and decision backends)."""
 
 from .backends import (
     Choice,

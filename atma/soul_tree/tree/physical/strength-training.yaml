@@ -1,0 +1,573 @@
+nodes:
+  - id: physical/strength-training
+    name: Strength Training
+    category: physical
+    parent: null
+    description: Resistance workouts using free weights, machines, cables, or bodyweight to build muscular force and hypertrophy.
+    outcome: I intend to build muscular strength through resistance training.
+    includes:
+      - Full-body or push/pull/legs sessions with weights
+      - General gym training without one named lift
+    excludes:
+      - Named lift children (Bench Press, Deadlifts, Push-ups, Squats, Pulling and Back, Core and Calisthenics)
+      - Aerobic cardio sessions (use physical/endurance) or mobility warmups (use physical/movement/mobility-and-stretching)
+    examples:
+      - Lift weights
+      - Do strength training
+      - Full body dumbbell resistance session
+      - Leg day with compound lower-body lifts
+      - Go to the gym and lift
+      - Follow a push pull legs program
+      - Start a beginner lifting program
+    governance: null
+  - id: physical/strength-training/bench-press
+    name: Bench Press
+    category: physical
+    parent: physical/strength-training
+    description: Horizontal barbell or dumbbell pressing focused on chest, triceps, and bench press progression.
+    outcome: I intend to train the bench press.
+    includes:
+      - Flat, incline, or close-grip barbell and dumbbell bench press sets
+      - Bench press technique work, pause reps, or testing a bench max
+    excludes:
+      - Bodyweight push-ups (use physical/strength-training/push-ups)
+      - General full-body or non-bench resistance sessions (use physical/strength-training)
+    examples:
+      - Practice bench press
+      - Barbell bench five sets of five
+      - Incline dumbbell press progression
+      - Pause bench technique work
+      - Test one-rep max on flat bench
+    governance: null
+  - id: physical/strength-training/bench-press/barbell-bench-press
+    name: Barbell Bench Press
+    category: physical
+    parent: physical/strength-training/bench-press
+    description: Flat barbell pressing technique, arch setup, leg drive, and progressive loading.
+    outcome: I intend to press a heavier barbell.
+    includes:
+      - Flat barbell pressing technique and arch setup
+      - Leg drive and progressive loading
+    excludes:
+      - Unilateral dumbbell bench and incline pressing for upper-chest and shoulder balance (use physical/strength-training/bench-press/dumbbell-and-incline-pressing)
+      - Vertical barbell and dumbbell (use physical/strength-training/overhead-pressing)
+    examples:
+      - Bench five sets of five
+      - Pause every rep on the chest
+      - Work on leg drive and arch
+      - Set up the rack and safeties for heavy singles
+      - Add 2.5 kg to my bench
+    governance: null
+  - id: physical/strength-training/bench-press/dumbbell-and-incline-pressing
+    name: Dumbbell and Incline Pressing
+    category: physical
+    parent: physical/strength-training/bench-press
+    description: Unilateral dumbbell bench and incline pressing for upper-chest and shoulder balance.
+    outcome: I intend to build my chest evenly.
+    includes:
+      - Unilateral dumbbell bench
+      - Incline pressing for upper-chest and shoulder balance
+    excludes:
+      - Flat barbell pressing technique (use physical/strength-training/bench-press/barbell-bench-press)
+      - Vertical barbell and dumbbell (use physical/strength-training/overhead-pressing)
+    examples:
+      - Do four sets of incline dumbbell press
+      - Press dumbbells one arm at a time
+      - Add an incline barbell day
+      - Do a slow eccentric dumbbell bench
+      - Try a 30-degree incline
+    governance: null
+  - id: physical/strength-training/core-and-calisthenics
+    name: Core and Calisthenics
+    category: physical
+    parent: physical/strength-training
+    description: Trunk stability, abdominal bracing, gymnastics-ring skills, dips, and bodyweight strength progressions.
+    outcome: I intend to build core stability and bodyweight calisthenics strength.
+    includes:
+      - Planks, hollow body holds, hanging leg raises, ab-wheel rollouts, and Pallof anti-rotation presses
+      - Parallel-bar dips, ring support holds, L-sits, handstand wall holds, and muscle-up transitions
+    excludes:
+      - Dedicated horizontal push-up challenges (use physical/strength-training/push-ups)
+      - Pull-ups, chin-ups, and rowing sets (use physical/strength-training/pulling-and-back)
+      - Pilates reformer or mat choreography classes (use physical/movement/pilates)
+    examples:
+      - Hollow body holds and hanging toes-to-bar sets
+      - Parallel-bar weighted dips for chest and triceps
+      - Ab-wheel rollouts and side plank isometric circuit
+      - Gymnastics-ring L-sit and support hold progressions
+      - Freestanding handstand kick-up and wall balance drills
+    governance: null
+  - id: physical/strength-training/core-and-calisthenics/core-stability-and-bracing
+    name: Core Stability and Bracing
+    category: physical
+    parent: physical/strength-training/core-and-calisthenics
+    description: Anti-rotation planks, hollow holds, hanging leg raises, and trunk stiffness drills.
+    outcome: I intend to brace and stabilize my trunk.
+    includes:
+      - Anti-rotation planks and hollow holds
+      - Hanging leg raises and trunk stiffness drills
+    excludes:
+      - Ring dips and muscle-ups (use physical/strength-training/core-and-calisthenics/gymnastics-rings)
+      - Tensioned webbing walk balance (use physical/gymnastics-and-acrobatics/slacklining)
+    examples:
+      - Hold a plank for two minutes
+      - Do Pallof presses
+      - Do three sets of hanging leg raises
+      - Practice dead bugs
+      - Hold a hollow body for 45 seconds
+    governance: null
+  - id: physical/strength-training/core-and-calisthenics/gymnastics-rings
+    name: Gymnastics Rings
+    category: physical
+    parent: physical/strength-training/core-and-calisthenics
+    description: Ring dips, muscle-ups, levers, and suspended upper-body stability progressions.
+    outcome: I intend to train strength on rings.
+    includes:
+      - Ring dips and muscle-ups
+      - Levers and suspended upper-body stability progressions
+    excludes:
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+      - Bar and beam (use physical/gymnastics-and-acrobatics/artistic-gymnastics)
+    examples:
+      - Do ring dips
+      - Work toward a muscle-up
+      - Hold a ring support for 30 seconds
+      - Practice a tuck front lever on rings
+      - Do ring rows
+    governance: null
+  - id: physical/strength-training/core-and-calisthenics/weighted-calisthenics
+    name: Weighted Calisthenics
+    category: physical
+    parent: physical/strength-training/core-and-calisthenics
+    description: Added-load pull-ups, dips, and pistol squats bridging bodyweight mastery and barbell strength.
+    outcome: I intend to add load to bodyweight lifts.
+    includes:
+      - Added-load pull-ups and dips
+      - Pistol squats bridging bodyweight mastery and barbell strength
+    excludes:
+      - Ring dips and muscle-ups (use physical/strength-training/core-and-calisthenics/gymnastics-rings)
+      - Bodyweight horizontal pushing exercises (use physical/strength-training/push-ups)
+    examples:
+      - Do pull-ups with 20 kg
+      - Do weighted dips for five reps
+      - Load a pistol squat with a kettlebell
+      - Test a one-rep weighted chin-up
+      - Follow a weighted calisthenics block
+    governance: null
+  - id: physical/strength-training/deadlifts
+    name: Deadlifts
+    category: physical
+    parent: physical/strength-training
+    description: Posterior-chain hip-hinge lifting focused on conventional, sumo, trap-bar, and Romanian deadlift variations.
+    outcome: I intend to perform deadlift strength training.
+    includes:
+      - Deadlifting without a chosen variation
+      - Trap-bar pulls and general hinge strength
+    excludes:
+      - Knee-dominant leg exercises (use physical/strength-training/squats)
+      - Hamstring flexibility stretches without heavy load (use physical/movement/mobility-and-stretching)
+    examples:
+      - Do deadlifts
+      - Trap-bar hinge pulls at working weight
+      - Improve my deadlift
+      - Film my deadlift form
+      - Work up to a heavier deadlift
+    governance: null
+  - id: physical/strength-training/deadlifts/conventional-and-sumo-deadlifts
+    name: Conventional and Sumo Deadlifts
+    category: physical
+    parent: physical/strength-training/deadlifts
+    description: Floor-pull barbell deadlifts focusing on wedge tension, lockout, and maximal strength.
+    outcome: I intend to pull more from the floor.
+    includes:
+      - Floor-pull barbell deadlifts focusing on wedge tension and lockout
+      - Maximal strength
+    excludes:
+      - Romanian and stiff-leg (use physical/strength-training/deadlifts/romanian-and-hinge-variations)
+      - Vertical barbell and dumbbell (use physical/strength-training/overhead-pressing)
+    examples:
+      - Deadlift 3x5
+      - Compare sumo and conventional setups
+      - Work on wedge and slack pull
+      - Hit a deadlift PR
+      - Film my lockout
+      - Conventional barbell deadlift triples
+      - Sumo deadlift form and lockout drill
+    governance: null
+  - id: physical/strength-training/deadlifts/romanian-and-hinge-variations
+    name: Romanian and Hinge Variations
+    category: physical
+    parent: physical/strength-training/deadlifts
+    description: Romanian, stiff-leg, trap-bar, and deficit hinges developing hamstrings and glutes.
+    outcome: I intend to strengthen my posterior chain.
+    includes:
+      - Romanian and stiff-leg
+      - Trap-bar and deficit hinges developing hamstrings and glutes
+    excludes:
+      - Floor-pull barbell deadlifts focusing on wedge tension (use physical/strength-training/deadlifts/conventional-and-sumo-deadlifts)
+      - Splits progression and hamstring lengthening (use physical/movement/mobility-and-stretching/static-flexibility-stretching)
+    examples:
+      - Do Romanian deadlifts for eight reps
+      - Use the trap bar
+      - Do single-leg RDLs
+      - Add deficit pulls
+      - Do good mornings lightly
+      - Romanian deadlifts for hamstrings
+    governance: null
+  - id: physical/strength-training/grip-and-forearm-strength
+    name: Grip and Forearm Strength
+    category: physical
+    parent: physical/strength-training
+    description: Crush, pinch, and support grip training with grippers, thick bars, and dead hangs.
+    outcome: I intend to build a stronger grip.
+    includes:
+      - Crush, pinch and support grip training with grippers
+      - Thick bars and dead hangs
+    excludes:
+      - Loaded carries and sled pushes (use physical/strength-training/strongman-and-carry-training)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Dead hang for a minute
+      - Close a number two gripper
+      - Do plate pinches
+      - Do wrist curls
+      - Use fat grips on rows
+    governance: null
+  - id: physical/strength-training/hypertrophy-training
+    name: Hypertrophy Training
+    category: physical
+    parent: physical/strength-training
+    description: Targeted muscular growth routines emphasizing volume, isolation work, and progressive overload.
+    outcome: I intend to build muscle size.
+    includes:
+      - Targeted muscular growth routines emphasizing volume and isolation work
+      - Progressive overload
+    excludes:
+      - Horizontal barbell or dumbbell pressing focused on chest (use physical/strength-training/bench-press)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Do a push-pull-legs split
+      - Train arms with drop sets
+      - Do 15 sets per muscle this week
+      - Add lateral raises to failure
+      - Track pump and progressive overload
+      - Chase a muscle pump with high-rep arm and shoulder sets
+      - Do a hypertrophy bodybuilding session targeting the whole body
+      - Get a good arm pump at the gym
+    governance: null
+  - id: physical/strength-training/isometrics-and-tendon-strength
+    name: Isometrics and Tendon Strength
+    category: physical
+    parent: physical/strength-training
+    description: Maximal static holds, overcoming isometrics, and tendon load-tolerance conditioning.
+    outcome: I intend to strengthen tendons with holds.
+    includes:
+      - Maximal static holds and overcoming isometrics
+      - Tendon load-tolerance conditioning
+    excludes:
+      - Box jumps and medicine ball throws (use physical/strength-training/plyometrics-and-explosive-power)
+      - Splits progression and hamstring lengthening (use physical/movement/mobility-and-stretching/static-flexibility-stretching)
+    examples:
+      - Hold a wall sit for 45 seconds
+      - Do Spanish squat holds
+      - Push against fixed pins for six seconds
+      - Do long-lever calf holds
+      - Follow a patellar tendon isometric plan
+    governance: null
+  - id: physical/strength-training/kettlebell-training
+    name: Kettlebell Training
+    category: physical
+    parent: physical/strength-training
+    description: Ballistic swings, Turkish get-ups, snatches, and clean-and-press conditioning with kettlebells.
+    outcome: I intend to get strong with kettlebells.
+    includes:
+      - Ballistic swings and Turkish get-ups
+      - Snatches and clean-and-press conditioning with kettlebells
+    excludes:
+      - Technical snatch and clean and jerk (use physical/strength-training/olympic-weightlifting)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Do 100 kettlebell swings
+      - Practice Turkish get-ups
+      - Learn the snatch
+      - Do a clean-and-press ladder
+      - Finish the Simple and Sinister session
+      - Kettlebell hypertrophy circuit
+    governance: null
+  - id: physical/strength-training/olympic-weightlifting
+    name: Olympic Weightlifting
+    category: physical
+    parent: physical/strength-training
+    description: Technical snatch, clean and jerk, and barbell power derivatives for explosive athletic force.
+    outcome: I intend to lift explosively with good technique.
+    includes:
+      - Technical snatch and clean and jerk
+      - Barbell power derivatives for explosive athletic force
+    excludes:
+      - Competitive three-lift strength peaking across squat (use physical/strength-training/powerlifting)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Practice the snatch from blocks
+      - Work up to a heavy clean and jerk
+      - Drill the second pull
+      - Do front-rack mobility before cleans
+      - Do power cleans in triples
+    governance: null
+  - id: physical/strength-training/overhead-pressing
+    name: Overhead Pressing
+    category: physical
+    parent: physical/strength-training
+    description: Vertical barbell, dumbbell, and landmine pressing targeting shoulders, upper chest, and lockout stability.
+    outcome: I intend to press strongly overhead.
+    includes:
+      - Vertical barbell, dumbbell and landmine pressing targeting shoulders
+      - Upper chest and lockout stability
+    excludes:
+      - Horizontal barbell or dumbbell pressing focused on chest (use physical/strength-training/bench-press)
+      - Unilateral dumbbell bench and incline pressing for upper-chest and shoulder balance (use physical/strength-training/bench-press/dumbbell-and-incline-pressing)
+    examples:
+      - Do strict press 5x5
+      - Do seated dumbbell shoulder press
+      - Push press for triples
+      - Work on lockout stability
+      - Do landmine presses
+      - Standing barbell overhead press and lateral raises
+    governance: null
+  - id: physical/strength-training/plyometrics-and-explosive-power
+    name: Plyometrics and Explosive Power
+    category: physical
+    parent: physical/strength-training
+    description: Box jumps, medicine ball throws, and reactive stretch-shortening drills for rate of force development.
+    outcome: I intend to become more explosive.
+    includes:
+      - Box jumps and medicine ball throws
+      - Reactive stretch-shortening drills for rate of force development
+    excludes:
+      - Maximal static holds and overcoming isometrics (use physical/strength-training/isometrics-and-tendon-strength)
+      - Active joint range-of-motion drills (use physical/movement/mobility-and-stretching)
+    examples:
+      - Do depth jumps
+      - Do three sets of box jumps
+      - Throw a medicine ball against a wall
+      - Do broad jumps
+      - Add pogo hops to my warmup
+    governance: null
+  - id: physical/strength-training/powerlifting
+    name: Powerlifting
+    category: physical
+    parent: physical/strength-training
+    description: Competitive three-lift strength peaking across squat, bench press, and deadlift cycles.
+    outcome: I intend to peak for the three lifts.
+    includes:
+      - Competitive three-lift strength peaking across squat and bench press
+      - Deadlift cycles
+    excludes:
+      - Technical snatch and clean and jerk (use physical/strength-training/olympic-weightlifting)
+      - Floor-pull barbell deadlifts focusing on wedge tension (use physical/strength-training/deadlifts/conventional-and-sumo-deadlifts)
+    examples:
+      - Follow a 12-week meet prep
+      - Practice meet commands
+      - Plan attempts for a competition
+      - Run a 5/3/1 cycle
+      - Work up to an opener on all three lifts
+    governance: null
+  - id: physical/strength-training/pulling-and-back
+    name: Pulling and Back
+    category: physical
+    parent: physical/strength-training
+    description: Vertical and horizontal upper-body pulling exercises targeting lats, rhomboids, traps, biceps, and grip.
+    outcome: I intend to train back and upper-body pulling strength.
+    includes:
+      - Pull-ups, chin-ups, weighted pull-ups, lat pulldowns, and inverted bodyweight rows
+      - Barbell bent-over rows, Pendlay rows, seated cable rows, face pulls, and scapular retraction work
+    excludes:
+      - Rowing ergometer aerobic intervals (use physical/endurance/swimming-and-rowing)
+      - Floor hip-hinge barbell pulls (use physical/strength-training/deadlifts)
+      - Planks, parallel-bar dips, or abdominal core circuits (use physical/strength-training/core-and-calisthenics)
+    examples:
+      - Weighted chin-ups five sets of four reps
+      - Chest-supported dumbbell rows and lat pulldowns
+      - Strict wide-grip pull-up ladder progression
+      - Seated cable rows paired with rear-delt face pulls
+      - Pendlay barbell rows for upper-back thickness
+    governance: null
+  - id: physical/strength-training/pulling-and-back/horizontal-rowing
+    name: Horizontal Rowing
+    category: physical
+    parent: physical/strength-training/pulling-and-back
+    description: Barbell, dumbbell, cable, and inverted rows building mid-back thickness and postural strength.
+    outcome: I intend to build a thick, strong mid-back.
+    includes:
+      - Barbell and dumbbell
+      - Cable and inverted rows building mid-back thickness and postural strength
+    excludes:
+      - Pull-ups and chin-ups (use physical/strength-training/pulling-and-back/vertical-pulling)
+      - Horizontal barbell or dumbbell pressing focused on chest (use physical/strength-training/bench-press)
+    examples:
+      - Do barbell rows 4x8
+      - Do chest-supported rows
+      - Do one-arm dumbbell rows
+      - Do inverted rows under a bar
+      - Do seated cable rows
+    governance: null
+  - id: physical/strength-training/pulling-and-back/vertical-pulling
+    name: Vertical Pulling
+    category: physical
+    parent: physical/strength-training/pulling-and-back
+    description: Pull-ups, chin-ups, and lat pulldowns targeting vertical scapular depression and lats.
+    outcome: I intend to get better at pull-ups.
+    includes:
+      - Pull-ups and chin-ups
+      - Lat pulldowns targeting vertical scapular depression and lats
+    excludes:
+      - Barbell and dumbbell (use physical/strength-training/pulling-and-back/horizontal-rowing)
+      - Deep range-of-motion deficit (use physical/strength-training/push-ups/ring-and-deficit-push-ups)
+    examples:
+      - Do five sets of pull-ups
+      - Do slow negatives
+      - Do lat pulldowns
+      - Use a band for assisted chin-ups
+      - Work toward ten strict pull-ups
+    governance: null
+  - id: physical/strength-training/push-ups
+    name: Push-ups
+    category: physical
+    parent: physical/strength-training
+    description: Bodyweight horizontal pushing exercises, high-rep push-up sets, and calisthenic progressions.
+    outcome: I intend to perform bodyweight push-ups.
+    includes:
+      - Push-up practice without a chosen variation
+      - Daily push-up challenges
+    excludes:
+      - Weighted barbell or dumbbell bench pressing (use physical/strength-training/bench-press)
+      - Planks, parallel-bar dips, or hollow-body drills (use physical/strength-training/core-and-calisthenics)
+      - Yoga chaturanga flow sequences (use physical/movement/yoga)
+    examples:
+      - Do push-ups
+      - Complete fifty strict push-ups
+      - Do push-ups every day
+      - Join a push-up challenge
+      - Test my max push-ups
+    governance: null
+  - id: physical/strength-training/push-ups/bodyweight-push-up-progressions
+    name: Bodyweight Push-Up Progressions
+    category: physical
+    parent: physical/strength-training/push-ups
+    description: Standard, diamond, archer, and decline push-up sets building pressing endurance.
+    outcome: I intend to do more and harder push-ups.
+    includes:
+      - Standard and diamond
+      - Archer and decline push-up sets building pressing endurance
+    excludes:
+      - Deep range-of-motion deficit (use physical/strength-training/push-ups/ring-and-deficit-push-ups)
+      - Horizontal barbell or dumbbell pressing focused on chest (use physical/strength-training/bench-press)
+    examples:
+      - Do 50 push-ups
+      - Work on archer push-ups
+      - Do decline push-ups
+      - Follow a 100 push-up plan
+      - Practice diamond push-ups
+      - Diamond push-up triceps finisher
+      - Train toward one-arm calisthenics push-ups
+    governance: null
+  - id: physical/strength-training/push-ups/ring-and-deficit-push-ups
+    name: Ring and Deficit Push-Ups
+    category: physical
+    parent: physical/strength-training/push-ups
+    description: Deep range-of-motion deficit, weighted, and unstable-ring push-up strength work.
+    outcome: I intend to press through a deeper range.
+    includes:
+      - Deep range-of-motion deficit and weighted
+      - Unstable-ring push-up strength work
+    excludes:
+      - Standard and diamond (use physical/strength-training/push-ups/bodyweight-push-up-progressions)
+      - Ring dips and muscle-ups (use physical/strength-training/core-and-calisthenics/gymnastics-rings)
+    examples:
+      - Do push-ups on rings
+      - Use handles for deficit push-ups
+      - Add a weight vest to push-ups
+      - Pause at the bottom of a deficit push-up
+      - Turn out the rings at the top
+      - Weighted vest push-up pyramid
+    governance: null
+  - id: physical/strength-training/squats
+    name: Squats
+    category: physical
+    parent: physical/strength-training
+    description: Lower-body squat variations building quadriceps, glute, and bracing strength.
+    outcome: I intend to perform squat strength training.
+    includes:
+      - Squatting without a chosen variation
+      - Squat depth and mobility
+    excludes:
+      - Hip-hinge barbell pulls (use physical/strength-training/deadlifts)
+      - Unloaded hip-opening stretches (use physical/movement/mobility-and-stretching)
+      - General leg-day sessions mixing squats with lunges, deadlifts, and calf work (use physical/strength-training)
+    examples:
+      - Do squats
+      - Do three sets of squats at the gym
+      - Improve my squat depth
+      - Film my squat form
+      - Do bodyweight squats
+      - Back squat and goblet squat leg day
+    governance: null
+  - id: physical/strength-training/squats/barbell-squat-variations
+    name: Barbell Squat Variations
+    category: physical
+    parent: physical/strength-training/squats
+    description: High-bar, low-bar, front, and safety-bar bilateral squat progressions.
+    outcome: I intend to squat heavier with good form.
+    includes:
+      - High-bar and low-bar
+      - Front and safety-bar bilateral squat progressions
+    excludes:
+      - Split squats and lunges (use physical/strength-training/squats/unilateral-leg-training)
+      - Flat barbell pressing technique (use physical/strength-training/bench-press/barbell-bench-press)
+    examples:
+      - Back squat 5x5
+      - Do front squats
+      - Do pause squats
+      - Work on depth with a low bar
+      - Use the safety bar
+      - Heavy barbell back squat working sets
+      - Front squats with paused bottom position
+    governance: null
+  - id: physical/strength-training/squats/unilateral-leg-training
+    name: Unilateral Leg Training
+    category: physical
+    parent: physical/strength-training/squats
+    description: Split squats, lunges, step-ups, and single-leg lower-body strength work.
+    outcome: I intend to even out my legs.
+    includes:
+      - Split squats and lunges
+      - Step-ups and single-leg lower-body strength work
+    excludes:
+      - High-bar and low-bar (use physical/strength-training/squats/barbell-squat-variations)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Do Bulgarian split squats
+      - Do walking lunges
+      - Do weighted step-ups
+      - Practice pistol squats to a box
+      - Fix a left-right strength gap
+      - Rear-foot-elevated split squats, three sets each side
+    governance: null
+  - id: physical/strength-training/strongman-and-carry-training
+    name: Strongman and Carry Training
+    category: physical
+    parent: physical/strength-training
+    description: Loaded carries, sled pushes, sandbag lifts, and odd-object full-body strength conditioning.
+    outcome: I intend to carry and move odd objects.
+    includes:
+      - Loaded carries and sled pushes
+      - Sandbag lifts and odd-object full-body strength conditioning
+    excludes:
+      - Crush and pinch (use physical/strength-training/grip-and-forearm-strength)
+      - Added-load pull-ups and dips (use physical/strength-training/core-and-calisthenics/weighted-calisthenics)
+    examples:
+      - Do farmer's walks
+      - Push the sled
+      - Lift a sandbag to shoulder
+      - Do yoke walks
+      - Carry a sandbag 50 m
+    governance: null

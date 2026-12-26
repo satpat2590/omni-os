@@ -50,6 +50,7 @@ from .schema import (
     SEMVER_RE,
     SoulTreePack,
     load_tree,
+    read_tree_shards,
     resolve_soul_tree_pack,
     validate_tree,
 )
@@ -142,9 +143,27 @@ def reference_pack() -> SoulTreePack:
 # ---------------------------------------------------------------- package contents
 
 def _declared(pack: SoulTreePack) -> list[str]:
-    """Relative paths of the single files the manifest names (or the defaults it falls back to)."""
+    """Relative paths of the files the manifest names (including sharded tree files)."""
     raw = pack.manifest
-    rels = [PACK_MANIFEST_FILENAME, str(raw.get("tree_file") or DEFAULT_PACK_TREE_FILE)]
+    tree_rel = str(raw.get("tree_file") or DEFAULT_PACK_TREE_FILE)
+    rels = [PACK_MANIFEST_FILENAME, tree_rel]
+    seen = set(rels)
+    root = pack.pack_dir.resolve()
+    for extra in pack.tree_files:
+        norm = os.path.normpath(extra.strip())
+        if norm not in seen:
+            seen.add(norm)
+            rels.append(extra.strip())
+    for shard_rel in read_tree_shards(pack.tree_path):
+        shard_abs = (pack.tree_path.parent / shard_rel).resolve()
+        if shard_abs == root or root in shard_abs.parents:
+            rel_from_root = shard_abs.relative_to(root).as_posix()
+        else:
+            rel_from_root = shard_rel
+        norm = os.path.normpath(rel_from_root)
+        if norm not in seen:
+            seen.add(norm)
+            rels.append(rel_from_root)
     if pack.catalog_path is not None:
         rels.append(str(raw.get("catalog_file") or DEFAULT_PACK_CATALOG_FILE))
     if pack.dokim_path is not None:

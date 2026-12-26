@@ -261,3 +261,38 @@ def test_atma_task_feedback_exports_rows(atma_db, clean_db):
     rows = json.loads(res.stdout)
     assert rows[0]["title"] == "the electric thing" and rows[0]["kind"] == "manual"
     assert cases_from_feedback(rows)[0]["expected_path"] == ["Bills"]
+
+
+def test_validate_distill_rows_and_promotion_gate(tree, tmp_path):
+    from utils.classifiers.distill import check_laya_promotion_gate, main as distill_main, validate_distill_rows
+
+    good = rows_for_case({"id": "g1", "title": "pay electric bill", "expected_category": "financial",
+                          "expected_path": ["Bills and Obligations"]}, tree)
+    for row in good:
+        row["split"] = "train"
+    assert validate_distill_rows(good, tree) == []
+
+    # Probability sum drift and train/eval leakage are caught.
+    bad_prob = [dict(good[0], gold={"branch": {"probabilities": {"financial": 0.4}}})]
+    assert any("sum to 0.4" in e for e in validate_distill_rows(bad_prob, tree))
+
+    leaked = [dict(good[0], split="train"), dict(good[0], split="eval")]
+    assert any("leakage" in e for e in validate_distill_rows(leaked, tree))
+
+    # Promotion gate matches OMNI-35 calibrated thresholds
+    assert check_laya_promotion_gate({
+        "exact_path_accuracy": 0.84, "wrong_answer_rate": 0.149,
+        "auto_tag_precision": 0.93, "ece": 0.116,
+    }) == []
+    fails = check_laya_promotion_gate({
+        "exact_path_accuracy": 0.56, "wrong_answer_rate": 0.243,
+        "auto_tag_precision": 0.85, "ece": 0.157,
+    })
+    assert len(fails) == 4
+
+    metrics_file = tmp_path / "metrics.json"
+    metrics_file.write_text(json.dumps({
+        "exact_path_accuracy": 0.84, "wrong_answer_rate": 0.149,
+        "auto_tag_precision": 0.93, "ece": 0.116,
+    }))
+    assert distill_main(["gate", "--metrics", str(metrics_file)]) == 0

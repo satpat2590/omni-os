@@ -1,0 +1,134 @@
+nodes:
+  - id: social/hospitality-and-etiquette
+    name: Hospitality and Etiquette
+    category: social
+    parent: null
+    description: Hosting welcoming gatherings, planning social events, and practicing gracious interpersonal care.
+    outcome: I intend to make people feel welcome.
+    includes:
+      - Hosting welcoming gatherings and planning social events
+      - Practicing gracious interpersonal care
+    excludes:
+      - Staying close with friends through catch-ups (use social/friendships)
+      - Planning annual friend reunions (use social/friendships/friend-group-rituals-and-trips)
+    examples:
+      - Learn to host with ease
+      - Make guests comfortable
+      - Practice remembering names
+      - Prepare the guest room
+      - Learn customs before visiting someone's home
+    governance: null
+  - id: social/hospitality-and-etiquette/event-planning-and-coordination
+    name: Event Planning and Coordination
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Organizing milestones, weddings, retreats, club socials, and smooth guest logistics.
+    outcome: I intend to plan events that run smoothly.
+    includes:
+      - Organizing milestones, weddings and retreats
+      - Club socials and smooth guest logistics
+    excludes:
+      - Curating guest lists and warm ambiance (use social/hospitality-and-etiquette/hosting-dinners-and-gatherings)
+      - Attending professional meetups (use social/professional-network/events-and-meetups)
+    examples:
+      - Plan a baby shower
+      - Make a wedding timeline
+      - Book a venue
+      - Coordinate vendors for a party
+      - Make an event checklist
+    governance: null
+  - id: social/hospitality-and-etiquette/group-travel-companionship
+    name: Group Travel Companionship
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Coordinating shared trips, balancing preferences, and being a considerate travel partner.
+    outcome: I intend to be a good travel companion.
+    includes:
+      - Coordinating shared trips and balancing preferences
+      - Being a considerate travel partner
+    excludes:
+      - Organizing milestones and weddings (use social/hospitality-and-etiquette/event-planning-and-coordination)
+      - Planning annual friend reunions (use social/friendships/friend-group-rituals-and-trips)
+    examples:
+      - Agree on a group itinerary
+      - Balance everyone's preferences on a trip
+      - Split trip tasks
+      - Talk about travel styles before booking
+      - Keep the group chat updated
+    governance: null
+  - id: social/hospitality-and-etiquette/hosting-dinners-and-gatherings
+    name: Hosting Dinners and Gatherings
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Curating guest lists, warm ambiance, shared meals, and attentive home hospitality.
+    outcome: I intend to host gatherings people enjoy.
+    includes:
+      - Curating guest lists and warm ambiance
+      - Shared meals and attentive home hospitality
+    excludes:
+      - Organizing milestones and weddings (use social/hospitality-and-etiquette/event-planning-and-coordination)
+      - Guiding multi-speaker discussions (use social/communication-and-mentorship/public-speaking/panel-moderation-and-hosting)
+    examples:
+      - Host a dinner party for six
+      - Plan a potluck
+      - Set a guest list that mixes well
+      - Host holiday dinner
+      - Have the neighbors over
+    governance: null
+  - id: social/hospitality-and-etiquette/social-etiquette-and-protocol
+    name: Social Etiquette and Protocol
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Dining manners, introductions, diplomatic tact, and respectful conduct across settings.
+    outcome: I intend to behave graciously anywhere.
+    includes:
+      - Dining manners and introductions
+      - Diplomatic tact and respectful conduct across settings
+    excludes:
+      - Curating guest lists and warm ambiance (use social/hospitality-and-etiquette/hosting-dinners-and-gatherings)
+      - Navigating high- and low-context cultural norms (use social/communication-and-mentorship/cross-cultural-communication)
+    examples:
+      - Learn formal dining manners
+      - Practice introductions
+      - Learn business card etiquette in Japan
+      - Review a black-tie dress code
+      - Learn how to toast
+    governance: null
+  - id: social/hospitality-and-etiquette/thoughtful-gifting-and-notes
+    name: Thoughtful Gifting and Notes
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Remembering milestones, choosing meaningful gifts, and writing handwritten appreciation.
+    outcome: I intend to give gifts that mean something.
+    includes:
+      - Remembering milestones and choosing meaningful gifts
+      - Writing handwritten appreciation
+    excludes:
+      - Coordinating shared trips and balancing preferences (use social/hospitality-and-etiquette/group-travel-companionship)
+      - Expressing specific and timely thanks to colleagues (use social/empathy-and-support/gratitude-and-appreciation-practice)
+    examples:
+      - Choose a birthday gift for my sister
+      - Write holiday cards
+      - Keep a gift ideas list
+      - Write a handwritten note
+      - Wrap a housewarming gift
+    governance: null
+  - id: social/hospitality-and-etiquette/welcoming-newcomers
+    name: Welcoming Newcomers
+    category: social
+    parent: social/hospitality-and-etiquette
+    description: Onboarding new neighbors, teammates, or club members so they feel immediately included.
+    outcome: I intend to help new people settle in.
+    includes:
+      - Onboarding new neighbors and teammates
+      - Helping new club members feel included immediately
+    excludes:
+      - Dining manners and introductions (use social/hospitality-and-etiquette/social-etiquette-and-protocol)
+      - Making thoughtful double-opt-in introductions (use social/professional-network/warm-introductions-and-referrals)
+    examples:
+      - Welcome the new neighbors
+      - Show a new teammate around
+      - Introduce a new club member
+      - Make a local tips list for newcomers
+      - Invite the new parent to coffee
+    governance: null

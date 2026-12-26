@@ -1,5 +1,5 @@
 import type { Connection, Permission } from "../api/client";
-import { clearScope, hostScope } from "../store/db";
+import { clearScope, hostScope, kv } from "../store/db";
 import {
   type DomainAppStatus,
   defaultProfileLabel,
@@ -51,6 +51,41 @@ export function isTauriRuntime(): boolean {
   return getTauriInvoke() !== null;
 }
 
+const KEYCHAIN_UNAVAILABLE = "OS keychain is unavailable";
+
+function mobileSecretKey(profileId: string): string {
+  return `tauri-mobile-secret:${profileId}`;
+}
+
+async function readSecret(invoke: TauriInvokeFn, profileId: string): Promise<string | null> {
+  try {
+    return await invoke<string | null>("keychain_get_secret", { profileId });
+  } catch (error) {
+    if (!String(error).includes(KEYCHAIN_UNAVAILABLE)) throw error;
+    return (await kv.get<string>(mobileSecretKey(profileId))) ?? null;
+  }
+}
+
+async function writeSecret(invoke: TauriInvokeFn, profileId: string, secret: string): Promise<void> {
+  try {
+    await invoke<void>("keychain_set_secret", { profileId, secret });
+  } catch (error) {
+    if (!String(error).includes(KEYCHAIN_UNAVAILABLE)) throw error;
+    await kv.set(mobileSecretKey(profileId), secret);
+  }
+}
+
+async function deleteSecret(invoke: TauriInvokeFn, profileId: string): Promise<void> {
+  // Mobile delete is a no-op Ok(()) because the secret lives in IndexedDB.
+  // Always drop the fallback key, even when the keychain command succeeds.
+  await kv.delete(mobileSecretKey(profileId)).catch(() => {});
+  try {
+    await invoke<void>("keychain_delete_secret", { profileId });
+  } catch (error) {
+    if (!String(error).includes(KEYCHAIN_UNAVAILABLE)) throw error;
+  }
+}
+
 function profileToConnection(profile: HostProfile, credential: string): Connection {
   const role = profile.role === "owner" || profile.role === "viewer" ? profile.role : undefined;
   return {
@@ -84,13 +119,14 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
       multiHost: true,
       nativeLauncher: true,
       pinnedLanCa: true,
+      localNotifications: true,
     },
 
     async loadConnection(): Promise<Connection | undefined> {
       const profiles = await invoke<HostProfile[]>("profiles_list");
       const active = profiles.find((p) => p.is_active) ?? profiles[0];
       if (!active) return undefined;
-      const secret = await invoke<string | null>("keychain_get_secret", { profileId: active.id });
+      const secret = await readSecret(invoke, active.id);
       if (!secret) return undefined;
       return profileToConnection(active, secret);
     },
@@ -100,8 +136,8 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
         ? sanitizeProfileId(conn.profileId)
         : deriveProfileId(conn.bridge, conn.username, conn.connectionId);
 
-      // Persist secret strictly in OS Keychain — never in profiles.json.
-      await invoke<void>("keychain_set_secret", { profileId, secret: conn.credential });
+      // Desktop: OS keychain. Mobile scaffold: IndexedDB, never profiles.json.
+      await writeSecret(invoke, profileId, conn.credential);
 
       const profile: HostProfile = {
         id: profileId,
@@ -124,7 +160,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
       const profiles = await invoke<HostProfile[]>("profiles_list");
       const active = profiles.find((p) => p.is_active) ?? profiles[0];
       if (active) {
-        await invoke<void>("keychain_delete_secret", { profileId: active.id }).catch(() => {});
+        await deleteSecret(invoke, active.id).catch(() => {});
         const remaining = await invoke<HostProfile[]>("profiles_delete", { profileId: active.id });
         // Only this host's offline copy and unsent check-ins: the other hosts keep theirs.
         if (!remaining.some((p) => hostScope(p) === hostScope(active))) {
@@ -139,6 +175,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
 
     async deleteProfile(profileId: string): Promise<HostProfile[]> {
       const removed = (await invoke<HostProfile[]>("profiles_list")).find((p) => p.id === profileId);
+      await deleteSecret(invoke, profileId).catch(() => {});
       const remaining = await invoke<HostProfile[]>("profiles_delete", { profileId });
       // Another profile on the same bridge and user shares the data, so keep it for that one.
       if (removed && !remaining.some((p) => hostScope(p) === hostScope(removed))) {
@@ -193,5 +230,7 @@ export function createTauriPlatformBridge(invokeOverride?: TauriInvokeFn): Platf
     checkForUpdate: () => invoke<UpdateStatus>("updater_check"),
 
     installUpdate: () => invoke<void>("updater_install"),
+
+    notify: (title: string, body: string) => invoke<void>("notify_show", { title, body }),
   };
 }

@@ -1,0 +1,172 @@
+nodes:
+  - id: mental/education-and-pedagogy
+    name: Education and Pedagogy
+    category: mental
+    parent: null
+    description: Designing instruction, understanding how learners master skills, and effective teaching craft.
+    outcome: I intend to get better at teaching.
+    includes:
+      - Designing instruction and understanding how learners master skills
+      - Effective teaching craft
+    excludes:
+      - 'Fine visual arts practice: observational drawing (use mental/arts-and-visual-craft)'
+      - Reading together and homework guidance (use social/family/parenting/learning-and-school-support)
+    examples:
+      - Take an intro to teaching course
+      - Observe a skilled teacher
+      - Read about how people learn
+      - Try one new teaching method
+      - Reflect on a lesson I taught
+    governance: null
+  - id: mental/education-and-pedagogy/adult-and-workplace-training
+    name: Adult and Workplace Training
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Andragogy, technical onboarding, corporate workshops, and self-directed adult courses.
+    outcome: I intend to train adults at work.
+    includes:
+      - Andragogy and technical onboarding
+      - Corporate workshops and self-directed adult courses
+    excludes:
+      - Backward design and learning objectives (use mental/education-and-pedagogy/curriculum-and-instructional-design)
+      - Growing earning power and career planning (use financial/income-and-career)
+    examples:
+      - Design an onboarding course
+      - Run a corporate workshop
+      - Learn adult learning theory
+      - Write a facilitator guide
+      - Survey training needs
+    governance: null
+  - id: mental/education-and-pedagogy/assessment-and-rubric-design
+    name: Assessment and Rubric Design
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Constructing valid exams, diagnostic checks, grading rubrics, and constructive feedback.
+    outcome: I intend to assess learning fairly.
+    includes:
+      - Constructing valid exams and diagnostic checks
+      - Grading rubrics and constructive feedback
+    excludes:
+      - Backward design and learning objectives (use mental/education-and-pedagogy/curriculum-and-instructional-design)
+      - Structured test-taking drills (use mental/learning/exam-and-certification-prep)
+    examples:
+      - Write a grading rubric
+      - Design a formative quiz
+      - Check test items for bias
+      - Grade essays with a rubric
+      - Write feedback comments
+    governance: null
+  - id: mental/education-and-pedagogy/classroom-teaching-craft
+    name: Classroom Teaching Craft
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Lesson delivery, formative questioning, discussion facilitation, and classroom management.
+    outcome: I intend to teach a class well.
+    includes:
+      - Lesson delivery and formative questioning
+      - Discussion facilitation and classroom management
+    excludes:
+      - Interactive simulations and adaptive tutors (use mental/education-and-pedagogy/educational-technology)
+      - Reading together and homework guidance (use social/family/parenting/learning-and-school-support)
+    examples:
+      - Plan a lesson with checks for understanding
+      - Practice cold calling
+      - Improve my classroom routines
+      - Lead a class discussion
+      - Get observed and use the feedback
+    governance: null
+  - id: mental/education-and-pedagogy/curriculum-and-instructional-design
+    name: Curriculum and Instructional Design
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Backward design, learning objectives, scaffolding sequences, and course architecture.
+    outcome: I intend to design courses that work.
+    includes:
+      - Backward design and learning objectives
+      - Scaffolding sequences and course architecture
+    excludes:
+      - Interactive simulations and adaptive tutors (use mental/education-and-pedagogy/educational-technology)
+      - Meta-learning and study techniques (use mental/learning)
+    examples:
+      - Write learning objectives
+      - Map a semester curriculum
+      - Use backward design
+      - Storyboard an online course
+      - Sequence prerequisite skills
+    governance: null
+  - id: mental/education-and-pedagogy/early-childhood-education
+    name: Early Childhood Education
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Play-based literacy, numeracy foundations, and early developmental pedagogy.
+    outcome: I intend to teach young children well.
+    includes:
+      - Play-based literacy and numeracy foundations
+      - Early developmental pedagogy
+    excludes:
+      - Backward design and learning objectives (use mental/education-and-pedagogy/curriculum-and-instructional-design)
+      - Infant and toddler attachment routines (use social/family/parenting/early-childhood-nurturing)
+    examples:
+      - Plan play-based literacy activities
+      - Study Montessori methods
+      - Design a sensory table
+      - Learn early numeracy milestones
+      - Observe preschool play
+    governance: null
+  - id: mental/education-and-pedagogy/educational-psychology
+    name: Educational Psychology
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Cognitive load theory, motivation, mastery learning, and transfer of knowledge.
+    outcome: I intend to understand how learners learn.
+    includes:
+      - Cognitive load theory and motivation
+      - Mastery learning and transfer of knowledge
+    excludes:
+      - Interactive simulations and adaptive tutors (use mental/education-and-pedagogy/educational-technology)
+      - Meta-learning and study techniques (use mental/learning)
+    examples:
+      - Study cognitive load theory
+      - Read about mastery learning
+      - Learn about motivation
+      - Compare massed and spaced practice studies
+      - Write notes on transfer
+    governance: null
+  - id: mental/education-and-pedagogy/educational-technology
+    name: Educational Technology
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Interactive simulations, adaptive tutors, LMS design, and digital learning tools.
+    outcome: I intend to use technology to teach.
+    includes:
+      - Interactive simulations and adaptive tutors
+      - LMS design and digital learning tools
+    excludes:
+      - Backward design and learning objectives (use mental/education-and-pedagogy/curriculum-and-instructional-design)
+      - Meta-learning and study techniques (use mental/learning)
+    examples:
+      - Set up a course in Canvas
+      - Evaluate an adaptive tutor
+      - Build an interactive simulation
+      - Make a flipped lesson video
+      - Compare LMS tools
+    governance: null
+  - id: mental/education-and-pedagogy/special-and-inclusive-education
+    name: Special and Inclusive Education
+    category: mental
+    parent: mental/education-and-pedagogy
+    description: Universal design for learning, individualized accommodations, and neurodiverse instruction.
+    outcome: I intend to teach every learner.
+    includes:
+      - Universal design for learning and individualized accommodations
+      - Neurodiverse instruction
+    excludes:
+      - Backward design and learning objectives (use mental/education-and-pedagogy/curriculum-and-instructional-design)
+      - Listening across lived experiences (use social/empathy-and-support/inclusion-and-allyship)
+    examples:
+      - Write an IEP goal
+      - Learn universal design for learning
+      - Adapt a worksheet for dyslexia
+      - Study autism support strategies
+      - Plan sensory accommodations
+    governance: null

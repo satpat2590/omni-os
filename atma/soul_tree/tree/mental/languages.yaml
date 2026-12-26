@@ -1,0 +1,2013 @@
+nodes:
+  - id: mental/languages
+    name: Languages
+    category: mental
+    parent: null
+    description: Acquiring and practicing spoken and written human languages across vocabulary, grammar, and immersion.
+    outcome: I intend to study or practice human languages.
+    includes:
+      - Multi-language study comparing two languages or studying a language without a dedicated child (e.g., Quechua, Mongolian,
+        Amharic)
+      - General polyglot immersion or multilingual exchange planning
+    excludes:
+      - Programming languages like Python or JavaScript (use mental/computer-science/*)
+      - French, Spanish, Japanese, German, Mandarin Chinese, or linguistics study (use the dedicated child nodes)
+    examples:
+      - Practice a language
+      - Practice French and Spanish
+      - Attend a polyglot language exchange meetup
+      - Drill Korean Hangul syllables and polite speech endings
+      - Study beginner Arabic script and everyday greetings
+    governance: null
+  - id: mental/languages/arabic
+    name: Arabic
+    category: mental
+    parent: mental/languages
+    description: Modern Standard and dialectal Arabic study across script, grammar, and communication.
+    outcome: I intend to communicate in Arabic.
+    includes:
+      - Modern Standard or dialectal Arabic study across skills
+      - Script, grammar and communication planned together
+    excludes:
+      - Modern or Biblical Hebrew abjad script (use mental/languages/hebrew)
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+    examples:
+      - Follow an Arabic course
+      - Do an Arabic lesson each day
+      - Prepare for an Arabic placement test
+      - Compare standard and Levantine Arabic
+      - Practice basic Arabic greetings and phrases
+    governance: null
+  - id: mental/languages/arabic/arabic-script
+    name: Arabic Script
+    category: mental
+    parent: mental/languages/arabic
+    description: Connected letter forms, short vowel diacritics, calligraphy basics, and reading fluency.
+    outcome: I intend to read and write Arabic letters.
+    includes:
+      - Connected letter forms and short vowel diacritics
+      - Calligraphy basics and reading fluency
+    excludes:
+      - Arabic audio comprehension and pronunciation (use mental/languages/arabic/listening-and-speaking)
+      - Perso-Arabic script and ezafe constructions (use mental/languages/persian)
+    examples:
+      - Write the alphabet in all four forms
+      - Practice connecting letters
+      - Read words with vowel marks
+      - Learn sun and moon letters
+      - Copy a page of Arabic script
+    governance: null
+  - id: mental/languages/arabic/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/arabic
+    description: Triconsonantal root patterns, verb forms, noun cases, and sentence syntax.
+    outcome: I intend to understand Arabic grammar.
+    includes:
+      - Triconsonantal root patterns and verb forms
+      - Noun cases and sentence syntax
+    excludes:
+      - Core Modern Standard and dialect vocabulary (use mental/languages/arabic/vocabulary)
+      - French verb conjugations and agreement (use mental/languages/french/grammar)
+    examples:
+      - Learn verb forms I to X
+      - Practice the root system
+      - Study noun cases
+      - Drill the idafa construction
+      - Conjugate past tense verbs
+    governance: null
+  - id: mental/languages/arabic/listening-and-speaking
+    name: Listening and Speaking
+    category: mental
+    parent: mental/languages/arabic
+    description: Arabic audio comprehension, pronunciation, dialect conversation, and spoken immersion.
+    outcome: I intend to understand and speak Arabic.
+    includes:
+      - Arabic audio comprehension and pronunciation
+      - Dialect conversation and spoken immersion
+    excludes:
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+      - Spanish podcasts and native dialogues (use mental/languages/spanish/listening)
+    examples:
+      - Shadow an Al Jazeera clip
+      - Talk with an Egyptian tutor
+      - Practice the ayn and ha sounds
+      - Listen to an Arabic podcast
+      - Hold a five-minute Arabic chat
+    governance: null
+  - id: mental/languages/arabic/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/arabic
+    description: Core Modern Standard and dialect vocabulary, root families, and SRS decks.
+    outcome: I intend to learn Arabic words.
+    includes:
+      - Core Modern Standard and dialect vocabulary and root families
+      - SRS decks
+    excludes:
+      - Arabic audio comprehension and pronunciation (use mental/languages/arabic/listening-and-speaking)
+      - High-frequency Spanish word decks (use mental/languages/spanish/vocabulary)
+    examples:
+      - Review Arabic flashcards
+      - Learn twenty words by root family
+      - Study food words in Arabic
+      - Memorize common dialect words
+      - Do an Arabic Anki deck
+    governance: null
+  - id: mental/languages/bengali
+    name: Bengali
+    category: mental
+    parent: mental/languages
+    description: Bengali script, honorific pronouns, literary and colloquial registers, and conversation.
+    outcome: I intend to communicate in Bengali.
+    includes:
+      - Bengali script and honorific pronouns
+      - Literary and colloquial registers and conversation
+    excludes:
+      - Devanagari script and Hindi postpositions (use mental/languages/hindi)
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+    examples:
+      - Learn the Bengali script
+      - Practice Bangla conversation
+      - Read a Tagore poem in Bengali
+      - Learn tui, tumi and apni
+      - Watch a Bengali film and take notes
+    governance: null
+  - id: mental/languages/cantonese
+    name: Cantonese
+    category: mental
+    parent: mental/languages
+    description: Jyutping romanization, six-tone phonology, colloquial vocabulary, and spoken Cantonese.
+    outcome: I intend to communicate in Cantonese.
+    includes:
+      - Jyutping romanization and six-tone phonology
+      - Colloquial vocabulary and spoken Cantonese
+    excludes:
+      - Vietnamese six-tone phonology (use mental/languages/vietnamese)
+      - Mandarin romanization and four-tone pitch contours (use mental/languages/mandarin-chinese/pinyin-and-tones)
+    examples:
+      - Practice the six tones
+      - Learn Jyutping
+      - Order dim sum in Cantonese
+      - Shadow a Hong Kong drama
+      - Learn Cantonese slang
+    governance: null
+  - id: mental/languages/celtic-languages
+    name: Celtic Languages
+    category: mental
+    parent: mental/languages
+    description: 'Irish, Welsh, Scottish Gaelic, and Breton: mutations, pronunciation, and conversation.'
+    outcome: I intend to communicate in Celtic Languages.
+    includes:
+      - Irish, Welsh and Scottish Gaelic study
+      - Initial mutations and pronunciation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice Irish pronunciation
+      - Learn Welsh mutations
+      - Take a Scottish Gaelic course
+      - Watch a show in Irish
+      - Learn a Breton song
+    governance: null
+  - id: mental/languages/czech-and-slovak
+    name: Czech and Slovak
+    category: mental
+    parent: mental/languages
+    description: Czech and Slovak cases, pronunciation, verb aspect, and conversation.
+    outcome: I intend to communicate in Czech and Slovak.
+    includes:
+      - Czech or Slovak cases and verb aspect
+      - Pronunciation and everyday conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice the Czech letter ř
+      - Study Czech noun cases
+      - Learn Slovak travel phrases
+      - Read a short Czech tale
+      - Drill Czech verb aspect
+    governance: null
+  - id: mental/languages/dutch
+    name: Dutch
+    category: mental
+    parent: mental/languages
+    description: Dutch diphthongs, V2 word order, separable verbs, reading, and everyday conversation.
+    outcome: I intend to communicate in Dutch.
+    includes:
+      - Dutch diphthongs, V2 word order and separable verbs
+      - Reading and everyday conversation
+    excludes:
+      - French vocabulary and verb conjugations (use mental/languages/french)
+      - French pronunciation and nasal vowels (use mental/languages/french/speaking)
+    examples:
+      - Practice Dutch word order
+      - Learn separable verbs in Dutch
+      - Read a Dutch children's book
+      - Listen to a Dutch podcast
+      - Practice the g sound
+    governance: null
+  - id: mental/languages/english
+    name: English
+    category: mental
+    parent: mental/languages
+    description: 'English as an additional language: conversation, pronunciation, grammar, writing, and tests such as TOEFL
+      or IELTS.'
+    outcome: I intend to communicate in English.
+    includes:
+      - English conversation, pronunciation and grammar for learners
+      - TOEFL, IELTS and workplace English
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice English conversation
+      - Study for the IELTS
+      - Work on my English pronunciation
+      - Learn ten English phrasal verbs
+      - Write an email in English and get it corrected
+    governance: null
+  - id: mental/languages/finnish-and-estonian
+    name: Finnish and Estonian
+    category: mental
+    parent: mental/languages
+    description: Finnish and Estonian cases, consonant gradation, vocabulary, and conversation.
+    outcome: I intend to communicate in Finnish and Estonian.
+    includes:
+      - Finnish or Estonian cases and consonant gradation
+      - Vocabulary and spoken Finnish
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Study the Finnish cases
+      - Practice consonant gradation in Finnish
+      - Listen to easy Finnish news
+      - Learn Estonian greetings
+      - Learn spoken Finnish shortcuts
+    governance: null
+  - id: mental/languages/french
+    name: French
+    category: mental
+    parent: mental/languages
+    description: French vocabulary, verb conjugations, pronunciation, reading, and spoken conversation.
+    outcome: I intend to study or practice the French language.
+    includes:
+      - French lessons, Duolingo/Anki French decks, French grammar, and subjunctive conjugations
+      - Reading French novels/articles, listening to French radio, and speaking with French tutors
+    excludes:
+      - Spanish or Japanese study (use sibling language nodes)
+      - Cooking French cuisine (use physical/nutrition/cooking-and-meal-prep)
+    examples:
+      - Practice French
+      - Conjugate irregular French passe compose verbs
+      - Read a short novel chapter in French
+      - Listen to a slow French news broadcast
+      - Drill nasal vowel French pronunciation aloud
+    governance: null
+  - id: mental/languages/french/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/french
+    description: French verb conjugations, agreement, pronouns, tenses, and syntactic patterns.
+    outcome: I intend to use French grammar correctly.
+    includes:
+      - French verb conjugations, agreement and pronouns
+      - Tenses and syntactic patterns
+    excludes:
+      - French pronunciation and nasal vowels (use mental/languages/french/speaking)
+      - Spanish verb tenses and subjunctive mood (use mental/languages/spanish/grammar)
+    examples:
+      - Practice the subjunctive
+      - Drill passe compose and imparfait
+      - Study object pronouns
+      - Learn agreement of the past participle
+      - Conjugate irregular verbs in French
+    governance: null
+  - id: mental/languages/french/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/french
+    description: French audio immersion, radio, dialogues, liaisons, and native-speed comprehension.
+    outcome: I intend to understand spoken French.
+    includes:
+      - French audio immersion, radio and dialogues
+      - Liaisons and native-speed comprehension
+    excludes:
+      - French pronunciation and nasal vowels (use mental/languages/french/speaking)
+      - Arabic audio comprehension and pronunciation (use mental/languages/arabic/listening-and-speaking)
+    examples:
+      - Listen to InnerFrench
+      - Watch a French film without subtitles
+      - Transcribe a minute of RFI
+      - Listen to French radio
+      - Follow a native-speed dialogue
+    governance: null
+  - id: mental/languages/french/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/french
+    description: Reading French articles, comics, graded readers, and literature for comprehension.
+    outcome: I intend to read French.
+    includes:
+      - Reading French articles and comics
+      - Graded readers and literature for comprehension
+    excludes:
+      - Writing French messages and summaries (use mental/languages/french/writing)
+      - Reading Spanish news and short stories (use mental/languages/spanish/reading)
+    examples:
+      - Read Le Petit Prince
+      - Read an article in Le Monde
+      - Finish a French graded reader
+      - Read an Asterix comic in French
+      - Look up words from a French novel
+    governance: null
+  - id: mental/languages/french/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/french
+    description: French pronunciation, nasal vowels, conversation sessions, and spoken expression.
+    outcome: I intend to speak French.
+    includes:
+      - French pronunciation and nasal vowels
+      - Conversation sessions and spoken expression
+    excludes:
+      - French audio immersion and radio (use mental/languages/french/listening)
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+    examples:
+      - Talk with a French tutor
+      - Practice nasal vowels
+      - Record myself speaking French
+      - Join a French conversation table
+      - Rehearse ordering at a cafe in French
+    governance: null
+  - id: mental/languages/french/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/french
+    description: French core vocabulary, expressions, false friends, and active spaced-repetition review.
+    outcome: I intend to learn French words.
+    includes:
+      - French core vocabulary and expressions
+      - False friends and active spaced-repetition review
+    excludes:
+      - Writing French messages and summaries (use mental/languages/french/writing)
+      - High-frequency Spanish word decks (use mental/languages/spanish/vocabulary)
+    examples:
+      - Review a French Anki deck
+      - Learn false friends
+      - Memorize kitchen words in French
+      - Learn ten French idioms
+      - Label things at home in French
+    governance: null
+  - id: mental/languages/french/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/french
+    description: Writing French messages, summaries, diary entries, and structured compositions.
+    outcome: I intend to write in French.
+    includes:
+      - Writing French messages and summaries
+      - Diary entries and structured compositions
+    excludes:
+      - Reading French articles and comics (use mental/languages/french/reading)
+      - Composing Spanish journal entries (use mental/languages/spanish/writing)
+    examples:
+      - Write a diary entry in French
+      - Email my French friend
+      - Summarize an article in French
+      - Write a formal French letter
+      - Get a French essay corrected
+    governance: null
+  - id: mental/languages/german
+    name: German
+    category: mental
+    parent: mental/languages
+    description: German grammatical cases, noun genders, separable verbs, reading, listening comprehension, and spoken conversational
+      fluency.
+    outcome: I intend to read, understand, and speak German accurately with confident grammar.
+    includes:
+      - German study spanning several skills
+      - German courses and exam preparation
+    excludes:
+      - French, Spanish, or Mandarin language study (use sibling language nodes)
+      - General cross-linguistic phonetics theory (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Study German
+      - Follow a Deutsche Welle course
+      - Attend an evening course at the Goethe-Institut
+      - Prepare for the Goethe exam
+      - Plan a German immersion week
+    governance: null
+  - id: mental/languages/german/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/german
+    description: German noun genders, four grammatical cases, separable verbs, and clause word order.
+    outcome: I intend to use German grammar correctly.
+    includes:
+      - German noun genders and four grammatical cases
+      - Separable verbs and clause word order
+    excludes:
+      - Goethe word lists and compound nouns (use mental/languages/german/vocabulary)
+      - French verb conjugations and agreement (use mental/languages/french/grammar)
+    examples:
+      - Drill dative and accusative
+      - Learn noun genders
+      - Practice verb-second word order
+      - Study adjective endings
+      - Practice separable verbs
+      - Drill German dative versus accusative prepositions with adjective endings
+      - Practice subordinate-clause verb-final word order in written German paragraphs
+    governance: null
+  - id: mental/languages/german/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/german
+    description: Following German broadcasts, films, audiobooks, and Austrian, Swiss, and Bavarian accents by ear.
+    outcome: I intend to follow German speech at natural speed.
+    includes:
+      - Following German broadcasts, films and audiobooks
+      - Austrian, Swiss and Bavarian accents by ear
+    excludes:
+      - Reading German newspapers and short fiction (use mental/languages/german/reading)
+      - Spanish podcasts and native dialogues (use mental/languages/spanish/listening)
+    examples:
+      - Watch Tagesschau
+      - Follow a Hörbuch chapter by ear
+      - Catch the verb at the end of long sentences
+      - Watch Dark in German
+      - Tell Bavarian from Hochdeutsch accents
+      - Listen to a fifteen-minute slow German news podcast and summarize key points
+    governance: null
+  - id: mental/languages/german/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/german
+    description: 'Reading in German: novellas, Der Spiegel articles, fairy tales, and long compound sentences.'
+    outcome: I intend to read German.
+    includes:
+      - German novellas, fairy tales and magazine articles
+      - Untangling compound nouns and subordinate clauses on the page
+    excludes:
+      - Following German broadcasts and films (use mental/languages/german/listening)
+      - Reading French articles and comics (use mental/languages/french/reading)
+    examples:
+      - Read a Kafka story in German
+      - Read a Spiegel article
+      - Finish a German graded reader
+      - Read a German recipe
+      - Read a chapter of a German crime novel
+    governance: null
+  - id: mental/languages/german/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/german
+    description: Umlauts and sentence melody, tandem partners, tutor lessons, and spoken fluency in German.
+    outcome: I intend to speak German with clear pronunciation.
+    includes:
+      - Umlauts and sentence melody and tandem partners
+      - Tutor lessons and spoken fluency in German
+    excludes:
+      - Following German broadcasts and films (use mental/languages/german/listening)
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+    examples:
+      - Have a tandem exchange with someone from Berlin
+      - Practice umlauts and the ich sound aloud
+      - Order at a Bäckerei without switching to English
+      - Prepare the Goethe oral exam
+      - Record a German voice memo
+      - Hold a twenty-five-minute German conversation exchange about everyday routines
+    governance: null
+  - id: mental/languages/german/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/german
+    description: Goethe word lists, compound nouns, idiomatic expressions, and active SRS reviews.
+    outcome: I intend to learn German words.
+    includes:
+      - Goethe word lists and compound nouns
+      - Idiomatic expressions and active SRS reviews
+    excludes:
+      - Reading German newspapers and short fiction (use mental/languages/german/reading)
+      - High-frequency Spanish word decks (use mental/languages/spanish/vocabulary)
+    examples:
+      - Review the Goethe B1 list
+      - Break down compound nouns
+      - Do German Anki cards
+      - Learn German idioms
+      - Learn office words in German
+      - Review thirty German nouns together with their gender articles and plural forms
+    governance: null
+  - id: mental/languages/gujarati
+    name: Gujarati
+    category: mental
+    parent: mental/languages
+    description: Gujarati script, postpositions, vocabulary, and conversation.
+    outcome: I intend to communicate in Gujarati.
+    includes:
+      - Gujarati script and postpositions
+      - Gujarati vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Learn to write Gujarati letters
+      - Practice Gujarati greetings
+      - Read a Gujarati story aloud
+      - Learn Gujarati kinship terms
+      - Speak Gujarati with my grandparents
+    governance: null
+  - id: mental/languages/hebrew
+    name: Hebrew
+    category: mental
+    parent: mental/languages
+    description: Modern or Biblical Hebrew abjad script, binyanim root patterns, and comprehension.
+    outcome: I intend to read and speak Hebrew.
+    includes:
+      - Modern or Biblical Hebrew script and binyanim root patterns
+      - Hebrew reading and listening comprehension
+    excludes:
+      - Modern Standard and dialectal Arabic study across script (use mental/languages/arabic)
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+    examples:
+      - Learn the aleph-bet
+      - Study the binyanim
+      - Read a psalm in Hebrew
+      - Practice modern Hebrew conversation
+      - Listen to Israeli news in easy Hebrew
+    governance: null
+  - id: mental/languages/hindi
+    name: Hindi
+    category: mental
+    parent: mental/languages
+    description: 'General Hindi study spanning several skills at once: courses, classes, app lessons and textbooks.'
+    outcome: I intend to learn the Hindi language.
+    includes:
+      - Mixed Hindi lessons, classes and course-app units
+      - Planning or starting Hindi study from scratch
+    excludes:
+      - Single-skill work in script, vocabulary, grammar, reading, listening, speaking or writing (use the dedicated child)
+      - Reading or grammar work in Sanskrit (use mental/languages/sanskrit)
+      - Gujarati study (use mental/languages/gujarati)
+    examples:
+      - Learn Hindi
+      - Finish a Duolingo Hindi unit
+      - Work through a chapter of a Hindi textbook
+      - Take an online Hindi course for beginners
+      - Plan how to learn Hindi this year
+    governance: null
+  - id: mental/languages/hindi/devanagari-script
+    name: Devanagari Script
+    category: mental
+    parent: mental/languages/hindi
+    description: Reading and handwriting the Devanagari alphabet for Hindi, its vowels, consonants, matras and conjuncts.
+    outcome: I intend to read and write the Hindi alphabet.
+    includes:
+      - Hindi vowels, consonants, matras and conjunct letters
+      - Letter recognition drills and handwriting Devanagari under the headline
+    excludes:
+      - Composing sentences or messages in Hindi (use mental/languages/hindi/writing)
+      - Sanskrit declensions, sandhi and shlokas (use mental/languages/sanskrit)
+      - The Gujarati alphabet (use mental/languages/gujarati)
+    examples:
+      - Learn Devanagari vowels
+      - Write the Hindi consonants ka to nga from memory
+      - Drill matras on Hindi letters
+      - Match Gujarati letters to their Hindi equivalents
+      - Practice Hindi conjunct letters like क्ष and त्र
+      - Learn the Hindi alphabet
+    governance: null
+  - id: mental/languages/hindi/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi postpositions, noun gender, verb agreement, tenses, and the ne construction.
+    outcome: I intend to use Hindi grammar correctly.
+    includes:
+      - Postpositions, oblique case and masculine or feminine agreement
+      - Hindi tenses, honorific levels and the ne construction
+    excludes:
+      - Memorizing Hindi words (use mental/languages/hindi/vocabulary)
+      - Japanese sentence syntax and particles (use mental/languages/japanese/grammar)
+    examples:
+      - Practice Hindi postpositions
+      - Study when Hindi uses ne in the past tense
+      - Drill ka, ke and ki agreement
+      - Conjugate hona in the present tense
+      - Learn tu, tum and aap verb forms
+    governance: null
+  - id: mental/languages/hindi/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/hindi
+    description: Understanding spoken Hindi in films, songs, news, podcasts and everyday talk.
+    outcome: I intend to understand spoken Hindi.
+    includes:
+      - Films, songs, news and podcasts in Hindi, followed to understand the language
+      - Hindi dialogues, dictation and listening without subtitles
+    excludes:
+      - Watching a film only for fun, with no language study (abstain)
+      - Holding a conversation in Hindi (use mental/languages/hindi/speaking)
+    examples:
+      - Watch a Bollywood film for listening
+      - Listen to a Hindi podcast for beginners
+      - Follow a Hindi news bulletin without subtitles
+      - Work out the lyrics of a Hindi song
+      - Do a Hindi dictation exercise
+    governance: null
+  - id: mental/languages/hindi/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/hindi
+    description: Reading Hindi stories, signs, news and books for comprehension.
+    outcome: I intend to read Hindi and understand it.
+    includes:
+      - Hindi children's stories, comics and graded texts
+      - Hindi newspapers, signs, captions and novels
+    excludes:
+      - Learning single letters and matras (use mental/languages/hindi/devanagari-script)
+      - Hindi songs, films and podcasts by ear (use mental/languages/hindi/listening)
+    examples:
+      - Read a Hindi children's story
+      - Read Hindi shop signs and menus
+      - Read a short article on BBC Hindi
+      - Read a Premchand story in Hindi
+      - Read a page of a Hindi comic with a dictionary
+    governance: null
+  - id: mental/languages/hindi/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi conversation, introductions, pronunciation and polite everyday phrases.
+    outcome: I intend to speak Hindi.
+    includes:
+      - Conversations, introductions and tutor sessions in Hindi
+      - Pronouncing aspirated and retroflex sounds aloud
+    excludes:
+      - Understanding Hindi films and podcasts (use mental/languages/hindi/listening)
+      - Conversation in Gujarati (use mental/languages/gujarati)
+    examples:
+      - Hold a short Hindi conversation
+      - Introduce myself in Hindi
+      - Practice saying ta and Ta out loud in Hindi
+      - Call a relative and speak only Hindi
+      - Order food in Hindi
+    governance: null
+  - id: mental/languages/hindi/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/hindi
+    description: Hindi word lists, numbers, family and food words, genders of nouns, and spaced review.
+    outcome: I intend to learn Hindi words.
+    includes:
+      - Common Hindi words, numbers, days and family terms
+      - Hindi flashcards and spaced review of words
+    excludes:
+      - Postpositions and verb agreement (use mental/languages/hindi/grammar)
+      - Spanish word decks and idioms (use mental/languages/spanish/vocabulary)
+    examples:
+      - Learn Hindi numbers
+      - Learn the Hindi words for family members
+      - Review my Hindi flashcards
+      - Memorize fifty common Hindi verbs
+      - Learn which Hindi words look like Gujarati but mean something else
+    governance: null
+  - id: mental/languages/hindi/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/hindi
+    description: Putting your own thoughts into Hindi on paper or by text, from single sentences to a full page.
+    outcome: I intend to write in Hindi.
+    includes:
+      - Texting, captions and notes in Hindi
+      - Building up from one Hindi sentence to a page about your day
+    excludes:
+      - Handwriting single letters and matras (use mental/languages/hindi/devanagari-script)
+      - Written work in Gujarati (use mental/languages/gujarati)
+    examples:
+      - Write five sentences in Hindi about my day
+      - Write my shopping list in Hindi
+      - Text my cousin in Hindi
+      - Write a birthday card in Hindi
+      - Describe a photo in three written Hindi sentences
+    governance: null
+  - id: mental/languages/hungarian
+    name: Hungarian
+    category: mental
+    parent: mental/languages
+    description: Hungarian vowel harmony, case suffixes, definite conjugation, and conversation.
+    outcome: I intend to communicate in Hungarian.
+    includes:
+      - Vowel harmony and Hungarian case suffixes
+      - Hungarian vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice Hungarian vowel harmony
+      - Study Hungarian case suffixes
+      - Learn Hungarian market phrases
+      - Listen to Hungarian radio
+      - Drill Hungarian definite verbs
+    governance: null
+  - id: mental/languages/indonesian-and-malay
+    name: Indonesian and Malay
+    category: mental
+    parent: mental/languages
+    description: Affixation morphology, reduplication, formal-informal registers, and Nusantara fluency.
+    outcome: I intend to communicate in Indonesian or Malay.
+    includes:
+      - Affixation morphology and reduplication
+      - Formal-informal registers and Nusantara fluency
+    excludes:
+      - Brazilian and European Portuguese phonology (use mental/languages/portuguese)
+      - Reading and writing (use mental/languages/japanese/katakana)
+    examples:
+      - Learn the me- prefix
+      - Practice Bahasa Indonesia phrases
+      - Read an Indonesian news story
+      - Listen to a Malay podcast
+      - Learn reduplication
+    governance: null
+  - id: mental/languages/italian
+    name: Italian
+    category: mental
+    parent: mental/languages
+    description: Italian phonetics, Romance verb tenses, idiomatic expressions, Italian media, and dialogue.
+    outcome: I intend to communicate in Italian.
+    includes:
+      - Italian phonetics, Romance verb tenses and idiomatic expressions
+      - Italian media and dialogue
+    excludes:
+      - Brazilian and European Portuguese phonology (use mental/languages/portuguese)
+      - French pronunciation and nasal vowels (use mental/languages/french/speaking)
+    examples:
+      - Practice the Italian passato prossimo
+      - Order coffee in Italian
+      - Read an Italian short story
+      - Watch an Italian film
+      - Learn double consonants
+    governance: null
+  - id: mental/languages/japanese
+    name: Japanese
+    category: mental
+    parent: mental/languages
+    description: General Japanese study spanning several skills at once, mixed textbook or course-app lessons, and broad JLPT
+      preparation.
+    outcome: I intend to study or practice the Japanese language.
+    includes:
+      - Mixed Japanese lessons (e.g., Genki chapters, course-app units, or reviewing hiragana and katakana together)
+      - Broad JLPT preparation and full-length mock exams spanning several sections
+      - Japanese handwriting and penmanship practice that mixes kana and kanji
+    excludes:
+      - Single-skill work in Hiragana, Katakana, Kanji, Vocabulary, Grammar, Reading, Listening, Speaking, or Writing (use
+        the dedicated child)
+      - Other human languages (use mental/languages/*)
+      - Planning travel to Japan or eating Japanese food without language study (abstain or use the matching node)
+    examples:
+      - Practice Japanese
+      - Review hiragana and katakana
+      - Complete chapter four in the Genki Japanese textbook
+      - Finish a Japanese course unit on a language-learning app
+      - Take a full-length JLPT N4 mock exam
+      - Copy Japanese sentences by hand on genkouyoushi paper
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: milestone
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: required_for_milestone
+        - node: mental/languages/japanese/katakana
+          kind: required_for_milestone
+        - node: mental/languages/japanese/vocabulary
+          kind: required_for_milestone
+        - node: mental/languages/japanese/grammar
+          kind: required_for_milestone
+        - node: mental/languages/japanese/kanji
+          kind: required_for_milestone
+        - node: mental/languages/japanese/listening
+          kind: required_for_milestone
+        - node: mental/languages/japanese/reading
+          kind: required_for_milestone
+      curriculum_refs:
+        - ja.milestone.n5-practice
+  - id: mental/languages/japanese/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese sentence syntax, particles, verb conjugations, keigo politeness, and grammar patterns.
+    outcome: I intend to study or practice Japanese grammar.
+    includes:
+      - Particles (wa vs ga, ni vs de), te-form, passive/causative conjugations, and JLPT grammar points
+      - Sentence parsing, Bunpro reviews, and keigo honorific structures
+    excludes:
+      - Kana script recognition (use hiragana or katakana) or character stroke/radical recall (use kanji)
+      - Audio comprehension drills (use mental/languages/japanese/listening)
+      - Vocabulary word decks (use mental/languages/japanese/vocabulary) or free composition (use mental/languages/japanese/writing)
+    examples:
+      - Study Japanese grammar
+      - Contrast wa and ga Japanese particle nuances
+      - Drill te-form and potential verb conjugations
+      - Complete twenty Bunpro Japanese syntax reviews
+      - Practice polite keigo honorific sentence patterns
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - usage
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.grammar.basic-1
+  - id: mental/languages/japanese/hiragana
+    name: Hiragana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, stroke order, and recognition of the Japanese hiragana phonetic syllabary.
+    outcome: I intend to learn or practice Japanese hiragana.
+    includes:
+      - Hiragana chart drills, dakuten/handakuten voiced sounds, and handwriting hiragana from memory
+      - Flashcards or quizzes specifically targeting ひらがな characters
+    excludes:
+      - Katakana loanword script (use katakana) or Chinese-origin characters (use kanji)
+      - Comparing both hiragana and katakana together (use mental/languages/japanese)
+      - Reading Japanese passages or composing sentences (use mental/languages/japanese/reading or writing)
+    examples:
+      - Practice hiragana
+      - Learn the hiragana alphabet
+      - Practice ひらがな
+      - Write the a-k-s-t-n hiragana rows from memory
+      - Drill hiragana dakuten and combo syllables
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - ja.hiragana.vowels
+        - ja.hiragana.basic
+        - ja.hiragana.combinations
+  - id: mental/languages/japanese/kanji
+    name: Kanji
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese kanji characters, radicals, stroke order, and onyomi/kunyomi readings of individual characters.
+    outcome: I intend to study or practice Japanese kanji and radicals.
+    includes:
+      - Learning JLPT kanji, WaniKani/Heisig decks, stroke order, and on/kun character readings
+      - Memorizing the 214 kanji radicals and breaking complex characters into semantic components
+    excludes:
+      - Phonetic syllabaries (use hiragana or katakana) or sentence grammar particles (use mental/languages/japanese/grammar)
+      - Mixed kana-and-kanji handwriting or penmanship practice (use mental/languages/japanese)
+      - Word meanings and jukugo compound vocabulary from decks or word lists (use mental/languages/japanese/vocabulary)
+    examples:
+      - Practice kanji
+      - Learn onyomi and kunyomi readings for ten N5 kanji
+      - Drill semantic kanji radicals for water, fire, and tree
+      - Write kanji stroke order on squared practice sheets
+      - Clear daily WaniKani kanji and radical flashcards
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - meaning_recall
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.kanji.first-100
+  - id: mental/languages/japanese/katakana
+    name: Katakana
+    category: mental
+    parent: mental/languages/japanese
+    description: Reading, writing, and recognizing the Japanese katakana syllabary and foreign loanwords.
+    outcome: I intend to learn or practice Japanese katakana.
+    includes:
+      - Katakana alphabet recognition, distinguishing shi/tsu and so/n, and writing katakana characters
+      - Reading katakana menus, signs, and foreign loanwords
+    excludes:
+      - Hiragana syllabary (use hiragana) or kanji characters (use kanji)
+      - Studying both kana scripts together (use mental/languages/japanese)
+    examples:
+      - Practice katakana
+      - Practice writing katakana
+      - Read Japanese cafe menu loanwords in katakana
+      - Distinguish shi versus tsu and so versus n katakana
+      - Timed katakana flashcard recognition quiz
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: recommended
+      curriculum_refs:
+        - ja.katakana.basic
+  - id: mental/languages/japanese/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/japanese
+    description: Japanese listening comprehension of native audio through podcasts, recorded dialogues, shadowing, and broadcasts.
+    outcome: I intend to practice Japanese listening comprehension.
+    includes:
+      - Japanese podcasts, NHK Easy audio, shadowing native dialogues, and subtitle-free immersion
+      - JLPT listening section drills and comprehension checks
+    excludes:
+      - Reading/writing scripts (use hiragana, katakana, or kanji) or particle syntax (use grammar)
+      - Passively watching entertainment without language study intent (abstain)
+      - Conversation, pronunciation, or pitch accent production (use mental/languages/japanese/speaking)
+    examples:
+      - Practice Japanese listening comprehension
+      - Shadow a five-minute native Japanese dialogue
+      - Listen to a Japanese podcast without transcript
+      - Complete JLPT N4 audio comprehension questions
+      - Watch Japanese news clip without English subtitles
+    governance:
+      progress_mode: dual
+      modalities:
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - audio_immersion
+          - self_report
+        participation_signals:
+          - study_session
+          - listening_event
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - ja.listening.beginner-1
+  - id: mental/languages/japanese/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Reading Japanese text for comprehension: graded readers, manga, news articles, light novels, and native
+      written material.'
+    outcome: I intend to read Japanese text and understand it.
+    includes:
+      - Graded readers, manga, light novels, and children's books read in Japanese
+      - Easy news articles, web articles, and reading-comprehension passages including JLPT reading sections
+      - Intensive reading with a dictionary or furigana lookups
+    excludes:
+      - Recognition drills on isolated kana or kanji (use mental/languages/japanese/hiragana, katakana, or kanji)
+      - Reading books in English, including Japanese literature in translation (use mental/reading-and-research/*)
+      - Studying a single grammar pattern (use mental/languages/japanese/grammar)
+    examples:
+      - Read in Japanese for twenty minutes
+      - Read a level two Japanese graded reader
+      - Read a chapter of a manga in Japanese
+      - Read an easy Japanese news article with a dictionary
+      - Complete a JLPT N4 reading comprehension passage
+      - Read a Japanese light novel chapter without furigana
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/grammar
+          kind: recommended
+        - node: mental/languages/japanese/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - ja.reading.beginner-1
+  - id: mental/languages/japanese/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Spoken Japanese production: conversation lessons, tutor sessions, language exchanges, pronunciation, and
+      pitch accent.'
+    outcome: I intend to speak Japanese aloud or improve my Japanese pronunciation.
+    includes:
+      - Conversation lessons with a tutor or a language-exchange partner in Japanese
+      - Pronunciation, pitch accent, and mora timing drills
+      - 'Speaking aloud: self-introductions, roleplays, and recorded monologues'
+    excludes:
+      - Listening comprehension or shadowing native audio (use mental/languages/japanese/listening)
+      - Written messages, texting, or composition (use mental/languages/japanese/writing) or multi-language meetups (use mental/languages)
+      - Public speaking in your native language (use social/communication-and-mentorship/public-speaking)
+    examples:
+      - Practice speaking Japanese
+      - Have a Japanese conversation session with an online tutor
+      - Drill Japanese pitch accent on two-mora nouns
+      - Record a one-minute spoken Japanese self-introduction
+      - Roleplay asking for directions in Japanese
+      - Japanese language exchange call with a native speaker
+    governance:
+      progress_mode: dual
+      modalities:
+        - spoken_production
+        - pronunciation
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
+      curriculum_refs:
+        - ja.speaking.introductions
+  - id: mental/languages/japanese/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Japanese word knowledge: core frequency decks, spaced-repetition vocabulary reviews, word lists, counters,
+      and set phrases.'
+    outcome: I intend to learn or review Japanese vocabulary words.
+    includes:
+      - Japanese spaced-repetition vocabulary decks (core 2k/6k, JLPT word lists) and new-word reviews
+      - Sentence mining new words from native material into flashcards
+      - Counters, set phrases, kanji compound words (jukugo), and topical word sets such as travel or numbers
+    excludes:
+      - Single kanji characters or stroke order (use mental/languages/japanese/kanji) or kana recognition (use hiragana or
+        katakana)
+      - Grammar patterns, particles, or conjugation rules (use mental/languages/japanese/grammar)
+      - Vocabulary decks for other languages such as German or Korean (use mental/languages) or general study-system design
+        (use mental/learning)
+    examples:
+      - Study Japanese vocabulary
+      - Review fifty cards in a core Japanese word deck
+      - Learn twenty JLPT N4 vocabulary words
+      - Memorize Japanese counters for flat objects and small animals
+      - Add ten mined words from a Japanese article to flashcards
+      - Drill Japanese weather and season vocabulary
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - recall
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/japanese/hiragana
+          kind: recommended
+      curriculum_refs:
+        - ja.vocabulary.beginner-1
+  - id: mental/languages/japanese/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/japanese
+    description: 'Composing Japanese text: journal entries, original sentences, messages, short essays, and corrected writing
+      practice.'
+    outcome: I intend to write in Japanese to express my own ideas.
+    includes:
+      - Journaling, short essays, and messages composed in Japanese
+      - Rendering your own English sentences into Japanese and composing original sentences
+      - Submitting Japanese writing to native speakers for correction
+    excludes:
+      - Handwriting or penmanship practice (use mental/languages/japanese, or hiragana, katakana, or kanji for one script)
+      - Writing in English (use mental/writing/*) or reflective journaling in English (use mental/mindfulness-and-focus/meditation-and-reflection)
+      - Fill-in-the-blank grammar drills (use mental/languages/japanese/grammar)
+    examples:
+      - Practice composing sentences in Japanese
+      - Write a five-sentence Japanese journal entry
+      - Compose a Japanese email to a language partner
+      - Rewrite a short English paragraph of my own in Japanese
+      - Post a Japanese paragraph for native speaker corrections
+    governance:
+      progress_mode: dual
+      modalities:
+        - written_composition
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/japanese/grammar
+          kind: recommended
+      curriculum_refs:
+        - ja.writing.sentences
+  - id: mental/languages/korean
+    name: Korean
+    category: mental
+    parent: mental/languages
+    description: General Korean study spanning Hangul, speech levels, vocabulary, and everyday immersion.
+    outcome: I intend to learn Korean as a whole.
+    includes:
+      - General Korean study spanning Hangul and speech levels
+      - Vocabulary and everyday immersion
+    excludes:
+      - General Japanese study spanning several skills at once (use mental/languages/japanese)
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+    examples:
+      - Follow a Korean course
+      - Prepare for TOPIK I
+      - Do a daily Korean lesson
+      - Plan my Korean study week
+      - Practice basic Korean phrases
+    governance: null
+  - id: mental/languages/korean/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/korean
+    description: Korean particles, verb endings, honorific speech levels, and clause connectors.
+    outcome: I intend to use Korean grammar correctly.
+    includes:
+      - Korean particles and verb endings
+      - Honorific speech levels and clause connectors
+    excludes:
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+      - Japanese sentence syntax and particles (use mental/languages/japanese/grammar)
+    examples:
+      - Learn the topic and subject particles
+      - Practice honorific endings
+      - Study connective endings
+      - Drill past tense in Korean
+      - Compare -neunde and -jiman
+    governance: null
+  - id: mental/languages/korean/hangul-script
+    name: Hangul Script
+    category: mental
+    parent: mental/languages/korean
+    description: Korean alphabet consonants, vowels, syllable blocks, and batchim pronunciation rules.
+    outcome: I intend to read and write Hangul.
+    includes:
+      - Korean alphabet consonants and vowels
+      - Syllable blocks and batchim pronunciation rules
+    excludes:
+      - Korean particles and verb endings (use mental/languages/korean/grammar)
+      - Reading and writing (use mental/languages/japanese/hiragana)
+    examples:
+      - Learn the basic consonants
+      - Practice batchim sounds
+      - Write syllable blocks
+      - Read Korean signs aloud
+      - Type in Hangul
+    governance: null
+  - id: mental/languages/korean/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/korean
+    description: Korean podcasts, variety shows, dialogues, and natural-speed listening practice.
+    outcome: I intend to understand spoken Korean.
+    includes:
+      - Korean podcasts and variety shows
+      - Dialogues and natural-speed listening practice
+    excludes:
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+      - Japanese listening comprehension of native audio through podcasts (use mental/languages/japanese/listening)
+    examples:
+      - Watch a Korean variety show without subtitles
+      - Listen to an Iyagi episode
+      - Transcribe a K-drama line
+      - Do TOPIK listening practice
+      - Listen to Korean news
+    governance: null
+  - id: mental/languages/korean/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/korean
+    description: Reading Korean webtoons, news, graded stories, and everyday written material.
+    outcome: I intend to read Korean.
+    includes:
+      - Reading Korean webtoons and news
+      - Graded stories and everyday written material
+    excludes:
+      - Korean podcasts and variety shows (use mental/languages/korean/listening)
+      - 'Reading Japanese text for comprehension: graded readers (use mental/languages/japanese/reading)'
+    examples:
+      - Read a webtoon episode in Korean
+      - Read a Naver news story
+      - Finish a Korean graded reader
+      - Read a Korean children's book
+      - Read song lyrics in Korean
+    governance: null
+  - id: mental/languages/korean/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/korean
+    description: Spoken Korean conversation, pitch and phrasing, tutoring sessions, and shadowing.
+    outcome: I intend to speak Korean.
+    includes:
+      - Spoken Korean conversation and pitch and phrasing
+      - Tutoring sessions and shadowing
+    excludes:
+      - Korean podcasts and variety shows (use mental/languages/korean/listening)
+      - 'Spoken Japanese production: conversation lessons (use mental/languages/japanese/speaking)'
+    examples:
+      - Shadow a Korean dialogue
+      - Talk with a Korean tutor
+      - Introduce myself in Korean
+      - Join a Korean language exchange
+      - Practice tense consonants aloud
+    governance: null
+  - id: mental/languages/korean/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/korean
+    description: TOPIK vocabulary lists, Sino-Korean roots, everyday expressions, and flashcard decks.
+    outcome: I intend to learn Korean words.
+    includes:
+      - TOPIK vocabulary lists and Sino-Korean roots
+      - Everyday expressions and flashcard decks
+    excludes:
+      - Korean particles and verb endings (use mental/languages/korean/grammar)
+      - 'Japanese word knowledge: core frequency decks (use mental/languages/japanese/vocabulary)'
+    examples:
+      - Review TOPIK II word lists
+      - Learn Sino-Korean roots
+      - Do Korean Anki cards
+      - Learn Korean counting words
+      - Learn food words in Korean
+    governance: null
+  - id: mental/languages/latin-and-ancient-greek
+    name: Latin and Ancient Greek
+    category: mental
+    parent: mental/languages
+    description: Classical grammar, inflections, vocabulary, and reading ancient primary texts.
+    outcome: I intend to read classical languages.
+    includes:
+      - Classical grammar and inflections
+      - Vocabulary and reading ancient primary texts
+    excludes:
+      - Greek alphabet and aspectual verb stems (use mental/languages/modern-greek)
+      - Accessible readings in Stoic (use mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading)
+    examples:
+      - Decline first-declension nouns
+      - Translate a passage of Caesar
+      - Work through Wheelock's Latin
+      - Learn Greek principal parts
+      - Read Lingua Latina
+    governance: null
+  - id: mental/languages/linguistics-and-phonetics
+    name: Linguistics and Phonetics
+    category: mental
+    parent: mental/languages
+    description: 'Scientific study of human language structure: IPA phonetics, phonology, morphology, syntax, semantics, and
+      historical language evolution.'
+    outcome: I intend to understand how human languages work structurally, phonetically, and historically.
+    includes:
+      - IPA phonetic transcription, articulatory phonology, syntax trees, and typology
+      - Studying etymology, comparative historical linguistics, and sociolinguistic variation
+    excludes:
+      - Practicing vocabulary or conversation in one target language (use mental/languages/spanish, mandarin-chinese, or german)
+      - Writing essays or persuasive prose (use mental/writing)
+    examples:
+      - Transcribe twenty spoken English words into International Phonetic Alphabet symbols
+      - Draw constituent syntax phrase-structure trees for ambiguous clauses
+      - Compare ergative-absolutive versus nominative-accusative alignment across languages
+      - Study Grimm's Law sound shifts tracing Proto-Indo-European consonant changes
+      - Analyze spectrogram formant frequencies for high versus low vowel articulation
+    governance: null
+  - id: mental/languages/mandarin-chinese
+    name: Mandarin Chinese
+    category: mental
+    parent: mental/languages
+    description: Mandarin Chinese tones, Pinyin pronunciation, Hanzi characters, grammar structures, listening comprehension,
+      and conversational fluency.
+    outcome: I intend to build accurate Mandarin tonal pronunciation, character literacy, and fluency.
+    includes:
+      - Tone-pair shadowing drills, Hanzi radical flashcards, and HSK reading/listening practice
+      - Mandarin tutor conversations, measure words, and aspect particle usage
+    excludes:
+      - Japanese kanji or kana study (use mental/languages/japanese/*)
+      - Spanish, French, or German language learning (use sibling language nodes)
+    examples:
+      - Drill all twenty Mandarin tone-pair combinations with native audio shadowing
+      - Review fifty Hanzi character flashcards grouped by semantic radicals
+      - Complete a thirty-minute conversational Mandarin tutor session on travel topics
+      - Read a graded HSK-4 Mandarin short story aloud checking tonal accuracy
+      - Practice Mandarin measure words and aspect particles le, guo, and zhe
+    governance: null
+  - id: mental/languages/mandarin-chinese/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Mandarin aspect particles, measure words, sentence structures, and complement patterns.
+    outcome: I intend to use Mandarin grammar correctly.
+    includes:
+      - Mandarin aspect particles and measure words
+      - Sentence structures and complement patterns
+    excludes:
+      - Reading Mandarin graded readers (use mental/languages/mandarin-chinese/reading)
+      - Japanese sentence syntax and particles (use mental/languages/japanese/grammar)
+    examples:
+      - Practice le and guo
+      - Learn measure words
+      - Study the ba construction
+      - Drill resultative complements
+      - Compare de, de and de
+    governance: null
+  - id: mental/languages/mandarin-chinese/hanzi-characters
+    name: Hanzi Characters
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Simplified or traditional character recognition, radicals, stroke order, and writing.
+    outcome: I intend to read and write Chinese characters.
+    includes:
+      - Simplified or traditional character recognition and radicals
+      - Stroke order and writing
+    excludes:
+      - Mandarin aspect particles and measure words (use mental/languages/mandarin-chinese/grammar)
+      - Japanese kanji characters and radicals (use mental/languages/japanese/kanji)
+    examples:
+      - Write twenty characters with stroke order
+      - Learn common radicals
+      - Review Skritter
+      - Tell apart similar characters
+      - Practice traditional forms
+    governance: null
+  - id: mental/languages/mandarin-chinese/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Mandarin audio comprehension via podcasts, dramas, shadowing, and spoken dialogues.
+    outcome: I intend to understand spoken Mandarin.
+    includes:
+      - Mandarin audio comprehension via podcasts and dramas
+      - Shadowing and spoken dialogues
+    excludes:
+      - Mandarin conversation practice (use mental/languages/mandarin-chinese/speaking)
+      - Japanese listening comprehension of native audio through podcasts (use mental/languages/japanese/listening)
+    examples:
+      - Listen to a ChinesePod lesson
+      - Watch a Chinese drama
+      - Do HSK 4 listening
+      - Transcribe a Mandarin dialogue
+      - Listen to a slow Chinese podcast
+    governance: null
+  - id: mental/languages/mandarin-chinese/pinyin-and-tones
+    name: Pinyin and Tones
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Mandarin romanization, four-tone pitch contours, tone sandhi, and phonetic drills.
+    outcome: I intend to get tones and pinyin right.
+    includes:
+      - Mandarin romanization and four-tone pitch contours
+      - Tone sandhi and phonetic drills
+    excludes:
+      - Mandarin conversation practice (use mental/languages/mandarin-chinese/speaking)
+      - Vietnamese six-tone phonology (use mental/languages/vietnamese)
+    examples:
+      - Drill the four tones
+      - Practice third-tone sandhi
+      - Learn zh, ch, sh and r
+      - Record tone pairs
+      - Learn the pinyin chart
+    governance: null
+  - id: mental/languages/mandarin-chinese/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Reading Mandarin graded readers, articles, web fiction, and everyday texts.
+    outcome: I intend to read Chinese.
+    includes:
+      - Reading Mandarin graded readers and articles
+      - Web fiction and everyday texts
+    excludes:
+      - Mandarin conversation practice (use mental/languages/mandarin-chinese/speaking)
+      - Reading Spanish news and short stories (use mental/languages/spanish/reading)
+    examples:
+      - Read a Mandarin graded reader
+      - Read a Du Chinese story
+      - Read a Chinese menu
+      - Read a short web novel chapter
+      - Read a Chinese news brief
+    governance: null
+  - id: mental/languages/mandarin-chinese/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: Mandarin conversation practice, tonal fluency, pronunciation coaching, and exchanges.
+    outcome: I intend to speak Mandarin.
+    includes:
+      - Mandarin conversation practice and tonal fluency
+      - Pronunciation coaching and exchanges
+    excludes:
+      - Mandarin audio comprehension via podcasts (use mental/languages/mandarin-chinese/listening)
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+    examples:
+      - Talk with a Mandarin tutor
+      - Shadow a Chinese dialogue
+      - Practice introducing myself in Mandarin
+      - Join a Chinese language exchange
+      - Retell a story in Mandarin
+    governance: null
+  - id: mental/languages/mandarin-chinese/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/mandarin-chinese
+    description: HSK word lists, compound words, chengyu idioms, and spaced-repetition vocab review.
+    outcome: I intend to learn Mandarin words.
+    includes:
+      - HSK word lists and compound words
+      - Chengyu idioms and spaced-repetition vocab review
+    excludes:
+      - Mandarin aspect particles and measure words (use mental/languages/mandarin-chinese/grammar)
+      - 'Japanese word knowledge: core frequency decks (use mental/languages/japanese/vocabulary)'
+    examples:
+      - Review the HSK 3 list
+      - Learn ten chengyu
+      - Do Chinese Anki cards
+      - Learn travel words in Mandarin
+      - Group words by shared character
+    governance: null
+  - id: mental/languages/marathi
+    name: Marathi
+    category: mental
+    parent: mental/languages
+    description: Marathi reading in Devanagari, three grammatical genders, theater and news listening, and conversation.
+    outcome: I intend to communicate in Marathi.
+    includes:
+      - Reading Marathi in Devanagari and its three genders
+      - Marathi theater, news and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice everyday Marathi phrases
+      - Read a Marathi news headline
+      - Study Marathi verb agreement
+      - Learn Marathi food words
+      - Speak Marathi with a neighbor
+    governance: null
+  - id: mental/languages/modern-greek
+    name: Modern Greek
+    category: mental
+    parent: mental/languages
+    description: Greek alphabet, aspectual verb stems, monotonic stress, and spoken everyday Greek.
+    outcome: I intend to communicate in Greek.
+    includes:
+      - Greek alphabet and aspectual verb stems
+      - Monotonic stress and spoken everyday Greek
+    excludes:
+      - Classical grammar and inflections (use mental/languages/latin-and-ancient-greek)
+      - Greco-Roman antiquity and comparative world mythologies (use mental/humanities/classics-and-mythology)
+    examples:
+      - Learn the Greek alphabet
+      - Practice everyday Greek phrases
+      - Learn Greek verb aspect
+      - Listen to Greek radio
+      - Read a Greek children's story
+    governance: null
+  - id: mental/languages/persian
+    name: Persian
+    category: mental
+    parent: mental/languages
+    description: Perso-Arabic script, ezafe constructions, literary poetry and colloquial Farsi fluency.
+    outcome: I intend to communicate in Persian.
+    includes:
+      - Perso-Arabic script and ezafe constructions
+      - Literary poetry and colloquial Farsi fluency
+    excludes:
+      - Modern Standard and dialectal Arabic study across script (use mental/languages/arabic)
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+    examples:
+      - Learn the Persian alphabet
+      - Practice the ezafe
+      - Read a Hafez poem in Persian
+      - Hold a Farsi conversation
+      - Learn taarof phrases
+    governance: null
+  - id: mental/languages/polish
+    name: Polish
+    category: mental
+    parent: mental/languages
+    description: Polish consonant clusters, seven grammatical cases, aspect pairs, and spoken practice.
+    outcome: I intend to communicate in Polish.
+    includes:
+      - Polish consonant clusters and seven grammatical cases
+      - Aspect pairs and spoken practice
+    excludes:
+      - Cyrillic literacy and six noun cases (use mental/languages/russian)
+      - Umlauts and sentence melody and tandem partners (use mental/languages/german/speaking)
+    examples:
+      - Practice Polish cases
+      - Learn perfective pairs in Polish
+      - Pronounce sz and cz
+      - Listen to a Polish podcast
+      - Hold a Polish conversation
+    governance: null
+  - id: mental/languages/portuguese
+    name: Portuguese
+    category: mental
+    parent: mental/languages
+    description: Brazilian and European Portuguese phonology, subjunctive usage, everyday expressions, and fluency.
+    outcome: I intend to communicate in Portuguese.
+    includes:
+      - Brazilian and European Portuguese phonology and subjunctive usage
+      - Everyday expressions and fluency
+    excludes:
+      - Italian phonetics and Romance verb tenses (use mental/languages/italian)
+      - French pronunciation and nasal vowels (use mental/languages/french/speaking)
+    examples:
+      - Practice Brazilian pronunciation
+      - Learn the future subjunctive in Portuguese
+      - Listen to a Portuguese podcast
+      - Read a Brazilian news article
+      - Talk with a Portuguese tutor
+    governance: null
+  - id: mental/languages/punjabi
+    name: Punjabi
+    category: mental
+    parent: mental/languages
+    description: Gurmukhi and Shahmukhi scripts, Punjabi tones, vocabulary, and conversation.
+    outcome: I intend to communicate in Punjabi.
+    includes:
+      - Gurmukhi or Shahmukhi script and Punjabi tones
+      - Punjabi vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Learn the Gurmukhi letters
+      - Practice Punjabi tones
+      - Talk with my aunt in Punjabi
+      - Learn common Punjabi verbs
+      - Follow a Punjabi podcast
+    governance: null
+  - id: mental/languages/romanian
+    name: Romanian
+    category: mental
+    parent: mental/languages
+    description: Romanian noun genders, articles, verb conjugation, and conversation.
+    outcome: I intend to communicate in Romanian.
+    includes:
+      - Romanian articles, genders and conjugation
+      - Romanian vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Learn Romanian definite articles
+      - Practice Romanian conjugations
+      - Chat with a Romanian friend online
+      - Read Romanian headlines
+      - Learn Romanian numbers
+    governance: null
+  - id: mental/languages/russian
+    name: Russian
+    category: mental
+    parent: mental/languages
+    description: Cyrillic literacy, six noun cases, perfective-imperfective verbs, and spoken Russian.
+    outcome: I intend to communicate in Russian.
+    includes:
+      - Cyrillic literacy and six noun cases
+      - Perfective-imperfective verbs and spoken Russian
+    excludes:
+      - Ukrainian Cyrillic and soft-consonant phonology (use mental/languages/ukrainian)
+      - French verb conjugations and agreement (use mental/languages/french/grammar)
+    examples:
+      - Learn the Cyrillic alphabet
+      - Practice Russian cases
+      - Learn verbs of motion
+      - Read a short Chekhov story in Russian
+      - Speak with a Russian tutor
+    governance: null
+  - id: mental/languages/sanskrit
+    name: Sanskrit
+    category: mental
+    parent: mental/languages
+    description: Devanagari reading, Sandhi rules, declensions, root verbs, and classical text study.
+    outcome: I intend to read Sanskrit.
+    includes:
+      - Devanagari reading, Sandhi rules and declensions
+      - Root verbs and classical text study
+    excludes:
+      - Devanagari script and Hindi postpositions (use mental/languages/hindi)
+      - Accessible readings in Stoic (use mental/reading-and-research/philosophy-and-ethics/ancient-and-eastern-philosophy-reading)
+    examples:
+      - Practice sandhi rules
+      - Decline deva
+      - Read a Gita verse in Sanskrit
+      - Learn verb roots
+      - Chant and parse a shloka
+    governance: null
+  - id: mental/languages/sign-languages
+    name: Sign Languages
+    category: mental
+    parent: mental/languages
+    description: ASL or regional sign vocabulary, fingerspelling, facial grammar, and visual fluency.
+    outcome: I intend to sign fluently.
+    includes:
+      - ASL or regional sign vocabulary and fingerspelling
+      - Facial grammar and visual fluency
+    excludes:
+      - French vocabulary and verb conjugations (use mental/languages/french)
+      - Pointed pen and brush script (use mental/arts-and-visual-craft/calligraphy-and-hand-lettering)
+    examples:
+      - Practice ASL fingerspelling
+      - Learn fifty signs
+      - Attend a Deaf community event
+      - Practice facial grammar
+      - Sign a short story
+    governance: null
+  - id: mental/languages/spanish
+    name: Spanish
+    category: mental
+    parent: mental/languages
+    description: Spanish vocabulary, grammar, reading, listening, and conversational fluency.
+    outcome: I intend to study or practice the Spanish language.
+    includes:
+      - Spanish tutor conversations, ser/estar and subjunctive drills, and Spanish flashcards
+      - Reading Spanish books/news and listening to Spanish podcasts
+    excludes:
+      - French or Japanese study (use sibling language nodes)
+      - General multi-language study (use mental/languages)
+    examples:
+      - Practice Spanish
+      - Thirty-minute Spanish conversation with a tutor
+      - Drill Spanish preterite versus imperfect tenses
+      - Read a newspaper column in Spanish
+      - Expand everyday Spanish travel vocabulary
+    governance: null
+  - id: mental/languages/spanish/grammar
+    name: Grammar
+    category: mental
+    parent: mental/languages/spanish
+    description: Spanish verb tenses, subjunctive mood, pronouns, ser/estar, and sentence syntax.
+    outcome: I intend to use Spanish grammar correctly.
+    includes:
+      - Spanish verb tenses, subjunctive mood and pronouns
+      - Ser/estar and sentence syntax
+    excludes:
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+      - French verb conjugations and agreement (use mental/languages/french/grammar)
+    examples:
+      - Practice ser and estar
+      - Drill the preterite and imperfect
+      - Learn the present subjunctive in Spanish
+      - Study por and para
+      - Practice object pronouns in Spanish
+    governance: null
+  - id: mental/languages/spanish/listening
+    name: Listening
+    category: mental
+    parent: mental/languages/spanish
+    description: Spanish podcasts, native dialogues, films, and regional accent comprehension.
+    outcome: I intend to follow Spanish as people really speak it.
+    includes:
+      - Spanish podcasts and native dialogues
+      - Films and regional accent comprehension
+    excludes:
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+      - Arabic audio comprehension and pronunciation (use mental/languages/arabic/listening-and-speaking)
+    examples:
+      - Listen to Radio Ambulante
+      - Watch a Spanish series
+      - Do dictation from a Spanish clip
+      - Listen to a Mexican podcast
+      - Follow Argentine accents
+    governance: null
+  - id: mental/languages/spanish/reading
+    name: Reading
+    category: mental
+    parent: mental/languages/spanish
+    description: Reading Spanish news, short stories, novels, and graded comprehension texts.
+    outcome: I intend to read Spanish.
+    includes:
+      - Reading Spanish news and short stories
+      - Novels and graded comprehension texts
+    excludes:
+      - Spanish podcasts and native dialogues (use mental/languages/spanish/listening)
+      - Reading Mandarin graded readers (use mental/languages/mandarin-chinese/reading)
+    examples:
+      - Read an El Pais article
+      - Finish a Spanish graded reader
+      - Read a Garcia Marquez story in Spanish
+      - Read a Spanish comic
+      - Read a recipe in Spanish
+    governance: null
+  - id: mental/languages/spanish/speaking
+    name: Speaking
+    category: mental
+    parent: mental/languages/spanish
+    description: Spoken Spanish conversation, pronunciation, tutor exchanges, and oral fluency.
+    outcome: I intend to speak Spanish.
+    includes:
+      - Spoken Spanish conversation and pronunciation
+      - Tutor exchanges and oral fluency
+    excludes:
+      - Spanish podcasts and native dialogues (use mental/languages/spanish/listening)
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+    examples:
+      - Talk with a Spanish tutor
+      - Practice rolling the r
+      - Join an intercambio
+      - Tell a story in Spanish
+      - Practice ordering tacos in Spanish
+    governance: null
+  - id: mental/languages/spanish/vocabulary
+    name: Vocabulary
+    category: mental
+    parent: mental/languages/spanish
+    description: High-frequency Spanish word decks, idioms, regional lexical sets, and spaced review.
+    outcome: I intend to learn Spanish words.
+    includes:
+      - High-frequency Spanish word decks and idioms
+      - Regional lexical sets and spaced review
+    excludes:
+      - Spoken Spanish conversation and pronunciation (use mental/languages/spanish/speaking)
+      - 'Japanese word knowledge: core frequency decks (use mental/languages/japanese/vocabulary)'
+    examples:
+      - Review Spanish Anki cards
+      - Learn the top 1000 Spanish words
+      - Learn Mexican slang
+      - Learn body parts in Spanish
+      - Study Spanish idioms
+    governance: null
+  - id: mental/languages/spanish/writing
+    name: Writing
+    category: mental
+    parent: mental/languages/spanish
+    description: Composing Spanish journal entries, letters, essays, and corrected written prose.
+    outcome: I intend to write in Spanish.
+    includes:
+      - Composing Spanish journal entries and letters
+      - Essays and corrected written prose
+    excludes:
+      - Reading Spanish news and short stories (use mental/languages/spanish/reading)
+      - 'Composing Japanese text: journal entries (use mental/languages/japanese/writing)'
+    examples:
+      - Keep a Spanish journal
+      - Write an email in Spanish
+      - Write a paragraph and get corrections in Spanish
+      - Write a Spanish short story
+      - Text my friend in Spanish
+    governance: null
+  - id: mental/languages/swahili
+    name: Swahili
+    category: mental
+    parent: mental/languages
+    description: Bantu noun-class concord, agglutinated verb tenses, and East African conversation.
+    outcome: I intend to communicate in Swahili.
+    includes:
+      - Bantu noun-class concord and agglutinated verb tenses
+      - East African conversation
+    excludes:
+      - Bengali script and honorific pronouns (use mental/languages/bengali)
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+    examples:
+      - Learn Swahili noun classes
+      - Practice greetings in Swahili
+      - Listen to BBC Swahili
+      - Conjugate Swahili verbs
+      - Hold a market conversation in Swahili
+    governance: null
+  - id: mental/languages/swedish-and-nordic-languages
+    name: Swedish and Nordic Languages
+    category: mental
+    parent: mental/languages
+    description: Swedish, Norwegian, or Danish pitch accent, definite suffixes, and Nordic everyday fluency.
+    outcome: I intend to communicate in a Nordic language.
+    includes:
+      - Swedish, Norwegian or Danish pitch accent and pronunciation
+      - Definite suffixes and everyday Nordic conversation
+    excludes:
+      - Dutch diphthongs and V2 word order (use mental/languages/dutch)
+      - Umlauts and sentence melody and tandem partners (use mental/languages/german/speaking)
+    examples:
+      - Practice Swedish pitch accent
+      - Learn Norwegian phrases
+      - Read a Danish article
+      - Watch a Swedish series
+      - Learn definite suffixes in Swedish
+    governance: null
+  - id: mental/languages/tagalog
+    name: Tagalog
+    category: mental
+    parent: mental/languages
+    description: Filipino verb focus, markers, everyday Tagalog vocabulary, and conversation.
+    outcome: I intend to communicate in Tagalog.
+    includes:
+      - Verb focus, markers and Filipino grammar
+      - Everyday Tagalog vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Practice Tagalog verb focus
+      - Learn Filipino greetings
+      - Watch a Filipino teleserye
+      - Talk in Tagalog with my in-laws
+      - Study Tagalog markers ang and ng
+    governance: null
+  - id: mental/languages/tamil
+    name: Tamil
+    category: mental
+    parent: mental/languages
+    description: Tamil script, verb forms, spoken versus literary registers, and conversation.
+    outcome: I intend to communicate in Tamil.
+    includes:
+      - Tamil script and verb forms
+      - Spoken and literary Tamil
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Learn the Tamil vowels
+      - Practice spoken Tamil with my cousins
+      - Read a Tamil children's book
+      - Study Tamil verb endings
+      - Watch a Tamil film for listening
+    governance: null
+  - id: mental/languages/telugu
+    name: Telugu
+    category: mental
+    parent: mental/languages
+    description: Telugu script, sentence structure, vocabulary, and conversation.
+    outcome: I intend to communicate in Telugu.
+    includes:
+      - Telugu script and sentence structure
+      - Telugu vocabulary and conversation
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Write the Telugu alphabet
+      - Learn Telugu family words
+      - Practice Telugu small talk
+      - Study Telugu case endings
+      - Listen to Telugu songs with lyrics
+    governance: null
+  - id: mental/languages/thai
+    name: Thai
+    category: mental
+    parent: mental/languages
+    description: Thai abugida script, five-tone rules, polite particles, and everyday spoken Thai.
+    outcome: I intend to communicate in Thai.
+    includes:
+      - Thai abugida script and five-tone rules
+      - Polite particles and everyday spoken Thai
+    excludes:
+      - Vietnamese six-tone phonology (use mental/languages/vietnamese)
+      - Spoken Korean conversation and pitch and phrasing (use mental/languages/korean/speaking)
+    examples:
+      - Learn Thai consonants
+      - Practice the five tones
+      - Order food in Thai
+      - Learn polite particles
+      - Listen to a Thai podcast
+    governance: null
+  - id: mental/languages/turkish
+    name: Turkish
+    category: mental
+    parent: mental/languages
+    description: Turkish vowel harmony, agglutinative suffixes, evidential verbs, and spoken conversation.
+    outcome: I intend to communicate in Turkish.
+    includes:
+      - Turkish vowel harmony and agglutinative suffixes
+      - Evidential verbs and spoken conversation
+    excludes:
+      - Ukrainian Cyrillic and soft-consonant phonology (use mental/languages/ukrainian)
+      - Umlauts and sentence melody and tandem partners (use mental/languages/german/speaking)
+    examples:
+      - Practice vowel harmony
+      - Learn Turkish case suffixes
+      - Watch a Turkish series
+      - Hold a Turkish conversation
+      - Learn the -mis past
+    governance: null
+  - id: mental/languages/ukrainian
+    name: Ukrainian
+    category: mental
+    parent: mental/languages
+    description: Ukrainian Cyrillic, soft-consonant phonology, noun declensions, and conversational fluency.
+    outcome: I intend to communicate in Ukrainian.
+    includes:
+      - Ukrainian Cyrillic and soft-consonant phonology
+      - Noun declensions and conversational fluency
+    excludes:
+      - Cyrillic literacy and six noun cases (use mental/languages/russian)
+      - Connected letter forms and short vowel diacritics (use mental/languages/arabic/arabic-script)
+    examples:
+      - Learn Ukrainian Cyrillic
+      - Practice Ukrainian cases
+      - Listen to Ukrainian songs with lyrics
+      - Speak with a Ukrainian tutor
+      - Learn everyday Ukrainian phrases
+    governance: null
+  - id: mental/languages/urdu
+    name: Urdu
+    category: mental
+    parent: mental/languages
+    description: Nastaliq script, Urdu grammar, poetry listening, and everyday conversation.
+    outcome: I intend to communicate in Urdu.
+    includes:
+      - Nastaliq script and Urdu grammar
+      - Urdu conversation, ghazals and dramas
+    excludes:
+      - Studying two languages at once or an unlisted language (use mental/languages)
+      - Sound systems and language structure in general (use mental/languages/linguistics-and-phonetics)
+    examples:
+      - Write the Urdu letters in Nastaliq
+      - Practice polite Urdu greetings
+      - Watch an Urdu drama without subtitles
+      - Listen to a ghazal and translate it
+      - Hold a short chat in Urdu
+    governance: null
+  - id: mental/languages/vietnamese
+    name: Vietnamese
+    category: mental
+    parent: mental/languages
+    description: Vietnamese six-tone phonology, Latinized orthography, classifiers, and spoken fluency.
+    outcome: I intend to communicate in Vietnamese.
+    includes:
+      - Vietnamese six-tone phonology and Latinized orthography
+      - Classifiers and spoken fluency
+    excludes:
+      - Jyutping romanization and six-tone phonology (use mental/languages/cantonese)
+      - Mandarin romanization and four-tone pitch contours (use mental/languages/mandarin-chinese/pinyin-and-tones)
+    examples:
+      - Practice the six tones in Vietnamese
+      - Learn Vietnamese pronouns
+      - Order pho in Vietnamese
+      - Listen to a Vietnamese podcast
+      - Learn classifiers in Vietnamese
+    governance: null

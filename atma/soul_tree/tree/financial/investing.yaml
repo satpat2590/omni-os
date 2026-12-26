@@ -1,0 +1,598 @@
+nodes:
+  - id: financial/investing
+    name: Investing
+    category: financial
+    parent: null
+    description: Long-term wealth building, portfolio strategy, asset allocation, and investment account management.
+    outcome: I intend to review or manage my overall investment portfolio.
+    includes:
+      - Holistic portfolio asset-allocation reviews, net-worth investment tracking, and brokerage consolidation
+      - Cross-asset rebalancing spanning equities, bonds, and retirement accounts
+    excludes:
+      - Specific security types (equities/index funds, retirement accounts, or fixed income/real estate)
+      - Cash emergency savings (use saving-and-emergency-fund) or tax filing (use taxes-and-compliance)
+    examples:
+      - Review my investments
+      - Audit overall portfolio asset allocation across accounts
+      - Check brokerage fee ratios and dividend reinvestment
+      - Update annual long-term investment policy statement
+      - Consolidate legacy investment brokerage holdings
+    governance: null
+  - id: financial/investing/alternative-investments
+    name: Alternative Investments
+    category: financial
+    parent: financial/investing
+    description: Crypto, commodities, collectibles, private equity, and other non-traditional asset classes.
+    outcome: I intend to research or manage alternative asset investments.
+    includes:
+      - Cryptocurrency, commodities, real assets, and collectibles as investable assets
+      - Private equity, venture funds, and alternative allocation research
+      - 'Alternatives as a subject: hedge fund and private capital structures, fees, and performance measures'
+    excludes:
+      - Public equities and index funds (use financial/investing/equities-and-index-funds)
+      - Retirement account contributions and rollovers (use financial/investing/retirement-accounts)
+    examples:
+      - Research a Bitcoin allocation for a portfolio
+      - Compare gold and commodity ETF exposure
+      - Evaluate a venture fund pitch
+      - Track rare collectible auction pricing
+      - Read up on real estate syndication deals
+      - Study hedge funds and private capital for CFA Level 1
+      - Drill CFA alternatives on hedge fund fees and high-water marks
+    governance: null
+  - id: financial/investing/alternative-investments/angel-and-private-equity-investing
+    name: Angel and Private Equity Investing
+    category: financial
+    parent: financial/investing/alternative-investments
+    description: Evaluating startup SPVs, private funds, illiquidity horizons, and venture allocation.
+    outcome: I intend to invest in private companies.
+    includes:
+      - Evaluating startup SPVs and private funds
+      - Illiquidity horizons and venture allocation
+    excludes:
+      - Self-custody security and portfolio sizing (use financial/investing/alternative-investments/cryptocurrency-and-digital-assets)
+      - 'Raising equity capital from angel investors and venture funds: pitch decks (use financial/entrepreneurship-and-business/venture-fundraising-and-pitching)'
+    examples:
+      - Review a startup SPV
+      - Read a private fund's terms
+      - Set an angel investing budget
+      - Do diligence on a founder
+      - Model illiquidity risk
+    governance: null
+  - id: financial/investing/alternative-investments/commodities-and-precious-metals
+    name: Commodities and Precious Metals
+    category: financial
+    parent: financial/investing/alternative-investments
+    description: Gold, silver, energy, and broad commodity exposure for inflation hedging.
+    outcome: I intend to use commodities sensibly.
+    includes:
+      - Gold and silver
+      - Energy and broad commodity exposure for inflation hedging
+    excludes:
+      - Self-custody security and portfolio sizing (use financial/investing/alternative-investments/cryptocurrency-and-digital-assets)
+      - Short-duration T-bill ladders and money-market funds for safe yield (use financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets)
+    examples:
+      - Compare gold ETFs and bullion
+      - Study oil exposure
+      - Set a small commodity allocation
+      - Learn about contango
+      - Check storage costs for silver
+    governance: null
+  - id: financial/investing/alternative-investments/cryptocurrency-and-digital-assets
+    name: Cryptocurrency and Digital Assets
+    category: financial
+    parent: financial/investing/alternative-investments
+    description: Self-custody security, portfolio sizing, staking, and crypto market risk tracking.
+    outcome: I intend to manage crypto carefully.
+    includes:
+      - Self-custody security and portfolio sizing
+      - Staking and crypto market risk tracking
+    excludes:
+      - Gold and silver (use financial/investing/alternative-investments/commodities-and-precious-metals)
+      - Asset location across accounts (use financial/investing/tax-efficient-investing)
+    examples:
+      - Set up a hardware wallet
+      - Cap crypto at five percent
+      - Learn staking risks
+      - Back up a seed phrase
+      - Review my coin holdings
+    governance: null
+  - id: financial/investing/asset-allocation-and-rebalancing
+    name: Asset Allocation and Rebalancing
+    category: financial
+    parent: financial/investing
+    description: Setting your own stock, bond, and cash targets, rebalancing, diversification, position sizes, and drawdown
+      limits.
+    outcome: I intend to keep the right mix.
+    includes:
+      - Setting target stock-bond-cash weights and rebalancing
+      - Concentration checks, position sizing and drawdown limits
+    excludes:
+      - Portfolio theory, efficient frontiers and attribution (use financial/investing/portfolio-management-and-asset-allocation)
+      - Broad-market index funds and ETFs (use financial/investing/equities-and-index-funds)
+      - Evaluating balance transfers (use financial/debt-and-credit/debt-consolidation-strategy)
+    examples:
+      - Set target stock and bond weights
+      - Rebalance my portfolio
+      - Check my risk tolerance
+      - Set rebalancing bands
+      - Compare a three-fund portfolio
+      - Check concentration risk
+      - Set position size limits
+      - Measure portfolio drawdown
+    governance: null
+  - id: financial/investing/automated-investing-and-brokerage-ops
+    name: Automated Investing and Brokerage Ops
+    category: financial
+    parent: financial/investing
+    description: Setting recurring dollar-cost averaging transfers, dividend reinvestment, and brokerage hygiene.
+    outcome: I intend to invest on autopilot.
+    includes:
+      - Setting recurring dollar-cost averaging transfers and dividend reinvestment
+      - Brokerage hygiene
+    excludes:
+      - Broad-market index funds and ETFs (use financial/investing/equities-and-index-funds)
+      - Covered calls and cash-secured puts (use financial/investing/equities-and-index-funds/options-and-derivatives)
+    examples:
+      - Set up automatic monthly investing
+      - Turn on dividend reinvestment
+      - Consolidate brokerage accounts
+      - Try a robo-advisor
+      - Move cash into scheduled buys
+    governance: null
+  - id: financial/investing/derivatives-and-risk-management
+    name: Derivatives and Risk Management
+    category: financial
+    parent: financial/investing
+    description: Options, futures, forwards, swaps, option pricing, Greeks, hedging strategies, and derivatives risk management.
+    outcome: I intend to study or apply derivatives pricing, hedging, or risk management.
+    includes:
+      - Option payoffs, put-call parity, binomial and Black-Scholes valuation, Greeks, and implied volatility
+      - Futures, forwards, swaps, margin, counterparty risk, and hedging with derivative contracts
+      - Derivative strategies such as covered calls, protective puts, spreads, straddles, and interest-rate swaps
+    excludes:
+      - Broad portfolio rebalancing and asset allocation (use financial/investing/portfolio-management-and-asset-allocation)
+      - Routine individual stock or ETF purchases (use financial/investing/equities-and-index-funds)
+      - General probability theory without financial derivative pricing (use mental/mathematics/probability-and-statistics)
+    examples:
+      - Study CFA derivatives pricing and Greeks
+      - Compute Black-Scholes value for a European call
+      - Verify put-call parity for index options
+      - Design a protective put hedge for an equity position
+      - Value an interest-rate swap from a yield curve
+      - Practice futures margin and roll-yield calculations
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics
+      - mental/science/economics-and-decision-science
+    governance: null
+  - id: financial/investing/education-savings-accounts
+    name: Education Savings Accounts
+    category: financial
+    parent: financial/investing
+    description: Funding and investing 529 plans, custodial accounts, and tuition-focused portfolios.
+    outcome: I intend to save for education.
+    includes:
+      - Funding and investing 529 plans and custodial accounts
+      - Tuition-focused portfolios
+    excludes:
+      - Savings-rate modeling and safe withdrawal rates (use financial/investing/financial-independence-planning)
+      - Dedicated sub-accounts funding planned travel (use financial/saving-and-emergency-fund/sinking-funds-and-goal-saving)
+    examples:
+      - Open a 529 plan
+      - Raise the monthly 529 contribution
+      - Compare state 529 deductions
+      - Pick an age-based fund
+      - Learn about custodial accounts
+    governance: null
+  - id: financial/investing/equities-and-index-funds
+    name: Equities and Index Funds
+    category: financial
+    parent: financial/investing
+    description: Broad-market index funds, ETFs, individual stocks, equity research, and taxable brokerage rebalancing.
+    outcome: I intend to research or manage stock and index-fund investments.
+    includes:
+      - Comparing low-cost total-market ETFs, S&P 500 index funds, and international equity funds
+      - Analyzing company fundamentals, expense ratios, and rebalancing taxable equity positions
+      - 'Equity markets and valuation as a subject: dividend discount models, price multiples, market efficiency, and index
+        construction'
+    excludes:
+      - Tax-advantaged 401k/IRA/HSA contributions (use financial/investing/retirement-accounts)
+      - Bonds, treasuries, CDs, and real estate (use financial/investing/fixed-income-and-real-estate)
+    examples:
+      - Research low-cost total stock market ETFs
+      - Rebalance domestic versus international index funds
+      - Compare equity ETF expense ratios and tracking error
+      - Read quarterly earnings report for a public equity
+      - Invest surplus taxable cash into broad index shares
+      - Review equity investments for the CFA exam
+      - Practice CFA equity valuation with dividend discount models
+      - Review market efficiency and stock index weighting methods
+    governance: null
+  - id: financial/investing/equities-and-index-funds/broad-market-index-funds
+    name: Broad Market Index Funds
+    category: financial
+    parent: financial/investing/equities-and-index-funds
+    description: Low-cost total-market, S&P 500, and international index ETFs for passive compounding.
+    outcome: I intend to own the market cheaply.
+    includes:
+      - Low-cost total-market and S&P 500
+      - International index ETFs for passive compounding
+    excludes:
+      - Income-generating equities and value (use financial/investing/equities-and-index-funds/dividend-and-factor-investing)
+      - Publicly traded real estate investment trusts and passive syndication vehicles (use financial/investing/fixed-income-and-real-estate/reits-and-real-estate-funds)
+    examples:
+      - Buy a total market index fund
+      - Compare expense ratios
+      - Add an international index
+      - Read The Simple Path to Wealth for my plan
+      - Hold through a drawdown
+    governance: null
+  - id: financial/investing/equities-and-index-funds/dividend-and-factor-investing
+    name: Dividend and Factor Investing
+    category: financial
+    parent: financial/investing/equities-and-index-funds
+    description: Income-generating equities, value, quality, and small-cap factor tilts.
+    outcome: I intend to tilt toward dividends or factors.
+    includes:
+      - Income-generating equities and value
+      - Quality and small-cap factor tilts
+    excludes:
+      - Low-cost total-market and S&P 500 (use financial/investing/equities-and-index-funds/broad-market-index-funds)
+      - Asset location across accounts (use financial/investing/tax-efficient-investing)
+    examples:
+      - Screen dividend growers
+      - Compare small-cap value funds
+      - Track my dividend income
+      - Study the quality factor
+      - Check payout ratios
+    governance: null
+  - id: financial/investing/equities-and-index-funds/individual-stock-selection
+    name: Individual Stock Selection
+    category: financial
+    parent: financial/investing/equities-and-index-funds
+    description: Researching single companies through filings, valuation models, and competitive moats, and tracking those
+      positions.
+    outcome: I intend to pick stocks with reasons.
+    includes:
+      - Reading 10-K filings, earnings calls and discounted cashflow models
+      - Building conviction theses and tracking single-company positions
+    excludes:
+      - Covered calls and cash-secured puts (use financial/investing/equities-and-index-funds/options-and-derivatives)
+      - Position sizing and diversification (use financial/investing/asset-allocation-and-rebalancing)
+    examples:
+      - Write a thesis for one stock
+      - Track my single-stock positions
+      - Set a sell rule
+      - Compare two companies' multiples
+      - Review last year's picks
+      - Read a 10-K
+      - Build a DCF model
+      - Listen to an earnings call
+    governance: null
+  - id: financial/investing/equities-and-index-funds/options-and-derivatives
+    name: Options and Derivatives
+    category: financial
+    parent: financial/investing/equities-and-index-funds
+    description: Covered calls, cash-secured puts, and small defined-risk trades in a personal brokerage account.
+    outcome: I intend to trade options in my own account with limited risk.
+    includes:
+      - Covered calls and cash-secured puts
+      - Small defined-risk trades in a personal brokerage account
+    excludes:
+      - Building conviction theses and tracking single-company positions in brokerage portfolios (use financial/investing/equities-and-index-funds/individual-stock-selection)
+      - Options and futures (use financial/investing/derivatives-and-risk-management)
+    examples:
+      - Sell a covered call on shares I own
+      - Get my broker's options approval
+      - Paper-trade a vertical spread
+      - Set a maximum loss before each trade
+      - Review last month's trades
+    governance: null
+  - id: financial/investing/financial-independence-planning
+    name: Financial Independence Planning
+    category: financial
+    parent: financial/investing
+    description: Savings-rate modeling, safe withdrawal rates, and long-horizon net-worth milestones.
+    outcome: I intend to reach financial independence.
+    includes:
+      - Savings-rate modeling and safe withdrawal rates
+      - Long-horizon net-worth milestones
+    excludes:
+      - Funding and investing 529 plans (use financial/investing/education-savings-accounts)
+      - Building liquid emergency cash reserves (use financial/saving-and-emergency-fund)
+    examples:
+      - Calculate my FI number
+      - Raise my savings rate
+      - Model a safe withdrawal rate
+      - Plan for early retirement
+      - Track progress to FI
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate
+    name: Fixed Income and Real Estate
+    category: financial
+    parent: financial/investing
+    description: Treasury bills, bonds, certificates of deposit, REITs, rental property analysis, and fixed-income valuation
+      including duration, convexity, credit spreads, and yield curves.
+    outcome: I intend to evaluate or manage fixed-income or real estate investments.
+    includes:
+      - Building a T-bill or CD ladder, municipal/corporate bonds, and TIPS inflation-protected yields
+      - Evaluating rental property cap rates, mortgage investment yields, and REIT allocations
+      - Bond duration, convexity, yield-to-maturity, credit spreads, and yield-curve analysis for fixed-income study
+    excludes:
+      - Paying personal rent or home utilities (use financial/bills-and-obligations)
+      - Broad stock index funds (use financial/investing/equities-and-index-funds) or cash savings (use financial/saving-and-emergency-fund)
+      - Option, futures, or swap pricing and Greeks (use financial/investing/derivatives-and-risk-management)
+      - Institutional mean-variance portfolio construction (use financial/investing/portfolio-management-and-asset-allocation)
+    examples:
+      - Roll maturing three-month Treasury bill ladder
+      - Compare five-year bond yields versus CD rates
+      - Model cash-on-cash cap rate for a duplex property
+      - Review TIPS inflation-protected bond allocation
+      - Evaluate REIT dividend yield inside portfolio
+      - Study CFA fixed income duration and yield curve
+      - Compute bond convexity from a cash flow schedule
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate/government-and-corporate-bonds
+    name: Government and Corporate Bonds
+    category: financial
+    parent: financial/investing/fixed-income-and-real-estate
+    description: Treasury notes, municipal bonds, bond ladders, duration risk, and yield-curve analysis.
+    outcome: I intend to invest in bonds.
+    includes:
+      - Treasury notes, municipal bonds and bond ladders
+      - Duration risk and yield-curve analysis
+    excludes:
+      - Short-duration T-bill ladders and money-market funds for safe yield (use financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets)
+      - Corporate cash management and liquidity forecasting (use financial/accounting-and-corporate-finance/treasury-and-working-capital)
+    examples:
+      - Build a bond ladder
+      - Learn duration risk
+      - Compare municipal and corporate yields
+      - Buy Treasury notes
+      - Read the yield curve
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate/reits-and-real-estate-funds
+    name: REITs and Real Estate Funds
+    category: financial
+    parent: financial/investing/fixed-income-and-real-estate
+    description: Publicly traded real estate investment trusts and passive syndication vehicles.
+    outcome: I intend to own property through funds.
+    includes:
+      - Publicly traded real estate investment trusts
+      - Passive syndication vehicles
+    excludes:
+      - Underwriting cap rates and cash-on-cash returns (use financial/investing/fixed-income-and-real-estate/rental-property-investing)
+      - Revocable living trusts and irrevocable structures (use financial/estate-planning/trusts-and-wealth-transfer)
+    examples:
+      - Compare REIT ETFs
+      - Read a REIT's funds from operations
+      - Evaluate a syndication
+      - Set a real estate allocation
+      - Check a REIT's debt
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate/rental-property-investing
+    name: Rental Property Investing
+    category: financial
+    parent: financial/investing/fixed-income-and-real-estate
+    description: Underwriting cap rates, cash-on-cash returns, and managing residential or commercial rentals.
+    outcome: I intend to buy rentals that pay.
+    includes:
+      - Underwriting cap rates and cash-on-cash returns
+      - Managing residential or commercial rentals
+    excludes:
+      - Publicly traded real estate investment trusts and passive syndication vehicles (use financial/investing/fixed-income-and-real-estate/reits-and-real-estate-funds)
+      - Executing residential buying (use financial/real-estate-and-housing)
+    examples:
+      - Calculate a cap rate
+      - Analyze a duplex
+      - Estimate cash-on-cash return
+      - Build a rental comps sheet
+      - Model vacancy
+    governance: null
+  - id: financial/investing/fixed-income-and-real-estate/treasury-bills-and-money-markets
+    name: Treasury Bills and Money Markets
+    category: financial
+    parent: financial/investing/fixed-income-and-real-estate
+    description: Short-duration T-bill ladders and money-market funds for safe yield.
+    outcome: I intend to park cash safely for yield.
+    includes:
+      - Short-duration T-bill ladders
+      - Money-market funds for safe yield
+    excludes:
+      - Treasury notes and municipal bonds (use financial/investing/fixed-income-and-real-estate/government-and-corporate-bonds)
+      - Corporate cash management and liquidity forecasting (use financial/accounting-and-corporate-finance/treasury-and-working-capital)
+    examples:
+      - Buy a 13-week T-bill
+      - Build a T-bill ladder
+      - Move cash to a money market fund
+      - Compare T-bill and CD yields
+      - Set T-bills to auto-roll
+    governance: null
+  - id: financial/investing/investment-ethics-and-standards
+    name: Investment Ethics and Standards
+    category: financial
+    parent: financial/investing
+    description: Professional standards, fiduciary duty, codes of ethics, market integrity, conflicts of interest, and compliance
+      in investment management.
+    outcome: I intend to study or apply investment professional ethics and standards.
+    includes:
+      - CFA Institute Code of Ethics and Standards of Professional Conduct, fiduciary duty, and loyalty to clients
+      - Professionalism, integrity of capital markets, duties to clients and employers, and conflict-of-interest disclosure
+      - Investment compliance, insider trading, market manipulation, soft dollars, and ethical decision frameworks
+    excludes:
+      - General moral philosophy or academic ethics reading (use mental/reading-and-research/philosophy-and-ethics)
+      - Corporate financial reporting and audit controls (use financial/accounting-and-corporate-finance)
+      - Personal budgeting, tax filing, or resolving billing disputes (use financial personal finance nodes)
+    examples:
+      - Study CFA Level 1 ethics
+      - Review CFA ethics and professional conduct questions
+      - Read the CFA Institute Code of Ethics and Standards
+      - Analyze a fiduciary duty conflict of interest case
+      - Review standards on insider trading and market manipulation
+      - Practice ethics questions on duties to clients and employers
+      - Prepare ethics notes on professionalism and capital market integrity
+    tag_dependencies:
+      - mental/reading-and-research/philosophy-and-ethics
+    governance: null
+  - id: financial/investing/portfolio-management-and-asset-allocation
+    name: Portfolio Management and Asset Allocation
+    category: financial
+    parent: financial/investing
+    description: 'Portfolio theory and institutional portfolio construction: mean-variance optimization, factor models, performance
+      attribution, and policy statements.'
+    outcome: I intend to study or apply portfolio management and institutional asset allocation.
+    includes:
+      - Expected return, variance, covariance, efficient frontier, Sharpe ratio, and mean-variance optimization
+      - Strategic and tactical asset allocation, rebalancing policy, IPS construction, and multi-asset portfolio design
+      - CAPM, multifactor models, performance attribution, tracking error, and portfolio risk budgeting
+    excludes:
+      - Setting and rebalancing my own stock and bond mix (use financial/investing/asset-allocation-and-rebalancing)
+      - Personal net-worth or brokerage account consolidation (use financial/investing)
+      - Single security equity research or index fund selection (use financial/investing/equities-and-index-funds)
+    examples:
+      - Study CFA portfolio management and asset allocation
+      - Compute the efficient frontier for three asset classes
+      - Calculate portfolio Sharpe ratio and tracking error
+      - Build a strategic asset allocation policy statement
+      - Run a CAPM and multifactor performance attribution
+      - Optimize a multi-asset portfolio under risk constraints
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics
+      - mental/science/economics-and-decision-science/behavioral-and-decision-science
+    governance: null
+  - id: financial/investing/retirement-accounts
+    name: Retirement Accounts
+    category: financial
+    parent: financial/investing
+    description: Tax-advantaged retirement accounts including 401k, Roth/Traditional IRA, HSA, and retirement projections.
+    outcome: I intend to manage or contribute to my retirement accounts.
+    includes:
+      - Retirement saving across several accounts
+      - Projections and beneficiary reviews
+    excludes:
+      - Taxable stock or ETF trading outside retirement accounts (use equities-and-index-funds)
+      - Filing annual IRS returns (use financial/taxes-and-compliance)
+    examples:
+      - Run retirement age withdrawal projection calculator
+      - Verify beneficiary designations on retirement accounts
+      - Review my retirement savings
+      - Review my retirement account projection
+      - Raise my retirement contributions this year
+    governance: null
+  - id: financial/investing/retirement-accounts/employer-401k-and-403b-plans
+    name: Employer 401k and 403b Plans
+    category: financial
+    parent: financial/investing/retirement-accounts
+    description: Employer match capture, fund selection, contribution limits, and rollover decisions.
+    outcome: I intend to use my workplace plan well.
+    includes:
+      - Employer match capture and fund selection
+      - Contribution limits and rollover decisions
+    excludes:
+      - Solo 401k and SEP-IRA (use financial/investing/retirement-accounts/self-employed-retirement-plans)
+      - Funding and investing 529 plans (use financial/investing/education-savings-accounts)
+    examples:
+      - Raise my 401k to get the full match
+      - Pick low-cost 401k funds
+      - Roll over an old 401k
+      - Max out my 403b
+      - Check my vesting
+      - Increase employer 401k payroll deferral percentage
+    governance: null
+  - id: financial/investing/retirement-accounts/health-savings-accounts
+    name: Health Savings Accounts
+    category: financial
+    parent: financial/investing/retirement-accounts
+    description: Triple-tax-advantaged HSA investing, receipt tracking, and long-term healthcare reserves.
+    outcome: I intend to use an HSA for the long run.
+    includes:
+      - Triple-tax-advantaged HSA investing and receipt tracking
+      - Long-term healthcare reserves
+    excludes:
+      - Employer match capture and fund selection (use financial/investing/retirement-accounts/employer-401k-and-403b-plans)
+      - Choosing medical and dental (use financial/insurance-and-risk/health-insurance-navigation)
+    examples:
+      - Max out my HSA
+      - Invest my HSA balance
+      - Save medical receipts for later reimbursement
+      - Compare HSA providers
+      - Check HSA eligibility
+      - Invest HSA balance into target-date retirement fund
+    governance: null
+  - id: financial/investing/retirement-accounts/retirement-drawdown-strategy
+    name: Retirement Drawdown Strategy
+    category: financial
+    parent: financial/investing/retirement-accounts
+    description: Sequence-of-returns management, Roth conversion ladders, Social Security timing, and RMDs.
+    outcome: I intend to spend down savings safely.
+    includes:
+      - Sequence-of-returns management and Roth conversion ladders
+      - Social Security timing and RMDs
+    excludes:
+      - Annual IRA contributions and backdoor Roth conversions (use financial/investing/retirement-accounts/roth-and-traditional-iras)
+      - Position sizing and diversification (use financial/investing/asset-allocation-and-rebalancing)
+    examples:
+      - Plan a Roth conversion ladder
+      - Decide when to claim Social Security
+      - Calculate my RMD
+      - Set a withdrawal order
+      - Model sequence risk
+    governance: null
+  - id: financial/investing/retirement-accounts/roth-and-traditional-iras
+    name: Roth and Traditional IRAs
+    category: financial
+    parent: financial/investing/retirement-accounts
+    description: Annual IRA contributions, backdoor Roth conversions, and income-limit planning.
+    outcome: I intend to use IRAs well.
+    includes:
+      - Annual IRA contributions and backdoor Roth conversions
+      - Income-limit planning
+    excludes:
+      - Sequence-of-returns management (use financial/investing/retirement-accounts/retirement-drawdown-strategy)
+      - Assigning income across needs (use financial/budgeting-and-cashflow/monthly-budget-allocation)
+    examples:
+      - Contribute to my Roth IRA
+      - Do a backdoor Roth
+      - Check IRA income limits
+      - Compare Roth and traditional
+      - Choose funds in my IRA
+      - Max out annual Roth IRA contribution limit
+    governance: null
+  - id: financial/investing/retirement-accounts/self-employed-retirement-plans
+    name: Self-Employed Retirement Plans
+    category: financial
+    parent: financial/investing/retirement-accounts
+    description: Solo 401k, SEP-IRA, and SIMPLE IRA setup for freelancers and business owners.
+    outcome: I intend to save for retirement on my own.
+    includes:
+      - Solo 401k and SEP-IRA
+      - SIMPLE IRA setup for freelancers and business owners
+    excludes:
+      - Annual IRA contributions and backdoor Roth conversions (use financial/investing/retirement-accounts/roth-and-traditional-iras)
+      - Separating business banking and categorizing deductible expenses (use financial/income-and-career/freelance-and-consulting-admin/self-employed-bookkeeping)
+    examples:
+      - Open a solo 401k
+      - Compare SEP and SIMPLE IRAs
+      - Calculate my SEP contribution
+      - Fund the employer side of my solo plan
+      - File Form 5500-EZ
+    governance: null
+  - id: financial/investing/tax-efficient-investing
+    name: Tax-Efficient Investing
+    category: financial
+    parent: financial/investing
+    description: Asset location across accounts, tax-loss harvesting, and minimizing dividend or gain drag.
+    outcome: I intend to keep more after tax.
+    includes:
+      - Asset location across accounts and tax-loss harvesting
+      - Minimizing dividend or gain drag
+    excludes:
+      - Setting recurring dollar-cost averaging transfers (use financial/investing/automated-investing-and-brokerage-ops)
+      - Income-generating equities and value (use financial/investing/equities-and-index-funds/dividend-and-factor-investing)
+    examples:
+      - Harvest a tax loss
+      - Place bonds in tax-deferred accounts
+      - Hold a position past one year
+      - Pick tax-managed funds
+      - Avoid a wash sale
+    governance: null

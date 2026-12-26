@@ -2,7 +2,7 @@
 
 An installable web app (PWA) for Dharma: today's routines, tasks and errands, adding and editing tasks, checking in, and the history of check-ins with how far each one's credit is trusted. It talks to the Atma bridge's REST API as one more paired connection. It runs no classifier: Atma files each task, and picking a Soul Tree path is optional.
 
-The same build runs in the Omni desktop app (`src-tauri/`, Tauri 2). The desktop app ships its own copy of the UI, so it updates itself from signed GitHub releases; see [Desktop updates](../docs/DEVELOPMENT.md#desktop-updates).
+The same build runs in the Omni desktop app (`src-tauri/`, Tauri 2) on macOS, Windows and Linux, and as an unsigned iOS/Android scaffold. The desktop app ships its own copy of the UI, so it updates itself from signed GitHub releases; see [Desktop updates](../docs/DEVELOPMENT.md#desktop-updates).
 
 ## Use it
 
@@ -26,9 +26,19 @@ The same build runs in the Omni desktop app (`src-tauri/`, Tauri 2). The desktop
 
 If the bridge uses its own certificate (`atma_agent.py tls`), install its CA on the device first, or the browser refuses the connection. The pairing screen suggests the bridge that served the app. To run the app from another origin, add that origin to the bridge's `ATMA_CORS_ORIGINS`; loopback origins are allowed already. The desktop app needs no entry: it sends its requests from the native shell, which also checks a pinned CA fingerprint when the profile has one (see [the bridge README](../atma/mcp/README.md#rest)).
 
+### Verified-device passkeys
+
+Set `ATMA_PASSKEY_ORIGIN` on the bridge to the exact HTTPS origin serving `/app/`, apply the Atma migrations, and issue one invite per approved authenticator:
+
+```sh
+./.omni-local/api/bin/python scripts/atma_agent.py invite my-laptop --passkey --allow manage check_in confirm
+```
+
+Open `/app/` at that origin, enter the invite and select **Enroll a passkey**. Use a device-bound platform passkey or a physical FIDO2 key that supports discoverable credentials and user verification. Syncable passkeys are refused. After the eight-hour session expires or after signing out, use **Sign in with a passkey**. The session lives in a Secure, HttpOnly cookie. Signing out keeps saved check-ins for the same connection. Revoke a lost device from Settings or with `scripts/atma_agent.py revoke CONNECTION_UUID`. Existing bearer connections, password sign-in and ordinary invites still work. See [remote Atma UI access](../docs/ATMA-REMOTE-ACCESS.md).
+
 ## How it keeps your data
 
-- The credential lives in this browser's IndexedDB only. It is sent as a bearer header to the bridge and never put in a URL, web storage, a cookie or a log. Settings → Unpair removes it, with the saved copy and anything unsent.
+- Pairing and password sessions keep the credential in this browser's IndexedDB only. It is sent as a bearer header to the bridge and never put in a URL, web storage, a cookie or a log. Passkey sessions use a Secure, HttpOnly, SameSite=Strict cookie instead, and the page never sees the session secret. Settings → Sign out ends that session.
 - Reads are saved, so the app opens and shows the last copy offline. The service worker caches only the app's own files, never the API.
 - The saved copy and the queue are kept per host (its bridge address and user). The desktop app, which can hold several hosts, shows each host only its own copy and sends each host only its own check-ins. Unpairing one host there forgets only that host's copy and queue. Pairing a host with a code and later signing in to it with a password counts as a different user, so send or settle any queued check-ins before switching how you sign in.
 - A check-in gets a request id before it is sent and is queued first. Offline, or when the bridge fails, it stays queued and is sent when the device is back online, with the same id, so the bridge records it once. A check-in the bridge refuses (an archived task, a missing permission) is dropped and reported.
