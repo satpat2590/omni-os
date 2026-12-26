@@ -12,8 +12,8 @@ from omni_core.registry import load
 
 
 class FakeLedger:
-    def __init__(self, spent=0.0, unknown=0, down=False):
-        self.spent, self.unknown, self.down = spent, unknown, down
+    def __init__(self, spent=0.0, unknown=0, down=False, reserved=0.0):
+        self.spent, self.unknown, self.down, self.reserved = spent, unknown, down, reserved
         self.started, self.finished, self.refused = [], [], []
 
     def _check(self):
@@ -33,8 +33,21 @@ class FakeLedger:
         self.started.append(kw)
         return 7
 
+    def admit(self, *, monthly_usd, **kw):
+        self._check()
+        if self.unknown:
+            return None, (f"{self.unknown} run(s) this month have unknown cost, so the "
+                          f"${monthly_usd:.2f} monthly cap cannot be enforced")
+        held = self.spent + self.reserved
+        if held >= monthly_usd:
+            return None, f"monthly budget reached: ${held:.4f} spent of ${monthly_usd:.2f}"
+        self.reserved += monthly_usd - held
+        self.started.append(kw)
+        return 7, None
+
     def finish(self, run_id, **kw):
         self._check()
+        self.reserved = 0.0
         self.finished.append((run_id, kw))
 
     def refuse(self, **kw):

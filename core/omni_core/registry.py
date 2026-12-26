@@ -79,7 +79,10 @@ class Job:
     agent: Optional[str] = None          # opencode agent
     tools: Optional[tuple] = None        # pi tool allowlist
     timeout_s: int = DEFAULT_TIMEOUT_S
-    monthly_usd: Optional[float] = None  # cap on this job's spend per calendar month; None = no cap
+    # Omni monthly cap for this Core job. None = Omni does not cap it.
+    # Set only on jobs Omni starts. External agents, Hermes cron, and the Atma
+    # host gateway keep their own budgets; Omni does not enforce a cap on them.
+    monthly_usd: Optional[float] = None
     rules: bool = True                   # prepend rules/GLOBAL.md to the prompt
     schedule: object = None              # str or tuple of str; see schedule.py. Becomes the plist's timer
     launchd: Optional[str] = None        # the launchd label that fires it today
