@@ -50,5 +50,5 @@ Used only when the node has no fixed exam pack. Japanese nodes always use `atma/
 
 ## Surfaces
 
-- REST/MCP: `/api/mastery`, `/api/mastery/evidence`, `/api/mastery/quizzes`, `/api/mastery/placement`, `/api/mastery/agent-quizzes`
+- REST/MCP: `/api/mastery`, `/api/mastery/node`, `/api/mastery/evidence`, `/api/mastery/placement`, and `/api/mastery/agent-quizzes/promotions/{id}` (read/ingest/promote have MCP tools; interactive quiz-taking and placement-mutation endpoints under `/api/mastery/quizzes*`, `/api/mastery/placement/opt-out|allocate`, and `/api/mastery/agent-quizzes*` are owner-only `confirm` REST routes)
 - CLI: `atma mastery show|placement|ingest`

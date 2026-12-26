@@ -9,16 +9,20 @@ Apple Health, Google Drive, and Spotify) into a single canonical record format s
 ```text
 lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
 ├── contract.py                     PluginManifest, PluginConfig, HealthResult, PluginRecord, JSONL helpers
+├── data_contract.py                DataContract, StreamContract, PullConfig, HookRegistry
+├── oauth2.py                       Shared OAuth2 interactive auth, single-flight refresh & 0600 env writer
 ├── registry.py                     Plugin discovery & built-in provider auto-registration
+├── retention.py                    Per-stream UTC pruning across sinks
+├── runtime.py                      Shared Core/Atma sync lifecycle, cooldowns & health snapshots
 ├── storage.py                      RecordSink, JsonlDumpSink, PostgresSink, CompositeSink
 └── providers/
     ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery, sleep)
     ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
     ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
-    └── spotify.py                  Spotify Web API v1 (v2.0.0: 15 streams, OAuth PKCE, per-stream clocks & retention)
+    └── spotify*.py                 Spotify Web API v1 (v2.0.0: 15 streams, OAuth PKCE, remote actions, per-stream clocks & retention)
 
 core/                               Omni OS full-suite plugin runtime
-├── migrations/003_plugins.sql      `plugins` schema in `omni` DB (configs, records, sync_runs)
+├── migrations/003..005_plugins*.sql `plugins` schema in `omni` DB (configs, records, sync_runs, sync_version, cooldowns)
 ├── omni_core/plugins.py            PluginManager, sink builder, Atma CLI handoff, migrate-from-atma
 ├── omni_core/registry.py           Scheduled sync jobs and domain consumers
 └── omni_core/cli.py                `omni plugin ...` subcommands
@@ -228,6 +232,9 @@ Manage plugins from the CLI:
 ```bash
 # List available providers, auth readiness, and last sync/health status
 omni-svc omni plugin list
+
+# Interactive OAuth2 authorization & atomic 0600 token persistence (whoop, google_drive, spotify)
+omni-svc omni plugin auth whoop        # standalone Atma: atma plugin auth whoop
 
 # Enable WHOOP with default Omni DB sink and Atma consumer
 omni-svc omni plugin enable whoop --streams workouts,cycles,recovery,sleep --schedule "every 30m" --consumers atma

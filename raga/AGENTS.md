@@ -10,7 +10,9 @@ through a `--domain platform` card.
 Raga is the music and listening domain. Core's plugin runtime polls providers and hands each batch
 to Raga (`bin/raga ingest --provider <id>`, canonical JSONL on stdin) because the instance registry
 declares `domains.raga.consume` and the plugin lists `raga` in `consumers`. Raga keeps what it
-learns in its own `raga` schema and answers questions about it (`bin/raga status|plays|sessions`).
+learns in its own `raga` schema (`bin/raga status|plays|sessions|rhythm`, authenticated host server
+`bin/raga pair|devices|revoke|folders|serve`) and ships the cross-platform studio and local synthesis
+engine under `raga/desktop/` and `raga/engine/`.
 
 ## Thesis Invariants
 

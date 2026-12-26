@@ -10,12 +10,16 @@ maps into, plus the storage sinks and the provider implementations themselves.
 | File | Role |
 |---|---|
 | `contract.py` | `Plugin` protocol, `PluginManifest` / `AuthSpec` / `StreamSpec` / `AtmaCompatSpec`, `PluginConfig`, `HealthResult`, `PluginRecord`, `SyncResult`, JSONL + `content_hash` helpers. No third-party deps. |
+| `data_contract.py` | Declarative `DataContract`, `StreamContract`, `PullConfig`, and `HookRegistry` extension hooks. |
+| `oauth2.py` | Interactive OAuth2 authorization, single-flight refresh, and atomic mode-`0600` `.env` token persistence (`whoop`, `google_drive`, `spotify`). |
 | `registry.py` | Built-in provider discovery (`ensure_builtin_plugins`) and register/get/list. |
+| `retention.py` | Per-stream UTC record pruning across storage sinks. |
+| `runtime.py` | Shared Core and Atma sync lifecycle, rate-limit cooldowns, and health snapshots. |
 | `storage.py` | `RecordSink` protocol; `JsonlDumpSink`, `PostgresSink`, `CompositeSink`. |
 | `providers/whoop.py` | WHOOP Developer API v2 (`workouts`, `cycles`→`daily_hr`, `recovery`, `sleep`), single-flight OAuth2 refresh-on-401 with persisted token rotation, per-stream cursors + 24h overlap window. |
 | `providers/apple_health.py` | Local XML/JSON export → `workout`, `daily_hr`. |
 | `providers/google_drive.py` | Drive API v3 → `document_activity`, `file_change`. |
-| `providers/spotify.py` | Spotify Web API → `listening_event`, `podcast_episode`. |
+| `providers/spotify*.py` | Spotify Web API v1 (v2.0.0: 15 library/player streams, PKCE auth, foreground Connect remote actions, per-stream clocks & retention; `compatible=False`, consumed by domains such as `raga`). |
 
 ## Canonical record contract
 
@@ -52,9 +56,9 @@ Providers are registered once in `registry.ensure_builtin_plugins()` and exporte
 - `contract.validate_non_secret_options` rejects token/secret/password keys in
   `PluginConfig.options`, `registry.yaml`, and `storage_config`.
 - Never put a secret value in a manifest, config, DB row, log line, `detail`, or result.
-- WHOOP is the one provider that *writes* a secret: on refresh it writes the rotated token pair
-  back into the credential env file (atomic, mode `0600`), and only when a writable token file is
-  resolvable — see `whoop._refresh_access_token`.
+- OAuth2 providers using `oauth2.persist_env_tokens` / `SpotifyAuth` (`whoop`, `google_drive`,
+  `spotify`) write rotated token pairs back into the credential env file (atomic, mode `0600`), and
+  only when a writable token file is resolvable.
 
 ## Health check & pull conventions
 
@@ -89,11 +93,13 @@ suggested_subtrees=(...))` to feed Atma/Dokim. Dokim reads only `enabled AND dok
 providers (`atma/api/utils/dokim_signals.py:fetch_signals`) and evaluates declarative rules whose
 clauses filter by `provider` (`atma/api/utils/dokim_rules.py`).
 
-**Precedence today is rule-level, not data-level**: a wildcard/provider-list clause picks the
-single best-matching signal per clause (quality → score → observed_at). There is no cross-provider
-dedup of the *same* physical event (e.g. the same workout seen by both WHOOP and Apple Health),
-and no per-subtree provider ordering. That centralization is tracked as a separate design note and
-board card.
+**Cross-provider entity resolution and precedence** (`atma/api/utils/dokim_signals.py`,
+`dokim_precedence.py`, migration `019_dokim_provider_precedence.sql`): overlapping observations from
+multiple wearables/providers (e.g. the same workout or UTC day seen by both WHOOP and Apple Health)
+cluster via `resolve_signal_groups` (`entity_group_key`, or start-time/duration/sport tolerances)
+and filter through `public.dokim_provider_precedence` (task override → most-specific Soul Tree
+subtree → owner `*`, in `fallback` or `strict` mode) before clause evaluation. See
+`docs/PLUGIN-DATA-MODEL.md` for full details.
 
 ## Adding a provider
 

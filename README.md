@@ -53,7 +53,7 @@ Write down what you intend to do, in your own words. Omni works out what kind of
 
 Then comes the question that everything else rests on: how do you know a thing you marked done is actually real? Every check-in here carries a mark — verified, self-verified, unverified — because a point is only worth what is behind it, and a tree you cannot trust is just a prettier to-do list.
 
-Omni suggests the skill for each task and asks when it isn't sure — and that guess runs locally by default, so it works offline and there is no AI bill. Take it with you: the browser, your phone, or the desktop app for Mac and Windows, with offline check-ins sent when you reconnect. Hand an assistant a scoped key over MCP, and take it back whenever you like. And Raga lives beside all of it, for listening, performing and making music.
+Omni suggests the skill for each task and asks when it isn't sure — and that guess runs locally by default, so it works offline and there is no AI bill. Take it with you: the browser, your phone, or the desktop app for Mac, Windows and Linux, with offline check-ins sent when you reconnect. Hand an assistant a scoped key over MCP, and take it back whenever you like. And Raga lives beside all of it, for listening, performing and making music.
 
 ![The Today view in Omni, listing routines with progress for this period](docs/assets/today.jpg)
 
@@ -89,16 +89,38 @@ The [user guide](docs/USER-GUIDE.md) covers connecting devices, choosing how tas
 
 ## Release notes
 
-### v0.0.13 (December 19, 2026)
+### On `main` (next: v0.0.19)
 
-- **The desktop app updates itself.** Apps from earlier releases need one last manual install.
-- **Pairing is easier.** The desktop app connects without extra network settings and explains certificate problems more clearly.
-- **Hosts stay separate.** Offline check-ins always go to the host they were made on.
-- **Tagging handles bigger trees.** Omni is less likely to leave a clear task untagged.
-- **Raga has keyboard controls.** Play, record and edit the Ensemble without a mouse.
+- **Mac, Linux and Windows hosts and desktop apps.** Install the host on macOS, Linux (`./install.sh`) or Windows (`.\install.ps1`), and run Omni Desktop on all three. On macOS, Atma now starts at boot by default.
+- **Passkeys and OAuth 2.1.** Pair a remote browser with a device-bound WebAuthn passkey, or connect an MCP assistant over OAuth 2.1 with PKCE.
+- **Skill mastery and placement.** Dokim tracks durable item recall, timed mastery quizzes, Japanese study and immersion evidence, and opt-out placement alongside level exams.
+- **Sharded 1,059-node Soul Tree (Schema v3).** Each top-level branch lives in its own file with typed facets, depth budgets and fast semantic search.
+- **WHOOP sleep and recovery.** Dokim can verify sleep and recovery routines alongside workouts.
+
+### v0.0.18 (December 25, 2026)
+
+- **More subjects to prove.** Music theory (108 questions) and Hindi (414 questions and a seven-skill branch) join Japanese and CFA Level I, and a learning guide can offer or write an exam.
+- **Your Dharma on a calendar.** Plan on day and week views, publish to Google Calendar, or subscribe from any calendar app with a private link.
+- **A clearer Soul Tree.** Foliage clouds, 2D clusters and semantic zoom make large trees easy to explore.
+- **One bridge for every surface.** The CLI, apps and MCP tools share one task and classification path.
 
 <details>
 <summary><strong>Earlier releases</strong></summary>
+
+**v0.0.17 (December 24, 2026)**
+- CFA Level I exam pack (320 questions across ten topics), stricter exam pass rules, and a Soul Tree canvas built for 10,000+ nodes.
+
+**v0.0.16 (December 23, 2026)**
+- Level exams (starting with Japanese), path-level and weekly-streak points, 1,052 Soul Tree nodes, shared physical Dokim proof groups, and standalone Raga Studio voice-to-notes.
+
+**v0.0.15 (December 23, 2026)**
+- Flat-fusion local tagging, second homes (`also_in`) across branches, 999 Soul Tree nodes, and live plugin sync status.
+
+**v0.0.14 (December 22, 2026)**
+- Raga Ensemble Producer view with eight-bar WAV export, Odin `pack-1.1.0` retrain, and Dharma classification audits.
+
+**v0.0.13 (December 19, 2026)**
+- Signed self-updating desktop apps, simpler host pairing, per-host offline check-ins, and keyboard controls in Raga Ensemble.
 
 **v0.0.12 (December 18, 2026)**
 - Raga Ensemble: play, edit and record a two-bar groove, then export it as WAV.

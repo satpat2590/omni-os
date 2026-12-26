@@ -38,9 +38,9 @@ A package is a folder with `soul-tree-pack.json` beside the files it names:
 | `tree_id` | yes | The tree across all its versions: a lowercase slug, at most 64 characters. |
 | `version` | yes | Semantic version of this release. `tree_id@version` names one immutable release. |
 | `owner` | yes | Who publishes the tree: a project or group name. |
-| `schema_version` | yes | The tree YAML's schema (`version:` in the tree file); they must agree. |
+| `schema_version` | yes | The tree YAML's schema (`version:` in `1`, `2`, or `3` in the tree file); they must agree. |
 | `license` | no | The license of the tree's content. |
-| `tree_file`, `catalog_file`, `dokim_file`, `drift_policy`, `snapshots_dir` | no | Relative paths inside the folder; the defaults are `tree.yaml`, `activity_catalog.yaml`, `dokim_groups.yaml`, `drift_policy.yaml` and `snapshots/`. |
+| `tree_file`, `tree_files`, `catalog_file`, `dokim_file`, `drift_policy`, `snapshots_dir` | no | Relative paths inside the folder; the defaults are `tree.yaml`, `activity_catalog.yaml`, `dokim_groups.yaml`, `drift_policy.yaml` and `snapshots/`. Sharded trees declare `shards:` in `tree_file` (and optionally `tree_files` in `soul-tree-pack.json`), and `package check` / `package install` copy and verify every shard automatically. |
 | `governance` | no | `forked_from` (`{tree_id, version}`), `review` (how changes are approved), `contact`. |
 
 Roots are fixed in base: a package uses `physical`, `mental`, `financial` and `social`, as the
@@ -120,8 +120,8 @@ OMNI-167 for stable node identity.
    releases without a version bump. Database tags become a projection of the active tree, not the
    identity of a link.
 2. **History is never rewritten.** Completions keep the snapshot they were booked with. Points stay
-   attributed to the tree and node they were earned on. The classification history (OMNI-213, in
-   review) keeps every node a task was on.
+   attributed to the tree and node they were earned on. The classification history
+   (`classification_feedback`, migration `024`) keeps every node a task was on.
 3. **Upgrading within a tree** (same `tree_id`, newer `version`) carries links forward by node
    identity. Once OMNI-167 lands, that is the node id, and a renamed or moved node keeps its links.
    Until then, links follow the drift diff's moved-or-renamed map between the two versions, and a

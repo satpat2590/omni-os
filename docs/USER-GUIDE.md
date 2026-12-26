@@ -53,14 +53,14 @@ Open **Omni → Atma classification** to choose how the daily pass handles free-
 
 | Mode | What happens | API cost |
 |---|---|---|
-| Static activities | Recognizes complete catalog activities and leaves other tasks pending. Runs without a model. | None |
-| Local NLP (default) | Retrieves similar activities and checks whether the task supports a proposed tag. Uncertain tasks wait for context. | None |
+| Static activities | Runs catalog matching plus lexical/keyword flat-fusion scoring without ONNX neural models. Uncertain tasks stay pending. | None |
+| Local NLP (default) | Scores Soul Tree nodes locally using the ONNX MiniLM encoder, node examples/rubrics, and keyword overlap. Uncertain tasks keep up to three suggestions and wait for confirmation or context. | None |
 | Local NLP + API | Sends unresolved tasks to the selected model after the local check. | Up to the configured calls per pass |
-| API for all free-form tasks | Sends each queued free-form task to the selected model, subject to the same limit. | Depends on provider and model |
+| API for all free-form tasks | Escalates unresolved free-form tasks to the selected model, subject to the same per-pass call limit. | Depends on provider and model |
 
-The installer downloads about 120 MB of checksum-verified English NLP model files once. Local inference then works offline. For a model-free installation use `./install.sh install --static-only`. You can download the models later in Omni.
+The installer downloads about 110 MB of checksum-verified English NLP model files once. Local inference then works offline. For a model-free installation use `./install.sh install --static-only`. You can download the models later in Omni.
 
-Optional **Current situation** and **What do you want to work toward?** settings help rank close matches. These fields stay on the Mac unless you enable sharing with your chosen endpoint. Changing the endpoint clears that permission and the previous API key. Enter an OpenAI-compatible base URL, model ID and optional API key for the API modes. The key is stored in the installing account’s private, mode-600 settings file.
+Optional **Current situation** and **What do you want to work toward?** settings stay stored locally on the host unless you enable sharing with your chosen endpoint (where they are included in API prompts to help resolve close matches). Changing the endpoint clears that permission and the previous API key. Enter an OpenAI-compatible base URL, model ID and optional API key for the API modes. The key is stored in the installing account’s private, mode-600 settings file.
 
 Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means the classifier abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
 
@@ -79,13 +79,13 @@ atma list-tasks
 atma complete-task                 # interactive picker, or pass a task ID
 ```
 
-Atma's tag hierarchy is the **Soul Tree**, maintained declaratively in [`atma/soul_tree/omni_soul_tree.yaml`](../atma/soul_tree/omni_soul_tree.yaml) separately from your tasks so trees and classifiers can be swapped without touching task history:
+Atma's tag hierarchy is the **Soul Tree**, indexed in [`atma/soul_tree/omni_soul_tree.yaml`](../atma/soul_tree/omni_soul_tree.yaml) with per-branch shards under `atma/soul_tree/tree/`, separately from your tasks so trees and classifiers can be swapped without touching task history:
 
 ```bash
 atma tree show                     # view the Soul Tree hierarchy
 atma tree validate                 # verify schema, roots, slugs, and acyclicity
 atma tree sync                     # idempotently sync Soul Tree nodes into public.tags
-scripts/atma-classify eval         # benchmark the swappable hierarchical classifier
+scripts/atma-classify eval         # benchmark the swappable Odin classifier
 scripts/atma-classify classify --title "Draft a short essay on measurement error" --json
 ```
 

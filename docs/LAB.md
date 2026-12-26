@@ -28,7 +28,7 @@ the controller, an ordinary ssh config file, and `lab.py mesh` copies it to the 
    `python3 scripts/lab/lab.py add lab-<name>` (or save it and pass `--file`).
 4. **Connect everything.** `lab.py mesh` makes every machine trust every lab key and gives each the
    inventory. `lab.py check` shows which machines answer, their OS and architecture, and which of
-   the tools Omni OS needs (uv, git, Python, PostgreSQL's `pg_config`, Node) each one has.
+   the tools Omni OS needs (`uv`, `git`, `python3`, PostgreSQL's `pg_config`, `node`, `npm`) each one has.
 5. **Keys only.** Once `check` reaches a machine, rerun its setup script with `-DisablePasswords`
    (Windows) or `--disable-passwords` (Linux, macOS) so SSH stops accepting passwords.
 

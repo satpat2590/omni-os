@@ -44,7 +44,7 @@ core/bin/omni-board link <id> --branch agent/$OMNI_AGENT/omni-<id>-<slug>
 ### Concurrent 3-agent & cross-tier handoff protocol
 
 - Each agent works in its own isolated worktree (`$HOME/omni-worktrees/omni-<id>`) off `main` and
-  stays inside its tier's domain (`platform`, `atma`, `soul-tree`, `odin`).
+  stays inside its tier's domain (`platform`, `atma`, `raga`, `soul-tree`, `odin`).
 - Declare cross-tier ordering with `omni-board depend <downstream> --on <upstream>` before starting
   dependent work. If `claim` is blocked, it reports the blocker's `(domain, status, @assignee)` —
   comment on that card rather than bypassing with `--force`.

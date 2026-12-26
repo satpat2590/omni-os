@@ -4,6 +4,39 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## Unreleased
+
+Covers changes merged to `main` since v0.0.18 (`5a301b7`) toward v0.0.19.
+
+### Cross-platform host, desktop, and boot services
+- Host installer and user services for Linux (`systemctl --user`) and Windows (`.\install.ps1`, Task Scheduler), Linux desktop packages (`.AppImage`, `.deb`), and desktop due-routine notifications (#247, OMNI-50)
+- Platform-agnostic Omni Studio and host routes across macOS, Linux, and Windows (#232, OMNI-354)
+- Start Atma at boot by default on macOS via LaunchDaemons, with `./install.sh --no-autostart` and `./install.sh autostart on|off|status` (#244, OMNI-359)
+- Desktop webview CSP tightened (#228, OMNI-299), desktop HTTP clients reused (#230, OMNI-298), and offline check-in flush waits for network reachability (#233, OMNI-221)
+
+### Bridge, auth, and remote access
+- OAuth 2.1 with PKCE and dynamic client registration on the MCP bridge; migration 030 (#245, OMNI-112)
+- Device-bound WebAuthn passkeys and browser-only invites for remote access; migration 031 (#252, OMNI-195)
+- Matching day's completion receipt returned when a routine check-in was already recorded (#226, OMNI-180), `PATCH` supported on archived tasks (#241, OMNI-166), native reclassification of closed tasks (#231, OMNI-219), and owner-scoped CLI task mutations (#225, OMNI-341)
+
+### Dokim, learning, and mastery
+- Durable Dokim skill mastery, Japanese curriculum, timed local mastery quizzes, Japanese study/immersion evidence adapters, opt-out placement, and agent-asked fallback quizzes; migrations 032–033 (#249, #256, OMNI-176)
+- Synthetic Japanese Dokim review model and review samples (#103, OMNI-210)
+- WHOOP sleep and daily recovery ingestion for Dokim rules (#243, OMNI-144)
+- Atma Guiding Agent documentation (#254, OMNI-394)
+
+### Soul Tree, Odin, and Gardener
+- Soul Tree sharded by L1 branch under `atma/soul_tree/tree/`, per-root depth budgets, and ANN semantic audit (#246, OMNI-193)
+- Soul Tree Schema v3 typed facets and person-affinity prototype (#250, OMNI-90, OMNI-91)
+- Odin route training labels, distillation, Tier 1 prototype refresh (#248, OMNI-35), expanded-node benchmark split (#235, OMNI-356), trailing capture intent handling (#236, OMNI-357), and tie-breaker backoff reliability (#237, OMNI-69)
+- Gardener and Pi loops for Soul Tree curation (#240, OMNI-238)
+- Soul Tree credit filter synced across web views (#234, OMNI-355) and `TreeCanvas` split into focused modules (#242, OMNI-358)
+
+### Core, plugins, and Raga
+- Core reserves monthly job spend before starting a run; core migration 006 (#238, OMNI-169)
+- `core.runs` finalized cleanly when a plugin hook fails (#223, OMNI-340), and ineffective registry plugin fields rejected (#229, OMNI-209)
+- Raga Music subtree rhythm sessions and opt-in hook candidates; Raga migration 003 (#239, OMNI-236)
+
 ## v0.0.18 — 2026-12-25
 
 Covers everything merged since v0.0.17 (`fb6e4be`).

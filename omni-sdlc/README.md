@@ -9,6 +9,7 @@ base branch only through a lane that tests it first.
 | `bin/omni-sdlc audit` | Read-only hygiene report across every repo in `repos.yaml`: base branch, ahead/behind, uncommitted files, remote, stray `.git` folders. | nothing |
 | `bin/omni-sdlc branch <repo> <agent> <slug> [--push]` | Creates `agent/<agent>/<slug>` off `origin/<base>` in `<repo>/.worktrees/<agent>-<slug>`. | a branch and a worktree |
 | `bin/omni-sdlc merge <repo> <branch> [--dry-run]` | The merge lane. It runs the repo's `test` in a throwaway detached worktree of the branch, then makes a no-ff merge into the base and tags it. On conflict it aborts and stops: a conflict is a third party's to resolve. | a merge commit on the base |
+| `bin/omni-review-gate [RANGE] [--check] [--json]` | Risk-tiered (`auto` vs `human`) diff classifier wrapping `scripts/review_gate.py`. | nothing |
 
 The lane never moves a live checkout's branch. It refuses to merge unless the live checkout is
 already on the base branch and clean.

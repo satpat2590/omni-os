@@ -36,7 +36,7 @@ Follow this DB-free, read-only triage loop whenever a user submits a sample task
 
 2. **Check the root-cause verdict and route to the right owner:**
    - **`correct`:** Matched path agrees with `--expected` (or user confirms). Present a concise diagnostic table (per-backend scores, auto-tag gate status, predicted path, rubric alignment).
-   - **`missing_soul_tree_node`:** Expected topic/domain is absent from `omni_soul_tree.yaml` -> route to `soul-tree-curator` (`--kind missing-node`).
+   - **`missing_soul_tree_node`:** Expected topic/domain is absent from the Soul Tree (`omni_soul_tree.yaml` + `tree/`) -> route to `soul-tree-curator` (`--kind missing-node`).
    - **`rubric_or_example_overlap`:** Expected node exists, but a colliding node overlaps lexically/semantically or lacks contrastive `excludes` -> route to `soul-tree-curator` (`--kind rubric-overlap`).
    - **`classifier_issue`:** Expected node exists with clean rubrics and `>= 5` examples, yet instant or Odin misroutes, hijacks on generic action verbs, or fails OOD abstention -> file a card (`--kind classifier-bug`) targeting `atma/api/utils/classifiers/*.py` for a separate Odin classifier session. **NEVER edit classifier `.py` files under `OMNI_SCOPE=soul-tree`.**
    - **`calibration_or_threshold`:** Right top-1 path, wrong auto-tag gate or confidence threshold -> route to `soul-tree-trainer` (`--kind calibration`).

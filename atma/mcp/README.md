@@ -16,7 +16,7 @@ export ATMA_CONNECTION_FILE="$HOME/.atma-phone"
 ./.omni-local/api/bin/python scripts/atma_agent.py list
 ```
 
-Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity and `manage` for creating, editing and archiving tasks. Both are independent. `confirm` lets a client attest for the owner: it settles a check-in that Dokim left waiting for the owner (verdict `needs_owner`). Grant it only to a client that the owner alone uses, such as their own [Atma app](../../web/README.md). To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
+Every connection can read the owner's tasks, tags and completion notes. Add `check_in` for logging activity, `manage` for creating, editing and archiving tasks, and `log_external` for recording external-action capability audit entries (`POST /api/external-actions`). These are independent. `confirm` lets a client attest for the owner: it settles a check-in that Dokim left waiting for the owner (verdict `needs_owner`), and is required to sit exams or quizzes. Grant it only to a client that the owner alone uses, such as their own [Atma app](../../web/README.md). To revoke a connection, run `./.omni-local/api/bin/python scripts/atma_agent.py revoke CONNECTION_UUID`. The next tool call checks revocation, including in an established stdio session.
 
 ## Read and file board cards
 
@@ -139,14 +139,24 @@ The same listener answers plain HTTP for scripts, harnesses and app clients with
 | `POST /api/tasks` | `atma_create_task` | manage | Create a task: `{"title", "description"?, "kind"?, "routine"?, "tag_id"?}`; returns 201 |
 | `PATCH /api/tasks/{id}` | `atma_update_task` | manage | Change only the fields sent, including on an archived task: `{"title"?, "description"?, "routine"?, "tag_id"?, "kind"?}`. An explicit `null` clears a routine or a manual tag; `kind` refiles the task. 404 if the task is unknown |
 | `POST /api/tasks/{id}/archive` | `atma_archive_task` | manage | Take a task off the active list; its history stays |
+| `POST /api/tasks/{id}/classification` | `atma_reclassify_task` | manage | Reclassify an active or archived task onto a chosen tag or category |
 | `POST /api/tasks/{id}/complete` | `atma_complete_task` | check_in | Log a check-in: `{"notes"?, "quality"? (1–5), "evidence"?}` |
 | `POST /api/completions/{id}/confirm` | `atma_confirm_completion` | confirm | The owner confirms a `needs_owner` check-in; its credit becomes `self_verified`. 404 if unknown, 409 if it isn't waiting |
+| `GET /api/skill-tree`, `/nodes/{tag_id}`, `/categories/{category}` | `atma_get_skill_tree`, `atma_get_skill_tree_node`, `atma_get_skill_tree_category` | read | Soul Tree point rollups and drill-down views |
+| `GET /api/dokim/providers`, `GET /api/completions/{id}/assessments` | `atma_list_dokim_providers`, `atma_list_assessments` | read | Registered Dokim providers/verifiers and a completion's assessment history |
+| `PUT /api/tasks/{id}/verification`, `POST /api/dokim/run` | `atma_set_task_verification`, `atma_run_dokim_check` | manage | Set or clear `tasks.verification`, or run Dokim corroboration and proactive checks |
+| `GET /api/plugins`, `GET /api/plugins/{id}/records` | `atma_list_plugins`, `atma_list_plugin_records` | read | Plugin sync/health status and ingested canonical telemetry records |
+| `GET /api/external-actions`, `POST /api/external-actions` | `atma_list_external_actions`, `atma_log_external_action` | read / log_external | Inspect or log off-Atma external agent actions |
+| `GET /api/exams`, `GET /api/exams/offers` | `atma_list_exams`, `atma_list_exam_offers` | read | Level exam packs, results, and guide exam offers |
+| `POST /api/exams/offers`, `POST /api/exams/written` | `atma_offer_exam`, `atma_write_exam` | manage | Offer an exam or submit a guide-written exam pack |
+| `GET /api/mastery`, `GET /api/mastery/node`, `GET /api/mastery/placement` | `atma_list_mastery`, `atma_get_mastery_node`, `atma_placement_status` | read | Dokim recall mastery overview, per-node projections, and placement status |
+| `POST /api/mastery/evidence`, `POST /api/mastery/agent-quizzes/promotions/{id}` | `atma_ingest_mastery_evidence`, `atma_promote_agent_quiz` | manage | Ingest governed study/immersion evidence or promote a reviewed agent-asked quiz |
 | `GET /api/board` | `board_list` | read | Board cards, every status by default (`status` is `open`, `all`, or one status; also `scope`, `domain`, `label`) |
 | `GET /api/board/{id}` | `board_show` | read | One card with its dependencies, blockers and event history |
 | `POST /api/board` | `board_add` | manage | File a card: `{"title", "body"?, "scope"?, "priority"?, "status"?, "domain"?, "labels"?, "metadata"?}`; returns 201. The connection's name is the actor |
 | `POST /api/board/{id}/comments` | `board_comment` | manage | Append a comment: `{"text"}`; returns 201 |
 
-These are REST only, in `dharma_routes.py`:
+Additional REST-only endpoints live in `dharma_routes.py`, `exam_routes.py`, `mastery_routes.py`, `browser_passkeys.py`, and `host_routes.py` (full schema in `GET /api/openapi.json`):
 
 | Request | Permission | Does |
 |---|---|---|
@@ -157,6 +167,10 @@ These are REST only, in `dharma_routes.py`:
 | `PATCH /api/tags/{id}/parent` | manage and confirm | Move a tag and everything under it |
 | `/api/dokim/rules`, `/api/dokim/precedence` | read; manage to change | Dokim's rules per subtree and provider rankings (`GET`, `POST`, `DELETE /{id}`) |
 | `GET /api/dokim/checks` | read | Dokim's check queue |
+| `/api/exams/offers/{id}/reply`, `/api/exams/sessions*` | confirm | Accept/decline an exam offer and sit or stop a level exam |
+| `/api/mastery/quizzes*`, `/api/mastery/placement/opt-out\|allocate`, `/api/mastery/agent-quizzes*` | confirm | Sit a timed mastery quiz, opt out of or allocate placement, and run agent-asked quizzes |
+| `/api/auth/*`, `/api/passkeys/*`, `/api/connections*` | owner / session | Web password sign-in, device-bound WebAuthn passkeys, and connection management |
+| `/api/host/*` | read / manage + confirm | Omni Host Gateway (`capabilities`, `overview`, `jobs`, `ledger`, `domains`, `plugins`, `classifier`) |
 
 `kind` is `auto` (the default: Atma decides, and words like "3x a week" make a routine), `task`, `routine` or `errand`. Send an `Idempotency-Key` header (or `request_id` in the body) when a client may retry a write: the retry returns the original result, and the same key for a different change is a 400. Keys are shared with MCP's `request_id`. Errors are `{"error": "…"}` with 400 (refused), 401 (no valid credential), 403 (missing permission), 404 (unknown task) or 422 (a field failed validation, or a query parameter the route does not declare). A 422 names the parameter in `error` and lists field errors in `detail`. `GET /api/plugins/{id}/records` accepts `stream` (the provider stream, such as `cycles` or `workouts`) along with `record_type`, `since`, and `limit`.
 

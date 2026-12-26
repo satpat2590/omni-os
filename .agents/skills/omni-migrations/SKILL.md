@@ -41,7 +41,7 @@ Omni has four schemas, each with its own numbered migrations and runner:
 
 ```bash
 ls atma/api/migrations                 # the next number
-$EDITOR atma/api/migrations/006_short_name.sql
+$EDITOR atma/api/migrations/034_short_name.sql
 (cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q tests/test_migrate.py)
 ```
 

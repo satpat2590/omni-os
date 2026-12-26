@@ -176,7 +176,7 @@ that resolves to an automated Dokim rule, it atomically enqueues a `pending` row
 `public.dokim_checks` (deduplicated per `(owner_id, completion_id)` via a partial unique index).
 
 When `dokim_runner.run_dokim_checks()` executes (triggered after plugin sync, by `atma dokim run`,
-by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
+by `POST /api/dokim/run`, or by `atma/api/scripts/auto_verify.py`):
 
 0. **Pre-Flight Eligibility Gate & Tier Gate (`preflight_dokim_eligibility`):**
    - Runs a single cheap SQL `EXISTS(...)` scan checking whether any due `pending` check or any
@@ -216,8 +216,8 @@ by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
 
 ### 5. Verification Ledger & Soul Tree Model
 
-- **`public.evidence` (Migrations `010`, `012`)**: Immutable proof rows, deduplicated by
-  `(owner_id, source, external_id)`.
+- **`public.evidence` (Migrations `010`, `012`, `021`)**: Immutable versioned proof rows, keyed by
+  `(owner_id, source, external_id, version)`.
 - **`public.dokim_assessments` (Migration `011`)**: Strictly append-only verdict ledger across
   three tiers (`static`, `dynamic`, `agentic`). The latest row by `(created_at DESC, id DESC)`
   supersedes earlier verdicts—allowing a later dynamic corroboration to upgrade an earlier
@@ -237,8 +237,9 @@ by `POST /api/dokim/run`, or by `scripts/auto_verify.py`):
 ### CLI (`atma dokim ...`)
 
 ```bash
-# Discover registered plugin providers and built-in verifiers
+# Discover registered plugin providers, built-in verifiers, and shipping Dokim groups
 atma dokim providers [--json]
+atma dokim groups [--node <slug>] [--json]
 
 # Configure a subtree rule (custom JSON or built-in gym preset)
 atma dokim rules set physical/movement gym-whoop --preset gym

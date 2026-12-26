@@ -31,11 +31,11 @@ cd omni-os
 ./install.sh update         # build the web app the bridge serves
 ```
 
-The installer uses `uv` for Python 3.12 venvs, creates `.omni-local/`, and starts the Atma bridge as a user service:
+The installer uses `uv` for Python 3.12 venvs, creates `.omni-local/`, and registers the Atma bridge and daily 03:00 classifier services:
 
-- macOS: LaunchAgent `dev.omni.atma-bridge`
-- Linux: `systemctl --user` unit `omni-atma-bridge.service`
-- Windows: Task Scheduler job `Omni Atma Bridge`
+- macOS: boot LaunchDaemons `dev.omni.atma-postgres`, `dev.omni.atma-bridge`, and `dev.omni.atma-classifier` by default (asks for `sudo`; pass `./install.sh --no-autostart` for user LaunchAgents instead, or toggle later with `./install.sh autostart on|off|status`)
+- Linux: `systemctl --user` units `omni-atma-bridge.service` and `omni-atma-classifier.timer`
+- Windows: Task Scheduler jobs `Omni Atma Bridge` and `Omni Atma Classifier`
 
 The bridge listens on `http://127.0.0.1:8765` by default. macOS also builds Atma.app and Omni.app.
 
@@ -54,7 +54,7 @@ git pull
 ./install.sh update
 ```
 
-On Windows use `.\install.ps1 update`. Restart the bridge service if it was already running.
+On Windows use `.\install.ps1 update`. `web/dist` is served directly from disk; restart the bridge service when Python or bridge code changed.
 
 ## Uninstall
 
