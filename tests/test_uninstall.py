@@ -63,7 +63,8 @@ def installed(tmp_path):
     (home / ".local/bin").mkdir(parents=True)
     (home / ".local/bin/atma").symlink_to(root / "atma/bin/atma")
     fake = Fake(state / "postgres")
-    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake, uid=501)
+    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake, uid=501,
+                               daemon_dir=tmp_path / "LaunchDaemons")
     return inst, fake
 
 
@@ -146,6 +147,7 @@ def test_refusals(installed, tmp_path):
 def test_nothing_installed_is_a_no_op(tmp_path):
     root = tmp_path / "fresh"
     root.mkdir()
-    inst = uninstall.Install(root=root, state=root / ".omni-local", home=tmp_path / "h", run=None)
+    inst = uninstall.Install(root=root, state=root / ".omni-local", home=tmp_path / "h", run=None,
+                               daemon_dir=tmp_path / "LaunchDaemons")
     steps = uninstall.plan(inst)
     assert [s.do for s in steps] == [None] and "Keep the code" in steps[0].say
