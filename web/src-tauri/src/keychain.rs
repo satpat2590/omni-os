@@ -39,6 +39,7 @@ pub fn validate_secret(secret: &str) -> Result<&str, String> {
     Ok(secret)
 }
 
+#[cfg(any(test, target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn account_key(profile_id: &str) -> Result<String, String> {
     let id = validate_profile_id(profile_id)?;
     Ok(format!("profile:{id}"))
@@ -52,10 +53,21 @@ pub trait SecretStore {
     fn delete(&self, profile_id: &str) -> Result<(), String>;
 }
 
+/// Desktop targets that ship the `keyring` crate. Android reports `target_os = "android"`,
+/// not `"linux"`, so this predicate matches `Cargo.toml`.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+const DESKTOP_KEYCHAIN: bool = true;
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+const DESKTOP_KEYCHAIN: bool = false;
+
+pub const KEYCHAIN_UNAVAILABLE: &str = "OS keychain is unavailable on this platform";
+
 /// Native OS Keychain / Credential Manager store backed by `keyring`.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[derive(Debug, Default, Clone, Copy)]
 pub struct OsKeyringStore;
 
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 impl SecretStore for OsKeyringStore {
     fn get(&self, profile_id: &str) -> Result<Option<String>, String> {
         let account = account_key(profile_id)?;
@@ -89,19 +101,88 @@ impl SecretStore for OsKeyringStore {
     }
 }
 
+/// Mobile scaffold: compile without `keyring`. The frontend stores the credential in IndexedDB.
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[derive(Debug, Default, Clone, Copy)]
+pub struct UnavailableKeyringStore;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+impl SecretStore for UnavailableKeyringStore {
+    fn get(&self, profile_id: &str) -> Result<Option<String>, String> {
+        validate_profile_id(profile_id)?;
+        Err(KEYCHAIN_UNAVAILABLE.into())
+    }
+
+    fn set(&self, profile_id: &str, secret: &str) -> Result<(), String> {
+        validate_profile_id(profile_id)?;
+        validate_secret(secret)?;
+        Err(KEYCHAIN_UNAVAILABLE.into())
+    }
+
+    fn delete(&self, profile_id: &str) -> Result<(), String> {
+        // Profile cleanup still has to succeed; the frontend drops the IndexedDB secret.
+        validate_profile_id(profile_id)?;
+        Ok(())
+    }
+}
+
+/// Platform secret store used by profile deletion and the Tauri commands.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub type PlatformSecretStore = OsKeyringStore;
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+pub type PlatformSecretStore = UnavailableKeyringStore;
+
+fn store_get(profile_id: &str) -> Result<Option<String>, String> {
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    {
+        OsKeyringStore.get(profile_id)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    {
+        UnavailableKeyringStore.get(profile_id)
+    }
+}
+
+fn store_set(profile_id: &str, secret: &str) -> Result<(), String> {
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    {
+        OsKeyringStore.set(profile_id, secret)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    {
+        UnavailableKeyringStore.set(profile_id, secret)
+    }
+}
+
+fn store_delete(profile_id: &str) -> Result<(), String> {
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    {
+        OsKeyringStore.delete(profile_id)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    {
+        UnavailableKeyringStore.delete(profile_id)
+    }
+}
+
+#[tauri::command]
+pub fn keychain_available() -> bool {
+    DESKTOP_KEYCHAIN
+}
+
 #[tauri::command]
 pub fn keychain_get_secret(profile_id: String) -> Result<Option<String>, String> {
-    OsKeyringStore.get(&profile_id)
+    store_get(&profile_id)
 }
 
 #[tauri::command]
 pub fn keychain_set_secret(profile_id: String, secret: String) -> Result<(), String> {
-    OsKeyringStore.set(&profile_id, &secret)
+    store_set(&profile_id, &secret)
 }
 
 #[tauri::command]
 pub fn keychain_delete_secret(profile_id: String) -> Result<(), String> {
-    OsKeyringStore.delete(&profile_id)
+    store_delete(&profile_id)
 }
 
 #[cfg(test)]
@@ -188,5 +269,17 @@ pub(crate) mod tests {
         assert_eq!(store.get("primary").unwrap(), None);
         // Deleting a missing entry is idempotent.
         store.delete("primary").unwrap();
+    }
+
+    #[test]
+    fn desktop_builds_advertise_the_os_keychain() {
+        assert_eq!(
+            keychain_available(),
+            cfg!(any(
+                target_os = "macos",
+                target_os = "windows",
+                target_os = "linux"
+            ))
+        );
     }
 }

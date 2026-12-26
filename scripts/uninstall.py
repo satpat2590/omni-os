@@ -75,20 +75,36 @@ def _remove(path):
 
 
 def schedule_steps(inst):
-    plist = inst.home / "Library/LaunchAgents" / f"{SCHEDULE_LABEL}.plist"
-    if not plist.exists():
-        return []
-    try:
-        program = plistlib.loads(plist.read_bytes()).get("ProgramArguments", [""])[0]
-    except Exception:
-        program = ""
-    if not _ours(program, inst.state):
-        return [Step(f"Keep {plist}: it runs another installation ({program or 'unreadable'})")]
+    from host_service import uninstall_services
 
-    def do():
-        inst.run(["launchctl", "bootout", f"gui/{inst.uid}/{SCHEDULE_LABEL}"], capture_output=True)
-        plist.unlink()
-    return [Step(f"Unload and delete the daily classifier schedule {plist}", do)]
+    steps = []
+    plist = inst.home / "Library/LaunchAgents" / f"{SCHEDULE_LABEL}.plist"
+    if plist.exists():
+        try:
+            program = plistlib.loads(plist.read_bytes()).get("ProgramArguments", [""])[0]
+        except Exception:
+            program = ""
+        if not _ours(program, inst.state):
+            steps.append(Step(f"Keep {plist}: it runs another installation ({program or 'unreadable'})"))
+        else:
+            def do_plist():
+                inst.run(["launchctl", "bootout", f"gui/{inst.uid}/{SCHEDULE_LABEL}"], capture_output=True)
+                plist.unlink()
+            steps.append(Step(f"Unload and delete the daily classifier schedule {plist}", do_plist))
+
+    def do_services():
+        uninstall_services(home=inst.home, runner=inst.run, state=inst.state)
+
+    # Only record a step when a service file for this checkout is actually present.
+    markers = [
+        inst.home / "Library/LaunchAgents" / "dev.omni.atma-bridge.plist",
+        inst.home / ".config/systemd/user/omni-atma-bridge.service",
+        inst.home / ".config/systemd/user/omni-atma-classifier.timer",
+        inst.home / ".config/systemd/user/omni-atma-classifier.service",
+    ]
+    if any(path.is_file() for path in markers) or sys.platform in {"win32", "cygwin"}:
+        steps.append(Step("Remove this checkout's Atma bridge service and remaining classifier timers", do_services))
+    return steps
 
 
 def app_steps(inst):

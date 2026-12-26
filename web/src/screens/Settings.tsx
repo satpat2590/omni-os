@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Connection, type ConnectionSummary, can, type WebUser } from "../api/client";
+import { notificationsEnabled, setNotificationsEnabled } from "../dueRoutines";
 import { type HostProfile, platform } from "../platform";
 import { CalendarFeed } from "./CalendarFeed";
 import { Plugins } from "./Plugins";
@@ -76,6 +77,7 @@ export function Settings({
   const [newRole, setNewRole] = useState<"viewer" | "owner">("viewer");
   const [savingUser, setSavingUser] = useState(false);
   const [disablingUser, setDisablingUser] = useState<string | null>(null);
+  const [dueNotices, setDueNotices] = useState(() => notificationsEnabled());
 
   const loadConnections = useCallback(async () => {
     try {
@@ -311,6 +313,30 @@ export function Settings({
             </button>
           </div>
         </fieldset>
+
+        {platform.capabilities.localNotifications && (
+          <label
+            className="flex items-center justify-between gap-3 border-t pt-5 text-sm"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <span>
+              <span className="block font-medium" style={{ color: "var(--ink-primary)" }}>
+                Due routine notifications
+              </span>
+              <span className="block text-xs" style={{ color: "var(--ink-secondary)" }}>
+                Local notices when a routine still needs a check-in today.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={dueNotices}
+              onChange={(event) => {
+                setDueNotices(event.target.checked);
+                setNotificationsEnabled(event.target.checked);
+              }}
+            />
+          </label>
+        )}
 
         {/* Sign out */}
         <div
