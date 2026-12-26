@@ -10,6 +10,11 @@ guide for the mental side of the Soul Tree.
    `style.md` into its instructions and keep `WRITING-EXAMS.md` where it can read it.
 3. Edit `style.md` to change the tone, pace, strictness or method.
 
+## Quizzes
+
+Ask the guide to quiz you for a short check in chat. The guide writes and marks it, so it counts for nothing:
+no points, no proof, no level. With an agent that reads images, you can draw characters and send the picture.
+
 ## What happens in an exam
 
 The guide offers an exam. The offer opens in the owner's Atma app, on any device paired with `confirm`, within
