@@ -127,6 +127,34 @@ def invite(name, permissions, *, minutes=INVITE_MINUTES, passkey_only=False, cur
     return invite_id, code, expires
 
 
+def lookup_invite(code, *, cursor=None):
+    """Return a live pairing invite without redeeming it. Failures match ``redeem``."""
+    normalized = normalize_code(code)
+    if len(normalized) != 10:
+        raise PermissionError(INVALID_CODE)
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""SELECT id,name,permissions FROM atma_connection_invites
+                       WHERE code_digest=%s AND passkey_only=false
+                         AND redeemed_at IS NULL AND expires_at > now()""",
+                    (digest(normalized),))
+        pending = cur.fetchone()
+        if not pending:
+            raise PermissionError(INVALID_CODE)
+    return pending
+
+
+def consume_invite(invite_id, connection_id, *, cursor=None):
+    """Mark a live invite redeemed and attach the connection it authorized."""
+    with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
+        cur.execute("""UPDATE atma_connection_invites
+                       SET redeemed_at=now(), connection_id=%s
+                       WHERE id=%s AND redeemed_at IS NULL AND expires_at > now()
+                       RETURNING id""",
+                    (connection_id, invite_id))
+        if not cur.fetchone():
+            raise PermissionError(INVALID_CODE)
+
+
 def redeem(code, *, passkey_only=False, cursor=None):
     """Exchange a live pairing code for a new connection, once. Returns its id, name, permissions and
     credential. Every failure raises the same PermissionError, so a guesser learns nothing."""

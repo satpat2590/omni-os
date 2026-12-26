@@ -15,7 +15,7 @@ The Atma web app can be opened off the LAN. Two layers can sit in front of it. T
 
 Use Access when the origin should not be world-reachable. Use WebAuthn when a person opening `/app/` on a phone or laptop must prove a previously approved authenticator. The two stack: Access can sit in front, and the bridge still requires its own bearer credential or passkey session.
 
-Password sign-in (`026_web_auth`) remains for hosts that want a username and password. Pairing codes remain for first-time bearer clients.
+Password sign-in (`026_web_auth`) remains for hosts that want a username and password. Pairing codes remain for first-time bearer clients. MCP OAuth (`030_oauth_clients`) issues bearer access tokens for agents; it does not open a browser session for `/app/`.
 
 ## Device-bound vs synced passkeys
 
