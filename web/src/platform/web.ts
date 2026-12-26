@@ -48,7 +48,7 @@ export async function browserFetchJson(
         : JSON.stringify(options.body)
       : undefined,
     cache: "no-store",
-    credentials: "omit",
+    credentials: options.credentials ?? "omit",
     referrerPolicy: "no-referrer",
     signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
   });
