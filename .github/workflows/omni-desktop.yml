@@ -208,33 +208,44 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Locate or install the Android SDK and NDK
+      - name: Resolve Android SDK and NDK
         if: matrix.target == 'android'
+        shell: bash
         run: |
           set -euo pipefail
-          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
-            if [ -d /usr/local/lib/android/sdk ]; then
-              sdk=/usr/local/lib/android/sdk
-            else
-              sdk="$HOME/android-sdk"
-              mkdir -p "$sdk/cmdline-tools"
-              curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-cli.zip
-              unzip -q /tmp/android-cli.zip -d /tmp/android-cli
-              mv /tmp/android-cli/cmdline-tools "$sdk/cmdline-tools/latest"
-            fi
+          # Resolve in bash. A missing Actions env key expands to empty and would
+          # hide the runner SDK if ANDROID_HOME were set from that context.
+          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$ANDROID_HOME" ]; then
+            echo "::error::Android SDK not found at $ANDROID_HOME"
+            exit 1
           fi
-          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
-          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$sdkmanager" ]; then
-            sdkmanager="$(find "$sdk" -name sdkmanager -type f | head -n 1)"
+            sdkmanager="$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1 || true)"
           fi
-          yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null || true
-          "$sdkmanager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
-          ndk="$(ls -d "$sdk"/ndk/* | tail -n 1)"
-          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
-          echo "JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" >> "$GITHUB_ENV"
+          if [ -n "${NDK_HOME:-}" ] && [ -d "$NDK_HOME" ]; then
+            :
+          elif [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          elif compgen -G "$ANDROID_HOME/ndk/*" > /dev/null; then
+            NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort | tail -n 1)"
+          else
+            if [ -z "$sdkmanager" ] || [ ! -x "$sdkmanager" ]; then
+              echo "::error::No NDK under $ANDROID_HOME/ndk and sdkmanager is missing"
+              exit 1
+            fi
+            yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+            "$sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;26.3.11579264"
+            NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort | tail -n 1)"
+          fi
+          {
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+            echo "NDK_HOME=$NDK_HOME"
+          } >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "NDK_HOME=$NDK_HOME"
       - name: Unsigned Android scaffold
         if: matrix.target == 'android'
         run: |
