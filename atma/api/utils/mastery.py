@@ -21,6 +21,7 @@ REVIEW_DAYS = 14
 STAGE2 = timedelta(hours=24)
 STAGE3 = timedelta(days=7)
 DECAY_HALF_LIFE_DAYS = 14
+PRACTICE_TIERS = ("participation", "study_app", "pack", "placement", "agent_asked")
 
 
 def utcnow() -> datetime:
@@ -182,15 +183,7 @@ def load_objective(objective_id: str, curriculum_id: str = "ja") -> Tuple[Dict[s
     return pack, curricula.objective(pack, objective_id)
 
 
-def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
-                     now: Optional[datetime] = None) -> Dict[str, Any]:
-    """Rebuild one objective's projection from its valid event stream."""
-    now = now or utcnow()
-    pack, obj = load_objective(objective_id, curriculum_id)
-    policy = curricula.policy(pack)
-    node_id = str(obj["node"])
-    mods = list(obj.get("modalities") or governance.modalities(node_id) or ["recognition"])
-    items = [str(item["id"]) for item in obj.get("items") or []]
+def _load_attempts(cur, owner_id: int, objective_id: str) -> List[Dict[str, Any]]:
     cur.execute(
         """SELECT id, item_id, modality, session_id, provider_id, attempt_id, response, accepted,
                   correct, hinted, marking_tier, event_at
@@ -199,23 +192,40 @@ def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: st
             ORDER BY event_at, provider_id, session_id, attempt_id""",
         (int(owner_id), objective_id),
     )
-    attempts = [dict(r) for r in cur.fetchall()]
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _reduce_objective_attempts(attempts: Sequence[Mapping[str, Any]], obj: Mapping[str, Any], *,
+                               now: datetime, policy: Mapping[str, Any],
+                               modality: Optional[str] = None) -> Dict[str, Any]:
+    node_id = str(obj["node"])
+    mods = [modality] if modality else list(obj.get("modalities") or governance.modalities(node_id) or ["recognition"])
+    items = [str(item["id"]) for item in obj.get("items") or []]
     curriculum_attempts = [row for row in attempts if row.get("marking_tier") != "placement"]
+    if modality:
+        curriculum_attempts = [row for row in curriculum_attempts if row.get("modality") == modality]
+        placed_rows = [row for row in attempts if row.get("modality") == modality]
+    else:
+        placed_rows = list(attempts)
     reduced = reduce_attempts(curriculum_attempts, item_ids=items, modalities=mods, now=now, policy=policy)
-    placed = reduce_placement(attempts, now=now, policy=policy)
+    placed = reduce_placement(placed_rows, now=now, policy=policy)
     if placed is not None:
         reduced = combine_placement(reduced, placed)
+    return reduced
+
+
+def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
+                     now: Optional[datetime] = None) -> Dict[str, Any]:
+    """Rebuild one objective's projection from its valid event stream."""
+    now = now or utcnow()
+    pack, obj = load_objective(objective_id, curriculum_id)
+    policy = curricula.policy(pack)
+    node_id = str(obj["node"])
+    attempts = _load_attempts(cur, owner_id, objective_id)
+    reduced = _reduce_objective_attempts(attempts, obj, now=now, policy=policy)
     mode = governance.progress_mode(node_id)
-    practice = sum(1 for row in attempts if row.get("marking_tier") in ("participation", "study_app", "pack",
-                                                                        "placement", "agent_asked"))
     _write_objective_projection(cur, owner_id, objective_id, node_id, reduced, now)
-    refresh_node_projection(cur, owner_id, node_id, now=now, practice=practice)
-    for modality in mods:
-        subset = [row for row in curriculum_attempts if row["modality"] == modality]
-        part = reduce_attempts(subset, item_ids=items, modalities=[modality], now=now, policy=policy)
-        if placed is not None:
-            part = combine_placement(part, placed)
-        _write_projection(cur, owner_id, node_id, modality, mode, part, len(subset), now, objective_id)
+    refresh_node_projection(cur, owner_id, node_id, now=now, curriculum_id=curriculum_id)
     for key, st in reduced["item_state"].items():
         item_id, modality = key.split("|", 1)
         cur.execute(
@@ -323,9 +333,50 @@ def objective_projection(cur, owner_id: int, objective_id: str) -> Optional[Dict
     return dict(row) if row else None
 
 
+def _practice_count(cur, owner_id: int, node_id: str) -> int:
+    cur.execute(
+        """SELECT count(*) AS n FROM public.mastery_attempts
+            WHERE owner_id = %s AND node_id = %s AND marking_tier = ANY(%s)""",
+        (int(owner_id), node_id, list(PRACTICE_TIERS)),
+    )
+    return int(cur.fetchone()["n"])
+
+
+def _unassessed() -> Dict[str, Any]:
+    return {
+        "demonstrated_score": 0, "learned_score": 0, "current_score": 0, "coverage": 0,
+        "rank": "unassessed", "freshness": "unassessed", "assessed": False,
+        "source_attempt_ids": [], "last_assessed_at": None,
+    }
+
+
+def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[Dict[str, Any], str]:
+    assessed = [r for r in rows if r.get("rank") and r["rank"] != "unassessed"]
+    if not assessed:
+        chosen_id = str(rows[0]["objective_id"]) if rows else node_id
+        return _unassessed(), chosen_id
+    refs = governance.curriculum_refs(node_id)
+    order = {oid: idx for idx, oid in enumerate(refs)}
+    chosen = max(assessed, key=lambda r: (order.get(r["objective_id"], -1), float(r["coverage"]),
+                                          float(r["demonstrated_score"])))
+    reduced = {
+        "demonstrated_score": float(chosen["demonstrated_score"]),
+        "learned_score": float(chosen["learned_score"]),
+        "current_score": float(chosen["current_score"]),
+        "coverage": float(chosen["coverage"]),
+        "rank": chosen["rank"],
+        "freshness": chosen["freshness"],
+        "assessed": True,
+        "source_attempt_ids": list(chosen.get("source_attempt_ids") or []),
+        "last_assessed_at": chosen.get("last_assessed_at"),
+    }
+    return reduced, str(chosen["objective_id"])
+
+
 def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[datetime] = None,
-                            practice: int = 0) -> Optional[Dict[str, Any]]:
+                            practice: Optional[int] = None, curriculum_id: str = "ja") -> Optional[Dict[str, Any]]:
     """Aggregate assessed objectives that share ``node_id``. Unassessed siblings cannot wipe progress."""
+    del practice  # Practice is always recomputed from stored attempts.
     now = now or utcnow()
     cur.execute(
         """SELECT * FROM public.mastery_objective_projections
@@ -333,34 +384,27 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
         (int(owner_id), node_id),
     )
     rows = [dict(r) for r in cur.fetchall()]
-    assessed = [r for r in rows if r.get("rank") and r["rank"] != "unassessed"]
     mode = governance.progress_mode(node_id)
-    if not assessed:
-        reduced = {
-            "demonstrated_score": 0, "learned_score": 0, "current_score": 0, "coverage": 0,
-            "rank": "unassessed", "freshness": "unassessed", "assessed": False,
-            "source_attempt_ids": [], "last_assessed_at": None,
-        }
-        chosen_id = rows[0]["objective_id"] if rows else node_id
-    else:
-        # Later curriculum objectives supersede earlier ones only after they themselves are assessed.
-        refs = governance.curriculum_refs(node_id)
-        order = {oid: idx for idx, oid in enumerate(refs)}
-        chosen = max(assessed, key=lambda r: (order.get(r["objective_id"], -1), float(r["coverage"]),
-                                              float(r["demonstrated_score"])))
-        reduced = {
-            "demonstrated_score": float(chosen["demonstrated_score"]),
-            "learned_score": float(chosen["learned_score"]),
-            "current_score": float(chosen["current_score"]),
-            "coverage": float(chosen["coverage"]),
-            "rank": chosen["rank"],
-            "freshness": chosen["freshness"],
-            "assessed": True,
-            "source_attempt_ids": [],
-            "last_assessed_at": chosen.get("last_assessed_at"),
-        }
-        chosen_id = chosen["objective_id"]
-    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice, now, chosen_id)
+    reduced, chosen_id = _choose_assessed(rows, node_id)
+    practice_n = _practice_count(cur, owner_id, node_id)
+    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice_n, now, chosen_id)
+
+    pack = curricula.load(curriculum_id)
+    policy = curricula.policy(pack)
+    objectives = curricula.objectives_for_node(pack, node_id)
+    modalities = list(governance.modalities(node_id))
+    for obj in objectives:
+        for modality in obj.get("modalities") or []:
+            if modality not in modalities:
+                modalities.append(str(modality))
+    for modality in modalities:
+        modality_rows = []
+        for obj in objectives:
+            attempts = _load_attempts(cur, owner_id, str(obj["id"]))
+            part = _reduce_objective_attempts(attempts, obj, now=now, policy=policy, modality=str(modality))
+            modality_rows.append({**part, "objective_id": str(obj["id"])})
+        part, part_id = _choose_assessed(modality_rows, node_id)
+        _write_projection(cur, owner_id, node_id, str(modality), mode, part, practice_n, now, part_id)
     return projection(cur, owner_id, node_id)
 
 

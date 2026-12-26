@@ -19,6 +19,7 @@ def test_spotify_immersion_is_participation_not_mastery(clean_db):
         proj = mastery.projection(cur, 1, "mental/languages/japanese/listening")
         assert proj is not None
         assert float(proj["demonstrated_score"]) == 0
+        assert int(proj["accumulating_practice"]) == 1
         again = japanese_evidence.ingest_spotify(cur, 1, {
             "external_id": "play-1", "tag": "lang:ja", "name": "Japanese podcast", "listened_ms": 120000,
         }, observed_at=NOW)
@@ -27,6 +28,26 @@ def test_spotify_immersion_is_participation_not_mastery(clean_db):
             "external_id": "play-2", "tag": "music", "name": "Jazz", "listened_ms": 1000,
         }, observed_at=NOW)
         assert skipped["accepted"] is False
+
+
+def test_overview_keeps_listening_practice_count(clean_db):
+    """Three immersion events must still count after overview refreshes the node."""
+    with clean_db.cursor() as cur:
+        for i in range(3):
+            out = japanese_evidence.ingest_spotify(cur, 1, {
+                "external_id": f"play-{i}", "tag": "lang:ja", "name": "Japanese podcast",
+                "listened_ms": 120000,
+            }, observed_at=NOW + timedelta(minutes=i))
+            assert out["accepted"] is True and out["mastery"] is False
+        before = mastery.projection(cur, 1, "mental/languages/japanese/listening")
+        assert int(before["accumulating_practice"]) == 3
+        assert float(before["demonstrated_score"]) == 0
+        shown = mastery.overview(cur, 1)
+        after = mastery.projection(cur, 1, "mental/languages/japanese/listening")
+        viewed = next(n for n in shown["nodes"] if n["node_id"] == "mental/languages/japanese/listening")
+        assert int(after["accumulating_practice"]) == 3
+        assert int(viewed["projection"]["accumulating_practice"]) == 3
+        assert float(after["demonstrated_score"]) == 0
 
 
 def test_spotify_conflict_on_changed_payload(clean_db):
@@ -112,6 +133,10 @@ def test_placement_opt_out_and_allocate_from_exam(clean_db):
             assert float(stored["demonstrated_score"]) == 100
             assert viewed["projection"]["rank"] == stored["rank"]
             assert float(viewed["projection"]["demonstrated_score"]) == float(stored["demonstrated_score"])
+        visual = mastery.projection(cur, 1, "mental/languages/japanese/hiragana", "visual_reading")
+        assert visual is not None
+        assert visual["rank"] == "mastered"
+        assert float(visual["demonstrated_score"]) == 100
         katakana = mastery.objective_unlocked(cur, 1, "ja.katakana.basic")
         assert katakana["unlocked"] is True
 
