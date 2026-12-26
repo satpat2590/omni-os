@@ -1,6 +1,7 @@
 # Writing an exam
 
-Pass this as `exam` to `atma_write_exam`. Atma checks it and answers with every problem; fix them all and
+This is a shortened example with one question. Expand it to at least 20 distinct questions for a draw of 10.
+Pass the complete object as `exam` to `atma_write_exam`. Atma checks it and answers with every problem; fix them all and
 send it again with a new `request_id`.
 
 ```json

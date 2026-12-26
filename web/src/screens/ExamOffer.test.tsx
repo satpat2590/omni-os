@@ -12,11 +12,11 @@ const conn = {
 const offer = {
   id: "o",
   status: "open",
-  from: "Gyani",
+  from: "Study guide",
   reason: "You practised greetings all week.",
   exam: "guide-amharic",
   exam_name: "Amharic",
-  exam_author: "Gyani",
+  exam_author: "Study guide",
   kind: "check",
   level_name: "First words",
   skill_name: "Greetings",
@@ -27,7 +27,7 @@ const offer = {
 const exam = {
   id: "guide-amharic",
   name: "Amharic",
-  author: "Gyani",
+  author: "Study guide",
   speech: "",
   language: "am",
   levels: [{ id: "l", name: "First words" }],
@@ -103,7 +103,7 @@ it("keeps quiet after Escape, and waits as a button", async () => {
   await poll();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(reply).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Gyani offers an exam"));
+  fireEvent.click(screen.getByText("Study guide offers an exam"));
   expect(screen.getByText("Take the exam")).toBeTruthy();
 });
 
@@ -135,7 +135,7 @@ it("doesn't open over a form or another exam", async () => {
   view.rerender(<ExamOfferDialog conn={conn} onFinished={() => {}} />);
   await poll();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByText("Gyani offers an exam")).toBeTruthy();
+  expect(screen.getByText("Study guide offers an exam")).toBeTruthy();
 });
 
 it("doesn't open while a field has the keyboard", async () => {
@@ -149,7 +149,7 @@ it("doesn't open while a field has the keyboard", async () => {
   screen.getByLabelText("note").focus();
   await poll();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByText("Gyani offers an exam")).toBeTruthy();
+  expect(screen.getByText("Study guide offers an exam")).toBeTruthy();
 });
 
 it("doesn't bring back an offer just answered when a slow check returns", async () => {
@@ -160,5 +160,5 @@ it("doesn't bring back an offer just answered when a slow check returns", async 
   await act(async () => fireEvent.click(screen.getByText("No thanks")));
   await poll(); // the list still says open
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByText("Gyani offers an exam")).toBeNull();
+  expect(screen.queryByText("Study guide offers an exam")).toBeNull();
 });

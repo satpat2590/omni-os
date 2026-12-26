@@ -59,7 +59,7 @@ class ExamOfferReply(BaseModel):
 
 
 class NewExam(BaseModel):
-    """``POST /api/exams/written``: an exam in the format ``atma/guides/gyani/WRITING-EXAMS.md`` describes."""
+    """``POST /api/exams/written``: an exam in the format ``atma/guides/atma-guide/references/WRITING-EXAMS.md`` describes."""
     model_config = ConfigDict(extra="forbid")
     exam: dict[str, Any]
     request_id: RequestId | None = None

@@ -38,6 +38,7 @@
 | `031_passkey_connections.sql` | Adds browser-only invites, enrolled WebAuthn public keys, and expiring browser session digests. |
 | `032_mastery.sql` | Adds durable mastery attempts, assessments, projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
 | `033_mastery_objectives.sql` | Stores mastery projections per curriculum objective so objectives that share a Soul Tree node cannot overwrite each other. |
+| `034_verification_author.sql` | Leaves the author of a new verification unset unless the caller supplies one. Existing authors are preserved. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

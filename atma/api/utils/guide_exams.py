@@ -1,6 +1,6 @@
 """Exams a learning guide offers or writes (OMNI-350). The engine that asks and grades is ``exams.py``.
 
-A guide is an agent such as Gyani. It may offer an exam; only the owner accepts one and answers it.
+A guiding agent may offer an exam; only the owner accepts one and answers it.
 Where Atma ships no exam for a subject, the guide writes one in the same format, held to the same
 checks. Nobody has reviewed those questions, so a pass makes one check-in ``self_verified``, never
 ``verified``, and only for a mental task named in an offer the owner accepted.

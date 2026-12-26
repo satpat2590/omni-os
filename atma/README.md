@@ -25,7 +25,8 @@ scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 
 ## Atma Guiding Agent
 
-An agent you already use, set up to teach from your Atma record and offer exams. It works with any harness, under whatever name you give it. See [Atma Guiding Agent](guides/README.md).
+[Load the optional guide](guides/README.md) in Hermes, Pi or your own agent. It teaches from
+your Soul Tree, helps plan practice in Dharma and offers exams you take in Atma.
 
 ## Classification
 
