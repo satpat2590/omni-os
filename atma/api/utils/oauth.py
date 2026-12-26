@@ -30,6 +30,8 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 BLOCKED_SCHEMES = {"javascript", "data", "file", "vbscript", "about"}
 VERIFIER_RE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
 CHALLENGE_RE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
+CSP_SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*$")
+CSP_HOST_RE = re.compile(r"^[a-z0-9.-]+$")
 
 
 class OAuthError(Exception):
@@ -109,6 +111,45 @@ def validate_redirect_uri(uri: str) -> str:
     if not (parts.netloc or parts.path):
         raise OAuthError("invalid_redirect_uri", "Redirect URI is missing a target")
     return uri
+
+
+def csp_form_action_source(redirect_uri: str) -> str:
+    """CSP ``form-action`` source for a validated redirect URI.
+
+    Built only from parsed scheme/host/port so a registered URI cannot inject
+    extra CSP directives. HTTP(S) callbacks contribute their origin; custom
+    app schemes contribute ``scheme:``.
+    """
+    validate_redirect_uri(redirect_uri)
+    parts = urlsplit(redirect_uri)
+    scheme = (parts.scheme or "").lower()
+    if not CSP_SCHEME_RE.match(scheme):
+        raise OAuthError("invalid_redirect_uri", "Redirect URI scheme is not allowed")
+    if scheme in ("http", "https"):
+        host = (parts.hostname or "").lower()
+        if not host:
+            raise OAuthError("invalid_redirect_uri", "Redirect URI is missing a host")
+        if ":" in host:
+            host_fmt = f"[{host}]"
+        elif not CSP_HOST_RE.match(host):
+            raise OAuthError("invalid_redirect_uri", "Redirect URI host is not allowed")
+        else:
+            host_fmt = host
+        port = parts.port
+        origin = f"{scheme}://{host_fmt}"
+        if port:
+            origin += f":{port}"
+        return origin
+    return f"{scheme}:"
+
+
+def consent_content_security_policy(redirect_uri: str) -> str:
+    """Consent-page CSP: forms may post here and then follow the client redirect."""
+    source = csp_form_action_source(redirect_uri)
+    return (
+        "default-src 'none'; style-src 'unsafe-inline'; "
+        f"form-action 'self' {source}; base-uri 'none'"
+    )
 
 
 def canonical_resource(base: str) -> str:

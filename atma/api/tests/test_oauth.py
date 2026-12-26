@@ -77,6 +77,36 @@ def test_parse_scopes_always_includes_read():
         oauth.parse_scopes("admin")
 
 
+def _form_action(csp: str) -> str:
+    for part in csp.split(";"):
+        directive = part.strip()
+        if directive.startswith("form-action "):
+            return directive
+    raise AssertionError(f"no form-action in CSP: {csp}")
+
+
+def test_consent_csp_form_action_allows_self_and_redirect_origin():
+    cases = {
+        "https://client.example.test/oauth/callback": "https://client.example.test",
+        "https://client.example.test:8443/cb": "https://client.example.test:8443",
+        "http://127.0.0.1:9876/callback": "http://127.0.0.1:9876",
+        "http://localhost:3456/callback": "http://localhost:3456",
+        "com.example.app:/oauth/callback": "com.example.app:",
+    }
+    for redirect_uri, source in cases.items():
+        csp = oauth.consent_content_security_policy(redirect_uri)
+        action = _form_action(csp)
+        assert "'self'" in action
+        assert source in action.split()
+        assert ";" not in source
+        assert " " not in source
+
+    # A path may contain punctuation; CSP still gets only the parsed origin.
+    weird = "https://client.example.test/cb;script-src *"
+    assert oauth.csp_form_action_source(weird) == "https://client.example.test"
+    assert "script-src" not in oauth.consent_content_security_policy(weird)
+
+
 # ---------------------------------------------------------------- discovery and DCR
 
 
@@ -119,6 +149,40 @@ async def test_dynamic_client_registration_and_redirect_validation(clean_db, bri
 
         missing = await http.post("/oauth/register", json={"client_name": "no-uris"})
         assert missing.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_consent_page_csp_form_action_allows_registered_redirect(clean_db, bridge):
+    _, challenge = _pkce()
+    cases = (
+        ("https://client.example.test/oauth/callback", "https://client.example.test"),
+        ("http://127.0.0.1:9876/callback", "http://127.0.0.1:9876"),
+        ("http://localhost:3456/callback", "http://localhost:3456"),
+        ("com.example.app:/oauth/callback", "com.example.app:"),
+    )
+    server, client = _client(bridge)
+    async with server.session_manager.run(), client as http:
+        for redirect_uri, source in cases:
+            created = await http.post("/oauth/register", json={
+                "redirect_uris": [redirect_uri], "client_name": "csp-client",
+            })
+            assert created.status_code == 201, created.text
+            page = await http.get("/oauth/authorize", params={
+                "response_type": "code",
+                "client_id": created.json()["client_id"],
+                "redirect_uri": redirect_uri,
+                "scope": "read",
+                "state": "xyz",
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "resource": BASE + "/mcp",
+            })
+            assert page.status_code == 200, page.text
+            action = _form_action(page.headers["content-security-policy"])
+            tokens = action.split()
+            assert tokens[0] == "form-action"
+            assert "'self'" in tokens
+            assert source in tokens
 
 
 # ---------------------------------------------------------------- authorization code + PKCE

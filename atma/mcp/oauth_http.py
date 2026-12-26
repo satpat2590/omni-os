@@ -18,6 +18,14 @@ HTML_HEADERS = {
 }
 
 
+def consent_headers(redirect_uri: str) -> dict:
+    """Consent pages must allow the form POST to redirect to the registered client."""
+    return {
+        **HTML_HEADERS,
+        "Content-Security-Policy": oauth.consent_content_security_policy(redirect_uri),
+    }
+
+
 def _base_url(request: Request) -> str:
     from local_server import _base_url as bridge_base
     return bridge_base(request)
@@ -82,7 +90,7 @@ async def authorize(request: Request):
                 })
                 return RedirectResponse(target, status_code=302, headers=NO_STORE)
             return HTMLResponse(oauth.error_page(exc.description), status_code=exc.status, headers=HTML_HEADERS)
-        return HTMLResponse(oauth.consent_page(pending), headers=HTML_HEADERS)
+        return HTMLResponse(oauth.consent_page(pending), headers=consent_headers(pending["redirect_uri"]))
 
     throttle = _consent_throttle()
     client = _client_address(request)
@@ -112,7 +120,11 @@ async def authorize(request: Request):
         throttle.failed(client)
         pending = await _reload_pending(request_id, base)
         if pending:
-            return HTMLResponse(oauth.consent_page(pending, error=str(exc)), status_code=401, headers=HTML_HEADERS)
+            return HTMLResponse(
+                oauth.consent_page(pending, error=str(exc)),
+                status_code=401,
+                headers=consent_headers(pending["redirect_uri"]),
+            )
         return HTMLResponse(oauth.error_page(str(exc)), status_code=401, headers=HTML_HEADERS)
     except oauth.OAuthError as exc:
         return HTMLResponse(oauth.error_page(exc.description), status_code=exc.status, headers=HTML_HEADERS)
