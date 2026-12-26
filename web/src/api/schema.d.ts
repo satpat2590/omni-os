@@ -339,7 +339,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the fields you send. Explicit null clears a routine or manual tag; kind refiles the task
+         * Change the fields you send, including on an archived task. Explicit null clears a routine or manual tag; kind refiles the task. Title or description changes reclassify through the same path as Suggest again
          * @description Needs the `manage` permission.
          */
         patch: operations["updateTask"];
