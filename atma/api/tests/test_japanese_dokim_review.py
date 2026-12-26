@@ -155,6 +155,12 @@ def task(db, title, *, quiz=False):
 def insert_session(db, event, *, override=None):
     normalized = grade(event)
     normalized.pop("first")
+    key = {item: answers for item, _, answers in VOWELS.items}
+    normalized["graded_responses"] = [
+        {"item_id": row.item_id, "response": row.answer, "accepted": list(key[row.item_id]),
+         "hinted": row.hinted}
+        for row in event.responses
+    ]
     if override:
         normalized.update(override)
     payload = json.dumps(normalized, sort_keys=True)
@@ -223,14 +229,14 @@ def test_real_quiz_pass_and_self_report_upgrade_keep_points_once(clean_db):
 
 
 def test_characterize_missing_cross_task_session_claim(clean_db):
-    """Known production gap: current claim guard only protects the same task."""
+    """One study session awards participation to at most one task."""
     enable_provider(clean_db)
     one = task(clean_db, "Practice the five hiragana vowels")
     two = task(clean_db, "Review the same five hiragana vowels")
     insert_session(clean_db, session())
     assert run(clean_db, one)["proactive_completed"] == 1
-    assert run(clean_db, two)["proactive_completed"] == 1
-    assert len(completions(clean_db, one) + completions(clean_db, two)) == 2
+    assert run(clean_db, two)["proactive_completed"] == 0
+    assert len(completions(clean_db, one) + completions(clean_db, two)) == 1
 
 
 def test_generate_review_samples(clean_db, tmp_path):
@@ -273,9 +279,9 @@ def test_generate_review_samples(clean_db, tmp_path):
         },
         "limitations": [
             "No live user task or completion was created.",
-            "This fixture uses a synthetic provider and has no durable mastery ledger.",
-            "A trusted adapter must compute grades; arbitrary telemetry is not proof.",
-            "One synthetic session can auto-complete multiple tasks under these rules.",
+            "This fixture uses a synthetic provider; durable mastery lives in OMNI-176.",
+            "A trusted adapter computes grades; arbitrary telemetry is not proof.",
+            "One synthetic session awards participation to at most one task.",
             "Recall intervals are proposed policy, not validated educational thresholds.",
             "Recognition does not establish writing, speaking, listening or all hiragana.",
         ],
@@ -348,14 +354,14 @@ def test_real_wrong_owner_and_disabled_provider_supply_no_proof(clean_db):
 
 
 def test_characterize_trusted_metrics_boundary(clean_db):
-    """Scalar rules trust normalized metrics; they cannot authenticate quiz responses."""
+    """Declarative rules derive eligible_correct from graded responses, not a client score."""
     enable_provider(clean_db)
     target = task(clean_db, "Pass an unhinted five-vowel recall check", quiz=True)
     wrong = session(wrong=("a", "i", "u", "e", "o"))
     assert grade(wrong)["eligible_correct"] == 0
     insert_session(clean_db, wrong, override={"eligible_correct": 5})
-    assert run(clean_db, target)["proactive_completed"] == 1
-    # This deliberately demonstrates why arbitrary client metrics must never be ingested.
+    assert run(clean_db, target)["proactive_completed"] == 0
+    assert not completions(clean_db, target)
 
 
 @pytest.mark.parametrize("year,month,day,next_hour,expected_stage", [

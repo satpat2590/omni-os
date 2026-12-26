@@ -18,14 +18,18 @@ through `bin/omni-svc`, so it has `OMNI_DATABASE_URL` and the job's secrets.
 |---|---|
 | `omni list` | Every job with its harness, model and monthly cap. |
 | `omni check` | Validates the registry, harness binaries, workdirs, launchd plists, global rules and the ledger; exits 1 on any problem. |
+| `omni ready` | Runs readiness checks across every configured domain; exits 0 only when all pass. |
 | `omni status` | Every service (launchd state and port) and how each job is fired; exits 1 if a service is down. |
 | `omni plan [NAME]` | Each plan's stages and what every job in them last did. |
 | `omni run JOB [--dry-run]` | Runs one job; the exit code is the job's own (64 refused, 124 timeout, 75 ledger down). |
 | `omni spend --days N` | Runs, failures, unknown-cost runs and spend per job. |
+| `omni hermes-sync` | Copies finished Hermes cron runs (tokens and cost) into the run ledger. |
 | `omni launchd diff\|apply [JOB...]` | Shows or writes the launchd plists the registry implies (`apply` uses `sudo`). |
 | `omni diagram [--write]` | Mermaid for the system and every plan. |
-| `omni migrate` | Creates or updates the ledger tables. |
+| `omni migrate` | Creates or updates the ledger and plugin tables. |
 | `omni deploy [--force]` | Rebuilds `web/dist` when `web/` sources or the lockfile changed. Same as `./install.sh update`. Exits non-zero if the build fails and leaves the previous bundle in place. |
+| `omni plugin ...` | Manages data plugins (`list`, `auth`, `connect`, `connection`, `disconnect`, `watch`, `enable`, `config`, `disable`, `health`, `sync`, `migrate-from-atma`, `contract`). See [Plugins](../docs/PLUGINS.md). |
+| `omni dispatch ...` | Plans and delegates board cards across coding harnesses (`plan`, `delegate`). |
 | `omni board ...` | The one repository board: `list`, `show`, `add`, `claim`, `move`, `release`, `comment`, `link`, `edit`, `depend`, `graph`, `next`, `status`, `sync`, `doctor`, and the owner's `migrate`, `grant`, `revoke`. `sync` moves cards whose linked PRs are merged to `done` (`--dry-run` previews; `--merged-pr` skips GitHub lookup). Writes need `OMNI_AGENT`. Connection is `OMNI_BOARD_URL` only. See [The one board](../docs/DEVELOPMENT.md#the-one-board). |
 
 The run ledger (`OMNI_DATABASE_URL`) is not the board. `omni board` never falls back to it.
@@ -49,6 +53,7 @@ Unknown keys are errors.
 
 `services` lists the long-running processes launchd keeps alive; `omni status` watches them, and
 the runner never starts them. `plans` group jobs into stages for `omni plan` and the system page.
+`domains` declares domain workdirs and optional `consume` / `consume_env` plugin handoffs.
 
 ## What the runner guarantees
 

@@ -25,18 +25,21 @@ It does not change the Soul Tree, Odin, or Atma.
 
 ## Binding, when it exists
 
-Raga may emit **opt-in hook candidates** (`raga hook_candidates`) after a rhythm run. Default is
+Raga may emit **opt-in hook candidates** (`raga.hook_candidates`) after a rhythm run. Default is
 off (`RAGA_SOUL_TREE_HOOKS` unset). A candidate is a local JSON payload: kind, optional
 `node_hint`, and evidence drawn from Raga's own tables.
 
-Atma may later read those candidates through a governed interface and decide:
+Atma accepts governed evidence (`POST /api/mastery/evidence` / `atma mastery ingest`, OMNI-204)
+and decides what counts:
 
-- language-tagged long-form listening might support immersion (OMNI-204);
+- language-tagged long-form listening (`provider="raga"`, `lang:ja`) records participation on
+  `mental/languages/japanese/listening` and never grants mastery;
 - a Music skill check-in still needs the person's task and Dokim proof;
 - casual listening produces no candidate.
 
-Until that Atma card lands, candidates stay in Raga. Enabling hooks does not classify, complete,
-or score anything.
+Nothing polls `raga.hook_candidates` automatically; candidates stay inert in Raga unless
+forwarded through that governed Atma endpoint. Enabling hooks does not classify, complete, or
+score anything on its own.
 
 ## What does not bind
 

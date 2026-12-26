@@ -7,7 +7,7 @@ Extends root `AGENTS.md`. Guidance manifest: `.agents/agents/platform/manifest.y
 - Check `OMNI_AGENT=<you> core/bin/omni-board list` first; avoid duplicate cards.
 - Every card needs scope (`base`/`instance`), domain slug, concrete acceptance criteria, and dependencies (`depend <card> --on <dep>`).
 - Delegate with `core/bin/omni-dispatch delegate <id> --harness <harness>`; preview with `omni-dispatch plan <id> --json`.
-- Only `soul-tree` and `odin` auto-set `OMNI_SCOPE` (mutual `deny_only` fence); `platform` and `atma` are unfenced. Clear stale scopes with `unset OMNI_SCOPE`.
+- Only fenced scopes (`soul-tree`, `odin`, and `gardener`) set `OMNI_SCOPE`; `platform`, `atma`, and `raga` are unfenced. Clear stale scopes with `unset OMNI_SCOPE`.
 - Never pass `~/.config/omni/*.env` secrets into child harnesses (`omni-dispatch` strips them automatically).
 
 ## Control-Plane Invariants

@@ -20,7 +20,7 @@ five of them. General study needs a passed level or skill check. After a failed 
 unverified; a retake passed the same day confirms it. An exam never checks a task in and never awards points
 itself. One session can confirm check-ins on several tasks.
 
-**Other subjects.** `cfa.yaml` is CFA Level I: ten topics, 70% to pass. Its groups cover the nodes people study.
+**Shipped packs.** `japanese.yaml` and `hindi.yaml` cover language levels and skills. `cfa.yaml` is CFA Level I: ten topics, 70% to pass; its groups cover the nodes people study.
 `music-theory.yaml` is notation, harmony, and rhythm and form, at two levels; it proves no playing, singing or ear training.
 Nodes about moving money (buying funds, trading options) are left out on purpose, as a quiz can't show that
 something was done. A node with no pack has nothing to prove it yet and stays unverified.
@@ -30,14 +30,14 @@ judge. Listening uses the device's own voice for the language, so the script doe
 voice, listening is left out and shown as not tested. A pack's levels are its author's: "about JLPT N5" is not
 a JLPT result.
 
-A learning guide can offer an exam, and write one for a subject that has none: see [guides](../guides/README.md).
+An optional [Atma Guiding Agent](../guides/README.md) can offer an exam and write one for a subject that has none.
 
 Only a connection with the `confirm` permission, the owner's own app, can sit an exam. Any connection can read
 the results (`GET /api/exams`, `atma_list_exams`). `ATMA_EXAMS_DIR` names another folder of packs.
 
 ## Add a language
 
-Add `atma/exams/<language>.yaml`; no code changes. `japanese.yaml` is the example.
+Add `atma/exams/<language>.yaml`; no code changes. `japanese.yaml` and `hindi.yaml` are the examples.
 
 - `skills` maps the language's skills onto shared strands (`script`, `vocabulary`, `grammar`, `reading`,
   `listening`, `speaking`, `writing`) and onto Soul Tree nodes. `tested: false` lists a skill without asking it.

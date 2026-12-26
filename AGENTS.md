@@ -4,11 +4,11 @@ This file is the contract for every agent that changes this repository: Claude C
 OpenCode, Pi, or anything else. `CLAUDE.md` imports it. Read it before changing anything.
 
 Omni OS is a self-hostable platform for personal growth. It runs a person's Atma and the domains
-that automate parts of their life. The host installs on a Mac; the web and desktop apps connect to it.
+that automate parts of their life. The host installs on macOS, Linux, or Windows; the web and desktop apps connect to it.
 
 | Part | Path | What it is |
 |---|---|---|
-| **Atma** | `atma/` | The growth core: **Dharma** (tasks, routines, completions), the **Soul Tree** (skills taxonomy and its Odin classifiers) and **Dokim** (verification and points) |
+| **Atma** | `atma/` | The growth core: **Dharma** (tasks, routines, completions), the **Soul Tree** (skills taxonomy and its Odin classifiers) and **Dokim** (verification, exams, mastery, and points) |
 | **Core** | `core/` | The platform: job registry, runner, run ledger, development board |
 | **Omni app** | `web/` | One frontend for the browser and the Tauri desktop app |
 | **Raga** | `raga/` | The music and listening domain |
@@ -147,7 +147,8 @@ Each domain has local rules (read them before editing there) and a manifest at
 | `odin` | `atma/soul_tree/AGENTS.md` | Can't edit `soul-tree` files, governance or secrets |
 
 - For work outside your domain, file a `--domain <slug>` card instead of editing.
-- Only `soul-tree` and `odin` set `OMNI_SCOPE`. An unknown or stale value fails closed in
+- Only fenced scopes (`soul-tree`, `odin`, and `gardener`) set `OMNI_SCOPE`; unfenced domains
+  (`platform`, `atma`, `raga`) leave it unset. An unknown or stale value fails closed in
   `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
   `OMNI_ALLOW_OUT_OF_SCOPE=1`.
 - The `gardener` launcher sets `OMNI_SCOPE=gardener`, which may edit the Soul Tree, its proof and related

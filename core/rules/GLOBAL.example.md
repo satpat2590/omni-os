@@ -4,7 +4,7 @@ These apply to every agent run on this machine, in every harness. A domain's own
 to them, and wins wherever it is stricter. A machine replaces this file with its own
 `rules/GLOBAL.md` on its instance branch.
 
-1. **Secrets.** Keys live in `~/.config/*.env` and are loaded by `omni-svc`. Never print, copy or
+1. **Secrets.** Keys live in `~/.config/omni/*.env` and are loaded by `omni-svc`. Never print, copy or
    commit them.
 2. **Databases.** Production databases are read-only unless this job's own instructions say it
    writes. Tests never touch a production database.

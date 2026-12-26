@@ -20,7 +20,7 @@ completed, and it earns its points when it is tagged later.
 | Errand detection and owner corrections | Local similarity compares errands with growth examples. Feedback memory can reuse a correction. Both can share the router's encoder. | [Errands](../atma/api/utils/classifiers/errand.py), [memory](../atma/api/utils/classifiers/memory.py) |
 | Daily classification | The desktop pass defaults to `local`. `static` disables ONNX for that pass. `hybrid` and `api` can send task text to the model and endpoint chosen in settings. Check the capture backend independently. | [Daily job](../scripts/classifier.py), [settings](../lib/src/omnikit/classifier_settings.py) |
 | Dokim, exams, points and tree totals | Rules evaluate evidence and quizzes. Stored awards and credit states determine totals. Classifier confidence is never proof of completion. | [Dokim](DOKIM-ARCHITECTURE.md), [points](../atma/api/utils/points.py), [tree totals](../atma/api/utils/skill_tree.py) |
-| Web, Windows and native Mac clients | Clients display the host's tags, suggestions and credit. No local model installation is required on Windows. | [Bridge](../atma/mcp/README.md), [native RPC](../scripts/desktop.py) |
+| Web, desktop (macOS, Windows, Linux) and native Mac clients | Paired clients display the host's tags, suggestions and credit without installing models on the client device. | [Bridge](../atma/mcp/README.md), [native RPC](../scripts/desktop.py) |
 
 **System One is optional.** Selecting `ATMA_CLASSIFIER_BACKEND=decision` asks a bounded
 question at each level. With `ATMA_JEV_LOCAL_URL` it uses only the local Jev-compatible server
@@ -90,9 +90,10 @@ share. How far the first node leads the next unrelated one sets the confidence. 
 takes a few milliseconds per task, and never sends task text anywhere.
 
 It works with no downloads. With the optional ONNX assets (`scripts/nlp_assets.py`: MiniLM encoder
-and a DeBERTa-v3 verifier, ~110 MB, checksum-pinned) it understands meaning and not only words. The
-pinned ONNX files are the arm64 int8 builds; other architectures need their own pinned files.
-`ATMA_CLASSIFIER_BACKEND` picks another backend (`local`, `decision`, ...). The staged
+and a DeBERTa-v3 verifier, ~110 MB, checksum-pinned) it understands meaning and not only words.
+`scripts/nlp_assets.py` pins int8 ONNX builds for both `arm64`/`aarch64` (`qint8`) and AVX2
+`x86_64`/`amd64` (`quint8`); other architectures use `--static-only` or need their own pinned files.
+`ATMA_CLASSIFIER_BACKEND` picks another backend (`local`, `decision`, `modern_discriminative`, `hosted`, ...). The staged
 `coarse_to_fine` and `dual-system` backends were removed in OMNI-313; an install still set to one of
 them uses `flat_fusion`.
 

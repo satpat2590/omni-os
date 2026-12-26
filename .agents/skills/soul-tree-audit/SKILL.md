@@ -10,8 +10,8 @@ Run the full non-self-grading verification suite in order (see `atma/soul_tree/A
 ```bash
 atma/bin/atma soul-tree validate --json
 atma/bin/atma soul-tree audit --strict --semantic --json
-atma/bin/atma soul-tree drift --against v2-baseline --json
-atma/bin/atma soul-tree expand-check --against v2-baseline --json
+atma/bin/atma soul-tree drift --against latest --json
+atma/bin/atma soul-tree expand-check --against latest --json
 python3 scripts/hygiene.py
 python3 scripts/check_trailers.py origin/main..HEAD
 ```

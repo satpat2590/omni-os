@@ -1,0 +1,183 @@
+# Japanese curriculum for Dokim mastery (OMNI-176). Separate from Soul Tree YAML.
+# Objective IDs match governance.curriculum_refs on mental/languages/japanese*.
+# Item sets are original practice material, not an official JLPT list.
+curriculum_id: ja
+version: "1.0.0"
+policy_version: "1"
+locale: ja
+pass_score: 80
+unlock_score: 80
+review_days: 14
+stage2_hours: 24
+stage3_days: 7
+qualify_responses: 10
+qualify_distinct_items: 5
+
+objectives:
+  - id: ja.hiragana.vowels
+    node: mental/languages/japanese/hiragana
+    progress_mode: mastery
+    modalities: [visual_reading]
+    qualify_distinct_items: 5
+    items:
+      - {id: hira.a, prompt: "あ", accepted: [a]}
+      - {id: hira.i, prompt: "い", accepted: [i]}
+      - {id: hira.u, prompt: "う", accepted: [u]}
+      - {id: hira.e, prompt: "え", accepted: [e]}
+      - {id: hira.o, prompt: "お", accepted: [o]}
+
+  - id: ja.hiragana.basic
+    node: mental/languages/japanese/hiragana
+    progress_mode: mastery
+    modalities: [visual_reading]
+    items:
+      - {id: hira.a, prompt: "あ", accepted: [a]}
+      - {id: hira.i, prompt: "い", accepted: [i]}
+      - {id: hira.u, prompt: "う", accepted: [u]}
+      - {id: hira.e, prompt: "え", accepted: [e]}
+      - {id: hira.o, prompt: "お", accepted: [o]}
+      - {id: hira.ka, prompt: "か", accepted: [ka]}
+      - {id: hira.ki, prompt: "き", accepted: [ki]}
+      - {id: hira.ku, prompt: "く", accepted: [ku]}
+      - {id: hira.ke, prompt: "け", accepted: [ke]}
+      - {id: hira.ko, prompt: "こ", accepted: [ko]}
+      - {id: hira.sa, prompt: "さ", accepted: [sa]}
+      - {id: hira.shi, prompt: "し", accepted: [shi, si]}
+      - {id: hira.su, prompt: "す", accepted: [su]}
+      - {id: hira.se, prompt: "せ", accepted: [se]}
+      - {id: hira.so, prompt: "そ", accepted: [so]}
+
+  - id: ja.hiragana.combinations
+    node: mental/languages/japanese/hiragana
+    progress_mode: mastery
+    modalities: [visual_reading]
+    prerequisites:
+      - {objective: ja.hiragana.basic, min_score: 80, coverage: 1.0}
+    items:
+      - {id: hira.ga, prompt: "が", accepted: [ga]}
+      - {id: hira.kya, prompt: "きゃ", accepted: [kya]}
+      - {id: hira.sha, prompt: "しゃ", accepted: [sha, sya]}
+      - {id: hira.cha, prompt: "ちゃ", accepted: [cha, tya]}
+      - {id: hira.ja, prompt: "じゃ", accepted: [ja, zya, jya]}
+
+  - id: ja.katakana.basic
+    node: mental/languages/japanese/katakana
+    progress_mode: mastery
+    modalities: [visual_reading]
+    prerequisites:
+      - {objective: ja.hiragana.basic, min_score: 80, coverage: 1.0}
+    items:
+      - {id: kata.a, prompt: "ア", accepted: [a]}
+      - {id: kata.i, prompt: "イ", accepted: [i]}
+      - {id: kata.shi, prompt: "シ", accepted: [shi, si]}
+      - {id: kata.tsu, prompt: "ツ", accepted: [tsu, tu]}
+      - {id: kata.n, prompt: "ン", accepted: [n, nn]}
+
+  - id: ja.vocabulary.beginner-1
+    node: mental/languages/japanese/vocabulary
+    progress_mode: mastery
+    modalities: [recognition]
+    prerequisites:
+      - {objective: ja.hiragana.basic, min_score: 80, coverage: 1.0}
+    items:
+      - {id: vocab.mizu, prompt: "みず", accepted: [water]}
+      - {id: vocab.ocha, prompt: "おちゃ", accepted: [tea]}
+      - {id: vocab.sakana, prompt: "さかな", accepted: [fish]}
+      - {id: vocab.gakkou, prompt: "がっこう", accepted: [school]}
+      - {id: vocab.sensei, prompt: "せんせい", accepted: [teacher]}
+
+  - id: ja.grammar.basic-1
+    node: mental/languages/japanese/grammar
+    progress_mode: mastery
+    modalities: [recognition]
+    prerequisites:
+      - {objective: ja.vocabulary.beginner-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: gram.wa, prompt: "わたし___がくせいです", accepted: [は, wa]}
+      - {id: gram.wo, prompt: "みず___のみます", accepted: [を, o, wo]}
+      - {id: gram.ni, prompt: "がっこう___いきます", accepted: [に, ni]}
+      - {id: gram.de, prompt: "としょかん___べんきょうします", accepted: [で, de]}
+      - {id: gram.no, prompt: "わたし___ほん", accepted: [の, no]}
+
+  - id: ja.kanji.first-100
+    node: mental/languages/japanese/kanji
+    progress_mode: mastery
+    modalities: [visual_reading]
+    prerequisites:
+      - {objective: ja.vocabulary.beginner-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: kanji.nichi, prompt: "日", accepted: [nichi, hi, ka]}
+      - {id: kanji.getsu, prompt: "月", accepted: [getsu, tsuki]}
+      - {id: kanji.moku, prompt: "木", accepted: [moku, ki]}
+      - {id: kanji.kawa, prompt: "川", accepted: [sen, kawa]}
+      - {id: kanji.yama, prompt: "山", accepted: [san, yama]}
+
+  - id: ja.listening.beginner-1
+    node: mental/languages/japanese/listening
+    progress_mode: mastery
+    modalities: [listening_comprehension]
+    items:
+      - {id: listen.ohayo, prompt: "おはよう", accepted: [good morning, ohayo]}
+      - {id: listen.arigato, prompt: "ありがとう", accepted: [thank you, arigato]}
+      - {id: listen.sumimasen, prompt: "すみません", accepted: [excuse me, sumimasen]}
+      - {id: listen.hai, prompt: "はい", accepted: [yes, hai]}
+      - {id: listen.iie, prompt: "いいえ", accepted: [no, iie]}
+
+  - id: ja.reading.beginner-1
+    node: mental/languages/japanese/reading
+    progress_mode: mastery
+    modalities: [reading_comprehension]
+    prerequisites:
+      - {objective: ja.grammar.basic-1, min_score: 80, coverage: 1.0}
+      - {objective: ja.vocabulary.beginner-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: read.mizu, prompt: "みずをのみます", accepted: [i drink water, drink water]}
+      - {id: read.gakkou, prompt: "がっこうへいきます", accepted: [i go to school, go to school]}
+      - {id: read.hon, prompt: "これはほんです", accepted: [this is a book, this is book]}
+      - {id: read.sensei, prompt: "せんせいです", accepted: [is a teacher, teacher]}
+      - {id: read.neko, prompt: "ねこがいます", accepted: [there is a cat, a cat is here]}
+
+  - id: ja.speaking.introductions
+    node: mental/languages/japanese/speaking
+    progress_mode: mastery
+    modalities: [spoken_production]
+    items:
+      - {id: speak.hajime, prompt: "Introduce yourself", accepted: [hajimemashite]}
+
+  - id: ja.writing.sentences
+    node: mental/languages/japanese/writing
+    progress_mode: mastery
+    modalities: [written_composition]
+    prerequisites:
+      - {objective: ja.grammar.basic-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: write.mizu, prompt: "Write: I drink water", accepted: [みずをのみます]}
+
+  - id: ja.milestone.n5-practice
+    node: mental/languages/japanese
+    progress_mode: mastery
+    modalities: [reading_comprehension, listening_comprehension]
+    milestone: true
+    prerequisites:
+      - {objective: ja.hiragana.basic, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.hiragana.combinations, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.katakana.basic, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.vocabulary.beginner-1, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.grammar.basic-1, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.kanji.first-100, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.listening.beginner-1, min_score: 80, coverage: 1.0, fresh: true}
+      - {objective: ja.reading.beginner-1, min_score: 80, coverage: 1.0, fresh: true}
+    items:
+      - {id: n5.ready, prompt: "N5 practice readiness", accepted: [ready]}
+
+rank_policy:
+  developing_below: 80
+  established_below: 100
+  curriculum_required:
+    - ja.hiragana.basic
+    - ja.katakana.basic
+    - ja.vocabulary.beginner-1
+    - ja.grammar.basic-1
+    - ja.kanji.first-100
+    - ja.listening.beginner-1
+    - ja.reading.beginner-1

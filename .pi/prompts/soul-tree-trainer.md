@@ -6,4 +6,4 @@ argument-hint: "[card id or drift tier]"
 
 Read `.agents/plugins/omni-soul-tree/agents/soul-tree-trainer.md`, `.agents/agents/soul-tree/manifest.yaml`, and `atma/soul_tree/AGENTS.md` first, and use the `soul-tree-retrain` skill.
 
-Task: ${@:-Check `atma/bin/atma soul-tree drift --against v2-baseline --json` and execute the matching Tier 0/1/2 refresh or calibration without editing the Soul Tree.}
+Task: ${@:-Check `atma/bin/atma soul-tree drift --against latest --json` and execute the matching Tier 0/1/2 refresh or calibration without editing the Soul Tree.}

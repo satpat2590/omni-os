@@ -25,6 +25,7 @@
 | `017_connection_lifecycle.sql` | Adds `last_used_at` and `expires_at` (with a partial active-expiry index) to `atma_connections` for credential lifecycle tracking and time-bounded tokens. |
 | `018_dokim_workout_view.sql` | Creates the `dokim` schema and normalized daily workout views (`dokim.daily_workouts`, `dokim.whoop_daily_workouts`) over `public.plugin_records` (`record_type = 'workout'`). |
 | `019_dokim_provider_precedence.sql` | Adds `dokim_provider_precedence` (per-subtree / per-record-type provider ranking) and `plugin_records.entity_group_key` for cross-provider entity resolution. |
+| `020_plugins_sync_version.sql` | Adds `plugin_records.sync_version` and `plugin_configs.cursor_version` so overlapping plugin polls cannot overwrite newer records or move cursors backward. |
 | `021_evidence_versioning.sql` | Versions `evidence` (`version`, `supersedes`, `reporter`) so a provider correction or conflicting report appends a new immutable version instead of being dropped against the first one; Dokim verdicts bind to the exact version they judged. |
 | `022_verification_versioning.sql` | Versions a task's Dokim verification spec and subtree-rule clauses (`dokim_rule_versions`: `version`, `supersedes`, `reporter`). An identical replay reuses the current version; an edit appends the next one. Existing specs are backfilled as version 1. New assessments and checks cite the version they evaluated. |
 | `024_classification_history.sql` | Makes `classification_feedback` each task's classification history: adds `actor` and `previous_paths`, and the history-only kinds `resuggest` and `cleared`, which training and live memory skip. |
@@ -35,7 +36,10 @@
 | `029_exam_offers.sql` | Adds `exam_packs` (exams a learning guide wrote for one owner) and `exam_offers` (its offers to sit an exam, and the owner's answers). |
 | `030_oauth_clients.sql` | Adds OAuth 2.1 dynamic clients, pending consent requests, and authorization codes. Issued access tokens remain `atma_connections` rows. |
 | `031_passkey_connections.sql` | Adds browser-only invites, enrolled WebAuthn public keys, and expiring browser session digests. |
-| `034_community_soul_trees.sql` | Adds multi-tree Dharma mapping and node identity (`tree_id`, `node_id`, `retired_at` on `tags`; `tree_id`, `tree_version`, `tree_content_hash`, `node_id` on `task_tags`; `tree_id`, `pack_version` on `dokim_subtree_rules`). Leaves `032`/`033` open for PR #249. |
+| `032_mastery.sql` | Adds durable mastery attempts, assessments, projections, item state, global curriculum session claims, local mastery quizzes, placement opt-out, and agent-asked quiz fallback tables. |
+| `033_mastery_objectives.sql` | Stores mastery projections per curriculum objective so objectives that share a Soul Tree node cannot overwrite each other. |
+| `034_verification_author.sql` | Leaves the author of a new verification unset unless the caller supplies one. Existing authors are preserved. |
+| `035_community_soul_trees.sql` | Adds multi-tree Dharma mapping and node identity (`tree_id`, `node_id`, `retired_at` on `tags`; `tree_id`, `tree_version`, `tree_content_hash`, `node_id` on `task_tags`; `tree_id`, `pack_version` on `dokim_subtree_rules`). |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing

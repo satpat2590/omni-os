@@ -1785,7 +1785,7 @@ def sync_to_db(
 ) -> dict[str, Any]:
     """Idempotently sync Soul Tree nodes into `public.tags` without touching user tasks or completions.
 
-    When migration 034 columns (``tree_id``, ``node_id``, ``retired_at``) are present, matches by:
+    When migration 035 columns (``tree_id``, ``node_id``, ``retired_at``) are present, matches by:
       1. ``(tree_id, node_id == node.id)``
       2. ``(tree_id, node_id == old_id)`` from ``rename_map`` (``old_id -> new_id``)
       3. fallback ``(tree_id, category, parent_tag_id, LOWER(name))``

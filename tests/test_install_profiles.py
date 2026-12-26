@@ -132,12 +132,15 @@ def test_atma_profile_install_plan_skips_omni_and_syncs_soul_tree(tmp_path):
         status_runner=_fake_status_stopped,
         apps_installer=lambda r, s, apps: installed_apps.append(tuple(apps)),
         schedule_installer=lambda static_only: scheduled.append(static_only),
+        autostart_installer=lambda enabled: None,
         service_installer=lambda: None,
     )
 
     step_names = [s.name for s in steps]
     assert "omni_migrate" not in step_names
     assert "soul_tree_sync" in step_names
+    assert "bridge_service" not in step_names
+    assert "autostart" in step_names
     assert step_names.index("atma_migrate") < step_names.index("soul_tree_sync")
 
     local.execute_steps(steps)
@@ -199,12 +202,15 @@ def test_omni_profile_install_plan_includes_base_lib_and_soul_tree(tmp_path):
         status_runner=_fake_status_running,
         apps_installer=lambda r, s, apps: installed_apps.append(tuple(apps)),
         schedule_installer=lambda static_only: scheduled.append(static_only),
+        autostart_installer=lambda enabled: None,
         service_installer=lambda: None,
     )
 
     step_names = [s.name for s in steps]
     assert "omni_migrate" in step_names
     assert "soul_tree_sync" in step_names
+    assert "bridge_service" not in step_names
+    assert "autostart" in step_names
     local.execute_steps(steps)
 
     cmds = [cmd for cmd, _ in runner.calls]
@@ -258,6 +264,32 @@ def test_non_macos_install_skips_app_bundles(tmp_path):
     )
     assert "install_apps" not in [s.name for s in steps]
     assert "bridge_service" in [s.name for s in steps]
+
+
+def test_macos_autostart_off_installs_per_user_bridge_service(tmp_path):
+    root = tmp_path / "repo"
+    state = root / ".omni-local"
+    root.mkdir()
+    runner = RecordingRunner()
+    steps = local.plan_install(
+        "atma",
+        root=root,
+        state=state,
+        uv="/usr/bin/uv",
+        bindir=Path("/pg/bin"),
+        env=local.runtime_env(state),
+        platform_name="darwin",
+        runner=runner,
+        status_runner=_fake_status_running,
+        apps_installer=lambda r, s, apps: None,
+        schedule_installer=lambda _: None,
+        autostart=False,
+        autostart_installer=lambda enabled: None,
+        service_installer=lambda: None,
+    )
+    step_names = [s.name for s in steps]
+    assert "bridge_service" in step_names
+    assert "autostart" in step_names
 
 
 def test_seed_owner_preserves_atma_owner_id_from_os_environ(tmp_path, monkeypatch):
@@ -434,7 +466,8 @@ def test_uninstall_purge_atma_profile_only_dumps_atma_db_and_removes_install_jso
         if tool == "pg_ctl" and "stop" in args:
             (state / "postgres/postmaster.pid").unlink(missing_ok=True)
 
-    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake_run, uid=501)
+    inst = uninstall.Install(root=root, state=state, home=home, bindir=Path("/pg/bin"), run=fake_run, uid=501,
+                               daemon_dir=tmp_path / "LaunchDaemons")
     backup = tmp_path / "backups" / "atma-backup"
     steps = uninstall.plan(inst, purge=True, backup=backup)
     for step in steps:

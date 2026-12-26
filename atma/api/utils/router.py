@@ -726,7 +726,7 @@ def resolve_tree_tag(
     """The tag id for a Soul Tree path, creating governed (not auto) tags for missing levels.
 
     Matches each level by normalized name under its parent (scoped by active ``tree_id`` when
-    migration 034 columns exist), recording canonical ``node_id`` on created tags.
+    migration 035 columns exist), recording canonical ``node_id`` on created tags.
     With ``create=False`` it only reads, and returns None when a level is missing.
     """
     from .governance import normalized

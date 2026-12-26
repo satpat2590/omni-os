@@ -3,10 +3,10 @@
 Atma is the growth core of Omni OS. You live as usual and enter what you do. Atma maps each task onto your Soul Tree, and completed tasks earn points that roll up the tree, coloring your soul. It runs on its own and as the built-in domain of Omni OS (see [what Omni OS is](../docs/OMNI-OS.md)). It is organized around three decoupled pillars:
 
 - **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
-- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`).
-- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim)). [Level exams](exams/README.md) test how good you are at a language or a subject such as CFA Level I, and prove study; Opt-Out Exams that award points are future work.
+- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml` indexing per-L1 shards under `atma/soul_tree/tree/`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-prototype-refresh`).
+- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores versioned evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim) and [Dokim architecture](../docs/DOKIM-ARCHITECTURE.md)). [Level exams](exams/README.md) test how good you are at a language or subject (such as Japanese, Hindi, CFA Level I, or Music Theory) and confirm study, while [Dokim mastery](../docs/DOKIM-MASTERY.md) tracks durable item recall, timed mastery quizzes, and opt-out placement.
 
-It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP bridge (`mcp/`), and a native Mac application.
+It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP and REST bridge (`mcp/`), an installable web PWA and cross-platform Omni Desktop app (`../web/` for macOS, Windows, and Linux), and a local macOS application (`../mac/`).
 
 ## CLI quickstart
 
@@ -22,6 +22,11 @@ atma tree sync                     # sync Soul Tree nodes into public.tags
 scripts/atma-classify eval         # evaluate hierarchical root -> leaf classification
 scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 ```
+
+## Atma Guiding Agent
+
+[Load the optional guide](guides/README.md) in Hermes, Pi or your own agent. It teaches from
+your Soul Tree, helps plan practice in Dharma and offers exams you take in Atma.
 
 ## Classification
 
@@ -47,8 +52,10 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 | `ATMA_CLASSIFIER` | `hierarchical` | `catalog` turns Soul Tree routing off: only activity catalog hits are tagged, with no model loaded. |
 | `ATMA_ACTIVITY_CATALOG` | unset | Catalog file to use; `""` turns the catalog off. Unset: the pack's catalog, else `activity_catalog.yaml` beside the Soul Tree YAML. |
 | `ATMA_DOKIM_GROUPS` | unset | Dokim groups file to use; `""` turns them off. Unset: the pack's `dokim_file`, else `dokim_groups.yaml` beside the Soul Tree YAML. |
-| `ATMA_CLASSIFIER_BACKEND` | `flat_fusion` | `flat_fusion` or `local` (both offline), `decision`, `llm`, or `module:Class`. Remote backends fall back to `local`. |
+| `ATMA_CLASSIFIER_BACKEND` | `flat_fusion` | `flat_fusion`, `onnx_flat`, `modern_discriminative`, or `local` (offline), `decision`, `llm`, `hosted`, or `module:Class`. Remote backends fall back to `local`. |
 | `ATMA_CLASSIFIER_NLP_DIR` | unset | ONNX encoder directory for the offline backends. Without it they match words only. |
+| `ATMA_DECIDER_URL` / `ATMA_DECIDER_MODEL` | unset | Optional loopback OpenAI-compatible tie-breaker server and model for `flat_fusion` close calls. |
+| `ATMA_ERRANDS` | `1` | `0` disables automatic errand detection at capture and in the daily pass. |
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
 | `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
@@ -110,10 +117,10 @@ recalculated. Whether the points are verified is Dokim's decision. The numbers l
 
 ## Structure
 
-* `soul_tree/` — version-controlled Soul Tree YAML (`omni_soul_tree.yaml`) and pure schema/validation/diff/sync operations (`schema.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
-* `cli.py` & `bin/atma` — CLI-first task, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
-* `api/` — domain logic, append-only SQL migrations (`000`–`013`), governed classification, swappable hierarchical classifiers (`api/utils/classifiers/`), routines, and optional FastAPI interface.
-* `mcp/` — scoped local MCP bridge and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).
+* `soul_tree/` — version-controlled Soul Tree index YAML (`omni_soul_tree.yaml`), per-L1 branch shards (`tree/<root>/<l1>.yaml`), and pure schema/validation/diff/sync/affinity operations (`schema.py`, `affinity.py`), kept separate from user tasks so Soul Trees are swappable and PR-editable (see `.agents/skills/atma-soul-tree/SKILL.md`).
+* `cli.py` & `bin/atma` — CLI-first Dharma, Dokim, mastery, plugin, migration, and Soul Tree interface (interactive terminal menus for humans, `--json` for agents and dashboards).
+* `api/` — domain logic, append-only SQL migrations (`000`–`033`; see `api/migrations/README.md`), governed classification, swappable Odin classifiers (`api/utils/classifiers/`), Dokim rules/exams/mastery, routines, and legacy FastAPI adapter.
+* `mcp/` — scoped local MCP and REST bridge (including OAuth 2.1, WebAuthn passkeys, exams/mastery routes, and `/api/host/*` gateway) and Telegram phone pilot. See [Atma MCP setup](mcp/README.md) and [Omni's data model](../docs/DATA-MODEL.md).
 
 ## Dharma calendar
 

@@ -42,4 +42,4 @@ When a routine still needs a check-in today, the desktop app posts one local not
 
 ## CI
 
-`.github/workflows/omni-desktop.yml` builds packages on path-filtered pull requests (`web/`, the desktop helper, this workflow, `VERSION`) so unrelated PRs do not take macOS runners. Tags publish macOS `.dmg`/`.app`, Windows `.msi`/`.exe`, and Linux `.AppImage`/`.deb`. Mobile jobs produce unsigned Android/iOS scaffolds.
+`.github/workflows/omni-desktop.yml` builds packages on path-filtered pull requests (`web/**`, `scripts/omni-desktop`, `scripts/updater_manifest.py`, this workflow, `VERSION`) so unrelated PRs do not take macOS runners. Tags publish macOS `.dmg`/`.app`, Windows `.msi`/`.exe`, and Linux `.AppImage`/`.deb`. Mobile jobs produce unsigned Android/iOS scaffolds.

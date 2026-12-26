@@ -6,16 +6,16 @@ description: How to inspect, edit, validate, audit, diff, sync, refine at scale,
 # Editing & Refining Atma's Soul Tree
 
 Atma's tag hierarchy is called the **Soul Tree**. Its canonical open-source catalog lives in
-`atma/soul_tree/omni_soul_tree.yaml` and is completely **decoupled from user tasks**
+`atma/soul_tree/omni_soul_tree.yaml` (indexing per-L1 branch shards under `atma/soul_tree/tree/<root>/<l1>.yaml`) and is completely **decoupled from user tasks**
 (`public.tasks` and `public.task_completions`). Contributors and agents evolve the Soul Tree via
 CLI commands and pull requests, while users can swap to custom Soul Tree files without losing task
 history.
 
 Both `atma/bin/atma tree ...` and `atma/bin/atma soul-tree ...` are supported interchangeably.
 
-## Schema Contract (v2, 100% Backwards-Compatible with v1)
+## Schema Contract (v2 / v3, 100% Backwards-Compatible with v1)
 
-Canonical Soul Tree YAML uses schema version `2` (loaders and validators accept both `1` and `2`):
+Canonical Soul Tree YAML uses schema version `2` or `3` (loaders and validators accept `1`, `2`, and `3`, in either a single file with `nodes:` or a top-level manifest declaring `shards:`):
 
 ```yaml
 version: 2
@@ -52,13 +52,14 @@ nodes:
 ```
 
 ### Schema Invariants (`atma soul-tree validate`)
-- `version` is `1` or `2` and `roots` are drawn from `physical`, `mental`, `financial`, `social`.
+- `version` is `1`, `2`, or `3` and `roots` are drawn from `physical`, `mental`, `financial`, `social`.
+- Optional per-root `depth_budgets` (`1..5`, default `3`) and Schema v3 typed `facets` (`genre`, `subject`, `medium`, `value`, `relationship`), `also_in`, and `tag_dependencies` are validated when present; `atma/bin/atma soul-tree affinity` computes person-affinity profiles over facets.
 - `root_descriptions` (when present) maps declared roots to either a non-empty string or `{description, outcome}`.
 - Every node has a unique canonical slug `id` of the form `<category>/<slug>` (L1) or `<parent>/<slug>` (nested), lowercase hyphenated segments only.
 - Every `parent` exists in the same `category` with no cycles.
 - Sibling names under the same parent are unique (case-insensitive) and at most 50 characters.
 - Every node has a non-empty `description`, first-person `outcome` hypothesis, valid `includes`/`excludes` string lists, and valid `examples`.
-- Content in `omni_soul_tree.yaml` must stay 100% neutral and public (no personal names, emails, machine paths, or private domains).
+- **Content hygiene:** Content in `omni_soul_tree.yaml` and `atma/soul_tree/tree/**/*.yaml` must stay 100% neutral and public (no personal names, emails, machine paths, or private domains).
 - The activity catalog shipped beside the tree (`activity_catalog.yaml`, or a pack manifest's `catalog_file`) is checked too: every entry's `nodes` must exist in the tree (an errand lists none), phrases and aliases must not repeat or collide on content words, and `cadence` hints must be schedules Atma can read. Renaming, moving or removing a node therefore fails `validate` until the catalog is updated (bump its `revision`). `--catalog PATH` checks another file; `--no-catalog` checks the tree alone.
 
 ### Structural & Semantic Hygiene (`atma soul-tree audit --strict [--semantic]`)
@@ -80,9 +81,9 @@ Soul Tree curation runs under a dedicated 3-layer isolation stack:
    - `hooks/guard_scope.py` (`PreToolUse`): enforces the allowlist/denylist in `.agents/agents/soul-tree/manifest.yaml` (including blocking edits to `atma/soul_tree/AGENTS.md`) and hard-blocks live owner home paths, `~/.config/omni/*.env`, `launchctl`, and direct commits to `main`.
    - `hooks/post_edit_validate.py` (`PostToolUse`): runs fast `atma soul-tree validate` after every Soul Tree YAML edit.
    - `hooks/stop_audit_gate.py` (`Stop`): blocks completion if any dirty Soul Tree YAML fails `validate` or `audit --strict`.
-   - Non-self-grading 4-role subagents (`soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`) and focused skills (`soul-tree-probe`, `soul-tree-curate`, `soul-tree-audit`, `soul-tree-retrain`) linked from `.agents/skills/soul-tree-*`.
+   - Non-self-grading 5-role subagents (`soul-tree-tester`, `soul-tree-triager`, `soul-tree-curator`, `soul-tree-auditor`, `soul-tree-trainer`) and focused skills (`soul-tree-probe`, `soul-tree-curate`, `soul-tree-audit`, `soul-tree-retrain`) linked from `.agents/skills/soul-tree-*`.
 2. **Folder-Local Rules, Scope Manifest & Scoped Dispatch (`atma/soul_tree/AGENTS.md`, `.agents/agents/soul-tree/`):**
-   - `atma/soul_tree/AGENTS.md` is auto-loaded by CLI harnesses working in `atma/soul_tree/` and embeds the Skill Routing Table, 4-role split, live probe loop, and Kanban-first triage contract.
+   - `atma/soul_tree/AGENTS.md` is auto-loaded by CLI harnesses working in `atma/soul_tree/` and embeds the Skill Routing Table, 5-role split, live probe loop, and Kanban-first triage contract.
    - `.agents/agents/soul-tree/manifest.yaml` is the single source of truth for `allowed_globs`, `denied_globs` (including `atma/soul_tree/AGENTS.md`), `verification_cmds`, and `drift_policy`.
    - Dispatch any supported harness (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`, `dsh`) with `omni dispatch plan <card> --harness <harness>` (auto-activates `--profile soul-tree` and `OMNI_SCOPE=soul-tree` for cards with `domain=soul-tree`):
      ```bash
@@ -93,7 +94,7 @@ Soul Tree curation runs under a dedicated 3-layer isolation stack:
 
 ## Dual-Hash Snapshots, 3-Tier Drift Policy & Expand-Check
 
-Track structural (`structure_hash`, byte-identical to `compute_tree_hash`) and canonical YAML (`content_hash`) drift against `atma/soul_tree/snapshots/v2-baseline.json` using `atma/soul_tree/drift_policy.yaml`:
+Track structural (`structure_hash`, byte-identical to `compute_tree_hash`) and canonical YAML (`content_hash`) drift against `atma/soul_tree/snapshots/latest.json` (`--against latest`) using `atma/soul_tree/drift_policy.yaml`:
 
 - **Tier 0 (`tier_0_reembed`):** Minor rubric/example refinements only -> zero-retrain instant re-embed (`validate`, `audit --strict --semantic`, `eval`).
 - **Tier 1 (`tier_1_prototype_refresh`):** Moderate additions, limited renames/moves, or rubric churn -> `expand-check`, `scripts/atma-train --backend prototype_head`, `scripts/atma-classify calibrate`, and `eval`.
@@ -116,7 +117,7 @@ Use this repeatable loop whenever expanding domains, splitting overloaded nodes,
    - Review classifier confusion tables and per-case errors (`scripts/atma-classify eval --benchmark real --json`) to identify semantic collisions, missing domains, or overloaded catch-all nodes.
 2. **Design clean, non-overlapping boundaries**
    - Decide whether to **expand** (add >= 2 sibling children so no 1-child chain is formed), **split** an overloaded node, or **fold** a narrow 1-child leaf into its parent.
-   - Never add speculative or overlapping buckets that compete with core roots (for example, business/venture nodes do not belong under `financial`).
+   - Never add speculative or overlapping buckets that blur root boundaries (for example, keep business execution under `financial/entrepreneurship-and-business` distinct from analytical study under `mental/business-and-strategy`, and keep everyday chores out of growth roots).
    - Write crisp **contrastive rubrics**:
      - `includes`: 2–3 concrete scope statements naming representative activities, artifacts, or exam/problem patterns.
      - `excludes`: 2–3 explicit boundary statements pointing to the nearest colliding sibling or cross-branch node ID (e.g., `(use mental/computer-science/software-engineering/devops-and-tooling)`).
@@ -157,10 +158,10 @@ atma/bin/atma soul-tree show --json
 atma/bin/atma soul-tree validate --json
 atma/bin/atma soul-tree audit --strict
 atma/bin/atma soul-tree audit --strict --semantic --embed-threshold 0.78 --json
-atma/bin/atma soul-tree snapshot --tag v2-baseline --json
-atma/bin/atma soul-tree snapshot --tag v2-trained --mark-trained --manifest path/to/manifest.json --json
-atma/bin/atma soul-tree drift --against v2-baseline --json
-atma/bin/atma soul-tree expand-check --against v2-baseline --json
+atma/bin/atma soul-tree snapshot --tag pack-baseline --json
+atma/bin/atma soul-tree snapshot --tag pack-trained --mark-trained --manifest path/to/manifest.json --json
+atma/bin/atma soul-tree drift --against latest --json
+atma/bin/atma soul-tree expand-check --against latest --json
 ```
 
 ### Mutate Nodes
