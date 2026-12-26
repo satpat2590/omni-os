@@ -49,6 +49,7 @@ import dharma_routes
 import exam_routes
 import host_routes
 import mastery_routes
+import oauth_http
 from bridge_registry import (
     NotFound,
     Operation,
@@ -119,6 +120,9 @@ PUBLIC_PATHS = (
     "/api/auth/login",
     "/api/openapi.json",
     "/api/calendar.ics",        # calendar apps can't send a bearer token: its handler checks ?key=
+    "/oauth/register",
+    "/oauth/authorize",
+    "/oauth/token",
 )
 # MCP clients probe these after a 401. They must not themselves require a bearer token,
 # or OAuth-discovery clients close the connection before a pre-issued credential can be used.
@@ -126,11 +130,6 @@ OAUTH_DISCOVERY_PREFIXES = (
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-authorization-server",
     "/.well-known/openid-configuration",
-)
-OAUTH_UNAVAILABLE = (
-    "This Atma bridge uses pre-issued bearer credentials, not OAuth. "
-    "Send Authorization: Bearer with a granted connection, or pair at POST /api/pair. "
-    "See /.well-known/atma."
 )
 # The app's own files are public too: it holds no data until it pairs, and every /api call it makes
 # carries its credential.
@@ -1097,8 +1096,11 @@ class Authenticate:
                 raise PermissionError
             await asyncio.to_thread(connections.read_identity, value)
         except PermissionError:
+            request = Request(scope, receive)
+            metadata = _base_url(request) + "/.well-known/oauth-protected-resource"
+            challenge = f'Bearer realm="atma", resource_metadata="{metadata}", scope="read"'
             response = JSONResponse({"error":"Valid Atma connection required"}, status_code=401,
-                                    headers={"WWW-Authenticate":'Bearer realm="atma"'})
+                                    headers={"WWW-Authenticate": challenge})
             return await response(scope, receive, send)
         ctx = http_token.set(value)
         try:
@@ -1207,7 +1209,9 @@ def discovery_body(base, env=None):
             "auth": {"scheme": "bearer", "header": "Authorization",
                      "pairing": {"url": base + "/api/pair", "method": "POST", "body": {"code": "XXXXX-XXXXX"}},
                      "password": {"url": base + "/api/auth/login", "method": "POST",
-                                  "status_url": base + "/api/auth/status"}},
+                                  "status_url": base + "/api/auth/status"},
+                     "oauth": {"protected_resource": base + "/.well-known/oauth-protected-resource",
+                               "authorization_server": base + "/.well-known/oauth-authorization-server"}},
             "permissions": sorted(connections.PERMISSIONS),
             "tls": ({"private_ca": base + "/.well-known/atma/ca.pem", "fingerprint": fingerprint(ca.read_text())}
                     if ca else {"private_ca": None})}
@@ -1227,19 +1231,17 @@ async def well_known_ca(request: Request):
 
 
 async def oauth_protected_resource(request: Request):
-    """RFC 9728 metadata for clients that probe after a 401. This bridge is not an OAuth AS."""
-    base = _base_url(request)
-    return JSONResponse({
-        "resource": base + "/mcp",
-        "bearer_methods_supported": ["header"],
-        "resource_name": "Atma",
-        "resource_documentation": base + "/.well-known/atma",
-    }, headers={"Cache-Control": "no-store"})
+    """RFC 9728 metadata: this bridge is a bearer resource with a local authorization server."""
+    from utils import oauth
+    return JSONResponse(oauth.protected_resource_metadata(_base_url(request)),
+                        headers={"Cache-Control": "no-store"})
 
 
-async def oauth_authorization_server(_request: Request):
-    """OAuth is not offered; answer discovery with a JSON 404 instead of a credential challenge."""
-    return JSONResponse({"error": OAUTH_UNAVAILABLE}, status_code=404, headers={"Cache-Control": "no-store"})
+async def oauth_authorization_server(request: Request):
+    """RFC 8414 metadata. Also served at OpenID discovery so MCP clients can find PKCE support."""
+    from utils import oauth
+    return JSONResponse(oauth.authorization_server_metadata(_base_url(request)),
+                        headers={"Cache-Control": "no-store"})
 
 
 class Throttle:
@@ -1268,6 +1270,7 @@ class Throttle:
 
 PAIRING = Throttle()
 LOGIN = Throttle()
+CONSENT = Throttle()
 
 
 def _client_address(request: Request):
@@ -2077,13 +2080,14 @@ def operations() -> list[Operation]:
 
 
 def oauth_discovery_routes():
-    """Public OAuth well-known URLs. Kept off the REST/OpenAPI surface: this bridge is not an OAuth AS."""
+    """Public OAuth well-known URLs and the authorization-server endpoints."""
     return [
         Route("/.well-known/oauth-protected-resource", oauth_protected_resource, methods=["GET"]),
         Route("/.well-known/oauth-protected-resource/{path:path}", oauth_protected_resource, methods=["GET"]),
         Route("/.well-known/oauth-authorization-server", oauth_authorization_server, methods=["GET"]),
         Route("/.well-known/oauth-authorization-server/{path:path}", oauth_authorization_server, methods=["GET"]),
         Route("/.well-known/openid-configuration", oauth_authorization_server, methods=["GET"]),
+        *oauth_http.routes(),
     ]
 
 

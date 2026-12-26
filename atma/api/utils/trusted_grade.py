@@ -11,7 +11,7 @@ from typing import Any, Dict, Mapping, MutableMapping, Optional, Sequence
 
 TRUSTED_GRADERS = frozenset({"atma_exams", "atma_quiz", "atma_mastery"})
 STUDY_SIGNALS = frozenset({"study_session", "quiz_session"})
-SCORE_FIELDS = ("score", "passed", "correct", "accuracy")
+SCORE_FIELDS = ("score", "passed", "correct", "accuracy", "eligible_correct", "eligible_items")
 
 
 def normalize(text: str) -> str:
@@ -34,6 +34,7 @@ def derive_from_graded(responses: Sequence[Mapping[str, Any]]) -> Dict[str, Any]
     """Recompute attempted/correct/score/passed from first graded responses."""
     attempted = 0
     correct = 0
+    first: Dict[str, tuple[bool, bool]] = {}
     skills: Dict[str, Dict[str, Any]] = {}
     for row in responses:
         if not isinstance(row, Mapping):
@@ -50,6 +51,9 @@ def derive_from_graded(responses: Sequence[Mapping[str, Any]]) -> Dict[str, Any]
             if accepted:
                 ok = grade_response(accepted, row.get("response"))
         correct += bool(ok)
+        item_id = str(row.get("item_id") or "")
+        if item_id and item_id not in first:
+            first[item_id] = (bool(ok), bool(row.get("hinted")))
         skill = str(row.get("skill") or row.get("objective_id") or "")
         if skill:
             tally = skills.setdefault(skill, {"attempted": 0, "correct": 0})
@@ -58,9 +62,14 @@ def derive_from_graded(responses: Sequence[Mapping[str, Any]]) -> Dict[str, Any]
     score = round(100.0 * correct / attempted, 2) if attempted else 0.0
     for tally in skills.values():
         tally["passed"] = tally["attempted"] > 0 and (100 * tally["correct"] >= 80 * tally["attempted"])
+    eligible = {item: right for item, (right, hinted) in first.items() if not hinted}
     return {
         "attempted": attempted,
         "correct": correct,
+        "responses": attempted,
+        "distinct_items": len(first) or attempted,
+        "eligible_items": len(eligible),
+        "eligible_correct": sum(eligible.values()),
         "score": score,
         "passed": attempted > 0 and score >= 80,
         "skills": skills,
@@ -85,7 +94,10 @@ def apply_trusted_metrics(provider_id: str, signal_type: str, metrics: Mapping[s
         derived = derive_from_graded(graded)
         skills = dict(out.get("skills") or {})
         skills.update(derived["skills"])
-        out.update({k: derived[k] for k in ("attempted", "correct", "score", "passed", "grading")})
+        out.update({k: derived[k] for k in (
+            "attempted", "correct", "score", "passed", "grading",
+            "responses", "distinct_items", "eligible_items", "eligible_correct",
+        )})
         if skills:
             out["skills"] = skills
         out["untrusted_score"] = False

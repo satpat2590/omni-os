@@ -23,7 +23,7 @@ Japanese nodes are `dual` with `mastery_requires_assessment: true`.
 - Prerequisites use governance edges and an 80 / full-coverage unlock. Milestone gates also require freshness.
 - Subtree rank uses the curriculum's required objectives. Parent and child scores are never summed.
 
-Curriculum: `atma/curricula/japanese.yaml`. Migration `030_mastery.sql`.
+Curriculum: `atma/curricula/japanese.yaml`. Migration `031_mastery.sql`.
 
 ## Credit and grading
 

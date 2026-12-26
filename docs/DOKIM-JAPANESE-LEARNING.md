@@ -1,7 +1,7 @@
 # Japanese learning and Dokim progression
 
-Level exams and the `study_session` signal exist: see [Level exams](../atma/exams/README.md). The daily
-practice, item recall and mastery described below do not.
+Level exams and the `study_session` signal exist: see [Level exams](../atma/exams/README.md).
+Daily practice, item recall and mastery are implemented in [Dokim mastery](DOKIM-MASTERY.md).
 
 Runtime mastery, evidence adapters, placement and agent-asked fallback live in
 [Dokim mastery](DOKIM-MASTERY.md) (OMNI-176 / OMNI-204 / OMNI-41 / OMNI-326).
@@ -288,3 +288,9 @@ accepted romanization variants; accessibility variants and modality equivalences
 handwriting/speech; external-provider trust levels; and empirically calibrated review intervals.
 Keep defaults explicit in a versioned local curriculum so another language can reuse the engine
 without copying Japanese-specific branches into Dharma or Dokim code.
+
+## Executable review samples
+
+See [Japanese Dokim review](DOKIM-JAPANESE-REVIEW.md) for synthetic sample tasks,
+actual disposable-database completions, a test-only retention model, and observed
+production gaps. The examples do not enable a live learning verifier.
