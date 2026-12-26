@@ -39,6 +39,7 @@ def make_repo(tmp_path):
     (web / "package.json").write_text("{}\n")
     (web / "package-lock.json").write_text('{"lockfileVersion": 3}\n')
     (web / "index.html").write_text("<!doctype html><head></head><body></body>\n")
+    (root / "VERSION").write_text("1.2.3\n")
     (root / "README").write_text("readme\n")
     git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
@@ -91,7 +92,10 @@ def test_rebuilds_when_web_changes_and_skips_when_it_does_not(tmp_path):
     assert all(env == sha for _, env in log)
     index = (root / "web" / "dist" / "index.html").read_text()
     assert f'content="{sha}"' in index and "built" in index
-    assert json.loads((root / "web" / "dist" / "build.json").read_text()) == {"commit": sha}
+    assert json.loads((root / "web" / "dist" / "build.json").read_text()) == {
+        "commit": sha,
+        "release": "1.2.3",
+    }
     assert (root / "web" / "dist" / "assets" / "app.js").read_text() == "ok\n"
     assert not (root / "web" / ".dist-staging").exists()
     status = web_build.bundle_status(root, root / "web" / "dist")

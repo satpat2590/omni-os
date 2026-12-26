@@ -11,10 +11,10 @@ uncommitted edits. ``--force`` rebuilds anyway.
 A failed ``npm ci`` or web build exits non-zero and leaves the previous ``web/dist`` in place.
 Do not restart the bridge after that: it would keep serving the old bundle.
 
-The stamp is the git SHA the bundle was built from (``<meta name="omni-build">`` and
-``web/dist/build.json``). ``GET /.well-known/atma`` reports that SHA as ``web_build`` and the
-checkout HEAD as ``commit``. ``web_stale`` is true when this checkout's ``web/`` no longer
-matches the stamp.
+The stamp is the git SHA and release the bundle was built from (``<meta name="omni-build">``,
+and the ``commit`` and ``release`` fields in ``web/dist/build.json``). ``GET /.well-known/atma``
+reports that SHA as ``web_build`` and the checkout HEAD as ``commit``. ``web_stale`` is true
+when this checkout's ``web/`` no longer matches the stamp.
 
 Runs on the system python3, with no third-party packages.
 """
@@ -103,15 +103,26 @@ def stamp_index(html: str, commit: str) -> str:
     return f"{html}{suffix}{meta}\n"
 
 
-def stamp_dist(dist: Path, commit: str) -> None:
-    """Write the build id into ``dist/index.html`` and ``dist/build.json``."""
+def stamp_dist(dist: Path, commit: str, release: str | None = None) -> None:
+    """Write the build id and release into ``dist/index.html`` and ``dist/build.json``."""
     index = dist / "index.html"
     if not index.is_file():
         raise WebBuildFailed(
             "web build failed: it produced no index.html. Refusing to publish a bundle."
         )
     index.write_text(stamp_index(index.read_text(encoding="utf-8"), commit), encoding="utf-8")
-    (dist / "build.json").write_text(json.dumps({"commit": commit}) + "\n", encoding="utf-8")
+    (dist / "build.json").write_text(
+        json.dumps({"commit": commit, "release": release}) + "\n", encoding="utf-8"
+    )
+
+
+def _release(root: Path) -> str | None:
+    """The release this checkout's ``VERSION`` names, or None when it has no release file."""
+    try:
+        value = (root / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return value or None
 
 
 def _same_web_tree(root: Path, *revs: str) -> bool | None:
@@ -256,7 +267,7 @@ def update_web(root: Path, *, force: bool = False, npm: str | None = None, runne
         shutil.rmtree(staging)
     try:
         _npm(web, npm, staging, head, runner)
-        stamp_dist(staging, head)
+        stamp_dist(staging, head, _release(root))
         _publish(web, staging)
     finally:
         if staging.exists():

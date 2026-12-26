@@ -100,6 +100,9 @@ def test_symlinks_are_refused(repo, tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="the fake npm is a shell script")
 def test_the_app_is_built_from_the_committed_sources(repo, tmp_path):
+    (repo / "VERSION").write_text("9.9.9\n")
+    sh("git", "add", "VERSION", cwd=repo)
+    sh("git", "commit", "-q", "-m", "version", cwd=repo)
     npm = tmp_path / "npm"
     npm.write_text('#!/bin/sh\necho "$@" >> "$NPM_LOG"\n'
                    'if [ "$1" = run ]; then mkdir -p dist/assets && cat package.json > dist/index.html '
@@ -120,8 +123,9 @@ def test_the_app_is_built_from_the_committed_sources(repo, tmp_path):
     assert b'"edited"' not in index and index.startswith(b"{}\n")
     assert f'name="omni-build" content="{commit}"'.encode() in index
     build_meta = json.loads(next(v for k, v in data.items() if k.endswith("/web/dist/build.json")))
-    assert build_meta == {"commit": commit}
+    assert build_meta == {"commit": commit, "release": "9.9.9"}
     manifest = json.loads(next(v for k, v in data.items() if k.endswith("/MANIFEST.json")))
+    assert manifest["version"] == f"9.9.9+{commit[:7]}"
     assert manifest["web"] is True and "web/dist/assets/app.js" in manifest["files"]
     assert manifest["files"]["web/dist/build.json"]
     assert again[0].read_bytes() == tarball.read_bytes()
