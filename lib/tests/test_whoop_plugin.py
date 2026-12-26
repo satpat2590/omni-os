@@ -20,10 +20,18 @@ def test_whoop_manifest_and_atma_compat():
     assert m.id == "whoop"
     assert m.auth.kind == "oauth2"
     assert m.auth.env_vars == ("OMNI_PLUGIN_WHOOP_ACCESS_TOKEN",)
-    assert m.stream_names() == ("workouts", "cycles", "recovery")
+    assert m.stream_names() == ("workouts", "cycles", "recovery", "sleep")
+    assert m.default_streams() == ("workouts", "cycles", "recovery", "sleep")
+    assert {s.name: s.record_type for s in m.streams} == {
+        "workouts": "workout",
+        "cycles": "daily_hr",
+        "recovery": "recovery",
+        "sleep": "sleep",
+    }
+    assert "read:sleep" in m.auth.scopes
     assert m.atma_compat.compatible is True
     assert m.atma_compat.dokim_sources == ("whoop",)
-    assert m.atma_compat.signal_types == ("workout", "daily_hr", "recovery")
+    assert m.atma_compat.signal_types == ("workout", "daily_hr", "recovery", "sleep")
     assert "physical/movement" in m.atma_compat.suggested_subtrees
 
 
@@ -249,7 +257,7 @@ def test_whoop_pull_errors():
     assert not r_401.ok and "401" in r_401.errors[0]
 
     # Unknown stream
-    r_bad = plugin.pull(_cfg(streams=("sleep_invalid",)), {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"})
+    r_bad = plugin.pull(_cfg(streams=("not_a_stream",)), {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"})
     assert not r_bad.ok and "unknown WHOOP stream" in r_bad.errors[0]
 
 
@@ -282,12 +290,13 @@ def test_whoop_uses_v2_endpoints_only():
         "OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok",
         "OMNI_PLUGIN_WHOOP_API_BASE": "https://mock.whoop.local",
     }
-    assert plugin.pull(_cfg(streams=("workouts", "cycles", "recovery")), env).ok
+    assert plugin.pull(_cfg(streams=("workouts", "cycles", "recovery", "sleep")), env).ok
     assert plugin.health_check(_cfg(), env).ok
     assert seen == [
         "/v2/activity/workout",
         "/v2/cycle",
         "/v2/recovery",
+        "/v2/activity/sleep",
         "/v2/user/profile/basic",
     ]
     assert not any(path.startswith("/v1/") for path in seen)
@@ -739,3 +748,263 @@ def test_whoop_late_workout_before_cursor_fetched_within_overlap():
     assert seen_starts == ["2026-04-01T05:19:00Z"]
     # Cursor must never move backward when only older records are returned in the overlap window
     assert res.next_cursor["last_sync_at"] == "2026-04-02T05:19:00Z"
+
+
+def _sleep_payload(
+    *,
+    sleep_id: str,
+    start: str,
+    end: str,
+    cycle_id: int = 5001,
+    nap: bool = False,
+) -> dict:
+    return {
+        "id": sleep_id,
+        "cycle_id": cycle_id,
+        "user_id": 9012,
+        "score_state": "SCORED",
+        "nap": nap,
+        "start": start,
+        "end": end,
+        "score": {
+            "stage_summary": {
+                "total_in_bed_time_milli": 28_800_000,
+                "total_awake_time_milli": 1_800_000,
+                "total_light_sleep_time_milli": 14_400_000,
+                "total_slow_wave_sleep_time_milli": 7_200_000,
+                "total_rem_sleep_time_milli": 5_400_000,
+                "sleep_cycle_count": 4,
+                "disturbance_count": 8,
+            },
+            "respiratory_rate": 15.5,
+            "sleep_performance_percentage": 92,
+            "sleep_consistency_percentage": 88,
+            "sleep_efficiency_percentage": 91.25,
+        },
+    }
+
+
+def test_whoop_sleep_ingestion_normalizes_stages_and_metrics():
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        if parsed.path.endswith("/v2/activity/sleep"):
+            return 200, {
+                "records": [
+                    _sleep_payload(
+                        sleep_id="123e4567-e89b-12d3-a456-426614174000",
+                        start="2026-04-01T02:00:00Z",
+                        end="2026-04-01T10:00:00Z",
+                    )
+                ],
+                "next_token": None,
+            }
+        raise AssertionError(f"unexpected URL: {url}")
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("sleep",)),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+        since=datetime(2026, 4, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert res.ok and res.counts == {"sleep": 1}
+    rec = res.records[0]
+    assert rec.stream == "sleep"
+    assert rec.record_type == "sleep"
+    assert rec.external_id == "sleep:123e4567-e89b-12d3-a456-426614174000"
+    assert rec.observed_at == datetime(2026, 4, 1, 2, 0, tzinfo=timezone.utc)
+    assert rec.ended_at == datetime(2026, 4, 1, 10, 0, tzinfo=timezone.utc)
+    n = rec.normalized
+    assert n["duration_min"] == 480.0
+    assert n["in_bed_min"] == 480.0
+    assert n["awake_min"] == 30.0
+    assert n["light_sleep_min"] == 240.0
+    assert n["slow_wave_sleep_min"] == 120.0
+    assert n["rem_sleep_min"] == 90.0
+    assert n["asleep_min"] == 450.0
+    assert n["sleep_cycle_count"] == 4
+    assert n["disturbance_count"] == 8
+    assert n["respiratory_rate"] == 15.5
+    assert n["sleep_performance_pct"] == 92.0
+    assert n["sleep_efficiency_pct"] == 91.25
+    assert n["sleep_consistency_pct"] == 88.0
+    assert n["nap"] is False
+    assert n["cycle_id"] == 5001
+    assert n["score_state"] == "SCORED"
+
+
+def test_whoop_cycles_keep_canonical_daily_hr_record_type():
+    """Stream name is the WHOOP collection; record_type stays the shared daily_hr type."""
+
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        if parsed.path.endswith("/v2/cycle"):
+            return 200, {
+                "records": [
+                    {
+                        "id": 5001,
+                        "start": "2026-04-01T05:00:00Z",
+                        "end": "2026-04-02T05:00:00Z",
+                        "score": {
+                            "strain": 12.0,
+                            "average_heart_rate": 70,
+                            "max_heart_rate": 160,
+                            "kilojoule": 8000.0,
+                        },
+                    }
+                ],
+                "next_token": None,
+            }
+        raise AssertionError(f"unexpected URL: {url}")
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("cycles",)),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+    )
+    assert res.ok and len(res.records) == 1
+    rec = res.records[0]
+    assert rec.stream == "cycles"
+    assert rec.record_type == "daily_hr"
+    assert rec.external_id == "cycle:5001"
+
+
+def test_whoop_cursor_pagination_follows_next_token_across_pages():
+    calls = []
+
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        calls.append(qs)
+        token = qs.get("nextToken", [None])[0]
+        assert parsed.path.endswith("/v2/activity/sleep")
+        if token is None:
+            return 200, {
+                "records": [
+                    _sleep_payload(
+                        sleep_id="sleep-page-1",
+                        start="2026-04-02T02:00:00Z",
+                        end="2026-04-02T09:00:00Z",
+                    )
+                ],
+                "next_token": "cursor-2",
+            }
+        if token == "cursor-2":
+            return 200, {
+                "records": [
+                    _sleep_payload(
+                        sleep_id="sleep-page-2",
+                        start="2026-04-01T02:00:00Z",
+                        end="2026-04-01T09:30:00Z",
+                    )
+                ],
+                "nextToken": "cursor-3",
+            }
+        assert token == "cursor-3"
+        return 200, {
+            "records": [
+                _sleep_payload(
+                    sleep_id="sleep-page-3",
+                    start="2026-03-31T03:00:00Z",
+                    end="2026-03-31T10:00:00Z",
+                    nap=True,
+                )
+            ],
+            "next_token": None,
+        }
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("sleep",), options={"page_limit": 1}),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+        since=datetime(2026, 3, 31, 0, 0, tzinfo=timezone.utc),
+    )
+    assert res.ok and res.counts == {"sleep": 3}
+    assert [r.external_id for r in res.records] == [
+        "sleep:sleep-page-1",
+        "sleep:sleep-page-2",
+        "sleep:sleep-page-3",
+    ]
+    assert res.records[2].normalized["nap"] is True
+    assert len(calls) == 3
+    assert "nextToken" not in calls[0]
+    assert calls[1]["nextToken"] == ["cursor-2"]
+    assert calls[2]["nextToken"] == ["cursor-3"]
+    assert all(c["limit"] == ["1"] for c in calls)
+    assert all(c["start"] == ["2026-03-31T00:00:00Z"] for c in calls)
+
+
+def test_whoop_offset_pagination_follows_next_offset_across_pages():
+    calls = []
+
+    def transport(method, url, headers, timeout):
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        calls.append(qs)
+        offset = int(qs.get("offset", ["0"])[0])
+        assert parsed.path.endswith("/v2/cycle")
+        pages = {
+            0: (
+                [
+                    {
+                        "id": 1,
+                        "start": "2026-04-03T05:00:00Z",
+                        "end": "2026-04-04T05:00:00Z",
+                        "score": {"average_heart_rate": 70, "max_heart_rate": 150},
+                    }
+                ],
+                1,
+            ),
+            1: (
+                [
+                    {
+                        "id": 2,
+                        "start": "2026-04-02T05:00:00Z",
+                        "end": "2026-04-03T05:00:00Z",
+                        "score": {"average_heart_rate": 71, "max_heart_rate": 151},
+                    }
+                ],
+                2,
+            ),
+            2: (
+                [
+                    {
+                        "id": 3,
+                        "start": "2026-04-01T05:00:00Z",
+                        "end": "2026-04-02T05:00:00Z",
+                        "score": {"average_heart_rate": 72, "max_heart_rate": 152},
+                    }
+                ],
+                None,
+            ),
+        }
+        records, next_offset = pages[offset]
+        payload = {"records": records, "offset": offset}
+        if next_offset is not None:
+            payload["next_offset"] = next_offset
+        return 200, payload
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("cycles",), options={"page_limit": 1}),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+        since=datetime(2026, 4, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert res.ok and res.counts == {"cycles": 3}
+    assert [r.external_id for r in res.records] == ["cycle:1", "cycle:2", "cycle:3"]
+    assert all(r.record_type == "daily_hr" for r in res.records)
+    assert len(calls) == 3
+    assert "offset" not in calls[0]
+    assert calls[1]["offset"] == ["1"]
+    assert calls[2]["offset"] == ["2"]
+
+
+def test_whoop_page_limit_is_clamped_to_api_max():
+    seen_limits = []
+
+    def transport(method, url, headers, timeout):
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        seen_limits.append(qs.get("limit", [None])[0])
+        return 200, {"records": [], "next_token": None}
+
+    res = WhoopPlugin(transport=transport).pull(
+        _cfg(streams=("workouts",), options={"page_limit": 100}),
+        {"OMNI_PLUGIN_WHOOP_ACCESS_TOKEN": "tok"},
+    )
+    assert res.ok
+    assert seen_limits == ["25"]

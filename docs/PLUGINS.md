@@ -12,7 +12,7 @@ lib/src/omnikit/plugins/            Shared zero-hard-dep SDK & providers
 ├── registry.py                     Plugin discovery & built-in provider auto-registration
 ├── storage.py                      RecordSink, JsonlDumpSink, PostgresSink, CompositeSink
 └── providers/
-    ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery)
+    ├── whoop.py                    WHOOP Developer API v2 (workouts, cycles -> daily_hr, recovery, sleep)
     ├── apple_health.py             Apple Health XML/JSON local export (workouts, daily_hr)
     ├── google_drive.py             Google Drive API v3 (files -> document_activity, changes -> file_change)
     └── spotify.py                  Spotify Web API v1 (v2.0.0: 15 streams, OAuth PKCE, per-stream clocks & retention)
@@ -117,18 +117,25 @@ loaded by `omni-svc`.
 - **Health check**: `GET {api_base}/v2/user/profile/basic` (classifies `ok`, `auth_missing`,
   `auth_expired`, `rate_limited`, `unreachable`, `error`)
 - **Endpoints**: `workouts` -> `GET /v2/activity/workout`, `cycles` -> `GET /v2/cycle`,
-  `recovery` -> `GET /v2/recovery` (paginated with `limit`, `start`, `nextToken`)
+  `recovery` -> `GET /v2/recovery`, `sleep` -> `GET /v2/activity/sleep` (paginated with
+  `limit` ≤ 25, `start`, and `nextToken`; `offset`/`next_offset` is followed when a
+  response uses offset pagination)
 - **Streams & canonical `record_type`s**:
   - `workouts` -> `workout`: `duration_min`, `strain`, `sport_id`, `sport`, `avg_hr_bpm`,
     `max_hr_bpm`, `kilojoules`, `zone_duration_ms`, `elevated_minutes` (derived from HR zones 2–5;
     reads v2 `score.zone_durations`, falling back to legacy `score.zone_duration`)
   - `cycles` -> `daily_hr`: `cycle_id`, `avg_hr_bpm`, `max_hr_bpm`, `resting_hr_bpm`,
     `hr_delta_bpm` (`max_hr_bpm - resting_hr_bpm`, joined across `cycles` + `recovery` by
-    `cycle_id`), `strain`, `kilojoules`, `elevated_minutes` (`null`)
+    `cycle_id`), `strain`, `kilojoules`, `elevated_minutes` (`null`). The stream name is the
+    WHOOP collection; the canonical `record_type` stays `daily_hr` so Dokim and Apple Health
+    share one type.
   - `recovery` -> `recovery`: `cycle_id`, `recovery_score`, `resting_hr_bpm`, `hrv_rmssd_milli`,
     `spo2_percentage`
+  - `sleep` -> `sleep`: `duration_min`, `asleep_min`, stage minutes (`light_sleep_min`,
+    `slow_wave_sleep_min`, `rem_sleep_min`, `awake_min`, `in_bed_min`), `sleep_performance_pct`,
+    `sleep_efficiency_pct`, `respiratory_rate`. Requires OAuth scope `read:sleep`.
 - **Atma / Dokim compatibility**: `dokim_sources=["whoop"]`,
-  `signal_types=["workout", "daily_hr", "recovery"]`,
+  `signal_types=["workout", "daily_hr", "recovery", "sleep"]`,
   `suggested_subtrees=["physical", "physical/movement", "physical/sleep-and-recovery"]`
 
 ### Apple Health (`apple_health`)
@@ -223,7 +230,7 @@ Manage plugins from the CLI:
 omni-svc omni plugin list
 
 # Enable WHOOP with default Omni DB sink and Atma consumer
-omni-svc omni plugin enable whoop --streams workouts,cycles,recovery --schedule "every 30m" --consumers atma
+omni-svc omni plugin enable whoop --streams workouts,cycles,recovery,sleep --schedule "every 30m" --consumers atma
 
 # Configure a composite sink (Omni DB + deduped JSONL archive)
 omni-svc omni plugin config whoop \

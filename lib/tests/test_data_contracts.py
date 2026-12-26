@@ -56,7 +56,9 @@ def test_builtin_contracts_registered() -> None:
     assert "spotify" in contracts
     assert get_data_contract("whoop") is WHOOP_DATA_CONTRACT
     assert get_data_contract("spotify") is SPOTIFY_DATA_CONTRACT
-    assert set(WHOOP_DATA_CONTRACT.stream_names()) == {"workouts", "cycles", "recovery"}
+    assert set(WHOOP_DATA_CONTRACT.stream_names()) == {"workouts", "cycles", "recovery", "sleep"}
+    assert WHOOP_DATA_CONTRACT.get_stream("cycles").record_type == "daily_hr"
+    assert WHOOP_DATA_CONTRACT.get_stream("sleep").record_type == "sleep"
     assert "recently_played" in SPOTIFY_DATA_CONTRACT.stream_names()
     assert "profile" in SPOTIFY_DATA_CONTRACT.stream_names()
 
@@ -75,6 +77,23 @@ def test_pull_config_rejects_secrets() -> None:
 
 def test_default_contracts_validate_canonical_records() -> None:
     WHOOP_DATA_CONTRACT.validate_record(_whoop_workout())
+    WHOOP_DATA_CONTRACT.validate_record(
+        PluginRecord(
+            plugin_id="whoop",
+            stream="sleep",
+            external_id="sleep:1",
+            record_type="sleep",
+            observed_at=datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc),
+            normalized={
+                "cycle_id": 5001,
+                "nap": False,
+                "duration_min": 480.0,
+                "sleep_performance_pct": 92.0,
+                "sleep_efficiency_pct": 91.25,
+                "respiratory_rate": 15.5,
+            },
+        )
+    )
     SPOTIFY_DATA_CONTRACT.validate_record(_spotify_play())
 
     bad_whoop = PluginRecord(
