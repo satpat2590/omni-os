@@ -1,11 +1,22 @@
 # Gardener
 
-Run `gardener` to resume a dedicated Pi worktree, `gardener --new` for a new conversation, or `gardener trace [latest|list|stats|<file>] [--json]` to inspect structured session telemetry.
-Describe your goals. Gardener generalizes them into reusable Soul Tree concepts, works out how each
-one is proved, and can change related Odin classifier code and tests under the Gardener manifest.
-Proof means the Dokim groups in `atma/soul_tree/dokim_groups.yaml` and the question packs in
-[`atma/exams/`](../atma/exams/README.md). Its tree view shows the proof of every node it lists. Normal
-Soul Tree and Odin agents retain their own separate scopes.
+Gardener grows the Soul Tree. It reads Dharma through `dharma_tasks` and `dharma_audit`
+to find gaps and leaves the owner's tasks and tags untouched. Describe a goal and Gardener
+can propose reusable nodes, examples, facets and links to existing Dokim proof groups.
+The [manifest](../.agents/agents/gardener/manifest.yaml) limits edits to tree data.
+Route missing [exam packs](../atma/exams/README.md), benchmark cases and Odin changes
+to separate cards. If expansion needs new cases, land those before syncing.
+
+Run `gardener` to resume a Pi worktree, `gardener --new` for a new conversation, or
+`gardener trace [latest|list|stats|<file>] [--json]` to inspect session telemetry.
+
+## Checking Odin after any tree edit
+
+Run `atma/bin/atma soul-tree drift --against trained`. CI runs this for every author.
+`current` means the tree matches the last snapshot marked trained. `stale` means the
+tree changed. Use the tier below to choose a candidate refresh. This comparison cannot
+tell which model a particular host has activated. A Tier 0 refresh can still differ
+from the trained baseline. Use `--against latest` to inspect changes since the last snapshot.
 
 ## Releasing a batch
 
@@ -35,6 +46,7 @@ Release also runs:
 - cheap second-opinion triage (`scripts/review_triage.py`): structural and classifier
   changes always require review
 - Dharma cohort replay (`scripts/dharma_cohort.py`): zero regressions on owner-confirmed labels
+  when `OMNI_DHARMA_COHORT` supplies cases. Without cases the gate records zero checks.
 - artifact publish (`scripts/odin_artifacts.py`): a snapshot is never marked trained if
   the candidate exists only on the originating machine. After merge, verify retrievability
   with `python3 scripts/odin_artifacts.py verify --snapshot <snapshot.json>`
@@ -43,7 +55,7 @@ Gardener publishes candidate files to `ATMA_ODIN_ARTIFACT_STORE` (default cache 
 user cache dir) and records a content-hash locator. The worktree `gardener-candidates`
 directory is a staging area, not a trained artifact.
 It pushes a review branch, opens or updates the PR and links the board card.
-Review the metrics, classifier changes and snapshot before merging. Model activation
+Review the metrics, tree changes and snapshot before merging. Model activation
 and production deployment remain separate. A failed push or PR creation can be
 retried by saying **sync Odin** with the same card and clean release commit.
 Reconcile a diverged branch before the next batch. Keep the worktree until artifacts
@@ -51,12 +63,13 @@ have been retained for deployment.
 
 ## Adding many nodes at once
 
-`atma soul-tree import batch.yaml` adds a file of nodes with their benchmark cases, whole or not
+For a separate Soul Tree contributor, `atma soul-tree import batch.yaml` adds a file of nodes with their benchmark cases, whole or not
 at all. It validates, audits and expand-checks the result first and lists every problem the batch
 would introduce; `--dry-run` stops there. The file has two lists: `nodes` (the fields of the tree
 file; the ID is the parent's ID plus the name) and `cases` (`id`, `title`, `node`, `split`).
 
-After a large batch, refit the confidence with `scripts/fit_flat_fusion.py` (dev_cal only), then
+Gardener can preview with `--dry-run`. Benchmark writes belong to the separate contributor.
+After a large batch, the Odin maintainer can refit confidence with `scripts/fit_flat_fusion.py` (dev_cal only), then
 check `--report`. Tasks that were routed automatically or are still waiting are routed again by the
 daily pass when the tree, its text or the model changes.
 

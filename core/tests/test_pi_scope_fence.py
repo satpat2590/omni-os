@@ -180,13 +180,16 @@ console.log(JSON.stringify(byScope));
             assert item["reason"] is None, f"{scope} unexpectedly blocked {item['cmd']}: {item['reason']}"
 
 
-def test_gardener_may_edit_question_packs_but_not_the_proof_engine():
+def test_gardener_can_curate_shards_and_groups_only():
     out = _run_node_ts(
         f"""
 const repo = {json.dumps(str(REPO_ROOT))};
 const rules = fence.loadScopeRules(repo, "gardener");
 const check = (file) => fence.checkShellCommand(`echo x > ${{file}}`, repo, repo, rules, []);
 console.log(JSON.stringify({{
+  shard: check("atma/soul_tree/tree/mental/languages.yaml"),
+  odin: check("atma/api/utils/classifiers/router.py"),
+  policy: check("atma/soul_tree/drift_policy.yaml"),
   pack: check("atma/exams/cfa.yaml"),
   groups: check("atma/soul_tree/dokim_groups.yaml"),
   engine: check("atma/api/utils/exams.py"),
@@ -194,5 +197,7 @@ console.log(JSON.stringify({{
 }}));
 """
     )
-    assert out["pack"] is None and out["groups"] is None
+    assert out["shard"] is None and out["groups"] is None
+    for key in ("pack", "odin", "policy"):
+        assert "Omni scope fence" in out[key]
     assert "Omni scope fence" in out["engine"] and "Omni scope fence" in out["rules"]

@@ -45,6 +45,22 @@ jobs:
       - name: Audit Soul Tree invariants (--strict)
         run: atma/bin/atma soul-tree audit --strict --json
 
+      - name: Report Odin drift from the last trained tree
+        run: |
+          atma/bin/atma soul-tree drift --against trained --json > "$RUNNER_TEMP/odin.json"
+          python3 - "$RUNNER_TEMP/odin.json" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          status = report["odin_status"]
+          message = f"Odin {status} relative to trained snapshot {report['diff']['baseline_tag']}"
+          if status == "stale":
+              message += f" — Tier {report['tier']} ({report['action']})"
+              print(f"::warning::{message}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"### {message}\n", file=summary)
+          PY
+
       - name: Evaluate Soul Tree drift against latest snapshot
         run: |
           drift_json="$(atma/bin/atma soul-tree drift --against latest --json)"

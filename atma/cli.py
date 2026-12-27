@@ -387,20 +387,29 @@ def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
 def _cmd_tree_drift(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
-    baseline = load_snapshot(
-        args.against,
-        snapshots_dir=args.snapshots_dir,
-        tree_ref=args.file,
-    )
+    if args.against == "trained":
+        _ensure_api_on_path()
+        from utils.classifiers.eval import load_latest_trained_snapshot
+        from atma.soul_tree.drift import resolve_snapshots_dir
+
+        baseline = load_latest_trained_snapshot(
+            resolve_snapshots_dir(args.snapshots_dir, tree_ref=args.file)
+        )
+    else:
+        baseline = load_snapshot(args.against, snapshots_dir=args.snapshots_dir, tree_ref=args.file)
     current = build_snapshot(tree, tag="working-tree")
     diff = diff_snapshots(baseline, current)
     policy = load_drift_policy(args.policy, tree_ref=args.file)
-    report = evaluate_drift(diff, policy=policy, baseline_ref=args.against)
+    report = evaluate_drift(diff, policy=policy, baseline_ref=baseline["tag"] if args.against == "trained" else args.against)
     report["file"] = str(path)
     report["against"] = args.against
+    if args.against == "trained":
+        report["odin_status"] = "stale" if diff["content_changed"] or diff["structure_changed"] else "current"
     if args.json:
         _emit_json(report)
     else:
+        if "odin_status" in report:
+            print(f"Odin relative to trained snapshot {baseline['tag']}: {report['odin_status']}")
         print(render_drift_report(report))
     return 0
 
@@ -2312,7 +2321,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = tree_sub.add_parser("drift", help="Compare Soul Tree against a baseline snapshot and classify retrain tier.")
     p.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
-    p.add_argument("--against", default="latest", help="Baseline snapshot tag or JSON path (default: latest).")
+    p.add_argument("--against", default="latest", help="Snapshot tag, JSON path, or trained for Odin (default: latest).")
     p.add_argument("--policy", default=None, help="Path to drift_policy.yaml.")
     p.add_argument("--snapshots-dir", default=None, help="Directory containing snapshot JSON files.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
