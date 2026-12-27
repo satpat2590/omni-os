@@ -3292,7 +3292,7 @@
     "/api/host/classifier": {
       "get": {
         "operationId": "getHostClassifier",
-        "summary": "Non-secret classifier configuration for this host (never returns raw API keys)",
+        "summary": "Non-secret Odin configuration for this host (never returns raw API keys)",
         "responses": {
           "200": {
             "description": "OK",
@@ -3313,7 +3313,7 @@
       },
       "patch": {
         "operationId": "updateHostClassifier",
-        "summary": "Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)",
+        "summary": "Update Odin settings for this host and optionally rotate or clear its write-only API key (owner-only)",
         "responses": {
           "200": {
             "description": "OK",

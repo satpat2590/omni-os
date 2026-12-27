@@ -238,7 +238,7 @@ describe("Host Control, Raga & CommandPalette", () => {
     await userEvent.type(screen.getByPlaceholderText("Required for Hybrid and API modes"), "example-model");
     await userEvent.type(screen.getByPlaceholderText("Replace saved API key"), "next-token");
     await userEvent.click(screen.getByRole("button", { name: /Save settings/i }));
-    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved classifier settings (hybrid)."));
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith("Saved Odin settings (hybrid)."));
 
     const patchCall = fetchMock.mock.calls.find(
       ([url, init]) => String(url).endsWith("/api/host/classifier") && init?.method === "PATCH",

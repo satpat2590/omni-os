@@ -1,4 +1,4 @@
-"""Resolve uncertain, stale, or old fallback decisions without disturbing manual links."""
+"""Odin’s daily pass resolves uncertain, stale, or old fallback decisions without disturbing manual links."""
 import hashlib
 import json
 import os

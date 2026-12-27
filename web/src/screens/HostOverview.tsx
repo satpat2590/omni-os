@@ -199,8 +199,8 @@ export function HostOverview({ conn, capabilities, onNavigate, onDomainsChanged,
           </h2>
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             Connected to <span className="font-mono">{conn.bridge}</span>. Upgrade your Omni Host to enable
-            unified host overview, jobs, classifier control, and domain summaries. Atma features continue
-            working normally.
+            unified host overview, jobs, Odin settings, and domain summaries. Atma features continue working
+            normally.
           </p>
         </div>
       ) : overview === undefined ? (
@@ -467,8 +467,8 @@ export function HostOverview({ conn, capabilities, onNavigate, onDomainsChanged,
                   },
                   {
                     route: "host-classifier" as const,
-                    title: "Classifier",
-                    desc: "Routing mode & budget",
+                    title: "Odin",
+                    desc: "Dharma classification & budget",
                     icon: Cpu,
                   },
                   {

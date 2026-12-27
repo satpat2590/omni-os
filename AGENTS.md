@@ -8,7 +8,7 @@ that automate parts of their life. The host installs on macOS, Linux, or Windows
 
 | Part | Path | What it is |
 |---|---|---|
-| **Atma** | `atma/` | The growth core: **Dharma** (tasks, routines, completions), the **Soul Tree** (skills taxonomy and its Odin classifiers) and **Dokim** (verification, exams, mastery, and points) |
+| **Atma** | `atma/` | [Four keepers](docs/ATMA-ARCHITECTURE.md) share the Soul Tree. **Dharma** keeps entries, **Odin** maps them, **Gardener** curates the tree and **Dokim** checks proof |
 | **Core** | `core/` | The platform: job registry, runner, run ledger, development board |
 | **Omni app** | `web/` | One frontend for the browser and the Tauri desktop app |
 | **Raga** | `raga/` | The music and listening domain |

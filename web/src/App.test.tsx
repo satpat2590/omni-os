@@ -167,7 +167,7 @@ describe("App", () => {
       "Host Overview",
       "Jobs & Ledger",
       "Plugins",
-      "Classifier",
+      "Odin",
       "Settings & Access",
     ]) {
       expect(within(mainNav).getByRole("button", { name: label })).toBeInTheDocument();

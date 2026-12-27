@@ -128,7 +128,7 @@ function breadcrumbFor(view: View): { section: string; page: string } {
     case "plugins":
       return { section: "Omni Host", page: "Plugins" };
     case "host-classifier":
-      return { section: "Omni Host", page: "Classifier" };
+      return { section: "Omni Host", page: "Odin" };
     case "settings":
       return { section: "Omni Host", page: "Settings & Access" };
   }
@@ -590,7 +590,7 @@ export function App() {
     { id: "host-overview", label: "Host Overview", icon: Server },
     { id: "host-jobs", label: "Jobs & Ledger", icon: Activity },
     { id: "plugins", label: "Plugins", icon: Plug },
-    { id: "host-classifier", label: "Classifier", icon: Cpu },
+    { id: "host-classifier", label: "Odin", icon: Cpu },
     { id: "settings", label: "Settings & Access", icon: SlidersHorizontal },
   ];
 

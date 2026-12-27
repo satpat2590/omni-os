@@ -1,5 +1,10 @@
 # Atma Guiding Agent
 
+The [Guiding Agent](../../docs/ATMA-ARCHITECTURE.md) is an optional teacher.
+Dharma keeps your tasks, Odin maps them, Gardener curates the tree and Dokim
+evaluates evidence. The guide works through a scoped connection and cannot
+confirm a check-in for you or grant itself credit.
+
 Give an agent you already use a view of your Soul Tree. Ask “What can I learn in ten minutes
 that gets me closer to my goal?” It can choose a topic from Dharma, teach one step, review
 your attempt and offer an exam in Atma. You can use every Atma feature and sit exams

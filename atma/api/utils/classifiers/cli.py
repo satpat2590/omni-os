@@ -91,7 +91,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         _print_json(report)
         return 0
 
-    print(f"Classifier:         {report['classifier_name']}")
+    print(f"Odin backend:       {report['classifier_name']}")
     print(f"Soul Tree:          {report['tree_name']} ({report['total_tree_nodes']} nodes)")
     print(f"Cases:              {report['total_cases']} ({report['classifiable_cases']} classifiable, {report['abstain_cases']} abstain)")
     print(f"Root Accuracy:      {report['root_accuracy']:.1%}")
@@ -306,7 +306,7 @@ def _cmd_dharma_eval(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atma-classify",
-        description="Swappable two-stage hierarchical Soul Tree classifier for Atma.",
+        description="Odin maps Dharma entries onto the Soul Tree using a choice of backends.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -366,7 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_live.add_argument("--json", action="store_true", help="Emit JSON output.")
     p_live.set_defaults(func=_cmd_seed_curated)
 
-    p_back = sub.add_parser("backends", help="List available classifier backends.")
+    p_back = sub.add_parser("backends", help="List available Odin backends.")
     p_back.add_argument("--json", action="store_true", help="Emit JSON output.")
     p_back.set_defaults(func=_cmd_backends)
 

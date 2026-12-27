@@ -2414,7 +2414,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = tree_sub.add_parser(
         "probe",
         aliases=["triage"],
-        help="Run a sample task through live Atma classifiers, inspect Soul Tree rubrics, and diagnose root causes.",
+        help="Run a sample task through Odin’s live backends, inspect Soul Tree rubrics, and diagnose root causes.",
     )
     p.add_argument("title", help="Sample task title to classify and diagnose.")
     p.add_argument("--description", default="", help="Optional task description or context.")
