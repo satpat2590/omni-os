@@ -12,6 +12,7 @@ that automate parts of their life. The host installs on macOS, Linux, or Windows
 | **Core** | `core/` | The platform: job registry, runner, run ledger, development board |
 | **Omni app** | `web/` | One frontend for the browser and the Tauri desktop app |
 | **Raga** | `raga/` | The music and listening domain |
+| **Bhasa** | `bhasa/` | The language and linguistics learning domain (zero-AI studio, packs, FSRS, diagnostics) |
 
 What Omni OS is: `docs/OMNI-OS.md`. The full component map: `.agents/skills/omni-architecture/SKILL.md`.
 
@@ -143,12 +144,13 @@ Each domain has local rules (read them before editing there) and a manifest at
 | `platform` (alias `omni`) | `core/AGENTS.md` | None |
 | `atma` | `atma/AGENTS.md` | None |
 | `raga` | `raga/AGENTS.md` | None |
+| `bhasa` | `bhasa/AGENTS.md` | None |
 | `soul-tree` | `atma/soul_tree/AGENTS.md` | Can't edit `odin` files, governance or secrets |
 | `odin` | `atma/soul_tree/AGENTS.md` | Can't edit `soul-tree` files, governance or secrets |
 
 - For work outside your domain, file a `--domain <slug>` card instead of editing.
 - Only fenced scopes (`soul-tree`, `odin`, and `gardener`) set `OMNI_SCOPE`; unfenced domains
-  (`platform`, `atma`, `raga`) leave it unset. An unknown or stale value fails closed in
+  (`platform`, `atma`, `raga`, `bhasa`) leave it unset. An unknown or stale value fails closed in
   `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
   `OMNI_ALLOW_OUT_OF_SCOPE=1`.
 - The `gardener` launcher sets `OMNI_SCOPE=gardener`, which limits edits to Soul Tree data. Only the reviewed

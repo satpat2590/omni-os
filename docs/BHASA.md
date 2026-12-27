@@ -1,0 +1,130 @@
+# Bhasa: the language and linguistics learning domain
+
+Bhasa is the language and linguistics learning domain on Omni OS. It is a deterministic,
+self-hostable, zero-AI learning studio where a person practices scripts, morphology, vocabulary,
+graded reading, and shadowing—while **Atma Dokim Exams** remain the sole stage gate and
+verified-credit authority for Soul Tree language progression. Agent rules: `bhasa/AGENTS.md`.
+Mastery and exam rules: [Dokim mastery](DOKIM-MASTERY.md) and
+[Level exams](../atma/exams/README.md).
+
+## Thesis invariants
+
+1. **Self-hostable and private.** Practice history, FSRS scheduling state, mined sentences, and
+   error diagnostics live in the person's own Postgres (`bhasa` schema). Nothing in `bhasa/` sends
+   learner data to an external service.
+2. **Zero runtime AI.** All interactive drills (stroke evaluation, morphology generation, FSRS
+   scheduling, graded reading lookup, and local pitch-contour comparison) are deterministic and
+   run offline with sub-50ms feedback and zero token cost.
+3. **No engagement bait.** No streak loss penalties, hearts/lives, leaderboards, or guilt loops.
+   Sessions have clear stopping points and learners practice on their own schedule.
+4. **Honest progression.** Bhasa does not claim to issue official external certifications (such
+   as JLPT, DELF, or TOPIK). It prepares learners for real fluency and unseen Atma Level Exams.
+5. **Clear separation from Atma Dokim.** Dharma holds language tasks and routines; Bhasa is where
+   the learner practices them; Atma Dokim Exams decide verified stage progression and points.
+
+## How the pieces fit together
+
+```text
+Dharma tasks/routines ──► Bhasa Studio (practice, FSRS, strokes, reader, shadowing)
+                                │
+                                ├─► bhasa.* Postgres schema (packs, items, fsrs_state,
+                                │     sessions, attempts, focus_pins, mined_sentences)
+                                │
+                                ├─► Study evidence (governed Atma API / Dokim mastery)
+                                │     └─► Unseen Atma Level Exams = sole verified stage gate
+                                │
+                                └─► Diagnostic Error Profile (bhasa diagnostics)
+                                      └─► Atma Guiding Agent (atma-guide) via scoped MCP
+```
+
+- **Dharma** tracks what the learner intends to do (for example, "Learn N5 Kanji" or "Practice
+  Devanagari").
+- **Bhasa** enacts that practice deterministically and records granular attempt telemetry:
+  error tags, confused character/word pairs, modality gaps, and hint usage.
+- **Atma Dokim Exams** remain the sole verified gate for moving past language stages. Bhasa
+  never mutates Atma's database directly or bypasses Dokim verification rules.
+- **The Atma Guiding Agent (`atma-guide`)** reads Bhasa's compact Diagnostic Error Profile via
+  scoped MCP to tutor specific confusion pairs, run `i+1` conversation or writing practice, pin
+  targeted focus drills back to Bhasa, and offer Atma exams when the learner is ready.
+
+## Four-stage deterministic progression model
+
+To move learners past beginner translation exercises into real reading, writing, and listening
+competence without runtime AI, Bhasa organizes practice into four reusable engines:
+
+1. **Orthography & Phonetics:** SVG vector stroke-order and curve-distance evaluation (e.g.,
+   against KanjiVG or custom script vectors, avoiding OS IME autocomplete shortcuts) plus local
+   microphone pitch-contour shadowing without cloud ASR or LLMs.
+2. **Core Lexicon & Algorithmic Morphology:** FSRS spaced-repetition scheduling combined with
+   declarative grammar state machines that generate conjugation, declension, agglutination, and
+   minimal-contrast cloze drills from compact rule tables.
+3. **Comprehensible Input Studio:** Graded readers with pre-tokenized hover lookup, glosses or
+   furigana that auto-hide as items stabilize, 1-click sentence mining into FSRS, and optional
+   synergy with Raga audio immersion.
+4. **Exam Readiness & Atma Dokim Stage Handoff:** Diagnostic readiness summaries across skills
+   and modalities leading into unseen Atma Level Exams (`atma/exams/`).
+
+## Content and scaling strategy
+
+Hand-authoring monolithic courses for dozens of languages does not scale. Bhasa separates
+reusable deterministic engines in code from **declarative, static YAML language packs** compiled
+and audited offline from open-licensed datasets (KanjiVG, JMdict, Kaikki/Wiktionary, Tatoeba,
+and Universal Dependencies).
+
+Proof-of-engine v1 starter packs:
+
+- **Japanese (`ja`)** — kana/kanji writing, pitch/listening, verb/adjective morphology, graded
+  passages; aligns with existing Soul Tree nodes (`mental/languages/japanese/*`) and
+  `atma/curricula/japanese.yaml`.
+- **Hindi (`hi`)** — Devanagari abugida script/matra drills, core lexicon, morphology, graded
+  passages; proves the engine does not hardcode Japanese assumptions.
+
+## UI delivery
+
+Bhasa's studio UI belongs inside Omni's responsive web, PWA, and Tauri frontend (`web/`),
+served through Omni's single authenticated host bridge so handwriting works naturally with touch,
+stylus, or mouse across phones, tablets, and desktops.
+
+## Data model (`bhasa/migrations/001_bhasa.sql`)
+
+| Table / view | Purpose |
+|---|---|
+| `bhasa.schema_migrations` | Applied migration versions |
+| `bhasa.packs` | Installed versioned language packs (`pack_id`, `locale`, `version`, `content_hash`, `manifest`) |
+| `bhasa.items` | Pack items (`script`, `radical`, `vocab`, `morphology`, `cloze`, `passage`, `audio`) with optional `soul_tree_node` |
+| `bhasa.fsrs_state` | Per-owner, per-item, per-modality FSRS scheduling state (`stability`, `difficulty`, `reps`, `lapses`, `state`, `due_at`) |
+| `bhasa.sessions` | Practice sessions with optional `dharma_task_id` link and item/correct counts |
+| `bhasa.attempts` | Individual graded attempts with `error_tags`, `confused_with`, `hint_used`, `rating` (1–4), and `latency_ms` |
+| `bhasa.focus_pins` | Active focus targets pinned by the `owner`, `guide`, or `system` |
+| `bhasa.mined_sentences` | Sentences saved from graded readers for review |
+| view `bhasa.error_diagnostics` | Aggregated attempt counts, hint counts, and accuracy by `(owner_id, pack_id, modality)` |
+
+## CLI (`bhasa/bin/bhasa`)
+
+Every command supports `--json`. The database is `BHASA_DATABASE_URL`, falling back to
+`OMNI_DATABASE_URL`. `BHASA_PYTHON` (or `OMNI_PYTHON`) overrides the discovered Python
+interpreter (`core/.venv/bin/python` or `.omni-local/base/bin/python`).
+
+```bash
+bhasa/bin/bhasa migrate [--dry-run] [--json]
+bhasa/bin/bhasa status [--json]
+bhasa/bin/bhasa packs [--json]
+bhasa/bin/bhasa sessions [--limit N] [--owner OWNER] [--json]
+bhasa/bin/bhasa diagnostics [--pack PACK] [--owner OWNER] [--limit N] [--json]
+```
+
+## Roadmap
+
+1. **Phase 1 — Domain onboarding (`OMNI-413`, `platform`):** Docs, domain rules, manifest,
+   initial `bhasa` schema, CLI, tests, and CI/layout wiring.
+2. **Phase 2 — Deterministic engines & `ja`/`hi` starter packs (`OMNI-414`, `bhasa`):** Pack
+   loader/validator, FSRS scheduler, SVG stroke evaluator, morphology drill generator, diagnostic
+   aggregator, starter packs, CLI commands, and offline tests.
+3. **Phase 3 — Bridge, Dharma linkage & guide MCP (`OMNI-415`, `atma`):** Domain metadata,
+   `/api/bhasa/*` REST endpoints, governed `study_session` evidence emission to Atma Dokim, and
+   `bhasa_error_profile` / `bhasa_pin_focus` tools for `atma-guide`.
+4. **Phase 4 — Bhasa Studio UI (`OMNI-416`, `atma`):** Responsive touch/stylus/mouse studio
+   inside `web/` with stroke canvas, drill runner, graded reader, local pitch-contour shadowing,
+   and handoff to Atma `Exams`.
+5. **Phase 5 — Offline open-dataset compiler (`OMNI-417`, `bhasa`):** Reproducible pack
+   compilation and validation tools (`bhasa/tools/`) consuming open-licensed datasets.
