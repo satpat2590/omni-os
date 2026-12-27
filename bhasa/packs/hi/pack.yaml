@@ -1,0 +1,325 @@
+pack_id: hi
+locale: hi
+version: "1.0.0"
+title: Hindi Starter Pack
+description: >-
+  Original proof-of-engine Hindi pack covering Devanagari script with
+  shirorekha stroke vectors, core vocabulary, verb/noun morphology rules,
+  postposition contrast clozes, a graded A1 passage, and pitch-contour audio.
+levels: [a1, a2]
+scripts: [devanagari]
+
+morphology_rules:
+  hi.verb.regular:
+    description: Regular Hindi -ना verb inflections including irregular करना imperative
+    forms:
+      habitual_masc_sg:
+        label: habitual masculine singular
+        operations:
+          - {match_suffix: "ना", strip_suffix: "ना", append: "ता है", reading_strip_suffix: "na", reading_append: "ta hai", hint: "Replace ना with ता है for masculine singular."}
+      habitual_fem_sg:
+        label: habitual feminine singular
+        operations:
+          - {match_suffix: "ना", strip_suffix: "ना", append: "ती है", reading_strip_suffix: "na", reading_append: "ti hai", hint: "Replace ना with ती है for feminine singular."}
+      habitual_masc_pl:
+        label: habitual masculine plural
+        operations:
+          - {match_suffix: "ना", strip_suffix: "ना", append: "ते हैं", reading_strip_suffix: "na", reading_append: "te hain", hint: "Replace ना with ते हैं for plural."}
+      imperative_polite:
+        label: polite imperative (-iye)
+        operations:
+          - match_suffix: "ाना"
+            strip_suffix: "ना"
+            append: "इए"
+            reading_strip_suffix: "na"
+            reading_append: "iye"
+            hint: "Vowel-stem verbs ending in -ाना use independent vowel -इए (e.g. खाइए)."
+          - match_suffix: "ना"
+            strip_suffix: "ना"
+            append: "िए"
+            reading_strip_suffix: "na"
+            reading_append: "iye"
+            hint: "Consonant-stem verbs take the dependent matra -िए (e.g. पढ़िए)."
+            irregular:
+              "करना": {surface: "कीजिए", reading: "kiijiye", hint: "करना has an irregular polite imperative: कीजिए."}
+      future_masc_sg:
+        label: future masculine singular
+        operations:
+          - {match_suffix: "ना", strip_suffix: "ना", append: "एगा", reading_strip_suffix: "na", reading_append: "ega", hint: "Replace ना with एगा for masculine singular future."}
+
+  hi.noun.masc_aa:
+    description: Marked masculine -ा noun declension (direct plural, oblique sg/pl)
+    forms:
+      plural:
+        label: direct plural
+        operations:
+          - {match_suffix: "ा", strip_suffix: "ा", append: "े", reading_strip_suffix: "a", reading_append: "e", hint: "Marked masculine nouns ending in -ा change to -े in plural."}
+      oblique_sg:
+        label: oblique singular
+        operations:
+          - {match_suffix: "ा", strip_suffix: "ा", append: "े", reading_strip_suffix: "a", reading_append: "e", hint: "Before a postposition, -ा changes to -े."}
+      oblique_pl:
+        label: oblique plural
+        operations:
+          - {match_suffix: "ा", strip_suffix: "ा", append: "ों", reading_strip_suffix: "a", reading_append: "on", hint: "Replace -ा with -ों for oblique plural."}
+
+items:
+  # --- Devanagari script (vowels & consonants) ---
+  - item_id: deva.a
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "अ"
+      reading: "a"
+      accepted: ["a", "अ"]
+      strokes:
+        - "M 18 32 C 42 22 48 42 32 50 C 50 56 46 82 18 72"
+        - "M 42 52 L 70 52"
+        - "M 70 22 L 70 84"
+        - "M 54 22 L 86 22"
+
+  - item_id: deva.aa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "आ"
+      reading: "aa"
+      accepted: ["aa", "ā", "आ"]
+      strokes:
+        - "M 14 32 C 36 22 42 42 28 50 C 44 56 40 82 14 72"
+        - "M 36 52 L 60 52"
+        - "M 60 22 L 60 84"
+        - "M 78 22 L 78 84"
+        - "M 50 22 L 90 22"
+
+  - item_id: deva.i
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "इ"
+      reading: "i"
+      accepted: ["i", "इ"]
+      strokes:
+        - "M 52 22 L 52 34 L 30 34 C 24 44 38 50 52 52 C 66 56 58 76 32 70 L 60 88"
+        - "M 20 22 L 82 22"
+
+  - item_id: deva.ka
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "क"
+      reading: "ka"
+      accepted: ["ka", "k", "क"]
+      strokes:
+        - "M 50 22 L 50 84"
+        - "M 50 52 C 26 30 14 68 50 56 C 72 40 86 58 72 78"
+        - "M 18 22 L 84 22"
+
+  - item_id: deva.ga
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ग"
+      reading: "ga"
+      accepted: ["ga", "g", "ग"]
+      strokes:
+        - "M 36 22 L 36 62 C 36 74 20 72 24 58"
+        - "M 66 22 L 66 84"
+        - "M 18 22 L 84 22"
+
+  - item_id: deva.na
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "न"
+      reading: "na"
+      accepted: ["na", "n", "न"]
+      strokes:
+        - "M 66 48 L 28 48 C 22 60 36 64 38 48"
+        - "M 66 22 L 66 84"
+        - "M 18 22 L 84 22"
+
+  - item_id: deva.ma
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "म"
+      reading: "ma"
+      accepted: ["ma", "m", "म"]
+      strokes:
+        - "M 32 22 L 32 66 L 22 54 L 68 54"
+        - "M 68 22 L 68 84"
+        - "M 18 22 L 84 22"
+
+  - item_id: deva.sa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "स"
+      reading: "sa"
+      accepted: ["sa", "s", "स"]
+      strokes:
+        - "M 22 30 C 44 28 42 56 22 54 L 46 84"
+        - "M 38 52 L 68 52"
+        - "M 68 22 L 68 84"
+        - "M 18 22 L 84 22"
+
+  # --- Vocabulary ---
+  - item_id: vocab.paani
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "पानी"
+      reading: "paani"
+      meaning: "water"
+      accepted: ["water", "paani", "pani", "पानी"]
+
+  - item_id: vocab.kitaab
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "किताब"
+      reading: "kitaab"
+      meaning: "book"
+      accepted: ["book", "kitaab", "kitab", "किताब"]
+
+  - item_id: vocab.ghar
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "घर"
+      reading: "ghar"
+      meaning: "home / house"
+      accepted: ["home", "house", "ghar", "घर"]
+
+  - item_id: vocab.chai
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "चाय"
+      reading: "chai"
+      meaning: "tea"
+      accepted: ["tea", "chai", "चाय"]
+
+  # --- Morphology ---
+  - item_id: morph.karna
+    kind: morphology
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "करना"
+      reading: "karna"
+      meaning: "to do"
+      paradigm: hi.verb.regular
+      forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite, future_masc_sg]
+
+  - item_id: morph.khaana
+    kind: morphology
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "खाना"
+      reading: "khaana"
+      meaning: "to eat"
+      paradigm: hi.verb.regular
+      forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite, future_masc_sg]
+
+  - item_id: morph.padhna
+    kind: morphology
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "पढ़ना"
+      reading: "padhna"
+      meaning: "to read / study"
+      paradigm: hi.verb.regular
+      forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite]
+
+  - item_id: morph.ladka
+    kind: morphology
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "लड़का"
+      reading: "ladka"
+      meaning: "boy"
+      paradigm: hi.noun.masc_aa
+      forms: [plural, oblique_sg, oblique_pl]
+
+  - item_id: morph.kamra
+    kind: morphology
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "कमरा"
+      reading: "kamra"
+      meaning: "room"
+      paradigm: hi.noun.masc_aa
+      forms: [plural, oblique_sg, oblique_pl]
+
+  # --- Postposition & Agreement Clozes ---
+  - item_id: cloze.postposition_mein
+    kind: cloze
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "मैं घर ___ हूँ।"
+      accepted: ["में", "mein", "men"]
+      translation: "I am at home (in the house)."
+      distractors:
+        - {text: "पर", confused_with: "cloze.postposition_par", error_tag: "postposition_mein_par"}
+
+  - item_id: cloze.possessive_kii
+    kind: cloze
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "सुबह ___ चाय गरम है।"
+      accepted: ["की", "ki", "kii"]
+      translation: "The morning tea is hot."
+      distractors:
+        - {text: "का", error_tag: "gender_agreement"}
+
+  # --- Graded Reading Passage ---
+  - item_id: passage.subah_ki_chai
+    kind: passage
+    level: a1
+    soul_tree_node: mental/languages/hindi/reading
+    payload:
+      title: "सुबह की चाय"
+      translation: "In the morning I drink tea at home and read a book."
+      tokens:
+        - {surface: "सुबह", reading: "subah", gloss: "morning"}
+        - {surface: "की", reading: "kii", gloss: "of (fem.)", item_id: cloze.possessive_kii}
+        - {surface: "चाय", reading: "chai", gloss: "tea", item_id: vocab.chai}
+        - {surface: "घर", reading: "ghar", gloss: "home", item_id: vocab.ghar}
+        - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
+        - {surface: "किताब", reading: "kitaab", gloss: "book", item_id: vocab.kitaab}
+        - {surface: "पढ़ना", reading: "padhna", gloss: "read", item_id: morph.padhna}
+      questions:
+        - {prompt: "Which drink is mentioned?", accepted: ["tea", "chai", "चाय"]}
+        - {prompt: "What does the learner read?", accepted: ["book", "kitaab", "kitab", "किताब"]}
+
+  # --- Pitch-Contour Audio ---
+  - item_id: audio.namaste
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "नमस्ते, आप कैसे हैं?"
+      reading: "namaste, aap kaise hain?"
+      translation: "Hello, how are you?"
+      accepted: ["hello how are you", "namaste how are you", "namaste"]
+      pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]

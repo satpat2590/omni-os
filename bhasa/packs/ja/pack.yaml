@@ -1,0 +1,582 @@
+pack_id: ja
+locale: ja
+version: "1.0.0"
+title: Japanese Starter Pack
+description: >-
+  Original proof-of-engine Japanese pack covering kana, core kanji with stroke
+  vectors, radicals, vocabulary, ichidan/godan/i-adjective morphology rules,
+  particle contrast clozes, a graded N5 passage, and pitch-contour audio.
+levels: [n5, n4]
+scripts: [hiragana, katakana, kanji]
+
+morphology_rules:
+  ja.verb.ichidan:
+    description: Ru-verb (ichidan) stem-drop inflections
+    forms:
+      polite:
+        label: polite present (-masu)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "ます", hint: "Drop る and add ます."}
+      negative:
+        label: plain negative (-nai)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "ない", hint: "Drop る and add ない."}
+      past:
+        label: plain past (-ta)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "た", hint: "Drop る and add た."}
+      te_form:
+        label: te-form (-te)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "て", hint: "Drop る and add て."}
+      potential:
+        label: potential (-rareru)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "られる", hint: "Drop る and add られる."}
+      causative:
+        label: causative (-saseru)
+        operations:
+          - {match_suffix: "る", strip_suffix: "る", append: "させる", hint: "Drop る and add させる."}
+
+  ja.verb.godan:
+    description: U-verb (godan) consonant-stem inflections including 行 irregular past/te
+    forms:
+      polite:
+        label: polite present (-masu)
+        operations:
+          - {match_suffix: "う", strip_suffix: "う", append: "います"}
+          - {match_suffix: "つ", strip_suffix: "つ", append: "ちます"}
+          - {match_suffix: "る", strip_suffix: "る", append: "ります"}
+          - {match_suffix: "む", strip_suffix: "む", append: "みます"}
+          - {match_suffix: "ぶ", strip_suffix: "ぶ", append: "びます"}
+          - {match_suffix: "ぬ", strip_suffix: "ぬ", append: "にます"}
+          - {match_suffix: "く", strip_suffix: "く", append: "きます"}
+          - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "ぎます"}
+          - {match_suffix: "す", strip_suffix: "す", append: "します"}
+      negative:
+        label: plain negative (-nai)
+        operations:
+          - {match_suffix: "う", strip_suffix: "う", append: "わない", hint: "Godan う becomes わない, not あない."}
+          - {match_suffix: "つ", strip_suffix: "つ", append: "たない"}
+          - {match_suffix: "る", strip_suffix: "る", append: "らない"}
+          - {match_suffix: "む", strip_suffix: "む", append: "まない"}
+          - {match_suffix: "ぶ", strip_suffix: "ぶ", append: "ばない"}
+          - {match_suffix: "ぬ", strip_suffix: "ぬ", append: "なない"}
+          - {match_suffix: "く", strip_suffix: "く", append: "かない"}
+          - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "がない"}
+          - {match_suffix: "す", strip_suffix: "す", append: "さない"}
+      past:
+        label: plain past (-ta/-da)
+        operations:
+          - match_suffix: "く"
+            strip_suffix: "く"
+            append: "いた"
+            irregular:
+              "行く": {surface: "行った", reading: "いった", hint: "行く is irregular in past form: 行った."}
+          - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "いだ"}
+          - {match_suffix: "う", strip_suffix: "う", append: "った"}
+          - {match_suffix: "つ", strip_suffix: "つ", append: "った"}
+          - {match_suffix: "る", strip_suffix: "る", append: "った"}
+          - {match_suffix: "む", strip_suffix: "む", append: "んだ"}
+          - {match_suffix: "ぶ", strip_suffix: "ぶ", append: "んだ"}
+          - {match_suffix: "ぬ", strip_suffix: "ぬ", append: "んだ"}
+          - {match_suffix: "す", strip_suffix: "す", append: "した"}
+      te_form:
+        label: te-form (-te/-de)
+        operations:
+          - match_suffix: "く"
+            strip_suffix: "く"
+            append: "いて"
+            irregular:
+              "行く": {surface: "行って", reading: "いって", hint: "行く is irregular in te-form: 行って."}
+          - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "いで"}
+          - {match_suffix: "う", strip_suffix: "う", append: "って"}
+          - {match_suffix: "つ", strip_suffix: "つ", append: "って"}
+          - {match_suffix: "る", strip_suffix: "る", append: "って"}
+          - {match_suffix: "む", strip_suffix: "む", append: "んで"}
+          - {match_suffix: "ぶ", strip_suffix: "ぶ", append: "んで"}
+          - {match_suffix: "ぬ", strip_suffix: "ぬ", append: "んで"}
+          - {match_suffix: "す", strip_suffix: "す", append: "して"}
+
+  ja.adj.i:
+    description: I-adjective inflections including irregular いい
+    forms:
+      negative:
+        label: negative (-kunai)
+        operations:
+          - match_suffix: "い"
+            strip_suffix: "い"
+            append: "くない"
+            irregular:
+              "いい": {surface: "よくない", reading: "よくない", hint: "いい conjugates from stem よ-: よくない."}
+      past:
+        label: past (-katta)
+        operations:
+          - match_suffix: "い"
+            strip_suffix: "い"
+            append: "かった"
+            irregular:
+              "いい": {surface: "よかった", reading: "よかった", hint: "いい conjugates from stem よ-: よかった."}
+      past_negative:
+        label: past negative (-kunakatta)
+        operations:
+          - match_suffix: "い"
+            strip_suffix: "い"
+            append: "くなかった"
+            irregular:
+              "いい": {surface: "よくなかった", reading: "よくなかった"}
+      adverbial:
+        label: adverbial (-ku)
+        operations:
+          - match_suffix: "い"
+            strip_suffix: "い"
+            append: "く"
+            irregular:
+              "いい": {surface: "よく", reading: "よく"}
+
+items:
+  # --- Hiragana ---
+  - item_id: hira.a
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "あ"
+      reading: "a"
+      accepted: ["a", "あ"]
+      strokes:
+        - "M 22 30 Q 50 28 76 26"
+        - "M 48 12 Q 46 50 49 84"
+        - "M 64 42 C 56 68 28 84 20 68 C 14 52 50 38 74 52 C 88 60 80 82 58 86"
+
+  - item_id: hira.i
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "い"
+      reading: "i"
+      accepted: ["i", "い"]
+      strokes:
+        - "M 24 22 C 20 50 26 78 40 72"
+        - "M 66 26 C 78 42 82 62 76 76"
+
+  - item_id: hira.u
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "う"
+      reading: "u"
+      accepted: ["u", "う"]
+      strokes:
+        - "M 36 16 Q 52 20 64 26"
+        - "M 26 48 C 46 34 74 38 70 60 C 66 76 48 86 34 90"
+
+  - item_id: hira.e
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "え"
+      reading: "e"
+      accepted: ["e", "え"]
+      strokes:
+        - "M 38 14 Q 52 18 62 22"
+        - "M 24 40 L 66 36 L 26 84 C 42 64 56 62 58 76 C 60 84 72 86 82 80"
+
+  - item_id: hira.o
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "お"
+      reading: "o"
+      accepted: ["o", "お"]
+      strokes:
+        - "M 22 32 L 58 28"
+        - "M 42 14 L 42 80 C 42 88 22 86 24 72 C 28 54 66 44 76 62 C 82 74 70 86 58 88"
+        - "M 70 22 L 82 32"
+
+  - item_id: hira.shi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "し"
+      reading: "shi"
+      accepted: ["shi", "si", "し"]
+      strokes:
+        - "M 36 16 L 34 68 C 34 86 64 88 78 66"
+
+  - item_id: hira.tsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "つ"
+      reading: "tsu"
+      accepted: ["tsu", "tu", "つ"]
+      strokes:
+        - "M 16 42 C 46 24 86 30 82 56 C 78 72 60 82 42 86"
+
+  # --- Katakana (with directional confusables シ/ツ, ソ/ン) ---
+  - item_id: kata.shi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "シ"
+      reading: "shi"
+      accepted: ["shi", "si", "シ"]
+      confusables: [kata.tsu]
+      strokes:
+        - "M 26 22 L 42 30"
+        - "M 18 44 L 34 52"
+        - "M 26 84 Q 58 68 82 34"
+
+  - item_id: kata.tsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ツ"
+      reading: "tsu"
+      accepted: ["tsu", "tu", "ツ"]
+      confusables: [kata.shi]
+      strokes:
+        - "M 22 24 L 30 42"
+        - "M 46 18 L 52 38"
+        - "M 82 28 Q 68 62 34 86"
+
+  - item_id: kata.so
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ソ"
+      reading: "so"
+      accepted: ["so", "ソ"]
+      confusables: [kata.n]
+      strokes:
+        - "M 24 22 L 38 42"
+        - "M 80 24 Q 64 62 32 86"
+
+  - item_id: kata.n
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ン"
+      reading: "n"
+      accepted: ["n", "nn", "ン"]
+      confusables: [kata.so]
+      strokes:
+        - "M 22 26 L 40 38"
+        - "M 22 82 Q 56 64 84 32"
+
+  # --- Kanji ---
+  - item_id: kanji.nichi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "日"
+      reading: "nichi"
+      accepted: ["nichi", "hi", "ka", "day", "sun", "日"]
+      strokes:
+        - "M 28 20 L 28 84"
+        - "M 28 20 L 72 20 L 72 84"
+        - "M 28 52 L 72 52"
+        - "M 28 84 L 72 84"
+
+  - item_id: kanji.getsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "月"
+      reading: "getsu"
+      accepted: ["getsu", "tsuki", "moon", "month", "月"]
+      strokes:
+        - "M 32 18 L 32 58 Q 32 76 18 88"
+        - "M 32 18 L 72 18 L 72 82 Q 72 88 60 82"
+        - "M 32 42 L 72 42"
+        - "M 32 62 L 72 62"
+
+  - item_id: kanji.moku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "木"
+      reading: "moku"
+      accepted: ["moku", "ki", "tree", "wood", "木"]
+      strokes:
+        - "M 18 36 L 82 36"
+        - "M 50 14 L 50 88"
+        - "M 50 36 Q 34 62 18 78"
+        - "M 50 36 Q 66 62 82 78"
+
+  - item_id: kanji.kawa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "川"
+      reading: "kawa"
+      accepted: ["kawa", "sen", "river", "川"]
+      strokes:
+        - "M 26 20 L 26 56 Q 26 76 16 86"
+        - "M 50 20 L 50 76"
+        - "M 76 16 L 76 88"
+
+  - item_id: kanji.yama
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "山"
+      reading: "yama"
+      accepted: ["yama", "san", "mountain", "山"]
+      strokes:
+        - "M 50 16 L 50 80"
+        - "M 22 44 L 22 82 L 78 78"
+        - "M 78 40 L 78 86"
+
+  - item_id: kanji.matsu
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "待"
+      reading: "matsu"
+      accepted: ["matsu", "tai", "wait", "待"]
+      confusables: [kanji.motsu]
+      strokes:
+        - "M 32 16 L 14 38"
+        - "M 34 38 L 12 64"
+        - "M 24 52 L 24 90"
+        - "M 46 30 L 80 30"
+        - "M 62 14 L 62 46"
+        - "M 38 46 L 88 46"
+        - "M 40 62 L 86 62"
+        - "M 72 48 L 72 86 L 60 80"
+        - "M 46 68 L 54 78"
+
+  - item_id: kanji.motsu
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "持"
+      reading: "motsu"
+      accepted: ["motsu", "ji", "hold", "持"]
+      confusables: [kanji.matsu]
+      strokes:
+        - "M 14 36 L 36 36"
+        - "M 26 14 L 26 86 L 16 78"
+        - "M 12 66 L 36 52"
+        - "M 46 30 L 80 30"
+        - "M 62 14 L 62 46"
+        - "M 38 46 L 88 46"
+        - "M 40 62 L 86 62"
+        - "M 72 48 L 72 86 L 60 80"
+        - "M 46 68 L 54 78"
+
+  # --- Radicals ---
+  - item_id: rad.gyouninben
+    kind: radical
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "彳"
+      meaning: "step / going person"
+      accepted: ["step", "going", "gyouninben", "彳"]
+      strokes:
+        - "M 66 16 L 26 42"
+        - "M 70 40 L 22 68"
+        - "M 50 54 L 50 90"
+
+  - item_id: rad.tehen
+    kind: radical
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "扌"
+      meaning: "hand"
+      accepted: ["hand", "tehen", "扌"]
+      strokes:
+        - "M 20 36 L 78 36"
+        - "M 50 14 L 50 86 L 32 76"
+        - "M 18 66 L 80 50"
+
+  # --- Vocabulary ---
+  - item_id: vocab.mizu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "水"
+      reading: "みず"
+      meaning: "water"
+      accepted: ["water", "mizu", "みず", "水"]
+
+  - item_id: vocab.gakkou
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "学校"
+      reading: "がっこう"
+      meaning: "school"
+      accepted: ["school", "gakkou", "がっこう", "学校"]
+
+  - item_id: vocab.asagohan
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "朝ごはん"
+      reading: "あさごはん"
+      meaning: "breakfast"
+      accepted: ["breakfast", "asagohan", "あさごはん", "朝ごはん"]
+
+  # --- Morphology ---
+  - item_id: morph.taberu
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "食べる"
+      reading: "たべる"
+      meaning: "to eat"
+      paradigm: ja.verb.ichidan
+      forms: [polite, negative, past, te_form, potential, causative]
+
+  - item_id: morph.kaku
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "書く"
+      reading: "かく"
+      meaning: "to write"
+      paradigm: ja.verb.godan
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.nomu
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "飲む"
+      reading: "のむ"
+      meaning: "to drink"
+      paradigm: ja.verb.godan
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.iku
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "行く"
+      reading: "いく"
+      meaning: "to go"
+      paradigm: ja.verb.godan
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.takai
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "高い"
+      reading: "たかい"
+      meaning: "high / expensive"
+      paradigm: ja.adj.i
+      forms: [negative, past, past_negative, adverbial]
+
+  - item_id: morph.ii
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "いい"
+      reading: "いい"
+      meaning: "good"
+      paradigm: ja.adj.i
+      forms: [negative, past, past_negative, adverbial]
+
+  # --- Particle contrast clozes ---
+  - item_id: cloze.ni_vs_de
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "としょかん___べんきょうします。"
+      accepted: ["で", "de"]
+      translation: "I study at the library."
+      distractors:
+        - {text: "に", confused_with: "cloze.destination_ni", error_tag: "particle_ni_de"}
+        - {text: "を", error_tag: "particle_object"}
+
+  - item_id: cloze.destination_ni
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "がっこう___いきます。"
+      accepted: ["に", "へ", "ni", "e"]
+      translation: "I go to school."
+      distractors:
+        - {text: "で", confused_with: "cloze.ni_vs_de", error_tag: "particle_ni_de"}
+
+  - item_id: cloze.topic_wa
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "わたし___がくせいです。"
+      accepted: ["は", "wa"]
+      translation: "I am a student."
+      distractors:
+        - {text: "が", error_tag: "particle_wa_ga"}
+
+  # --- Graded Reading Passage ---
+  - item_id: passage.asagohan
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "朝ごはん"
+      translation: "In the morning I eat breakfast and drink water. Then I go to school."
+      tokens:
+        - {surface: "朝ごはん", reading: "あさごはん", gloss: "breakfast", item_id: vocab.asagohan}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "食べます", reading: "たべます", gloss: "eat", item_id: morph.taberu}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "水", reading: "みず", gloss: "water", item_id: vocab.mizu}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "飲みます", reading: "のみます", gloss: "drink", item_id: morph.nomu}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "学校", reading: "がっこう", gloss: "school", item_id: vocab.gakkou}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "What does the speaker drink?", accepted: ["water", "mizu", "みず", "水"]}
+        - {prompt: "Where does the speaker go afterwards?", accepted: ["school", "gakkou", "がっこう", "学校"]}
+
+  # --- Pitch-Contour Audio ---
+  - item_id: audio.ohayou
+    kind: audio
+    level: n5
+    soul_tree_node: mental/languages/japanese/listening
+    payload:
+      text: "おはようございます"
+      reading: "おはようございます"
+      translation: "Good morning (polite)"
+      accepted: ["good morning", "ohayou gozaimasu", "ohayo gozaimasu"]
+      pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.8, 0.8, 0.4, 0.3]
