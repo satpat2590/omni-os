@@ -1178,3 +1178,50 @@ def test_governance_only_edits_stay_tier_0_and_do_not_bump_rubric_churn():
     legacy_diff = diff_snapshots(legacy_snap, gov_snap)
     assert legacy_diff["rubric_edited"] == []
     assert legacy_diff["governance_edited"] == ["mental/math/algebra"]
+
+
+def test_shards_and_proof_use_one_index_for_validation(tmp_path):
+    gate = _load_module("stop_audit_gate", PLUGIN_DIR / "hooks" / "stop_audit_gate.py")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    root = tmp_path / "atma/soul_tree"
+    for rel in ("tree/mental/languages.yaml", "activity_catalog.yaml", "dokim_groups.yaml", "blueprints/a.yaml"):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("nodes: []")
+        expected = None if rel.startswith("blueprints/") else root / "omni_soul_tree.yaml"
+        assert gate.validation_target(path, tmp_path) == expected
+    assert gate.find_dirty_soul_tree_yamls(tmp_path) == [root / "omni_soul_tree.yaml"]
+
+
+def test_schema_v3_node_hash_covers_facets_and_dependencies():
+    tree = _sample_tree()
+    node = tree.nodes[0]
+    def fingerprint():
+        return build_snapshot(tree)["nodes"][node.id]["content_hash"]
+    original = fingerprint()
+    node.facets = {"subject": ["solo"]}
+    assert fingerprint() != original
+    node.facets = {}
+    assert fingerprint() == original
+    node.tag_dependencies = ["physical/cardio"]
+    assert fingerprint() != original
+
+
+def test_odin_drift_ignores_newer_untrained_tree(tmp_path, capsys):
+    path = tmp_path / "tree.yaml"
+    tree = _sample_tree()
+    save_tree(tree, path)
+    baseline = build_snapshot(tree, tag="known")
+    baseline["trained_manifest"] = {"marked_trained": True}
+    (tmp_path / "known.json").write_text(json.dumps(baseline))
+    args = ["soul-tree", "drift", "--file", str(path), "--snapshots-dir", str(tmp_path),
+            "--against", "trained", "--json"]
+    assert cli_main(args) == 0
+    assert json.loads(capsys.readouterr().out)["odin_status"] == "current"
+    tree.nodes[0].description += " More detail."
+    save_tree(tree, path)
+    (tmp_path / "latest.json").write_text(json.dumps(build_snapshot(tree, tag="new")))
+    assert cli_main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["diff"]["baseline_tag"] == "known"
+    assert report["odin_status"] == "stale"

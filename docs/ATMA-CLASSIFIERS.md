@@ -28,7 +28,6 @@ question at each level. With `ATMA_JEV_LOCAL_URL` it uses only the local Jev-com
 [provider](../lib/src/omnikit/jev.py) can send task text to TypeSafe (`jev-latest`) or
 OpenRouter (`~typesafe/jev-latest`). `ATMA_JEV_MODEL` overrides the remote model name.
 The router falls back to the offline scorer if the provider cannot answer.
-Omni's separate [agent routing classifier](../classify/README.md) has its own Jev configuration.
 
 **Other optional paths.** Flat fusion's [tie-breaker](../atma/api/utils/classifiers/decider.py)
 uses the explicitly configured loopback chat model. It can decline all choices. The standard
