@@ -1,14 +1,17 @@
-# Tagging tasks with or without a model
+# Odin maps Dharma onto the Soul Tree
 
-Atma works without Odin. Dharma (tasks, routines, errands, completions, proof) never needs a
-classifier, and a fresh install already tags tasks with an offline scorer that downloads nothing.
-A model can improve coverage, but it can also pick the wrong branch. This page lists every way a task gets onto the Soul Tree,
-from none at all to a fine-tuned model, what each needs, and how to switch.
+[Odin](ATMA-ARCHITECTURE.md) is Atma's task classifier. It chooses among existing
+Soul Tree nodes or abstains. Gardener handles gaps in the vocabulary. Dokim
+assesses completion evidence. Neither relies on a confident Odin prediction.
 
-Capture tries, in order: a catalog activity, then the configured Soul Tree backend. A route
-at or above the auto-tag gate links its tags. A weaker one is kept as a suggestion and retried by
-the daily pass. Nothing is ever lost by tagging poorly: an untagged task is still tracked and
-completed, and it earns its points when it is tagged later.
+Capture honors an owner's choice, checks the activity catalog and then asks Odin
+about free text. Matches above the confidence gate can link immediately. Weaker
+ones can remain suggestions for review. The daily pass can revisit a pending entry.
+You can track and complete tasks without Odin and file them manually later.
+
+A fresh install uses an offline scorer that downloads nothing. Open **Omni Host → Odin**
+to configure the daily pass. See [Gardener](GARDENER.md) for drift checks, candidate
+training, independent review and promotion thresholds.
 
 ## Which Atma components use a model?
 
@@ -18,7 +21,7 @@ completed, and it earns its points when it is tagged later.
 | Soul Tree | The selected pack supplies nodes, examples and relationships. The tree itself has no model. | [Pack format](../atma/soul_tree/PACKAGES.md) |
 | Odin at capture | The default `flat_fusion` ranks the nodes with keyword scores plus local vectors. The standard encoder is `sentence-transformers/all-MiniLM-L6-v2` via ONNX. Without the files it uses `HashingTextEncoder` on text features. Neither path uses a paid API. | [Router](../atma/api/utils/router.py), [flat fusion](../atma/api/utils/classifiers/flat_fusion.py), [model pins](../scripts/nlp_assets.py) |
 | Errand detection and owner corrections | Local similarity compares errands with growth examples. Feedback memory can reuse a correction. Both can share the router's encoder. | [Errands](../atma/api/utils/classifiers/errand.py), [memory](../atma/api/utils/classifiers/memory.py) |
-| Daily classification | The desktop pass defaults to `local`. `static` disables ONNX for that pass. `hybrid` and `api` can send task text to the model and endpoint chosen in settings. Check the capture backend independently. | [Daily job](../scripts/classifier.py), [settings](../lib/src/omnikit/classifier_settings.py) |
+| Odin daily pass | The desktop pass defaults to `local`. `static` disables ONNX for that pass. `hybrid` and `api` can send task text to the model and endpoint chosen in settings. Check the capture backend independently. | [Daily job](../scripts/classifier.py), [settings](../lib/src/omnikit/classifier_settings.py) |
 | Dokim, exams, points and tree totals | Rules evaluate evidence and quizzes. Stored awards and credit states determine totals. Classifier confidence is never proof of completion. | [Dokim](DOKIM-ARCHITECTURE.md), [points](../atma/api/utils/points.py), [tree totals](../atma/api/utils/skill_tree.py) |
 | Web, desktop (macOS, Windows, Linux) and native Mac clients | Paired clients display the host's tags, suggestions and credit without installing models on the client device. | [Bridge](../atma/mcp/README.md), [native RPC](../scripts/desktop.py) |
 
@@ -28,15 +31,14 @@ question at each level. With `ATMA_JEV_LOCAL_URL` it uses only the local Jev-com
 [provider](../lib/src/omnikit/jev.py) can send task text to TypeSafe (`jev-latest`) or
 OpenRouter (`~typesafe/jev-latest`). `ATMA_JEV_MODEL` overrides the remote model name.
 The router falls back to the offline scorer if the provider cannot answer.
-Omni's separate [agent routing classifier](../classify/README.md) has its own Jev configuration.
 
 **Other optional paths.** Flat fusion's [tie-breaker](../atma/api/utils/classifiers/decider.py)
 uses the explicitly configured loopback chat model. It can decline all choices. The standard
 asset bundle also includes `cross-encoder/nli-deberta-v3-xsmall` for the
 [`onnx_flat` verifier](../atma/api/utils/classifiers/flat_discriminative.py).
-Flat fusion uses only the encoder from that bundle. The legacy HTTP app also has an opt-in
-[`ATMA_LEGACY_AUTOTAG` path](../atma/api/utils/tags.py) with remote model IDs
-`moonshotai/kimi-k3`, `deepseek-chat` and `claude-sonnet-4-5`. It is off by default.
+Flat fusion uses only the encoder from that bundle. All HTTP captures use governed tagging.
+The former `ATMA_LEGACY_AUTOTAG` switch has no effect. An unknown Odin path is never
+a new node. A missing primary leaves the entry pending and a missing secondary is discarded.
 
 For a static setup, use the catalog alone or leave the backend on `flat_fusion` with
 `ATMA_CLASSIFIER_NLP_DIR=""` and no decider. Use `static` for the daily pass too.

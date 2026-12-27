@@ -18,9 +18,11 @@ New here? Start with the [project README](../README.md), then the [user guide](U
 
 | Page | What it covers |
 |---|---|
+| [Atma architecture](ATMA-ARCHITECTURE.md) | One Soul Tree, four keepers and the optional Guiding Agent |
+| [Gardener](GARDENER.md) | Tree curation, Odin drift and the release gate |
 | [Product requirements](PRODUCT.md) | What the base does today |
 | [Data model](DATA-MODEL.md) | Records and how they relate |
-| [Classifiers](ATMA-CLASSIFIERS.md) | How tasks reach the Soul Tree ([baseline](benchmarks/classifier-baseline-2026-12-05.md)) |
+| [Odin](ATMA-CLASSIFIERS.md) | How tasks reach the Soul Tree ([baseline](benchmarks/classifier-baseline-2026-12-05.md)) |
 | [Soul Tree packages](../atma/soul_tree/PACKAGES.md) | Sharing and swapping trees |
 | [Dokim](DOKIM-ARCHITECTURE.md) | Verifying check-ins ([mastery](DOKIM-MASTERY.md), [Japanese learning](DOKIM-JAPANESE-LEARNING.md), [review samples](DOKIM-JAPANESE-REVIEW.md)) |
 | [Accountability](ATMA-ACCOUNTABILITY.md) | Reminders and prompts |

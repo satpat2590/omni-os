@@ -8,7 +8,7 @@ that automate parts of their life. The host installs on macOS, Linux, or Windows
 
 | Part | Path | What it is |
 |---|---|---|
-| **Atma** | `atma/` | The growth core: **Dharma** (tasks, routines, completions), the **Soul Tree** (skills taxonomy and its Odin classifiers) and **Dokim** (verification, exams, mastery, and points) |
+| **Atma** | `atma/` | [Four keepers](docs/ATMA-ARCHITECTURE.md) share the Soul Tree. **Dharma** keeps entries, **Odin** maps them, **Gardener** curates the tree and **Dokim** checks proof |
 | **Core** | `core/` | The platform: job registry, runner, run ledger, development board |
 | **Omni app** | `web/` | One frontend for the browser and the Tauri desktop app |
 | **Raga** | `raga/` | The music and listening domain |
@@ -151,8 +151,8 @@ Each domain has local rules (read them before editing there) and a manifest at
   (`platform`, `atma`, `raga`) leave it unset. An unknown or stale value fails closed in
   `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
   `OMNI_ALLOW_OUT_OF_SCOPE=1`.
-- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which may edit the Soul Tree, its proof and related
-  Odin code within `.agents/agents/gardener/manifest.yaml`. The owner reviews and merges its release
+- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which limits edits to Soul Tree data. Only the reviewed
+  sync tool generates release metadata. The owner reviews and merges its release
   PRs. See [Gardener](docs/GARDENER.md).
 - New domains follow `docs/DOMAIN-AGENT-TEMPLATE.md`.
 

@@ -169,8 +169,8 @@ export function CommandPalette({
       {
         id: "ws-classifier",
         group: "Workspaces",
-        label: "Classifier",
-        subtitle: "Task routing model, endpoint, and budget",
+        label: "Odin",
+        subtitle: "Dharma classification, endpoint, and budget",
         icon: Cpu,
         onSelect: () => onNavigate("host-classifier"),
       },

@@ -1,10 +1,15 @@
 # Atma
 
-Atma is the growth core of Omni OS. You live as usual and enter what you do. Atma maps each task onto your Soul Tree, and completed tasks earn points that roll up the tree, coloring your soul. It runs on its own and as the built-in domain of Omni OS (see [what Omni OS is](../docs/OMNI-OS.md)). It is organized around three decoupled pillars:
+Atma is the growth core of [Omni OS](../docs/OMNI-OS.md). [Four keepers](../docs/ATMA-ARCHITECTURE.md)
+share one Soul Tree.
 
-- **Dharma** — Personal task manager, routines, schedules, and completions (`atma dharma ...` / `atma task ...`), decoupled from the Soul Tree so any person, organization, or group can swap its own taxonomy without losing task history.
-- **Soul Tree** — Unbounded hierarchical/graph taxonomy of subjects & skills (`atma/soul_tree/omni_soul_tree.yaml` indexing per-L1 shards under `atma/soul_tree/tree/`), curation tooling (`atma tree` / `atma soul-tree`), and the swappable classification & training pipeline (`api/utils/classifiers/`, `scripts/atma-classify`, `scripts/atma-distill`, `scripts/atma-train`, `scripts/atma-prototype-refresh`).
-- **Dokim** — Governance rules, verification, testing, and validated point awarding. It stores versioned evidence for completions and an append-only ledger of verdicts on them (see [the data model](../docs/DATA-MODEL.md#completion-proof-dokim) and [Dokim architecture](../docs/DOKIM-ARCHITECTURE.md)). [Level exams](exams/README.md) test how good you are at a language or subject (such as Japanese, Hindi, CFA Level I, or Music Theory) and confirm study, while [Dokim mastery](../docs/DOKIM-MASTERY.md) tracks durable item recall, timed mastery quizzes, and opt-out placement.
+- **Dharma** records your tasks, routines, errands and check-ins (`atma dharma` or `atma task`).
+- **Odin** maps a Dharma entry to existing nodes or leaves it for you to file.
+- **[Gardener](../docs/GARDENER.md)** reads Dharma for gaps and curates the [tree](soul_tree/omni_soul_tree.yaml). Odin training and activation have separate gates.
+- **[Dokim](../docs/DOKIM-ARCHITECTURE.md)** evaluates proof, records verdicts and tracks [mastery](../docs/DOKIM-MASTERY.md) through practice and [exams](exams/README.md).
+
+The [data model](../docs/DATA-MODEL.md) preserves task history and evidence across tree changes.
+Completed growth tasks earn points that roll up through the tree.
 
 It ships with a **CLI-first backend** (`atma/bin/atma`), an MCP and REST bridge (`mcp/`), an installable web PWA and cross-platform Omni Desktop app (`../web/` for macOS, Windows, and Linux), and a local macOS application (`../mac/`).
 
@@ -28,24 +33,24 @@ scripts/atma-classify eval --benchmark real   # the same on real task phrasing
 [Load the optional guide](guides/README.md) in Hermes, Pi or your own agent. It teaches from
 your Soul Tree, helps plan practice in Dharma and offers exams you take in Atma.
 
-## Classification
+## How Odin maps Dharma
 
 No model is required: see [tagging tasks with or without a model](../docs/ATMA-CLASSIFIERS.md) for every option, from Dharma only to a fine-tuned model.
 
-A new task is tagged in this order: the activity catalog, then the Soul Tree classifier. The
+A new task is tagged in this order: the activity catalog, then Odin. The
 catalog (`atma/soul_tree/activity_catalog.yaml`, shipped with the Soul Tree, or a Soul Tree Pack's
 `catalog_file`) pre-tags everyday activities ("leg day", "run 5k", "read 20 pages", "meditate 10
 min") onto tree nodes. A bare title that equals an entry or one of its aliases, or has the same
 content words once filler and numbers are dropped, is tagged with confidence 1.0 and
 `source: catalog`, with no model; a catalog errand ("do the dishes") is filed as an errand.
-Questions, negations and titles with a description go to the classifier. `atma soul-tree validate`
+Questions, negations and titles with a description go to Odin. `atma soul-tree validate`
 fails when a catalog entry points at a node the tree doesn't have. A
 route at or above the auto-tag confidence links its tags, and a task can carry tags in two roots
 (a skill and a venture, say). A weaker route is stored on the task as a `suggestion` and the task
 stays `pending` for the daily pass (03:00, or **Classify now**), which also picks up tasks captured
 without any classification. A category you choose is a constraint: a route into another root is
 only a suggestion. Choosing a tag yourself, or changing the category, records a row in
-`classification_feedback`, the labels the classifier is evaluated and distilled on.
+`classification_feedback`, the labels used to evaluate and distill Odin.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -59,7 +64,6 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
 | `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
-| `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
 
 ### Distilling a local decision model
 

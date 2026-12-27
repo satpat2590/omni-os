@@ -1,14 +1,11 @@
 """What is left of the legacy FastAPI app in ``main.py``, besides who may see what
 (``test_legacy_auth_ownership.py``). Only these two files import it; both go when it goes."""
 import json
-import os
-from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
 import main as main_mod
-import utils.tags as tags_mod
 from utils import auth, router
 
 
@@ -119,58 +116,14 @@ def test_cors_origins_defaults_and_env(monkeypatch):
     ]
 
 
-def test_create_task_endpoint_survives_tagging_failure(monkeypatch):
-    """All tagging providers raising must not fail task creation (fail-open)."""
-    # The background LLM tagger only runs when explicitly re-enabled.
+def test_legacy_flag_cannot_bypass_governed_capture(api, monkeypatch):
     monkeypatch.setenv("ATMA_LEGACY_AUTOTAG", "1")
     monkeypatch.delenv("ATMA_GOVERNANCE", raising=False)
-
-    # fake supabase: tasks.insert works, task_tags insert irrelevant
-    fake = MagicMock()
-    table = MagicMock()
-    full_row = {
-        "id": 999, "title": "x", "category": "mental", "description": None,
-        "priority": 3, "due_date": None, "is_recurring": False,
-        "recurrence_pattern": None, "is_active": True,
-        "created_at": "2026-07-24T00:00:00+00:00", "updated_at": "2026-07-24T00:00:00+00:00",
-        "chain_group": None, "assigned_to": None, "created_by": None,
-    }
-    table.insert.return_value.execute.return_value = MagicMock(data=[full_row])
-    fake.table.return_value = table
-
-    # Public mutation routes now require a bearer token with write scope.
-    os.environ["ATMA_AGENT_TOKEN"] = "test-token"
-    from utils import auth as auth_mod
-    auth_mod.load_agent_registry.cache_clear()
-
-    boom = MagicMock(side_effect=RuntimeError("all providers down"))
-    with patch.object(main_mod, "db", fake), \
-         patch.object(tags_mod, "TAGGING_PROVIDERS", [("a", boom), ("b", boom), ("c", boom)]), \
-         patch.object(main_mod, "_resolve_user_id", return_value=None), \
-         patch.object(main_mod, "_resolve_user_name", return_value=None):
-        client = TestClient(main_mod.app)
-        r = client.post(
-            "/api/tasks",
-            json={"title": "fail-open check", "category": "mental"},
-            headers={"Authorization": "Bearer test-token"},
-        )
-    assert r.status_code in (200, 201), f"endpoint failed: {r.status_code} {r.text[:200]}"
-
-
-def test_legacy_autotag_is_opt_in(api, monkeypatch):
     monkeypatch.setenv("OMNI_AI_PROVIDER", "offline")
     router.reset()
     http, headers = api
-    calls = []
-
-    async def fake_auto_tag(task):
-        calls.append(task)
-        return []
-
-    monkeypatch.setattr(main_mod, "auto_tag_task", fake_auto_tag)
     task = http.post("/api/tasks", json={"title": "Outline an opinion piece on urban transit design", "category": "mental"}, headers=headers).json()
     assert task["classification"]["method"] == "flat_fusion:example"
-    assert calls == []
 
 
 def test_refusals_keep_their_status(api, clean_db):

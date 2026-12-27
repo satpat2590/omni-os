@@ -27,7 +27,7 @@ If `sudo` is refused or unavailable, the install still completes, then says that
 |---|---|---|
 | Database | Start it from the Omni app | Boot service `dev.omni.atma-postgres` |
 | Bridge | `python3 scripts/atma_agent.py serve --transport streamable-http` | Boot service `dev.omni.atma-bridge` |
-| Daily classification | Your account's login timer; it does nothing while the database is stopped | Boot service `dev.omni.atma-classifier` |
+| Odin daily pass | Your account's login timer; it does nothing while the database is stopped | Boot service `dev.omni.atma-classifier` |
 
 The boot services are LaunchDaemons in `/Library/LaunchDaemons` that run as your account, not as root. Writing them needs `sudo`, so run these commands in a terminal from an administrator account; the installer asks for your password at that step. Turning autostart off stops the bridge and leaves a running database running until the next restart.
 
@@ -47,9 +47,9 @@ Open **Omni** to start or stop the platform, choose whether opening Atma starts 
 
 [The web app guide](../web/README.md#use-it) shows how to build the app and pair a device with your host. [Omni Desktop](OMNI-DESKTOP.md) covers host profiles and private certificates.
 
-## Classification
+## Odin settings
 
-Open **Omni → Atma classification** to choose how the daily pass handles free-form tasks. Recognized whole activity titles still work immediately in every mode.
+Open **Omni Host → Odin** in the web or desktop app, or **Odin** in Omni.app, to choose how the daily pass handles free-form tasks. Recognized whole activity titles still work immediately in every mode.
 
 | Mode | What happens | API cost |
 |---|---|---|
@@ -62,7 +62,7 @@ The installer downloads about 110 MB of checksum-verified English NLP model file
 
 Optional **Current situation** and **What do you want to work toward?** settings stay stored locally on the host unless you enable sharing with your chosen endpoint (where they are included in API prompts to help resolve close matches). Changing the endpoint clears that permission and the previous API key. Enter an OpenAI-compatible base URL, model ID and optional API key for the API modes. The key is stored in the installing account’s private, mode-600 settings file.
 
-Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means the classifier abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
+Choose **Classify now** for an immediate pass. The scheduled pass runs at 3 AM local time and checks at login. In Atma, **Needs context** means Odin abstained. Choose **Edit task**, clarify the intended outcome, then run another pass.
 
 As you type a new task, Atma suggests Soul Tree tags with their confidence. A suggestion below the automatic-tagging threshold is shown, not applied: pick it to confirm it, choose any tag with **Choose…**, or leave **Automatic** for the daily pass. A pending task in the list shows its suggestion with **Accept**. Confirmed suggestions are recorded as classification feedback.
 

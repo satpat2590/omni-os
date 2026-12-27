@@ -63,7 +63,6 @@ BUILTIN_DOMAIN_GLOBS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "atma/api/utils/classifiers/*.py",
             "atma/api/utils/classifiers/**/*.py",
-            "classify/**",
             "scripts/atma-classify",
             "scripts/atma-train",
             "scripts/atma-distill",

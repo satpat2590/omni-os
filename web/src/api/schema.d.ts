@@ -1361,7 +1361,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Non-secret classifier configuration for this host (never returns raw API keys)
+         * Non-secret Odin configuration for this host (never returns raw API keys)
          * @description Needs the `read` permission.
          */
         get: operations["getHostClassifier"];
@@ -1371,7 +1371,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)
+         * Update Odin settings for this host and optionally rotate or clear its write-only API key (owner-only)
          * @description Needs the `manage,confirm` permission.
          */
         patch: operations["updateHostClassifier"];

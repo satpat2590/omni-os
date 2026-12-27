@@ -12,7 +12,7 @@ test can never reach production.
 ## The quick way, in an installed checkout
 
 ```bash
-./install.sh test        # Atma API, core, classify, lib, root tests and both SDLC suites
+./install.sh test        # Atma API, core, lib, root tests and both SDLC suites
 ```
 
 This uses the checkout's own private cluster (`.omni-local/`) and venvs. It needs a prior
@@ -27,7 +27,7 @@ From the repository root. `PY` is core's interpreter: `core/.venv/bin/python`, c
 |---|---|---|
 | core (registry, runner, ledger, launchd, **board**) | `(cd core && OMNI_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | Postgres for the board tests (skip without it) |
 | Atma API | `(cd atma/api && ATMA_TEST_SERVER_URL=... .venv/bin/python -m pytest -q)` | its own venv (`-r requirements-dev.txt -e ../../lib`); Postgres; `ATMA_TEST_NLP_DIR` for the NLP tests (skip without); add `-n auto --dist loadfile` to run on every core, as CI does |
-| classify, lib, root tests | `PYTHONPATH=.:lib/src $PY -m pytest -q classify/tests lib/tests tests` | nothing |
+| lib, root tests | `PYTHONPATH=.:lib/src $PY -m pytest -q lib/tests tests` | nothing |
 | Raga domain | `PYTHONPATH=. OMNI_TEST_SERVER_URL=... $PY -m pytest -q raga/tests` | Postgres (skips without it) |
 | Web app | `(cd web && npm run check && npm run typecheck && npm test && npm run build)` (+ `npm run e2e` with local Postgres) | Node 22+, Playwright for `e2e` |
 | Raga desktop & engine | `(cd raga/desktop && npm test && npm run build) && (cd raga/desktop/src-tauri && cargo test) && (cd raga/engine && cargo test --locked)` | Node 22+, Rust toolchain |
