@@ -13,8 +13,7 @@ only its own config, in a thin shim. It has no hard dependencies.
 | `omnikit.plugins` | Shared zero-hard-dependency plugin SDK, sync lifecycle runtime, OAuth2 token persistence, sinks, data contracts, and providers (`whoop`, `apple_health`, `google_drive`, `spotify`). |
 
 A consumer builds a `JevConfig` (env prefix, providers, default timeout, transport, User-Agent,
-`on_result` hook) and subclasses `JevClient`, so its own callers never change. `classify/` is the
-example in this repo.
+`on_result` hook) and subclasses `JevClient`, so its own callers never change.
 
 ## Install
 

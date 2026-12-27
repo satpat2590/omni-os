@@ -38,7 +38,6 @@ Base ships `*.example.*`. Loaders use the real file when it exists.
 | `core/registry.yaml` | `core/registry.example.yaml` |
 | `core/rules/GLOBAL.md` | `core/rules/GLOBAL.example.md` |
 | `omni-sdlc/repos.yaml` | `omni-sdlc/repos.example.yaml` |
-| `classify/omni_ontology.yaml` | `classify/omni_ontology.example.yaml` |
 
 Instance-only tests live in files base does not have, for example
 `core/tests/test_instance_registry.py`. A base commit that deletes instance files is merged

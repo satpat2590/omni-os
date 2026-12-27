@@ -1,6 +1,6 @@
 ---
 name: omni-architecture
-description: Map of Omni OS components, their boundaries, data flows and where a given change belongs (core, Atma API, MCP, web and desktop app, Raga, native apps, local installer, omnikit, classify, SDLC). Use when you need to understand how a part works or decide where new code goes.
+description: Map of Omni OS components, their boundaries, data flows and where a given change belongs (core, Atma API, MCP, web and desktop app, Raga, native apps, local installer, omnikit, SDLC). Use when you need to understand how a part works or decide where new code goes.
 ---
 
 # How Omni OS fits together
@@ -46,7 +46,6 @@ own taxonomy without coupling task history or governance rules to a single fixed
 | `scripts/desktop.py` | The apps' local RPC: one JSON request on stdin, one reply on stdout, under a file lock | Listen on a port |
 | `scripts/classifier.py` | Classifier settings, the 03:00 daily schedule (`dev.omni.atma-classifier` / `omni-atma-classifier.timer` / `Omni Atma Classifier`), the daily run and its report | Run while Omni's database is stopped |
 | `lib/src/omnikit/` | Shared packages: `jev` & `jev_decider` (decision models), `providers` (OpenAI-compatible completion: HTTPS or loopback only, no redirects), `connect` (redacted DB error reasons), `classifier_settings` (`classifier.json`), and `plugins/` (shared Plugin SDK, runtime, OAuth2 & built-in providers) | Know about any one domain |
-| `classify/` | The ontology-driven "where does this belong" classifier | |
 | `omni-sdlc/` | Agent branches in worktrees, the gated merge lane, and the repo audit | Move the production checkout's branch |
 | `dashboard.py`, `system_page.py`, `static/` | The base web dashboard (system page; `/mindmap` redirects `302` when `ATMA_APP_URL` is set, else serves a `410` retired page pointing to `/app/`) | |
 

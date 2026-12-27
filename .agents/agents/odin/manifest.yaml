@@ -9,7 +9,6 @@ fence_mode: deny_only
 
 allowed_globs:
   - "atma/api/utils/classifiers/**"
-  - "classify/**"
   - "scripts/atma-*"
   - "scripts/classifier.py"
   - "scripts/nlp_assets.py"

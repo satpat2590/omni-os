@@ -650,7 +650,7 @@ def main(argv=None):
             run(uv, "pip", "install", "--python", python(component), "-r", "requirements-dev.txt", cwd=cwd)
             run(python(component), "-m", "pytest", "-q", "tests", cwd=cwd, env=env)
         run(uv, "pip", "install", "--python", python("base"), "pytest==8.3.5", "-e", ROOT / "lib")
-        run(python("base"), "-m", "pytest", "-q", "core/tests", "classify/tests", "lib/tests", "tests", cwd=ROOT, env=env)
+        run(python("base"), "-m", "pytest", "-q", "core/tests", "lib/tests", "tests", cwd=ROOT, env=env)
         for suite in ("test_omni_branch.sh", "test_omni_merge_lane.sh"):
             run("bash", ROOT / "omni-sdlc/tests" / suite, cwd=ROOT,
                 env={**env, "OMNI_PYTHON": str(python("base"))})
