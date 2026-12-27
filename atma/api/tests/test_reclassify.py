@@ -66,8 +66,8 @@ def routing(clean_db, monkeypatch):
 
 
 # Keyword order matters: a description that mentions a haiku skews a kettlebell title.
-ROUTES = {"haiku": ("mental", ["Reading", "Fiction"]),
-          "kettlebell": ("physical", ["Strength Training", "Kettlebells"])}
+ROUTES = {"haiku": ("mental", ["Writing", "Creative Writing"]),
+          "kettlebell": ("physical", ["Strength Training", "Kettlebell Training"])}
 
 
 def _tag(db, category, *path):
@@ -109,11 +109,11 @@ def _completed_one_off(db, title, tag_id):
 
 def test_setting_an_archived_tasks_node_rerolls_its_credit_without_unarchiving(routing, clean_db):
     routing(_ByTitle(ROUTES))
-    wrong = _tag(clean_db, "mental", "Reading", "Fiction")
-    right = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    wrong = _tag(clean_db, "mental", "Writing", "Creative Writing")
+    right = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
     task = _completed_one_off(clean_db, "Kettlebell triples", wrong)
     before = build_skill_tree_payload(owner_id=1)
-    points = _node(before, "Mental", "Reading", "Fiction")["points"]
+    points = _node(before, "Mental", "Writing", "Creative Writing")["points"]
     assert points > 0
 
     # Owner-scoped edits now work on archived tasks, matching the CLI.
@@ -126,14 +126,14 @@ def test_setting_an_archived_tasks_node_rerolls_its_credit_without_unarchiving(r
     assert _linked(clean_db, task["id"]) == [right]
 
     after = build_skill_tree_payload(owner_id=1)
-    assert _node(after, "Physical", "Strength Training", "Kettlebells")["points"] == points
+    assert _node(after, "Physical", "Strength Training", "Kettlebell Training")["points"] == points
     assert _node(after, "Mental")["points"] == 0
     assert after["points"] == before["points"]
 
     [change] = [c for c in _history(clean_db, task["id"]) if c["actor"] == "connection:test"]
     assert change["kind"] == "manual" and change["method"] == "manual"
-    assert change["previous_paths"] == [{"tag_id": wrong, "category": "mental", "path": ["Reading", "Fiction"]}]
-    assert change["corrected_paths"][0]["path"] == ["Strength Training", "Kettlebells"]
+    assert change["previous_paths"] == [{"tag_id": wrong, "category": "mental", "path": ["Writing", "Creative Writing"]}]
+    assert change["corrected_paths"][0]["path"] == ["Strength Training", "Kettlebell Training"]
 
 
 def test_clear_then_resuggest_an_archived_task(routing, clean_db):
@@ -186,10 +186,10 @@ def test_accepting_a_suggestion_on_an_archived_task(routing, clean_db):
     governance.edit(task["id"], {"is_active": False}, owner=1)
     row = governance.accept_suggestion(task["id"], 1)
     assert row["is_active"] is False and row["classification"]["method"] == "manual"
-    assert row["classification"]["path"] == ["Strength Training", "Kettlebells"]
+    assert row["classification"]["path"] == ["Strength Training", "Kettlebell Training"]
     [tag] = _linked(clean_db, task["id"])
     with clean_db.cursor() as cur:
-        assert router.tag_path(cur, tag) == ("physical", ["Strength Training", "Kettlebells"])
+        assert router.tag_path(cur, tag) == ("physical", ["Strength Training", "Kettlebell Training"])
     assert [c["method"] for c in _history(clean_db, task["id"])] == ["accepted"]
 
 
@@ -202,7 +202,7 @@ def test_editing_the_words_resuggests_atmas_node_but_keeps_the_owners(routing, c
     assert renamed["category"] == "mental" and renamed["classification"]["input_title"] == "Draft a haiku"
     [reading] = _linked(clean_db, task["id"])
     with clean_db.cursor() as cur:
-        assert router.tag_path(cur, reading) == ("mental", ["Reading", "Fiction"])
+        assert router.tag_path(cur, reading) == ("mental", ["Writing", "Creative Writing"])
     [change] = _history(clean_db, task["id"])
     assert (change["kind"], change["actor"]) == ("resuggest", "connection:x")
     assert change["previous_paths"][0]["tag_id"] == lifting
@@ -247,7 +247,7 @@ def test_a_category_the_owner_chose_survives_a_later_title_edit(routing, clean_d
 
 def test_clear_keeps_provenance_and_set_refiles_an_errand_as_growth(routing, clean_db):
     routing(_ByTitle(ROUTES))
-    lifting = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    lifting = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
     routine = governance.create(TaskCreate(title="Kettlebell triples 3x a week", kind="routine"), 1, 1)
     assert routine["classification"]["kind_source"] == "owner"
     cleared = governance.reclassify(routine["id"], "clear", owner=1)
@@ -262,7 +262,7 @@ def test_clear_keeps_provenance_and_set_refiles_an_errand_as_growth(routing, cle
 
 def test_history_only_rows_are_never_training_labels(routing, clean_db):
     routing(_ByTitle(ROUTES))
-    owned = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    owned = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
     labelled = governance.create(TaskCreate(title="Kettlebell triples", tag_id=owned), 1, 1)
     resuggested = governance.create(TaskCreate(title="Kettlebell doubles", tag_id=owned), 1, 1)
     governance.reclassify(resuggested["id"], "resuggest", owner=1)
@@ -305,8 +305,8 @@ def _auth(credential, key=None):
 @pytest.mark.asyncio
 async def test_rest_and_mcp_reclassify_an_archived_task(routing, clean_db, bridge):
     routing(_ByTitle(ROUTES))
-    wrong = _tag(clean_db, "mental", "Reading", "Fiction")
-    right = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    wrong = _tag(clean_db, "mental", "Writing", "Creative Writing")
+    right = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
     task = _completed_one_off(clean_db, "Kettlebell triples", wrong)
     connection, writer = connections.issue("desk", ["manage"])
     _, read = connections.issue("observer", ["read"])
@@ -333,7 +333,7 @@ async def test_rest_and_mcp_reclassify_an_archived_task(routing, clean_db, bridg
         moved = await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(writer, "r1"))
         assert moved.status_code == 200, moved.text
         assert moved.json()["category"] == "physical" and moved.json()["is_active"] is False
-        assert moved.json()["classification"]["path"] == ["Strength Training", "Kettlebells"]
+        assert moved.json()["classification"]["path"] == ["Strength Training", "Kettlebell Training"]
         retry = await http.post(path, json={"action": "set", "tag_id": right}, headers=_auth(writer, "r1"))
         assert retry.json() == moved.json()
         assert _linked(clean_db, task["id"]) == [right]
@@ -350,7 +350,7 @@ async def test_rest_and_mcp_reclassify_an_archived_task(routing, clean_db, bridg
         assert [c["kind"] for c in one["classification_history"]] == ["manual", "manual", "cleared", "resuggest"]
         assert {c["actor"] for c in one["classification_history"][-3:]} == {f"connection:{connection}"}
         assert one["classification_history"][-1]["method"] == "auto"
-        assert [p["path"] for p in one["soul_tree_paths"]] == [["Strength Training", "Kettlebells"]]
+        assert [p["path"] for p in one["soul_tree_paths"]] == [["Strength Training", "Kettlebell Training"]]
 
         document = (await http.get("/api/openapi.json")).json()
         schema = {"$ref": "#/components/schemas/Task", "components": document["components"]}
@@ -394,7 +394,7 @@ async def test_patch_archived_automatic_task_resuggests_without_unarchiving(rout
         body = patched.json()
         assert body["is_active"] is False and body["title"] == "Draft a haiku"
         assert body["category"] == "mental"
-        assert body["classification"]["path"] == ["Reading", "Fiction"]
+        assert body["classification"]["path"] == ["Writing", "Creative Writing"]
         shown = (await http.get(f"/api/tasks/{task['id']}", headers=_auth(writer))).json()
         assert shown["is_active"] is False
         assert [c["kind"] for c in shown["classification_history"]][-1] == "resuggest"
@@ -402,19 +402,19 @@ async def test_patch_archived_automatic_task_resuggests_without_unarchiving(rout
 
 def test_cli_reclassify_and_edit_follow_the_same_rules(routing, clean_db):
     routing(_ByTitle(ROUTES))
-    wrong = _tag(clean_db, "mental", "Reading", "Fiction")
-    right = _tag(clean_db, "physical", "Strength Training", "Kettlebells")
+    wrong = _tag(clean_db, "mental", "Writing", "Creative Writing")
+    right = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
     task = _completed_one_off(clean_db, "Kettlebell triples", wrong)
     tid = str(task["id"])
 
-    moved = json.loads(_cli("task", "reclassify", tid, "--path", "physical/Strength Training/Kettlebells", "--json"))
+    moved = json.loads(_cli("task", "reclassify", tid, "--path", "physical/Strength Training/Kettlebell Training", "--json"))
     assert moved["category"] == "physical" and moved["is_active"] is False
-    assert moved["classification"]["path"] == ["Strength Training", "Kettlebells"]
+    assert moved["classification"]["path"] == ["Strength Training", "Kettlebell Training"]
     assert _linked(clean_db, task["id"]) == [right]
     assert json.loads(_cli("task", "reclassify", tid, "--clear", "--json"))["category"] == "unclassified"
     tagged = json.loads(_cli("task", "reclassify", tid, "--tag", str(wrong), "--json"))
     assert tagged["category"] == "mental"
-    assert tagged["classification"]["path"] == ["Reading", "Fiction"]
+    assert tagged["classification"]["path"] == ["Writing", "Creative Writing"]
     assert "Reclassified" in _cli("task", "reclassify", tid, "--resuggest")
     assert atma_cli.main(["task", "reclassify", tid, "--path", "physical/Nowhere"]) != 0
 

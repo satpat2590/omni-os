@@ -59,7 +59,6 @@ from utils.dharma import (
     with_time_remaining,
 )
 from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
-from utils.tags import auto_tag_task
 from utils import dokim, dokim_precedence, dokim_runner, governance
 
 # Set up the FastAPI backend. Use uvicorn as your web server (preferably)
@@ -315,52 +314,7 @@ async def create_task(task: TaskCreate, agent: AgentPrincipal = Depends(require_
     """
     assigned, creator = _creation_attribution(task, agent)
     try:
-        # Governed capture is the default. ATMA_LEGACY_AUTOTAG=1 restores the old background LLM
-        # tagger for a category-only task; it can invent tags, so it is opt-in.
-        legacy = os.getenv("ATMA_LEGACY_AUTOTAG") == "1" and os.getenv("ATMA_GOVERNANCE") != "1"
-        if not legacy or not task.category or task.routine or task.scheduled_on or task.tag_id is not None:
-            result = await asyncio.to_thread(governance.create, task, assigned, creator)
-            result["assigned_to_name"] = _resolve_user_name(result.get("assigned_to"))
-            result["created_by_name"] = _resolve_user_name(result.get("created_by"))
-            return result
-        insert_data = {
-            "title": task.title,
-            "description": task.description,
-            "category": task.category,
-            "priority": task.priority,
-            "due_date": task.due_date.isoformat() if task.due_date else None,
-            "is_recurring": task.is_recurring,
-            "recurrence_pattern": task.recurrence_pattern
-        }
-
-        if assigned is not None:
-            insert_data["assigned_to"] = assigned
-        if creator is not None:
-            insert_data["created_by"] = creator
-
-        response = db.table('tasks').insert(insert_data).execute()
-
-     # Retrieve task ID to place within task_tags table
-        task_id = response.data[0]['id']
-
-     # Auto-tag with AI in the background, so task creation returns immediately
-        async def _auto_tag_in_background():
-            # Auto-tag with AI, but do not fail task creation if tagging is unavailable
-            try:
-                tags = await auto_tag_task(response.data[0])
-                print("\nThe list of leaf-node tag IDs:", tags)
-                for tag_id in tags:
-                    db.table('task_tags').insert({
-                        'task_id': task_id,
-                        'tag_id': tag_id
-                    }).execute()
-            except Exception as tagging_error:
-                print(f"[WARN] Auto-tagging failed for task_id={task_id}: {tagging_error}")
-
-        asyncio.create_task(_auto_tag_in_background())
-
-        # Enrich response with user names
-        result = response.data[0]
+        result = await asyncio.to_thread(governance.create, task, assigned, creator)
         result["assigned_to_name"] = _resolve_user_name(result.get("assigned_to"))
         result["created_by_name"] = _resolve_user_name(result.get("created_by"))
         return result

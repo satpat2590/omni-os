@@ -34,7 +34,7 @@ def test_title_only_concurrent_creation_and_reparent(owner, clean_db):
     assert move(tag,None).status_code == 200
 
 
-def test_local_provider_and_malformed_output_fallback(owner, monkeypatch):
+def test_local_provider_and_malformed_output_fallback(owner, clean_db, monkeypatch):
     class Server(BaseHTTPRequestHandler):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -58,6 +58,9 @@ def test_local_provider_and_malformed_output_fallback(owner, monkeypatch):
             unknown = owner.post("/api/tasks",json={"title":"Learn how chords fit together"}).json()
             assert unknown["category"] == "unclassified"
             server.answer = '{"target":"mental/Music","leaf":"Harmony","source":"title"}'
+            assert run(complete,"test-model")["errors"] == 1
+            assert not clean_db.query("SELECT id FROM tags WHERE name='Harmony'")
+            server.answer = '{"target":"mental/Music","source":"title"}'
             result = run(complete,"test-model")
             assert result["classified"] == result["calls"] == 1
             assert run(complete,"test-model")["calls"] == 0
