@@ -272,6 +272,7 @@ PATH_PARAMETERS = {
         "rule_id": {"type": "integer"},
         "precedence_id": {"type": "integer"},
         "promotion_id": {"type": "integer"},
+        "pin_id": {"type": "integer"},
         "category": {"type": "string", "minLength": 1},
     }.items()},
 }

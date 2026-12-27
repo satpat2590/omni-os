@@ -31,6 +31,7 @@ PROVIDERS = {
                     "objective": "ja.vocabulary.beginner-1"},
     "bunpro": {"signal": "study_session", "node": GRAMMAR_NODE, "mastery": True, "objective": "ja.grammar.basic-1"},
     "atma_quiz": {"signal": "study_session", "node": None, "mastery": True},
+    "bhasa": {"signal": "study_session", "node": None, "mastery": False},
 }
 
 LANGUAGE_TAGS = ("lang:ja", "lang:jp", "ja", "jp", "japanese")
@@ -201,8 +202,48 @@ def ingest_study_app(cur, owner_id: int, provider_id: str, payload: Mapping[str,
             "metrics": metrics, **stored}
 
 
+def ingest_bhasa(cur, owner_id: int, payload: Mapping[str, Any], *,
+                 observed_at: Optional[datetime] = None) -> Dict[str, Any]:
+    """Bhasa practice sessions. Participation-only: Atma Level Exams own verified stage mastery."""
+    observed_at = observed_at or _now()
+    external_id = str(payload.get("external_id") or payload.get("session_id") or "")
+    if not external_id:
+        raise ValueError("bhasa evidence needs an external_id or session_id")
+    pack_id = str(payload.get("pack_id") or payload.get("language") or "ja").strip().lower()
+    modality = str(payload.get("modality") or "practice").strip().lower()
+    item_count = int(payload.get("item_count") or payload.get("attempted") or 0)
+    correct_count = int(payload.get("correct_count") or payload.get("correct") or 0)
+    dharma_task_id = payload.get("dharma_task_id")
+    soul_tree_node = payload.get("soul_tree_node")
+    metrics = {
+        "language": pack_id,
+        "modality": modality,
+        "node_id": soul_tree_node,
+        "dharma_task_id": dharma_task_id,
+        "attempted": item_count,
+        "correct": correct_count,
+        "participation": True,
+        "mastery": False,
+        "passed": False,
+        "grading": "participation",
+        "summary": f"bhasa {pack_id}/{modality} {correct_count}/{item_count}",
+    }
+    _register(cur, owner_id, "bhasa", "study_session")
+    stored = _upsert_record(cur, owner_id, "bhasa", external_id, "study_session", observed_at, metrics)
+    return {
+        "accepted": True,
+        "mastery": False,
+        "participation": True,
+        "node_id": soul_tree_node,
+        "metrics": metrics,
+        **stored,
+    }
+
+
 def ingest(cur, owner_id: int, provider_id: str, payload: Mapping[str, Any], **kwargs) -> Dict[str, Any]:
     provider_id = provider_id.strip().lower()
     if provider_id in ("spotify", "raga"):
         return ingest_spotify(cur, owner_id, payload, **kwargs)
+    if provider_id == "bhasa":
+        return ingest_bhasa(cur, owner_id, payload, **kwargs)
     return ingest_study_app(cur, owner_id, provider_id, payload, **kwargs)

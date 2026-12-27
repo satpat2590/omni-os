@@ -79,6 +79,47 @@ describe("hostApi", () => {
     expect(cls.api_key_configured).toBe(true);
   });
 
+  it("fetches Bhasa domain summary with mounted PWA metadata", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/api/host/domains/bhasa/summary")) {
+        return new Response(
+          JSON.stringify({
+            available: true,
+            configured: true,
+            packs_count: 2,
+            items_count: 55,
+            due_count: 4,
+            known_count: 8,
+            active_pins_count: 1,
+            sessions_count: 3,
+            packs: [
+              {
+                pack_id: "ja",
+                locale: "ja",
+                version: "1.0.0",
+                title: "Japanese Starter Pack",
+                item_count: 34,
+              },
+            ],
+            exam_readiness_hint: [],
+            last_session_at: "2026-12-26T20:00:00Z",
+            desktop_bundle_id: "org.omnios.bhasa",
+            app_url: "/domains/bhasa/",
+            app_mounted: true,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ error: "unexpected" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const sum = await hostApi.getBhasaSummary(conn);
+    expect(sum?.packs_count).toBe(2);
+    expect(sum?.app_url).toBe("/domains/bhasa/");
+    expect(sum?.app_mounted).toBe(true);
+  });
+
   it("compares semantic versions accurately for desktop compatibility checks", () => {
     expect(isVersionBelow("0.1.0", "0.2.0")).toBe(true);
     expect(isVersionBelow("0.2.0", "0.2.0")).toBe(false);
