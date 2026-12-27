@@ -78,13 +78,15 @@ def _seed_sample_data(conn) -> None:
 
 
 def _run_cli(args: list[str], env_dir: Path, dsn_url: str | None = None) -> subprocess.CompletedProcess[str]:
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+    env = dict(os.environ)
+    env.pop("BHASA_DATABASE_URL", None)
+    env.pop("OMNI_DATABASE_URL", None)
+    env.update({
         "HOME": str(env_dir),
         "OMNI_ENV_DIR": str(env_dir),
         "OMNI_SVC": str(REPO_ROOT / "core" / "bin" / "omni-svc"),
         "BHASA_PYTHON": os.environ.get("BHASA_PYTHON") or str(Path(os.sys.executable)),
-    }
+    })
     if dsn_url is not None:
         env["BHASA_DATABASE_URL"] = dsn_url
     return subprocess.run([str(BIN), *args], capture_output=True, text=True, env=env, check=False)
