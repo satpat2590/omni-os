@@ -94,7 +94,13 @@ The [user guide](docs/USER-GUIDE.md) covers connecting devices, choosing how tas
 
 ## Release notes
 
-### On `main` (next: v0.0.19)
+### v0.0.20
+
+- **[Atma’s four keepers](docs/ATMA-ARCHITECTURE.md).** Follow a task from Dharma through Odin and Dokim, and see how Gardener grows the Soul Tree.
+- **Odin settings.** Find classification controls under **Omni Host → Odin**. Odin uses existing tags and leaves uncertain matches for review.
+- **Tree changes.** Gardener stays within tree data. Contributors can check when Odin needs a refresh after an edit.
+
+### v0.0.19 (December 26, 2026)
 
 - **Mac, Linux and Windows hosts and desktop apps.** Install the host on macOS, Linux (`./install.sh`) or Windows (`.\install.ps1`), and run Omni Desktop on all three. On macOS, Atma now starts at boot by default.
 - **Passkeys and OAuth 2.1.** Pair a remote browser with a device-bound WebAuthn passkey, or connect an MCP assistant over OAuth 2.1 with PKCE.
