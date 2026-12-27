@@ -4,6 +4,19 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.20
+
+### Atma
+
+- [The architecture map](docs/ATMA-ARCHITECTURE.md) names Dharma, Odin, Gardener and Dokim, explains the shared Soul Tree and shows where the optional Guiding Agent fits. Find **Odin** in host settings and CLI help. Settings files, routes and job names stay compatible (#264).
+- Gardener edits Soul Tree data only. Sharded tree edits validate through the index, and node hashes include facets and tag dependencies. Run `atma/bin/atma soul-tree drift --against trained` to see whether Odin needs a refresh. CI reports the same comparison for every author. A drift warning never activates a new model (#262).
+- Odin abstains on unknown primary paths and ignores unknown secondary paths. The daily provider can only choose supplied targets. Legacy HTTP clients now use governed capture even if `ATMA_LEGACY_AUTOTAG` is set. Existing task history and manual tags are preserved (#263).
+
+### Platform
+
+- Removed the experimental Omni agent routing classifier and its example ontology. Explicit domain dispatch and Atma’s Odin backends remain available (#261).
+- The web build records the release in `web/dist/build.json` (#259).
+
 ## v0.0.19 — 2026-12-26
 
 Covers everything merged since v0.0.18 (`26cf812`).
