@@ -21,7 +21,6 @@ allowed_globs:
 denied_globs:
   - "atma/api/utils/classifiers/*.py"
   - "atma/api/utils/classifiers/**/*.py"
-  - "classify/**"
   - "scripts/atma-*"
   - "scripts/classifier.py"
   - "scripts/nlp_assets.py"

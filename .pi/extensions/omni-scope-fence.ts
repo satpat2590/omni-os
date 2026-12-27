@@ -24,7 +24,6 @@ const DEFAULT_RULES: Record<string, { fenceMode: string; allowed: string[]; deni
     denied: [
       "atma/api/utils/classifiers/*.py",
       "atma/api/utils/classifiers/**/*.py",
-      "classify/**",
       "scripts/atma-*",
       "scripts/classifier.py",
       "scripts/nlp_assets.py",
@@ -40,7 +39,6 @@ const DEFAULT_RULES: Record<string, { fenceMode: string; allowed: string[]; deni
     fenceMode: "deny_only",
     allowed: [
       "atma/api/utils/classifiers/**",
-      "classify/**",
       "scripts/atma-*",
       "scripts/classifier.py",
       "scripts/nlp_assets.py",
