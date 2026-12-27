@@ -1,0 +1,333 @@
+"""Declarative YAML language pack loader, validator, and idempotent DB sync."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional
+
+import yaml
+
+from . import morphology, strokes
+
+PACKS_DIR = Path(__file__).resolve().parents[1] / "packs"
+VALID_KINDS = ("script", "radical", "vocab", "morphology", "cloze", "passage", "audio")
+_PACK_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+
+
+class PackValidationError(ValueError):
+    """Raised when a language pack fails declarative validation."""
+
+    def __init__(self, errors: List[str], pack_path: Optional[Path] = None):
+        self.errors = list(errors)
+        self.pack_path = pack_path
+        prefix = f"{pack_path}: " if pack_path else ""
+        super().__init__(prefix + "; ".join(self.errors))
+
+
+def compute_content_hash(data: Mapping[str, Any]) -> str:
+    """Compute a stable SHA-256 content hash for a pack mapping (excluding any existing hash)."""
+    payload = {k: v for k, v in data.items() if k != "content_hash"}
+    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _non_empty_str_list(val: Any) -> bool:
+    return isinstance(val, list) and bool(val) and all(isinstance(x, str) and x.strip() for x in val)
+
+
+def validate_pack(data: Mapping[str, Any]) -> List[str]:
+    """Validate a parsed language pack dict and return all error strings."""
+    errors: List[str] = []
+    if not isinstance(data, Mapping):
+        return ["pack root must be a mapping"]
+
+    pack_id = data.get("pack_id")
+    if not isinstance(pack_id, str) or not _PACK_ID_RE.match(pack_id):
+        errors.append("pack_id must match ^[a-z][a-z0-9_-]{0,39}$")
+
+    for req_str in ("locale", "version", "title"):
+        val = data.get(req_str)
+        if not isinstance(val, str) or not val.strip():
+            errors.append(f"{req_str} must be a non-empty string")
+
+    levels = data.get("levels")
+    if not _non_empty_str_list(levels):
+        errors.append("levels must be a non-empty list of strings")
+        levels = []
+    level_set = set(levels)
+
+    scripts = data.get("scripts")
+    if not _non_empty_str_list(scripts):
+        errors.append("scripts must be a non-empty list of strings")
+
+    morph_rules = data.get("morphology_rules") or {}
+    morph_valid = False
+    if morph_rules:
+        morph_errors = morphology.validate_paradigms(morph_rules)
+        errors.extend(morph_errors)
+        morph_valid = not morph_errors
+    elif data.get("morphology_rules") is not None and not isinstance(data.get("morphology_rules"), Mapping):
+        errors.append("morphology_rules must be a mapping")
+
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        errors.append("items must be a non-empty list")
+        return errors
+
+    seen_ids: set[str] = set()
+    for idx, item in enumerate(items):
+        pfx = f"items[{idx}]"
+        if not isinstance(item, Mapping):
+            errors.append(f"{pfx}: must be a mapping")
+            continue
+        item_id = item.get("item_id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            errors.append(f"{pfx}.item_id: must be a non-empty string")
+            item_id = f"<idx:{idx}>"
+        elif item_id in seen_ids:
+            errors.append(f"{pfx}.item_id: duplicate item_id {item_id!r}")
+        else:
+            seen_ids.add(item_id)
+        pfx = f"items[{item_id}]"
+
+        kind = item.get("kind")
+        if kind not in VALID_KINDS:
+            errors.append(f"{pfx}.kind: invalid kind {kind!r}")
+            continue
+
+        level = item.get("level")
+        if not isinstance(level, str) or (level_set and level not in level_set):
+            errors.append(f"{pfx}.level: {level!r} not in pack levels {sorted(level_set)}")
+
+        payload = item.get("payload")
+        if not isinstance(payload, Mapping):
+            errors.append(f"{pfx}.payload: must be a mapping")
+            continue
+
+        if kind == "script":
+            for k in ("glyph", "reading"):
+                if not isinstance(payload.get(k), str) or not payload[k].strip():
+                    errors.append(f"{pfx}.payload.{k}: must be a non-empty string")
+            if not _non_empty_str_list(payload.get("accepted")):
+                errors.append(f"{pfx}.payload.accepted: must be a non-empty list of strings")
+            stroke_list = payload.get("strokes")
+            if not isinstance(stroke_list, list) or not stroke_list:
+                errors.append(f"{pfx}.payload.strokes: must be a non-empty list of stroke paths")
+            else:
+                for s_idx, s in enumerate(stroke_list):
+                    try:
+                        strokes.parse_stroke(s)
+                    except ValueError as exc:
+                        errors.append(f"{pfx}.payload.strokes[{s_idx}]: {exc}")
+
+        elif kind == "radical":
+            for k in ("glyph", "meaning"):
+                if not isinstance(payload.get(k), str) or not payload[k].strip():
+                    errors.append(f"{pfx}.payload.{k}: must be a non-empty string")
+            if not _non_empty_str_list(payload.get("accepted")):
+                errors.append(f"{pfx}.payload.accepted: must be a non-empty list of strings")
+            if "strokes" in payload and payload["strokes"] is not None:
+                if not isinstance(payload["strokes"], list):
+                    errors.append(f"{pfx}.payload.strokes: must be a list")
+                else:
+                    for s_idx, s in enumerate(payload["strokes"]):
+                        try:
+                            strokes.parse_stroke(s)
+                        except ValueError as exc:
+                            errors.append(f"{pfx}.payload.strokes[{s_idx}]: {exc}")
+
+        elif kind == "vocab":
+            for k in ("written", "reading", "meaning"):
+                if not isinstance(payload.get(k), str) or not payload[k].strip():
+                    errors.append(f"{pfx}.payload.{k}: must be a non-empty string")
+            if not _non_empty_str_list(payload.get("accepted")):
+                errors.append(f"{pfx}.payload.accepted: must be a non-empty list of strings")
+
+        elif kind == "morphology":
+            for k in ("lemma", "reading", "meaning", "paradigm"):
+                if not isinstance(payload.get(k), str) or not payload[k].strip():
+                    errors.append(f"{pfx}.payload.{k}: must be a non-empty string")
+            paradigm_name = payload.get("paradigm")
+            if isinstance(paradigm_name, str) and paradigm_name.strip():
+                if paradigm_name not in morph_rules:
+                    errors.append(f"{pfx}.payload.paradigm: unknown paradigm {paradigm_name!r}")
+                elif morph_valid and isinstance(payload.get("lemma"), str) and isinstance(payload.get("reading"), str):
+                    p_spec = morph_rules[paradigm_name]
+                    req_forms = payload.get("forms") or list((p_spec.get("forms") or {}).keys())
+                    if not isinstance(req_forms, list) or not req_forms:
+                        errors.append(f"{pfx}.payload.forms: must be a non-empty list")
+                    else:
+                        for form_id in req_forms:
+                            try:
+                                morphology.inflect(
+                                    payload["lemma"],
+                                    payload["reading"],
+                                    paradigm_name,
+                                    p_spec,
+                                    str(form_id),
+                                )
+                            except ValueError as exc:
+                                errors.append(f"{pfx}.payload.forms[{form_id}]: {exc}")
+
+        elif kind == "cloze":
+            prompt = payload.get("prompt")
+            if not isinstance(prompt, str) or "___" not in prompt:
+                errors.append(f"{pfx}.payload.prompt: must be a string containing '___'")
+            if not _non_empty_str_list(payload.get("accepted")):
+                errors.append(f"{pfx}.payload.accepted: must be a non-empty list of strings")
+            if not isinstance(payload.get("translation"), str) or not payload["translation"].strip():
+                errors.append(f"{pfx}.payload.translation: must be a non-empty string")
+
+        elif kind == "passage":
+            if not isinstance(payload.get("title"), str) or not payload["title"].strip():
+                errors.append(f"{pfx}.payload.title: must be a non-empty string")
+            if not isinstance(payload.get("translation"), str) or not payload["translation"].strip():
+                errors.append(f"{pfx}.payload.translation: must be a non-empty string")
+            tokens = payload.get("tokens")
+            if not isinstance(tokens, list) or not tokens:
+                errors.append(f"{pfx}.payload.tokens: must be a non-empty list")
+            else:
+                for t_idx, tok in enumerate(tokens):
+                    if (
+                        not isinstance(tok, Mapping)
+                        or not isinstance(tok.get("surface"), str)
+                        or not tok["surface"].strip()
+                        or not isinstance(tok.get("gloss"), str)
+                    ):
+                        errors.append(f"{pfx}.payload.tokens[{t_idx}]: requires non-empty surface and string gloss")
+            questions = payload.get("questions")
+            if not isinstance(questions, list):
+                errors.append(f"{pfx}.payload.questions: must be a list")
+            else:
+                for q_idx, q in enumerate(questions):
+                    if (
+                        not isinstance(q, Mapping)
+                        or not isinstance(q.get("prompt"), str)
+                        or not q["prompt"].strip()
+                        or not _non_empty_str_list(q.get("accepted"))
+                    ):
+                        errors.append(f"{pfx}.payload.questions[{q_idx}]: requires prompt and non-empty accepted list")
+
+        elif kind == "audio":
+            for k in ("text", "reading", "translation"):
+                if not isinstance(payload.get(k), str) or not payload[k].strip():
+                    errors.append(f"{pfx}.payload.{k}: must be a non-empty string")
+            if not _non_empty_str_list(payload.get("accepted")):
+                errors.append(f"{pfx}.payload.accepted: must be a non-empty list of strings")
+            if "pitch_contour" in payload and payload["pitch_contour"] is not None:
+                pc = payload["pitch_contour"]
+                if not isinstance(pc, list) or not all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) and 0.0 <= float(v) <= 1.0
+                    for v in pc
+                ):
+                    errors.append(f"{pfx}.payload.pitch_contour: must be numbers in [0.0, 1.0]")
+
+    return errors
+
+
+def load_pack(path: Path) -> Dict[str, Any]:
+    """Load and validate a YAML pack file, attaching its deterministic ``content_hash``."""
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    errors = validate_pack(raw)
+    if errors:
+        raise PackValidationError(errors, pack_path=path)
+    pack = dict(raw)
+    pack["content_hash"] = compute_content_hash(pack)
+    return pack
+
+
+def discover_packs(packs_dir: Path = PACKS_DIR) -> List[Path]:
+    """Return sorted ``*/pack.yaml`` paths under ``packs_dir``."""
+    if not packs_dir.exists():
+        return []
+    return sorted(packs_dir.glob("*/pack.yaml"))
+
+
+def load_all_packs(packs_dir: Path = PACKS_DIR) -> List[Dict[str, Any]]:
+    """Discover, load, and validate every pack under ``packs_dir``."""
+    return [load_pack(p) for p in discover_packs(packs_dir)]
+
+
+def sync_pack_to_db(conn, pack: Mapping[str, Any]) -> Dict[str, Any]:
+    """Idempotently upsert a validated pack and its items into ``bhasa.packs`` / ``bhasa.items``."""
+    errors = validate_pack(pack)
+    if errors:
+        raise PackValidationError(errors)
+
+    content_hash = str(pack.get("content_hash") or compute_content_hash(pack))
+    manifest = {
+        "levels": list(pack["levels"]),
+        "scripts": list(pack["scripts"]),
+        "description": str(pack.get("description", "")),
+        "morphology_rules": dict(pack.get("morphology_rules") or {}),
+    }
+
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into bhasa.packs (pack_id, locale, version, content_hash, title, manifest, updated_at)
+                values (%s, %s, %s, %s, %s, %s::jsonb, now())
+                on conflict (pack_id) do update set
+                    locale = excluded.locale,
+                    version = excluded.version,
+                    content_hash = excluded.content_hash,
+                    title = excluded.title,
+                    manifest = excluded.manifest,
+                    updated_at = now()
+                """,
+                (
+                    pack["pack_id"],
+                    pack["locale"],
+                    pack["version"],
+                    content_hash,
+                    pack["title"],
+                    json.dumps(manifest, ensure_ascii=False),
+                ),
+            )
+            for item in pack["items"]:
+                cur.execute(
+                    """
+                    insert into bhasa.items (pack_id, item_id, kind, level, soul_tree_node, payload, updated_at)
+                    values (%s, %s, %s, %s, %s, %s::jsonb, now())
+                    on conflict (pack_id, item_id) do update set
+                        kind = excluded.kind,
+                        level = excluded.level,
+                        soul_tree_node = excluded.soul_tree_node,
+                        payload = excluded.payload,
+                        updated_at = now()
+                    """,
+                    (
+                        pack["pack_id"],
+                        item["item_id"],
+                        item["kind"],
+                        item["level"],
+                        item.get("soul_tree_node"),
+                        json.dumps(item["payload"], ensure_ascii=False),
+                    ),
+                )
+
+    return {
+        "pack_id": pack["pack_id"],
+        "locale": pack["locale"],
+        "version": pack["version"],
+        "content_hash": content_hash,
+        "item_count": len(pack["items"]),
+    }
+
+
+def sync_packs_dir(
+    conn,
+    packs_dir: Path = PACKS_DIR,
+    *,
+    pack_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Load, validate, and sync all packs (or one ``pack_id``) from ``packs_dir`` into Postgres."""
+    loaded = load_all_packs(packs_dir)
+    if pack_id is not None:
+        loaded = [p for p in loaded if p["pack_id"] == pack_id]
+        if not loaded:
+            raise PackValidationError([f"pack {pack_id!r} not found under {packs_dir}"])
+    return [sync_pack_to_db(conn, p) for p in loaded]

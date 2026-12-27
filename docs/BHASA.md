@@ -108,18 +108,33 @@ interpreter (`core/.venv/bin/python` or `.omni-local/base/bin/python`).
 ```bash
 bhasa/bin/bhasa migrate [--dry-run] [--json]
 bhasa/bin/bhasa status [--json]
-bhasa/bin/bhasa packs [--json]
+bhasa/bin/bhasa packs [list|sync|validate] [--packs-dir DIR] [--pack PACK] [--json]
+bhasa/bin/bhasa drill --pack PACK [--modality M] [--level L] [--limit N] [--max-new N] [--owner O] [--json]
 bhasa/bin/bhasa sessions [--limit N] [--owner OWNER] [--json]
+bhasa/bin/bhasa diagnose [--pack PACK] [--owner O] [--limit N] [--json]
 bhasa/bin/bhasa diagnostics [--pack PACK] [--owner OWNER] [--limit N] [--json]
 ```
 
+`bhasa packs validate` runs completely offline with no database connection required.
+
+## Deterministic engines (`bhasa/engine/`)
+
+| Module | Role |
+|---|---|
+| `packs.py` | YAML pack discovery, validation (including SVG stroke & morphology dry-run checks), canonical SHA-256 hashing, and idempotent DB sync |
+| `fsrs.py` | Pure FSRS-5 spaced-repetition scheduler (`schedule`, `retrievability`, `next_interval`) and bounded micro-goal queue selector (`select_due_queue`) |
+| `strokes.py` | SVG path / polyline parser (`M/m/L/l/H/h/V/v/Q/q/C/c/Z/z`), shared-box glyph normalization, discrete Fréchet distance, direction cosine, and swapped-order / reversed-stroke / stroke-count diagnostics |
+| `morphology.py` | Declarative rule-driven inflection generator (with irregular overrides and cross-script reading rules), NFKC answer normalization, and distractor confusion grading |
+| `diagnostics.py` | Diagnostic Error Profile aggregator (`weak_items`, `known_item_ids`, `due_count`, `exam_readiness_hint`), graded reader auto-hiding gloss annotator, and DB-backed drill queue builder |
+
 ## Roadmap
 
-1. **Phase 1 — Domain onboarding (`OMNI-413`, `platform`):** Docs, domain rules, manifest,
+1. **Phase 1 — Domain onboarding (`OMNI-413`, `platform`, done):** Docs, domain rules, manifest,
    initial `bhasa` schema, CLI, tests, and CI/layout wiring.
-2. **Phase 2 — Deterministic engines & `ja`/`hi` starter packs (`OMNI-414`, `bhasa`):** Pack
-   loader/validator, FSRS scheduler, SVG stroke evaluator, morphology drill generator, diagnostic
-   aggregator, starter packs, CLI commands, and offline tests.
+2. **Phase 2 — Deterministic engines & `ja`/`hi` starter packs (`OMNI-414`, `bhasa`, in progress):**
+   Pack loader/validator, FSRS-5 scheduler, SVG stroke evaluator, morphology drill generator,
+   diagnostic aggregator, starter packs (`bhasa/packs/ja/`, `bhasa/packs/hi/`), CLI commands, and
+   tests.
 3. **Phase 3 — Bridge, Dharma linkage & guide MCP (`OMNI-415`, `atma`):** Domain metadata,
    `/api/bhasa/*` REST endpoints, governed `study_session` evidence emission to Atma Dokim, and
    `bhasa_error_profile` / `bhasa_pin_focus` tools for `atma-guide`.
