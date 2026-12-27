@@ -641,6 +641,18 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
                                                ([(result.category, list(result.path), result.node_id,
                                                   float(result.confidence))] if result.path else []))
     ]
+    # Treat backend output as a prediction. Only the active tree supplies node identities.
+    # Never promote a secondary guess when the primary is unknown.
+    known = []
+    for index, item in enumerate(paths):
+        node = tree.find_by_path(item["category"], item["path"])
+        if node is None:
+            if index == 0:
+                return Route(classifier=getattr(classifier, "name", type(classifier).__name__),
+                             method="needs_context", confidence=0.0, abstain_reason="unknown_tree_path")
+            continue
+        known.append({**item, "node_id": node.id})
+    paths = known
     suggested_secondary: list[dict[str, Any]] = []
 
     if not paths and result.method == "needs_context":

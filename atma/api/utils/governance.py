@@ -464,6 +464,8 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
             if decision_tags(task["classification"]) or not 0 <= index < len(options):
                 raise ValueError("This task has no suggestion to accept.")
             item = options[index]
+            if not router.tree_has_path(item["category"], item["path"]):
+                raise ValueError("This suggestion is no longer in the Soul Tree. Request a new suggestion.")
             values = _refile(cur, task, router.resolve_tree_tag(cur, item["category"], list(item["path"])), **text)
         elif action == "set":
             values = _refile(cur, task, tag_id, **text)

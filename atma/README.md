@@ -59,7 +59,6 @@ only a suggestion. Choosing a tag yourself, or changing the category, records a 
 | `ATMA_AUTOTAG_MIN_CONFIDENCE` | `0.65` | Link tags at or above this confidence; below it, keep a suggestion. Unset, a calibration's fitted gate applies. |
 | `ATMA_CLASSIFIER_CALIBRATION` | unset | Calibration JSON from `atma-classify calibrate`. Remaps the backend's confidence to how often it is right on real tasks. |
 | `ATMA_CLASSIFIER_MULTI_ROOT` | `1` | `0` limits a task to one tag. |
-| `ATMA_LEGACY_AUTOTAG` | unset | `1` restores the background LLM tagger for category-only API captures. It can invent tags. |
 
 ### Distilling a local decision model
 

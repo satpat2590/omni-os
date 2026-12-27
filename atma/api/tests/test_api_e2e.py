@@ -1,19 +1,8 @@
 """Atma's API end to end on a real database: create a task, complete it, see the points land."""
-from unittest.mock import MagicMock, patch
-
-import pytest
 
 
-@pytest.fixture
-def client(owner_app):
-    import utils.tags as tags_mod
-    no_llm = MagicMock(side_effect=RuntimeError("no LLM in tests"))
-    with patch.object(tags_mod, "TAGGING_PROVIDERS", [("none", no_llm)]):
-        yield owner_app
-
-
-def test_a_task_goes_from_created_to_completed_with_points(client, clean_db):
-    http = client
+def test_a_task_goes_from_created_to_completed_with_points(owner_app, clean_db):
+    http = owner_app
     r = http.post("/api/tasks", json={"title": "Learn the hiragana alphabet"})
     assert r.status_code == 201, r.text
     task = r.json()
@@ -36,5 +25,5 @@ def test_a_task_goes_from_created_to_completed_with_points(client, clean_db):
     assert http.get("/api/skill-tree").status_code == 200
 
 
-def test_writes_need_a_token(client):
-    assert client.post("/api/tasks", json={"title": "x"}, headers={"Authorization": ""}).status_code == 401
+def test_writes_need_a_token(owner_app):
+    assert owner_app.post("/api/tasks", json={"title": "x"}, headers={"Authorization": ""}).status_code == 401
