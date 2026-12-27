@@ -8,7 +8,7 @@ Collected today:
 
 - core/tests — pytest in the core venv (Postgres service for the board)
 - atma/api/tests — pytest in the Atma API venv (Postgres service)
-- classify/tests, lib/tests, tests — pytest in the core venv
+- lib/tests, tests — pytest in the core venv
 - raga/tests — pytest in the core venv (Postgres service)
 - omni-sdlc/tests/test_*.sh — bash
 - raga/desktop/src/**/*.test.ts and *.test.tsx — vitest (desktop job)
@@ -26,7 +26,6 @@ from pathlib import Path
 PY_DIRS = (
     "core/tests/",
     "atma/api/tests/",
-    "classify/tests/",
     "lib/tests/",
     "tests/",
     "raga/tests/",

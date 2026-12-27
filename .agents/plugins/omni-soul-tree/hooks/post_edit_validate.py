@@ -47,16 +47,19 @@ def _extract_edited_path(payload: Mapping[str, Any], cwd: Path) -> Optional[Path
     return None
 
 
-def is_soul_tree_yaml(target: Path, repo_root: Path) -> bool:
-    if target.suffix.lower() not in (".yaml", ".yml"):
-        return False
-    if target.name in _NON_TREE_YAML_NAMES:
-        return False
+def validation_target(target: Path, repo_root: Path) -> Optional[Path]:
+    """Validate a sharded pack through its index, including after a shard deletion."""
+    root = repo_root.resolve() / "atma" / "soul_tree"
     try:
-        rel = target.resolve().relative_to(repo_root.resolve()).as_posix()
+        rel = target.resolve().relative_to(root)
     except ValueError:
-        return False
-    return rel.startswith("atma/soul_tree/")
+        return None
+    if (rel.suffix.lower() not in (".yaml", ".yml") or rel.name in _NON_TREE_YAML_NAMES
+            or rel.parts[0] == "blueprints"):
+        return None
+    if rel.parts[0] == "tree" or rel.as_posix() in {"activity_catalog.yaml", "dokim_groups.yaml"}:
+        return root / "omni_soul_tree.yaml"
+    return target if target.is_file() else None
 
 
 def _resolve_python(repo_root: Path) -> str:
@@ -101,7 +104,8 @@ def run_post_edit_validate(payload: Mapping[str, Any]) -> dict[str, Any]:
     cwd_raw = payload.get("cwd")
     cwd = Path(cwd_raw).expanduser().resolve() if isinstance(cwd_raw, str) and cwd_raw.strip() else repo_root
     target = _extract_edited_path(payload, cwd)
-    if target is None or not target.is_file() or not is_soul_tree_yaml(target, repo_root):
+    target = validation_target(target, repo_root) if target else None
+    if target is None:
         return {"checked": False, "reason": "not_soul_tree_yaml"}
 
     py = _resolve_python(repo_root)

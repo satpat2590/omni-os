@@ -87,6 +87,12 @@ def test_release_rollback_retry_and_scope(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="changed inputs"):
         sync.release("123", before)
 
+    with pytest.raises(RuntimeError, match="out-of-scope"):
+        sync.release("123", sync.fingerprint())
+    source.unlink()
+    shard = Path("atma/soul_tree/tree/mental/languages.yaml")
+    shard.parent.mkdir(parents=True)
+    shard.write_text("nodes: []")
     monkeypatch.setattr(sync, "trained_baseline", lambda: "baseline")
     fail = True
 

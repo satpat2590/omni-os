@@ -13,7 +13,9 @@ import subprocess
 import sys
 from typing import Any, Mapping, Optional
 
-_NON_TREE_YAML_NAMES = frozenset({"drift_policy.yaml", "manifest.yaml"})
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from post_edit_validate import validation_target  # noqa: E402
+
 _BYPASS_TERMINATION_REASONS = frozenset(
     {
         "USER_CANCELED",
@@ -80,7 +82,7 @@ def _resolve_python(repo_root: Path) -> str:
 def find_dirty_soul_tree_yamls(repo_root: Path) -> list[Path]:
     """Return existing dirty (modified/staged/untracked) Soul Tree catalog YAML files."""
     proc = subprocess.run(
-        ["git", "-C", str(repo_root), "status", "--porcelain", "--", "atma/soul_tree"],
+        ["git", "-C", str(repo_root), "status", "--porcelain", "--untracked-files=all", "--no-renames", "--", "atma/soul_tree"],
         capture_output=True,
         text=True,
         check=False,
@@ -93,16 +95,9 @@ def find_dirty_soul_tree_yamls(repo_root: Path) -> list[Path]:
         if len(line) < 4:
             continue
         rel = line[3:].strip()
-        if " -> " in rel:
-            rel = rel.split(" -> ", 1)[1].strip()
-        rel = rel.strip('"')
-        cand = (repo_root / rel).resolve()
-        if (
-            cand.is_file()
-            and cand.suffix.lower() in (".yaml", ".yml")
-            and cand.name not in _NON_TREE_YAML_NAMES
-        ):
-            dirty.append(cand)
+        target = validation_target(repo_root / rel.strip('"'), repo_root)
+        if target is not None:
+            dirty.append(target)
     return sorted(set(dirty))
 
 

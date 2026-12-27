@@ -129,6 +129,8 @@ def _node_full_hash(node: SoulNode, path_names: list[str]) -> str:
             "governance": node.governance,
             # Only when set, so snapshots taken before the field existed still match.
             **({"also_in": list(node.also_in)} if node.also_in else {}),
+            **({"facets": node.facets} if node.facets else {}),
+            **({"tag_dependencies": node.tag_dependencies} if node.tag_dependencies else {}),
         }
     )
 

@@ -235,3 +235,32 @@ def test_secondary_tag_is_gated_independently_against_threshold(owner, clean_db,
     both = owner.post("/api/tasks", json={"title": "prep coding interview for backend role"}).json()
     assert len(_paths(clean_db, both["id"])) == 2
     assert "secondary_suggestions" not in both["classification"]
+
+
+def test_odin_cannot_create_an_unknown_primary_or_promote_the_secondary(owner, clean_db, monkeypatch):
+    _use(monkeypatch, _Stub(("mental", ["Imaginary branch"]), secondary=("physical", ["Nutrition"])))
+    task = governance.create(TaskCreate(title="Outline the next experiment", kind="task"), 1, 1)
+    decision = task["classification"]
+    assert decision["abstain_reason"] == "unknown_tree_path"
+    assert not governance.suggested_paths(decision)
+    assert not _paths(clean_db, task["id"])
+    assert not clean_db.query("SELECT id FROM tags WHERE name='Imaginary branch'")
+
+
+def test_unknown_secondary_is_neither_tagged_nor_suggested(owner, monkeypatch):
+    _use(monkeypatch, _Stub(("physical", ["Nutrition"]), secondary=("mental", ["Imaginary branch"])))
+    result = router.route("Outline the next experiment", errands=False)
+    assert result.confident and len(result.paths) == 1
+    assert result.paths[0]["node_id"] == "physical/nutrition"
+    assert not result.suggested_secondary
+
+
+def test_stale_suggestion_cannot_recreate_a_removed_path(owner, clean_db):
+    from psycopg2.extras import Json
+
+    task = governance.create(TaskCreate(title="Outline the next experiment"), 1, 1)
+    old = {"suggestion": [{"category": "mental", "path": ["Removed branch"]}]}
+    clean_db.query("UPDATE tasks SET classification=%s WHERE id=%s RETURNING id", (Json(old), task["id"]))
+    with pytest.raises(ValueError, match="no longer in the Soul Tree"):
+        governance.accept_suggestion(task["id"])
+    assert not clean_db.query("SELECT id FROM tags WHERE name='Removed branch'")

@@ -31,15 +31,14 @@ question at each level. With `ATMA_JEV_LOCAL_URL` it uses only the local Jev-com
 [provider](../lib/src/omnikit/jev.py) can send task text to TypeSafe (`jev-latest`) or
 OpenRouter (`~typesafe/jev-latest`). `ATMA_JEV_MODEL` overrides the remote model name.
 The router falls back to the offline scorer if the provider cannot answer.
-Omni's separate [agent routing classifier](../classify/README.md) has its own Jev configuration.
 
 **Other optional paths.** Flat fusion's [tie-breaker](../atma/api/utils/classifiers/decider.py)
 uses the explicitly configured loopback chat model. It can decline all choices. The standard
 asset bundle also includes `cross-encoder/nli-deberta-v3-xsmall` for the
 [`onnx_flat` verifier](../atma/api/utils/classifiers/flat_discriminative.py).
-Flat fusion uses only the encoder from that bundle. The legacy HTTP app also has an opt-in
-[`ATMA_LEGACY_AUTOTAG` path](../atma/api/utils/tags.py) with remote model IDs
-`moonshotai/kimi-k3`, `deepseek-chat` and `claude-sonnet-4-5`. It is off by default.
+Flat fusion uses only the encoder from that bundle. All HTTP captures use governed tagging.
+The former `ATMA_LEGACY_AUTOTAG` switch has no effect. An unknown Odin path is never
+a new node. A missing primary leaves the entry pending and a missing secondary is discarded.
 
 For a static setup, use the catalog alone or leave the backend on `flat_fusion` with
 `ATMA_CLASSIFIER_NLP_DIR=""` and no decider. Use `static` for the daily pass too.
