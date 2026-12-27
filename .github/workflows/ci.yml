@@ -76,6 +76,8 @@ jobs:
         run: PYTHONPATH=.:lib/src core/.venv/bin/python -m pytest -q lib/tests tests
       - name: Raga domain
         run: PYTHONPATH=. core/.venv/bin/python -m pytest -q raga/tests
+      - name: Bhasa domain
+        run: PYTHONPATH=. core/.venv/bin/python -m pytest -q bhasa/tests
       - name: SDLC tools
         env:
           OMNI_PYTHON: ${{ github.workspace }}/core/.venv/bin/python

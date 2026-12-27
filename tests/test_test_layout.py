@@ -36,6 +36,7 @@ def test_known_pytest_shell_and_web_paths_pass(tmp_path: Path):
         "tests/test_ok.py",
         "omni-sdlc/tests/test_ok.sh",
         "raga/desktop/src/library.test.ts",
+        "bhasa/tests/test_ok.py",
         "web/src/app.test.ts",
         "web/src/app.test.tsx",
         "web/e2e/app.spec.ts",
