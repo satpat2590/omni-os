@@ -2,10 +2,12 @@
 
 Atma and core use separate Postgres databases. This diagram shows the records involved in task capture, classification, completion and execution. The SQL migrations define the full physical schema.
 
-Atma's tables map cleanly onto its three decoupled pillars:
+Atma has three data pillars. The [four keepers](ATMA-ARCHITECTURE.md) describe
+who acts on them. Gardener curates the vocabulary and Odin classifies against it.
+Dharma history and Dokim evidence survive a change of tree.
 
 - **Dharma** (personal task manager, routines, schedules, and completions — decoupled from any specific Soul Tree so organizations or groups can swap trees): `tasks` (including floating `scheduled_on` dates from `028`), `task_schedule_revisions`, `task_completions`, `atma_connections`, `atma_connection_invites`, `atma_request_receipts`, `atma_external_actions`, `atma_change_clock`, plus web/OAuth/passkey session and plugin tables (`atma_web_users`, `atma_oauth_*`, `atma_passkeys`, `atma_browser_sessions`, `plugin_configs`, `plugin_records`, `plugin_sync_runs`).
-- **Soul Tree** (unbounded hierarchical/graph taxonomy of subjects & skills, curation tooling, and classification/training pipeline): `tags`, `task_tags`, `classification_feedback`, `agent_domains`, plus the sharded YAML source in `atma/soul_tree/` (`omni_soul_tree.yaml` + `tree/<root>/<l1>.yaml`).
+- **Soul Tree** (vocabulary, task links and Odin feedback): `tags`, `task_tags`, `classification_feedback`, `agent_domains`, plus the sharded YAML source in `atma/soul_tree/` (`omni_soul_tree.yaml` + `tree/<root>/<l1>.yaml`).
 - **Dokim** (governance rules, verification, exams, and validated point awarding, including opt-out placement and mastery): `evidence`, `completion_evidence`, `dokim_assessments`, `dokim_subtree_rules`, `dokim_checks`, `dokim_rule_versions`, and `dokim_provider_precedence` for completion proof; `exam_sessions`, `exam_answers`, `exam_packs`, and `exam_offers` for level and guide exams; `mastery_attempts`, `mastery_assessments`, `mastery_projections`, `mastery_objective_projections`, `mastery_item_state`, `mastery_quiz_sessions`, `placement_opt_outs`, `agent_quiz_sessions`, and `agent_quiz_promotions` for bounded recall; `curriculum_session_claims` so one study session credits one task; `verifications` for lesson and artifact grading; governed write locks; and completion award validation.
 
 ```mermaid

@@ -4,18 +4,22 @@ Omni OS is a self-hostable platform for personal growth. It combines **Atma**, w
 
 ## Atma: color your soul
 
-Atma lets a person "color their soul" while living life as normal. They enter what they intend to do, and Atma maps each task onto their **Soul Tree**: a hierarchy of subjects and skills under four roots, Physical, Mental, Social and Financial. Completing a task earns points on the node it is tagged to, and those points roll up through the node's ancestors. Take "Play Für Elise on the piano", tagged Mental → Music → Piano. Completing it adds points to Piano, and those points count toward Music and Mental too.
+Atma lets a person "color their soul" while living life as normal. They enter what they intend to do, and Odin can map a task onto their **Soul Tree**: a hierarchy of subjects and skills under four roots, Physical, Mental, Social and Financial. Completing a task earns points on the node it is tagged to, and those points roll up through the node's ancestors. Take "Play Für Elise on the piano", tagged Mental → Music → Piano. Completing it adds points to Piano, and those points count toward Music and Mental too.
 
 Points make progress visible and make it rewarding to keep going. Over time the distribution of points across the tree shows what a person has worked on and how much: that is the **color of their soul**.
 
-Atma has three pillars, and Odin is the name for its classifiers:
+[Atma’s architecture](ATMA-ARCHITECTURE.md) gives four keepers distinct jobs on one Soul Tree.
 
-| Part | Role | Where |
+| Keeper | Role | Where |
 |---|---|---|
-| **Dharma** | Tasks, routines and errands, with their schedules and completions. Errands are tracked but never color the soul. | `atma/api` (`tasks`, `task_completions`), `atma/cli.py` |
-| **Soul Tree** | The tree of subjects and skills, with the tools to curate it. It can be swapped without touching task history. | `atma/soul_tree/` |
-| **Odin** | The classifiers that map a task onto the Soul Tree, from offline NLP to distilled decision models. Part of the Soul Tree pillar. | `atma/api/utils/classifiers/`, `scripts/atma-classify` |
-| **Dokim** | Verification: evidence and verdicts that let points be trusted. | `atma/api/utils/governance.py`, `utils/dokim.py` |
+| **Dharma** | Keeps tasks, routines, errands and check-ins. | `atma/api/utils/dharma.py` |
+| **Odin** | Maps entries to existing nodes or abstains. | `atma/api/utils/router.py` |
+| **Gardener** | Reads Dharma and proposes tree changes for review. | `.pi/extensions/gardener.ts` |
+| **Dokim** | Evaluates proof and records verdicts. | `atma/api/utils/dokim.py` |
+
+A [Guiding Agent](../atma/guides/README.md) can help you study through a scoped
+connection. It is optional. The [data model](DATA-MODEL.md) separates history,
+vocabulary and evidence so replacing a tree keeps your work intact.
 
 Atma runs on its own, through its CLI, apps and MCP bridge. It is also the built-in domain of Omni OS.
 

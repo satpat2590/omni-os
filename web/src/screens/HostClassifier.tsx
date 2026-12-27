@@ -15,7 +15,7 @@ const MODES: Array<{ value: ClassifierMode; label: string; desc: string }> = [
   {
     value: "api",
     label: "API",
-    desc: "Remote LLM classifier using the configured provider endpoint and secret.",
+    desc: "Odin uses a remote model with the configured provider endpoint and secret.",
   },
 ];
 
@@ -48,7 +48,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
         setShareGrowthContext(Boolean(cfg.share_growth_context));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load classifier configuration.");
+      setError(err instanceof Error ? err.message : "Could not load Odin configuration.");
       setConfig((cur) => (cur === undefined ? null : cur));
     }
   }, [conn]);
@@ -82,9 +82,9 @@ export function HostClassifier({ conn, onFlash }: Props) {
       setShareGrowthContext(updated.share_growth_context);
       setApiKey("");
       setClearApiKey(false);
-      onFlash(`Saved classifier settings (${updated.mode}).`);
+      onFlash(`Saved Odin settings (${updated.mode}).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update classifier settings.");
+      setError(err instanceof Error ? err.message : "Could not update Odin settings.");
     } finally {
       setSaving(false);
     }
@@ -107,7 +107,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
             Omni Host
           </p>
           <h1 id="host-classifier-title" className="font-display text-3xl font-semibold tracking-tight">
-            Classifier
+            Odin
           </h1>
         </div>
 
@@ -150,7 +150,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
 
       {hostUnsupported ? (
         <div className="sanctuary-card p-6 text-sm" style={{ color: "var(--ink-secondary)" }}>
-          Classifier configuration endpoints are not available on this bridge version.
+          Odin configuration endpoints are not available on this bridge version.
         </div>
       ) : config === undefined ? (
         <div className="sanctuary-card h-64 animate-pulse" />
@@ -303,7 +303,7 @@ export function HostClassifier({ conn, onFlash }: Props) {
           >
             <span className="space-y-0.5">
               <span className="block text-sm font-medium" style={{ color: "var(--ink-primary)" }}>
-                Share growth context with classifier
+                Share growth context with Odin
               </span>
               <span className="block text-xs" style={{ color: "var(--ink-muted)" }}>
                 Opt in to include anonymized Soul Tree branch context when classifying ambiguous tasks.

@@ -1,9 +1,12 @@
-# Dokim Architecture: Automated Zero-Agentic Verification
+# Dokim verifies completion evidence
 
-**Dokim** is Atma's verification and credit-governance pillar. It determines how far a recorded
-task or routine completion can be trusted—and upgrades unverified or self-reported check-ins to
-`verified` when deterministic device or service telemetry corroborates them—without spending LLM
-tokens or double-awarding Soul Tree points.
+[Dokim](ATMA-ARCHITECTURE.md) checks the evidence for a Dharma completion and
+records a verdict. Odin determines where a task belongs. Dokim determines how
+much trust its credit carries. Gardener can link nodes to shared proof requirements.
+
+Dharma books points once. Without corroboration, a completion can remain
+`unverified`. The owner can confirm a pending check as `self_verified`, and
+device or service evidence can raise trust to `verified` without a second award.
 
 ## End-to-End Architecture
 

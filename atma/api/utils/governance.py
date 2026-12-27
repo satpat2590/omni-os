@@ -1,4 +1,4 @@
-"""Atma's rules own classification, scoring and taxonomy mutations."""
+"""Dharma applies Odin decisions, manual choices and scoring rules under a write lock."""
 from contextlib import nullcontext
 from difflib import SequenceMatcher
 import re

@@ -441,7 +441,7 @@ struct ClosedTaskRow: View {
                     store.request("reclassify", ["id": task.id, "action": "set", "tag_id": option.id])
                 }
             }
-            .confirmationDialog("Suggest a new tag?", isPresented: $confirming, titleVisibility: .visible) {
+            .confirmationDialog("Ask Odin to suggest another tag?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Suggest again") {
                     store.request("reclassify", ["id": task.id, "action": "resuggest"])
                 }
@@ -559,8 +559,8 @@ struct ClassifierForm: View {
     }
 
     var body: some View {
-        Section("Atma classification") {
-            Picker("Classifier", selection:$mode) {
+        Section("Odin") {
+            Picker("Classification mode", selection:$mode) {
                 Text("Static activities · offline").tag("static")
                 Text("Local NLP · free").tag("local")
                 Text("Local NLP + API for uncertain tasks").tag("hybrid")

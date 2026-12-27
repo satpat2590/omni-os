@@ -32,7 +32,12 @@ It runs on your own machine and your data stays there, because a thing about you
 
 ## The Soul Tree
 
-Write down what you want to do. Omni works out which skill it grows and files it on your **Soul Tree**, which has four branches:
+Write down what you want to do in **Dharma**. **Odin** suggests where it belongs,
+**Gardener** grows the vocabulary and **Dokim** checks the evidence behind your progress.
+You can also connect a [Guiding Agent](atma/guides/README.md) to plan lessons and practice.
+[See how Atma works](docs/ATMA-ARCHITECTURE.md).
+
+Your **Soul Tree** has four roots.
 
 | Branch | Grows when you… |
 |---|---|

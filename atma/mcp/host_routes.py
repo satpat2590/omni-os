@@ -1169,7 +1169,7 @@ def patch_host_classifier(
 ) -> dict[str, Any]:
     require_owner_fn(credential)
     if not body.model_fields_set:
-        raise ValueError("Supply at least one classifier setting to update.")
+        raise ValueError("Supply at least one Odin setting to update.")
 
     settings = _classifier_settings()
     raw = _read_classifier_raw(env)
@@ -1282,14 +1282,14 @@ def host_openapi_paths(operation_fn, json_fn, body_fn, query_fn) -> dict[str, An
         "/api/host/classifier": {
             "get": operation_fn(
                 "getHostClassifier",
-                "Non-secret classifier configuration for this host (never returns raw API keys)",
+                "Non-secret Odin configuration for this host (never returns raw API keys)",
                 "read",
                 json_fn(_ref("HostClassifierConfig")),
                 errors=(),
             ),
             "patch": operation_fn(
                 "updateHostClassifier",
-                "Update classifier settings for this host and optionally rotate or clear its write-only API key (owner-only)",
+                "Update Odin settings for this host and optionally rotate or clear its write-only API key (owner-only)",
                 "manage,confirm",
                 json_fn(_ref("HostClassifierConfig")),
                 body=body_fn("HostClassifierUpdate"),

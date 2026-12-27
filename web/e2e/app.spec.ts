@@ -340,8 +340,8 @@ test("omni studio domain rail, command palette, theme toggle, and zero external 
   await rail.getByRole("button", { name: "Jobs & Ledger" }).click();
   await expect(page.getByRole("heading", { name: "Jobs & Ledger" })).toBeVisible();
 
-  await rail.getByRole("button", { name: "Classifier" }).click();
-  await expect(page.getByRole("heading", { name: "Classifier" })).toBeVisible();
+  await rail.getByRole("button", { name: "Odin" }).click();
+  await expect(page.getByRole("heading", { name: "Odin" })).toBeVisible();
 
   await rail.getByRole("button", { name: "Plugins" }).click();
   await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible();
