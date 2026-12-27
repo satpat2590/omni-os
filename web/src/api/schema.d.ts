@@ -1269,6 +1269,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/host/domains/bhasa/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only summary and readiness hints for the Bhasa language domain (degrades cleanly when unconfigured)
+         * @description Needs the `read` permission.
+         */
+        get: operations["getBhasaDomainSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/host/domains/{slug}": {
         parameters: {
             query?: never;
@@ -1797,6 +1817,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bhasa/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List installed Bhasa language packs with item counts
+         * @description Needs the `read` permission.
+         */
+        get: operations["listBhasaPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/packs/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync declarative YAML language packs into the Bhasa database
+         * @description Needs the `manage` permission.
+         */
+        post: operations["syncBhasaPacks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build a bounded FSRS micro-goal drill queue for a Bhasa pack
+         * @description Needs the `read` permission.
+         */
+        get: operations["getBhasaDrill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade a Bhasa practice session server-side, update FSRS, and emit participation-only Dokim evidence
+         * @description Needs the `confirm` permission.
+         */
+        post: operations["submitBhasaSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bhasa diagnostic error profile for the learner and guiding agent
+         * @description Needs the `read` permission.
+         */
+        get: operations["getBhasaErrorProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin a focus target into the learner's Bhasa drill queue
+         * @description Needs the `manage` permission.
+         */
+        post: operations["createBhasaFocusPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bhasa/pins/{pin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pin_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Resolve an active Bhasa focus pin
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["resolveBhasaFocusPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2157,6 +2319,98 @@ export interface components {
              * @default false
              */
             authorized?: boolean;
+        };
+        /** BhasaAttemptIn */
+        BhasaAttemptIn: {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Response
+             * @default null
+             */
+            response?: string | null;
+            /**
+             * User Strokes
+             * @default null
+             */
+            user_strokes?: unknown[] | null;
+            /**
+             * Form Id
+             * @default null
+             */
+            form_id?: string | null;
+            /**
+             * Rating
+             * @default null
+             */
+            rating?: number | null;
+            /**
+             * Hint Used
+             * @default false
+             */
+            hint_used?: boolean;
+            /**
+             * Latency Ms
+             * @default null
+             */
+            latency_ms?: number | null;
+        };
+        /** BhasaPacksSyncBody */
+        BhasaPacksSyncBody: {
+            /**
+             * Pack Id
+             * @default null
+             */
+            pack_id?: string | null;
+        };
+        /** BhasaPinCreateBody */
+        BhasaPinCreateBody: {
+            /** Pack Id */
+            pack_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "item" | "error_tag" | "grammar" | "level" | "modality";
+            /** Target Id */
+            target_id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason?: string;
+            /**
+             * Request Id
+             * @default null
+             */
+            request_id?: string | null;
+        };
+        /** BhasaSessionSubmitBody */
+        BhasaSessionSubmitBody: {
+            /**
+             * Session Id
+             * @default null
+             */
+            session_id?: string | null;
+            /** Pack Id */
+            pack_id: string;
+            /**
+             * Modality
+             * @default practice
+             */
+            modality?: string;
+            /**
+             * Dharma Task Id
+             * @default null
+             */
+            dharma_task_id?: number | null;
+            /** Attempts */
+            attempts: components["schemas"]["BhasaAttemptIn"][];
+            /**
+             * Emit Dokim Evidence
+             * @default true
+             */
+            emit_dokim_evidence?: boolean;
         };
         /**
          * BoardCardCreate
@@ -3536,6 +3790,8 @@ export interface components {
             builtin: boolean;
             has_web_view: boolean;
             desktop_bundle_id: string | null;
+            app_url?: string | null;
+            app_mounted?: boolean;
             status: string;
         } & {
             [key: string]: unknown;
@@ -3575,6 +3831,8 @@ export interface components {
             path: string;
             job_count: number;
             desktop_bundle_id: string | null;
+            app_url?: string | null;
+            app_mounted?: boolean;
             status: string;
         } & {
             [key: string]: unknown;
@@ -3651,6 +3909,28 @@ export interface components {
             top_artists: components["schemas"]["RagaTopArtist"][];
             last_synced_at: string | null;
             desktop_bundle_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        BhasaSummary: {
+            available: boolean;
+            configured: boolean;
+            packs_count: number;
+            items_count: number;
+            due_count: number;
+            known_count: number;
+            active_pins_count: number;
+            sessions_count: number;
+            packs: {
+                [key: string]: unknown;
+            }[];
+            exam_readiness_hint: {
+                [key: string]: unknown;
+            }[];
+            last_session_at: string | null;
+            desktop_bundle_id: string;
+            app_url: string | null;
+            app_mounted: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -3828,6 +4108,27 @@ export interface components {
             [key: string]: unknown;
         };
         AgentPromotion: {
+            [key: string]: unknown;
+        };
+        BhasaPackInfo: {
+            [key: string]: unknown;
+        };
+        BhasaPackSyncResult: {
+            [key: string]: unknown;
+        };
+        BhasaDrillQueue: {
+            [key: string]: unknown;
+        };
+        BhasaSessionResult: {
+            [key: string]: unknown;
+        };
+        BhasaErrorProfile: {
+            [key: string]: unknown;
+        };
+        BhasaFocusPin: {
+            [key: string]: unknown;
+        };
+        BhasaFocusPinResolved: {
             [key: string]: unknown;
         };
         TimedTask: components["schemas"]["Task"] & ({
@@ -5817,6 +6118,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getBhasaDomainSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     deleteHostDomain: {
         parameters: {
             query?: never;
@@ -6540,6 +6862,192 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
+        };
+    };
+    listBhasaPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaPackInfo"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    syncBhasaPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BhasaPacksSyncBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaPackSyncResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getBhasaDrill: {
+        parameters: {
+            query: {
+                pack: string;
+                modality?: string;
+                level?: string;
+                limit?: number;
+                max_new?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaDrillQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    submitBhasaSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BhasaSessionSubmitBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaSessionResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getBhasaErrorProfile: {
+        parameters: {
+            query?: {
+                pack?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaErrorProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    createBhasaFocusPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BhasaPinCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaFocusPin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    resolveBhasaFocusPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pin_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BhasaFocusPinResolved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

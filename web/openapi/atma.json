@@ -3128,6 +3128,29 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/host/domains/bhasa/summary": {
+      "get": {
+        "operationId": "getBhasaDomainSummary",
+        "summary": "Read-only summary and readiness hints for the Bhasa language domain (degrades cleanly when unconfigured)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
     "/api/host/domains/{slug}": {
       "parameters": [
         {
@@ -4264,6 +4287,342 @@
           }
         }
       }
+    },
+    "/api/bhasa/packs": {
+      "get": {
+        "operationId": "listBhasaPacks",
+        "summary": "List installed Bhasa language packs with item counts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BhasaPackInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/bhasa/packs/sync": {
+      "post": {
+        "operationId": "syncBhasaPacks",
+        "summary": "Sync declarative YAML language packs into the Bhasa database",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaPackSyncResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BhasaPacksSyncBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bhasa/drill": {
+      "get": {
+        "operationId": "getBhasaDrill",
+        "summary": "Build a bounded FSRS micro-goal drill queue for a Bhasa pack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaDrillQueue"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pack",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Pack",
+              "type": "string"
+            }
+          },
+          {
+            "name": "modality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Modality",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Level",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_new",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 50,
+              "minimum": 0,
+              "title": "Max New",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/bhasa/sessions": {
+      "post": {
+        "operationId": "submitBhasaSession",
+        "summary": "Grade a Bhasa practice session server-side, update FSRS, and emit participation-only Dokim evidence",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaSessionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `confirm` permission.",
+        "x-atma-permission": "confirm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BhasaSessionSubmitBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bhasa/diagnostics": {
+      "get": {
+        "operationId": "getBhasaErrorProfile",
+        "summary": "Read Bhasa diagnostic error profile for the learner and guiding agent",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaErrorProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Pack",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/bhasa/pins": {
+      "post": {
+        "operationId": "createBhasaFocusPin",
+        "summary": "Pin a focus target into the learner's Bhasa drill queue",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaFocusPin"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BhasaPinCreateBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bhasa/pins/{pin_id}": {
+      "parameters": [
+        {
+          "name": "pin_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "resolveBhasaFocusPin",
+        "summary": "Resolve an active Bhasa focus pin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaFocusPinResolved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
     }
   },
   "components": {
@@ -5099,6 +5458,234 @@
           "questions"
         ],
         "title": "AgentQuizStart",
+        "type": "object"
+      },
+      "BhasaAttemptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Item Id",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Response"
+          },
+          "user_strokes": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "User Strokes"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Form Id"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rating"
+          },
+          "hint_used": {
+            "default": false,
+            "title": "Hint Used",
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "maximum": 600000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Latency Ms"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "title": "BhasaAttemptIn",
+        "type": "object"
+      },
+      "BhasaPacksSyncBody": {
+        "additionalProperties": false,
+        "properties": {
+          "pack_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pack Id"
+          }
+        },
+        "title": "BhasaPacksSyncBody",
+        "type": "object"
+      },
+      "BhasaPinCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "pack_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "item",
+              "error_tag",
+              "grammar",
+              "level",
+              "modality"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Reason",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "pack_id",
+          "target_kind",
+          "target_id"
+        ],
+        "title": "BhasaPinCreateBody",
+        "type": "object"
+      },
+      "BhasaSessionSubmitBody": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Session Id"
+          },
+          "pack_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "modality": {
+            "default": "practice",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Modality",
+            "type": "string"
+          },
+          "dharma_task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dharma Task Id"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/BhasaAttemptIn"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Attempts",
+            "type": "array"
+          },
+          "emit_dokim_evidence": {
+            "default": true,
+            "title": "Emit Dokim Evidence",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pack_id",
+          "attempts"
+        ],
+        "title": "BhasaSessionSubmitBody",
         "type": "object"
       },
       "BoardCardCreate": {
@@ -9369,6 +9956,19 @@
               }
             ]
           },
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app_mounted": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string"
           }
@@ -9555,6 +10155,19 @@
                 "type": "null"
               }
             ]
+          },
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app_mounted": {
+            "type": "boolean"
           },
           "status": {
             "type": "string"
@@ -9883,6 +10496,93 @@
           },
           "desktop_bundle_id": {
             "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "BhasaSummary": {
+        "type": "object",
+        "required": [
+          "available",
+          "configured",
+          "packs_count",
+          "items_count",
+          "due_count",
+          "known_count",
+          "active_pins_count",
+          "sessions_count",
+          "packs",
+          "exam_readiness_hint",
+          "last_session_at",
+          "desktop_bundle_id",
+          "app_url",
+          "app_mounted"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "packs_count": {
+            "type": "integer"
+          },
+          "items_count": {
+            "type": "integer"
+          },
+          "due_count": {
+            "type": "integer"
+          },
+          "known_count": {
+            "type": "integer"
+          },
+          "active_pins_count": {
+            "type": "integer"
+          },
+          "sessions_count": {
+            "type": "integer"
+          },
+          "packs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "exam_readiness_hint": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "last_session_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "desktop_bundle_id": {
+            "type": "string"
+          },
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app_mounted": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
@@ -10650,6 +11350,34 @@
         "additionalProperties": true
       },
       "AgentPromotion": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaPackInfo": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaPackSyncResult": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaDrillQueue": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaSessionResult": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaErrorProfile": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaFocusPin": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaFocusPinResolved": {
         "type": "object",
         "additionalProperties": true
       },

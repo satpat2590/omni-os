@@ -9,6 +9,8 @@ export interface HostInstalledDomain {
   builtin: boolean;
   has_web_view: boolean;
   desktop_bundle_id: string | null;
+  app_url?: string | null;
+  app_mounted?: boolean;
   status: string;
 }
 
@@ -45,6 +47,8 @@ export interface HostDomain {
   path: string | null;
   job_count: number;
   desktop_bundle_id: string | null;
+  app_url?: string | null;
+  app_mounted?: boolean;
   status: string;
 }
 
@@ -134,6 +138,41 @@ export interface RagaSummary {
   desktop_bundle_id: string;
 }
 
+export interface BhasaPackSummary {
+  pack_id: string;
+  locale: string;
+  version: string;
+  title: string;
+  item_count: number;
+}
+
+export interface BhasaReadinessHint {
+  pack_id: string;
+  level: string;
+  total_items: number;
+  stable_items: number;
+  readiness_pct: number;
+  ready_for_atma_exam: boolean;
+  note: string;
+}
+
+export interface BhasaSummary {
+  available: boolean;
+  configured: boolean;
+  packs_count: number;
+  items_count: number;
+  due_count: number;
+  known_count: number;
+  active_pins_count: number;
+  sessions_count: number;
+  packs: BhasaPackSummary[];
+  exam_readiness_hint: BhasaReadinessHint[];
+  last_session_at: string | null;
+  desktop_bundle_id: string;
+  app_url: string | null;
+  app_mounted: boolean;
+}
+
 /** True when connected to an older bridge that does not expose `/api/host/*` yet. */
 export function isHostApiUnsupported(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 405 || error.status === 501);
@@ -191,6 +230,23 @@ export const FALLBACK_RAGA_SUMMARY: RagaSummary = {
   top_artists: [],
   last_synced_at: null,
   desktop_bundle_id: "org.omnios.raga",
+};
+
+export const FALLBACK_BHASA_SUMMARY: BhasaSummary = {
+  available: false,
+  configured: false,
+  packs_count: 0,
+  items_count: 0,
+  due_count: 0,
+  known_count: 0,
+  active_pins_count: 0,
+  sessions_count: 0,
+  packs: [],
+  exam_readiness_hint: [],
+  last_session_at: null,
+  desktop_bundle_id: "org.omnios.bhasa",
+  app_url: "/domains/bhasa/",
+  app_mounted: false,
 };
 
 export const hostApi = {
@@ -265,6 +321,15 @@ export const hostApi = {
   async getRagaSummary(conn: Connection): Promise<RagaSummary | null> {
     try {
       return await callHost<RagaSummary>(conn, "GET", "/api/host/domains/raga/summary");
+    } catch (error) {
+      if (isHostApiUnsupported(error)) return null;
+      throw error;
+    }
+  },
+
+  async getBhasaSummary(conn: Connection): Promise<BhasaSummary | null> {
+    try {
+      return await callHost<BhasaSummary>(conn, "GET", "/api/host/domains/bhasa/summary");
     } catch (error) {
       if (isHostApiUnsupported(error)) return null;
       throw error;

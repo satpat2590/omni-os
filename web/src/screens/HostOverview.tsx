@@ -422,11 +422,13 @@ export function HostOverview({ conn, capabilities, onNavigate, onDomainsChanged,
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      {(dom.slug === "atma" || dom.slug === "raga") && (
+                      {(dom.slug === "atma" || dom.slug === "raga" || dom.slug === "bhasa") && (
                         <button
                           type="button"
                           className="sanctuary-btn-ghost px-2.5 py-1 text-xs"
-                          onClick={() => onNavigate(dom.slug === "raga" ? "raga" : "tree")}
+                          onClick={() =>
+                            onNavigate(dom.slug === "raga" ? "raga" : dom.slug === "bhasa" ? "bhasa" : "tree")
+                          }
                         >
                           Open
                         </button>

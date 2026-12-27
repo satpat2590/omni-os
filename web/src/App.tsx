@@ -39,6 +39,7 @@ import { CommandPalette, type StudioRoute } from "./components/CommandPalette";
 import { UpdateBanner, useDesktopUpdate } from "./components/UpdateBanner";
 import { alreadyNotified, dueRoutines, markNotified, notificationsEnabled } from "./dueRoutines";
 import { type HostProfile, platform } from "./platform";
+import { BhasaDomain } from "./screens/BhasaDomain";
 import { Calendar, type CalendarView } from "./screens/Calendar";
 import { Complete } from "./screens/Complete";
 import { ExamOfferDialog } from "./screens/ExamOffer";
@@ -121,6 +122,8 @@ function breadcrumbFor(view: View): { section: string; page: string } {
       return { section: "Atma", page: "Check In" };
     case "raga":
       return { section: "Domains", page: "Raga" };
+    case "bhasa":
+      return { section: "Domains", page: "Bhasa" };
     case "host-overview":
       return { section: "Omni Host", page: "Overview" };
     case "host-jobs":
@@ -1159,6 +1162,10 @@ export function App() {
           )}
 
           {view.name === "raga" && <RagaDomain conn={conn} onFlash={setFlash} />}
+
+          {view.name === "bhasa" && (
+            <BhasaDomain conn={conn} tasks={tasks ?? []} onNavigate={navigate} onFlash={setFlash} />
+          )}
 
           {view.name === "host-overview" && (
             <HostOverview

@@ -51,6 +51,14 @@ _KNOWN_DOMAIN_META: dict[str, dict[str, Any]] = {
         "has_web_view": True,
         "desktop_bundle_id": "org.omnios.raga",
     },
+    "bhasa": {
+        "name": "Bhasa",
+        "description": "Language and linguistics learning studio, FSRS drills, and diagnostics",
+        "builtin": False,
+        "has_web_view": True,
+        "desktop_bundle_id": "org.omnios.bhasa",
+        "app_url": "/domains/bhasa/",
+    },
 }
 
 ClassifierMode = Literal["static", "local", "hybrid", "api"]
@@ -107,6 +115,8 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "builtin": {"type": "boolean"},
             "has_web_view": {"type": "boolean"},
             "desktop_bundle_id": _nullable({"type": "string"}),
+            "app_url": _nullable({"type": "string"}),
+            "app_mounted": {"type": "boolean"},
             "status": {"type": "string"},
         },
         "additionalProperties": True,
@@ -185,6 +195,8 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "path": {"type": "string"},
             "job_count": {"type": "integer"},
             "desktop_bundle_id": _nullable({"type": "string"}),
+            "app_url": _nullable({"type": "string"}),
+            "app_mounted": {"type": "boolean"},
             "status": {"type": "string"},
         },
         "additionalProperties": True,
@@ -318,6 +330,42 @@ HOST_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
             "top_artists": {"type": "array", "items": _ref("RagaTopArtist")},
             "last_synced_at": _nullable({"type": "string", "format": "date-time"}),
             "desktop_bundle_id": {"type": "string"},
+        },
+        "additionalProperties": True,
+    },
+    "BhasaSummary": {
+        "type": "object",
+        "required": [
+            "available",
+            "configured",
+            "packs_count",
+            "items_count",
+            "due_count",
+            "known_count",
+            "active_pins_count",
+            "sessions_count",
+            "packs",
+            "exam_readiness_hint",
+            "last_session_at",
+            "desktop_bundle_id",
+            "app_url",
+            "app_mounted",
+        ],
+        "properties": {
+            "available": {"type": "boolean"},
+            "configured": {"type": "boolean"},
+            "packs_count": {"type": "integer"},
+            "items_count": {"type": "integer"},
+            "due_count": {"type": "integer"},
+            "known_count": {"type": "integer"},
+            "active_pins_count": {"type": "integer"},
+            "sessions_count": {"type": "integer"},
+            "packs": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "exam_readiness_hint": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "last_session_at": _nullable({"type": "string", "format": "date-time"}),
+            "desktop_bundle_id": {"type": "string"},
+            "app_url": _nullable({"type": "string"}),
+            "app_mounted": {"type": "boolean"},
         },
         "additionalProperties": True,
     },
@@ -661,10 +709,63 @@ def _domain_status(slug: str, workdir_str: str, env: Mapping[str, str]) -> str:
     return "active" if resolved.is_dir() else "configured"
 
 
+def domain_web_dirs(env: Mapping[str, str] | None = None) -> dict[str, Path]:
+    """Return ``{slug: dist_dir}`` for domains shipping a built frontend at ``<domain>/app/dist/``.
+
+    Supports an explicit ``<SLUG_UPPER>_APP_DIR`` env override (e.g. ``BHASA_APP_DIR``).
+    Never escapes ``_domains_base_dir(env)`` for relative registry paths.
+    """
+    eff = env if env is not None else os.environ
+    base = _domains_base_dir(eff).resolve()
+    candidates: dict[str, Path] = {}
+
+    registry, raw_yaml = _load_core_registry(eff)
+    raw_domains = raw_yaml.get("domains") if isinstance(raw_yaml.get("domains"), dict) else {}
+    slug_paths: dict[str, str] = {}
+    if registry is not None:
+        for slug, dom in registry.domains.items():
+            if slug != "atma":
+                slug_paths[str(slug)] = str(dom.workdir)
+    elif raw_domains:
+        for slug, entry in raw_domains.items():
+            if isinstance(slug, str) and slug != "atma":
+                wd = entry.get("workdir") if isinstance(entry, dict) else None
+                slug_paths[slug] = str(wd) if wd is not None else slug
+
+    for slug, meta in _KNOWN_DOMAIN_META.items():
+        if slug != "atma" and meta.get("app_url") and slug not in slug_paths:
+            slug_paths[slug] = str(ROOT / slug)
+
+    for slug, path_str in sorted(slug_paths.items()):
+        if not _SLUG_RE.match(slug):
+            continue
+        env_key = f"{slug.upper().replace('-', '_')}_APP_DIR"
+        explicit = (eff.get(env_key) or "").strip()
+        if explicit:
+            explicit_dir = Path(explicit)
+            if (explicit_dir / "index.html").is_file():
+                candidates[slug] = explicit_dir
+            continue
+        raw_path = Path(path_str)
+        if raw_path.is_absolute():
+            dist_dir = raw_path / "app" / "dist"
+        else:
+            resolved = (base / raw_path).resolve()
+            try:
+                resolved.relative_to(base)
+            except ValueError:
+                continue
+            dist_dir = resolved / "app" / "dist"
+        if (dist_dir / "index.html").is_file():
+            candidates[slug] = dist_dir
+    return candidates
+
+
 def _build_domains(env: Mapping[str, str]) -> list[dict[str, Any]]:
     registry, raw_yaml = _load_core_registry(env)
     meta_store = _load_domain_meta(env)
     raw_domains = raw_yaml.get("domains") if isinstance(raw_yaml.get("domains"), dict) else {}
+    mounted_dirs = domain_web_dirs(env)
 
     job_counts: dict[str, int] = {}
     if registry is not None:
@@ -698,7 +799,9 @@ def _build_domains(env: Mapping[str, str]) -> list[dict[str, Any]]:
         description = stored.get("description") or known.get("description") or ""
         builtin = bool(known.get("builtin", slug == "atma"))
         desktop_bundle_id = known.get("desktop_bundle_id")
-        has_web_view = bool(known.get("has_web_view", False))
+        app_mounted = slug in mounted_dirs
+        app_url = f"/domains/{slug}/" if app_mounted else known.get("app_url")
+        has_web_view = bool(known.get("has_web_view", False) or app_mounted)
         status = _domain_status(slug, path_str, env)
 
         items.append(
@@ -710,6 +813,8 @@ def _build_domains(env: Mapping[str, str]) -> list[dict[str, Any]]:
                 "path": path_str,
                 "job_count": int(job_counts.get(slug, 0)),
                 "desktop_bundle_id": desktop_bundle_id,
+                "app_url": app_url,
+                "app_mounted": app_mounted,
                 "has_web_view": has_web_view,
                 "status": status,
             }
@@ -853,6 +958,129 @@ def _raga_summary(env: Mapping[str, str]) -> dict[str, Any]:
         return _raga_fallback(configured=bool(explicit_raga))
 
 
+def _bhasa_fallback(*, configured: bool = False, app_mounted: bool = False) -> dict[str, Any]:
+    return {
+        "available": False,
+        "configured": configured,
+        "packs_count": 0,
+        "items_count": 0,
+        "due_count": 0,
+        "known_count": 0,
+        "active_pins_count": 0,
+        "sessions_count": 0,
+        "packs": [],
+        "exam_readiness_hint": [],
+        "last_session_at": None,
+        "desktop_bundle_id": "org.omnios.bhasa",
+        "app_url": "/domains/bhasa/",
+        "app_mounted": app_mounted,
+    }
+
+
+def _bhasa_summary(env: Mapping[str, str], *, owner_id: int | str = "default") -> dict[str, Any]:
+    mounted = "bhasa" in domain_web_dirs(env)
+    explicit_bhasa = (env.get("BHASA_DATABASE_URL") or "").strip()
+    omni_dsn = (env.get("OMNI_DATABASE_URL") or "").strip()
+    dsn_url = explicit_bhasa or omni_dsn
+    if not dsn_url:
+        return _bhasa_fallback(configured=False, app_mounted=mounted)
+
+    import psycopg2
+
+    try:
+        conn = psycopg2.connect(dsn_url, connect_timeout=5)
+    except Exception:
+        return _bhasa_fallback(configured=bool(explicit_bhasa), app_mounted=mounted)
+
+    try:
+        with closing(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT to_regclass('bhasa.packs'), to_regclass('bhasa.items'), "
+                    "to_regclass('bhasa.fsrs_state'), to_regclass('bhasa.sessions'), "
+                    "to_regclass('bhasa.focus_pins')"
+                )
+                packs_tbl, items_tbl, fsrs_tbl, sessions_tbl, pins_tbl = cur.fetchone()
+                if packs_tbl is None or items_tbl is None:
+                    return _bhasa_fallback(configured=bool(explicit_bhasa), app_mounted=mounted)
+
+                cur.execute(
+                    """
+                    SELECT p.pack_id, p.locale, p.version, p.title,
+                           COUNT(i.item_id)::int AS item_count
+                    FROM bhasa.packs p
+                    LEFT JOIN bhasa.items i ON i.pack_id = p.pack_id
+                    GROUP BY p.pack_id
+                    ORDER BY p.pack_id
+                    """
+                )
+                packs_list = [
+                    {
+                        "pack_id": str(pack_id),
+                        "locale": str(locale),
+                        "version": str(version),
+                        "title": str(title),
+                        "item_count": int(item_count),
+                    }
+                    for pack_id, locale, version, title, item_count in cur.fetchall()
+                ]
+                cur.execute("SELECT COUNT(*)::int FROM bhasa.items")
+                items_count = int(cur.fetchone()[0] or 0)
+
+                sessions_count = 0
+                last_session_at = None
+                if sessions_tbl is not None:
+                    cur.execute(
+                        "SELECT COUNT(*)::int, MAX(started_at) FROM bhasa.sessions WHERE owner_id = %s",
+                        (str(owner_id),),
+                    )
+                    sessions_count, last_session_at = cur.fetchone()
+                    sessions_count = int(sessions_count or 0)
+
+                active_pins_count = 0
+                if pins_tbl is not None:
+                    cur.execute(
+                        "SELECT COUNT(*)::int FROM bhasa.focus_pins WHERE owner_id = %s AND active",
+                        (str(owner_id),),
+                    )
+                    active_pins_count = int(cur.fetchone()[0] or 0)
+
+                due_count = 0
+                known_count = 0
+                exam_readiness_hint: list[dict[str, Any]] = []
+            conn.rollback()
+
+            if fsrs_tbl is not None:
+                root_str = str(ROOT)
+                if root_str not in sys.path:
+                    sys.path.insert(0, root_str)
+                from bhasa.engine import diagnostics
+
+                profile = diagnostics.build_error_profile(conn, owner_id=str(owner_id))
+                due_count = int(profile["due_count"])
+                known_count = len(profile["known_item_ids"])
+                exam_readiness_hint = list(profile["exam_readiness_hint"])
+
+            return {
+                "available": True,
+                "configured": True,
+                "packs_count": len(packs_list),
+                "items_count": items_count,
+                "due_count": due_count,
+                "known_count": known_count,
+                "active_pins_count": active_pins_count,
+                "sessions_count": sessions_count,
+                "packs": packs_list,
+                "exam_readiness_hint": exam_readiness_hint,
+                "last_session_at": _iso(last_session_at),
+                "desktop_bundle_id": "org.omnios.bhasa",
+                "app_url": "/domains/bhasa/",
+                "app_mounted": mounted,
+            }
+    except Exception:
+        return _bhasa_fallback(configured=bool(explicit_bhasa), app_mounted=mounted)
+
+
 # ---------------------------------------------------------------- service API functions
 
 
@@ -886,6 +1114,8 @@ def get_host_capabilities(
         capabilities.append("core_ledger")
     if any(d["slug"] == "raga" for d in domains):
         capabilities.append("raga")
+    if any(d["slug"] == "bhasa" for d in domains):
+        capabilities.append("bhasa")
 
     installed_domains = [
         {
@@ -894,6 +1124,8 @@ def get_host_capabilities(
             "builtin": d["builtin"],
             "has_web_view": d["has_web_view"],
             "desktop_bundle_id": d["desktop_bundle_id"],
+            "app_url": d["app_url"],
+            "app_mounted": d["app_mounted"],
             "status": d["status"],
         }
         for d in domains
@@ -969,6 +1201,8 @@ def list_host_domains(credential: str, *, connections_mod, env: Mapping[str, str
             "path": d["path"],
             "job_count": d["job_count"],
             "desktop_bundle_id": d["desktop_bundle_id"],
+            "app_url": d["app_url"],
+            "app_mounted": d["app_mounted"],
             "status": d["status"],
         }
         for d in _build_domains(env)
@@ -1185,6 +1419,11 @@ def get_raga_domain_summary(credential: str, *, connections_mod, env: Mapping[st
     return _raga_summary(env)
 
 
+def get_bhasa_domain_summary(credential: str, *, connections_mod, env: Mapping[str, str]) -> dict[str, Any]:
+    connections_mod.read_identity(credential)
+    return _bhasa_summary(env, owner_id=connections_mod.owner_id())
+
+
 # ---------------------------------------------------------------- OpenAPI paths & Starlette routes
 
 
@@ -1233,6 +1472,15 @@ def host_openapi_paths(operation_fn, json_fn, body_fn, query_fn) -> dict[str, An
                 "Read-only listening summary for the Raga music domain (degrades cleanly when unconfigured)",
                 "read",
                 json_fn(_ref("RagaSummary")),
+                errors=(),
+            ),
+        },
+        "/api/host/domains/bhasa/summary": {
+            "get": operation_fn(
+                "getBhasaDomainSummary",
+                "Read-only summary and readiness hints for the Bhasa language domain (degrades cleanly when unconfigured)",
+                "read",
+                json_fn(_ref("BhasaSummary")),
                 errors=(),
             ),
         },
@@ -1398,6 +1646,16 @@ def make_host_routes(
             )
         )
 
+    async def rest_host_bhasa_summary(request: Request):
+        env = _effective_env(request)
+        return await respond_fn(
+            lambda: get_bhasa_domain_summary(
+                credential_fn(request),
+                connections_mod=connections_mod,
+                env=env,
+            )
+        )
+
     async def rest_host_list_jobs(request: Request):
         env = _effective_env(request)
         return await respond_fn(
@@ -1469,6 +1727,7 @@ def make_host_routes(
         rest_fn("/api/host/domains", rest_host_list_domains, ["GET"]),
         rest_fn("/api/host/domains", rest_host_create_domain, ["POST"]),
         rest_fn("/api/host/domains/raga/summary", rest_host_raga_summary, ["GET"]),
+        rest_fn("/api/host/domains/bhasa/summary", rest_host_bhasa_summary, ["GET"]),
         rest_fn("/api/host/domains/{slug}", rest_host_delete_domain, ["DELETE"]),
         rest_fn("/api/host/jobs", rest_host_list_jobs, ["GET"]),
         rest_fn("/api/host/jobs/{name}/run", rest_host_run_job, ["POST"]),

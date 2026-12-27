@@ -5,6 +5,7 @@ import type { Connection, SkillTree } from "../api/client";
 import { CLIENT_VERSION, type HostCapabilities, type HostDomain } from "../api/host";
 import { CommandPalette } from "../components/CommandPalette";
 import { createTauriPlatformBridge, setPlatformForTest } from "../platform";
+import { BhasaDomain } from "./BhasaDomain";
 import { HostClassifier } from "./HostClassifier";
 import { HostJobs } from "./HostJobs";
 import { HostOverview } from "./HostOverview";
@@ -492,5 +493,75 @@ describe("Host Control, Raga & CommandPalette", () => {
 
     expect(onJumpToLeaf).toHaveBeenCalledWith("tag:99");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders BhasaDomain launcher card with mounted PWA link, readiness hints, and Dharma tasks", async () => {
+    const summary = {
+      available: true,
+      configured: true,
+      packs_count: 2,
+      items_count: 55,
+      due_count: 4,
+      known_count: 8,
+      active_pins_count: 1,
+      sessions_count: 3,
+      packs: [
+        { pack_id: "ja", locale: "ja", version: "1.0.0", title: "Japanese Starter Pack", item_count: 34 },
+      ],
+      exam_readiness_hint: [
+        {
+          pack_id: "ja",
+          level: "n5",
+          total_items: 20,
+          stable_items: 16,
+          readiness_pct: 80,
+          ready_for_atma_exam: true,
+          note: "Practice stability meets readiness hint; sit an Atma Level Exam to verify stage progression.",
+        },
+      ],
+      last_session_at: "2026-12-26T20:00:00Z",
+      desktop_bundle_id: "org.omnios.bhasa",
+      app_url: "/domains/bhasa/",
+      app_mounted: true,
+    };
+    const invoke = vi.fn(async (cmd: string, args?: { req?: { url: string } }) => {
+      if (cmd === "check_domain_app") {
+        return { installed: false, path: null, platform: "macos" };
+      }
+      if (cmd === "lan_fetch") {
+        const found = args?.req?.url.endsWith("/api/host/domains/bhasa/summary");
+        return { status: found ? 200 : 404, headers: {}, body: found ? JSON.stringify(summary) : "{}" };
+      }
+      return null;
+    });
+    setPlatformForTest(createTauriPlatformBridge(invoke as never));
+    vi.stubGlobal("fetch", vi.fn());
+
+    const onNavigate = vi.fn();
+    render(
+      <BhasaDomain
+        conn={VIEWER_CONN}
+        tasks={[
+          {
+            id: 7,
+            title: "Practice N5 Kanji",
+            is_active: true,
+            kind: "routine",
+            soul_tree_paths: [{ tag_id: 1, category: "mental", path: ["languages", "japanese", "kanji"] }],
+          },
+        ]}
+        onNavigate={onNavigate}
+        onFlash={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText(/Japanese Starter Pack/)).toBeInTheDocument();
+    expect(screen.getByText(/80% · Exam ready/)).toBeInTheDocument();
+    expect(screen.getByText("Practice N5 Kanji")).toBeInTheDocument();
+    const launch = screen.getByRole("link", { name: /Launch Bhasa App/i });
+    expect(launch).toHaveAttribute("href", "https://host.example.test/domains/bhasa/");
+
+    await userEvent.click(screen.getByRole("button", { name: /Open Atma Exams/i }));
+    expect(onNavigate).toHaveBeenCalledWith("exams");
   });
 });

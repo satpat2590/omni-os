@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT/"atma/api"))
 _MCP_DIR = str(Path(__file__).resolve().parent)
 if _MCP_DIR not in sys.path:
     sys.path.insert(0, _MCP_DIR)
+import bhasa_routes
 import dharma_routes
 import exam_routes
 import host_routes
@@ -134,12 +135,15 @@ OAUTH_DISCOVERY_PREFIXES = (
 # The app's own files are public too: it holds no data until it pairs, and every /api call it makes
 # carries its credential.
 APP_PREFIX = "/app"
+DOMAINS_PREFIX = "/domains"
 DISCOVERY_VERSION = 1
 API_VERSION = "1.0.0"
 
 
 def is_public_path(path):
     if path in PUBLIC_PATHS or path == APP_PREFIX or path.startswith(APP_PREFIX + "/"):
+        return True
+    if path == DOMAINS_PREFIX or path.startswith(DOMAINS_PREFIX + "/"):
         return True
     if path == "/api/passkeys" or path.startswith("/api/passkeys/"):
         return True
@@ -1120,6 +1124,8 @@ class Authenticate:
                                     headers={"WWW-Authenticate": challenge, "Cache-Control": "no-store"})
             return await response(scope, receive, send)
         ctx = http_token.set(value)
+        app_env = getattr(getattr(scope.get("app"), "state", None), "atma_env", None)
+        bhasa_ctx = bhasa_routes.bhasa_env_var.set(app_env)
         try:
             if session:
                 async def send_private(message):
@@ -1131,6 +1137,7 @@ class Authenticate:
             else:
                 await self.app(scope, receive, send)
         finally:
+            bhasa_routes.bhasa_env_var.reset(bhasa_ctx)
             http_token.reset(ctx)
 
 
@@ -1859,6 +1866,7 @@ RESPONSE_SCHEMAS = {
     **host_routes.HOST_RESPONSE_SCHEMAS,
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
     **mastery_routes.MASTERY_RESPONSE_SCHEMAS,
+    **bhasa_routes.BHASA_RESPONSE_SCHEMAS,
     **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
 }
 
@@ -1872,7 +1880,8 @@ def openapi_document(base_url=""):
     paths = {**document_paths([*OPERATIONS, *dharma_routes.OPERATIONS]),
              **host_routes.host_openapi_paths(document_operation, json_response, body_ref, query_parameters),
              **document_paths(exam_routes.OPERATIONS),
-             **document_paths(mastery_routes.OPERATIONS)}
+             **document_paths(mastery_routes.OPERATIONS),
+             **document_paths(bhasa_routes.OPERATIONS)}
     error = lambda text: json_response(ref("Error"), text)
     return {
         "openapi": "3.1.0",
@@ -2108,7 +2117,13 @@ OPERATIONS = [
 
 
 def operations() -> list[Operation]:
-    return [*OPERATIONS, *dharma_routes.OPERATIONS, *exam_routes.OPERATIONS, *mastery_routes.OPERATIONS]
+    return [
+        *OPERATIONS,
+        *dharma_routes.OPERATIONS,
+        *exam_routes.OPERATIONS,
+        *mastery_routes.OPERATIONS,
+        *bhasa_routes.OPERATIONS,
+    ]
 
 
 def oauth_discovery_routes():
@@ -2238,6 +2253,12 @@ def http_app(server, env=None):
     if built:
         app.router.routes.append(Route(APP_PREFIX, lambda request: RedirectResponse(APP_PREFIX + "/"), methods=["GET"]))
         app.router.routes.append(Mount(APP_PREFIX, app=AppFiles(built)))
+    for slug, dist_dir in host_routes.domain_web_dirs(env).items():
+        prefix = f"{DOMAINS_PREFIX}/{slug}"
+        app.router.routes.append(
+            Route(prefix, lambda request, target=prefix + "/": RedirectResponse(target), methods=["GET"])
+        )
+        app.router.routes.append(Mount(prefix, app=AppFiles(dist_dir)))
     app.add_middleware(RejectUnknownQuery, router=app.router)
     app.add_middleware(Authenticate, router=app.router, passkey_origin=passkey_origin)
     add_cors(app, env)

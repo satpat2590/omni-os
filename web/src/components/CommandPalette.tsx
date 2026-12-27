@@ -5,6 +5,7 @@ import {
   Cpu,
   ExternalLink,
   GraduationCap,
+  Languages,
   Moon,
   Music2,
   Plug,
@@ -28,6 +29,7 @@ export type StudioRoute =
   | "history"
   | "exams"
   | "raga"
+  | "bhasa"
   | "host-overview"
   | "host-jobs"
   | "plugins"
@@ -94,6 +96,7 @@ export function CommandPalette({
 
   const staticItems = useMemo<CommandItem[]>(() => {
     const hasRaga = domains.some((d) => d.slug === "raga");
+    const hasBhasa = domains.some((d) => d.slug === "bhasa");
     const workspaces: CommandItem[] = [
       {
         id: "ws-tree",
@@ -139,6 +142,18 @@ export function CommandPalette({
               subtitle: "Music listening telemetry & Raga Studio launcher",
               icon: Music2,
               onSelect: () => onNavigate("raga"),
+            },
+          ]
+        : []),
+      ...(hasBhasa
+        ? [
+            {
+              id: "ws-bhasa",
+              group: "Workspaces" as const,
+              label: "Bhasa",
+              subtitle: "Language learning packs, drills & Bhasa Studio launcher",
+              icon: Languages,
+              onSelect: () => onNavigate("bhasa"),
             },
           ]
         : []),
