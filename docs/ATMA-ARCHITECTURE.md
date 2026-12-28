@@ -72,6 +72,18 @@ link nodes to shared requirements. Branches and rules can change independently o
 12. Dokim appends a verdict. The [tree view](../atma/api/utils/skill_tree.py) rolls up the credited activity. A change of trust state never books the same points twice or edits the YAML.
 13. The owner can confirm a `needs_owner` case as `self_verified`. Corroboration can yield `verified`. With no proof, credit stays `unverified`. Confirming a completion is separate from correcting an Odin classification.
 
+## Atma Compass and Dharma Goals
+
+**Atma Compass** is a read-only orientation and discovery capability over the Soul Tree, Dharma history, and optional Dharma Goals. It is **not** Odin and **not** a fifth keeper: it never classifies tasks, never edits the Soul Tree, and never writes to Dharma or auto-creates tasks.
+
+- **Three open-ended discovery lenses:**
+  1. **Progression ("What unlocks next"):** directed `tag_dependencies` unlocks and unexplored child branches from skills you have already practiced.
+  2. **Subspace & Siblings ("Round out the topic"):** same-parent siblings, `also_in` bridges, and local semantic neighbors in the same area.
+  3. **Cross-Domain Sparks ("Thirst for knowledge"):** semantic neighbors strictly outside your active L1 branches (plus cross-root `also_in` links) to surface unexpected connections across roots.
+- **Zero-training Tier-0 + Graph geometry:** Compass pairs a cached `.npz` index of frozen local `all-MiniLM-L6-v2` embeddings (rebuilt per `content_hash` in a single forward pass per new node) with the Soul Tree's graph links (`parent`, siblings, `tag_dependencies`, `also_in`). Any custom Soul Tree YAML works out of the box with no training.
+- **Dharma Goals ("compass, not a cage"):** Goals are optional and decoupled from any single Soul Tree. Zero-goal mode is first-class—you can always traverse the tree from your completed/point-bearing nodes or any node you inspect. When goals exist, they add a **Toward Your Goals** bridge lane and subtle focus indicators without hiding or scoping out the rest of the tree.
+- **UI vs. Guiding Agent boundary:** The Atma UI uses strictly local MiniLM node-pickers and manual tree browsing (no embedded LLM or agent harness). External Guiding Agents run on the owner's chosen harness over MCP/REST, read Compass + Goals for orientation, and propose tasks for explicit owner confirmation before anything lands in Dharma.
+
 ## Three data pillars
 
 The [data model](DATA-MODEL.md) separates **Dharma** history, **Soul Tree** vocabulary

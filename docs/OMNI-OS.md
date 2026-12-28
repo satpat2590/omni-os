@@ -18,8 +18,11 @@ Points make progress visible and make it rewarding to keep going. Over time the 
 | **Dokim** | Evaluates proof and records verdicts. | `atma/api/utils/dokim.py` |
 
 A [Guiding Agent](../atma/guides/README.md) can help you study through a scoped
-connection. It is optional. The [data model](DATA-MODEL.md) separates history,
-vocabulary and evidence so replacing a tree keeps your work intact.
+connection. It is optional. **Atma Compass** provides read-only orientation
+across the Soul Tree—surfacing next-step progression, adjacent subspace
+skills, cross-domain sparks, and optional **Dharma Goals** without writing to
+Dharma or hiding the rest of the tree. The [data model](DATA-MODEL.md) separates
+history, vocabulary, goals, and evidence so replacing a tree keeps your work intact.
 
 Atma runs on its own, through its CLI, apps and MCP bridge. It is also the built-in domain of Omni OS.
 
@@ -43,8 +46,8 @@ Omni OS runs on hardware the person controls: their own computer, a spare machin
 
 | Piece | On `main` | Still to build |
 |---|---|---|
-| Dharma | Tasks, routines and errands; day/week calendar, `.ics` feeds and Google Calendar sync; the Mac app, `atma` CLI, and the MCP and REST bridge with scoped grants, OAuth 2.1 and WebAuthn passkeys; an installable web PWA and a Mac, Windows and Linux desktop app (`web/`) | Signed store mobile apps (unsigned iOS/Android Tauri scaffolds build in CI) |
-| Soul Tree and Odin | A sharded YAML Soul Tree Pack (1,059 nodes across 63 L1 shards, Schema v3 facets and depth budgets) synced into each installation's database; curation, package-swap and Gardener tooling; local `flat_fusion` classifiers and optional local decision/tie-breaker models | — |
+| Dharma | Tasks, routines and errands; optional tree-swap-safe Goals (`goals`, `goal_nodes`); day/week calendar, `.ics` feeds and Google Calendar sync; the Mac app, `atma` CLI, and the MCP and REST bridge with scoped grants, OAuth 2.1 and WebAuthn passkeys; an installable web PWA and a Mac, Windows and Linux desktop app (`web/`) | Signed store mobile apps (unsigned iOS/Android Tauri scaffolds build in CI) |
+| Soul Tree, Odin and Compass | A sharded YAML Soul Tree Pack (1,059 nodes across 63 L1 shards, Schema v3 facets and depth budgets) synced into each installation's database; curation, package-swap and Gardener tooling; local `flat_fusion` classifiers and optional local decision/tie-breaker models; **Atma Compass** read-only Tier-0 MiniLM + graph discovery engine | — |
 | Dokim | Completion attribution, versioned evidence store, append-only assessment ledger, plugin telemetry ingestion (WHOOP, Apple Health, Google Drive, Raga/Spotify), declarative subtree rules and Dokim groups, level exams, guide exam offers, bounded skill mastery and opt-out placement, and verdict-filtered credit rollups (migrations `009`–`033`) | Agentic-tier open-ended rubric grading (e.g. speaking and writing) |
 | Domains | The core registry, runner, monthly spend reservations and run ledger; Raga (music, listening, host server and cross-platform studio); shared plugin runtime and `/api/host/*` gateway; macOS, Linux and Windows host installers; the development board | Containerized and cloud fleet installs |
 
