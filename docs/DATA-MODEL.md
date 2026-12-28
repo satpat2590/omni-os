@@ -6,7 +6,7 @@ Atma has three data pillars. The [four keepers](ATMA-ARCHITECTURE.md) describe
 who acts on them. Gardener curates the vocabulary and Odin classifies against it.
 Dharma history and Dokim evidence survive a change of tree.
 
-- **Dharma** (personal task manager, routines, schedules, and completions — decoupled from any specific Soul Tree so organizations or groups can swap trees): `tasks` (including floating `scheduled_on` dates from `028`), `task_schedule_revisions`, `task_completions`, `atma_connections`, `atma_connection_invites`, `atma_request_receipts`, `atma_external_actions`, `atma_change_clock`, plus web/OAuth/passkey session and plugin tables (`atma_web_users`, `atma_oauth_*`, `atma_passkeys`, `atma_browser_sessions`, `plugin_configs`, `plugin_records`, `plugin_sync_runs`).
+- **Dharma** (personal task manager, routines, schedules, completions, and optional goals — decoupled from any specific Soul Tree so organizations or groups can swap trees): `tasks` (including floating `scheduled_on` dates from `028`), `task_schedule_revisions`, `task_completions`, `goals`, `goal_nodes`, `atma_connections`, `atma_connection_invites`, `atma_request_receipts`, `atma_external_actions`, `atma_change_clock`, plus web/OAuth/passkey session and plugin tables (`atma_web_users`, `atma_oauth_*`, `atma_passkeys`, `atma_browser_sessions`, `plugin_configs`, `plugin_records`, `plugin_sync_runs`).
 - **Soul Tree** (vocabulary, task links and Odin feedback): `tags`, `task_tags`, `classification_feedback`, `agent_domains`, plus the sharded YAML source in `atma/soul_tree/` (`omni_soul_tree.yaml` + `tree/<root>/<l1>.yaml`).
 - **Dokim** (governance rules, verification, exams, and validated point awarding, including opt-out placement and mastery): `evidence`, `completion_evidence`, `dokim_assessments`, `dokim_subtree_rules`, `dokim_checks`, `dokim_rule_versions`, and `dokim_provider_precedence` for completion proof; `exam_sessions`, `exam_answers`, `exam_packs`, and `exam_offers` for level and guide exams; `mastery_attempts`, `mastery_assessments`, `mastery_projections`, `mastery_objective_projections`, `mastery_item_state`, `mastery_quiz_sessions`, `placement_opt_outs`, `agent_quiz_sessions`, and `agent_quiz_promotions` for bounded recall; `curriculum_session_claims` so one study session credits one task; `verifications` for lesson and artifact grading; governed write locks; and completion award validation.
 
@@ -111,6 +111,11 @@ A structured routine stores its kind, count and IANA time zone. A database trigg
 Completion and schedule edits serialize on the task row. Completion counts distinct check-in dates in the active period before inserting an award in the same transaction. Repeated check-ins in the same period after the quota is met return zero additional points. The owner can archive a task to retain its history.
 
 The hard-delete API removes the task, notifications, tag links, completions and their proof links in one transaction. Database cascades also remove dependent assessments, Dokim checks, schedule revisions and classification feedback. Evidence and external action records are retained with their task reference cleared. A restrictive legacy dependency, such as a self-assessment, delegation, skill requirement or lesson verification, causes the entire delete to roll back.
+
+### Dharma Goals and Compass cache
+
+- **Goals (`goals`, `goal_nodes`).** `goals` stores optional user intentions (`id`, `owner_id`, `title`, `description`, `status` in `active|paused|achieved|archived`, `priority` in `primary|exploring`, timestamps). `goal_nodes` anchors goals to Soul Tree nodes (`goal_id`, `tree_id`, `node_id`, `role` in `target|supporting`, `source` in `manual|agent|search`) using the same `tree_id` + `node_id` decoupling as `task_tags` (migration `035`) so swapping Soul Trees never deletes user goals. Neither table auto-creates Dharma tasks.
+- **Atma Compass index.** Atma Compass's local node-embedding `.npz` index is an ephemeral, `content_hash`-keyed local cache derived from the active Soul Tree YAML and is not authoritative database state.
 
 ## Completion proof (Dokim)
 
