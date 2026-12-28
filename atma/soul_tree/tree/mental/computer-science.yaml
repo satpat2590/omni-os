@@ -40,6 +40,8 @@ nodes:
       - Drill sliding-window and monotonic stack coding puzzles
       - Grind leetcode medium graph problems for interviews
       - Practice medium-difficulty leetcode array and dynamic programming problems
+    tag_dependencies:
+      - mental/mathematics/discrete-mathematics
     governance: null
   - id: mental/computer-science/algorithms/competitive-programming
     name: Competitive Programming
@@ -116,6 +118,8 @@ nodes:
       - Solve a max-flow problem
       - Find strongly connected components
       - Practice BFS and DFS
+    tag_dependencies:
+      - mental/mathematics/discrete-mathematics/graph-theory
     governance: null
   - id: mental/computer-science/artificial-intelligence
     name: Artificial Intelligence
@@ -157,6 +161,8 @@ nodes:
       - Quantize a model to run on my laptop
       - Train a tiny GPT from scratch
       - Read the DPO paper
+    tag_dependencies:
+      - mental/computer-science/machine-learning/deep-learning-architectures
     governance: null
   - id: mental/computer-science/artificial-intelligence/llm-applications-and-agents
     name: LLM Applications and Agents
@@ -195,6 +201,9 @@ nodes:
       - Run an RNA-seq pipeline
       - Learn Smith-Waterman
       - Call variants from reads
+    tag_dependencies:
+      - mental/science/biology-and-neuroscience/genetics-and-evolution
+      - mental/computer-science/algorithms
     governance: null
   - id: mental/computer-science/cloud-and-infrastructure
     name: Cloud and Infrastructure
@@ -252,6 +261,8 @@ nodes:
       - Implement a rasterizer
       - Study the rendering equation
       - Build a scene in WebGL
+    tag_dependencies:
+      - mental/mathematics/linear-algebra
     governance: null
   - id: mental/computer-science/computer-vision
     name: Computer Vision
@@ -271,6 +282,9 @@ nodes:
       - Calibrate a camera
       - Implement edge detection
       - Label images for a classifier
+    tag_dependencies:
+      - mental/mathematics/linear-algebra
+      - mental/computer-science/machine-learning/deep-learning-architectures
     governance: null
   - id: mental/computer-science/cybersecurity-and-cryptography
     name: Cybersecurity and Cryptography
@@ -331,6 +345,8 @@ nodes:
       - Study a TLS handshake
       - Learn elliptic curves
       - Read about zero-knowledge proofs
+    tag_dependencies:
+      - mental/mathematics/number-theory
     governance: null
   - id: mental/computer-science/cybersecurity-and-cryptography/incident-response-and-forensics
     name: Incident Response and Forensics
@@ -390,6 +406,9 @@ nodes:
       - Build a data science portfolio project
       - Practice pandas
       - Enter a Kaggle competition
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics
+      - mental/computer-science/python
     governance: null
   - id: mental/computer-science/data-science-and-analytics/data-visualization
     name: Data Visualization
@@ -431,6 +450,8 @@ nodes:
       - Check for sample ratio mismatch
       - Design a holdout group
       - Check sample-ratio mismatch and minimum detectable effect for an onboarding A/B experiment
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics/statistical-inference-and-regression
     governance: null
   - id: mental/computer-science/data-science-and-analytics/exploratory-data-analysis
     name: Exploratory Data Analysis
@@ -652,6 +673,8 @@ nodes:
       - Learn Coq basics
       - Model-check a lock
       - Use property-based tests from a spec
+    tag_dependencies:
+      - mental/mathematics/mathematical-logic-and-foundations
     governance: null
   - id: mental/computer-science/functional-programming
     name: Functional Programming
@@ -770,6 +793,8 @@ nodes:
       - Build an ALU on an FPGA
       - Learn timing constraints
       - Simulate a state machine
+    tag_dependencies:
+      - mental/mathematics/mathematical-logic-and-foundations
     governance: null
   - id: mental/computer-science/hardware-and-electronics/embedded-and-microcontrollers
     name: Embedded and Microcontrollers
@@ -925,6 +950,10 @@ nodes:
       - Compare LoRA and full-rank adaptation theory
       - Follow a video tutorial and build a small GPT model from scratch
       - Watch a lecture on attention and transformers and take notes
+    tag_dependencies:
+      - mental/mathematics/linear-algebra
+      - mental/mathematics/probability-and-statistics
+      - mental/computer-science/python
     governance: null
   - id: mental/computer-science/machine-learning/deep-learning-architectures
     name: Deep Learning Architectures
@@ -944,6 +973,9 @@ nodes:
       - Study diffusion models
       - Write backpropagation by hand
       - Read Attention Is All You Need
+    tag_dependencies:
+      - mental/mathematics/calculus/multivariable-and-vector-calculus
+      - mental/mathematics/linear-algebra
     governance: null
   - id: mental/computer-science/machine-learning/ml-evaluation-and-interpretability
     name: ML Evaluation and Interpretability
@@ -982,6 +1014,8 @@ nodes:
       - Train PPO on CartPole
       - Derive the policy gradient
       - Solve a gridworld
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics/stochastic-processes
     governance: null
   - id: mental/computer-science/machine-learning/statistical-learning-theory
     name: Statistical Learning Theory
@@ -1001,6 +1035,8 @@ nodes:
       - Learn kernel methods
       - Prove a PAC bound
       - Compare ridge and lasso
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics/statistical-inference-and-regression
     governance: null
   - id: mental/computer-science/mobile-development
     name: Mobile Development
@@ -1039,6 +1075,8 @@ nodes:
       - Fine-tune a text classifier
       - Do named entity recognition
       - Study word embeddings
+    tag_dependencies:
+      - mental/computer-science/machine-learning/deep-learning-architectures
     governance: null
   - id: mental/computer-science/python
     name: Python
@@ -1115,6 +1153,9 @@ nodes:
       - Build a circuit in Qiskit
       - Study error correction
       - Explain entanglement with a Bell circuit
+    tag_dependencies:
+      - mental/mathematics/linear-algebra
+      - mental/science/physics/quantum-and-modern-physics
     governance: null
   - id: mental/computer-science/software-engineering
     name: Software Engineering
@@ -1434,4 +1475,7 @@ nodes:
       - Study the halting problem
       - Reduce 3-SAT to clique
       - Learn complexity classes
+    tag_dependencies:
+      - mental/mathematics/mathematical-logic-and-foundations
+      - mental/mathematics/discrete-mathematics
     governance: null

@@ -169,6 +169,8 @@ nodes:
       - Address underperformance early
       - Collect peer feedback
       - Prepare a growth plan
+    tag_dependencies:
+      - social/communication-and-mentorship/interpersonal-and-conflict/giving-and-receiving-feedback
     governance: null
   - id: social/leadership-and-management/team-culture-and-psychological-safety
     name: Team Culture and Psychological Safety

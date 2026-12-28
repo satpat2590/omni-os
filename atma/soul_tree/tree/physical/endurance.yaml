@@ -233,6 +233,8 @@ nodes:
       - Add strides after an easy run
       - Track intervals eight by four hundred meters
       - Treadmill hill sprint progression
+    tag_dependencies:
+      - physical/endurance/zone-2-aerobic-base
     governance: null
   - id: physical/endurance/running/trail-and-ultra-running
     name: Trail and Ultra Running
@@ -252,6 +254,9 @@ nodes:
       - Train for a 50K ultramarathon
       - Power-hike the steep sections of a mountain run
       - Run downhill on technical rock
+    tag_dependencies:
+      - physical/endurance/running/road-and-distance-running
+      - physical/endurance/zone-2-aerobic-base
     governance: null
   - id: physical/endurance/stair-and-incline-conditioning
     name: Stair and Incline Conditioning
@@ -389,6 +394,10 @@ nodes:
       - Follow a sprint triathlon plan
       - Rehearse race-day fueling for a 70.3
       - Swim, bike and run in one weekend block
+    tag_dependencies:
+      - physical/endurance/running
+      - physical/endurance/cycling
+      - physical/endurance/swimming-and-rowing
     governance: null
   - id: physical/endurance/zone-2-aerobic-base
     name: Zone 2 Aerobic Base

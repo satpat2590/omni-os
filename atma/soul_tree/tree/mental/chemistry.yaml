@@ -59,6 +59,9 @@ nodes:
       - Study for my biochemistry midterm
       - Review biochemistry lecture notes
       - Work through a biochem textbook chapter
+    tag_dependencies:
+      - mental/chemistry/organic-chemistry
+      - mental/science/biology-and-neuroscience/cell-and-molecular-biology
     governance: null
   - id: mental/chemistry/biochemistry/metabolism-and-bioenergetics
     name: Metabolism and Bioenergetics
@@ -121,6 +124,9 @@ nodes:
       - Compare basis sets
       - Compute a torsional profile
       - Learn to use ORCA
+    tag_dependencies:
+      - mental/chemistry/physical-chemistry
+      - mental/computer-science/python
     governance: null
   - id: mental/chemistry/environmental-chemistry
     name: Environmental Chemistry
@@ -222,6 +228,8 @@ nodes:
       - Interpret proton NMR splitting patterns and IR carbonyl peaks to identify an unknown ester
       - Compare regioselectivity of hydroboration-oxidation versus oxymercuration on 1-methylcyclohexene
       - Practice curved-arrow electron pushing for aldol condensation mechanisms
+    tag_dependencies:
+      - mental/chemistry/general-chemistry
     governance: null
   - id: mental/chemistry/organic-chemistry/organic-mechanisms-and-synthesis
     name: Organic Mechanisms and Synthesis

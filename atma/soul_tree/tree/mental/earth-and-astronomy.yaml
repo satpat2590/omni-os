@@ -330,4 +330,6 @@ nodes:
       - Learn staging
       - Fly a Mun mission in Kerbal
       - Read about reentry
+    tag_dependencies:
+      - mental/science/physics/classical-mechanics
     governance: null

@@ -312,6 +312,9 @@ nodes:
       - Drill the second pull
       - Do front-rack mobility before cleans
       - Do power cleans in triples
+    tag_dependencies:
+      - physical/strength-training/squats
+      - physical/movement/mobility-and-stretching
     governance: null
   - id: physical/strength-training/overhead-pressing
     name: Overhead Pressing
@@ -370,6 +373,10 @@ nodes:
       - Plan attempts for a competition
       - Run a 5/3/1 cycle
       - Work up to an opener on all three lifts
+    tag_dependencies:
+      - physical/strength-training/squats
+      - physical/strength-training/bench-press
+      - physical/strength-training/deadlifts
     governance: null
   - id: physical/strength-training/pulling-and-back
     name: Pulling and Back
