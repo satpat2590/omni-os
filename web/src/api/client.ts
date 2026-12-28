@@ -45,6 +45,18 @@ export type WebUser = Schemas["WebUser"];
 export type WebUserUpsertBody = Schemas["WebUserUpsertBody"];
 export type ConnectionSummary = Schemas["ConnectionSummary"];
 export type RevokedConnection = Schemas["RevokedConnection"];
+export type CompassItem = Schemas["CompassItem"];
+export type CompassSearchResponse = Schemas["CompassSearchResponse"];
+export type CompassExploreResponse = Schemas["CompassExploreResponse"];
+export type CompassBridgeResponse = Schemas["CompassBridgeResponse"];
+export type CompassExploreBody = Schemas["CompassExploreBody"];
+export type CompassBridgeBody = Schemas["CompassBridgeBody"];
+export type Goal = Schemas["Goal"];
+export type GoalAnchor = Schemas["GoalAnchor"];
+export type GoalListResponse = Schemas["GoalListResponse"];
+export type GoalCreateBody = Schemas["GoalCreateBody"];
+export type GoalUpdateBody = Schemas["GoalUpdateBody"];
+export type GoalAnchorsReplaceBody = Schemas["GoalAnchorsReplaceBody"];
 
 export interface Connection {
   bridge: string;
@@ -377,4 +389,26 @@ export const api = {
     call<PluginConfig>(conn, "POST", `/api/plugins/${encodeURIComponent(pluginId)}/disable`),
   checkPluginHealth: (conn: Connection, pluginId: string) =>
     call<PluginHealthResult>(conn, "POST", `/api/plugins/${encodeURIComponent(pluginId)}/health`),
+  compassSearch: (conn: Connection, query: string, limit = 10, category?: string) => {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    if (category) params.set("category", category);
+    return call<CompassSearchResponse>(conn, "GET", `/api/compass/search?${params.toString()}`);
+  },
+  compassExplore: (conn: Connection, body: CompassExploreBody = {}) =>
+    call<CompassExploreResponse>(conn, "POST", "/api/compass/explore", { body }),
+  compassBridge: (conn: Connection, body: CompassBridgeBody) =>
+    call<CompassBridgeResponse>(conn, "POST", "/api/compass/bridge", { body }),
+  listGoals: (conn: Connection, status?: Goal["status"]) =>
+    call<GoalListResponse>(
+      conn,
+      "GET",
+      status ? `/api/goals?status=${encodeURIComponent(status)}` : "/api/goals",
+    ),
+  getGoal: (conn: Connection, goalId: number) => call<Goal>(conn, "GET", `/api/goals/${goalId}`),
+  createGoal: (conn: Connection, body: GoalCreateBody) => call<Goal>(conn, "POST", "/api/goals", { body }),
+  updateGoal: (conn: Connection, goalId: number, body: GoalUpdateBody) =>
+    call<Goal>(conn, "PATCH", `/api/goals/${goalId}`, { body }),
+  setGoalAnchors: (conn: Connection, goalId: number, body: GoalAnchorsReplaceBody) =>
+    call<Goal>(conn, "PUT", `/api/goals/${goalId}/anchors`, { body }),
+  deleteGoal: (conn: Connection, goalId: number) => call<Goal>(conn, "DELETE", `/api/goals/${goalId}`),
 };

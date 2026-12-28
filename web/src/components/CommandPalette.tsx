@@ -2,6 +2,7 @@ import {
   Activity,
   CheckCircle2,
   Clock,
+  Compass as CompassIcon,
   Cpu,
   ExternalLink,
   GraduationCap,
@@ -25,6 +26,7 @@ import { buildSoulTreeIndex, formatCompactCount, searchSoulTreeIndex } from "./s
 
 export type StudioRoute =
   | "tree"
+  | "compass"
   | "today"
   | "history"
   | "exams"
@@ -106,6 +108,15 @@ export function CommandPalette({
         shortcut: "G T",
         icon: Trees,
         onSelect: () => onNavigate("tree"),
+      },
+      {
+        id: "ws-compass",
+        group: "Workspaces",
+        label: "Compass",
+        subtitle: "Progression, subspace siblings, cross-domain sparks, and goals",
+        shortcut: "G C",
+        icon: CompassIcon,
+        onSelect: () => onNavigate("compass"),
       },
       {
         id: "ws-today",

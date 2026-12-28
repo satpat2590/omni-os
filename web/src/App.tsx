@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Clock,
   Command,
+  Compass as CompassIcon,
   Cpu,
   GraduationCap,
   Menu,
@@ -41,6 +42,7 @@ import { alreadyNotified, dueRoutines, markNotified, notificationsEnabled } from
 import { type HostProfile, platform } from "./platform";
 import { BhasaDomain } from "./screens/BhasaDomain";
 import { Calendar, type CalendarView } from "./screens/Calendar";
+import { Compass } from "./screens/Compass";
 import { Complete } from "./screens/Complete";
 import { ExamOfferDialog } from "./screens/ExamOffer";
 import { Exams } from "./screens/Exams";
@@ -108,6 +110,8 @@ function breadcrumbFor(view: View): { section: string; page: string } {
   switch (view.name) {
     case "tree":
       return { section: "Atma", page: "Soul Tree" };
+    case "compass":
+      return { section: "Atma", page: "Compass" };
     case "today":
       return { section: "Atma", page: "Dharma" };
     case "history":
@@ -579,11 +583,12 @@ export function App() {
     view.name === "add" || view.name === "edit" || view.name === "complete" ? view.returnTo : view.name;
 
   const isTreeView = view.name === "tree";
-  const isAtmaWorkspace = ["tree", "today", "history", "exams"].includes(activeRoute);
+  const isAtmaWorkspace = ["tree", "compass", "today", "history", "exams"].includes(activeRoute);
   const crumb = breadcrumbFor(view);
 
   const atmaNav: Array<{ id: StudioRoute; label: string; icon: typeof Trees }> = [
     { id: "tree", label: "Soul Tree", icon: Trees },
+    { id: "compass", label: "Compass", icon: CompassIcon },
     { id: "today", label: "Dharma", icon: CheckCircle2 },
     { id: "history", label: "History", icon: Clock },
     { id: "exams", label: "Exams", icon: GraduationCap },
@@ -1066,6 +1071,19 @@ export function App() {
                 </aside>
               )}
             </div>
+          )}
+
+          {view.name === "compass" && (
+            <Compass
+              conn={conn}
+              canManage={canManage}
+              skillTree={skillTree}
+              onFlash={setFlash}
+              onJumpToLeaf={(nodeId) => {
+                setView({ name: "tree" });
+                setJumpToNodeId(nodeId);
+              }}
+            />
           )}
 
           {view.name === "today" && (
