@@ -10,6 +10,14 @@ from .audit import (
     render_audit_report,
 )
 from .catalog import resolve_catalog_path, validate_catalog, validate_dokim_groups
+from .compass import (
+    DEFAULT_COMPASS_BENCHMARK_PATH,
+    CompassEngine,
+    CompassIndex,
+    LexicalHashingEncoder,
+    evaluate_compass_benchmark,
+    load_compass_benchmark,
+)
 from .board_facade import (
     BOARD_STATUSES,
     KIND_TO_LABELS,
@@ -89,7 +97,10 @@ from .schema import (
 __all__ = [
     "AuditFinding",
     "BOARD_STATUSES",
+    "CompassEngine",
+    "CompassIndex",
     "DEFAULT_BENCHMARK_REAL_PATH",
+    "DEFAULT_COMPASS_BENCHMARK_PATH",
     "DEFAULT_DRIFT_POLICY_PATH",
     "DEFAULT_PROBE_BACKENDS",
     "DEFAULT_SEMANTIC_CROSS_BRANCH_THRESHOLD",
@@ -101,6 +112,7 @@ __all__ = [
     "FAILURE_MODE_TO_OWNER_ROLE",
     "GENERIC_ACTION_TOKENS",
     "KIND_TO_LABELS",
+    "LexicalHashingEncoder",
     "PACK_FORMAT_VERSION",
     "PACK_MANIFEST_FILENAME",
     "SCHEMA_VERSION",
@@ -129,9 +141,11 @@ __all__ = [
     "compute_structure_hash",
     "diff_snapshots",
     "diff_trees",
+    "evaluate_compass_benchmark",
     "evaluate_drift",
     "expand_check",
     "find_duplicate_open_card",
+    "load_compass_benchmark",
     "load_drift_policy",
     "load_snapshot",
     "load_tree",

@@ -349,6 +349,97 @@ def _cmd_tree_affinity(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_compass_items(title: str, items: Sequence[dict[str, Any]]) -> None:
+    print(f"{title} ({len(items)}):")
+    if not items:
+        print("  (none)")
+        return
+    for item in items:
+        print(f"  {item['score']:.3f}  {item['node_id']}  — {item['reason']}")
+
+
+def _cmd_tree_compass(args: argparse.Namespace) -> int:
+    from .soul_tree.compass import (
+        DEFAULT_COMPASS_BENCHMARK_PATH,
+        CompassEngine,
+        evaluate_compass_benchmark,
+        load_compass_benchmark,
+    )
+
+    tree = load_tree(resolve_tree_path(getattr(args, "file", None)))
+    engine = CompassEngine(
+        tree,
+        nlp_dir=getattr(args, "nlp_dir", None),
+        cache_dir=getattr(args, "cache_dir", None),
+    )
+    sub = args.compass_cmd
+    if sub == "search":
+        res = engine.search(args.query, limit=args.limit, category=args.category)
+        if args.json:
+            _emit_json(res)
+        else:
+            print(f"Compass search ({res['backend']}, {res['tree_id']}):")
+            _print_compass_items("Results", res["results"])
+        return 0
+    if sub == "similar":
+        try:
+            res = engine.similar(args.node_id, limit=args.limit, cross_branch_only=bool(args.cross_branch))
+        except KeyError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            _emit_json(res)
+        else:
+            print(f"Compass similar to {res['node_id']} ({res['backend']}):")
+            _print_compass_items("Results", res["results"])
+        return 0
+    if sub == "explore":
+        res = engine.explore(
+            args.node or [],
+            goal_node_ids=args.goal or [],
+            limit=args.limit,
+            exclude_completed=not bool(args.include_completed),
+        )
+        if args.json:
+            _emit_json(res)
+        else:
+            print(f"Compass explore ({res['backend']}, {len(res['source_nodes'])} source(s)):")
+            _print_compass_items("Progression", res["progression"])
+            _print_compass_items("Subspace & Siblings", res["subspace_siblings"])
+            _print_compass_items("Cross-Domain Sparks", res["cross_domain_sparks"])
+            if res["goal_bridges"]:
+                _print_compass_items("Toward Your Goals", res["goal_bridges"])
+        return 0
+    if sub == "bridge":
+        res = engine.bridge(args.source or [], args.to or [], limit=args.limit)
+        if args.json:
+            _emit_json(res)
+        else:
+            print(f"Compass bridge ({res['backend']}):")
+            _print_compass_items("Bridges", res["bridges"])
+        return 0
+    if sub == "eval":
+        bench_path = Path(args.benchmark) if args.benchmark else DEFAULT_COMPASS_BENCHMARK_PATH
+        if not bench_path.exists():
+            print(f"error: compass benchmark not found: {bench_path}", file=sys.stderr)
+            return 1
+        report = evaluate_compass_benchmark(
+            engine,
+            load_compass_benchmark(bench_path),
+            default_top_k=args.top_k,
+        )
+        if args.json:
+            _emit_json(report)
+        else:
+            print(
+                f"Compass Eval ({report['backend']}): {report['passed_cases']}/{report['total_cases']} passed "
+                f"(hit_rate={report['hit_rate']:.1%}, mrr={report['mrr']:.3f})"
+            )
+        return 0 if report["failed_cases"] == 0 else 1
+    print(f"error: unknown compass subcommand {sub!r}", file=sys.stderr)
+    return 1
+
+
 def _cmd_tree_snapshot(args: argparse.Namespace) -> int:
     path = resolve_tree_path(args.file)
     tree = load_tree(path)
@@ -2276,6 +2367,53 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nlp-dir", default=None, help="Optional ONNX encoder dir for dense embedding blending.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_tree_affinity)
+
+    comp = tree_sub.add_parser(
+        "compass",
+        help="Read-only Atma Compass orientation: search, similar, explore, bridge, and eval.",
+    )
+    comp_sub = comp.add_subparsers(dest="compass_cmd", required=True)
+
+    def _add_compass_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--file", default=None, help="Path to Soul Tree YAML or Soul Tree Pack directory.")
+        sp.add_argument("--nlp-dir", default=None, help="Optional ONNX encoder dir (encoder.onnx + tokenizer.json).")
+        sp.add_argument("--cache-dir", default=None, help="Optional directory for cached .npz embeddings.")
+        sp.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    sp = comp_sub.add_parser("search", help="Search Soul Tree nodes by free-text query.")
+    sp.add_argument("query", help="Search query text.")
+    sp.add_argument("--limit", type=int, default=10, help="Maximum results to return.")
+    sp.add_argument("--category", default=None, help="Optional root category filter.")
+    _add_compass_common(sp)
+    sp.set_defaults(func=_cmd_tree_compass)
+
+    sp = comp_sub.add_parser("similar", help="Find nodes similar to a given node.")
+    sp.add_argument("node_id", help="Canonical Soul Tree node id.")
+    sp.add_argument("--limit", type=int, default=10, help="Maximum results to return.")
+    sp.add_argument("--cross-branch", action="store_true", help="Exclude nodes in the same L1 branch.")
+    _add_compass_common(sp)
+    sp.set_defaults(func=_cmd_tree_compass)
+
+    sp = comp_sub.add_parser("explore", help="Explore progression, subspace/siblings, cross-domain sparks, and goal bridges.")
+    sp.add_argument("--node", action="append", default=[], help="Completed or active Soul Tree node id (repeatable).")
+    sp.add_argument("--goal", action="append", default=[], help="Optional target goal node id (repeatable).")
+    sp.add_argument("--limit", type=int, default=8, help="Maximum items per lane.")
+    sp.add_argument("--include-completed", action="store_true", help="Include source nodes in results.")
+    _add_compass_common(sp)
+    sp.set_defaults(func=_cmd_tree_compass)
+
+    sp = comp_sub.add_parser("bridge", help="Find stepping-stone nodes between source and target goal nodes.")
+    sp.add_argument("--from", dest="source", action="append", default=[], help="Completed/source node id (repeatable).")
+    sp.add_argument("--to", action="append", required=True, help="Target goal node id (repeatable).")
+    sp.add_argument("--limit", type=int, default=8, help="Maximum bridge items to return.")
+    _add_compass_common(sp)
+    sp.set_defaults(func=_cmd_tree_compass)
+
+    sp = comp_sub.add_parser("eval", help="Evaluate Atma Compass against a curated benchmark JSON.")
+    sp.add_argument("--benchmark", default=None, help="Path to Compass benchmark JSON (default: compass_benchmark.json).")
+    sp.add_argument("--top-k", type=int, default=10, help="Default top-k cutoff for cases without top_k.")
+    _add_compass_common(sp)
+    sp.set_defaults(func=_cmd_tree_compass)
 
     pk = tree_sub.add_parser(
         "package",
