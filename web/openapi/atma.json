@@ -4623,6 +4623,390 @@
         "description": "Needs the `manage` permission.",
         "x-atma-permission": "manage"
       }
+    },
+    "/api/compass/search": {
+      "get": {
+        "operationId": "compassSearch",
+        "summary": "Search Soul Tree nodes by free-text query (Atma Compass)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompassSearchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Category",
+              "enum": [
+                "physical",
+                "mental",
+                "financial",
+                "social"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/compass/explore": {
+      "post": {
+        "operationId": "compassExplore",
+        "summary": "Explore progression, subspace/siblings, cross-domain sparks, and goal bridges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompassExploreResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompassExploreBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compass/bridge": {
+      "post": {
+        "operationId": "compassBridge",
+        "summary": "Find stepping-stone nodes between completed nodes and target goal nodes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompassBridgeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompassBridgeBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/goals": {
+      "get": {
+        "operationId": "listGoals",
+        "summary": "List owner Dharma goals and their tree-swap-safe node anchors",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Status",
+              "enum": [
+                "active",
+                "paused",
+                "achieved",
+                "archived"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "createGoal",
+        "summary": "Create a Dharma goal with optional Soul Tree node anchors",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalCreateBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/goals/{goal_id}": {
+      "parameters": [
+        {
+          "name": "goal_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getGoal",
+        "summary": "Get one Dharma goal and its anchored Soul Tree nodes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "patch": {
+        "operationId": "updateGoal",
+        "summary": "Update a Dharma goal",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalUpdateBody"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGoal",
+        "summary": "Delete a Dharma goal and its anchors",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
+    "/api/goals/{goal_id}/anchors": {
+      "parameters": [
+        {
+          "name": "goal_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "operationId": "setGoalAnchors",
+        "summary": "Replace a goal's node anchors for one tree_id",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalAnchorsReplaceBody"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5945,6 +6329,118 @@
         "title": "CheckIn",
         "type": "object"
       },
+      "CompassBridgeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "from_node_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 180,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "From Node Ids"
+          },
+          "to_node_ids": {
+            "items": {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "To Node Ids",
+            "type": "array"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 30,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_node_ids"
+        ],
+        "title": "CompassBridgeBody",
+        "type": "object"
+      },
+      "CompassExploreBody": {
+        "additionalProperties": false,
+        "properties": {
+          "node_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 180,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node Ids"
+          },
+          "goal_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Goal Ids"
+          },
+          "goal_node_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 180,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Goal Node Ids"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 30,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "exclude_completed": {
+            "default": true,
+            "title": "Exclude Completed",
+            "type": "boolean"
+          }
+        },
+        "title": "CompassExploreBody",
+        "type": "object"
+      },
       "CompletionEvidence": {
         "additionalProperties": false,
         "description": "Proof offered with a check-in (stored as an evidence row, migrations 010 and 012).\n\nsource names the instrument or service the proof came from (whoop, apple_health, strava, photo),\nnot the agent that relays it. external_id is that service's ID for the observed thing (the\nworkout ID): the same (source, external_id) is recorded once, so a retry, replay or second agent\nreporting the same workout cannot complete the task again.",
@@ -6581,6 +7077,201 @@
           "summary"
         ],
         "title": "ExternalActionCreate",
+        "type": "object"
+      },
+      "GoalAnchorIn": {
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "tree_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tree Id"
+          },
+          "role": {
+            "default": "target",
+            "enum": [
+              "target",
+              "supporting"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "source": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "agent",
+              "search"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id"
+        ],
+        "title": "GoalAnchorIn",
+        "type": "object"
+      },
+      "GoalAnchorsReplaceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "tree_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tree Id"
+          },
+          "anchors": {
+            "items": {
+              "$ref": "#/components/schemas/GoalAnchorIn"
+            },
+            "title": "Anchors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "anchors"
+        ],
+        "title": "GoalAnchorsReplaceBody",
+        "type": "object"
+      },
+      "GoalCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "priority": {
+            "default": "exploring",
+            "enum": [
+              "primary",
+              "exploring"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "active",
+              "paused",
+              "achieved",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "anchors": {
+            "items": {
+              "$ref": "#/components/schemas/GoalAnchorIn"
+            },
+            "title": "Anchors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "GoalCreateBody",
+        "type": "object"
+      },
+      "GoalUpdateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused",
+                  "achieved",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "primary",
+                  "exploring"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Priority"
+          }
+        },
+        "title": "GoalUpdateBody",
         "type": "object"
       },
       "HostClassifierUpdate": {
@@ -11380,6 +12071,327 @@
       "BhasaFocusPinResolved": {
         "type": "object",
         "additionalProperties": true
+      },
+      "CompassItem": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "name",
+          "category",
+          "path",
+          "score",
+          "reason",
+          "relation",
+          "via"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hops": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompassSearchResponse": {
+        "type": "object",
+        "required": [
+          "tree_id",
+          "content_hash",
+          "backend",
+          "index_mode",
+          "query",
+          "results"
+        ],
+        "properties": {
+          "tree_id": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "index_mode": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompassExploreResponse": {
+        "type": "object",
+        "required": [
+          "tree_id",
+          "content_hash",
+          "backend",
+          "index_mode",
+          "source_nodes",
+          "goal_nodes",
+          "ignored_node_ids",
+          "progression",
+          "subspace_siblings",
+          "cross_domain_sparks",
+          "goal_bridges"
+        ],
+        "properties": {
+          "tree_id": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "index_mode": {
+            "type": "string"
+          },
+          "source_nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goal_nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ignored_node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "progression": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          },
+          "subspace_siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          },
+          "cross_domain_sparks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          },
+          "goal_bridges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompassBridgeResponse": {
+        "type": "object",
+        "required": [
+          "tree_id",
+          "content_hash",
+          "backend",
+          "index_mode",
+          "from_node_ids",
+          "to_node_ids",
+          "bridges"
+        ],
+        "properties": {
+          "tree_id": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "index_mode": {
+            "type": "string"
+          },
+          "from_node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "to_node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bridges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompassItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalAnchor": {
+        "type": "object",
+        "required": [
+          "goal_id",
+          "tree_id",
+          "node_id",
+          "role",
+          "source"
+        ],
+        "properties": {
+          "goal_id": {
+            "type": "integer"
+          },
+          "tree_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "target",
+              "supporting"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "agent",
+              "search"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Goal": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner_id",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "anchors"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "owner_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "achieved",
+              "archived"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "exploring"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anchors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalAnchor"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalListResponse": {
+        "type": "object",
+        "required": [
+          "goals"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "TimedTask": {
         "allOf": [

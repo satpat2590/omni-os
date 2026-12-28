@@ -273,6 +273,7 @@ PATH_PARAMETERS = {
         "precedence_id": {"type": "integer"},
         "promotion_id": {"type": "integer"},
         "pin_id": {"type": "integer"},
+        "goal_id": {"type": "integer", "minimum": 1},
         "category": {"type": "string", "minLength": 1},
     }.items()},
 }

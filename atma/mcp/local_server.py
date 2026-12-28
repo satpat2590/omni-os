@@ -46,6 +46,7 @@ _MCP_DIR = str(Path(__file__).resolve().parent)
 if _MCP_DIR not in sys.path:
     sys.path.insert(0, _MCP_DIR)
 import bhasa_routes
+import compass_routes
 import dharma_routes
 import exam_routes
 import host_routes
@@ -1867,6 +1868,7 @@ RESPONSE_SCHEMAS = {
     **exam_routes.EXAM_RESPONSE_SCHEMAS,
     **mastery_routes.MASTERY_RESPONSE_SCHEMAS,
     **bhasa_routes.BHASA_RESPONSE_SCHEMAS,
+    **compass_routes.COMPASS_RESPONSE_SCHEMAS,
     **dharma_routes.DHARMA_RESPONSE_SCHEMAS,
 }
 
@@ -1881,7 +1883,8 @@ def openapi_document(base_url=""):
              **host_routes.host_openapi_paths(document_operation, json_response, body_ref, query_parameters),
              **document_paths(exam_routes.OPERATIONS),
              **document_paths(mastery_routes.OPERATIONS),
-             **document_paths(bhasa_routes.OPERATIONS)}
+             **document_paths(bhasa_routes.OPERATIONS),
+             **document_paths(compass_routes.OPERATIONS)}
     error = lambda text: json_response(ref("Error"), text)
     return {
         "openapi": "3.1.0",
@@ -2123,6 +2126,7 @@ def operations() -> list[Operation]:
         *exam_routes.OPERATIONS,
         *mastery_routes.OPERATIONS,
         *bhasa_routes.OPERATIONS,
+        *compass_routes.OPERATIONS,
     ]
 
 
