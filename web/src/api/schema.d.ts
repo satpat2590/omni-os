@@ -1959,6 +1959,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compass/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Soul Tree nodes by free-text query (Atma Compass)
+         * @description Needs the `read` permission.
+         */
+        get: operations["compassSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compass/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explore progression, subspace/siblings, cross-domain sparks, and goal bridges
+         * @description Needs the `read` permission.
+         */
+        post: operations["compassExplore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compass/bridge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find stepping-stone nodes between completed nodes and target goal nodes
+         * @description Needs the `read` permission.
+         */
+        post: operations["compassBridge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List owner Dharma goals and their tree-swap-safe node anchors
+         * @description Needs the `read` permission.
+         */
+        get: operations["listGoals"];
+        put?: never;
+        /**
+         * Create a Dharma goal with optional Soul Tree node anchors
+         * @description Needs the `manage` permission.
+         */
+        post: operations["createGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one Dharma goal and its anchored Soul Tree nodes
+         * @description Needs the `read` permission.
+         */
+        get: operations["getGoal"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a Dharma goal and its anchors
+         * @description Needs the `manage` permission.
+         */
+        delete: operations["deleteGoal"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a Dharma goal
+         * @description Needs the `manage` permission.
+         */
+        patch: operations["updateGoal"];
+        trace?: never;
+    };
+    "/api/goals/{goal_id}/anchors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a goal's node anchors for one tree_id
+         * @description Needs the `manage` permission.
+         */
+        put: operations["setGoalAnchors"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2530,6 +2666,49 @@ export interface components {
              */
             occurred_at?: string | null;
         };
+        /** CompassBridgeBody */
+        CompassBridgeBody: {
+            /**
+             * From Node Ids
+             * @default null
+             */
+            from_node_ids?: string[] | null;
+            /** To Node Ids */
+            to_node_ids: string[];
+            /**
+             * Limit
+             * @default 8
+             */
+            limit?: number;
+        };
+        /** CompassExploreBody */
+        CompassExploreBody: {
+            /**
+             * Node Ids
+             * @default null
+             */
+            node_ids?: string[] | null;
+            /**
+             * Goal Ids
+             * @default null
+             */
+            goal_ids?: number[] | null;
+            /**
+             * Goal Node Ids
+             * @default null
+             */
+            goal_node_ids?: string[] | null;
+            /**
+             * Limit
+             * @default 8
+             */
+            limit?: number;
+            /**
+             * Exclude Completed
+             * @default true
+             */
+            exclude_completed?: boolean;
+        };
         /**
          * CompletionEvidence
          * @description Proof offered with a check-in (stored as an evidence row, migrations 010 and 012).
@@ -2836,6 +3015,85 @@ export interface components {
              * @default null
              */
             request_id?: string | null;
+        };
+        /** GoalAnchorIn */
+        GoalAnchorIn: {
+            /** Node Id */
+            node_id: string;
+            /**
+             * Tree Id
+             * @default null
+             */
+            tree_id?: string | null;
+            /**
+             * Role
+             * @default target
+             * @enum {string}
+             */
+            role?: "target" | "supporting";
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source?: "manual" | "agent" | "search";
+        };
+        /** GoalAnchorsReplaceBody */
+        GoalAnchorsReplaceBody: {
+            /**
+             * Tree Id
+             * @default null
+             */
+            tree_id?: string | null;
+            /** Anchors */
+            anchors: components["schemas"]["GoalAnchorIn"][];
+        };
+        /** GoalCreateBody */
+        GoalCreateBody: {
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /**
+             * Priority
+             * @default exploring
+             * @enum {string}
+             */
+            priority?: "primary" | "exploring";
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status?: "active" | "paused" | "achieved" | "archived";
+            /** Anchors */
+            anchors?: components["schemas"]["GoalAnchorIn"][];
+        };
+        /** GoalUpdateBody */
+        GoalUpdateBody: {
+            /**
+             * Title
+             * @default null
+             */
+            title?: string | null;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+            /**
+             * Status
+             * @default null
+             */
+            status?: ("active" | "paused" | "achieved" | "archived") | null;
+            /**
+             * Priority
+             * @default null
+             */
+            priority?: ("primary" | "exploring") | null;
         };
         /**
          * HostClassifierUpdate
@@ -4130,6 +4388,73 @@ export interface components {
         };
         BhasaFocusPinResolved: {
             [key: string]: unknown;
+        };
+        CompassItem: {
+            node_id: string;
+            name: string;
+            category: string;
+            path: string[];
+            score: number;
+            reason: string;
+            relation: string;
+            via: string[];
+            hops?: number;
+        };
+        CompassSearchResponse: {
+            tree_id: string;
+            content_hash: string;
+            backend: string;
+            index_mode: string;
+            query: string;
+            results: components["schemas"]["CompassItem"][];
+        };
+        CompassExploreResponse: {
+            tree_id: string;
+            content_hash: string;
+            backend: string;
+            index_mode: string;
+            source_nodes: string[];
+            goal_nodes: string[];
+            ignored_node_ids: string[];
+            progression: components["schemas"]["CompassItem"][];
+            subspace_siblings: components["schemas"]["CompassItem"][];
+            cross_domain_sparks: components["schemas"]["CompassItem"][];
+            goal_bridges: components["schemas"]["CompassItem"][];
+        };
+        CompassBridgeResponse: {
+            tree_id: string;
+            content_hash: string;
+            backend: string;
+            index_mode: string;
+            from_node_ids: string[];
+            to_node_ids: string[];
+            bridges: components["schemas"]["CompassItem"][];
+        };
+        GoalAnchor: {
+            goal_id: number;
+            tree_id: string;
+            node_id: string;
+            /** @enum {string} */
+            role: "target" | "supporting";
+            /** @enum {string} */
+            source: "manual" | "agent" | "search";
+            created_at?: string | null;
+        };
+        Goal: {
+            id: number;
+            owner_id: number;
+            title: string;
+            description: string;
+            /** @enum {string} */
+            status: "active" | "paused" | "achieved" | "archived";
+            /** @enum {string} */
+            priority: "primary" | "exploring";
+            created_at?: string | null;
+            updated_at?: string | null;
+            anchors: components["schemas"]["GoalAnchor"][];
+        };
+        GoalListResponse: {
+            goals: components["schemas"]["Goal"][];
         };
         TimedTask: components["schemas"]["Task"] & ({
             time_remaining: number | null;
@@ -7048,6 +7373,247 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    compassSearch: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+                category?: "physical" | "mental" | "financial" | "social";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompassSearchResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    compassExplore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompassExploreBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompassExploreResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    compassBridge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompassBridgeBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompassBridgeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listGoals: {
+        parameters: {
+            query?: {
+                status?: "active" | "paused" | "achieved" | "archived";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    setGoalAnchors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalAnchorsReplaceBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
 }
