@@ -36,6 +36,8 @@ nodes:
       - Revise after peer review
       - Write the related-work chapter
       - Format citations in APA
+    tag_dependencies:
+      - mental/reading-and-research/research-and-synthesis
     governance: null
   - id: mental/writing/copywriting-and-persuasive-writing
     name: Copywriting and Persuasive Writing
@@ -93,6 +95,9 @@ nodes:
       - Revise a chapter's pacing
       - Fix point of view in a scene
       - Do NaNoWriMo
+    tag_dependencies:
+      - mental/writing/creative-writing/short-story-writing
+      - mental/reading-and-research/literary-fiction
     governance: null
   - id: mental/writing/creative-writing/poetry-writing
     name: Poetry Writing
@@ -112,6 +117,8 @@ nodes:
       - Write a haiku a day
       - Try a villanelle
       - Collect images for a poem
+    tag_dependencies:
+      - mental/reading-and-research/poetry-and-drama/poetry-collections-reading
     governance: null
   - id: mental/writing/creative-writing/screenwriting-and-playwriting
     name: Screenwriting and Playwriting
@@ -131,6 +138,8 @@ nodes:
       - Sharpen dialogue in a scene
       - Write a one-act play
       - Format a screenplay
+    tag_dependencies:
+      - mental/reading-and-research/poetry-and-drama/plays-and-dramatic-literature
     governance: null
   - id: mental/writing/creative-writing/short-story-writing
     name: Short Story Writing
@@ -226,6 +235,8 @@ nodes:
       - Write 2,000 words on one idea
       - Revise an essay's structure
       - Write a cultural essay
+    tag_dependencies:
+      - mental/learning/critical-thinking-and-reasoning
     governance: null
   - id: mental/writing/essays-and-articles/newsletters-and-blogging
     name: Newsletters and Blogging

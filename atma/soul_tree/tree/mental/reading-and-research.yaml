@@ -336,6 +336,9 @@ nodes:
       - Write a literary analysis
       - Read criticism of Beloved
       - Lead our book discussion
+    tag_dependencies:
+      - mental/reading-and-research/literary-fiction
+      - mental/learning/reading-comprehension-craft
     governance: null
   - id: mental/reading-and-research/literary-fiction
     name: Literary Fiction

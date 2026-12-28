@@ -38,6 +38,9 @@ nodes:
       - Plan trailhead food resupply drops for a two-week thru-hike section
       - Pack a bear canister with five days of calorie-dense trail rations
       - Practice efficient dusk camp setup and dawn pack breakdown on a ridge
+    tag_dependencies:
+      - physical/movement/hiking
+      - physical/outdoor-and-adventure/orienteering-and-trail-navigation
     governance: null
   - id: physical/outdoor-and-adventure/birdwatching
     name: Birdwatching
@@ -136,6 +139,8 @@ nodes:
       - Fit twelve-point steel crampons cleanly onto mountaineering boots
       - Rehearse roped glacier team spacing and snow-picket anchor placement
       - Review altitude acclimatization schedules before a glaciated peak climb
+    tag_dependencies:
+      - physical/movement/hiking/scrambling-and-peak-bagging
     governance: null
   - id: physical/outdoor-and-adventure/orienteering-and-trail-navigation
     name: Orienteering and Trail Navigation

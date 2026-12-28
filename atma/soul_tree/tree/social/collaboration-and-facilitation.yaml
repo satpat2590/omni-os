@@ -93,6 +93,8 @@ nodes:
       - Practice neutral reframing
       - Set rules for a mediated talk
       - Help roommates reach an agreement
+    tag_dependencies:
+      - social/communication-and-mentorship/interpersonal-and-conflict/active-listening
     governance: null
   - id: social/collaboration-and-facilitation/remote-and-async-collaboration
     name: Remote and Async Collaboration

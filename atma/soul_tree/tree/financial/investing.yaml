@@ -17,6 +17,8 @@ nodes:
       - Check brokerage fee ratios and dividend reinvestment
       - Update annual long-term investment policy statement
       - Consolidate legacy investment brokerage holdings
+    tag_dependencies:
+      - financial/saving-and-emergency-fund/emergency-cash-reserves
     governance: null
   - id: financial/investing/alternative-investments
     name: Alternative Investments
@@ -268,6 +270,8 @@ nodes:
       - Read a 10-K
       - Build a DCF model
       - Listen to an earnings call
+    tag_dependencies:
+      - financial/accounting-and-corporate-finance/financial-accounting-and-statements
     governance: null
   - id: financial/investing/equities-and-index-funds/options-and-derivatives
     name: Options and Derivatives
@@ -287,6 +291,9 @@ nodes:
       - Paper-trade a vertical spread
       - Set a maximum loss before each trade
       - Review last month's trades
+    tag_dependencies:
+      - financial/investing/equities-and-index-funds/individual-stock-selection
+      - mental/mathematics/probability-and-statistics/probability-theory
     governance: null
   - id: financial/investing/financial-independence-planning
     name: Financial Independence Planning
@@ -306,6 +313,9 @@ nodes:
       - Model a safe withdrawal rate
       - Plan for early retirement
       - Track progress to FI
+    tag_dependencies:
+      - financial/budgeting-and-cashflow/monthly-budget-allocation
+      - financial/investing/retirement-accounts
     governance: null
   - id: financial/investing/fixed-income-and-real-estate
     name: Fixed Income and Real Estate

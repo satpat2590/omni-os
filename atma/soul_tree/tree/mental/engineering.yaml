@@ -131,6 +131,9 @@ nodes:
       - Implement a Kalman filter
       - Study state-space models
       - Analyze stability with root locus
+    tag_dependencies:
+      - mental/mathematics/differential-equations
+      - mental/mathematics/linear-algebra
     governance: null
   - id: mental/engineering/electrical-engineering
     name: Electrical Engineering
@@ -150,6 +153,8 @@ nodes:
       - Learn three-phase power
       - Design an antenna
       - Solve Kirchhoff problems
+    tag_dependencies:
+      - mental/science/physics/electromagnetism
     governance: null
   - id: mental/engineering/energy-and-power-engineering
     name: Energy and Power Engineering
@@ -245,6 +250,8 @@ nodes:
       - Run FEA on a bracket
       - Study heat transfer
       - Model a mechanism in SolidWorks
+    tag_dependencies:
+      - mental/science/physics/classical-mechanics
     governance: null
   - id: mental/engineering/optical-and-photonics-engineering
     name: Optical and Photonics Engineering
@@ -283,4 +290,7 @@ nodes:
       - Learn ROS
       - Implement SLAM
       - Tune a servo loop
+    tag_dependencies:
+      - mental/engineering/control-systems-engineering
+      - mental/computer-science/hardware-and-electronics/embedded-and-microcontrollers
     governance: null
