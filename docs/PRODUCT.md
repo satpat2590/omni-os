@@ -67,6 +67,14 @@ In Omni Dev, create three activities in your own words, including an unfamiliar 
 
 Engineering acceptance uses a fresh clone, isolated Postgres, API, web and renderer tests, and the local provider contract test (Ubuntu runs in CI alongside cross-platform desktop packaging for macOS, Windows and Linux). Human acceptance requires a recorded session. Provider quality, model costs and multi-user exposure remain unverified.
 
+## Atma Compass and optional goals
+
+**Atma Compass** helps you explore what to learn or practice next without taking away your agency:
+
+- **Zero-goal exploration is first-class.** Start from nodes you already have points in, or click any node in the tree, to see three plain-reason lanes: **Progression** (next steps unlocked from what you practice), **Subspace & Siblings** (adjacent skills in the same area), and **Cross-Domain Sparks** (similar ideas in other roots and branches).
+- **Goals orient without caging.** You can optionally pin goals in Dharma and anchor them to tree nodes using the UI's **local MiniLM node-picker** or manual tree browsing. Goals add a **Toward Your Goals** bridge lane and subtle focus indicators, never hiding the rest of the tree.
+- **No auto-created tasks.** Compass never writes to Dharma on its own. When you use an external [Guiding Agent](../atma/guides/README.md) on your own harness over MCP or REST, it reads your Compass orientation and Goals to suggest practice, which still requires your confirmation before entering Dharma.
+
 ## Agent access in Omni
 
 The optional [Atma Guiding Agent](../atma/guides/README.md) brings lesson planning, practice and exam offers to a user's chosen harness. It uses the same scoped Atma bridge as other agents, through MCP or the bundled REST client. The user keeps their agent's identity and preferences in their own profile. Atma also provides a deterministic Telegram adapter. A future Omni harness can assemble the user's selected domains, current goals and granted tools as context. An observer reads progress, a coach can also submit confirmed check-ins, and an organizer can manage tasks if granted that permission. The domain validates every command and computes the award.
