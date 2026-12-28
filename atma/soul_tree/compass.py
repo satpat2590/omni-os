@@ -77,7 +77,7 @@ class LexicalHashingEncoder:
 
 
 def _l2_normalize_matrix(arr: np.ndarray) -> np.ndarray:
-    mat = np.asarray(arr, dtype=np.float32)
+    mat = np.nan_to_num(np.asarray(arr, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     if mat.ndim == 1:
         mat = mat.reshape(1, -1)
     if mat.size == 0:
@@ -361,7 +361,8 @@ class CompassIndex:
     def cosine_scores(self, query_vec: np.ndarray) -> np.ndarray:
         if self.vectors.size == 0:
             return np.zeros(0, dtype=np.float32)
-        return (self.vectors @ query_vec.astype(np.float32)).astype(np.float32)
+        q64 = np.nan_to_num(query_vec.astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+        return (self.vectors.astype(np.float64) @ q64).astype(np.float32)
 
 
 class CompassEngine:
@@ -760,13 +761,17 @@ class CompassEngine:
         src_indices = [self.index.id_to_idx[s] for s in valid_sources if s in self.index.id_to_idx]
         cross_items: list[tuple[float, str, str, str, list[str]]] = []
         if src_indices:
-            src_mat = self.index.vectors[src_indices]  # (S, D)
-            sim_mat = self.index.vectors @ src_mat.T   # (N, S)
+            vecs64 = self.index.vectors.astype(np.float64)
+            src_mat = vecs64[src_indices]  # (S, D)
+            sim_mat = vecs64 @ src_mat.T   # (N, S)
             best_pos = np.argmax(sim_mat, axis=1)
             best_sims = sim_mat[np.arange(len(self.index.node_ids)), best_pos]
             all_also_in: set[str] = set()
+            all_dep_links: set[str] = set()
             for s in valid_sources:
                 all_also_in.update(self.also_in_map.get(s, ()))
+                all_dep_links.update(self.unlocks_map.get(s, ()))
+                all_dep_links.update(self.prereqs_map.get(s, ()))
 
             for idx, nid in enumerate(self.index.node_ids):
                 if nid in excluded or _l1_branch(nid) in source_branches:
@@ -780,14 +785,18 @@ class CompassEngine:
                 if nid in all_also_in:
                     bonus += 0.08
                     rel = "also_in_cross_domain"
+                elif nid in all_dep_links:
+                    bonus += 0.10
+                    rel = "cross_domain_dependency"
                 if node.category != src_node.category:
                     bonus += 0.03
                 score = cos + bonus
-                reason = (
-                    f"Cross-domain link from {src_node.name} (cos={cos:.2f})"
-                    if rel == "also_in_cross_domain"
-                    else f"Cross-domain spark from {src_node.name} (cos={cos:.2f})"
-                )
+                if rel == "also_in_cross_domain":
+                    reason = f"Cross-domain link from {src_node.name} (cos={cos:.2f})"
+                elif rel == "cross_domain_dependency":
+                    reason = f"Cross-domain prerequisite/transfer link with {src_node.name} (cos={cos:.2f})"
+                else:
+                    reason = f"Cross-domain spark from {src_node.name} (cos={cos:.2f})"
                 cross_items.append((score, nid, reason, rel, [best_src]))
 
         cross_items.sort(key=lambda item: (-item[0], item[1]))
@@ -914,8 +923,9 @@ class CompassEngine:
             from_idx = [self.index.id_to_idx[s] for s in valid_from if s in self.index.id_to_idx]
             to_idx = [self.index.id_to_idx[t] for t in valid_to if t in self.index.id_to_idx]
             if from_idx and to_idx:
-                sim_from_mat = self.index.vectors @ self.index.vectors[from_idx].T
-                sim_to_mat = self.index.vectors @ self.index.vectors[to_idx].T
+                vecs64 = self.index.vectors.astype(np.float64)
+                sim_from_mat = vecs64 @ vecs64[from_idx].T
+                sim_to_mat = vecs64 @ vecs64[to_idx].T
                 best_f_pos = np.argmax(sim_from_mat, axis=1)
                 best_t_pos = np.argmax(sim_to_mat, axis=1)
                 sim_f = sim_from_mat[np.arange(len(self.index.node_ids)), best_f_pos]
