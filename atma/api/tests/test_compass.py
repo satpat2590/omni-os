@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -15,12 +16,14 @@ if str(REPO_ROOT) not in sys.path:
 
 from atma.cli import main as cli_main  # noqa: E402
 from atma.soul_tree import (  # noqa: E402
+    DEFAULT_COMPASS_BENCHMARK_PATH,
     DEFAULT_TREE_PATH,
     CompassEngine,
     CompassIndex,
     SoulNode,
     SoulTree,
     evaluate_compass_benchmark,
+    load_compass_benchmark,
     load_tree,
     save_tree,
 )
@@ -456,3 +459,27 @@ def test_compass_live_onnx_minilm_when_available(tmp_path: Path):
     assert engine2.index.encoded_count == 0
     res = engine2.search("Run a marathon without getting injured", limit=3)
     assert len(res["results"]) == 3
+
+    bench = load_compass_benchmark(DEFAULT_COMPASS_BENCHMARK_PATH)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        report = evaluate_compass_benchmark(engine2, bench)
+    assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
+    assert report["total_cases"] >= 50
+    assert report["by_kind"]["progression"]["hit_rate"] == 1.0
+    assert report["by_kind"]["goal_bridge"]["hit_rate"] >= 0.90
+    assert report["hit_rate"] >= 0.85
+
+
+def test_compass_bundled_benchmark_lexical_fallback_zero_warnings(tmp_path: Path):
+    tree = load_tree(DEFAULT_TREE_PATH)
+    engine = CompassEngine(tree, nlp_dir="/nonexistent/nlp", cache_dir=tmp_path)
+    assert engine.index.backend == "lexical_fallback"
+    bench = load_compass_benchmark(DEFAULT_COMPASS_BENCHMARK_PATH)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        report = evaluate_compass_benchmark(engine, bench)
+    assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
+    assert report["total_cases"] >= 50
+    assert report["by_kind"]["progression"]["hit_rate"] == 1.0
+    assert report["by_kind"]["goal_bridge"]["hit_rate"] >= 0.90
