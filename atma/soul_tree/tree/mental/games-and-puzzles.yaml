@@ -264,6 +264,8 @@ nodes:
       - Review a session's hands
       - Learn blackjack basic strategy
       - Use a solver for one spot
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics/probability-theory
     governance: null
   - id: mental/games-and-puzzles/speedcubing-and-mechanical-puzzles
     name: Speedcubing and Mechanical Puzzles

@@ -228,6 +228,8 @@ nodes:
       - Rehearse a salary negotiation
       - Negotiate a sign-on bonus
       - Write my raise justification
+    also_in:
+      - social/collaboration-and-facilitation/negotiation-and-deal-making
     governance: null
   - id: financial/income-and-career/freelance-and-consulting-admin
     name: Freelance and Consulting Admin

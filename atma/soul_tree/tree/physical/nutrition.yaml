@@ -292,4 +292,6 @@ nodes:
       - Get past my weight loss plateau
       - Gain weight in a healthy way
       - Maintain my goal weight after the cut
+    tag_dependencies:
+      - physical/nutrition/macros-and-hydration/protein-and-calorie-tracking
     governance: null

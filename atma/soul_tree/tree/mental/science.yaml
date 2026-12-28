@@ -373,6 +373,9 @@ nodes:
       - Check parallel-trends event-study coefficients before a minimum-wage policy discontinuity
       - Test an autoregressive AR(1) inflation series for a unit root using Augmented Dickey-Fuller statistics
       - Compare sharp versus fuzzy local average treatment effects in a regression discontinuity design
+    tag_dependencies:
+      - mental/mathematics/probability-and-statistics/statistical-inference-and-regression
+      - mental/science/economics-and-decision-science/microeconomics
     governance: null
   - id: mental/science/economics-and-decision-science/international-economics
     name: International Economics
@@ -434,6 +437,8 @@ nodes:
       - Calculate real GDP growth and CPI inflation rate from a two-year nominal basket table
       - Predict exchange-rate appreciation under floating rates in the Mundell-Fleming open economy model
       - Derive mutually beneficial terms of trade from Ricardian labor productivity tables
+    tag_dependencies:
+      - mental/science/economics-and-decision-science/microeconomics
     governance: null
   - id: mental/science/economics-and-decision-science/microeconomics
     name: Microeconomics
@@ -574,6 +579,8 @@ nodes:
       - Solve a damped driven spring-mass oscillator for its resonant amplitude
       - Draw free-body force diagrams for an Atwood pulley system with kinetic friction
       - Calculate orbital escape speed from gravitational potential energy conservation
+    tag_dependencies:
+      - mental/mathematics/calculus/single-variable-calculus
     governance: null
   - id: mental/science/physics/condensed-matter-physics
     name: Condensed Matter Physics
@@ -615,6 +622,8 @@ nodes:
       - Use Ampere's law to determine magnetic field magnitude inside a coaxial cylindrical cable
       - Derive the electromagnetic wave speed from Maxwell's curl equations in vacuum
       - Solve Kirchhoff junction currents in a multi-loop resistor-capacitor bridge network
+    tag_dependencies:
+      - mental/mathematics/calculus/multivariable-and-vector-calculus
     governance: null
   - id: mental/science/physics/fluid-mechanics-and-acoustics
     name: Fluid Mechanics and Acoustics
@@ -677,6 +686,9 @@ nodes:
       - Evaluate commutator expectation values for Pauli spin-1/2 angular momentum matrices
       - Calculate nuclear binding energy per nucleon released during uranium-235 fission
       - Estimate WKB barrier tunneling transmission probability for an alpha particle
+    tag_dependencies:
+      - mental/mathematics/linear-algebra
+      - mental/science/physics/classical-mechanics
     governance: null
   - id: mental/science/physics/relativity-and-gravitation
     name: Relativity and Gravitation
@@ -696,6 +708,9 @@ nodes:
       - Learn about gravitational waves
       - Draw spacetime diagrams
       - Derive E=mc2
+    tag_dependencies:
+      - mental/mathematics/differential-geometry
+      - mental/science/physics/classical-mechanics
     governance: null
   - id: mental/science/physics/thermodynamics-and-optics
     name: Thermodynamics and Optics

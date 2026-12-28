@@ -2252,12 +2252,62 @@ def _add_task_archive_args(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=_cmd_task_archive)
 
 
+def _cmd_goals(args: argparse.Namespace) -> int:
+    _ensure_api_on_path()
+    from utils import goals
+
+    actions = {
+        "list": goals.list_goals, "show": goals.get_goal, "add": goals.create_goal,
+        "update": goals.update_goal, "archive": goals.archive_goal,
+        "anchor": goals.anchor_goal, "unanchor": goals.unanchor_goal,
+    }
+    fields = ("goal_id", "title", "description", "priority", "status", "tree_id", "node_id", "role", "source")
+    options = {key: vars(args)[key] for key in fields if getattr(args, key, None) is not None}
+    result = actions[args.action](owner_id=_owner_id(), **options)
+    if args.json:
+        _emit_json(result)
+    else:
+        for row in result if isinstance(result, list) else [result]:
+            if "title" in row:
+                print(f"#{row['id']} {row['title']} [{row['status']}, {row['priority']}]")
+                if row["description"]:
+                    print(f"  {row['description']}")
+            for node in row.get("anchors", [row] if "node_id" in row else []):
+                print(f"  #{node['goal_id']} {node['tree_id']} / {node['node_id']} "
+                      f"({node['role']}, {node['source']})")
+    return 0
+
+
+def _add_goal_commands(parser: argparse.ArgumentParser) -> None:
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("list", "show", "add", "update", "archive", "anchor", "unanchor"):
+        cmd = commands.add_parser(action)
+        cmd.set_defaults(func=_cmd_goals)
+        cmd.add_argument("--json", action="store_true")
+        if action not in ("list", "add"):
+            cmd.add_argument("goal_id", type=int)
+        if action in ("add", "update"):
+            cmd.add_argument("title" if action == "add" else "--title")
+            cmd.add_argument("--description")
+            cmd.add_argument("--priority", choices=("primary", "exploring"))
+        if action in ("list", "add", "update"):
+            cmd.add_argument("--status", choices=("active", "paused", "achieved", "archived"))
+        if action in ("anchor", "unanchor"):
+            cmd.add_argument("--tree-id", required=True)
+            cmd.add_argument("--node-id", required=True)
+        if action == "anchor":
+            cmd.add_argument("--role", choices=("target", "supporting"))
+            cmd.add_argument("--source", choices=("manual", "agent", "search"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atma",
         description="CLI-first Atma backend for Soul Tree management and task operations.",
     )
     sub = parser.add_subparsers(dest="domain", required=True)
+
+    _add_goal_commands(sub.add_parser("goals", help="Manage Dharma goals and their tree anchors."))
 
     # --- top-level ergonomic task shortcuts ---
     _add_task_add_args(
