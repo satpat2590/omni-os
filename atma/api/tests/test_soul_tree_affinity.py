@@ -36,7 +36,7 @@ from utils.classifiers.base import SoulTreeView  # noqa: E402
 
 def test_schema_v3_facets_roundtrip_and_v2_hash_preserved(tmp_path: Path) -> None:
     live = load_tree(DEFAULT_TREE_PATH)
-    assert compute_content_hash(live) == "8036a4dd43d5f1767ec924e95a93bc6b55a0329fae3c4311b576a4e027958ad0"
+    assert compute_content_hash(live) == "85fb19f2601afdeb53c2cc10eaa18a2bf2f3975d65428b0b52cb76712a6ec662"
     assert compute_structure_hash(live) == "45594a03753490489b2090641a17416f83556dcd0ac4bb5cdf0cedb323f97a13"
 
     # v3 tree with typed facets across all 5 canonical keys validates and round-trips.

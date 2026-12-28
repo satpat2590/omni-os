@@ -36,6 +36,9 @@ nodes:
       - Make an offer
       - Review closing costs
       - Pick a buyer's agent
+    tag_dependencies:
+      - financial/saving-and-emergency-fund/sinking-funds-and-goal-saving
+      - financial/debt-and-credit/credit-health
     governance: null
   - id: financial/real-estate-and-housing/home-equity-and-renovation-roi
     name: Home Equity and Renovation ROI

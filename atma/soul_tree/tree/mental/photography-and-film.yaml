@@ -208,6 +208,8 @@ nodes:
       - Shoot natural-light headshots
       - Use a reflector
       - Photograph a family session
+    tag_dependencies:
+      - mental/photography-and-film/photography-fundamentals
     governance: null
   - id: mental/photography-and-film/sound-design-and-foley
     name: Sound Design and Foley
@@ -266,4 +268,6 @@ nodes:
       - Sync dual-system lavalier audio tracks and duck background music under dialogue
       - Tighten montage pacing by trimming reaction frames on the beat
       - Export clean ProRes master and H.265 web deliverables with loudness normalization
+    tag_dependencies:
+      - mental/photography-and-film/cinematography-and-camera-craft
     governance: null

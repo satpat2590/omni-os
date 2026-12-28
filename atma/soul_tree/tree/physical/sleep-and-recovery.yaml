@@ -55,6 +55,8 @@ nodes:
       - Track resting heart rate for a month
       - Compare HRV after alcohol and without
       - Review my weekly strain and recovery
+    tag_dependencies:
+      - physical/sleep-and-recovery/sleep-hygiene
     governance: null
   - id: physical/sleep-and-recovery/circadian-alignment
     name: Circadian Alignment

@@ -372,6 +372,8 @@ nodes:
       - Record my talk and review it
       - Rehearse ten-minute conference lightning talk aloud
       - Record keynote presentation run-through to check pacing
+    tag_dependencies:
+      - social/communication-and-mentorship/public-speaking/presentation-storytelling
     governance: null
   - id: social/communication-and-mentorship/public-speaking/panel-moderation-and-hosting
     name: Panel Moderation and Hosting

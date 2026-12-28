@@ -74,6 +74,8 @@ nodes:
       - Check RSU withholding
       - Find missing cost basis
       - Report crypto sales
+    tag_dependencies:
+      - financial/investing/equities-and-index-funds
     governance: null
   - id: financial/taxes-and-compliance/cross-border-and-expat-taxes
     name: Cross-Border and Expat Taxes

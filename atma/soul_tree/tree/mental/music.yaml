@@ -247,6 +247,9 @@ nodes:
       - Play at a jam session
       - Practice bebop scales
       - Transcribe a jazz melody by ear
+    tag_dependencies:
+      - mental/music/music-theory/harmony-and-chord-progressions
+      - mental/music/ear-training-and-sight-reading
     governance: null
   - id: mental/music/mixing-and-audio-engineering
     name: Mixing and Audio Engineering
@@ -266,6 +269,8 @@ nodes:
       - Learn compression
       - Master a song
       - Record drums with four mics
+    tag_dependencies:
+      - mental/music/music-production-and-daws
     governance: null
   - id: mental/music/music-history-and-ethnomusicology
     name: Music History and Ethnomusicology
@@ -498,6 +503,8 @@ nodes:
       - Finish lyrics for my song
       - Write a melody a day
       - Score a short film
+    tag_dependencies:
+      - mental/music/music-theory
     governance: null
   - id: mental/music/ukulele-and-folk-strings
     name: Ukulele and Folk Strings
