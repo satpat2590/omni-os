@@ -4,6 +4,25 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.21
+
+### Atma Compass & Dharma Goals
+
+- **Architecture & docs:** Defined **Atma Compass** (read-only 3-lens orientation + additive Goal Bridges, not a 5th keeper, never auto-creates Dharma tasks) and optional, tree-swap-safe **Dharma Goals** (`#269`, `docs/ATMA-COMPASS.md`, `docs/benchmarks/compass-baseline-2026-12-28.md`).
+- **Curated Compass benchmark & graph links:** Added the 80-case `compass_benchmark.json` and enriched core `tag_dependencies` and `also_in` links across Soul Tree subtrees (`#272`).
+- **Dharma Goals:** Added `public.goals` and `public.goal_nodes` (migration `036`), CRUD + anchor management, and `atma goals` CLI (`#270`).
+- **Atma Compass engine & CLI:** Built the content-hashed `.npz` Tier-0 MiniLM + graph discovery engine (`search`, `similar`, `explore`, `bridge`, `eval`) with zero-shot custom tree support and `lexical_fallback` (`#271`, reaching `73/80` / `91.2%` on ONNX).
+- **Bridge REST & MCP + Web UI:** Exposed `/api/compass/*`, `/api/goals*`, and `compass_*`/`goals_*` MCP tools (`#275`), and added the **Compass** workspace and local MiniLM Goals picker to the Omni web app (`#274`).
+- **Atomic, tree-scoped goal writes:** Goal creation and anchor replacement commit in one transaction, validate every anchor first, and reject cross-tree overrides on replacement (`#277`).
+- **Tree-scoped Compass UI:** Goal focus highlights, anchor navigation, and draft anchor `tree_id`s stay scoped to the active Soul Tree; anchors on other trees are labeled and not clickable (`#278`).
+- **Actual search backend in the picker:** The Compass pickers drop the hardcoded MiniLM wording and show the backend Compass actually used, such as `ONNX MiniLM` or `Lexical fallback (no local model)` (`#279`).
+- **Release checks & docs:** Added a custom-tree Compass end-to-end CLI test, `docs/ATMA-COMPASS.md`, and the eval baseline doc (`#276`); restored the ONNX 85% hit-rate gate hidden by a duplicate test (`#280`); corrected the docs on how to select `lexical_fallback` (`#281`).
+- **macOS NumPy warnings:** Pinned `numpy==2.3.5` to stop false matmul `RuntimeWarning`s on Apple M4; eval results are unchanged (`#282`).
+
+### Bhasa
+
+- Onboarded the Tier 2 **Bhasa** language-learning domain with deterministic engines, `ja`/`hi` starter packs, bridge mount, launcher card, Dokim handoff, and guide MCP tools (`#266`, `#267`, `#268`).
+
 ## v0.0.20
 
 ### Atma
