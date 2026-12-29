@@ -19,6 +19,7 @@ New here? Start with the [project README](../README.md), then the [user guide](U
 | Page | What it covers |
 |---|---|
 | [Atma architecture](ATMA-ARCHITECTURE.md) | One Soul Tree, four keepers and the optional Guiding Agent |
+| [Atma Compass](ATMA-COMPASS.md) | Read-only 3-lens discovery, custom trees, and [eval baseline](benchmarks/compass-baseline-2026-12-28.md) |
 | [Gardener](GARDENER.md) | Tree curation, Odin drift and the release gate |
 | [Product requirements](PRODUCT.md) | What the base does today |
 | [Data model](DATA-MODEL.md) | Records and how they relate |
