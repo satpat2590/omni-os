@@ -17,7 +17,7 @@ anthropic==0.57.1
 openai==1.54.0
 psycopg2-binary==2.9.10
 pyyaml==6.0.4
-numpy==2.2.6
+numpy==2.3.5
 onnxruntime==1.23.2
 tokenizers==0.22.1
 mcp==1.30.0
