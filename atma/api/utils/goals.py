@@ -1,5 +1,5 @@
 """Owner-scoped Dharma goals. Anchors are stable coordinates, independent of installed tags."""
-from utils.db import db
+from utils.db import _rows, db
 
 STATUSES = ("active", "paused", "achieved", "archived")
 PRIORITIES = ("primary", "exploring")
@@ -25,13 +25,48 @@ def _one(rows):
     return rows[0]
 
 
+def _anchor_values(tree_id, node_id, role="target", source="manual"):
+    return (_text(tree_id, "tree_id"), _text(node_id, "node_id"),
+            _choice(role, ROLES), _choice(source, SOURCES))
+
+
+def _save_anchors(cur, owner_id, goal_id, values):
+    for anchor in values:
+        cur.execute(_UPSERT_ANCHOR, (*anchor, owner_id, goal_id))
+        _one(_rows(cur))
+    cur.execute(_SELECT + " AND g.id = %s", (owner_id, goal_id))
+    return _one(_rows(cur))
+
+
 def create_goal(owner_id: int, title: str, description: str = "", priority: str = "exploring",
-                status: str = "active") -> dict:
-    return _one(db.query("""
-        INSERT INTO public.goals (owner_id, title, description, priority, status)
-        VALUES (%s, %s, %s, %s, %s) RETURNING *
-    """, (owner_id, _text(title, "title"), description, _choice(priority, PRIORITIES),
-          _choice(status, STATUSES))))
+                status: str = "active", *, anchors: list[dict] | None = None) -> dict:
+    values = [_anchor_values(**anchor) for anchor in anchors or []]
+    params = (owner_id, _text(title, "title"), description, _choice(priority, PRIORITIES),
+              _choice(status, STATUSES))
+    with db.cursor() as cur:
+        cur.execute("""
+            INSERT INTO public.goals (owner_id, title, description, priority, status)
+            VALUES (%s, %s, %s, %s, %s) RETURNING *
+        """, params)
+        created = _one(_rows(cur))
+        if anchors is None:
+            return created
+        return _save_anchors(cur, owner_id, created["id"], values)
+
+
+def replace_goal_anchors(owner_id: int, goal_id: int, tree_id: str, anchors: list[dict]) -> dict:
+    target = _text(tree_id, "tree_id")
+    values = [_anchor_values(**anchor) for anchor in anchors]
+    if any(tree != target for tree, *_ in values):
+        raise ValueError("All anchors must belong to the target tree")
+    with db.cursor() as cur:
+        # Serialize competing replacements even when this tree has no anchors yet.
+        cur.execute("SELECT id FROM public.goals WHERE owner_id = %s AND id = %s FOR UPDATE",
+                    (owner_id, goal_id))
+        _one(_rows(cur))
+        cur.execute("DELETE FROM public.goal_nodes WHERE goal_id = %s AND tree_id = %s",
+                    (goal_id, target))
+        return _save_anchors(cur, owner_id, goal_id, values)
 
 
 _SELECT = """
@@ -75,15 +110,18 @@ def delete_goal(owner_id: int, goal_id: int) -> dict:
                          (owner_id, goal_id)))
 
 
+_UPSERT_ANCHOR = """
+    INSERT INTO public.goal_nodes (goal_id, tree_id, node_id, role, source)
+    SELECT id, %s, %s, %s, %s FROM public.goals WHERE owner_id = %s AND id = %s
+    ON CONFLICT (goal_id, tree_id, node_id)
+    DO UPDATE SET role = excluded.role, source = excluded.source RETURNING *
+"""
+
+
 def anchor_goal(owner_id: int, goal_id: int, tree_id: str, node_id: str,
                 role: str = "target", source: str = "manual") -> dict:
-    return _one(db.query("""
-        INSERT INTO public.goal_nodes (goal_id, tree_id, node_id, role, source)
-        SELECT id, %s, %s, %s, %s FROM public.goals WHERE owner_id = %s AND id = %s
-        ON CONFLICT (goal_id, tree_id, node_id)
-        DO UPDATE SET role = excluded.role, source = excluded.source RETURNING *
-    """, (_text(tree_id, "tree_id"), _text(node_id, "node_id"), _choice(role, ROLES),
-          _choice(source, SOURCES), owner_id, goal_id)))
+    values = _anchor_values(tree_id, node_id, role, source)
+    return _one(db.query(_UPSERT_ANCHOR, (*values, owner_id, goal_id)))
 
 
 def unanchor_goal(owner_id: int, goal_id: int, tree_id: str, node_id: str) -> dict:

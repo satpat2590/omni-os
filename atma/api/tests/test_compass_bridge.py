@@ -309,3 +309,20 @@ async def test_compass_and_goals_mcp_tools_registered_and_callable(bridge, clean
     _, search_payload = await server.call_tool("compass_search", {"q": "linear algebra", "limit": 3})
     assert len(search_payload["results"]) >= 1
     assert dharma.fetch_tasks(owner_id=1) == []
+
+
+@pytest.mark.parametrize("operation", ["create", "replace", "mixed_tree"])
+def test_invalid_anchor_batch_leaves_all_goals_unchanged(bridge, owner_app, operation):
+    gid = goals.create_goal(1, "Original")["id"]
+    for tree in ("one", "two"):
+        goals.anchor_goal(1, gid, tree, "shared")
+    before = goals.list_goals(1)
+    anchors = [{"node_id": "valid"}, {"node_id": " "}]
+    if operation == "create":
+        response = owner_app.post("/api/goals", json={"title": "Partial", "anchors": anchors})
+    else:
+        if operation == "mixed_tree":
+            anchors[1] = {"tree_id": "two", "node_id": "shared", "role": "supporting"}
+        response = owner_app.put(f"/api/goals/{gid}/anchors", json={"tree_id": "one", "anchors": anchors})
+    assert response.status_code in (400, 422)
+    assert goals.list_goals(1) == before

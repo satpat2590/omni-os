@@ -38,6 +38,22 @@ interface TreeLeafOption {
   path: string;
 }
 
+function formatCompassBackend(backend: string | null | undefined): string {
+  if (backend === "onnx") return "ONNX MiniLM";
+  if (backend === "lexical_fallback") return "Lexical fallback (no local model)";
+  const trimmed = backend?.trim();
+  if (trimmed) return trimmed;
+  return "Local search";
+}
+
+interface DraftAnchor {
+  node_id: string;
+  tree_id: string | null;
+  name: string;
+  role: "target" | "supporting";
+  source: "search" | "manual";
+}
+
 function flattenTreeNodes(tree: SkillTree | null): TreeLeafOption[] {
   if (!tree) return [];
   return buildSoulTreeIndex(tree)
@@ -59,36 +75,42 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
   // Selected source node override (null = default to user's completed/point-bearing nodes)
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
-  // Local MiniLM node search for inspecting any node without goals
+  // Local node search for inspecting any node without goals
   const [inspectQuery, setInspectQuery] = useState("");
   const [inspectResults, setInspectResults] = useState<CompassItem[]>([]);
+  const [inspectBackend, setInspectBackend] = useState<string | null>(null);
+  const [inspectTreeId, setInspectTreeId] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState(false);
 
-  // Goal creation form state (local MiniLM node-picker + manual tree browse, zero LLM)
+  // Goal creation form state (local node-picker + manual tree browse, zero LLM)
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalTitle, setGoalTitle] = useState("");
   const [goalDescription, setGoalDescription] = useState("");
   const [goalPriority, setGoalPriority] = useState<"primary" | "exploring">("exploring");
   const [pickerQuery, setPickerQuery] = useState("");
   const [pickerResults, setPickerResults] = useState<CompassItem[]>([]);
+  const [pickerBackend, setPickerBackend] = useState<string | null>(null);
+  const [pickerTreeId, setPickerTreeId] = useState<string | null>(null);
   const [pickerSearching, setPickerSearching] = useState(false);
-  const [draftAnchors, setDraftAnchors] = useState<
-    Array<{ node_id: string; name: string; role: "target" | "supporting"; source: "search" | "manual" }>
-  >([]);
+  const [draftAnchors, setDraftAnchors] = useState<DraftAnchor[]>([]);
   const [savingGoal, setSavingGoal] = useState(false);
 
+  const activeTreeId = explore?.tree_id ?? null;
   const treeOptions = useMemo(() => flattenTreeNodes(skillTree), [skillTree]);
 
   const activeGoalNodeSet = useMemo(() => {
     const set = new Set<string>();
+    if (!activeTreeId) return set;
     for (const g of goals) {
       if (g.status !== "active") continue;
       for (const a of g.anchors ?? []) {
-        set.add(a.node_id);
+        if (a.tree_id === activeTreeId) {
+          set.add(a.node_id);
+        }
       }
     }
     return set;
-  }, [goals]);
+  }, [activeTreeId, goals]);
 
   const loadCompass = useCallback(
     async (nodeOverride: string | null) => {
@@ -124,6 +146,8 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
     try {
       const res = await api.compassSearch(conn, q, 6);
       setInspectResults(res.results ?? []);
+      setInspectBackend(res.backend ?? null);
+      setInspectTreeId(res.tree_id ?? null);
     } catch (err) {
       onFlash(err instanceof Error ? err.message : "Search failed.");
     } finally {
@@ -135,12 +159,16 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
     const q = query.trim();
     if (!q) {
       setPickerResults([]);
+      setPickerBackend(null);
+      setPickerTreeId(null);
       return;
     }
     setPickerSearching(true);
     try {
       const res = await api.compassSearch(conn, q, 8);
       setPickerResults(res.results ?? []);
+      setPickerBackend(res.backend ?? null);
+      setPickerTreeId(res.tree_id ?? null);
     } catch (err) {
       onFlash(err instanceof Error ? err.message : "Node search failed.");
     } finally {
@@ -152,20 +180,24 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
     nodeId: string,
     name: string,
     source: "search" | "manual",
+    treeId: string | null = activeTreeId,
     role: "target" | "supporting" = "target",
   ) => {
+    const resolvedTreeId = treeId ?? activeTreeId;
     setDraftAnchors((prev) => {
-      if (prev.some((a) => a.node_id === nodeId)) return prev;
-      return [...prev, { node_id: nodeId, name, role, source }];
+      if (prev.some((a) => a.node_id === nodeId && (a.tree_id ?? null) === (resolvedTreeId ?? null))) {
+        return prev;
+      }
+      return [...prev, { node_id: nodeId, tree_id: resolvedTreeId, name, role, source }];
     });
   };
 
-  const pinItemToGoalDraft = (item: CompassItem) => {
+  const pinItemToGoalDraft = (item: CompassItem, treeId: string | null = activeTreeId) => {
     setShowGoalForm(true);
     if (!goalTitle.trim()) {
       setGoalTitle(`Explore ${item.name}`);
     }
-    addDraftAnchor(item.node_id, item.name, "search", "target");
+    addDraftAnchor(item.node_id, item.name, "search", treeId, "target");
   };
 
   const handleCreateGoal = async () => {
@@ -179,6 +211,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
         status: "active",
         anchors: draftAnchors.map((a) => ({
           node_id: a.node_id,
+          ...(a.tree_id ? { tree_id: a.tree_id } : {}),
           role: a.role,
           source: a.source,
         })),
@@ -379,7 +412,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
           )}
         </div>
 
-        {/* Local MiniLM Node Search (Inspect any node, works with zero goals) */}
+        {/* Local Node Search (Inspect any node, works with zero goals) */}
         <form
           className="mt-4 flex flex-wrap gap-2"
           onSubmit={(e) => {
@@ -397,7 +430,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
               type="text"
               value={inspectQuery}
               onChange={(e) => setInspectQuery(e.target.value)}
-              placeholder="Inspect any topic with local MiniLM search (e.g. chain rule, logic, piano)..."
+              placeholder="Inspect any topic with local search (e.g. chain rule, logic, piano)..."
               aria-label="Inspect any node"
               className="w-full rounded-md border py-1.5 pr-3 pl-8 text-sm"
               style={{
@@ -416,27 +449,69 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
             {inspecting ? "Searching..." : "Search tree"}
           </button>
         </form>
+        <div className="mt-2 flex items-center gap-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+          <span className="studio-cap">Search backend:</span>
+          <span className="font-mono text-[11px]" style={{ color: "var(--ink-secondary)" }}>
+            {formatCompassBackend(inspectBackend ?? explore?.backend)}
+          </span>
+        </div>
 
         {inspectResults.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {inspectResults.map((item) => (
-              <button
-                key={item.node_id}
-                type="button"
-                onClick={() => {
-                  setFocusedNodeId(item.node_id);
-                  setInspectResults([]);
-                }}
-                className="rounded-md border px-2.5 py-1 text-xs transition-colors"
-                style={{
-                  borderColor: "var(--border-subtle)",
-                  background: "var(--surface-2)",
-                  color: "var(--ink-primary)",
-                }}
-              >
-                {item.name} <span style={{ color: "var(--ink-muted)" }}>({item.score.toFixed(2)})</span>
-              </button>
-            ))}
+            {inspectResults.map((item) => {
+              const otherTree = Boolean(inspectTreeId && activeTreeId && inspectTreeId !== activeTreeId);
+              return (
+                <div
+                  key={`${inspectTreeId ?? ""}:${item.node_id}`}
+                  className="inline-flex items-center gap-1"
+                >
+                  {otherTree ? (
+                    <span
+                      className="rounded-md border px-2.5 py-1 text-xs"
+                      title={`Belongs to ${inspectTreeId}, not active tree ${activeTreeId}`}
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        background: "var(--surface-2)",
+                        color: "var(--ink-muted)",
+                      }}
+                    >
+                      {item.name} ({inspectTreeId})
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocusedNodeId(item.node_id);
+                        setInspectResults([]);
+                      }}
+                      className="rounded-md border px-2.5 py-1 text-xs transition-colors"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        background: "var(--surface-2)",
+                        color: "var(--ink-primary)",
+                      }}
+                    >
+                      {item.name} <span style={{ color: "var(--ink-muted)" }}>({item.score.toFixed(2)})</span>
+                    </button>
+                  )}
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => pinItemToGoalDraft(item, inspectTreeId ?? activeTreeId)}
+                      title="Pin search result to a goal"
+                      className="rounded-md border px-2 py-1 text-xs"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        background: "var(--bg-canvas)",
+                        color: "var(--lime)",
+                      }}
+                    >
+                      <Pin className="inline h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -555,9 +630,14 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
               }}
             />
 
-            {/* Local MiniLM Node Picker */}
+            {/* Local Node Picker */}
             <div className="space-y-2">
-              <div className="studio-cap">Anchor nodes (local MiniLM picker or tree browse)</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="studio-cap">Anchor nodes (local search or tree browse)</div>
+                <span className="font-mono text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                  {formatCompassBackend(pickerBackend ?? explore?.backend)}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <input
                   type="text"
@@ -591,7 +671,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
                     defaultValue=""
                     onChange={(e) => {
                       const opt = treeOptions.find((o) => o.node_id === e.target.value);
-                      if (opt) addDraftAnchor(opt.node_id, opt.name, "manual");
+                      if (opt) addDraftAnchor(opt.node_id, opt.name, "manual", activeTreeId);
                       e.target.value = "";
                     }}
                     className="max-w-xs rounded-md border px-2 py-1.5 text-xs"
@@ -615,9 +695,11 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
                 <div className="flex flex-wrap gap-1.5">
                   {pickerResults.map((item) => (
                     <button
-                      key={item.node_id}
+                      key={`${pickerTreeId ?? ""}:${item.node_id}`}
                       type="button"
-                      onClick={() => addDraftAnchor(item.node_id, item.name, "search")}
+                      onClick={() =>
+                        addDraftAnchor(item.node_id, item.name, "search", pickerTreeId ?? activeTreeId)
+                      }
                       className="rounded border px-2 py-1 text-xs"
                       style={{
                         borderColor: "var(--border-subtle)",
@@ -635,15 +717,23 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {draftAnchors.map((a) => (
                     <span
-                      key={a.node_id}
+                      key={`${a.tree_id ?? ""}:${a.node_id}`}
                       className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px]"
                       style={{ background: "var(--surface-active)", color: "var(--lime)" }}
                     >
                       {a.name}
+                      {a.tree_id && a.tree_id !== activeTreeId ? ` · ${a.tree_id}` : ""}
                       <button
                         type="button"
                         aria-label={`Remove anchor ${a.name}`}
-                        onClick={() => setDraftAnchors((prev) => prev.filter((x) => x.node_id !== a.node_id))}
+                        onClick={() =>
+                          setDraftAnchors((prev) =>
+                            prev.filter(
+                              (x) =>
+                                !(x.node_id === a.node_id && (x.tree_id ?? null) === (a.tree_id ?? null)),
+                            ),
+                          )
+                        }
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -734,17 +824,36 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
                 </div>
                 {(g.anchors ?? []).length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(g.anchors ?? []).map((a: GoalAnchor) => (
-                      <button
-                        key={`${a.tree_id}:${a.node_id}`}
-                        type="button"
-                        onClick={() => setFocusedNodeId(a.node_id)}
-                        className="rounded px-2 py-0.5 font-mono text-[11px]"
-                        style={{ background: "var(--bg-canvas)", color: "var(--ink-secondary)" }}
-                      >
-                        {a.node_id}
-                      </button>
-                    ))}
+                    {(g.anchors ?? []).map((a: GoalAnchor) => {
+                      const onActiveTree = activeTreeId !== null && a.tree_id === activeTreeId;
+                      if (!onActiveTree) {
+                        return (
+                          <span
+                            key={`${a.tree_id}:${a.node_id}`}
+                            title={`Anchored on ${a.tree_id} (not the active tree)`}
+                            className="rounded border px-2 py-0.5 font-mono text-[11px]"
+                            style={{
+                              borderColor: "var(--border-subtle)",
+                              background: "var(--bg-canvas)",
+                              color: "var(--ink-muted)",
+                            }}
+                          >
+                            {a.node_id} · {a.tree_id} (other tree)
+                          </span>
+                        );
+                      }
+                      return (
+                        <button
+                          key={`${a.tree_id}:${a.node_id}`}
+                          type="button"
+                          onClick={() => setFocusedNodeId(a.node_id)}
+                          className="rounded px-2 py-0.5 font-mono text-[11px]"
+                          style={{ background: "var(--bg-canvas)", color: "var(--ink-secondary)" }}
+                        >
+                          {a.node_id}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
