@@ -38,6 +38,14 @@ interface TreeLeafOption {
   path: string;
 }
 
+function formatCompassBackend(backend: string | null | undefined): string {
+  if (backend === "onnx") return "ONNX MiniLM";
+  if (backend === "lexical_fallback") return "Lexical fallback (no local model)";
+  const trimmed = backend?.trim();
+  if (trimmed) return trimmed;
+  return "Local search";
+}
+
 function flattenTreeNodes(tree: SkillTree | null): TreeLeafOption[] {
   if (!tree) return [];
   return buildSoulTreeIndex(tree)
@@ -59,18 +67,20 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
   // Selected source node override (null = default to user's completed/point-bearing nodes)
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
-  // Local MiniLM node search for inspecting any node without goals
+  // Local node search for inspecting any node without goals
   const [inspectQuery, setInspectQuery] = useState("");
   const [inspectResults, setInspectResults] = useState<CompassItem[]>([]);
+  const [inspectBackend, setInspectBackend] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState(false);
 
-  // Goal creation form state (local MiniLM node-picker + manual tree browse, zero LLM)
+  // Goal creation form state (local node-picker + manual tree browse, zero LLM)
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalTitle, setGoalTitle] = useState("");
   const [goalDescription, setGoalDescription] = useState("");
   const [goalPriority, setGoalPriority] = useState<"primary" | "exploring">("exploring");
   const [pickerQuery, setPickerQuery] = useState("");
   const [pickerResults, setPickerResults] = useState<CompassItem[]>([]);
+  const [pickerBackend, setPickerBackend] = useState<string | null>(null);
   const [pickerSearching, setPickerSearching] = useState(false);
   const [draftAnchors, setDraftAnchors] = useState<
     Array<{ node_id: string; name: string; role: "target" | "supporting"; source: "search" | "manual" }>
@@ -124,6 +134,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
     try {
       const res = await api.compassSearch(conn, q, 6);
       setInspectResults(res.results ?? []);
+      setInspectBackend(res.backend ?? null);
     } catch (err) {
       onFlash(err instanceof Error ? err.message : "Search failed.");
     } finally {
@@ -135,12 +146,14 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
     const q = query.trim();
     if (!q) {
       setPickerResults([]);
+      setPickerBackend(null);
       return;
     }
     setPickerSearching(true);
     try {
       const res = await api.compassSearch(conn, q, 8);
       setPickerResults(res.results ?? []);
+      setPickerBackend(res.backend ?? null);
     } catch (err) {
       onFlash(err instanceof Error ? err.message : "Node search failed.");
     } finally {
@@ -379,7 +392,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
           )}
         </div>
 
-        {/* Local MiniLM Node Search (Inspect any node, works with zero goals) */}
+        {/* Local Node Search (Inspect any node, works with zero goals) */}
         <form
           className="mt-4 flex flex-wrap gap-2"
           onSubmit={(e) => {
@@ -397,7 +410,7 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
               type="text"
               value={inspectQuery}
               onChange={(e) => setInspectQuery(e.target.value)}
-              placeholder="Inspect any topic with local MiniLM search (e.g. chain rule, logic, piano)..."
+              placeholder="Inspect any topic with local search (e.g. chain rule, logic, piano)..."
               aria-label="Inspect any node"
               className="w-full rounded-md border py-1.5 pr-3 pl-8 text-sm"
               style={{
@@ -416,6 +429,12 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
             {inspecting ? "Searching..." : "Search tree"}
           </button>
         </form>
+        <div className="mt-2 flex items-center gap-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+          <span className="studio-cap">Search backend:</span>
+          <span className="font-mono text-[11px]" style={{ color: "var(--ink-secondary)" }}>
+            {formatCompassBackend(inspectBackend ?? explore?.backend)}
+          </span>
+        </div>
 
         {inspectResults.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -555,9 +574,14 @@ export function Compass({ conn, canManage, skillTree, onFlash, onJumpToLeaf }: P
               }}
             />
 
-            {/* Local MiniLM Node Picker */}
+            {/* Local Node Picker */}
             <div className="space-y-2">
-              <div className="studio-cap">Anchor nodes (local MiniLM picker or tree browse)</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="studio-cap">Anchor nodes (local search or tree browse)</div>
+                <span className="font-mono text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                  {formatCompassBackend(pickerBackend ?? explore?.backend)}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <input
                   type="text"

@@ -281,4 +281,81 @@ describe("Compass", () => {
       });
     });
   });
+
+  it("shows the actual lexical_fallback backend in both search pickers when no model is loaded", async () => {
+    const searchResp: CompassSearchResponse = {
+      tree_id: "omni-soul-tree",
+      content_hash: "abc",
+      backend: "lexical_fallback",
+      index_mode: "exact",
+      query: "logic",
+      results: [
+        {
+          node_id: "mental/computer-science/logic-gates",
+          name: "Logic Gates",
+          category: "mental",
+          path: ["Mental", "Computer Science", "Logic Gates"],
+          score: 0.55,
+          reason: "Semantic match for 'logic'",
+          relation: "search_match",
+          via: [],
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        if (path === "/api/compass/explore") {
+          return new Response(JSON.stringify(makeExplore({ backend: "lexical_fallback" })), {
+            status: 200,
+          });
+        }
+        if (path === "/api/goals") {
+          return new Response(JSON.stringify({ goals: [] }), { status: 200 });
+        }
+        if (path === "/api/compass/search") {
+          return new Response(JSON.stringify(searchResp), { status: 200 });
+        }
+        throw new Error(`Unexpected fetch ${path}`);
+      }),
+    );
+
+    render(<Compass conn={CONN} canManage={true} skillTree={null} onFlash={vi.fn()} />);
+    await screen.findByText("Multivariable Calculus");
+
+    expect(screen.queryByText(/MiniLM/i)).not.toBeInTheDocument();
+    const inspectInput = screen.getByLabelText("Inspect any node") as HTMLInputElement;
+    expect(inspectInput.placeholder).not.toMatch(/MiniLM/i);
+    expect(screen.getByText("Lexical fallback (no local model)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /New goal/i }));
+    fireEvent.change(screen.getByLabelText("Search nodes for goal"), { target: { value: "logic" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find nodes" }));
+
+    await screen.findByRole("button", { name: "+ Logic Gates" });
+    expect(screen.getAllByText("Lexical fallback (no local model)")).toHaveLength(2);
+    expect(screen.queryByText(/MiniLM/i)).not.toBeInTheDocument();
+  });
+
+  it("shows ONNX MiniLM when the onnx backend is active", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        if (path === "/api/compass/explore") {
+          return new Response(JSON.stringify(makeExplore({ backend: "onnx" })), { status: 200 });
+        }
+        if (path === "/api/goals") {
+          return new Response(JSON.stringify({ goals: [] }), { status: 200 });
+        }
+        throw new Error(`Unexpected fetch ${path}`);
+      }),
+    );
+
+    render(<Compass conn={CONN} canManage={true} skillTree={null} onFlash={vi.fn()} />);
+    await screen.findByText("Multivariable Calculus");
+    expect(screen.getByText("ONNX MiniLM")).toBeInTheDocument();
+  });
 });
