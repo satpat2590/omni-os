@@ -282,6 +282,165 @@ describe("Compass", () => {
     });
   });
 
+  it("scopes goal highlights and anchor navigation strictly to the active tree", async () => {
+    const exploreBodies: unknown[] = [];
+    const goal: Goal = {
+      id: 11,
+      owner_id: 1,
+      title: "Cross-tree goal",
+      description: "",
+      status: "active",
+      priority: "primary",
+      anchors: [
+        {
+          goal_id: 11,
+          tree_id: "other-tree",
+          node_id: "mental/mathematics/linear-algebra",
+          role: "target",
+          source: "manual",
+        },
+        {
+          goal_id: 11,
+          tree_id: "omni-soul-tree",
+          node_id: "mental/computer-science/logic-gates",
+          role: "target",
+          source: "manual",
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = new URL(url).pathname;
+        if (path === "/api/compass/explore") {
+          exploreBodies.push(init?.body ? JSON.parse(String(init.body)) : {});
+          return new Response(JSON.stringify(makeExplore()), { status: 200 });
+        }
+        if (path === "/api/goals") {
+          return new Response(JSON.stringify({ goals: [goal] }), { status: 200 });
+        }
+        throw new Error(`Unexpected fetch ${path}`);
+      }),
+    );
+
+    render(<Compass conn={CONN} canManage={true} skillTree={null} onFlash={vi.fn()} />);
+    await screen.findByText("Linear Algebra");
+
+    // Only the active-tree node gets the Goal focus badge; shared node_id on other-tree does not.
+    const focusBadges = screen.getAllByText("Goal focus");
+    expect(focusBadges).toHaveLength(1);
+
+    // Inactive tree anchor is clearly labeled and NOT a clickable button.
+    const inactiveChip = screen.getByText("mental/mathematics/linear-algebra · other-tree (other tree)");
+    expect(inactiveChip.tagName).toBe("SPAN");
+    fireEvent.click(inactiveChip);
+    expect(exploreBodies).toHaveLength(1);
+
+    // Active tree anchor IS clickable and navigates.
+    const activeChip = screen.getByRole("button", { name: "mental/computer-science/logic-gates" });
+    fireEvent.click(activeChip);
+    await waitFor(() => {
+      expect(exploreBodies).toContainEqual({
+        node_ids: ["mental/computer-science/logic-gates"],
+      });
+    });
+  });
+
+  it("preserves search result tree_id when active tree switches before saving goal", async () => {
+    const calls: Array<{ method: string; path: string; body: unknown }> = [];
+    let exploreCount = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = new URL(url).pathname;
+        const method = init?.method ?? "GET";
+        calls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (path === "/api/compass/explore") {
+          exploreCount += 1;
+          const treeId = exploreCount === 1 ? "tree-a" : "tree-b";
+          return new Response(JSON.stringify(makeExplore({ tree_id: treeId })), { status: 200 });
+        }
+        if (path === "/api/goals" && method === "GET") {
+          return new Response(JSON.stringify({ goals: [] }), { status: 200 });
+        }
+        if (path === "/api/compass/search") {
+          const searchResp: CompassSearchResponse = {
+            tree_id: "tree-a",
+            content_hash: "abc",
+            backend: "onnx",
+            index_mode: "exact",
+            query: "ml",
+            results: [
+              {
+                node_id: "mental/computer-science/machine-learning",
+                name: "Machine Learning",
+                category: "mental",
+                path: ["Mental", "Computer Science", "Machine Learning"],
+                score: 0.81,
+                reason: "Semantic match",
+                relation: "search_match",
+                via: [],
+              },
+            ],
+          };
+          return new Response(JSON.stringify(searchResp), { status: 200 });
+        }
+        if (path === "/api/goals" && method === "POST") {
+          return new Response(
+            JSON.stringify({
+              id: 9,
+              owner_id: 1,
+              title: "Learn ML",
+              description: "",
+              status: "active",
+              priority: "exploring",
+              anchors: [],
+            }),
+            { status: 201 },
+          );
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      }),
+    );
+
+    render(<Compass conn={CONN} canManage={true} skillTree={null} onFlash={vi.fn()} />);
+    await screen.findByText("Multivariable Calculus");
+
+    // Pick a node while active tree is tree-a
+    fireEvent.click(screen.getByRole("button", { name: /New goal/i }));
+    fireEvent.change(screen.getByLabelText("Goal title"), { target: { value: "Learn ML" } });
+    fireEvent.change(screen.getByLabelText("Search nodes for goal"), { target: { value: "ml" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find nodes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "+ Machine Learning" }));
+
+    // Switch active tree to tree-b before saving
+    const exploreBtns = screen.getAllByRole("button", { name: "Explore" });
+    const firstBtn = exploreBtns[0];
+    if (!firstBtn) throw new Error("Expected Explore button");
+    fireEvent.click(firstBtn);
+    await screen.findByText(/Machine Learning · tree-a/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+    await waitFor(() => {
+      const post = calls.find((c) => c.path === "/api/goals" && c.method === "POST");
+      expect(post).toBeDefined();
+      expect(post?.body).toMatchObject({
+        title: "Learn ML",
+        anchors: [
+          {
+            node_id: "mental/computer-science/machine-learning",
+            tree_id: "tree-a",
+            role: "target",
+            source: "search",
+          },
+        ],
+      });
+    });
+  });
+
   it("shows the actual lexical_fallback backend in both search pickers when no model is loaded", async () => {
     const searchResp: CompassSearchResponse = {
       tree_id: "omni-soul-tree",
