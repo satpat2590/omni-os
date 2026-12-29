@@ -84,3 +84,31 @@ def test_cli(clean_db, capsys, monkeypatch):
     assert run("list", "--status", "paused") == []
     assert run("list")[0]["priority"] == "primary"
     assert clean_db.query("SELECT * FROM tasks") == []
+
+
+@pytest.mark.parametrize("create", [True, False])
+def test_anchor_database_failure_rolls_back_entire_batch(clean_db, create):
+    gid = goals.create_goal(1, "Existing")["id"]
+    goals.anchor_goal(1, gid, "one", "original")
+    before = goals.list_goals(1)
+    clean_db.query("ALTER TABLE public.goal_nodes ADD CONSTRAINT reject_last CHECK (node_id <> 'last')")
+    try:
+        batch = [{"tree_id": "one", "node_id": n} for n in ("first", "last")]
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            if create:
+                goals.create_goal(1, "New", anchors=batch)
+            else:
+                goals.replace_goal_anchors(1, gid, "one", batch)
+        assert goals.list_goals(1) == before
+    finally:
+        clean_db.query("ALTER TABLE public.goal_nodes DROP CONSTRAINT reject_last")
+
+
+def test_clear_anchors_scoped_to_owner_and_tree(clean_db):
+    gid = goals.create_goal(1, "Existing")["id"]
+    goals.anchor_goal(1, gid, "one", "shared")
+    other = goals.anchor_goal(1, gid, "two", "shared")
+    with pytest.raises(LookupError):
+        goals.replace_goal_anchors(2, gid, "one", [])
+    assert len(goals.get_goal(1, gid)["anchors"]) == 2
+    assert goals.replace_goal_anchors(1, gid, "one", [])["anchors"] == [other]

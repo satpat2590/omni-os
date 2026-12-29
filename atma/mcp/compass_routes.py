@@ -298,6 +298,13 @@ def get_goal(credential: str, goal_id: int) -> dict[str, Any]:
     return _serialize_goal(row)
 
 
+def _anchor_inputs(anchors: list[GoalAnchorIn], default_tree: str) -> list[dict]:
+    return [
+        {**anchor.model_dump(), "tree_id": anchor.tree_id if anchor.tree_id is not None else default_tree}
+        for anchor in anchors
+    ]
+
+
 def create_goal(
     credential: str,
     title: str,
@@ -308,25 +315,13 @@ def create_goal(
 ) -> dict[str, Any]:
     """Create a Dharma goal with optional tree-node anchors (never creates Dharma tasks). Requires manage."""
     owner_id = _authorize(credential, "manage")
-    default_tree_id = get_compass_engine().index.tree_id
+    items = anchors or []
+    default_tree = get_compass_engine().index.tree_id if any(a.tree_id is None for a in items) else ""
     created = goals.create_goal(
-        owner_id,
-        title,
-        description=description,
-        priority=priority,
-        status=status,
+        owner_id, title, description=description, priority=priority, status=status,
+        anchors=_anchor_inputs(items, default_tree),
     )
-    goal_id = int(created["id"])
-    for anchor in anchors or []:
-        goals.anchor_goal(
-            owner_id,
-            goal_id,
-            anchor.tree_id or default_tree_id,
-            anchor.node_id,
-            role=anchor.role,
-            source=anchor.source,
-        )
-    return _serialize_goal(goals.get_goal(owner_id, goal_id))
+    return _serialize_goal(created)
 
 
 def update_goal(
@@ -361,26 +356,14 @@ def set_goal_anchors(
 ) -> dict[str, Any]:
     """Replace a goal's anchors for one tree_id while preserving anchors on other trees. Requires manage."""
     owner_id = _authorize(credential, "manage")
-    target_tree = (tree_id or "").strip() or get_compass_engine().index.tree_id
+    target_tree = get_compass_engine().index.tree_id if tree_id is None else tree_id
     try:
-        goals.get_goal(owner_id, goal_id)
+        updated = goals.replace_goal_anchors(
+            owner_id, goal_id, target_tree, _anchor_inputs(anchors, target_tree)
+        )
     except LookupError as exc:
         raise NotFound(str(exc)) from exc
-
-    db.query(
-        "DELETE FROM public.goal_nodes WHERE goal_id = %s AND tree_id = %s",
-        (goal_id, target_tree),
-    )
-    for anchor in anchors:
-        goals.anchor_goal(
-            owner_id,
-            goal_id,
-            anchor.tree_id or target_tree,
-            anchor.node_id,
-            role=anchor.role,
-            source=anchor.source,
-        )
-    return _serialize_goal(goals.get_goal(owner_id, goal_id))
+    return _serialize_goal(updated)
 
 
 def delete_goal(credential: str, goal_id: int) -> dict[str, Any]:
