@@ -65,7 +65,23 @@ Because Compass requires **zero training**, any custom Soul Tree YAML works out 
      --json
    ```
 
-Omit `--nlp-dir` (or leave `ATMA_NLP_DIR` unset) to run offline with the built-in `lexical_fallback` encoder; pass `--nlp-dir` (or set `ATMA_NLP_DIR`) to use the local `all-MiniLM-L6-v2` ONNX model. Set `ATMA_COMPASS_CACHE_DIR` (or `--cache-dir`) to control where the `.npz` embedding index is stored.
+### Which encoder runs
+
+With `--nlp-dir`, Compass looks only in that directory. Without it, Compass uses the first directory holding `encoder.onnx` and `tokenizer.json` among:
+
+1. `ATMA_NLP_DIR`
+2. `ATMA_TEST_NLP_DIR`
+3. `~/.cache/atma-bakeoff-nlp` (skipped when `ATMA_DISABLE_DEFAULT_NLP_CACHE=1`)
+
+If none qualifies, or the ONNX model fails to load, Compass uses the built-in `lexical_fallback` encoder. Omitting `--nlp-dir` and leaving the variables unset therefore still selects ONNX on a machine with a populated default cache.
+
+To force `lexical_fallback`, point `--nlp-dir` at a directory that does not exist:
+
+```bash
+atma/bin/atma tree compass search "sourdough fermentation" --nlp-dir /nonexistent/nlp --json
+```
+
+Check the `backend` field in the JSON output (`onnx` or `lexical_fallback`) to confirm which encoder ran. Set `ATMA_COMPASS_CACHE_DIR` (or `--cache-dir`) to control where the `.npz` embedding index is stored.
 
 ## Evaluation baseline
 
