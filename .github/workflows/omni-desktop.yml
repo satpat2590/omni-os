@@ -268,9 +268,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  release:
+  bhasa:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    uses: ./.github/workflows/bhasa-desktop.yml
+
+  release:
+    # A failed Bhasa build leaves its installers off the release; it never holds back Omni's.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.package.result == 'success' }}
+    needs: [package, bhasa]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -283,8 +288,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mkdir -p release-artifacts
-          gh run download "${GITHUB_RUN_ID}" --dir release-artifacts
+          mkdir -p release-artifacts bhasa-artifacts
+          gh run download "${GITHUB_RUN_ID}" --dir release-artifacts --pattern 'Omni-*'
+          # Kept apart: the updater manifest would take Bhasa's setup.exe for Omni's.
+          gh run download "${GITHUB_RUN_ID}" --dir bhasa-artifacts --pattern 'Bhasa-*' ||
+            echo "::warning::No Bhasa installers: this release ships without them."
       - name: Build the updater manifest
         env:
           GH_REPO: ${{ github.repository }}
@@ -315,4 +323,7 @@ jobs:
             echo "No release installers found to upload" >&2
             exit 1
           fi
+          while IFS= read -r file; do
+            assets+=("$file")
+          done < <(find bhasa-artifacts -type f)
           gh release upload "$tag" "${assets[@]}" --clobber

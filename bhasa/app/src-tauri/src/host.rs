@@ -135,7 +135,10 @@ mod tests {
 
         let valid = resolve_launcher_host_from_value(Some("https://omni.example.test:8765/api"));
         assert!(valid.launched_from_omni);
-        assert_eq!(valid.host_url.as_deref(), Some("https://omni.example.test:8765"));
+        assert_eq!(
+            valid.host_url.as_deref(),
+            Some("https://omni.example.test:8765")
+        );
         assert!(valid.error.is_none());
 
         let invalid = resolve_launcher_host_from_value(Some("http://remote.example.test:8765"));

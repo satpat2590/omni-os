@@ -97,14 +97,17 @@ Bhasa ships its own standalone, mobile-first React + Vite PWA in `bhasa/app/`, 1
      `OMNI_HOST_URL`). Desktop builds validate bridge origins (`https://` or loopback `http://`)
      and store credentials exclusively in the OS keychain (`org.omnios.bhasa`).
 
+Installing, host addresses and release files: [BHASA-DESKTOP.md](BHASA-DESKTOP.md). The desktop
+app calls the host through a native client (`src-tauri/src/http.rs`), not the webview's `fetch`.
+
 ### Desktop build commands (`bhasa/app/`)
 
 ```bash
 # macOS (produces Bhasa.app / .dmg under bhasa/app/src-tauri/target/release/bundle/)
-cd bhasa/app && npm ci && npx @tauri-apps/cli build --bundles app,dmg
+cd bhasa/app && npm ci && npm run tauri build -- --bundles app,dmg
 
 # Windows (produces Bhasa.exe / NSIS & MSI installers)
-cd bhasa/app && npm ci && npx @tauri-apps/cli build --bundles nsis,msi
+cd bhasa/app && npm ci && npm run tauri build -- --bundles nsis,msi
 
 # Rust shell unit tests
 cd bhasa/app/src-tauri && cargo test

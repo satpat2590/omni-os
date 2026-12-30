@@ -1,0 +1,99 @@
+name: Bhasa desktop packages
+
+# Release tags reach this through omni-desktop.yml, whose release job attaches the installers.
+# No signing secrets: macOS builds are ad-hoc signed, Windows builds are unsigned.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/bhasa-desktop.yml"
+      - "bhasa/app/**"
+      - "bhasa/packs/**"
+      - "VERSION"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bhasa-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --bundles app,dmg --target universal-apple-darwin
+          - os: windows-latest
+            args: --bundles nsis,msi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+        working-directory: bhasa/app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: bhasa/app/package-lock.json
+      - name: Update stable Rust toolchain
+        run: rustup update stable --no-self-update
+      - name: Add both macOS architectures
+        if: runner.os == 'macOS'
+        run: rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin
+      - name: A release tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ "v$(tr -d '[:space:]' < ../../VERSION)" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $(cat ../../VERSION)"
+            exit 1
+          fi
+      - name: Install, test, and build the app
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Check and test the Tauri shell
+        run: |
+          cargo +stable fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo +stable clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+          cargo +stable test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Package installers
+        run: npm run tauri build -- ${{ matrix.args }}
+        env:
+          RUSTUP_TOOLCHAIN: stable
+      - name: Collect installers and checksums
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < ../../VERSION)"
+          out="$PWD/release-out"
+          mkdir -p "$out"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            bundle=src-tauri/target/universal-apple-darwin/release/bundle
+            app="$bundle/macos/Bhasa.app"
+            codesign --verify --deep --strict "$app"
+            lipo "$app/Contents/MacOS/Bhasa" -verify_arch arm64 x86_64
+            plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "$out/Bhasa_${version}_mac.zip"
+            cp "$bundle/dmg/Bhasa_${version}_universal.dmg" "$out/"
+            (cd "$out" && shasum -a 256 Bhasa_* > SHA256SUMS-Bhasa-macOS.txt)
+          else
+            bundle=src-tauri/target/release/bundle
+            test -f src-tauri/target/release/Bhasa.exe
+            cp "$bundle/nsis/Bhasa_${version}_x64-setup.exe" "$out/"
+            cp "$bundle"/msi/Bhasa_"${version}"_x64_*.msi "$out/"
+            (cd "$out" && sha256sum Bhasa_* > SHA256SUMS-Bhasa-Windows.txt)
+          fi
+          ls -l "$out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bhasa-${{ matrix.os }}
+          path: bhasa/app/release-out/
+          if-no-files-found: error
+          retention-days: 7

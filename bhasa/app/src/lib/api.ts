@@ -1,4 +1,6 @@
+import { isTauriDesktop } from "./desktop";
 import type { HostConnection } from "./storage";
+import { hostFetch } from "./transport";
 
 export interface AuthStatus {
   password_enabled: boolean;
@@ -86,14 +88,14 @@ async function requestJson<T>(
 
   let res: Response;
   try {
-    res = await fetch(bridge + path, {
+    res = await hostFetch(bridge + path, {
       method: options.method ?? "GET",
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
       credentials: options.sameOriginSession ? "same-origin" : "omit",
       referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 12000),
+      timeoutMs: options.timeoutMs ?? 12000,
     });
   } catch {
     throw new OfflineError();
@@ -137,7 +139,7 @@ export const bhasaApi = {
     bridgeInput: string,
     username: string,
     password: string,
-    device = "Bhasa PWA",
+    device = isTauriDesktop() ? "Bhasa desktop" : "Bhasa PWA",
   ): Promise<HostConnection> => {
     const bridge = normalizeBridge(bridgeInput);
     const res = await requestJson<{

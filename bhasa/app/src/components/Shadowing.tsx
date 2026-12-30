@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { callAuthed } from "../lib/api";
 import { listen } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
+import { hostFetch } from "../lib/transport";
 
 interface Clip {
   item_id: string;
@@ -62,14 +63,15 @@ export function Shadowing({ conn, pack }: { conn: HostConnection; pack: string }
       if (url.origin !== new URL(conn.bridge).origin || !url.pathname.startsWith("/api/bhasa/packs/"))
         throw new Error();
       const passkey = conn.auth === "passkey";
-      const response = await fetch(url, {
+      const response = await hostFetch(url.href, {
         headers: passkey
           ? { "X-Atma-Connection": conn.connectionId }
           : { Authorization: `Bearer ${conn.credential}` },
         credentials: passkey ? "same-origin" : "omit",
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+        signal: controller.signal,
+        timeoutMs: 12000,
       });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
