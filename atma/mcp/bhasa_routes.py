@@ -286,7 +286,6 @@ def submit_bhasa_session(
 
     _bhasa_db, _diagnostics, fsrs, morphology, _packs, strokes = _import_bhasa()
     owner_key = _owner_key(owner_id)
-    now = datetime.now(timezone.utc)
     sid = session_id or f"bhasa:{uuid.uuid4().hex[:16]}"
 
     parsed_attempts = [
@@ -300,6 +299,10 @@ def submit_bhasa_session(
     def run(conn):
         with conn:
             with conn.cursor() as cur:
+                # First reviews have no FSRS row to lock. Serialize the read/compute/write
+                # by learner and pack, and timestamp only after earlier reviews commit.
+                cur.execute("select pg_advisory_xact_lock(hashtext(%s))", (f"bhasa:review:{owner_key}:{pack_id}",))
+                now = datetime.now(timezone.utc)
                 cur.execute(
                     "select pack_id, manifest from bhasa.packs where pack_id = %s",
                     (pack_id,),
@@ -335,7 +338,7 @@ def submit_bhasa_session(
                             status_code=409,
                             detail="Bhasa session conflict: payload does not match existing session.",
                         )
-                    return dict(meta["receipt"]), True
+                    return dict(meta["receipt"]), True, now
 
                 item_ids = list({a.item_id for a in parsed_attempts})
                 cur.execute(
@@ -543,9 +546,9 @@ def submit_bhasa_session(
                     (correct_count, json.dumps(meta_payload, ensure_ascii=False), sid),
                 )
 
-        return receipt, False
+        return receipt, False, now
 
-    session_result, replayed = _with_bhasa_db(run)
+    session_result, replayed, now = _with_bhasa_db(run)
 
     dokim_evidence: dict[str, Any] | None = None
     if emit_dokim_evidence:
@@ -917,22 +920,26 @@ def create_bhasa_mined_sentence(
             if not item_rows:
                 raise NotFound(f"Unknown item {target_item_id!r} in pack {pack_id!r}")
 
-        existing = _rows(
-            conn,
-            """
-            select id, owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id, created_at
-            from bhasa.mined_sentences
-            where owner_id = %s and pack_id = %s and sentence = %s
-            order by id asc
-            limit 1
-            """,
-            (owner_key, pack_id, cleaned_sentence),
-        )
-        if existing:
-            return {**_mined_row_with_review_card(existing[0]), "duplicate": True}
-
+        # _rows rolls back after each read. Keep this lookup and insert in one
+        # transaction so a second device cannot insert the same sentence twice.
         with conn:
             with conn.cursor() as cur:
+                cur.execute("select pg_advisory_xact_lock(hashtext(%s))", (f"bhasa:mine:{owner_key}:{pack_id}",))
+                cur.execute(
+                    """
+                    select id, owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id, created_at
+                    from bhasa.mined_sentences
+                    where owner_id = %s and pack_id = %s and sentence = %s
+                    order by id asc
+                    limit 1
+                    """,
+                    (owner_key, pack_id, cleaned_sentence),
+                )
+                existing = cur.fetchone()
+                if existing:
+                    names = [d[0] for d in cur.description]
+                    return {**_mined_row_with_review_card(dict(zip(names, existing))), "duplicate": True}
+
                 cur.execute(
                     """
                     insert into bhasa.mined_sentences
