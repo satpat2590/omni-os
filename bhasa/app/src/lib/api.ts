@@ -30,6 +30,8 @@ export interface BhasaErrorProfile {
   pack_id: string | null;
   known_item_ids: string[];
   due_count: number;
+  active_pins?: { pin_id: number; pack_id: string; target_id: string; reason: string }[];
+  top_error_tags?: { pack_id: string; tag: string; count: number }[];
   exam_readiness_hint: BhasaExamReadinessHint[];
 }
 
