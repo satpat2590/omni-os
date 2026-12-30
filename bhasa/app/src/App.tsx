@@ -43,7 +43,9 @@ export function App() {
       onRefresh={() => void refresh()}
     >
       {route.name === "packs" && <PacksScreen session={session} onRetry={() => void refresh()} />}
-      {route.name === "pack" && <PackDetailScreen packId={route.packId} session={session} />}
+      {route.name === "pack" && (
+        <PackDetailScreen onSaved={refresh} packId={route.packId} session={session} />
+      )}
       {route.name === "connect" && (
         <ConnectScreen
           session={session}

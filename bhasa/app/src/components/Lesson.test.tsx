@@ -1,0 +1,95 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { Lesson } from "./Lesson";
+
+const conn = {
+  bridge: "https://host.example",
+  connectionId: "one",
+  credential: "test",
+  name: "Device",
+  permissions: ["confirm"],
+  source: "bhasa" as const,
+};
+afterEach(() => {
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+it.each([
+  ["ja", "水", "みず"],
+  ["hi", "पानी", "paani"],
+])("resumes %s without submitting composition or duplicating saves", async (pack, written, reading) => {
+  const user = userEvent.setup();
+  const queue = [
+    { kind: "vocab", item_id: "water", item: { payload: { written, reading } } },
+    {
+      kind: "morphology",
+      item_id: "form",
+      item: { payload: {} },
+      drill_preview: { form_id: "past", prompt: "Past form" },
+    },
+  ];
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ queue }))
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce(
+      Response.json({
+        correct_count: 1,
+        results: [
+          { item_id: "water", correct: true, due_at: "2027-01-01T00:00:00Z" },
+          { item_id: "form", correct: false, expected: "answer" },
+        ],
+      }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const onSaved = vi.fn();
+  const ui = <Lesson conn={conn} pack={pack} onSaved={onSaved} />;
+  const view = render(ui);
+  await user.click(screen.getByText("Start lesson"));
+  expect(await screen.findByText(written)).toBeVisible();
+  await user.click(screen.getByText("Hint"));
+  expect(screen.getByText(reading)).toBeVisible();
+  const field = screen.getByRole("textbox");
+  fireEvent.compositionStart(field);
+  await user.type(field, "water{Enter}");
+  expect(screen.getByText(written)).toBeVisible();
+  fireEvent.compositionEnd(field);
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Past form")).toBeVisible();
+  await user.keyboard("wrong{Enter}");
+  await screen.findByRole("alert");
+  view.unmount();
+  render(ui);
+  await user.click(screen.getByText("Retry save"));
+  expect(await screen.findByText(/Next review/)).toBeVisible();
+  expect(onSaved).toHaveBeenCalledOnce();
+  const body = fetcher.mock.calls[1]?.[1].body;
+  expect(fetcher.mock.calls[2]?.[1].body).toBe(body);
+  expect(JSON.parse(body)).toMatchObject({
+    session_id: expect.any(String),
+    pack_id: pack,
+    attempts: [
+      { hint_used: true, response: "water" },
+      { form_id: "past", response: "wrong" },
+    ],
+  });
+});
+it("filters other modalities and refreshes an empty queue", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ queue: [{ kind: "script", item: { payload: {} } }] }))
+      .mockResolvedValueOnce(
+        Response.json({
+          queue: [{ kind: "cloze", item_id: "gap", item: { payload: { prompt: "Fill ___" } } }],
+        }),
+      ),
+  );
+  render(<Lesson conn={conn} pack="ja" onSaved={vi.fn()} />);
+  await user.click(screen.getByText("Start lesson"));
+  await user.click(await screen.findByText("Check again"));
+  expect(await screen.findByText("Fill ___")).toBeVisible();
+});
