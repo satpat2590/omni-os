@@ -4,6 +4,24 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.22 — 2026-12-29
+
+### Bhasa beta
+
+- **Standalone app:** A Bhasa PWA mounted at `/domains/bhasa/`, with its own entry point in Omni (`#286`).
+- **Lessons:** Japanese and Hindi beta lessons (`#284`), and short lessons with host grading and resumable saves (`#288`).
+- **Study materials:** An API for study materials and mined sentences (`#287`), and graded passages with sentences saved for review (`#292`).
+- **Practice:** Japanese and Devanagari handwriting tracing and grading (`#291`), and local pitch comparison for listening and shadowing (`#293`).
+- **Atma links:** Lessons link to Dharma and show Atma exam readiness (`#290`); readiness links open the exam catalog (`#289`).
+- **Offline and sync:** Offline practice persists and replays confirmed work (`#294`), and session retries and concurrent reviews are safe across devices (`#283`, `#295`).
+- **Desktop shell:** A Tauri 2 Bhasa shell with host pairing and OS keychain storage (`#298`). No installers are published for it yet.
+- **CI:** Pull requests test and build the Bhasa app (`#285`).
+
+### Platform
+
+- The Atma and Bhasa service workers each clear only their own old offline caches (`#296`, `#297`).
+- `version_sync.py` now stamps the release number into the Bhasa app and its desktop shell.
+
 ## v0.0.21
 
 ### Atma Compass & Dharma Goals
