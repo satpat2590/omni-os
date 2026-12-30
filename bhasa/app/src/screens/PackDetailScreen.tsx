@@ -1,5 +1,7 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
+import { Handwriting } from "../components/Handwriting";
 import { Lesson } from "../components/Lesson";
+import { Reader } from "../components/Reader";
 import { StudyContext } from "../components/StudyContext";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
@@ -71,6 +73,19 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               onSaved={onSaved}
             />
           )}
+          {session.connection && (
+            <Handwriting
+              key={JSON.stringify([
+                "ink",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+              onSaved={onSaved}
+            />
+          )}
           <div className="bhasa-card space-y-3 p-6">
             <div className="flex items-center gap-2">
               <GraduationCap className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
@@ -99,6 +114,18 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               </ul>
             )}
           </div>
+          {session.connection && (
+            <Reader
+              key={JSON.stringify([
+                "reader",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+            />
+          )}
         </>
       )}
     </section>
