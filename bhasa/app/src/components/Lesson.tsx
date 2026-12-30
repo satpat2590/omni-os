@@ -11,6 +11,7 @@ import {
 } from "../lib/lesson";
 import { enqueue } from "../lib/outbox";
 import type { HostConnection } from "../lib/storage";
+import { TaskPicker } from "./StudyContext";
 
 interface Draft {
   cards: Drill[];
@@ -43,6 +44,7 @@ export function Lesson({
     backup?.hash,
   ]);
   const [draft, setDraft] = useState(() => restore(key));
+  const [task, setTask] = useState<number>();
   const [receipt, setReceipt] = useState<Receipt>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -91,7 +93,13 @@ export function Lesson({
       }
       remember({
         cards,
-        body: { session_id: sessionId(), pack_id: pack, modality: "practice", attempts: [] },
+        body: {
+          session_id: sessionId(),
+          dharma_task_id: task,
+          pack_id: pack,
+          modality: "practice",
+          attempts: [],
+        },
       });
     } catch (e) {
       setError(String(e));
@@ -105,6 +113,7 @@ export function Lesson({
     try {
       const result = await submitLesson(conn, body);
       setReceipt(result);
+      setTask(undefined);
       try {
         if (restore(key)?.body.session_id === body.session_id) localStorage.removeItem(key);
       } catch {
@@ -115,6 +124,7 @@ export function Lesson({
       if (e instanceof OfflineError && backup) {
         try {
           await enqueue(backup.scope, backup.hash, body);
+          setTask(undefined);
           remember(null, body);
           setError("Lesson saved on device. Reconnect to sync and update your schedule.");
           onSaved();
@@ -229,6 +239,7 @@ export function Lesson({
             : "Up to five words, gap fills or word forms. Check your answers together at the end."}
         </p>
       )}
+      {(!draft || receipt) && <TaskPicker conn={conn} choose={setTask} />}
       {(!draft || receipt) && (
         <button type="button" disabled={busy} className="bhasa-btn-primary" onClick={() => void start()}>
           {busy ? "Loading…" : receipt ? "Next lesson" : empty ? "Check again" : "Start lesson"}
