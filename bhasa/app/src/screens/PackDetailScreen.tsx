@@ -2,6 +2,7 @@ import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Handwriting } from "../components/Handwriting";
 import { Lesson } from "../components/Lesson";
 import { Reader } from "../components/Reader";
+import { Shadowing } from "../components/Shadowing";
 import { StudyContext } from "../components/StudyContext";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
@@ -118,6 +119,18 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             <Reader
               key={JSON.stringify([
                 "reader",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+            />
+          )}
+          {session.connection && (
+            <Shadowing
+              key={JSON.stringify([
+                "audio",
                 session.connection.bridge,
                 session.connection.connectionId,
                 packId,
