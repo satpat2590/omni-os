@@ -1,5 +1,5 @@
 import { ApiError, type BhasaErrorProfile, type BhasaPackSummary, bhasaApi, OfflineError } from "./api";
-import { bhasaKv, clearBhasaStorage, type HostConnection, readSameOriginOmniConnection } from "./storage";
+import { bhasaKv, type HostConnection, readSameOriginOmniConnection } from "./storage";
 
 export type SessionPhase = "loading" | "connected" | "unconfigured" | "offline" | "error";
 
@@ -14,10 +14,6 @@ export interface SessionState {
 }
 
 const CONNECTION_KEY = "connection";
-const PACKS_CACHE_KEY = "packs_cache";
-const DIAG_CACHE_KEY = "diag_cache";
-const CACHED_AT_KEY = "cached_at";
-
 export function isMountedInOmni(pathname = window.location.pathname): boolean {
   return pathname === "/domains/bhasa" || pathname.startsWith("/domains/bhasa/");
 }
@@ -37,13 +33,17 @@ export async function saveStandaloneConnection(conn: HostConnection): Promise<vo
 }
 
 export async function disconnectSession(): Promise<void> {
-  await clearBhasaStorage();
+  await bhasaKv.delete(CONNECTION_KEY);
 }
 
 export async function loadSessionState(): Promise<SessionState> {
   const mounted = isMountedInOmni();
-  const [connection, cachedPacks, cachedDiag, cachedAt] = await Promise.all([
-    detectConnection(),
+  const connection = await detectConnection();
+  const scope = JSON.stringify([connection?.bridge, connection?.connectionId]);
+  const PACKS_CACHE_KEY = `packs:${scope}`;
+  const DIAG_CACHE_KEY = `diagnostics:${scope}`;
+  const CACHED_AT_KEY = `cached:${scope}`;
+  const [cachedPacks, cachedDiag, cachedAt] = await Promise.all([
     bhasaKv.get<BhasaPackSummary[]>(PACKS_CACHE_KEY),
     bhasaKv.get<BhasaErrorProfile>(DIAG_CACHE_KEY),
     bhasaKv.get<string>(CACHED_AT_KEY),
@@ -93,13 +93,14 @@ export async function loadSessionState(): Promise<SessionState> {
         cachedAt: cachedAt ?? null,
       };
     }
-    if (err instanceof ApiError && err.status === 401) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      await Promise.all([PACKS_CACHE_KEY, DIAG_CACHE_KEY, CACHED_AT_KEY].map((key) => bhasaKv.delete(key)));
       return {
         phase: "unconfigured",
         mounted,
         connection: null,
-        packs: cachedPacks ?? [],
-        diagnostics: cachedDiag ?? null,
+        packs: [],
+        diagnostics: null,
         error: "Your host session expired. Sign in or pair again.",
         cachedAt: cachedAt ?? null,
       };
