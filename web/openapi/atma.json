@@ -12058,6 +12058,54 @@
       },
       "BhasaSessionResult": {
         "type": "object",
+        "required": [
+          "session_id",
+          "replayed",
+          "pack_id",
+          "modality",
+          "item_count",
+          "correct_count",
+          "results"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "pack_id": {
+            "type": "string"
+          },
+          "modality": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "correct_count": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "dokim_evidence": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refresh_due_items": {
+            "type": "object"
+          }
+        },
         "additionalProperties": true
       },
       "BhasaErrorProfile": {

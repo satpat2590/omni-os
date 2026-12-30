@@ -7,6 +7,7 @@ Atma Level Exams remain the sole verified stage gate.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -205,6 +206,40 @@ def get_bhasa_drill(
     return _owner_read(credential, act)
 
 
+def _session_request_hash(
+    pack_id: str,
+    modality: str,
+    dharma_task_id: int | None,
+    emit_dokim_evidence: bool,
+    parsed_attempts: list[BhasaAttemptIn],
+) -> str:
+    """Compute a deterministic SHA-256 digest of a session submission payload."""
+    canonical = json.dumps(
+        {
+            "pack_id": pack_id,
+            "modality": modality,
+            "dharma_task_id": dharma_task_id,
+            "emit_dokim_evidence": bool(emit_dokim_evidence),
+            "attempts": [
+                {
+                    "item_id": a.item_id,
+                    "response": a.response,
+                    "user_strokes": a.user_strokes,
+                    "form_id": a.form_id,
+                    "rating": a.rating,
+                    "hint_used": bool(a.hint_used),
+                    "latency_ms": a.latency_ms,
+                }
+                for a in parsed_attempts
+            ],
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def submit_bhasa_session(
     credential,
     pack_id: str,
@@ -214,7 +249,13 @@ def submit_bhasa_session(
     dharma_task_id: int | None = None,
     emit_dokim_evidence: bool = True,
 ) -> dict[str, Any]:
-    """Grade a Bhasa practice session server-side, update FSRS, and emit participation-only Dokim evidence."""
+    """Grade a Bhasa practice session server-side, update FSRS, and emit participation-only Dokim evidence.
+
+    Retries with the same ``session_id``, owner, and identical payload return the stored durable
+    receipt (``replayed: true``) without duplicating attempts, FSRS updates, or Dokim evidence.
+    Clients should refresh due items via ``GET /api/bhasa/drill?pack=<pack_id>`` after submission
+    to sync updated FSRS scheduling across devices.
+    """
     with db.cursor() as cur:
         connections.authorize(cur, credential, "confirm")
         owner_id = connections.owner_id()
@@ -228,66 +269,28 @@ def submit_bhasa_session(
         a if isinstance(a, BhasaAttemptIn) else BhasaAttemptIn.model_validate(a)
         for a in attempts
     ]
+    req_hash = _session_request_hash(
+        pack_id, modality, dharma_task_id, emit_dokim_evidence, parsed_attempts
+    )
 
     def run(conn):
-        pack_rows = _rows(
-            conn,
-            "select pack_id, manifest from bhasa.packs where pack_id = %s",
-            (pack_id,),
-        )
-        if not pack_rows:
-            raise NotFound(f"Unknown Bhasa pack: {pack_id}")
-        manifest = pack_rows[0].get("manifest") or {}
-        morph_rules = dict(manifest.get("morphology_rules") or {})
-
-        item_ids = list({a.item_id for a in parsed_attempts})
-        item_rows = _rows(
-            conn,
-            """
-            select item_id, kind, level, soul_tree_node, payload
-            from bhasa.items
-            where pack_id = %s and item_id = any(%s)
-            """,
-            (pack_id, item_ids),
-        )
-        items_by_id = {r["item_id"]: r for r in item_rows}
-        missing = [iid for iid in item_ids if iid not in items_by_id]
-        if missing:
-            raise NotFound(f"Unknown item(s) in pack {pack_id!r}: {', '.join(sorted(missing))}")
-
-        state_rows = _rows(
-            conn,
-            """
-            select item_id, stability, difficulty, reps, lapses, state, last_review_at, due_at
-            from bhasa.fsrs_state
-            where owner_id = %s and pack_id = %s and modality = %s and item_id = any(%s)
-            """,
-            (owner_key, pack_id, modality, item_ids),
-        )
-        states_by_id = {
-            r["item_id"]: fsrs.CardState(
-                stability=float(r["stability"]),
-                difficulty=float(r["difficulty"]),
-                reps=int(r["reps"]),
-                lapses=int(r["lapses"]),
-                state=str(r["state"]),
-                last_review_at=r["last_review_at"],
-                due_at=r["due_at"],
-            )
-            for r in state_rows
-        }
-
-        graded_results: list[dict[str, Any]] = []
-        correct_count = 0
-        primary_node: str | None = None
-
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
+                    "select pack_id, manifest from bhasa.packs where pack_id = %s",
+                    (pack_id,),
+                )
+                pack_row = cur.fetchone()
+                if not pack_row:
+                    raise NotFound(f"Unknown Bhasa pack: {pack_id}")
+                manifest = pack_row[1] or {}
+                morph_rules = dict(manifest.get("morphology_rules") or {})
+
+                cur.execute(
                     """
                     insert into bhasa.sessions
-                        (session_id, owner_id, pack_id, dharma_task_id, modality, started_at, finished_at, item_count, correct_count)
-                    values (%s, %s, %s, %s, %s, %s, %s, %s, 0)
+                        (session_id, owner_id, pack_id, dharma_task_id, modality, started_at, finished_at, item_count, correct_count, meta)
+                    values (%s, %s, %s, %s, %s, %s, %s, %s, 0, '{}'::jsonb)
                     on conflict (session_id) do nothing
                     returning session_id
                     """,
@@ -295,7 +298,64 @@ def submit_bhasa_session(
                 )
                 inserted = cur.fetchone()
                 if inserted is None:
-                    raise HTTPException(status_code=409, detail=f"Bhasa session {sid!r} already exists.")
+                    cur.execute(
+                        "select owner_id, meta from bhasa.sessions where session_id = %s",
+                        (sid,),
+                    )
+                    existing = cur.fetchone()
+                    if existing is None or str(existing[0]) != owner_key:
+                        raise HTTPException(status_code=409, detail="Bhasa session conflict.")
+                    meta = existing[1] if isinstance(existing[1], dict) else {}
+                    if meta.get("request_hash") != req_hash or not isinstance(meta.get("receipt"), dict):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Bhasa session conflict: payload does not match existing session.",
+                        )
+                    return dict(meta["receipt"]), True
+
+                item_ids = list({a.item_id for a in parsed_attempts})
+                cur.execute(
+                    """
+                    select item_id, kind, level, soul_tree_node, payload
+                    from bhasa.items
+                    where pack_id = %s and item_id = any(%s)
+                    """,
+                    (pack_id, item_ids),
+                )
+                item_names = [d[0] for d in cur.description]
+                items_by_id = {
+                    r["item_id"]: r
+                    for r in (dict(zip(item_names, row)) for row in cur.fetchall())
+                }
+                missing = [iid for iid in item_ids if iid not in items_by_id]
+                if missing:
+                    raise NotFound(f"Unknown item(s) in pack {pack_id!r}: {', '.join(sorted(missing))}")
+
+                cur.execute(
+                    """
+                    select item_id, stability, difficulty, reps, lapses, state, last_review_at, due_at
+                    from bhasa.fsrs_state
+                    where owner_id = %s and pack_id = %s and modality = %s and item_id = any(%s)
+                    """,
+                    (owner_key, pack_id, modality, item_ids),
+                )
+                state_names = [d[0] for d in cur.description]
+                states_by_id = {
+                    r["item_id"]: fsrs.CardState(
+                        stability=float(r["stability"]),
+                        difficulty=float(r["difficulty"]),
+                        reps=int(r["reps"]),
+                        lapses=int(r["lapses"]),
+                        state=str(r["state"]),
+                        last_review_at=r["last_review_at"],
+                        due_at=r["due_at"],
+                    )
+                    for r in (dict(zip(state_names, row)) for row in cur.fetchall())
+                }
+
+                graded_results: list[dict[str, Any]] = []
+                correct_count = 0
+                primary_node: str | None = None
 
                 for att in parsed_attempts:
                     item = items_by_id[att.item_id]
@@ -439,23 +499,29 @@ def submit_bhasa_session(
                         entry["stroke_evaluation"] = stroke_eval_dict
                     graded_results.append(entry)
 
+                receipt = {
+                    "session_id": sid,
+                    "pack_id": pack_id,
+                    "modality": modality,
+                    "dharma_task_id": dharma_task_id,
+                    "item_count": len(parsed_attempts),
+                    "correct_count": correct_count,
+                    "soul_tree_node": primary_node,
+                    "results": graded_results,
+                }
+                meta_payload = {
+                    "request_hash": req_hash,
+                    "receipt": receipt,
+                    "recorded_at": now.isoformat(),
+                }
                 cur.execute(
-                    "update bhasa.sessions set correct_count = %s where session_id = %s",
-                    (correct_count, sid),
+                    "update bhasa.sessions set correct_count = %s, meta = %s::jsonb where session_id = %s",
+                    (correct_count, json.dumps(meta_payload, ensure_ascii=False), sid),
                 )
 
-        return {
-            "session_id": sid,
-            "pack_id": pack_id,
-            "modality": modality,
-            "dharma_task_id": dharma_task_id,
-            "item_count": len(parsed_attempts),
-            "correct_count": correct_count,
-            "soul_tree_node": primary_node,
-            "results": graded_results,
-        }
+        return receipt, False
 
-    session_result = _with_bhasa_db(run)
+    session_result, replayed = _with_bhasa_db(run)
 
     dokim_evidence: dict[str, Any] | None = None
     if emit_dokim_evidence:
@@ -477,7 +543,15 @@ def submit_bhasa_session(
                 observed_at=now,
             )
 
-    return {**session_result, "dokim_evidence": dokim_evidence}
+    return {
+        **session_result,
+        "replayed": replayed,
+        "dokim_evidence": dokim_evidence,
+        "refresh_due_items": {
+            "path": f"/api/bhasa/drill?pack={pack_id}",
+            "recommended": True,
+        },
+    }
 
 
 def bhasa_error_profile(
@@ -572,7 +646,22 @@ BHASA_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
     "BhasaPackInfo": {"type": "object", "additionalProperties": True},
     "BhasaPackSyncResult": {"type": "object", "additionalProperties": True},
     "BhasaDrillQueue": {"type": "object", "additionalProperties": True},
-    "BhasaSessionResult": {"type": "object", "additionalProperties": True},
+    "BhasaSessionResult": {
+        "type": "object",
+        "required": ["session_id", "replayed", "pack_id", "modality", "item_count", "correct_count", "results"],
+        "properties": {
+            "session_id": {"type": "string"},
+            "replayed": {"type": "boolean"},
+            "pack_id": {"type": "string"},
+            "modality": {"type": "string"},
+            "item_count": {"type": "integer"},
+            "correct_count": {"type": "integer"},
+            "results": {"type": "array", "items": {"type": "object"}},
+            "dokim_evidence": {"anyOf": [{"type": "object"}, {"type": "null"}]},
+            "refresh_due_items": {"type": "object"},
+        },
+        "additionalProperties": True,
+    },
     "BhasaErrorProfile": {"type": "object", "additionalProperties": True},
     "BhasaFocusPin": {"type": "object", "additionalProperties": True},
     "BhasaFocusPinResolved": {"type": "object", "additionalProperties": True},
