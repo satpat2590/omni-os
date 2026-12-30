@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import wave
 from pathlib import Path
 
 import pytest
@@ -155,6 +156,73 @@ def test_grade_answer_normalization_and_distractors():
     assert res_other.correct is False
     assert res_other.confused_with is None
     assert res_other.error_tags == ["wrong_particle"]
+
+
+def test_beta_lessons_audio_assets_and_cross_references():
+    for pack_id in ("ja", "hi"):
+        pack_dir = PACKS_DIR / pack_id
+        pack = packs.load_pack(pack_dir / "pack.yaml")
+        assert pack["version"] == "1.1.0"
+        assert pack["attribution"]["license"] == "CC0-1.0"
+        assert (PACKS_DIR / "ATTRIBUTION.md").is_file()
+
+        lessons = {l["lesson_id"]: l for l in pack.get("lessons") or []}
+        assert {"lesson_1", "review_1"}.issubset(lessons.keys())
+        assert lessons["lesson_1"]["kind"] == "lesson"
+        assert lessons["review_1"]["kind"] == "review"
+
+        items_by_id = {i["item_id"]: i for i in pack["items"]}
+        audio_items = [i for i in pack["items"] if i["kind"] == "audio"]
+        assert len(audio_items) >= 3
+        for item in audio_items:
+            p = item["payload"]
+            asset_path = pack_dir / p["audio_file"]
+            assert asset_path.is_file()
+            assert p["license"] == "CC0-1.0"
+            assert p["attribution"]
+            with wave.open(str(asset_path), "rb") as wf:
+                assert wf.getnchannels() == 1
+                assert wf.getsampwidth() == 2
+                assert wf.getframerate() == 16000
+                actual_ms = round(1000 * wf.getnframes() / wf.getframerate())
+                assert abs(actual_ms - p["duration_ms"]) <= 20
+            assert len(p["pitch_contour"]) >= 5
+
+        passages = [i for i in pack["items"] if i["kind"] == "passage"]
+        assert len(passages) >= 2
+        for passage in passages:
+            for q in passage["payload"]["questions"]:
+                res = morphology.grade_answer(q["accepted"], q["accepted"][0])
+                assert res.correct is True
+
+        # Every item with accepted answers accepts its canonical first answer.
+        for item in pack["items"]:
+            accepted = item["payload"].get("accepted")
+            if accepted:
+                assert morphology.grade_answer(accepted, accepted[0]).correct is True
+            for cid in item["payload"].get("confusables") or []:
+                assert cid in items_by_id
+            for d in item["payload"].get("distractors") or []:
+                if d.get("confused_with"):
+                    assert d["confused_with"] in items_by_id
+
+
+def test_pack_validation_rejects_broken_assets_and_dangling_refs(tmp_path: Path):
+    ja = packs.load_pack(PACKS_DIR / "ja" / "pack.yaml")
+
+    bad_audio = copy.deepcopy(ja)
+    audio_item = next(i for i in bad_audio["items"] if i["kind"] == "audio")
+    audio_item["payload"]["audio_file"] = "audio/missing.wav"
+    assert any("missing asset" in e for e in packs.validate_pack(bad_audio, base_dir=PACKS_DIR / "ja"))
+
+    bad_ref = copy.deepcopy(ja)
+    cloze_item = next(i for i in bad_ref["items"] if i["kind"] == "cloze")
+    cloze_item["payload"]["distractors"] = [{"text": "x", "confused_with": "cloze.does_not_exist"}]
+    assert any("confused_with" in e for e in packs.validate_pack(bad_ref))
+
+    bad_lesson = copy.deepcopy(ja)
+    bad_lesson["lessons"][0]["item_ids"].append("vocab.missing")
+    assert any("unknown item_id 'vocab.missing'" in e for e in packs.validate_pack(bad_lesson))
 
 
 def test_load_pack_raises_validation_error(tmp_path: Path):
