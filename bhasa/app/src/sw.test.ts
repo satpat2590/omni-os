@@ -61,15 +61,16 @@ function createFakeCaches(initial: Record<string, Record<string, Response>>) {
 describe("Bhasa service worker cache cleanup (OMNI-448)", () => {
   it("removes only older bhasa-shell-* caches and preserves sibling Atma and unrelated caches", async () => {
     const { store, api: cachesApi } = createFakeCaches({
-      "bhasa-shell-v0": { "./index.html": new Response("old bhasa") },
-      "bhasa-shell-v1": { "./index.html": new Response("current bhasa") },
-      "atma-shell-v1": { "./index.html": new Response("current atma") },
+      "bhasa-shell-v0": { "https://host.example/domains/bhasa/": new Response("old bhasa") },
+      "bhasa-shell-v1": { "https://host.example/domains/bhasa/": new Response("current bhasa") },
+      "atma-shell-v1": { "https://host.example/app/": new Response("current atma") },
       "unrelated-app-v3": { "./data.json": new Response("{}") },
     });
 
     const listeners: Record<string, Array<(e: unknown) => void>> = {};
     const selfMock = {
       location: new URL("https://host.example/domains/bhasa/sw.js"),
+      registration: { scope: "https://host.example/domains/bhasa/" },
       skipWaiting: vi.fn(),
       clients: { claim: vi.fn(async () => undefined) },
       addEventListener(type: string, fn: (e: unknown) => void) {
@@ -108,6 +109,8 @@ describe("Bhasa service worker cache cleanup (OMNI-448)", () => {
     }
     expect(offlineResp).toBeDefined();
     expect(await (await offlineResp)?.text()).toBe("current bhasa");
-    expect(await store.get("atma-shell-v1")?.entries.get("./index.html")?.text()).toBe("current atma");
+    expect(await store.get("atma-shell-v1")?.entries.get("https://host.example/app/")?.text()).toBe(
+      "current atma",
+    );
   });
 });
