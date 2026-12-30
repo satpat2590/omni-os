@@ -2,7 +2,8 @@
 // It never caches the bridge's API (/api/, /.well-known/): those responses hold the owner's data and
 // are fetched with the app's credential. The app keeps its own offline copy of what it last read in
 // IndexedDB, and its queue of check-ins waiting to be sent.
-const CACHE = "atma-shell-v1";
+const CACHE_PREFIX = "atma-shell-";
+const CACHE = `${CACHE_PREFIX}v1`;
 const SHELL = [
   "./",
   "./index.html",
@@ -25,7 +26,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+            .map((key) => caches.delete(key)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
