@@ -1,13 +1,66 @@
 pack_id: ja
 locale: ja
-version: "1.0.0"
+version: "1.1.0"
 title: Japanese Starter Pack
 description: >-
   Original proof-of-engine Japanese pack covering kana, core kanji with stroke
   vectors, radicals, vocabulary, ichidan/godan/i-adjective morphology rules,
-  particle contrast clozes, a graded N5 passage, and pitch-contour audio.
+  particle contrast clozes, graded N5 passages, and pitch-contour audio.
 levels: [n5, n4]
 scripts: [hiragana, katakana, kanji]
+attribution:
+  license: CC0-1.0
+  author: Omni OS Bhasa contributors
+  attribution_file: ../ATTRIBUTION.md
+lessons:
+  - lesson_id: lesson_1
+    title: "Lesson 1: Morning Routine & First Kana"
+    kind: lesson
+    level: n5
+    description: >-
+      Core vowels, morning vocabulary, polite verb forms, に/で destination
+      vs. location particles, and your first graded N5 reading passage.
+    item_ids:
+      - hira.a
+      - hira.i
+      - hira.u
+      - hira.e
+      - hira.o
+      - kanji.nichi
+      - kanji.hito
+      - vocab.asagohan
+      - vocab.mizu
+      - vocab.gakkou
+      - morph.taberu
+      - morph.nomu
+      - morph.iku
+      - cloze.destination_ni
+      - audio.ohayou
+      - audio.gakkou_ikimasu
+      - passage.asagohan
+  - lesson_id: review_1
+    title: "Review 1: Library Study, Contrast Kana & Adjectives"
+    kind: review
+    level: n5
+    description: >-
+      Follow-up review reinforcing し/つ and シ/ツ contrasts, godan/i-adjective
+      inflections, に vs. で vs. は particles, and a second N5 graded passage.
+    item_ids:
+      - hira.shi
+      - hira.tsu
+      - kata.shi
+      - kata.tsu
+      - kanji.hon
+      - vocab.toshokan
+      - vocab.hon
+      - vocab.sensei
+      - morph.kaku
+      - morph.takai
+      - morph.ii
+      - cloze.ni_vs_de
+      - cloze.topic_wa
+      - audio.arigatou
+      - passage.toshokan_benkyou
 
 morphology_rules:
   ja.verb.ichidan:
@@ -344,6 +397,33 @@ items:
         - "M 22 44 L 22 82 L 78 78"
         - "M 78 40 L 78 86"
 
+  - item_id: kanji.hito
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "人"
+      reading: "hito"
+      accepted: ["hito", "jin", "nin", "person", "人"]
+      strokes:
+        - "M 52 16 Q 42 54 18 84"
+        - "M 46 42 Q 62 66 84 84"
+
+  - item_id: kanji.hon
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "本"
+      reading: "hon"
+      accepted: ["hon", "moto", "book", "origin", "本"]
+      strokes:
+        - "M 18 32 L 82 32"
+        - "M 50 12 L 50 88"
+        - "M 50 32 Q 34 58 16 74"
+        - "M 50 32 Q 66 58 84 74"
+        - "M 30 68 L 70 68"
+
   - item_id: kanji.matsu
     kind: script
     level: n4
@@ -441,6 +521,36 @@ items:
       reading: "あさごはん"
       meaning: "breakfast"
       accepted: ["breakfast", "asagohan", "あさごはん", "朝ごはん"]
+
+  - item_id: vocab.toshokan
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "図書館"
+      reading: "としょかん"
+      meaning: "library"
+      accepted: ["library", "toshokan", "としょかん", "図書館"]
+
+  - item_id: vocab.hon
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "本"
+      reading: "ほん"
+      meaning: "book"
+      accepted: ["book", "hon", "ほん", "本"]
+
+  - item_id: vocab.sensei
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "先生"
+      reading: "せんせい"
+      meaning: "teacher"
+      accepted: ["teacher", "sensei", "せんせい", "先生"]
 
   # --- Morphology ---
   - item_id: morph.taberu
@@ -569,6 +679,35 @@ items:
         - {prompt: "What does the speaker drink?", accepted: ["water", "mizu", "みず", "水"]}
         - {prompt: "Where does the speaker go afterwards?", accepted: ["school", "gakkou", "がっこう", "学校"]}
 
+  - item_id: passage.toshokan_benkyou
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "図書館で勉強"
+      translation: "I go to the library. At the library I read a book and write notes. My teacher is kind."
+      tokens:
+        - {surface: "わたし", reading: "わたし", gloss: "I"}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
+        - {surface: "で", reading: "で", gloss: "at (location of action)", item_id: cloze.ni_vs_de}
+        - {surface: "本", reading: "ほん", gloss: "book", item_id: vocab.hon}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "読みます", reading: "よみます", gloss: "read"}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "先生", reading: "せんせい", gloss: "teacher", item_id: vocab.sensei}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "いい", reading: "いい", gloss: "good / kind", item_id: morph.ii}
+        - {surface: "です", reading: "です", gloss: "is"}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "Where does the speaker go?", accepted: ["library", "toshokan", "としょかん", "図書館"]}
+        - {prompt: "What does the speaker read at the library?", accepted: ["book", "hon", "ほん", "本"]}
+
   # --- Pitch-Contour Audio ---
   - item_id: audio.ohayou
     kind: audio
@@ -579,4 +718,41 @@ items:
       reading: "おはようございます"
       translation: "Good morning (polite)"
       accepted: ["good morning", "ohayou gozaimasu", "ohayo gozaimasu"]
+      audio_file: "audio/ohayou.wav"
+      duration_ms: 1440
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.8, 0.8, 0.4, 0.3]
+
+  - item_id: audio.arigatou
+    kind: audio
+    level: n5
+    soul_tree_node: mental/languages/japanese/listening
+    payload:
+      text: "ありがとうございます"
+      reading: "ありがとうございます"
+      translation: "Thank you (polite)"
+      accepted: ["thank you", "arigatou gozaimasu", "arigato gozaimasu"]
+      audio_file: "audio/arigatou.wav"
+      duration_ms: 1440
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      pitch_contour: [0.3, 0.7, 0.4, 0.3, 0.3, 0.7, 0.7, 0.4, 0.3]
+
+  - item_id: audio.gakkou_ikimasu
+    kind: audio
+    level: n5
+    soul_tree_node: mental/languages/japanese/listening
+    payload:
+      text: "学校に行きます"
+      reading: "がっこうにいきます"
+      translation: "I go to school."
+      accepted: ["i go to school", "gakkou ni ikimasu", "gakko ni ikimasu"]
+      audio_file: "audio/gakkou_ikimasu.wav"
+      duration_ms: 1440
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.4, 0.7, 0.7, 0.4]

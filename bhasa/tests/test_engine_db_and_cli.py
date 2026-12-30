@@ -81,6 +81,64 @@ def test_sync_packs_idempotent_and_preserves_learner_state(conn):
     assert "Atma Level Exam" in levels["n5"]["note"]
 
 
+def test_pack_upgrade_preserves_item_ids_and_fsrs_schedules(conn):
+    # Simulate an older v1.0.0 subset of the ja pack already synced with active FSRS state.
+    ja_v11 = packs.load_pack(packs.PACKS_DIR / "ja" / "pack.yaml")
+    ja_v10 = {
+        k: v
+        for k, v in ja_v11.items()
+        if k not in ("lessons", "content_hash")
+    }
+    ja_v10["version"] = "1.0.0"
+    ja_v10["items"] = [i for i in ja_v11["items"] if i["item_id"] in {"hira.a", "vocab.mizu", "audio.ohayou"}]
+    packs.sync_pack_to_db(conn, ja_v10)
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    due = now + timedelta(days=12)
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into bhasa.fsrs_state
+                    (owner_id, pack_id, item_id, modality, stability, difficulty, reps, lapses, state, last_review_at, due_at)
+                values
+                    ('default', 'ja', 'hira.a', 'writing', 18.5, 4.2, 5, 0, 'review', %s, %s),
+                    ('default', 'ja', 'vocab.mizu', 'practice', 9.0, 5.1, 3, 0, 'review', %s, %s)
+                """,
+                (now - timedelta(days=3), due, now - timedelta(days=2), due),
+            )
+            cur.execute(
+                """
+                insert into bhasa.mined_sentences
+                    (owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id)
+                values
+                    ('default', 'ja', 'passage.asagohan', '水を飲みます。', 'みずをのみます。', 'I drink water.', 'vocab.mizu')
+                """
+            )
+
+    # Upgrade to v1.1.0 shipped packs.
+    packs.sync_packs_dir(conn)
+
+    with conn.cursor() as cur:
+        cur.execute("select version from bhasa.packs where pack_id = 'ja'")
+        assert cur.fetchone()[0] == "1.1.0"
+        cur.execute(
+            "select item_id, stability, reps, due_at from bhasa.fsrs_state where owner_id = 'default' and pack_id = 'ja' order by item_id"
+        )
+        rows = cur.fetchall()
+        assert [(r[0], float(r[1]), int(r[2])) for r in rows] == [
+            ("hira.a", 18.5, 5),
+            ("vocab.mizu", 9.0, 3),
+        ]
+        assert all(r[3] == due for r in rows)
+        cur.execute("select count(*) from bhasa.mined_sentences where owner_id = 'default' and pack_id = 'ja'")
+        assert cur.fetchone()[0] == 1
+
+    profile = diagnostics.build_error_profile(conn, owner_id="default", pack_id="ja", now=now)
+    assert profile["known_item_ids"] == ["hira.a", "vocab.mizu"]
+    assert profile["due_count"] == 0
+
+
 def test_cli_packs_validate_sync_drill_and_diagnose(bhasa_dsn, no_machine_env):
     # Offline validation works with NO database URL configured.
     val = _run_cli(["packs", "validate", "--json"], no_machine_env, dsn_url=None)

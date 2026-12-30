@@ -37,7 +37,7 @@ def _non_empty_str_list(val: Any) -> bool:
     return isinstance(val, list) and bool(val) and all(isinstance(x, str) and x.strip() for x in val)
 
 
-def validate_pack(data: Mapping[str, Any]) -> List[str]:
+def validate_pack(data: Mapping[str, Any], *, base_dir: Optional[Path] = None) -> List[str]:
     """Validate a parsed language pack dict and return all error strings."""
     errors: List[str] = []
     if not isinstance(data, Mapping):
@@ -61,6 +61,11 @@ def validate_pack(data: Mapping[str, Any]) -> List[str]:
     scripts = data.get("scripts")
     if not _non_empty_str_list(scripts):
         errors.append("scripts must be a non-empty list of strings")
+
+    attribution = data.get("attribution")
+    if attribution is not None:
+        if not isinstance(attribution, Mapping) or not isinstance(attribution.get("license"), str) or not attribution["license"].strip():
+            errors.append("attribution must be a mapping with a non-empty license")
 
     morph_rules = data.get("morphology_rules") or {}
     morph_valid = False
@@ -223,6 +228,78 @@ def validate_pack(data: Mapping[str, Any]) -> List[str]:
                     for v in pc
                 ):
                     errors.append(f"{pfx}.payload.pitch_contour: must be numbers in [0.0, 1.0]")
+            if "audio_file" in payload and payload["audio_file"] is not None:
+                audio_file = payload["audio_file"]
+                if not isinstance(audio_file, str) or not audio_file.strip() or Path(audio_file).is_absolute() or ".." in Path(audio_file).parts:
+                    errors.append(f"{pfx}.payload.audio_file: must be a safe relative path")
+                elif base_dir is not None:
+                    resolved_base = base_dir.resolve()
+                    resolved_audio = (resolved_base / audio_file).resolve()
+                    if not resolved_audio.is_relative_to(resolved_base) or not resolved_audio.is_file():
+                        errors.append(f"{pfx}.payload.audio_file: missing asset {audio_file!r}")
+                for attr_key in ("license", "attribution"):
+                    if not isinstance(payload.get(attr_key), str) or not payload[attr_key].strip():
+                        errors.append(f"{pfx}.payload.{attr_key}: required when audio_file is set")
+                if "duration_ms" in payload and payload["duration_ms"] is not None:
+                    dur = payload["duration_ms"]
+                    if not isinstance(dur, int) or isinstance(dur, bool) or dur <= 0:
+                        errors.append(f"{pfx}.payload.duration_ms: must be a positive integer")
+
+    # Cross-reference validation across items and lessons.
+    for item in items:
+        if not isinstance(item, Mapping):
+            continue
+        item_id = item.get("item_id")
+        payload = item.get("payload")
+        if not isinstance(item_id, str) or not isinstance(payload, Mapping):
+            continue
+        pfx = f"items[{item_id}]"
+        for cid in payload.get("confusables") or []:
+            if cid not in seen_ids:
+                errors.append(f"{pfx}.payload.confusables: unknown item_id {cid!r}")
+        for d_idx, dist in enumerate(payload.get("distractors") or []):
+            if isinstance(dist, Mapping) and dist.get("confused_with"):
+                cid = dist["confused_with"]
+                if cid not in seen_ids:
+                    errors.append(f"{pfx}.payload.distractors[{d_idx}].confused_with: unknown item_id {cid!r}")
+        if item.get("kind") == "passage":
+            for t_idx, tok in enumerate(payload.get("tokens") or []):
+                if isinstance(tok, Mapping) and tok.get("item_id"):
+                    tid = tok["item_id"]
+                    if tid not in seen_ids:
+                        errors.append(f"{pfx}.payload.tokens[{t_idx}].item_id: unknown item_id {tid!r}")
+
+    lessons = data.get("lessons")
+    if lessons is not None:
+        if not isinstance(lessons, list) or not lessons:
+            errors.append("lessons must be a non-empty list when present")
+        else:
+            seen_lessons: set[str] = set()
+            for l_idx, lesson in enumerate(lessons):
+                lpfx = f"lessons[{l_idx}]"
+                if not isinstance(lesson, Mapping):
+                    errors.append(f"{lpfx}: must be a mapping")
+                    continue
+                lid = lesson.get("lesson_id")
+                if not isinstance(lid, str) or not lid.strip():
+                    errors.append(f"{lpfx}.lesson_id: must be a non-empty string")
+                elif lid in seen_lessons:
+                    errors.append(f"{lpfx}.lesson_id: duplicate lesson_id {lid!r}")
+                else:
+                    seen_lessons.add(lid)
+                if not isinstance(lesson.get("title"), str) or not lesson["title"].strip():
+                    errors.append(f"{lpfx}.title: must be a non-empty string")
+                if lesson.get("kind") not in ("lesson", "review"):
+                    errors.append(f"{lpfx}.kind: must be 'lesson' or 'review'")
+                if level_set and lesson.get("level") not in level_set:
+                    errors.append(f"{lpfx}.level: {lesson.get('level')!r} not in pack levels {sorted(level_set)}")
+                l_items = lesson.get("item_ids")
+                if not _non_empty_str_list(l_items):
+                    errors.append(f"{lpfx}.item_ids: must be a non-empty list of item_ids")
+                else:
+                    for iid in l_items:
+                        if iid not in seen_ids:
+                            errors.append(f"{lpfx}.item_ids: unknown item_id {iid!r}")
 
     return errors
 
@@ -230,7 +307,7 @@ def validate_pack(data: Mapping[str, Any]) -> List[str]:
 def load_pack(path: Path) -> Dict[str, Any]:
     """Load and validate a YAML pack file, attaching its deterministic ``content_hash``."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    errors = validate_pack(raw)
+    errors = validate_pack(raw, base_dir=path.parent)
     if errors:
         raise PackValidationError(errors, pack_path=path)
     pack = dict(raw)
@@ -261,6 +338,8 @@ def sync_pack_to_db(conn, pack: Mapping[str, Any]) -> Dict[str, Any]:
         "levels": list(pack["levels"]),
         "scripts": list(pack["scripts"]),
         "description": str(pack.get("description", "")),
+        "attribution": dict(pack.get("attribution") or {}),
+        "lessons": list(pack.get("lessons") or []),
         "morphology_rules": dict(pack.get("morphology_rules") or {}),
     }
 

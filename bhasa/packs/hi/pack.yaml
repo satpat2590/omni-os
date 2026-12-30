@@ -1,13 +1,64 @@
 pack_id: hi
 locale: hi
-version: "1.0.0"
+version: "1.1.0"
 title: Hindi Starter Pack
 description: >-
   Original proof-of-engine Hindi pack covering Devanagari script with
   shirorekha stroke vectors, core vocabulary, verb/noun morphology rules,
-  postposition contrast clozes, a graded A1 passage, and pitch-contour audio.
+  postposition contrast clozes, graded A1 passages, and pitch-contour audio.
 levels: [a1, a2]
 scripts: [devanagari]
+attribution:
+  license: CC0-1.0
+  author: Omni OS Bhasa contributors
+  attribution_file: ../ATTRIBUTION.md
+lessons:
+  - lesson_id: lesson_1
+    title: "Lesson 1: Devanagari Foundations & Morning Tea"
+    kind: lesson
+    level: a1
+    description: >-
+      Core vowels and consonants with shirorekha top-bar strokes, everyday
+      vocabulary, regular verb habitual forms, में/की postpositions, and
+      your first graded A1 passage.
+    item_ids:
+      - deva.a
+      - deva.aa
+      - deva.i
+      - deva.ka
+      - deva.na
+      - deva.ma
+      - vocab.subah
+      - vocab.chai
+      - vocab.ghar
+      - vocab.paani
+      - morph.karna
+      - morph.khaana
+      - cloze.postposition_mein
+      - cloze.possessive_kii
+      - audio.namaste
+      - audio.chai_garam_hai
+      - passage.subah_ki_chai
+  - lesson_id: review_1
+    title: "Review 1: Home Study, Postpositions & Polite Imperatives"
+    kind: review
+    level: a1
+    description: >-
+      Follow-up review reinforcing ग/स/प/त script, में vs. पर postposition
+      contrasts, polite -िए/-इए imperatives, and a second graded A1 passage.
+    item_ids:
+      - deva.ga
+      - deva.sa
+      - deva.pa
+      - deva.ta
+      - vocab.kitaab
+      - vocab.mez
+      - vocab.naam
+      - morph.padhna
+      - morph.ladka
+      - cloze.postposition_par
+      - audio.dhanyavaad
+      - passage.ghar_par_padhai
 
 morphology_rules:
   hi.verb.regular:
@@ -172,6 +223,32 @@ items:
         - "M 68 22 L 68 84"
         - "M 18 22 L 84 22"
 
+  - item_id: deva.pa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "प"
+      reading: "pa"
+      accepted: ["pa", "p", "प"]
+      strokes:
+        - "M 30 22 L 30 52 Q 32 64 66 56"
+        - "M 66 22 L 66 84"
+        - "M 18 22 L 84 22"
+
+  - item_id: deva.ta
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "त"
+      reading: "ta"
+      accepted: ["ta", "t", "त"]
+      strokes:
+        - "M 66 48 L 32 48 Q 22 62 34 82"
+        - "M 66 22 L 66 84"
+        - "M 18 22 L 84 22"
+
   # --- Vocabulary ---
   - item_id: vocab.paani
     kind: vocab
@@ -212,6 +289,36 @@ items:
       reading: "chai"
       meaning: "tea"
       accepted: ["tea", "chai", "चाय"]
+
+  - item_id: vocab.subah
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "सुबह"
+      reading: "subah"
+      meaning: "morning"
+      accepted: ["morning", "subah", "सुबह"]
+
+  - item_id: vocab.mez
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "मेज़"
+      reading: "mez"
+      meaning: "table"
+      accepted: ["table", "desk", "mez", "मेज़"]
+
+  - item_id: vocab.naam
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "नाम"
+      reading: "naam"
+      meaning: "name"
+      accepted: ["name", "naam", "nam", "नाम"]
 
   # --- Morphology ---
   - item_id: morph.karna
@@ -281,6 +388,17 @@ items:
       distractors:
         - {text: "पर", confused_with: "cloze.postposition_par", error_tag: "postposition_mein_par"}
 
+  - item_id: cloze.postposition_par
+    kind: cloze
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "किताब मेज़ ___ है।"
+      accepted: ["पर", "par"]
+      translation: "The book is on the table."
+      distractors:
+        - {text: "में", confused_with: "cloze.postposition_mein", error_tag: "postposition_mein_par"}
+
   - item_id: cloze.possessive_kii
     kind: cloze
     level: a1
@@ -292,7 +410,7 @@ items:
       distractors:
         - {text: "का", error_tag: "gender_agreement"}
 
-  # --- Graded Reading Passage ---
+  # --- Graded Reading Passages ---
   - item_id: passage.subah_ki_chai
     kind: passage
     level: a1
@@ -301,16 +419,41 @@ items:
       title: "सुबह की चाय"
       translation: "In the morning I drink tea at home and read a book."
       tokens:
-        - {surface: "सुबह", reading: "subah", gloss: "morning"}
+        - {surface: "सुबह", reading: "subah", gloss: "morning", item_id: vocab.subah}
         - {surface: "की", reading: "kii", gloss: "of (fem.)", item_id: cloze.possessive_kii}
         - {surface: "चाय", reading: "chai", gloss: "tea", item_id: vocab.chai}
         - {surface: "घर", reading: "ghar", gloss: "home", item_id: vocab.ghar}
         - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
         - {surface: "किताब", reading: "kitaab", gloss: "book", item_id: vocab.kitaab}
-        - {surface: "पढ़ना", reading: "padhna", gloss: "read", item_id: morph.padhna}
+        - {surface: "पढ़ता हूँ", reading: "padhta hoon", gloss: "I read (masc.)", item_id: morph.padhna}
       questions:
         - {prompt: "Which drink is mentioned?", accepted: ["tea", "chai", "चाय"]}
         - {prompt: "What does the learner read?", accepted: ["book", "kitaab", "kitab", "किताब"]}
+
+  - item_id: passage.ghar_par_padhai
+    kind: passage
+    level: a1
+    soul_tree_node: mental/languages/hindi/reading
+    payload:
+      title: "घर पर पढ़ाई"
+      translation: "A book is on the table. I drink water and read at home."
+      tokens:
+        - {surface: "मेज़", reading: "mez", gloss: "table", item_id: vocab.mez}
+        - {surface: "पर", reading: "par", gloss: "on", item_id: cloze.postposition_par}
+        - {surface: "किताब", reading: "kitaab", gloss: "book", item_id: vocab.kitaab}
+        - {surface: "है", reading: "hai", gloss: "is"}
+        - {surface: "।", reading: "।", gloss: ""}
+        - {surface: "मैं", reading: "main", gloss: "I"}
+        - {surface: "घर", reading: "ghar", gloss: "home", item_id: vocab.ghar}
+        - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
+        - {surface: "पानी", reading: "paani", gloss: "water", item_id: vocab.paani}
+        - {surface: "पीता हूँ", reading: "piita hoon", gloss: "I drink"}
+        - {surface: "और", reading: "aur", gloss: "and"}
+        - {surface: "पढ़ता हूँ", reading: "padhta hoon", gloss: "I read", item_id: morph.padhna}
+        - {surface: "।", reading: "।", gloss: ""}
+      questions:
+        - {prompt: "Where is the book?", accepted: ["on the table", "table", "mez", "मेज़"]}
+        - {prompt: "What does the speaker drink?", accepted: ["water", "paani", "pani", "पानी"]}
 
   # --- Pitch-Contour Audio ---
   - item_id: audio.namaste
@@ -322,4 +465,41 @@ items:
       reading: "namaste, aap kaise hain?"
       translation: "Hello, how are you?"
       accepted: ["hello how are you", "namaste how are you", "namaste"]
+      audio_file: "audio/namaste.wav"
+      duration_ms: 1400
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
       pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]
+
+  - item_id: audio.dhanyavaad
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "धन्यवाद, मैं ठीक हूँ।"
+      reading: "dhanyavaad, main thiik hoon."
+      translation: "Thank you, I am fine."
+      accepted: ["thank you i am fine", "dhanyavaad", "thank you"]
+      audio_file: "audio/dhanyavaad.wav"
+      duration_ms: 1400
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      pitch_contour: [0.4, 0.6, 0.5, 0.4, 0.6, 0.7, 0.4]
+
+  - item_id: audio.chai_garam_hai
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "सुबह की चाय गरम है।"
+      reading: "subah kii chai garam hai."
+      translation: "The morning tea is hot."
+      accepted: ["the morning tea is hot", "morning tea is hot", "subah ki chai garam hai"]
+      audio_file: "audio/chai_garam_hai.wav"
+      duration_ms: 1400
+      recording_kind: "pitch_reference"
+      license: "CC0-1.0"
+      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
