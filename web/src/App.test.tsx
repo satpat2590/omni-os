@@ -75,12 +75,25 @@ const CAPS_WITH_RAGA: HostCapabilities = {
 describe("App", () => {
   afterEach(async () => {
     cleanup();
+    window.history.replaceState({}, "", "/");
     setPlatformForTest(null);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     await clearAll();
   });
 
+  it.each([OWNER_CONN, undefined])("keeps the exam link behind pairing ($name)", async (connection) => {
+    window.history.replaceState({}, "", "/app/#/exams?exam=japanese&level=n5");
+    setPlatformForTest({ ...createWebPlatformBridge(), loadConnection: async () => connection });
+    vi.stubGlobal("fetch", async () => Response.json([]));
+    const list = vi.spyOn(api, "listExams").mockResolvedValue([]);
+    render(<App />);
+    if (connection) await waitFor(() => expect(list).toHaveBeenCalled());
+    else {
+      await screen.findByRole("heading", { level: 1 });
+      expect(list).not.toHaveBeenCalled();
+    }
+  });
   async function renderTree() {
     setPlatformForTest({ ...createWebPlatformBridge(), loadConnection: async () => OWNER_CONN });
     vi.stubGlobal("fetch", async () => Response.json([]));

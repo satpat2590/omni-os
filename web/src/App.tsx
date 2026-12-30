@@ -154,7 +154,13 @@ export function App() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const [calendar, setCalendar] = useState<CalendarView>({ mode: "List", day: new Date() });
-  const [view, setView] = useState<View>({ name: "tree" });
+  const [examLink] = useState(() => {
+    const hash = window.location.hash;
+    if (!/^#\/exams(?:\?|$)/.test(hash)) return null;
+    const params = new URLSearchParams(hash.slice("#/exams".length));
+    return { exam: params.get("exam"), level: params.get("level") };
+  });
+  const [view, setView] = useState<View>({ name: examLink ? "exams" : "tree" });
   const [theme, setTheme] = useState<"dark" | "light">(loadInitialTheme);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(loadInitialRailCollapsed);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
@@ -439,7 +445,7 @@ export function App() {
             await reloadProfiles();
             setAddingHostProfile(false);
             setRevoked(false);
-            setView({ name: "tree" });
+            setView({ name: !addingHostProfile && examLink ? "exams" : "tree" });
             setConn(paired);
           }}
         />
@@ -1172,6 +1178,7 @@ export function App() {
 
           {view.name === "exams" && (
             <Exams
+              requested={examLink}
               key={`${hostScope(conn)}:${examsRound}`}
               conn={conn}
               onFinished={() => void refresh(conn)}
