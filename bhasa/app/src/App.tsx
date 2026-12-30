@@ -1,0 +1,57 @@
+import { useCallback, useEffect, useState } from "react";
+import { NavShell } from "./components/NavShell";
+import { useHashRoute } from "./lib/router";
+import { loadSessionState, type SessionState } from "./lib/session";
+import { AboutScreen } from "./screens/AboutScreen";
+import { ConnectScreen } from "./screens/ConnectScreen";
+import { PackDetailScreen } from "./screens/PackDetailScreen";
+import { PacksScreen } from "./screens/PacksScreen";
+
+const INITIAL_STATE: SessionState = {
+  phase: "loading",
+  mounted: false,
+  connection: null,
+  packs: [],
+  diagnostics: null,
+  error: null,
+  cachedAt: null,
+};
+
+export function App() {
+  const [route, navigate] = useHashRoute();
+  const [session, setSession] = useState<SessionState>(INITIAL_STATE);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    const next = await loadSessionState();
+    setSession(next);
+    setRefreshing(false);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return (
+    <NavShell
+      route={route}
+      phase={session.phase}
+      mounted={session.mounted}
+      hostLabel={session.connection?.bridge ?? null}
+      refreshing={refreshing}
+      onRefresh={() => void refresh()}
+    >
+      {route.name === "packs" && <PacksScreen session={session} onRetry={() => void refresh()} />}
+      {route.name === "pack" && <PackDetailScreen packId={route.packId} session={session} />}
+      {route.name === "connect" && (
+        <ConnectScreen
+          session={session}
+          onConnected={refresh}
+          onNavigatePacks={() => navigate({ name: "packs" })}
+        />
+      )}
+      {route.name === "about" && <AboutScreen />}
+    </NavShell>
+  );
+}

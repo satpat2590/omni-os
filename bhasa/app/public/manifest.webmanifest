@@ -1,0 +1,19 @@
+{
+  "name": "Bhasa Studio",
+  "short_name": "Bhasa",
+  "description": "Zero-AI deterministic language and linguistics studio for Omni OS.",
+  "id": "org.omnios.bhasa",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101110",
+  "theme_color": "#101110",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
