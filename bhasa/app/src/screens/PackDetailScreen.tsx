@@ -1,5 +1,6 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Lesson } from "../components/Lesson";
+import { Reader } from "../components/Reader";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -84,6 +85,18 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               </ul>
             )}
           </div>
+          {session.connection && (
+            <Reader
+              key={JSON.stringify([
+                "reader",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+            />
+          )}
         </>
       )}
     </section>
