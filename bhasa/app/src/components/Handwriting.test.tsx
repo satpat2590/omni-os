@@ -64,4 +64,15 @@ it.each(["hi", "ja"])("scales and submits completed strokes for %s", async (pack
     ],
   });
   expect(onSaved).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText("Clear"));
+  fetcher.mockResolvedValueOnce(
+    Response.json({
+      results: [{ stroke_evaluation: { score: 40, correct: false, feedback: "Reversed stroke." } }],
+    }),
+  );
+  fireEvent.pointerDown(canvas, end);
+  fireEvent.pointerUp(canvas, start);
+  fireEvent.click(screen.getByText("Check strokes"));
+  expect(await screen.findByText(/Try again.*Reversed stroke/)).toBeVisible();
+  expect(onSaved).toHaveBeenCalledTimes(2);
 });
