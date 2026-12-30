@@ -56,6 +56,7 @@ def compute_encoder_id(encoder: Any) -> str:
                 if st.st_size > 65536:
                     fh.seek(max(0, st.st_size - 65536))
                     h.update(fh.read(65536))
+            h.update((encoder.nlp_dir / "tokenizer.json").read_bytes())  # it changes the vectors too
             return f"onnx:{h.hexdigest()[:16]}"
         except OSError:
             return f"onnx:{encoder.nlp_dir}"
@@ -80,18 +81,20 @@ def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str
             cached = np.load(path, allow_pickle=False)
             if cached.shape[0] == len(texts):
                 return cached
-        except (OSError, ValueError):
+        except (OSError, ValueError, EOFError):  # missing or damaged: encode again and replace it
             pass
     vectors = normalize(encoder.encode(list(texts)))
     if path is not None:
+        tmp = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
             with os.fdopen(fd, "wb") as handle:
                 np.save(handle, vectors)
             os.replace(tmp, path)
-        except OSError:
-            pass  # a read-only cache only costs time
+        except OSError:  # a read-only or full cache only costs time
+            if tmp:
+                Path(tmp).unlink(missing_ok=True)
     return vectors
 
 
