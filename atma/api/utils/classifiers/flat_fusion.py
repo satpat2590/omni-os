@@ -22,6 +22,7 @@ import math
 import os
 import re
 import tempfile
+import zipfile
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -81,7 +82,7 @@ def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str
             cached = np.load(path, allow_pickle=False)
             if cached.shape[0] == len(texts):
                 return cached
-        except (OSError, ValueError, EOFError):  # missing or damaged: encode again and replace it
+        except (OSError, ValueError, EOFError, zipfile.BadZipFile):  # missing or damaged: encode again and replace it
             pass
     vectors = normalize(encoder.encode(list(texts)))
     if path is not None:

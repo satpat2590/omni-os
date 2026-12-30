@@ -413,7 +413,7 @@ def test_detector_reuses_its_bank_vectors_from_the_disk_cache(tmp_path):
     assert changed.encoded == 1
 
 
-@pytest.mark.parametrize("damaged", [b"", b"not a numpy file"])
+@pytest.mark.parametrize("damaged", [b"", b"not a numpy file", b"PK\x03\x04 not a zip"])
 def test_detector_replaces_a_damaged_cache_file(tmp_path, damaged):
     bank = dict(prototypes=["Wash the dishes"], growth=["Practice guitar"])
     errand_mod.ErrandDetector(_CountingEncoder(), cache_dir=tmp_path, **bank)
