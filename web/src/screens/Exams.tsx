@@ -41,10 +41,12 @@ function sessionTitle(exam: Exam, s: { kind: string; level: string; skill?: stri
 
 /** Level exams: find your level in a subject, sit one level, or check one skill. */
 export function Exams({
+  requested,
   conn,
   onFinished,
   onSitting,
 }: {
+  requested?: { exam: string | null; level: string | null } | null;
   conn: Connection;
   onFinished: () => void;
   onSitting?: (sitting: boolean) => void;
@@ -131,24 +133,28 @@ export function Exams({
               Loading…
             </p>
           )}
-          {exams?.map((e) => (
-            <Overview
-              key={e.id}
-              exam={e}
-              busy={busy}
-              canSit={can(conn, "confirm")}
-              onStart={(body) =>
-                run(async () =>
-                  api.startExam(conn, {
-                    exam: e.id,
-                    audio: !e.speech || (await findVoice(e.speech)) !== null,
-                    ...body,
-                  }),
-                )
-              }
-              onOpen={(id) => run(() => api.getExam(conn, id))}
-            />
-          ))}
+          {exams
+            ?.slice()
+            .sort((a, b) => Number(b.id === requested?.exam) - Number(a.id === requested?.exam))
+            .map((e) => (
+              <Overview
+                key={e.id}
+                requestedLevel={e.id === requested?.exam ? requested.level : null}
+                exam={e}
+                busy={busy}
+                canSit={can(conn, "confirm")}
+                onStart={(body) =>
+                  run(async () =>
+                    api.startExam(conn, {
+                      exam: e.id,
+                      audio: !e.speech || (await findVoice(e.speech)) !== null,
+                      ...body,
+                    }),
+                  )
+                }
+                onOpen={(id) => run(() => api.getExam(conn, id))}
+              />
+            ))}
         </>
       )}
     </div>
@@ -156,12 +162,14 @@ export function Exams({
 }
 
 function Overview({
+  requestedLevel,
   exam,
   busy,
   canSit,
   onStart,
   onOpen,
 }: {
+  requestedLevel: string | null;
   exam: Exam;
   busy: boolean;
   canSit: boolean;
@@ -172,7 +180,7 @@ function Overview({
   const onlyLevel = exam.levels.length === 1 ? exam.levels[0] : undefined;
   // Practise the level above the one already passed.
   const upNext = exam.levels[exam.levels.findIndex((l) => l.id === exam.level) + 1] ?? exam.levels.at(-1);
-  const [level, setLevel] = useState(upNext?.id);
+  const [level, setLevel] = useState(exam.levels.find((l) => l.id === requestedLevel)?.id ?? upNext?.id);
   const checkLevel = exam.levels.find((l) => l.id === level);
   const blocked = busy || !canSit || Boolean(exam.open_session);
   const untested = exam.skills
@@ -230,7 +238,10 @@ function Overview({
           <li key={l.id} className="py-3" style={hairline}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{l.name}</div>
+                <div className="font-medium">
+                  {l.name}
+                  {l.id === requestedLevel && <span className="studio-cap ml-2">From Bhasa</span>}
+                </div>
                 <p className="text-sm" style={secondary}>
                   {l.description}
                 </p>
