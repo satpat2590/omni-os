@@ -277,6 +277,16 @@ def submit_bhasa_session(
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
+                    "select pack_id, manifest from bhasa.packs where pack_id = %s",
+                    (pack_id,),
+                )
+                pack_row = cur.fetchone()
+                if not pack_row:
+                    raise NotFound(f"Unknown Bhasa pack: {pack_id}")
+                manifest = pack_row[1] or {}
+                morph_rules = dict(manifest.get("morphology_rules") or {})
+
+                cur.execute(
                     """
                     insert into bhasa.sessions
                         (session_id, owner_id, pack_id, dharma_task_id, modality, started_at, finished_at, item_count, correct_count, meta)
@@ -302,16 +312,6 @@ def submit_bhasa_session(
                             detail="Bhasa session conflict: payload does not match existing session.",
                         )
                     return dict(meta["receipt"]), True
-
-                cur.execute(
-                    "select pack_id, manifest from bhasa.packs where pack_id = %s",
-                    (pack_id,),
-                )
-                pack_row = cur.fetchone()
-                if not pack_row:
-                    raise NotFound(f"Unknown Bhasa pack: {pack_id}")
-                manifest = pack_row[1] or {}
-                morph_rules = dict(manifest.get("morphology_rules") or {})
 
                 item_ids = list({a.item_id for a in parsed_attempts})
                 cur.execute(

@@ -216,6 +216,19 @@ async def test_bhasa_rest_session_dokim_handoff_and_guide_mcp(bridge, clean_db, 
         assert rec["normalized"]["mastery"] is False
         assert rec["normalized"]["participation"] is True
 
+        # Unknown pack returns 404 rather than a foreign-key 500.
+        unknown_pack = await client.post(
+            "/api/bhasa/sessions",
+            headers=_auth(owner_tok),
+            json={
+                "session_id": "test-bhasa-unknown-pack",
+                "pack_id": "zz",
+                "modality": "practice",
+                "attempts": [{"item_id": "vocab.mizu", "response": "water"}],
+            },
+        )
+        assert unknown_pack.status_code == 404
+
         # Duplicate session_id with identical payload returns durable receipt (lost-response retry).
         assert data["replayed"] is False
         assert data["refresh_due_items"]["path"] == "/api/bhasa/drill?pack=ja"
