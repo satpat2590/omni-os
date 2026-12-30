@@ -91,8 +91,24 @@ Bhasa ships its own standalone, mobile-first React + Vite PWA in `bhasa/app/`, 1
      `bhasa/app/dist/` via `AppFiles`), automatically detecting and reusing Omni's same-origin
      host session while keeping `web/` thin (`BhasaDomain.tsx` launcher card).
   2. **Started directly** as a standalone installable PWA on phone, tablet, or desktop.
-  3. **Wrapped by Tauri 2** (`org.omnios.bhasa`, desktop macOS/Windows/Linux and mobile iOS/Android
-     targets in follow-up packaging cards) for native audio/microphone and offline storage.
+  3. **Wrapped by Tauri 2** (`bhasa/app/src-tauri/`, identifier `org.omnios.bhasa`, product name
+     `Bhasa`) for desktop macOS (`Bhasa.app`), Windows (`Bhasa.exe`), and Linux (`bhasa`), matching
+     Omni Desktop's allowlisted launcher contract (`web/src-tauri/src/launcher.rs` passes
+     `OMNI_HOST_URL`). Desktop builds validate bridge origins (`https://` or loopback `http://`)
+     and store credentials exclusively in the OS keychain (`org.omnios.bhasa`).
+
+### Desktop build commands (`bhasa/app/`)
+
+```bash
+# macOS (produces Bhasa.app / .dmg under bhasa/app/src-tauri/target/release/bundle/)
+cd bhasa/app && npm ci && npx @tauri-apps/cli build --bundles app,dmg
+
+# Windows (produces Bhasa.exe / NSIS & MSI installers)
+cd bhasa/app && npm ci && npx @tauri-apps/cli build --bundles nsis,msi
+
+# Rust shell unit tests
+cd bhasa/app/src-tauri && cargo test
+```
 
 ## Data model (`bhasa/migrations/001_bhasa.sql`)
 
