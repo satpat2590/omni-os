@@ -15,6 +15,10 @@ interface PackDetailScreenProps {
 
 export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenProps) {
   const pack = session.packs.find((p) => p.pack_id === packId);
+  const backup =
+    session.connection && pack && session.diagnostics?.owner_id != null
+      ? { scope: learner(session.connection, session.diagnostics.owner_id), hash: pack.content_hash }
+      : undefined;
   const hints = session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === packId) ?? [];
 
   return (
@@ -68,14 +72,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           )}
           {session.connection && (
             <Lesson
-              backup={
-                session.diagnostics?.owner_id != null
-                  ? {
-                      scope: learner(session.connection, session.diagnostics.owner_id),
-                      hash: pack.content_hash,
-                    }
-                  : undefined
-              }
+              backup={backup}
               key={JSON.stringify([
                 session.connection.bridge,
                 session.connection.connectionId,
@@ -131,8 +128,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           </div>
           {session.connection && (
             <Reader
+              backup={backup}
+              onQueued={onSaved}
               key={JSON.stringify([
                 "reader",
+                backup?.scope,
+                backup?.hash,
                 session.connection.bridge,
                 session.connection.connectionId,
                 packId,
