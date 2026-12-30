@@ -93,3 +93,29 @@ it("filters other modalities and refreshes an empty queue", async () => {
   await user.click(await screen.findByText("Check again"));
   expect(await screen.findByText("Fill ___")).toBeVisible();
 });
+
+it("links only a chosen active language task to the submission", async () => {
+  const user = userEvent.setup();
+  const path = [{ path: ["languages", "japanese"] }];
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json([
+        { id: 32, title: "Study", is_active: true, soul_tree_paths: path },
+        { id: 33, title: "Archived", is_active: false, soul_tree_paths: path },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ queue: [{ kind: "vocab", item_id: "water", item: { payload: { written: "水" } } }] }),
+    )
+    .mockResolvedValueOnce(Response.json({ correct_count: 1, results: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<Lesson conn={conn} pack="ja" onSaved={vi.fn()} />);
+  await user.click(screen.getByText("Link a Dharma task"));
+  await user.selectOptions(await screen.findByRole("combobox"), "32");
+  expect(screen.queryByText("Archived")).toBeNull();
+  await user.click(screen.getByText("Start lesson"));
+  await user.type(await screen.findByRole("textbox"), "water{Enter}");
+  await screen.findByText(/Saved ·/);
+  expect(JSON.parse(fetcher.mock.calls[2]?.[1].body).dharma_task_id).toBe(32);
+});

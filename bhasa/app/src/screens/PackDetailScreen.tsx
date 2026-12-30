@@ -1,5 +1,6 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Lesson } from "../components/Lesson";
+import { StudyContext } from "../components/StudyContext";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -48,6 +49,20 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             </div>
           </div>
 
+          {session.connection && (
+            <StudyContext
+              key={JSON.stringify([
+                "study",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+              profile={session.diagnostics}
+              refresh={onSaved}
+            />
+          )}
           {session.connection && (
             <Lesson
               key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}

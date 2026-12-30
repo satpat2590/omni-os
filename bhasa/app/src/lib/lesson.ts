@@ -19,6 +19,7 @@ export interface Submission {
   pack_id: string;
   modality: string;
   attempts: Attempt[];
+  dharma_task_id?: number;
 }
 export interface Receipt {
   correct_count: number;
