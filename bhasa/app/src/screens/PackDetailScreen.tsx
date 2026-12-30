@@ -2,7 +2,9 @@ import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Handwriting } from "../components/Handwriting";
 import { Lesson } from "../components/Lesson";
 import { Reader } from "../components/Reader";
+import { Shadowing } from "../components/Shadowing";
 import { StudyContext } from "../components/StudyContext";
+import { learner } from "../lib/outbox";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -14,6 +16,10 @@ interface PackDetailScreenProps {
 
 export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenProps) {
   const pack = session.packs.find((p) => p.pack_id === packId);
+  const backup =
+    session.connection && pack && session.diagnostics?.owner_id != null
+      ? { scope: learner(session.connection, session.diagnostics.owner_id), hash: pack.content_hash }
+      : undefined;
   const hints = session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === packId) ?? [];
 
   return (
@@ -67,7 +73,14 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           )}
           {session.connection && (
             <Lesson
-              key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}
+              backup={backup}
+              key={JSON.stringify([
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+                pack.content_hash,
+                session.diagnostics?.owner_id,
+              ])}
               conn={session.connection}
               pack={packId}
               onSaved={onSaved}
@@ -116,8 +129,24 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           </div>
           {session.connection && (
             <Reader
+              backup={backup}
+              onQueued={onSaved}
               key={JSON.stringify([
                 "reader",
+                backup?.scope,
+                backup?.hash,
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+            />
+          )}
+          {session.connection && (
+            <Shadowing
+              key={JSON.stringify([
+                "audio",
                 session.connection.bridge,
                 session.connection.connectionId,
                 packId,

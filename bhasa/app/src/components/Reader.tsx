@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { callAuthed } from "../lib/api";
-import type { HostConnection } from "../lib/storage";
+import { callAuthed, OfflineError } from "../lib/api";
+import { enqueue, pending } from "../lib/outbox";
+import { bhasaKv, type HostConnection } from "../lib/storage";
 
 interface Token {
   surface: string;
@@ -23,7 +24,7 @@ export interface Sentence {
   target_item_id?: string;
 }
 interface Saved extends Sentence {
-  id: number;
+  id: number | string;
 }
 
 export function sentences(tokens: Token[]) {
@@ -40,7 +41,18 @@ function join(tokens: Token[], pack: string, key: "surface" | "reading") {
     .join(pack === "ja" ? "" : " ")
     .replace(/ +([।.!?])/gu, "$1");
 }
-export function Reader({ conn, pack }: { conn: HostConnection; pack: string }) {
+export function Reader({
+  conn,
+  pack,
+  backup,
+  onQueued,
+}: {
+  conn: HostConnection;
+  pack: string;
+  backup?: { scope: string; hash: string };
+  onQueued?: () => void;
+}) {
+  const cacheKey = JSON.stringify(["reader", backup?.scope, pack, backup?.hash]);
   const [passages, setPassages] = useState<Passage[]>([]);
   const [selected, setSelected] = useState(0);
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -69,7 +81,34 @@ export function Reader({ conn, pack }: { conn: HostConnection; pack: string }) {
         `/api/bhasa/mined-sentences?pack=${encodeURIComponent(pack)}&limit=100`,
       );
       setSaved(list.items);
+      if (backup) await bhasaKv.set(cacheKey, { passages: found, saved: list.items });
     } catch (e) {
+      if (backup && e instanceof OfflineError) {
+        try {
+          const cache = await bhasaKv.get<{ passages: Passage[]; saved: Saved[] }>(cacheKey);
+          if (cache) {
+            const notes = [...cache.saved];
+            for (const row of await pending(backup.scope)) {
+              const note = row.payload;
+              if (
+                "sentence" in note &&
+                note.pack_id === pack &&
+                row.hash === backup.hash &&
+                !notes.some((n) => n.sentence === note.sentence)
+              ) {
+                notes.push({ ...note, id: row.id, reading: note.reading ?? "" });
+              }
+            }
+            setPassages(cache.passages);
+            setSaved(notes);
+            setMessage("Offline · saved copy");
+            return;
+          }
+        } catch {
+          setMessage("Could not load cached reading.");
+          return;
+        }
+      }
       setMessage(String(e));
     } finally {
       setBusy(false);
@@ -80,10 +119,21 @@ export function Reader({ conn, pack }: { conn: HostConnection; pack: string }) {
     setMessage("");
     try {
       const row = await callAuthed<Saved>(conn, "POST", "/api/bhasa/mined-sentences", body);
-      setSaved((rows) => [row, ...rows.filter((r) => r.id !== row.id)]);
+      const next = [row, ...saved.filter((r) => r.sentence !== row.sentence)];
+      setSaved(next);
+      if (backup) await bhasaKv.set(cacheKey, { passages, saved: next });
       setMessage("Saved for review.");
     } catch (e) {
-      setMessage(String(e));
+      if (backup && e instanceof OfflineError) {
+        try {
+          const note = await enqueue(backup.scope, backup.hash, body);
+          setSaved((rows) => [{ ...body, id: note.id }, ...rows]);
+          setMessage("Saved on device. Reconnect to sync.");
+          onQueued?.();
+        } catch {
+          setMessage("Could not save on device. Check available storage.");
+        }
+      } else setMessage(String(e));
     } finally {
       setBusy(false);
     }
