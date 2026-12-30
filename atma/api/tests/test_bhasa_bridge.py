@@ -498,3 +498,53 @@ async def test_bhasa_study_materials_assets_and_sentence_mining(bridge, clean_db
         del_r = await client.delete(f"/api/bhasa/mined-sentences/{saved['id']}", headers=_auth(owner_tok))
         assert del_r.status_code == 200
         assert del_r.json()["deleted"] is True
+
+
+@pytest.mark.asyncio
+async def test_two_devices_review_same_new_card_and_mine_once(bridge, clean_db, bhasa_dsn, tmp_path):
+    """Two independent writes must both survive, even when the card has no row yet."""
+    import bhasa_routes as routes
+
+    tokens = [connections.issue(name, ["read", "manage", "confirm"])[1] for name in ("first", "second")]
+    context = routes.bhasa_env_var.set(_isolated_env(tmp_path, BHASA_DATABASE_URL=bhasa_dsn))
+    verification = psycopg2.connect(bhasa_dsn)
+    try:
+        routes.sync_bhasa_packs(tokens[0], "ja")
+        # Widen the read/insert race on this disposable database, including for the first review.
+        with verification, verification.cursor() as cur:
+            cur.execute("""
+                create function delay_insert() returns trigger language plpgsql as $$
+                begin perform pg_sleep(0.15); return new; end $$;
+                create trigger slow_review before insert on bhasa.fsrs_state
+                    for each row execute function delay_insert();
+                create trigger slow_mine before insert on bhasa.mined_sentences
+                    for each row execute function delay_insert();
+            """)
+
+        async def review(index):
+            return await asyncio.to_thread(
+                routes.submit_bhasa_session, tokens[index], "ja",
+                [{"item_id": "vocab.mizu", "response": "water"}],
+                session_id=f"device-{index}",
+            )
+
+        results = await asyncio.gather(review(0), review(1))
+        assert all(not r["replayed"] for r in results)
+        assert (await review(0))["replayed"]
+        with verification.cursor() as cur:
+            cur.execute("select count(*) from bhasa.attempts")
+            assert cur.fetchone()[0] == 2
+            cur.execute("select reps from bhasa.fsrs_state where item_id = 'vocab.mizu'")
+            assert cur.fetchone()[0] == 2
+        with clean_db.cursor() as cur:
+            cur.execute("select count(*) as n from public.plugin_records where plugin_id = 'bhasa'")
+            assert cur.fetchone()["n"] == 2
+        notes = await asyncio.gather(*(
+            asyncio.to_thread(routes.create_bhasa_mined_sentence, token, "ja", "水を飲みます。")
+            for token in tokens
+        ))
+        assert notes[0]["id"] == notes[1]["id"]
+        assert sorted(note["duplicate"] for note in notes) == [False, True]
+    finally:
+        routes.bhasa_env_var.reset(context)
+        verification.close()
