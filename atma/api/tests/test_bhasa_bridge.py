@@ -360,3 +360,141 @@ async def test_bhasa_rest_session_dokim_handoff_and_guide_mcp(bridge, clean_db, 
     tool_names = {t.name for t in tools}
     assert "bhasa_error_profile" in tool_names
     assert "bhasa_pin_focus" in tool_names
+
+
+@pytest.mark.asyncio
+async def test_bhasa_study_materials_assets_and_sentence_mining(bridge, clean_db, bhasa_dsn, tmp_path):
+    _, owner_tok = connections.issue("owner", ["read", "manage", "confirm"])
+    _, second_client_tok = connections.issue("owner-tablet", ["read"])
+    _, read_tok = connections.issue("reader", ["read"])
+
+    env = _isolated_env(tmp_path, BHASA_DATABASE_URL=bhasa_dsn)
+    server = bridge.build_server()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=bridge.http_app(server, env)),
+        base_url=BASE,
+    ) as client:
+        sync_resp = await client.post("/api/bhasa/packs/sync", headers=_auth(owner_tok), json={})
+        assert sync_resp.status_code == 200
+
+        # Unknown pack materials -> 404.
+        assert (await client.get("/api/bhasa/packs/zz", headers=_auth(read_tok))).status_code == 404
+
+        # Seed one stabilized item so passage annotation hides its gloss.
+        owner_id = str(connections.owner_id())
+        c_seed = psycopg2.connect(bhasa_dsn)
+        try:
+            with c_seed:
+                with c_seed.cursor() as cur:
+                    cur.execute(
+                        """
+                        insert into bhasa.fsrs_state
+                            (owner_id, pack_id, item_id, modality, stability, difficulty, reps, lapses, state)
+                        values
+                            (%s, 'ja', 'vocab.mizu', 'practice', 14.0, 4.5, 4, 0, 'review')
+                        on conflict do nothing
+                        """,
+                        (owner_id,),
+                    )
+        finally:
+            c_seed.close()
+
+        # Fetch full study materials bundle.
+        mat_r = await client.get("/api/bhasa/packs/ja", headers=_auth(read_tok))
+        assert mat_r.status_code == 200, mat_r.text
+        mat = mat_r.json()
+        assert mat["pack_id"] == "ja"
+        assert mat["version"] == "1.1.0"
+        assert mat["bundle_version"].startswith("1.1.0:sha256:")
+        assert len(mat["manifest"]["lessons"]) >= 2
+        assert "ja.verb.ichidan" in mat["manifest"]["morphology_rules"]
+        items_by_id = {i["item_id"]: i for i in mat["items"]}
+        assert items_by_id["audio.ohayou"]["asset_url"] == "/api/bhasa/packs/ja/assets/audio/ohayou.wav"
+        passage_tokens = items_by_id["passage.asagohan"]["annotated"]["tokens"]
+        mizu_tok = next(t for t in passage_tokens if t.get("item_id") == "vocab.mizu")
+        assert mizu_tok["known"] is True
+        assert mizu_tok["show_gloss"] is False
+
+        # Fetch audio asset + reject traversal/pack.yaml/missing.
+        wav_r = await client.get("/api/bhasa/packs/ja/assets/audio/ohayou.wav", headers=_auth(read_tok))
+        assert wav_r.status_code == 200
+        assert wav_r.content[:4] == b"RIFF"
+        assert (await client.get("/api/bhasa/packs/ja/assets/pack.yaml", headers=_auth(read_tok))).status_code == 404
+        assert (await client.get("/api/bhasa/packs/ja/assets/../hi/pack.yaml", headers=_auth(read_tok))).status_code == 404
+        assert (await client.get("/api/bhasa/packs/ja/assets/audio/nope.wav", headers=_auth(read_tok))).status_code == 404
+
+        # Sentence mining: read-only refused, invalid pack/item -> 404, valid save -> 201.
+        mine_body = {
+            "pack_id": "ja",
+            "sentence": "水を飲みます。",
+            "reading": "みずをのみます。",
+            "translation": "I drink water.",
+            "source_ref": "passage.asagohan",
+            "target_item_id": "vocab.mizu",
+        }
+        assert (await client.post("/api/bhasa/mined-sentences", headers=_auth(read_tok), json=mine_body)).status_code == 403
+        assert (
+            await client.post(
+                "/api/bhasa/mined-sentences",
+                headers=_auth(owner_tok),
+                json={**mine_body, "pack_id": "zz"},
+            )
+        ).status_code == 404
+        assert (
+            await client.post(
+                "/api/bhasa/mined-sentences",
+                headers=_auth(owner_tok),
+                json={**mine_body, "target_item_id": "vocab.nope"},
+            )
+        ).status_code == 404
+
+        saved_r = await client.post("/api/bhasa/mined-sentences", headers=_auth(owner_tok), json=mine_body)
+        assert saved_r.status_code == 201, saved_r.text
+        saved = saved_r.json()
+        assert saved["duplicate"] is False
+        assert saved["review_card"]["reviewable"] is True
+        assert saved["review_card"]["prompt"] == "水を飲みます。"
+
+        # Duplicate save returns existing row idempotently.
+        dup_r = await client.post("/api/bhasa/mined-sentences", headers=_auth(owner_tok), json=mine_body)
+        assert dup_r.status_code == 201
+        assert dup_r.json()["duplicate"] is True
+        assert dup_r.json()["id"] == saved["id"]
+
+        # Shared pack data remains untouched.
+        mat_after = (await client.get("/api/bhasa/packs/ja", headers=_auth(read_tok))).json()
+        assert mat_after["item_count"] == mat["item_count"]
+        assert mat_after["content_hash"] == mat["content_hash"]
+
+        # Seed a mined sentence owned by another user to verify owner isolation.
+        c_iso = psycopg2.connect(bhasa_dsn)
+        try:
+            with c_iso:
+                with c_iso.cursor() as cur:
+                    cur.execute(
+                        """
+                        insert into bhasa.mined_sentences
+                            (owner_id, pack_id, source_ref, sentence, translation)
+                        values ('999999', 'ja', 'other', '他人の文', 'Other owner sentence')
+                        returning id
+                        """
+                    )
+                    other_id = cur.fetchone()[0]
+        finally:
+            c_iso.close()
+
+        # Second client for same owner retrieves saved sentence without seeing other owner's row.
+        list_r = await client.get("/api/bhasa/mined-sentences?pack=ja", headers=_auth(second_client_tok))
+        assert list_r.status_code == 200
+        listed = list_r.json()
+        assert listed["count"] == 1
+        assert listed["items"][0]["id"] == saved["id"]
+        assert listed["items"][0]["review_card"]["reviewable"] is True
+
+        # Cannot delete another owner's sentence; can delete own sentence.
+        assert (
+            await client.delete(f"/api/bhasa/mined-sentences/{other_id}", headers=_auth(owner_tok))
+        ).status_code == 404
+        del_r = await client.delete(f"/api/bhasa/mined-sentences/{saved['id']}", headers=_auth(owner_tok))
+        assert del_r.status_code == 200
+        assert del_r.json()["deleted"] is True
