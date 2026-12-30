@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavShell } from "./components/NavShell";
+import { OfflineStudy } from "./components/OfflineStudy";
 import { useHashRoute } from "./lib/router";
 import { loadSessionState, type SessionState } from "./lib/session";
 import { AboutScreen } from "./screens/AboutScreen";
@@ -22,9 +23,12 @@ export function App() {
   const [session, setSession] = useState<SessionState>(INITIAL_STATE);
   const [refreshing, setRefreshing] = useState(false);
 
+  const sequence = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++sequence.current;
     setRefreshing(true);
     const next = await loadSessionState();
+    if (request !== sequence.current) return;
     setSession(next);
     setRefreshing(false);
   }, []);
@@ -54,6 +58,17 @@ export function App() {
         />
       )}
       {route.name === "about" && <AboutScreen />}
+      {(route.name === "packs" || route.name === "pack") && (
+        <OfflineStudy
+          key={JSON.stringify([
+            session.connection?.bridge,
+            session.connection?.connectionId,
+            session.diagnostics?.owner_id,
+          ])}
+          session={session}
+          refresh={refresh}
+        />
+      )}
     </NavShell>
   );
 }

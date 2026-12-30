@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { OfflineError } from "../lib/api";
 import {
   type Drill,
   getLesson,
@@ -8,6 +9,7 @@ import {
   sessionId,
   submitLesson,
 } from "../lib/lesson";
+import { enqueue } from "../lib/outbox";
 import type { HostConnection } from "../lib/storage";
 
 interface Draft {
@@ -16,14 +18,30 @@ interface Draft {
 }
 function restore(key: string): Draft | null {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? "null");
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
 }
 
-export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: string; onSaved: () => void }) {
-  const key = JSON.stringify(["lesson-v1", conn.bridge, conn.connectionId, pack]);
+export function Lesson({
+  conn,
+  pack,
+  onSaved,
+  backup,
+}: {
+  conn: HostConnection;
+  pack: string;
+  onSaved: () => void;
+  backup?: { scope: string; hash: string };
+}) {
+  const key = JSON.stringify([
+    "lesson-v2",
+    backup?.scope ?? conn.connectionId,
+    conn.bridge,
+    pack,
+    backup?.hash,
+  ]);
   const [draft, setDraft] = useState(() => restore(key));
   const [receipt, setReceipt] = useState<Receipt>();
   const [busy, setBusy] = useState(false);
@@ -42,14 +60,22 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
     return (
       <p className="bhasa-card p-6">Pair with a connection that can confirm practice to save lessons.</p>
     );
-  function remember(value: Draft | null) {
+  function remember(value: Draft | null, expected = receipt ? null : (draft?.body ?? null)) {
+    const current = restore(key);
+    if (JSON.stringify(current?.body ?? null) !== JSON.stringify(expected)) {
+      setReceipt(undefined);
+      setDraft(current);
+      setError("Lesson changed in another tab. Check the current question before answering.");
+      return false;
+    }
     setDraft(value);
     try {
-      if (value) sessionStorage.setItem(key, JSON.stringify(value));
-      else sessionStorage.removeItem(key);
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
     } catch {
       setError("Browser storage unavailable. Keep this tab open.");
     }
+    return true;
   }
   async function start() {
     setBusy(true);
@@ -80,13 +106,22 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
       const result = await submitLesson(conn, body);
       setReceipt(result);
       try {
-        sessionStorage.removeItem(key);
+        if (restore(key)?.body.session_id === body.session_id) localStorage.removeItem(key);
       } catch {
         setError("Saved on the host. Could not clear the browser draft.");
       }
       onSaved();
     } catch (e) {
-      setError(String(e));
+      if (e instanceof OfflineError && backup) {
+        try {
+          await enqueue(backup.scope, backup.hash, body);
+          remember(null, body);
+          setError("Lesson saved on device. Reconnect to sync and update your schedule.");
+          onSaved();
+        } catch {
+          setError("Save failed. Check device storage and retry.");
+        }
+      } else setError(String(e));
     } finally {
       setBusy(false);
     }
@@ -100,7 +135,7 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
       form_id: card.drill_preview?.form_id,
     };
     const body = { ...draft.body, attempts: [...draft.body.attempts, attempt] };
-    remember({ ...draft, body });
+    if (!remember({ ...draft, body })) return;
     setHint(false);
     if (body.attempts.length === draft.cards.length) void save(body);
   }

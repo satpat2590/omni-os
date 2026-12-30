@@ -4,10 +4,14 @@ const CACHE_NAME = "bhasa-shell-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon.svg"]))
-      .catch(() => undefined),
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon.svg"]);
+      // Cache the built entry point before the first controlled navigation.
+      const page = await cache.match("./index.html");
+      const html = await page.text();
+      const assets = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g), (match) => match[1]);
+      await cache.addAll(assets);
+    }),
   );
   self.skipWaiting();
 });
@@ -26,7 +30,13 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/mcp")) return;
+  if (!url.href.startsWith(self.registration.scope)) return;
+  const relative = url.pathname.slice(new URL(self.registration.scope).pathname.length);
+  if (
+    !relative.startsWith("assets/") &&
+    !["", "index.html", "manifest.webmanifest", "icon.svg"].includes(relative)
+  )
+    return;
 
   event.respondWith(
     fetch(req)
@@ -40,6 +50,11 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html"))),
+      .catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        // Preloaded hashed assets can have different request headers from a module fetch.
+        const hit = await cache.match(req, { ignoreVary: true });
+        return hit ?? Response.error();
+      }),
   );
 });

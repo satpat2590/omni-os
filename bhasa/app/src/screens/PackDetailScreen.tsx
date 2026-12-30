@@ -1,5 +1,6 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Lesson } from "../components/Lesson";
+import { learner } from "../lib/outbox";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -50,7 +51,21 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
 
           {session.connection && (
             <Lesson
-              key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}
+              backup={
+                session.diagnostics?.owner_id != null
+                  ? {
+                      scope: learner(session.connection, session.diagnostics.owner_id),
+                      hash: pack.content_hash,
+                    }
+                  : undefined
+              }
+              key={JSON.stringify([
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+                pack.content_hash,
+                session.diagnostics?.owner_id,
+              ])}
               conn={session.connection}
               pack={packId}
               onSaved={onSaved}
