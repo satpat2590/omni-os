@@ -4378,6 +4378,16 @@ export interface components {
             [key: string]: unknown;
         };
         BhasaSessionResult: {
+            session_id: string;
+            replayed: boolean;
+            pack_id: string;
+            modality: string;
+            item_count: number;
+            correct_count: number;
+            results: Record<string, never>[];
+            dokim_evidence?: Record<string, never> | null;
+            refresh_due_items?: Record<string, never>;
+        } & {
             [key: string]: unknown;
         };
         BhasaErrorProfile: {

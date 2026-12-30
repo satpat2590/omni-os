@@ -1,6 +1,7 @@
 """Tests for Bhasa bridge mounting, /api/bhasa/* REST, Dokim handoff, and guide MCP tools."""
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 import uuid
@@ -215,9 +216,103 @@ async def test_bhasa_rest_session_dokim_handoff_and_guide_mcp(bridge, clean_db, 
         assert rec["normalized"]["mastery"] is False
         assert rec["normalized"]["participation"] is True
 
-        # Duplicate session_id rejected with 409.
+        # Duplicate session_id with identical payload returns durable receipt (lost-response retry).
+        assert data["replayed"] is False
+        assert data["refresh_due_items"]["path"] == "/api/bhasa/drill?pack=ja"
         dup = await client.post("/api/bhasa/sessions", headers=_auth(owner_tok), json=payload)
-        assert dup.status_code == 409
+        assert dup.status_code == 201, dup.text
+        dup_data = dup.json()
+        assert dup_data["replayed"] is True
+        assert dup_data["session_id"] == data["session_id"]
+        assert dup_data["item_count"] == data["item_count"]
+        assert dup_data["correct_count"] == data["correct_count"]
+        assert dup_data["results"] == data["results"]
+        assert dup_data["dokim_evidence"]["duplicate"] is True
+
+        # Distinct device credential for the same owner also receives the durable receipt.
+        _, ipad_tok = connections.issue("owner-ipad", ["read", "manage", "confirm"])
+        ipad_retry = await client.post("/api/bhasa/sessions", headers=_auth(ipad_tok), json=payload)
+        assert ipad_retry.status_code == 201, ipad_retry.text
+        assert ipad_retry.json()["replayed"] is True
+        assert ipad_retry.json()["results"] == data["results"]
+
+        # Payload mismatch for the same owner is rejected with 409 without mutating attempts/FSRS.
+        mismatch_payload = {
+            **payload,
+            "attempts": [{"item_id": "vocab.mizu", "response": "wrong"}],
+        }
+        mismatch = await client.post("/api/bhasa/sessions", headers=_auth(owner_tok), json=mismatch_payload)
+        assert mismatch.status_code == 409
+
+        # Wrong-owner collision returns generic 409 without leaking existing session data.
+        c_check = psycopg2.connect(bhasa_dsn)
+        try:
+            with c_check:
+                with c_check.cursor() as cur:
+                    cur.execute(
+                        """
+                        insert into bhasa.sessions
+                            (session_id, owner_id, pack_id, modality, item_count, correct_count, meta)
+                        values (%s, '999999', 'ja', 'practice', 1, 1, '{}'::jsonb)
+                        """,
+                        ("other-owner-sess-1",),
+                    )
+        finally:
+            c_check.close()
+        wrong_owner = await client.post(
+            "/api/bhasa/sessions",
+            headers=_auth(owner_tok),
+            json={**payload, "session_id": "other-owner-sess-1"},
+        )
+        assert wrong_owner.status_code == 409
+        assert "999999" not in wrong_owner.text
+        assert "vocab.mizu" not in wrong_owner.text
+
+        # Concurrent submissions on two devices for the same session_id converge to one write.
+        concurrent_payload = {
+            "session_id": "test-bhasa-concurrent-1",
+            "pack_id": "ja",
+            "modality": "practice",
+            "attempts": [{"item_id": "vocab.gakkou", "response": "school"}],
+        }
+        r1, r2 = await asyncio.gather(
+            client.post("/api/bhasa/sessions", headers=_auth(owner_tok), json=concurrent_payload),
+            client.post("/api/bhasa/sessions", headers=_auth(ipad_tok), json=concurrent_payload),
+        )
+        assert r1.status_code == 201 and r2.status_code == 201
+        assert sorted([r1.json()["replayed"], r2.json()["replayed"]]) == [False, True]
+        assert r1.json()["results"] == r2.json()["results"]
+
+        # Verify DB invariants: exactly one set of attempts, one FSRS update, one Dokim record.
+        c_verify = psycopg2.connect(bhasa_dsn)
+        try:
+            with c_verify.cursor() as cur:
+                cur.execute(
+                    "select count(*) from bhasa.attempts where session_id = %s",
+                    ("test-bhasa-sess-1",),
+                )
+                assert cur.fetchone()[0] == 4
+                cur.execute(
+                    "select reps from bhasa.fsrs_state where pack_id = 'ja' and item_id = 'vocab.mizu' and modality = 'practice'",
+                )
+                assert cur.fetchone()[0] == 1
+                cur.execute(
+                    "select count(*) from bhasa.attempts where session_id = %s",
+                    ("test-bhasa-concurrent-1",),
+                )
+                assert cur.fetchone()[0] == 1
+                cur.execute(
+                    "select reps from bhasa.fsrs_state where pack_id = 'ja' and item_id = 'vocab.gakkou' and modality = 'practice'",
+                )
+                assert cur.fetchone()[0] == 1
+        finally:
+            c_verify.close()
+        with clean_db.cursor() as cur:
+            cur.execute(
+                "select count(*) as cnt from public.plugin_records where plugin_id = 'bhasa' and external_id in (%s, %s)",
+                ("test-bhasa-sess-1", "test-bhasa-concurrent-1"),
+            )
+            assert cur.fetchone()["cnt"] == 2
 
         # Guiding agent reads diagnostics via REST and pins a focus item.
         diag_r = await client.get("/api/bhasa/diagnostics?pack=ja", headers=_auth(guide_tok))
