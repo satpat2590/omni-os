@@ -173,4 +173,14 @@ describe("Exams", () => {
     await waitFor(() => expect(screen.getByText(/can't sit exams/)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Continue your exam" })).toBeDisabled();
   });
+  it.each([
+    ["japanese", "n5", "n5"],
+    ["unknown", "n5", "kana"],
+    ["japanese", "stale", "kana"],
+  ])("validates exam link %s / %s without starting an exam", async (exam, level, expected) => {
+    const sent = serve(EXAM, []);
+    render(<Exams conn={CONN} requested={{ exam, level }} onFinished={() => {}} />);
+    expect(await screen.findByRole("combobox")).toHaveValue(expected);
+    expect(sent).toHaveLength(0);
+  });
 });
