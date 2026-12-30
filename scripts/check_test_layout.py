@@ -13,6 +13,7 @@ Collected today:
 - bhasa/tests — pytest in the core venv (Postgres service)
 - omni-sdlc/tests/test_*.sh — bash
 - raga/desktop/src/**/*.test.ts and *.test.tsx — vitest (desktop job)
+- bhasa/app/src/**/*.test.ts and *.test.tsx — vitest (bhasa-app job)
 - web/src/**/*.test.ts and *.test.tsx — vitest (see web/vite.config.ts)
 - web/e2e/**/*.{spec,test}.{ts,js,mjs} — Playwright (see web/playwright.config.ts)
 - Soul Tree validate, audit --strict, drift, and expand-check — .github/workflows/soul-tree-ci.yml
@@ -62,7 +63,7 @@ def covered(rel: str, text: str = "") -> bool:
         return (name.startswith("test_") and rel.endswith(".py")) or name.endswith("_test.py")
     if rel.startswith("omni-sdlc/tests/"):
         return name.startswith("test_") and rel.endswith(".sh")
-    if rel.startswith(("web/src/", "raga/desktop/src/")):
+    if rel.startswith(("web/src/", "raga/desktop/src/", "bhasa/app/src/")):
         return name.endswith(".test.ts") or name.endswith(".test.tsx")
     if rel.startswith("web/e2e/"):
         return any(name.endswith(suffix) for suffix in E2E_SUFFIXES)

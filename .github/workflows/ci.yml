@@ -219,6 +219,63 @@ jobs:
           rustup update stable --no-self-update
           cargo +stable test --locked
 
+  # A pull request runs bhasa-app only when it touches Bhasa app, packs, or shared bridge contracts.
+  bhasa-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      bhasa: ${{ steps.diff.outputs.bhasa }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Does this pull request touch Bhasa app or shared contracts?
+        id: diff
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -Eq '^(bhasa/app/|bhasa/packs/|atma/mcp/bhasa_routes\.py$|atma/mcp/host_routes\.py$|web/openapi/atma\.json$|\.github/workflows/ci\.yml$)'; then
+            echo "bhasa=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bhasa=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  bhasa-app:
+    needs: bhasa-changes
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name != 'pull_request' || needs.bhasa-changes.outputs.bhasa == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: hashFiles('bhasa/app/package.json') != ''
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: bhasa/app/package-lock.json
+      - name: Lint, typecheck, test, and build Bhasa app
+        if: hashFiles('bhasa/app/package.json') != ''
+        working-directory: bhasa/app
+        run: |
+          npm ci
+          npm run check
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Verify Bhasa dist works at /domains/bhasa/
+        if: hashFiles('bhasa/app/package.json') != ''
+        run: |
+          python3 -c '
+          from pathlib import Path
+          dist = Path("bhasa/app/dist")
+          html = (dist / "index.html").read_text(encoding="utf-8")
+          assert (dist / "manifest.webmanifest").is_file(), "missing manifest.webmanifest"
+          assert "./assets/" in html, "expected relative ./assets/ links for /domains/bhasa/ mount"
+          assert "\"/assets/" not in html and "\"/manifest.webmanifest" not in html, "found root-absolute asset path"
+          print("bhasa-app dist verified for /domains/bhasa/ mount")
+          '
+
   hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5
