@@ -81,9 +81,18 @@ Proof-of-engine v1 starter packs:
 
 ## UI delivery
 
-Bhasa's studio UI belongs inside Omni's responsive web, PWA, and Tauri frontend (`web/`),
-served through Omni's single authenticated host bridge so handwriting works naturally with touch,
-stylus, or mouse across phones, tablets, and desktops.
+Bhasa ships its own standalone, mobile-first React + Vite PWA in `bhasa/app/`, 100% isolated from
+`web/`, following Omni's `<domain>/app/` + `/domains/<slug>/` bridge-mount pattern:
+
+- **Single Vite build (`base: "./"`):** `bhasa/app/dist/` uses relative asset and manifest paths
+  (`manifest.webmanifest`, `sw.js`, `icon.svg`) and hash routing (`#/packs`, `#/packs/:packId`,
+  `#/connect`, `#/about`) so the exact same bundle works when:
+  1. **Mounted on Omni's host bridge at `/domains/bhasa/`** (`atma/mcp/local_server.py` serves
+     `bhasa/app/dist/` via `AppFiles`), automatically detecting and reusing Omni's same-origin
+     host session while keeping `web/` thin (`BhasaDomain.tsx` launcher card).
+  2. **Started directly** as a standalone installable PWA on phone, tablet, or desktop.
+  3. **Wrapped by Tauri 2** (`org.omnios.bhasa`, desktop macOS/Windows/Linux and mobile iOS/Android
+     targets in follow-up packaging cards) for native audio/microphone and offline storage.
 
 ## Data model (`bhasa/migrations/001_bhasa.sql`)
 
@@ -131,15 +140,16 @@ bhasa/bin/bhasa diagnostics [--pack PACK] [--owner OWNER] [--limit N] [--json]
 
 1. **Phase 1 — Domain onboarding (`OMNI-413`, `platform`, done):** Docs, domain rules, manifest,
    initial `bhasa` schema, CLI, tests, and CI/layout wiring.
-2. **Phase 2 — Deterministic engines & `ja`/`hi` starter packs (`OMNI-414`, `bhasa`, in progress):**
+2. **Phase 2 — Deterministic engines & `ja`/`hi` starter packs (`OMNI-414`, `bhasa`, done):**
    Pack loader/validator, FSRS-5 scheduler, SVG stroke evaluator, morphology drill generator,
    diagnostic aggregator, starter packs (`bhasa/packs/ja/`, `bhasa/packs/hi/`), CLI commands, and
    tests.
-3. **Phase 3 — Bridge, Dharma linkage & guide MCP (`OMNI-415`, `atma`):** Domain metadata,
+3. **Phase 3 — Bridge, Dharma linkage & guide MCP (`OMNI-415`, `atma`, done):** Domain metadata,
    `/api/bhasa/*` REST endpoints, governed `study_session` evidence emission to Atma Dokim, and
    `bhasa_error_profile` / `bhasa_pin_focus` tools for `atma-guide`.
-4. **Phase 4 — Bhasa Studio UI (`OMNI-416`, `atma`):** Responsive touch/stylus/mouse studio
-   inside `web/` with stroke canvas, drill runner, graded reader, local pitch-contour shadowing,
-   and handoff to Atma `Exams`.
+4. **Phase 4 — Standalone Bhasa PWA, study features & Tauri (`OMNI-416` + `OMNI-433`–`OMNI-447`):**
+   Standalone `bhasa/app/` PWA mounted at `/domains/bhasa/`, cross-device session retries,
+   study materials & sentence mining, `ja`/`hi` beta lessons, interactive stroke/drill/reader/audio
+   studios, and Tauri 2 desktop packaging (`org.omnios.bhasa`).
 5. **Phase 5 — Offline open-dataset compiler (`OMNI-417`, `bhasa`):** Reproducible pack
    compilation and validation tools (`bhasa/tools/`) consuming open-licensed datasets.
