@@ -1,5 +1,6 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { Lesson } from "../components/Lesson";
+import { Shadowing } from "../components/Shadowing";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -84,6 +85,18 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               </ul>
             )}
           </div>
+          {session.connection && (
+            <Shadowing
+              key={JSON.stringify([
+                "audio",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
+              conn={session.connection}
+              pack={packId}
+            />
+          )}
         </>
       )}
     </section>
