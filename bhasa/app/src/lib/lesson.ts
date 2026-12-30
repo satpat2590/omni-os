@@ -50,3 +50,9 @@ export async function getLesson(conn: HostConnection, pack: string) {
 export function submitLesson(conn: HostConnection, body: Submission) {
   return callAuthed<Receipt>(conn, "POST", "/api/bhasa/sessions", body);
 }
+
+// getRandomValues also works on LAN origins without crypto.randomUUID.
+export function sessionId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return "bhasa:" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}

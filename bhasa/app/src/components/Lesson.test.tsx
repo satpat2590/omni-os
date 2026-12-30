@@ -67,7 +67,7 @@ it.each([
   const body = fetcher.mock.calls[1]?.[1].body;
   expect(fetcher.mock.calls[2]?.[1].body).toBe(body);
   expect(JSON.parse(body)).toMatchObject({
-    session_id: expect.any(String),
+    session_id: expect.stringMatching(/^bhasa:[a-f0-9]{32}$/),
     pack_id: pack,
     attempts: [
       { hint_used: true, response: "water" },

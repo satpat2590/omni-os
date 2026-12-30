@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { type Drill, getLesson, question, type Receipt, type Submission, submitLesson } from "../lib/lesson";
+import {
+  type Drill,
+  getLesson,
+  question,
+  type Receipt,
+  type Submission,
+  sessionId,
+  submitLesson,
+} from "../lib/lesson";
 import type { HostConnection } from "../lib/storage";
 
 interface Draft {
@@ -57,7 +65,7 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
       }
       remember({
         cards,
-        body: { session_id: crypto.randomUUID(), pack_id: pack, modality: "practice", attempts: [] },
+        body: { session_id: sessionId(), pack_id: pack, modality: "practice", attempts: [] },
       });
     } catch (e) {
       setError(String(e));
