@@ -78,15 +78,6 @@ def versions(cur, owner, item):
     return cur.fetchall()
 
 
-def completion_backed_by(cur, evidence_id, task_id):
-    """The completion of this task this exact evidence version already supports, or None."""
-    cur.execute("""SELECT c.id, c.completed_at FROM completion_evidence ce
-                     JOIN task_completions c ON c.id = ce.completion_id
-                    WHERE ce.evidence_id=%s AND c.task_id=%s
-                    ORDER BY c.completed_at LIMIT 1""", (evidence_id, task_id))
-    return cur.fetchone()
-
-
 def completion_backed_by_external(cur, owner, source, external_id, task_id):
     """Any completion of this task already backed by any version of (source, external_id), or None."""
     if not external_id:
