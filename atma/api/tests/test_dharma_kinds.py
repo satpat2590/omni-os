@@ -383,3 +383,31 @@ def test_live_classifier_meets_the_dharma_gate(monkeypatch, tmp_path):
     assert report["errand_precision"] >= 0.95
     assert report["errand_recall"] >= 0.75
     assert report["schedule_accuracy"] == 1.0
+
+
+class _CountingEncoder(HashingTextEncoder):
+    encoded = 0
+
+    def encode(self, texts, **kwargs):
+        self.encoded += len(texts)
+        return super().encode(texts, **kwargs)
+
+
+def test_detector_reuses_its_bank_vectors_from_the_disk_cache(tmp_path):
+    bank = dict(prototypes=["Wash the dishes", "Take out the trash"], growth=["Barbell back squat", "Practice guitar"])
+    first = errand_mod.ErrandDetector(_CountingEncoder(), cache_dir=tmp_path, **bank)
+    warm = _CountingEncoder()
+    second = errand_mod.ErrandDetector(warm, cache_dir=tmp_path, **bank)
+    assert warm.encoded == 0, "a warm cache re-encoded the bank"
+    plain = errand_mod.ErrandDetector(_CountingEncoder(), **bank)  # no cache directory
+    for det in (first, second):
+        assert det.score("wash the dishes").snapshot() == plain.score("wash the dishes").snapshot()
+    # Titles being scored and owner corrections are never written to disk.
+    files = sorted(tmp_path.iterdir())
+    second.score("a private title")
+    second.add_prototypes(["Defrost the freezer"])
+    assert sorted(tmp_path.iterdir()) == files
+    # A changed bank is re-encoded, not served stale.
+    changed = _CountingEncoder()
+    errand_mod.ErrandDetector(changed, cache_dir=tmp_path, prototypes=["Mow the lawn"], growth=bank["growth"])
+    assert changed.encoded == 1
