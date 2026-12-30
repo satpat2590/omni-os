@@ -9,6 +9,7 @@ import {
   submitLesson,
 } from "../lib/lesson";
 import type { HostConnection } from "../lib/storage";
+import { TaskPicker } from "./StudyContext";
 
 interface Draft {
   cards: Drill[];
@@ -25,6 +26,7 @@ function restore(key: string): Draft | null {
 export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: string; onSaved: () => void }) {
   const key = JSON.stringify(["lesson-v1", conn.bridge, conn.connectionId, pack]);
   const [draft, setDraft] = useState(() => restore(key));
+  const [task, setTask] = useState<number>();
   const [receipt, setReceipt] = useState<Receipt>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +67,13 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
       }
       remember({
         cards,
-        body: { session_id: sessionId(), pack_id: pack, modality: "practice", attempts: [] },
+        body: {
+          session_id: sessionId(),
+          dharma_task_id: task,
+          pack_id: pack,
+          modality: "practice",
+          attempts: [],
+        },
       });
     } catch (e) {
       setError(String(e));
@@ -79,6 +87,7 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
     try {
       const result = await submitLesson(conn, body);
       setReceipt(result);
+      setTask(undefined);
       try {
         sessionStorage.removeItem(key);
       } catch {
@@ -194,6 +203,7 @@ export function Lesson({ conn, pack, onSaved }: { conn: HostConnection; pack: st
             : "Up to five words, gap fills or word forms. Check your answers together at the end."}
         </p>
       )}
+      {(!draft || receipt) && <TaskPicker conn={conn} choose={setTask} />}
       {(!draft || receipt) && (
         <button type="button" disabled={busy} className="bhasa-btn-primary" onClick={() => void start()}>
           {busy ? "Loading…" : receipt ? "Next lesson" : empty ? "Check again" : "Start lesson"}
