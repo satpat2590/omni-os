@@ -145,10 +145,7 @@ def start_agent_quiz(credential, node_id: str, questions: list[dict[str, Any]],
     """Fallback quiz when the node has no fixed exam pack. Needs recorder authorization."""
     def act(cur, owner):
         ident = connections.authorize(cur, credential, "confirm")
-        try:
-            return agent_quiz.start(cur, owner, node_id, questions, recorder=ident["name"], authorized=authorized)
-        except agent_quiz.Forbidden as exc:
-            raise ValueError(str(exc)) from exc
+        return agent_quiz.start(cur, owner, node_id, questions, recorder=ident["name"], authorized=authorized)
     return _owner_confirm(credential, act)
 
 

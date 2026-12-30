@@ -84,6 +84,7 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
     seen_session_item: set[Tuple[str, str, str]] = set()
     used_ids: List[Any] = []
     assessed = False
+    mastered = peak = 0
 
     ordered = sorted(
         attempts,
@@ -123,14 +124,15 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
             used_ids.append(row["id"])
         event_at = _aware(row["event_at"])
         current = state[pair]
-        if not correct:
-            current["stage"] = 1 if current["stage"] >= 1 else 0
-            current["stage_at"] = event_at
-            current["due_at"] = None
-            continue
         stage = int(current["stage"])
         stage_at = current["stage_at"]
-        if stage <= 0:
+        if not correct:
+            if stage == 3:
+                mastered -= 1
+            current["stage"] = 1 if stage >= 1 else 0
+            current["stage_at"] = event_at
+            current["due_at"] = None
+        elif stage <= 0:
             current["stage"] = 1
             current["stage_at"] = event_at
         elif stage == 1 and stage_at is not None and event_at - _aware(stage_at) >= stage2:
@@ -140,14 +142,17 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
             current["stage"] = 3
             current["stage_at"] = event_at
             current["due_at"] = event_at + timedelta(days=review_days)
+            mastered += 1
+            peak = max(peak, mastered)
         elif stage == 3:
             current["due_at"] = event_at + timedelta(days=review_days)
             current["stage_at"] = event_at
 
     n = len(pairs) or 1
-    mastered = sum(1 for pair in pairs if state[pair]["stage"] == 3)
-    observed = sum(1 for pair in pairs if state[pair]["stage"] > 0)
+    observed = sum(1 for pair in pairs if state[pair]["stage_at"] is not None)
     demonstrated = round(100.0 * mastered / n, 2) if pairs else 0.0
+    # High-water mark over this replay, so revoked proof lowers it on the next one.
+    learned = round(100.0 * peak / n, 2) if pairs else 0.0
     coverage = round(observed / n, 4) if pairs else 0.0
     last_at = None
     for pair in pairs:
@@ -160,7 +165,7 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
         current_score = 0.0
     return {
         "demonstrated_score": demonstrated,
-        "learned_score": demonstrated,
+        "learned_score": learned,
         "current_score": current_score,
         "coverage": coverage,
         "rank": rank_for(demonstrated, coverage, assessed),
@@ -282,6 +287,7 @@ def reduce_placement(attempts: Sequence[Mapping[str, Any]], *, now: Optional[dat
 
 def combine_placement(curriculum: Mapping[str, Any], placed: Mapping[str, Any]) -> Dict[str, Any]:
     """Placement can satisfy an objective; it never lowers a stronger curriculum result."""
+    learned = max(float(curriculum["learned_score"]), float(placed["learned_score"]))
     if not curriculum.get("assessed"):
         merged = dict(placed)
         merged["item_state"] = dict(curriculum.get("item_state") or {})
@@ -292,13 +298,14 @@ def combine_placement(curriculum: Mapping[str, Any], placed: Mapping[str, Any]) 
     ):
         merged = dict(curriculum)
         merged.update({k: placed[k] for k in (
-            "demonstrated_score", "learned_score", "current_score", "coverage", "rank",
+            "demonstrated_score", "current_score", "coverage", "rank",
             "freshness", "assessed", "last_assessed_at",
         )})
+        merged["learned_score"] = learned
         merged["source_attempt_ids"] = list(curriculum.get("source_attempt_ids") or []) + list(
             placed.get("source_attempt_ids") or [])
         return merged
-    return dict(curriculum)
+    return {**curriculum, "learned_score": learned}
 
 
 def _write_objective_projection(cur, owner_id, objective_id, node_id, reduced, now):
@@ -549,11 +556,11 @@ def node_unlocks(cur, owner_id: int, node_id: str, *, now: Optional[datetime] = 
             "progress_mode": governance.progress_mode(node_id)}
 
 
-def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: str = "ja",
+def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: Optional[str] = "ja",
                    now: Optional[datetime] = None) -> Dict[str, Any]:
     """Curriculum rank from declared required objectives. Never sums parent + children."""
     now = now or utcnow()
-    pack = curricula.load(curriculum_id)
+    pack = curricula.load(curriculum_id) if curriculum_id else {}
     required = list((pack.get("rank_policy") or {}).get("curriculum_required") or [])
     rows = []
     scores = []
@@ -581,9 +588,14 @@ def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: str = "ja
 
 
 def milestone_ready(cur, owner_id: int, *, curriculum_id: str = "ja",
-                    now: Optional[datetime] = None) -> Dict[str, Any]:
-    return objective_unlocked(cur, owner_id, "ja.milestone.n5-practice",
-                              curriculum_id=curriculum_id, now=now, for_milestone=True)
+                    now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+    """Unlock state of the curriculum's milestone objective, or None if it declares none."""
+    pack = curricula.load(curriculum_id)
+    for obj in pack.get("objectives") or []:
+        if obj.get("milestone"):
+            return objective_unlocked(cur, owner_id, str(obj["id"]),
+                                      curriculum_id=curriculum_id, now=now, for_milestone=True)
+    return None
 
 
 def write_snapshot(cur, owner_id: int, node_id: str, *, score: float, coverage: float,
@@ -607,11 +619,12 @@ def write_snapshot(cur, owner_id: int, node_id: str, *, score: float, coverage: 
 
 def overview(cur, owner_id: int, subtree: str = "mental/languages/japanese") -> Dict[str, Any]:
     # Replay first so the response and the persisted node rows describe the same state.
-    rollup = subtree_rollup(cur, owner_id, subtree)
-    milestone = milestone_ready(cur, owner_id)
+    curriculum_id = curricula.for_subtree(subtree)
+    rollup = subtree_rollup(cur, owner_id, subtree, curriculum_id=curriculum_id)
+    milestone = milestone_ready(cur, owner_id, curriculum_id=curriculum_id) if curriculum_id else None
     nodes = []
     for nid in governance.subtree_ids(subtree):
-        refresh_node_projection(cur, owner_id, nid)
+        refresh_node_projection(cur, owner_id, nid, curriculum_id=curriculum_id or "ja")
         proj = projection(cur, owner_id, nid)
         nodes.append({
             "node_id": nid,
