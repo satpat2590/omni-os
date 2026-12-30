@@ -51,7 +51,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
 
           {session.connection && (
             <StudyContext
-              key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}
+              key={JSON.stringify([
+                "study",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
               conn={session.connection}
               pack={packId}
               profile={session.diagnostics}
