@@ -112,9 +112,15 @@ async function requestJson<T>(
   return JSON.parse(text) as T;
 }
 
-function callAuthed<T>(conn: HostConnection, method: string, path: string): Promise<T> {
+export function callAuthed<T>(
+  conn: HostConnection,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   return requestJson<T>(conn.bridge, path, {
     method,
+    body,
     credential: conn.auth === "passkey" ? null : conn.credential,
     sameOriginSession: conn.auth === "passkey",
     expectedConnection: conn.auth === "passkey" ? conn.connectionId : undefined,

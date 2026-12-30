@@ -1,13 +1,15 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
+import { Lesson } from "../components/Lesson";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
 interface PackDetailScreenProps {
+  onSaved: () => void;
   packId: string;
   session: SessionState;
 }
 
-export function PackDetailScreen({ packId, session }: PackDetailScreenProps) {
+export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenProps) {
   const pack = session.packs.find((p) => p.pack_id === packId);
   const hints = session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === packId) ?? [];
 
@@ -46,6 +48,14 @@ export function PackDetailScreen({ packId, session }: PackDetailScreenProps) {
             </div>
           </div>
 
+          {session.connection && (
+            <Lesson
+              key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}
+              conn={session.connection}
+              pack={packId}
+              onSaved={onSaved}
+            />
+          )}
           <div className="bhasa-card space-y-3 p-6">
             <div className="flex items-center gap-2">
               <GraduationCap className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
