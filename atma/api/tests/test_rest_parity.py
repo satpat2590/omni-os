@@ -92,7 +92,7 @@ async def test_every_mcp_tool_has_a_rest_twin(bridge):
     assert set(TWINS) <= tools
     rows = {op.tool: (op.method, op.document_path) for op in bridge.operations() if op.tool}
     assert set(rows) == tools and {name: rows[name] for name in TWINS} == TWINS
-    served = {(method, route.path.replace(":int", "")) for route in bridge.rest_routes()
+    served = {(method, route.path.replace(":int", "").replace(":path", "")) for route in bridge.rest_routes()
               for method in route.methods if method != "HEAD"}
     document = bridge.openapi_document()
     for method, path in rows.values():

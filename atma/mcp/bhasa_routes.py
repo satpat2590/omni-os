@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import uuid
 from contextvars import ContextVar
@@ -19,8 +20,10 @@ from typing import Annotated, Any, Literal, Mapping
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse
 
-from bridge_registry import NotFound, Operation, QueryModel
+from bridge_registry import NotFound, Operation, QueryModel, credential_of
 from utils import connections, japanese_evidence
 from utils.db import db
 
@@ -94,6 +97,27 @@ class BhasaDrillQuery(QueryModel):
 class BhasaDiagnosticsQuery(QueryModel):
     pack: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     limit: Annotated[int, Field(ge=1, le=50)] = 10
+
+
+class BhasaPackMaterialsQuery(QueryModel):
+    kind: Literal["script", "radical", "vocab", "morphology", "cloze", "passage", "audio"] | None = None
+    level: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    include_annotated: bool = True
+
+
+class BhasaMinedListQuery(QueryModel):
+    pack: Annotated[str, Field(min_length=1, max_length=40)] | None = None
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+
+
+class BhasaMinedCreateBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pack_id: Annotated[str, Field(min_length=1, max_length=40)]
+    sentence: Annotated[str, Field(min_length=1, max_length=500)]
+    reading: Annotated[str, Field(max_length=500)] | None = None
+    translation: Annotated[str, Field(max_length=500)] | None = None
+    source_ref: Annotated[str, Field(max_length=160)] = ""
+    target_item_id: Annotated[str, Field(min_length=1, max_length=120)] | None = None
 
 
 class BhasaPacksSyncBody(BaseModel):
@@ -642,8 +666,361 @@ def resolve_bhasa_pin(credential, pin_id: int) -> dict[str, Any]:
     return _with_bhasa_db(run)
 
 
+_PACK_SLUG_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+
+
+def get_bhasa_pack_materials(
+    credential,
+    pack_id: str,
+    kind: str | None = None,
+    level: str | None = None,
+    include_annotated: bool = True,
+) -> dict[str, Any]:
+    """Return a versioned Bhasa pack study-materials bundle (manifest, items, known IDs,
+    annotated passages, audio asset URLs, and owner FSRS summary). Requires read."""
+    _bhasa_db, diagnostics, *_ = _import_bhasa()
+
+    def act(owner_id: int):
+        owner_key = _owner_key(owner_id)
+
+        def run(conn):
+            pack_rows = _rows(
+                conn,
+                """
+                select pack_id, locale, version, title, content_hash, manifest, updated_at
+                from bhasa.packs
+                where pack_id = %s
+                """,
+                (pack_id,),
+            )
+            if not pack_rows:
+                raise NotFound(f"Unknown Bhasa pack: {pack_id}")
+            pack_meta = pack_rows[0]
+
+            clauses = ["pack_id = %s"]
+            params: list[Any] = [pack_id]
+            if kind:
+                clauses.append("kind = %s")
+                params.append(kind)
+            if level:
+                clauses.append("level = %s")
+                params.append(level)
+
+            items = _rows(
+                conn,
+                f"""
+                select pack_id, item_id, kind, level, soul_tree_node, payload, updated_at
+                from bhasa.items
+                where {' and '.join(clauses)}
+                order by level, item_id
+                """,
+                params,
+            )
+
+            known_rows = _rows(
+                conn,
+                """
+                select distinct item_id
+                from bhasa.fsrs_state
+                where owner_id = %s and pack_id = %s and state = 'review' and stability >= %s
+                order by item_id
+                """,
+                (owner_key, pack_id, diagnostics.STABLE_KNOWN_DAYS),
+            )
+            known_item_ids = [str(r["item_id"]) for r in known_rows]
+
+            state_rows = _rows(
+                conn,
+                """
+                select item_id, modality, stability, difficulty, reps, lapses, state, due_at
+                from bhasa.fsrs_state
+                where owner_id = %s and pack_id = %s
+                order by item_id, modality
+                """,
+                (owner_key, pack_id),
+            )
+            fsrs_summary: dict[str, list[dict[str, Any]]] = {}
+            for s in state_rows:
+                fsrs_summary.setdefault(str(s["item_id"]), []).append(
+                    {
+                        "modality": s["modality"],
+                        "state": s["state"],
+                        "reps": int(s["reps"]),
+                        "lapses": int(s["lapses"]),
+                        "stability": float(s["stability"]),
+                        "difficulty": float(s["difficulty"]),
+                        "due_at": s["due_at"].isoformat() if s["due_at"] else None,
+                    }
+                )
+
+            enriched_items: list[dict[str, Any]] = []
+            for item in items:
+                entry = dict(item)
+                payload = dict(entry.get("payload") or {})
+                if item["kind"] == "passage" and include_annotated:
+                    entry["annotated"] = diagnostics.annotate_passage_for_learner(payload, known_item_ids)
+                if item["kind"] == "audio" and payload.get("audio_file"):
+                    entry["asset_url"] = f"/api/bhasa/packs/{pack_id}/assets/{payload['audio_file']}"
+                enriched_items.append(entry)
+
+            return {
+                "pack_id": pack_meta["pack_id"],
+                "locale": pack_meta["locale"],
+                "version": pack_meta["version"],
+                "title": pack_meta["title"],
+                "content_hash": pack_meta["content_hash"],
+                "bundle_version": f"{pack_meta['version']}:{pack_meta['content_hash']}",
+                "updated_at": pack_meta["updated_at"],
+                "manifest": pack_meta.get("manifest") or {},
+                "known_item_ids": known_item_ids,
+                "item_count": len(enriched_items),
+                "items": enriched_items,
+                "fsrs_summary": fsrs_summary,
+            }
+
+        return _with_bhasa_db(run)
+
+    return _owner_read(credential, act)
+
+
+async def get_bhasa_pack_asset_endpoint(request: Request):
+    """Serve a static pack asset (e.g. local reference WAV) after read authorization."""
+    cred = credential_of(request)
+    try:
+        with db.cursor() as cur:
+            connections.authorize(cur, cred, "read")
+    except PermissionError as exc:
+        return JSONResponse({"error": str(exc) or "Not permitted"}, status_code=403)
+
+    pack_id = str(request.path_params.get("pack_id") or "")
+    asset_path = str(request.path_params.get("asset_path") or "")
+    if not _PACK_SLUG_RE.match(pack_id) or not asset_path or asset_path == "pack.yaml":
+        return JSONResponse({"error": "Pack asset not found"}, status_code=404)
+    rel = Path(asset_path)
+    if rel.is_absolute() or ".." in rel.parts:
+        return JSONResponse({"error": "Pack asset not found"}, status_code=404)
+
+    _bhasa_db, _diag, _fsrs, _morph, packs, _strokes = _import_bhasa()
+    pack_root = (packs.PACKS_DIR / pack_id).resolve()
+    resolved = (pack_root / rel).resolve()
+    if not resolved.is_relative_to(pack_root) or not resolved.is_file():
+        return JSONResponse({"error": "Pack asset not found"}, status_code=404)
+
+    return FileResponse(
+        resolved,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _mined_row_with_review_card(row: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    target_due = out.pop("target_due_at", None)
+    target_state = out.pop("target_state", None)
+    out["review_card"] = {
+        "card_id": f"mined:{out['id']}",
+        "prompt": out["sentence"],
+        "reading": out.get("reading"),
+        "translation": out.get("translation"),
+        "source_ref": out.get("source_ref") or "",
+        "target_item_id": out.get("target_item_id"),
+        "reviewable": True,
+        "target_state": target_state,
+        "target_due_at": target_due.isoformat() if target_due else None,
+    }
+    return out
+
+
+def list_bhasa_mined_sentences(
+    credential,
+    pack: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """List the owner's saved mined sentences as reviewable cards. Requires read."""
+    def act(owner_id: int):
+        owner_key = _owner_key(owner_id)
+        clauses = ["m.owner_id = %s"]
+        params: list[Any] = [owner_key]
+        if pack:
+            clauses.append("m.pack_id = %s")
+            params.append(pack)
+
+        def run(conn):
+            rows = _rows(
+                conn,
+                f"""
+                select m.id,
+                       m.owner_id,
+                       m.pack_id,
+                       m.source_ref,
+                       m.sentence,
+                       m.reading,
+                       m.translation,
+                       m.target_item_id,
+                       m.created_at,
+                       s.state as target_state,
+                       s.due_at as target_due_at
+                from bhasa.mined_sentences m
+                left join lateral (
+                    select state, due_at
+                    from bhasa.fsrs_state fs
+                    where fs.owner_id = m.owner_id
+                      and fs.pack_id = m.pack_id
+                      and fs.item_id = m.target_item_id
+                    order by fs.due_at asc
+                    limit 1
+                ) s on m.target_item_id is not null
+                where {' and '.join(clauses)}
+                order by m.created_at desc, m.id desc
+                limit %s
+                """,
+                [*params, limit],
+            )
+            items = [_mined_row_with_review_card(r) for r in rows]
+            return {"count": len(items), "items": items}
+
+        return _with_bhasa_db(run)
+
+    return _owner_read(credential, act)
+
+
+def create_bhasa_mined_sentence(
+    credential,
+    pack_id: str,
+    sentence: str,
+    reading: str | None = None,
+    translation: str | None = None,
+    source_ref: str = "",
+    target_item_id: str | None = None,
+) -> dict[str, Any]:
+    """Save a mined sentence for the owner without modifying shared pack data. Requires manage."""
+    with db.cursor() as cur:
+        connections.authorize(cur, credential, "manage")
+        owner_id = connections.owner_id()
+    owner_key = _owner_key(owner_id)
+    cleaned_sentence = sentence.strip()
+    if not cleaned_sentence:
+        raise ValueError("sentence must not be empty")
+
+    def run(conn):
+        pack_rows = _rows(conn, "select pack_id from bhasa.packs where pack_id = %s", (pack_id,))
+        if not pack_rows:
+            raise NotFound(f"Unknown Bhasa pack: {pack_id}")
+        if target_item_id is not None:
+            item_rows = _rows(
+                conn,
+                "select item_id from bhasa.items where pack_id = %s and item_id = %s",
+                (pack_id, target_item_id),
+            )
+            if not item_rows:
+                raise NotFound(f"Unknown item {target_item_id!r} in pack {pack_id!r}")
+
+        existing = _rows(
+            conn,
+            """
+            select id, owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id, created_at
+            from bhasa.mined_sentences
+            where owner_id = %s and pack_id = %s and sentence = %s
+            order by id asc
+            limit 1
+            """,
+            (owner_key, pack_id, cleaned_sentence),
+        )
+        if existing:
+            return {**_mined_row_with_review_card(existing[0]), "duplicate": True}
+
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    insert into bhasa.mined_sentences
+                        (owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id)
+                    values (%s, %s, %s, %s, %s, %s, %s)
+                    returning id, owner_id, pack_id, source_ref, sentence, reading, translation, target_item_id, created_at
+                    """,
+                    (owner_key, pack_id, source_ref, cleaned_sentence, reading, translation, target_item_id),
+                )
+                row = cur.fetchone()
+                names = [d[0] for d in cur.description]
+        return {**_mined_row_with_review_card(dict(zip(names, row))), "duplicate": False}
+
+    return _with_bhasa_db(run)
+
+
+def delete_bhasa_mined_sentence(credential, sentence_id: int) -> dict[str, Any]:
+    """Delete an owner's saved mined sentence. Requires manage."""
+    with db.cursor() as cur:
+        connections.authorize(cur, credential, "manage")
+        owner_id = connections.owner_id()
+    owner_key = _owner_key(owner_id)
+
+    def run(conn):
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from bhasa.mined_sentences where id = %s and owner_id = %s returning id",
+                    (sentence_id, owner_key),
+                )
+                row = cur.fetchone()
+        if row is None:
+            raise NotFound(f"Unknown Bhasa mined sentence: {sentence_id}")
+        return {"id": int(row[0]), "deleted": True}
+
+    return _with_bhasa_db(run)
+
+
 BHASA_RESPONSE_SCHEMAS: dict[str, dict[str, Any]] = {
     "BhasaPackInfo": {"type": "object", "additionalProperties": True},
+    "BhasaPackMaterials": {
+        "type": "object",
+        "required": ["pack_id", "locale", "version", "title", "content_hash", "bundle_version", "items"],
+        "properties": {
+            "pack_id": {"type": "string"},
+            "locale": {"type": "string"},
+            "version": {"type": "string"},
+            "title": {"type": "string"},
+            "content_hash": {"type": "string"},
+            "bundle_version": {"type": "string"},
+            "known_item_ids": {"type": "array", "items": {"type": "string"}},
+            "item_count": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "object"}},
+            "fsrs_summary": {"type": "object"},
+        },
+        "additionalProperties": True,
+    },
+    "BhasaMinedSentence": {
+        "type": "object",
+        "required": ["id", "pack_id", "sentence", "review_card"],
+        "properties": {
+            "id": {"type": "integer"},
+            "pack_id": {"type": "string"},
+            "sentence": {"type": "string"},
+            "reading": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "translation": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "source_ref": {"type": "string"},
+            "target_item_id": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "duplicate": {"type": "boolean"},
+            "review_card": {"type": "object"},
+        },
+        "additionalProperties": True,
+    },
+    "BhasaMinedSentenceList": {
+        "type": "object",
+        "required": ["count", "items"],
+        "properties": {
+            "count": {"type": "integer"},
+            "items": {"type": "array", "items": {"$ref": "#/components/schemas/BhasaMinedSentence"}},
+        },
+        "additionalProperties": True,
+    },
+    "BhasaMinedSentenceDeleted": {
+        "type": "object",
+        "required": ["id", "deleted"],
+        "properties": {"id": {"type": "integer"}, "deleted": {"type": "boolean"}},
+        "additionalProperties": True,
+    },
     "BhasaPackSyncResult": {"type": "object", "additionalProperties": True},
     "BhasaDrillQueue": {"type": "object", "additionalProperties": True},
     "BhasaSessionResult": {
@@ -678,6 +1055,64 @@ OPERATIONS = [
         "read",
         ["BhasaPackInfo"],
         errors=(),
+    ),
+    Operation(
+        "getBhasaPackMaterials",
+        "GET",
+        "/api/bhasa/packs/{pack_id}",
+        get_bhasa_pack_materials,
+        "Fetch versioned offline study materials and annotated passages for a Bhasa pack",
+        "read",
+        "BhasaPackMaterials",
+        query=BhasaPackMaterialsQuery,
+        errors=("404", "422"),
+    ),
+    Operation(
+        "getBhasaPackAsset",
+        "GET",
+        "/api/bhasa/packs/{pack_id}/assets/{asset_path:path}",
+        None,
+        "Serve a local reference asset belonging to a Bhasa pack",
+        "read",
+        {
+            "description": "Pack asset file",
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        endpoint=get_bhasa_pack_asset_endpoint,
+        errors=("404",),
+    ),
+    Operation(
+        "listBhasaMinedSentences",
+        "GET",
+        "/api/bhasa/mined-sentences",
+        list_bhasa_mined_sentences,
+        "List the owner's saved mined sentences as reviewable cards",
+        "read",
+        "BhasaMinedSentenceList",
+        query=BhasaMinedListQuery,
+        errors=("422",),
+    ),
+    Operation(
+        "createBhasaMinedSentence",
+        "POST",
+        "/api/bhasa/mined-sentences",
+        create_bhasa_mined_sentence,
+        "Save a mined sentence for the owner without modifying shared pack data",
+        "manage",
+        "BhasaMinedSentence",
+        body=BhasaMinedCreateBody,
+        status=201,
+        errors=("400", "404", "422"),
+    ),
+    Operation(
+        "deleteBhasaMinedSentence",
+        "DELETE",
+        "/api/bhasa/mined-sentences/{sentence_id:int}",
+        delete_bhasa_mined_sentence,
+        "Delete an owner's saved mined sentence",
+        "manage",
+        "BhasaMinedSentenceDeleted",
+        errors=("404",),
     ),
     Operation(
         "syncBhasaPacks",
