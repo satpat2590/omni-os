@@ -1,11 +1,12 @@
-"""Keep the web app's and the desktop shell's package versions equal to VERSION, the release number.
+"""Keep the web app, Bhasa and desktop shell package versions equal to VERSION, the release number.
 
     python3 scripts/version_sync.py --check   # CI: fail if any package disagrees with VERSION
     python3 scripts/version_sync.py --write   # release step: stamp VERSION into every package
 
 The web app, the desktop shell and its installers take their version from these files: npm from
 web/package.json (and its lockfile), Tauri's bundles and installer names from tauri.conf.json, and
-the shell's user agent from Cargo.toml (and its lockfile). Edits are textual, so each file keeps
+the shell's user agent from Cargo.toml (and its lockfile). Bhasa's app and shell in bhasa/app follow the
+same number. Edits are textual, so each file keeps
 its own formatting and line endings. Raga's desktop app and engine version themselves. Runs on
 the system python3 (3.9), like the other release scripts.
 """
@@ -25,6 +26,12 @@ TARGETS = [
     ("web/src-tauri/tauri.conf.json", r'(\A\{\s*\n(?:  [^\n]*\n)*?  "version":\s*")([^"]*)'),
     ("web/src-tauri/Cargo.toml", r'(\[package\][^\[]*?\nversion\s*=\s*")([^"]*)'),
     ("web/src-tauri/Cargo.lock", r'(\nname = "omni-desktop"\r?\nversion = ")([^"]*)'),
+    ("bhasa/app/package.json", r'(\A\{\s*\n(?:  [^\n]*\n)*?  "version":\s*")([^"]*)'),
+    ("bhasa/app/package-lock.json", r'(\A\{\s*\n(?:  [^\n]*\n)*?  "version":\s*")([^"]*)'),
+    ("bhasa/app/package-lock.json", r'(\n    "":\s*\{[^{}]*?"version":\s*")([^"]*)'),
+    ("bhasa/app/src-tauri/tauri.conf.json", r'(\A\{\s*\n(?:  [^\n]*\n)*?  "version":\s*")([^"]*)'),
+    ("bhasa/app/src-tauri/Cargo.toml", r'(\[package\][^\[]*?\nversion\s*=\s*")([^"]*)'),
+    ("bhasa/app/src-tauri/Cargo.lock", r'(\nname = "bhasa-desktop"\r?\nversion = ")([^"]*)'),
 ]
 
 
