@@ -1,6 +1,7 @@
 import { CheckCircle2, Link2, LogOut } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { bhasaApi } from "../lib/api";
+import { validateDesktopBridgeOrigin } from "../lib/desktop";
 import { hashForRoute } from "../lib/router";
 import { disconnectSession, type SessionState, saveStandaloneConnection } from "../lib/session";
 
@@ -12,7 +13,9 @@ interface ConnectScreenProps {
 
 export function ConnectScreen({ session, onConnected, onNavigatePacks }: ConnectScreenProps) {
   const defaultBridge =
-    session.connection?.bridge || (typeof window !== "undefined" ? window.location.origin : "");
+    session.connection?.bridge ||
+    session.launcherHostUrl ||
+    (typeof window !== "undefined" && !session.desktop ? window.location.origin : "");
   const [bridge, setBridge] = useState(defaultBridge);
   const [mode, setMode] = useState<"password" | "pair">("password");
   const [username, setUsername] = useState("");
@@ -26,10 +29,11 @@ export function ConnectScreen({ session, onConnected, onNavigatePacks }: Connect
     setSubmitting(true);
     setError(null);
     try {
+      const validatedBridge = await validateDesktopBridgeOrigin(bridge);
       const conn =
         mode === "password"
-          ? await bhasaApi.login(bridge, username, password)
-          : await bhasaApi.pair(bridge, code);
+          ? await bhasaApi.login(validatedBridge, username, password)
+          : await bhasaApi.pair(validatedBridge, code);
       await saveStandaloneConnection(conn);
       await onConnected();
       onNavigatePacks();

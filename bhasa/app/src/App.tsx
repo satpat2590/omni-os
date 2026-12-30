@@ -10,6 +10,9 @@ import { PacksScreen } from "./screens/PacksScreen";
 const INITIAL_STATE: SessionState = {
   phase: "loading",
   mounted: false,
+  desktop: false,
+  launcherHostUrl: null,
+  launcherError: null,
   connection: null,
   packs: [],
   diagnostics: null,

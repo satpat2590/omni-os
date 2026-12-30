@@ -1,4 +1,11 @@
 import { ApiError, type BhasaErrorProfile, type BhasaPackSummary, bhasaApi, OfflineError } from "./api";
+import {
+  deleteDesktopSecret,
+  getLauncherHost,
+  isTauriDesktop,
+  loadDesktopSecret,
+  saveDesktopSecret,
+} from "./desktop";
 import { bhasaKv, clearBhasaStorage, type HostConnection, readSameOriginOmniConnection } from "./storage";
 
 export type SessionPhase = "loading" | "connected" | "unconfigured" | "offline" | "error";
@@ -6,6 +13,9 @@ export type SessionPhase = "loading" | "connected" | "unconfigured" | "offline" 
 export interface SessionState {
   phase: SessionPhase;
   mounted: boolean;
+  desktop: boolean;
+  launcherHostUrl: string | null;
+  launcherError: string | null;
   connection: HostConnection | null;
   packs: BhasaPackSummary[];
   diagnostics: BhasaErrorProfile | null;
@@ -24,7 +34,14 @@ export function isMountedInOmni(pathname = window.location.pathname): boolean {
 
 export async function detectConnection(): Promise<HostConnection | null> {
   const local = await bhasaKv.get<HostConnection>(CONNECTION_KEY);
-  if (local?.bridge) return local;
+  if (local?.bridge) {
+    if (isTauriDesktop() && local.auth !== "passkey" && !local.credential) {
+      const secret = await loadDesktopSecret();
+      if (!secret) return null;
+      return { ...local, credential: secret };
+    }
+    return local;
+  }
   if (isMountedInOmni()) {
     const hostConn = await readSameOriginOmniConnection();
     if (hostConn) return hostConn;
@@ -33,16 +50,26 @@ export async function detectConnection(): Promise<HostConnection | null> {
 }
 
 export async function saveStandaloneConnection(conn: HostConnection): Promise<void> {
+  if (isTauriDesktop() && conn.auth !== "passkey" && conn.credential) {
+    await saveDesktopSecret(conn.credential);
+    await bhasaKv.set(CONNECTION_KEY, { ...conn, credential: "" });
+    return;
+  }
   await bhasaKv.set(CONNECTION_KEY, conn);
 }
 
 export async function disconnectSession(): Promise<void> {
+  if (isTauriDesktop()) {
+    await deleteDesktopSecret().catch(() => undefined);
+  }
   await clearBhasaStorage();
 }
 
 export async function loadSessionState(): Promise<SessionState> {
   const mounted = isMountedInOmni();
-  const [connection, cachedPacks, cachedDiag, cachedAt] = await Promise.all([
+  const desktop = isTauriDesktop();
+  const [launcher, connection, cachedPacks, cachedDiag, cachedAt] = await Promise.all([
+    getLauncherHost().catch(() => ({ host_url: null, error: null, launched_from_omni: false })),
     detectConnection(),
     bhasaKv.get<BhasaPackSummary[]>(PACKS_CACHE_KEY),
     bhasaKv.get<BhasaErrorProfile>(DIAG_CACHE_KEY),
@@ -53,10 +80,13 @@ export async function loadSessionState(): Promise<SessionState> {
     return {
       phase: "unconfigured",
       mounted,
+      desktop,
+      launcherHostUrl: launcher.host_url,
+      launcherError: launcher.error,
       connection: null,
       packs: cachedPacks ?? [],
       diagnostics: cachedDiag ?? null,
-      error: null,
+      error: launcher.error,
       cachedAt: cachedAt ?? null,
     };
   }
@@ -75,6 +105,9 @@ export async function loadSessionState(): Promise<SessionState> {
     return {
       phase: "connected",
       mounted,
+      desktop,
+      launcherHostUrl: launcher.host_url,
+      launcherError: launcher.error,
       connection,
       packs,
       diagnostics,
@@ -86,6 +119,9 @@ export async function loadSessionState(): Promise<SessionState> {
       return {
         phase: "offline",
         mounted,
+        desktop,
+        launcherHostUrl: launcher.host_url,
+        launcherError: launcher.error,
         connection,
         packs: cachedPacks ?? [],
         diagnostics: cachedDiag ?? null,
@@ -97,6 +133,9 @@ export async function loadSessionState(): Promise<SessionState> {
       return {
         phase: "unconfigured",
         mounted,
+        desktop,
+        launcherHostUrl: launcher.host_url,
+        launcherError: launcher.error,
         connection: null,
         packs: cachedPacks ?? [],
         diagnostics: cachedDiag ?? null,
@@ -107,6 +146,9 @@ export async function loadSessionState(): Promise<SessionState> {
     return {
       phase: "error",
       mounted,
+      desktop,
+      launcherHostUrl: launcher.host_url,
+      launcherError: launcher.error,
       connection,
       packs: cachedPacks ?? [],
       diagnostics: cachedDiag ?? null,
