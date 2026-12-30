@@ -268,6 +268,53 @@ def test_overview_does_not_wipe_hiragana_progress_shared_by_objectives(clean_db)
         assert float(after["demonstrated_score"]) == float(hiragana["projection"]["demonstrated_score"]) == 100
 
 
+def _assessment_count(cur):
+    cur.execute("SELECT count(*) AS n FROM public.mastery_assessments")
+    return cur.fetchone()["n"]
+
+
+@pytest.mark.parametrize("history", [None, "ja.hiragana.basic"])
+def test_repeated_overview_reads_add_no_assessment_history(clean_db, history):
+    with clean_db.cursor() as cur:
+        if history:
+            _master_objective(cur, history)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        for _ in range(4):
+            again = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+    assert [n["projection"]["assessment_id"] for n in again["nodes"]] == [
+        n["projection"]["assessment_id"] for n in first["nodes"]]
+
+
+def test_a_changed_result_appends_one_superseding_assessment(clean_db):
+    node = "mental/languages/japanese/hiragana"
+    with clean_db.cursor() as cur:
+        mastery.overview(cur, 1)
+        before = mastery.projection(cur, 1, node)["assessment_id"]
+        _master_objective(cur, "ja.hiragana.basic")
+        after = mastery.projection(cur, 1, node)["assessment_id"]
+        cur.execute("SELECT supersedes FROM public.mastery_assessments WHERE id = %s", (after,))
+        assert after != before and cur.fetchone()["supersedes"] == before
+
+
+def test_clock_decay_alone_adds_no_assessment_history(clean_db, monkeypatch):
+    with clean_db.cursor() as cur:
+        stale_at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(days=20)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at + timedelta(days=1))
+        later = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+
+    def score(body):
+        return next(n["projection"]["current_score"] for n in body["nodes"]
+                    if n["node_id"] == "mental/languages/japanese/hiragana")
+
+    assert score(later) < score(first)
+
+
 def test_forged_grading_server_cannot_complete_a_quiz_task(clean_db):
     clean_db.query("""INSERT INTO public.plugin_configs
         (owner_id, plugin_id, enabled, dokim_registered, managed_by)
