@@ -53,7 +53,26 @@ async function runBhasaKv<T>(mode: IDBTransactionMode, work: (store: IDBObjectSt
   });
 }
 
+// A local import must not be copied to two accounts by racing tabs.
+export async function moveEntry(from: string, to: string) {
+  const db = await openBhasaDb();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(KV_STORE, "readwrite");
+    const store = tx.objectStore(KV_STORE);
+    const request = store.get(from);
+    request.onsuccess = () => {
+      if (request.result === undefined) return;
+      store.add(request.result, to);
+      store.delete(from);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export const bhasaKv = {
+  add: (key: string, value: unknown) => runBhasaKv("readwrite", (s) => s.add(value, key)),
+  keys: () => runBhasaKv("readonly", (s) => s.getAllKeys()),
   get: <T>(key: string) =>
     runBhasaKv<T | undefined>("readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
   set: (key: string, value: unknown) =>

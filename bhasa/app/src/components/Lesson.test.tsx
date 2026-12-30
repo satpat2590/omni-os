@@ -12,7 +12,7 @@ const conn = {
   source: "bhasa" as const,
 };
 afterEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 it.each([

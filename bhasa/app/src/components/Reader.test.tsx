@@ -61,3 +61,48 @@ it.each([
   await user.click(screen.getByText("Read a passage"));
   expect(await screen.findByText(surface + stop)).toBeVisible();
 });
+
+it("restores a pending sentence after reopening a cached passage offline", async () => {
+  const { clearBhasaStorage } = await import("../lib/storage");
+  await clearBhasaStorage();
+  const conn = {
+    bridge: "https://host.example",
+    connectionId: "one",
+    credential: "test",
+    name: "Device",
+    permissions: ["manage"],
+    source: "bhasa" as const,
+  };
+  const user = userEvent.setup();
+  const data = {
+    items: [
+      {
+        item_id: "p",
+        kind: "passage",
+        annotated: {
+          title: "Story",
+          translation: "Water",
+          tokens: [{ surface: "水", reading: "みず", gloss: "water", show_gloss: true }],
+        },
+      },
+    ],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(data))
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+      .mockRejectedValue(new Error("disconnected")),
+  );
+  const ui = <Reader conn={conn} pack="ja" backup={{ scope: "first", hash: "v1" }} />;
+  const view = render(ui);
+  await user.click(screen.getByText("Read a passage"));
+  await user.click(await screen.findByText("Save sentence"));
+  expect(await screen.findByText(/Saved on device/)).toBeVisible();
+  view.unmount();
+  render(ui);
+  await user.click(screen.getByText("Read a passage"));
+  expect(await screen.findByText("Review saved sentences")).toBeVisible();
+  expect(screen.getByText("Saved")).toBeDisabled();
+});

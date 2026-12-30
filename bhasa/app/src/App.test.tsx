@@ -153,3 +153,17 @@ describe("Bhasa App", () => {
     expect(await screen.findByText("Japanese Starter Pack")).toBeInTheDocument();
   });
 });
+
+it("keeps unpaired study on this device across restarts", async () => {
+  await clearBhasaStorage();
+  window.history.replaceState({}, "", "/");
+  const user = userEvent.setup();
+  const view = render(<App />);
+  await user.click(await screen.findByText("Offline starter practice"));
+  await user.click(screen.getByText("Offline · Hindi Starter Pack"));
+  await user.type(await screen.findByRole("textbox", { name: /पानी/ }), "water{Enter}");
+  await screen.findByText(/1 pending/);
+  view.unmount();
+  render(<App />);
+  expect(await screen.findByText(/1 pending/)).toHaveTextContent("Local only");
+});
