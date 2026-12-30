@@ -30,6 +30,8 @@ export interface BhasaErrorProfile {
   pack_id: string | null;
   known_item_ids: string[];
   due_count: number;
+  active_pins?: { pin_id: number; pack_id: string; target_id: string; reason: string }[];
+  top_error_tags?: { pack_id: string; tag: string; count: number }[];
   exam_readiness_hint: BhasaExamReadinessHint[];
 }
 
@@ -112,9 +114,15 @@ async function requestJson<T>(
   return JSON.parse(text) as T;
 }
 
-function callAuthed<T>(conn: HostConnection, method: string, path: string): Promise<T> {
+export function callAuthed<T>(
+  conn: HostConnection,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   return requestJson<T>(conn.bridge, path, {
     method,
+    body,
     credential: conn.auth === "passkey" ? null : conn.credential,
     sameOriginSession: conn.auth === "passkey",
     expectedConnection: conn.auth === "passkey" ? conn.connectionId : undefined,

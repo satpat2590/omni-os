@@ -4314,6 +4314,268 @@
         "x-atma-permission": "read"
       }
     },
+    "/api/bhasa/packs/{pack_id}": {
+      "parameters": [
+        {
+          "name": "pack_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getBhasaPackMaterials",
+        "summary": "Fetch versioned offline study materials and annotated passages for a Bhasa pack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaPackMaterials"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Kind",
+              "enum": [
+                "script",
+                "radical",
+                "vocab",
+                "morphology",
+                "cloze",
+                "passage",
+                "audio"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Level",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_annotated",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Annotated",
+              "type": "boolean"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/bhasa/packs/{pack_id}/assets/{asset_path}": {
+      "parameters": [
+        {
+          "name": "pack_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "asset_path",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getBhasaPackAsset",
+        "summary": "Serve a local reference asset belonging to a Bhasa pack",
+        "responses": {
+          "200": {
+            "description": "Pack asset file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      }
+    },
+    "/api/bhasa/mined-sentences": {
+      "get": {
+        "operationId": "listBhasaMinedSentences",
+        "summary": "List the owner's saved mined sentences as reviewable cards",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaMinedSentenceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Pack",
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "description": "Needs the `read` permission.",
+        "x-atma-permission": "read"
+      },
+      "post": {
+        "operationId": "createBhasaMinedSentence",
+        "summary": "Save a mined sentence for the owner without modifying shared pack data",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaMinedSentence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BhasaMinedCreateBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bhasa/mined-sentences/{sentence_id}": {
+      "parameters": [
+        {
+          "name": "sentence_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteBhasaMinedSentence",
+        "summary": "Delete an owner's saved mined sentence",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BhasaMinedSentenceDeleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Needs the `manage` permission.",
+        "x-atma-permission": "manage"
+      }
+    },
     "/api/bhasa/packs/sync": {
       "post": {
         "operationId": "syncBhasaPacks",
@@ -5930,6 +6192,75 @@
           "item_id"
         ],
         "title": "BhasaAttemptIn",
+        "type": "object"
+      },
+      "BhasaMinedCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "pack_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "sentence": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reading"
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Translation"
+          },
+          "source_ref": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "target_item_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Item Id"
+          }
+        },
+        "required": [
+          "pack_id",
+          "sentence"
+        ],
+        "title": "BhasaMinedCreateBody",
         "type": "object"
       },
       "BhasaPacksSyncBody": {
@@ -12046,6 +12377,152 @@
       },
       "BhasaPackInfo": {
         "type": "object",
+        "additionalProperties": true
+      },
+      "BhasaPackMaterials": {
+        "type": "object",
+        "required": [
+          "pack_id",
+          "locale",
+          "version",
+          "title",
+          "content_hash",
+          "bundle_version",
+          "items"
+        ],
+        "properties": {
+          "pack_id": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "bundle_version": {
+            "type": "string"
+          },
+          "known_item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "fsrs_summary": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": true
+      },
+      "BhasaMinedSentence": {
+        "type": "object",
+        "required": [
+          "id",
+          "pack_id",
+          "sentence",
+          "review_card"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "pack_id": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "target_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "review_card": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": true
+      },
+      "BhasaMinedSentenceList": {
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BhasaMinedSentence"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "BhasaMinedSentenceDeleted": {
+        "type": "object",
+        "required": [
+          "id",
+          "deleted"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
         "additionalProperties": true
       },
       "BhasaPackSyncResult": {
