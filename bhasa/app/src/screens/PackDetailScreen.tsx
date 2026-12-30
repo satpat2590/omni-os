@@ -1,4 +1,5 @@
 import { ArrowLeft, GraduationCap } from "lucide-react";
+import { Handwriting } from "../components/Handwriting";
 import { Lesson } from "../components/Lesson";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
@@ -51,6 +52,19 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           {session.connection && (
             <Lesson
               key={JSON.stringify([session.connection.bridge, session.connection.connectionId, packId])}
+              conn={session.connection}
+              pack={packId}
+              onSaved={onSaved}
+            />
+          )}
+          {session.connection && (
+            <Handwriting
+              key={JSON.stringify([
+                "ink",
+                session.connection.bridge,
+                session.connection.connectionId,
+                packId,
+              ])}
               conn={session.connection}
               pack={packId}
               onSaved={onSaved}
