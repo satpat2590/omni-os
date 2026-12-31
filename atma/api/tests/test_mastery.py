@@ -1,10 +1,16 @@
 """Mastery reducer, replay, decay, prerequisites, claims and trusted grading (OMNI-176)."""
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
 import pytest
+from psycopg2.extras import RealDictCursor
 
-from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, session_claims
+from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, mastery_quiz
+from utils import exams, session_claims
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
 from utils.trusted_grade import apply_trusted_metrics, derive_from_graded
@@ -410,3 +416,68 @@ def test_untrusted_plugin_score_does_not_match_passed_rule(clean_db):
     study = [s for s in signals if s.signal_type == "study_session"]
     assert study and study[0].metrics["passed"] is False
     assert study[0].metrics["untrusted_score"] is True
+
+
+def _quiz_start(clean_db):
+    """Replays the reading prerequisites, grammar and vocabulary."""
+    return lambda cur: mastery_quiz.start(cur, 1, "ja.reading.beginner-1")
+
+
+def _level_exam_close(clean_db):
+    """Closing the top level replays grammar, kanji, listening, reading and vocabulary."""
+    from utils.db import db
+    with db.cursor() as cur:
+        session = exams.start(cur, 1, "japanese", "level", level=exams.packs()["japanese"].levels[-1].id)
+        cur.execute("""UPDATE public.exam_answers SET response = 'x', correct = TRUE, answered_at = now()
+                        WHERE session_id = %s""", (session["id"],))
+    return lambda cur: exams.stop(cur, 1, session["id"])
+
+
+@pytest.mark.parametrize("writer", [_quiz_start, _level_exam_close])
+def test_overview_cannot_deadlock_with_another_replay(clean_db, atma_db, monkeypatch, writer):
+    """Each side replays several shared objectives in one transaction.
+
+    The writer is held after its first replay until the overview is waiting on it.
+    """
+    write = writer(clean_db)
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+    replay, holding, waiting = mastery.replay_objective, threading.Event(), threading.Event()
+
+    def replay_then_hold(cur, *args, **kwargs):
+        out = replay(cur, *args, **kwargs)
+        if cur.connection is first and not holding.is_set():
+            holding.set()
+            assert waiting.wait(10)
+        return out
+
+    def in_one_transaction(connection, call):
+        with connection, connection.cursor() as cur:
+            return call(cur)
+
+    monkeypatch.setattr(mastery, "replay_objective", replay_then_hold)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            writing = pool.submit(in_one_transaction, first, write)
+            try:
+                assert holding.wait(10)
+                shown = pool.submit(in_one_transaction, second, lambda cur: mastery.overview(cur, 1))
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not shown.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                waiting.set()
+            writing.result(timeout=10)
+            assert shown.result(timeout=10)["nodes"]
+        with watch.cursor() as cur:  # An exam close logs and drops its errors, so check what it wrote.
+            cur.execute("SELECT count(*) AS n FROM public.mastery_objective_projections WHERE objective_id = %s",
+                        ("ja.vocabulary.beginner-1",))
+            assert cur.fetchone()["n"] == 1
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
