@@ -2,7 +2,7 @@
 # Objective IDs match governance.curriculum_refs on mental/languages/japanese*.
 # Item sets are original practice material, not an official JLPT list.
 curriculum_id: ja
-version: "1.0.0"
+version: "1.0.1"
 policy_version: "1"
 locale: ja
 pass_score: 80
@@ -97,7 +97,7 @@ objectives:
       - {id: gram.wo, prompt: "みず___のみます", accepted: [を, o, wo]}
       - {id: gram.ni, prompt: "がっこう___いきます", accepted: [に, ni]}
       - {id: gram.de, prompt: "としょかん___べんきょうします", accepted: [で, de]}
-      - {id: gram.no, prompt: "わたし___ほん", accepted: [の, no]}
+      - {id: gram.no, prompt: "わたし___ほん", accepted: [の, "no"]}
 
   - id: ja.kanji.first-100
     node: mental/languages/japanese/kanji
@@ -120,8 +120,8 @@ objectives:
       - {id: listen.ohayo, prompt: "おはよう", accepted: [good morning, ohayo]}
       - {id: listen.arigato, prompt: "ありがとう", accepted: [thank you, arigato]}
       - {id: listen.sumimasen, prompt: "すみません", accepted: [excuse me, sumimasen]}
-      - {id: listen.hai, prompt: "はい", accepted: [yes, hai]}
-      - {id: listen.iie, prompt: "いいえ", accepted: [no, iie]}
+      - {id: listen.hai, prompt: "はい", accepted: ["yes", hai]}
+      - {id: listen.iie, prompt: "いいえ", accepted: ["no", iie]}
 
   - id: ja.reading.beginner-1
     node: mental/languages/japanese/reading

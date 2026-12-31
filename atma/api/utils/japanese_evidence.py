@@ -13,6 +13,7 @@ from typing import Any, Dict, Mapping, Optional
 
 from psycopg2.extras import Json
 
+from . import curriculum as curricula
 from . import soul_governance as governance
 from . import mastery
 from .trusted_grade import apply_trusted_metrics, derive_from_graded, grade_response
@@ -39,6 +40,10 @@ LANGUAGE_TAGS = ("lang:ja", "lang:jp", "ja", "jp", "japanese")
 
 class EvidenceConflict(ValueError):
     """Same external id arrived with a different payload."""
+
+
+def _curriculum_version() -> str:
+    return str(curricula.load("ja")["version"])
 
 
 def _now() -> datetime:
@@ -115,7 +120,7 @@ def ingest_spotify(cur, owner_id: int, payload: Mapping[str, Any], *,
     stored = _upsert_record(cur, owner_id, "spotify", external_id, "listening_event", observed_at, metrics)
     # Dual listening node: count practice, do not write mastery stages.
     mastery.record_attempt(cur, owner_id, {
-        "curriculum_id": "ja", "curriculum_version": "1.0.0",
+        "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
         "objective_id": "ja.listening.beginner-1", "node_id": LISTENING_NODE,
         "item_id": f"immersion.{external_id}", "modality": "listening_comprehension",
         "session_id": external_id, "provider_id": "spotify", "external_id": external_id,
@@ -180,7 +185,7 @@ def ingest_study_app(cur, owner_id: int, provider_id: str, payload: Mapping[str,
         if can_master:
             for idx, row in enumerate(graded):
                 mastery.record_attempt(cur, owner_id, {
-                    "curriculum_id": "ja", "curriculum_version": "1.0.0",
+                    "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
                     "objective_id": objective_id, "node_id": spec["node"],
                     "item_id": row["item_id"] if str(row["item_id"]).startswith(("kanji.", "vocab.", "gram."))
                     else row["item_id"],
@@ -192,7 +197,7 @@ def ingest_study_app(cur, owner_id: int, provider_id: str, payload: Mapping[str,
                 })
         else:
             mastery.record_attempt(cur, owner_id, {
-                "curriculum_id": "ja", "curriculum_version": "1.0.0",
+                "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
                 "objective_id": objective_id, "node_id": spec["node"],
                 "item_id": f"participation.{external_id}", "modality": modality,
                 "session_id": external_id, "provider_id": provider_id, "external_id": external_id,
