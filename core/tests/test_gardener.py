@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -842,3 +843,75 @@ def test_gardener_shows_the_proof_dokim_would_use():
         f"console.log(JSON.stringify(Object.fromEntries({json.dumps(nodes)}.map((id) => [id, proof(id)]))));"
     )
     assert shown == {node: expected(node) for node in nodes}
+
+
+@pytest.fixture
+def gardener_review(tmp_path):
+    """Exercise the registered tools with local evidence and a stand-in Pi process."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "commit", "-q", "--allow-empty", "-m", "baseline"], cwd=tmp_path, check=True,
+    )
+    (tmp_path / "scripts").mkdir()
+    for check in ("hygiene.py", "check_trailers.py"):
+        (tmp_path / "scripts" / check).touch()
+    (tmp_path / "scripts/gardener_sync.py").write_text(
+        "from pathlib import Path\nprint(Path('fingerprint').read_text())\n"
+    )
+    (tmp_path / "fingerprint").write_text("initial")
+    atma = tmp_path / "atma/bin/atma"
+    atma.parent.mkdir(parents=True)
+    atma.write_text("""#!/bin/sh
+case "$2" in
+  validate) echo '{"node_count":1}' ;;
+  audit) echo '{"strict_passed":true,"diagnostics":{"semantic_audit":{"enabled":true,"available":true,"nodes_embedded":1}}}' ;;
+  drift) echo '{"action":"none"}' ;;
+  expand-check) echo '{"passed":true}' ;;
+  *) exit 1 ;;
+esac
+""")
+    atma.chmod(0o755)
+    pi = tmp_path / "pi"
+    pi.write_text("""#!/bin/sh
+cat >/dev/null
+env | cut -d= -f1 > reviewer-keys
+printf '%s\\n' "$OPENROUTER_API_KEY" "$OMNI_SCOPE" "$OMNI_GARDENER_SUBAGENT" > reviewer-markers
+cat verdict
+""")
+    pi.chmod(0o755)
+    (tmp_path / "verdict").write_text("VERDICT: PASS\n")
+
+    def run(body, **env):
+        return _run_gardener_node_ts("""
+const tools = new Map(), handlers = new Map();
+mod.default({
+  on(name, fn) { handlers.set(name, fn); },
+  registerTool(tool) { tools.set(tool.name, tool); },
+});
+const ctx = { cwd: process.env.OMNI_GARDENER_HOME };
+const execute = (name, args = {}) => tools.get(name).execute("test", args, undefined, undefined, ctx);
+""" + body, {
+            "OMNI_GARDENER": "1", "OMNI_SCOPE": "gardener", "OMNI_GARDENER_SUBAGENT": "0",
+            "OMNI_GARDENER_HOME": str(tmp_path), "OMNI_GARDENER_PYTHON": sys.executable,
+            "OMNI_GARDENER_TELEMETRY_DIR": str(tmp_path / "traces"), "PI_BIN": str(pi),
+            "OPENROUTER_API_KEY": "test-provider", **env,
+        })
+
+    return run
+
+
+def test_gardener_reviewer_receives_only_required_environment(gardener_review, tmp_path):
+    private = {key: "sentinel" for key in (
+        "ATMA_DATABASE_URL", "OMNI_DATABASE_URL", "GH_TOKEN", "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY", "OMNI_BOARD_URL", "UNRELATED_PRIVATE_VALUE",
+    )}
+    result = gardener_review(
+        'console.log(JSON.stringify((await execute("soul_tree_audit_subagent")).details));',
+        **private,
+    )
+    assert result["passed"]
+    keys = set((tmp_path / "reviewer-keys").read_text().splitlines())
+    assert {"HOME", "PATH"} <= keys
+    assert keys.isdisjoint(private)
+    assert (tmp_path / "reviewer-markers").read_text().splitlines() == ["test-provider", "gardener", "1"]

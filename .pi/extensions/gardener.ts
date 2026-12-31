@@ -346,6 +346,15 @@ function fingerprint(cwd: string): string {
   return execFileSync(process.env.OMNI_GARDENER_PYTHON!, [syncScript()], { cwd, encoding: "utf8" }).trim();
 }
 
+function reviewerEnv(): NodeJS.ProcessEnv {
+  // .pi/settings.json selects OpenRouter. Keep unrelated provider and service credentials out.
+  const env: NodeJS.ProcessEnv = { OMNI_GARDENER_SUBAGENT: "1" };
+  for (const key of ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "OMNI_SCOPE", "OPENROUTER_API_KEY"]) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  return env;
+}
+
 async function review(cwd: string, notes: string, probes: string[], signal?: AbortSignal) {
   const options = { cwd, signal, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 };
   const evidence: string[] = [];
@@ -383,7 +392,7 @@ async function review(cwd: string, notes: string, probes: string[], signal?: Abo
   const reviewer = run(resolvePiBin(), [
     "-p", "--no-session", "--no-extensions", "--no-mcp", "--no-skills", "--no-approve",
     "--no-context-files", "--tools", "read,grep,find,ls",
-  ], { ...options, timeout: 300_000, env: { ...process.env, OMNI_GARDENER_SUBAGENT: "1" } });
+  ], { ...options, timeout: 300_000, env: reviewerEnv() });
   // Pi waits for EOF on piped stdin. Keep batch contents out of the process list.
   reviewer.child.stdin?.end(prompt);
   const { stdout } = await reviewer;
