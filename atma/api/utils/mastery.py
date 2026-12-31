@@ -362,17 +362,24 @@ def _unassessed() -> Dict[str, Any]:
 
 
 def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[Dict[str, Any], str]:
+    """A node's result from the objectives that share it.
+
+    One that meets the unlock gate if any does, then the best demonstrated score, coverage and
+    curriculum order, with the highest learned score any of them reached. Starting or failing one
+    objective cannot take away what another proved.
+    """
     assessed = [r for r in rows if r.get("rank") and r["rank"] != "unassessed"]
     if not assessed:
         chosen_id = str(rows[0]["objective_id"]) if rows else node_id
         return _unassessed(), chosen_id
     refs = governance.curriculum_refs(node_id)
     order = {oid: idx for idx, oid in enumerate(refs)}
-    chosen = max(assessed, key=lambda r: (order.get(r["objective_id"], -1), float(r["coverage"]),
-                                          float(r["demonstrated_score"])))
+    chosen = max(assessed, key=lambda r: (
+        float(r["demonstrated_score"]) >= UNLOCK_SCORE and float(r["coverage"]) >= 1.0,
+        float(r["demonstrated_score"]), float(r["coverage"]), order.get(r["objective_id"], -1)))
     reduced = {
         "demonstrated_score": float(chosen["demonstrated_score"]),
-        "learned_score": float(chosen["learned_score"]),
+        "learned_score": max(float(r["learned_score"]) for r in assessed),
         "current_score": float(chosen["current_score"]),
         "coverage": float(chosen["coverage"]),
         "rank": chosen["rank"],
@@ -386,7 +393,7 @@ def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[D
 
 def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[datetime] = None,
                             practice: Optional[int] = None, curriculum_id: str = "ja") -> Optional[Dict[str, Any]]:
-    """Aggregate assessed objectives that share ``node_id``. Unassessed siblings cannot wipe progress."""
+    """Aggregate assessed objectives that share ``node_id``. A sibling cannot wipe progress."""
     del practice  # Practice is always recomputed from stored attempts.
     now = now or utcnow()
     cur.execute(
@@ -397,19 +404,25 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
     )
     rows = [dict(r) for r in cur.fetchall()]
     mode = governance.progress_mode(node_id)
-    reduced, chosen_id = _choose_assessed(rows, node_id)
     practice_n = _practice_count(cur, owner_id, node_id)
-    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice_n, now, chosen_id)
 
     pack = curricula.load(curriculum_id)
     policy = curricula.policy(pack)
     objectives = curricula.objectives_for_node(pack, node_id)
+    attempts = {str(obj["id"]): _load_attempts(cur, owner_id, str(obj["id"])) for obj in objectives}
+    # Reduced as of now: a stored row keeps the freshness it had when it was last replayed.
+    by_id = {str(obj["id"]): obj for obj in objectives}
+    current = [{**_reduce_objective_attempts(attempts[r["objective_id"]], by_id[r["objective_id"]], now=now,
+                                             policy=policy), "objective_id": r["objective_id"]}
+               if r["objective_id"] in by_id else r for r in rows]
+    reduced, chosen_id = _choose_assessed(current, node_id)
+    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice_n, now, chosen_id)
+
     modalities = list(governance.modalities(node_id))
     for obj in objectives:
         for modality in obj.get("modalities") or []:
             if modality not in modalities:
                 modalities.append(str(modality))
-    attempts = {str(obj["id"]): _load_attempts(cur, owner_id, str(obj["id"])) for obj in objectives}
     for modality in modalities:
         modality_rows = []
         for obj in objectives:
