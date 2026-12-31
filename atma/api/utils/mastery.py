@@ -362,17 +362,23 @@ def _unassessed() -> Dict[str, Any]:
 
 
 def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[Dict[str, Any], str]:
+    """A node's result from the objectives that share it.
+
+    The best one by demonstrated score, then freshness, coverage and curriculum order, with the
+    highest learned score any of them reached. Starting or failing one objective cannot take away
+    what another proved.
+    """
     assessed = [r for r in rows if r.get("rank") and r["rank"] != "unassessed"]
     if not assessed:
         chosen_id = str(rows[0]["objective_id"]) if rows else node_id
         return _unassessed(), chosen_id
     refs = governance.curriculum_refs(node_id)
     order = {oid: idx for idx, oid in enumerate(refs)}
-    chosen = max(assessed, key=lambda r: (order.get(r["objective_id"], -1), float(r["coverage"]),
-                                          float(r["demonstrated_score"])))
+    chosen = max(assessed, key=lambda r: (float(r["demonstrated_score"]), r["freshness"] == "fresh",
+                                          float(r["coverage"]), order.get(r["objective_id"], -1)))
     reduced = {
         "demonstrated_score": float(chosen["demonstrated_score"]),
-        "learned_score": float(chosen["learned_score"]),
+        "learned_score": max(float(r["learned_score"]) for r in assessed),
         "current_score": float(chosen["current_score"]),
         "coverage": float(chosen["coverage"]),
         "rank": chosen["rank"],
@@ -386,7 +392,7 @@ def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[D
 
 def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[datetime] = None,
                             practice: Optional[int] = None, curriculum_id: str = "ja") -> Optional[Dict[str, Any]]:
-    """Aggregate assessed objectives that share ``node_id``. Unassessed siblings cannot wipe progress."""
+    """Aggregate assessed objectives that share ``node_id``. A sibling cannot wipe progress."""
     del practice  # Practice is always recomputed from stored attempts.
     now = now or utcnow()
     cur.execute(

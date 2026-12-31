@@ -268,6 +268,41 @@ def test_overview_does_not_wipe_hiragana_progress_shared_by_objectives(clean_db)
         assert float(after["demonstrated_score"]) == float(hiragana["projection"]["demonstrated_score"]) == 100
 
 
+@pytest.mark.parametrize("correct", [True, False])
+def test_one_answer_on_a_sibling_objective_cannot_wipe_the_shared_node(clean_db, correct):
+    """A later objective on the node starts at 0; that must not replace what basic proved."""
+    node = "mental/languages/japanese/hiragana"
+    with clean_db.cursor() as cur:
+        at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(hours=1)
+        item = curriculum.objective(curriculum.load("ja"), "ja.hiragana.combinations")["items"][0]
+        mastery.record_attempt(cur, 1, {
+            "curriculum_id": "ja", "curriculum_version": "1.0.0",
+            "objective_id": "ja.hiragana.combinations", "node_id": node, "item_id": item["id"],
+            "modality": "visual_reading", "session_id": "next", "provider_id": "atma_quiz",
+            "external_id": "next", "attempt_id": "next",
+            "response": item["accepted"][0] if correct else "no", "accepted": item["accepted"],
+            "correct": correct, "hinted": False, "marking_tier": "pack", "event_at": at,
+        })
+        mastery.replay_objective(cur, 1, "ja.hiragana.combinations", now=at)
+        for modality in ("", "visual_reading"):
+            row = mastery.projection(cur, 1, node, modality)
+            assert (row["rank"], float(row["demonstrated_score"]), float(row["learned_score"])) == (
+                "mastered", 100, 100), modality
+        next_up = mastery.objective_projection(cur, 1, "ja.hiragana.combinations")
+        assert float(next_up["demonstrated_score"]) == 0  # the objective itself still reports it
+
+
+def test_node_keeps_the_highest_learned_score_of_its_objectives():
+    def row(objective_id, demonstrated, learned):
+        return {"objective_id": objective_id, "rank": "developing", "freshness": "fresh", "coverage": 1,
+                "demonstrated_score": demonstrated, "learned_score": learned, "current_score": demonstrated}
+
+    rows = [row("ja.hiragana.basic", 40, 100), row("ja.hiragana.combinations", 60, 60)]
+    reduced, chosen = mastery._choose_assessed(rows, "mental/languages/japanese/hiragana")
+    assert chosen == "ja.hiragana.combinations"
+    assert (reduced["demonstrated_score"], reduced["learned_score"]) == (60, 100)
+
+
 def _assessment_count(cur):
     cur.execute("SELECT count(*) AS n FROM public.mastery_assessments")
     return cur.fetchone()["n"]
