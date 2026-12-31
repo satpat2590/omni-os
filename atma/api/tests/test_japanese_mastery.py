@@ -123,6 +123,8 @@ def test_bunpro_graded_responses_can_update_attempts(clean_db):
             "responses": [{"item_id": "gram.wa", "response": "は", "accepted": ["は", "wa"]}],
         }, observed_at=NOW)
         assert again["duplicate"] is True
+        cur.execute("SELECT DISTINCT curriculum_version FROM public.mastery_attempts WHERE provider_id = 'bunpro'")
+        assert cur.fetchone()["curriculum_version"] == curriculum.load("ja")["version"]
 
 
 def test_local_quiz_grades_on_the_server_and_hides_the_key(clean_db):
