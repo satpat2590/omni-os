@@ -11,7 +11,6 @@ from utils.dharma import (
     VALID_CREDIT_FILTERS,
     CreditFilter,
     _completion_connection_name,
-    _completion_earns_points,
     _effective_points,
     _iso_utc,
     _normalize_credit_state,
@@ -42,6 +41,22 @@ def task_point_totals(tasks: List[Dict], completions: List[Dict]) -> Dict[int, D
         total["points"] += _effective_points(points, state, "all", modes[completion["task_id"]])
         total[f"{state}_points"] += points
     return totals
+
+
+def _completion_totals(task_ids: Optional[List[int]] = None) -> List[Dict]:
+    """Completions summed per task and credit state, for ``task_ids`` or for every row.
+
+    ``points`` is the sum of the whole numbers stored on the completions. ``earned`` counts the ones
+    with positive points (``_completion_earns_points``) and ``completed_at`` is the latest of those.
+    """
+    where = "" if task_ids is None else " WHERE task_id = ANY(%s)"
+    return db.query(
+        "SELECT task_id, credit_state, sum(points) AS points,"
+        " count(*) FILTER (WHERE points > 0) AS earned,"
+        " max(completed_at) FILTER (WHERE points > 0) AS completed_at"
+        f" FROM public.task_completions{where} GROUP BY task_id, credit_state",
+        () if task_ids is None else (task_ids,),
+    )
 
 
 def build_skill_tree_payload(
@@ -98,20 +113,11 @@ def build_skill_tree_payload(
             if task_ids_allowed
             else []
         )
-        completion_rows = (
-            db.query(
-                "SELECT task_id, points, credit_state, completed_at FROM public.task_completions WHERE task_id = ANY(%s)",
-                (list(task_ids_allowed),),
-            )
-            if task_ids_allowed
-            else []
-        )
+        completion_totals = _completion_totals(list(task_ids_allowed)) if task_ids_allowed else []
     else:
         tasks = db.table("tasks").select("id, category, verification, is_active").execute().data or []
         task_tag_rows = db.table("task_tags").select("*").execute().data or []
-        completion_rows = (
-            db.table("task_completions").select("task_id, points, credit_state, completed_at").execute().data or []
-        )
+        completion_totals = _completion_totals()
     all_tagged_task_ids = {row["task_id"] for row in task_tag_rows} if has_tree_id else set()
     if has_tree_id:
         task_tag_rows = [
@@ -187,38 +193,38 @@ def build_skill_tree_payload(
     total_verified_completions = 0
     root_last_completed: Optional[datetime] = None
 
-    for completion in completion_rows:
-        task_id = completion["task_id"]
+    for total in completion_totals:
+        task_id = total["task_id"]
         if task_id in other_tree_task_ids:
             continue
-        raw_points = float(completion.get("points", 0) or 0)
-        state = _normalize_credit_state(completion.get("credit_state"))
+        raw_points = float(total["points"] or 0)
+        state = _normalize_credit_state(total["credit_state"])
         task_mode = task_credit_mode_by_id.get(task_id, "standard")
         eff_points = _effective_points(raw_points, state, credit, task_mode)
         # Counters and recency follow book credit. Point totals below are unchanged.
-        earns = _completion_earns_points(raw_points)
-        comp_at = parse_datetime(completion.get("completed_at")) if earns else None
+        earned = total["earned"]
+        comp_at = parse_datetime(total["completed_at"]) if earned else None
 
-        if earns:
-            total_completions += 1
+        if earned:
+            total_completions += earned
             if state == "verified":
-                total_verified_completions += 1
+                total_verified_completions += earned
             if comp_at is not None and (root_last_completed is None or comp_at > root_last_completed):
                 root_last_completed = comp_at
 
         category = task_category_by_id.get(task_id)
         if category:
             category_points[category] += eff_points
-            if earns:
-                category_completions[category] += 1
+            if earned:
+                category_completions[category] += earned
                 if comp_at is not None and (
                     category not in category_last_completed or comp_at > category_last_completed[category]
                 ):
                     category_last_completed[category] = comp_at
             if state == "verified":
                 category_verified_points[category] += raw_points
-                if earns:
-                    category_verified_completions[category] += 1
+                if earned:
+                    category_verified_completions[category] += earned
             elif state == "self_verified":
                 category_self_verified_points[category] += raw_points
             else:
@@ -231,16 +237,16 @@ def build_skill_tree_payload(
         split_eff = eff_points / len(tag_ids)
         split_raw = raw_points / len(tag_ids)
         for tag_id in tag_ids:
-            if earns:
-                task_counts[tag_id] += 1
+            if earned:
+                task_counts[tag_id] += earned
                 if comp_at is not None and (
                     tag_id not in tag_last_completed or comp_at > tag_last_completed[tag_id]
                 ):
                     tag_last_completed[tag_id] = comp_at
             tag_points[tag_id] += split_eff
             if state == "verified":
-                if earns:
-                    verified_task_counts[tag_id] += 1
+                if earned:
+                    verified_task_counts[tag_id] += earned
                 tag_verified_points[tag_id] += split_raw
             elif state == "self_verified":
                 tag_self_verified_points[tag_id] += split_raw
@@ -481,18 +487,14 @@ def build_skill_tree_node_detail(
     last_completed_at: Optional[datetime] = None
 
     if matching_task_ids:
-        all_completions = db.query(
-            "SELECT task_id, points, credit_state, completed_at FROM public.task_completions WHERE task_id = ANY(%s)",
-            (matching_task_ids,),
-        )
-        for comp in all_completions:
-            tid = comp["task_id"]
-            raw_points = float(comp.get("points", 0) or 0)
-            state = _normalize_credit_state(comp.get("credit_state"))
+        for total in _completion_totals(matching_task_ids):
+            tid = total["task_id"]
+            raw_points = float(total["points"] or 0)
+            state = _normalize_credit_state(total["credit_state"])
             task_mode = task_credit_mode_by_id.get(tid, "standard")
             eff_points = _effective_points(raw_points, state, credit, task_mode)
-            earns = _completion_earns_points(raw_points)
-            comp_at = parse_datetime(comp.get("completed_at")) if earns else None
+            earned = total["earned"]
+            comp_at = parse_datetime(total["completed_at"]) if earned else None
 
             if node_kind == "tag":
                 all_tids = task_tags_map.get(tid, [])
@@ -509,10 +511,10 @@ def build_skill_tree_node_detail(
                     sv_pts += raw_points * weight
                 else:
                     uv_pts += raw_points * weight
-                if earns:
-                    completed_tasks += in_subtree
+                if earned:
+                    completed_tasks += earned * in_subtree
                     if state == "verified":
-                        verified_completions += in_subtree
+                        verified_completions += earned * in_subtree
                     if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
                         last_completed_at = comp_at
             else:
@@ -523,10 +525,10 @@ def build_skill_tree_node_detail(
                     sv_pts += raw_points
                 else:
                     uv_pts += raw_points
-                if earns:
-                    completed_tasks += 1
+                if earned:
+                    completed_tasks += earned
                     if state == "verified":
-                        verified_completions += 1
+                        verified_completions += earned
                     if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
                         last_completed_at = comp_at
 
