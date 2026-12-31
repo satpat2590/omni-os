@@ -19,7 +19,7 @@ async def test_real_stdio_crud_receipts_and_refresh(clean_db, tmp_path):
     credential = tmp_path/"client"
     credential.write_text(secret)
     sub_env = {
-        "PYTHONPATH": str(MCP),
+        "PYTHONPATH": os.pathsep.join([str(MCP), os.environ["PYTHONPATH"]]),
         "ATMA_DATABASE_URL": db.url(),
         "ATMA_CONNECTION_FILE": str(credential),
     }

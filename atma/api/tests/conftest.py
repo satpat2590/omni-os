@@ -23,6 +23,13 @@ import pytest
 API_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, API_DIR)
 sys.path.insert(0, os.path.join(API_DIR, "scripts"))
+REPO_DIR = os.path.dirname(os.path.dirname(API_DIR))
+sys.path.append(REPO_DIR)  # for `from atma import ...`
+# A venv can have omnikit installed from another checkout. Test this checkout's lib/, both here
+# and in the subprocesses that inherit the environment.
+LIB_DIR = os.path.join(REPO_DIR, "lib", "src")
+sys.path.insert(0, LIB_DIR)
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (LIB_DIR, os.environ.get("PYTHONPATH"))))
 
 SERVER = os.environ.get("ATMA_TEST_SERVER_URL")
 
