@@ -154,21 +154,27 @@ class ErrandDetector:
         prototypes: Sequence[str] | None = None,
         growth: Sequence[str] = (),
         k: int = 3,
+        cache_dir: str | Path | None = None,
     ) -> None:
         self.encoder = encoder
         self.k = max(1, int(k))
         self._lock = threading.Lock()
         self.prototypes = list(prototypes if prototypes is not None else load_prototypes())
         self.growth = list(dict.fromkeys(growth))
-        self._errand_vecs = self._encode(self.prototypes)
-        self._growth_vecs = self._encode(self.growth)
+        # Only the two banks are cached: never a title being scored or an owner's correction.
+        self._errand_vecs = self._encode(self.prototypes, cache_dir)
+        self._growth_vecs = self._encode(self.growth, cache_dir)
         name = type(encoder).__name__
         self.encoder_name = name
         self.thresholds = HASHING if name == "HashingTextEncoder" else NEURAL
 
-    def _encode(self, texts: Sequence[str]) -> np.ndarray:
+    def _encode(self, texts: Sequence[str], cache_dir: str | Path | None = None) -> np.ndarray:
         if not texts:
             return np.zeros((0, 1), dtype=np.float32)
+        if cache_dir:
+            from .flat_fusion import cached_vectors
+
+            return cached_vectors("errand", texts, self.encoder, cache_dir, _normalize)
         return _normalize(self.encoder.encode(list(texts)))
 
     def add_prototypes(self, texts: Iterable[str]) -> int:

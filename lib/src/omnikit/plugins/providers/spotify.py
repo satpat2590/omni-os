@@ -12,13 +12,12 @@ Uses stdlib ``urllib.request`` with an injectable ``transport`` callable so test
 """
 from __future__ import annotations
 
-import json
 import re
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 from ..contract import (
@@ -33,6 +32,7 @@ from ..contract import (
     ensure_utc,
     format_utc,
 )
+from ._http import get_json, urllib_transport
 
 DEFAULT_API_BASE = "https://api.spotify.com/v1"
 DEFAULT_TIMEOUT_S = 10.0
@@ -50,27 +50,7 @@ TransportResponse = Union[
 HttpTransport = Callable[[str, str, Dict[str, str], float], TransportResponse]
 
 
-def _default_urllib_transport(
-    method: str,
-    url: str,
-    headers: Dict[str, str],
-    timeout: float,
-) -> Tuple[int, Dict[str, str], bytes]:
-    req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **headers}
-    req = urllib.request.Request(url, headers=req_headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = getattr(resp, "status", None) or 200
-            raw = resp.read()
-            resp_headers = dict(resp.headers.items()) if resp.headers else {}
-            return int(status), resp_headers, raw
-    except urllib.error.HTTPError as exc:
-        try:
-            body = exc.read()
-        except Exception:  # noqa: BLE001
-            body = b""
-        resp_headers = dict(exc.headers.items()) if exc.headers else {}
-        return int(exc.code), resp_headers, body
+_default_urllib_transport = partial(urllib_transport, USER_AGENT)
 
 
 def _int_or_none(value: Any) -> Optional[int]:
@@ -186,37 +166,8 @@ class _SpotifyHistoryReader:
         )
         return raw.rstrip("/")
 
-    def _request_json(
-        self,
-        url: str,
-        *,
-        token: str,
-        timeout: float,
-    ) -> Tuple[int, Optional[Dict[str, Any]], str]:
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-        resp = self._transport("GET", url, headers, timeout)
-        if len(resp) == 2:
-            status, body = resp
-        elif len(resp) == 3:
-            status, _resp_headers, body = resp
-        else:
-            raise RuntimeError(f"transport returned invalid tuple length {len(resp)}")
-
-        if isinstance(body, dict):
-            return int(status), body, ""
-        if isinstance(body, bytes):
-            text = body.decode("utf-8", errors="replace")
-        else:
-            text = str(body)
-        if not text.strip():
-            return int(status), None, ""
-        try:
-            parsed = json.loads(text)
-            if isinstance(parsed, dict):
-                return int(status), parsed, text
-            return int(status), None, text
-        except json.JSONDecodeError:
-            return int(status), None, text
+    def _request_json(self, url: str, *, token: str, timeout: float) -> Tuple[int, Optional[Dict[str, Any]], str]:
+        return get_json(self._transport, url, token=token, timeout=timeout)
 
     def health_check(self, config: PluginConfig, env: Mapping[str, str]) -> HealthResult:
         token = str(env.get(self.ENV_ACCESS_TOKEN, "")).strip()
