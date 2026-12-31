@@ -268,3 +268,19 @@ def test_verification_authorship_is_explicit_after_upgrade(make_database, tmp_pa
     _one(url, "INSERT INTO public.verifications DEFAULT VALUES")
     _one(url, "INSERT INTO public.verifications(created_by) VALUES ('Study guide')")
     assert _one(url, "SELECT created_by FROM public.verifications ORDER BY id") == old + [(None,), ("Study guide",)]
+
+
+def test_recent_completions_index_upgrades_an_existing_db_and_serves_history_order(make_database, tmp_path):
+    url = make_database()
+    for version, path in migrations():
+        if version < "037":
+            (tmp_path / path.name).write_text(path.read_text())
+    migrate(url, directory=tmp_path, out=io.StringIO())
+    _one(url, "insert into tasks (title, category) values ('Practice hiragana', 'mental')")
+    _one(url, "insert into task_completions (task_id, completed_at) select id, now() from tasks")
+    assert "037" in migrate(url, out=io.StringIO())
+    plan = _one(url, "SET LOCAL enable_seqscan = off; SET LOCAL enable_sort = off; "
+                     "explain select id from task_completions order by completed_at desc, id desc limit 50")
+    assert "task_completions_recent_idx" in " ".join(line for (line,) in plan)
+    _one(url, "SET LOCAL search_path = '';\n" + dict(migrations())["037"].read_text())
+    assert _one(url, "select count(*) from task_completions") == [(1,)]
