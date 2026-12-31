@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from ..oauth2 import _NoRedirect
+
 
 def urllib_transport(
     user_agent: str,
@@ -15,10 +17,11 @@ def urllib_transport(
     timeout: float,
     body: Optional[bytes] = None,
 ) -> Tuple[int, Dict[str, str], bytes]:
+    """One request, never following a redirect: urllib would resend the token to the new host."""
     req_headers = {"User-Agent": user_agent, "Accept": "application/json", **headers}
     req = urllib.request.Request(url, headers=req_headers, method=method, data=body)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout) as resp:
             status = getattr(resp, "status", None) or 200
             raw = resp.read()
             resp_headers = dict(resp.headers.items()) if resp.headers else {}
