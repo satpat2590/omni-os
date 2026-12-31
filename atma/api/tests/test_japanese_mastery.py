@@ -214,3 +214,34 @@ def test_exam_close_still_records_trusted_study_session(clean_db):
     rec = clean_db.query("SELECT normalized FROM public.plugin_records WHERE plugin_id='atma_exams'")[0]
     assert rec["normalized"]["grading"] == "server"
     assert rec["normalized"]["passed"] is True
+
+
+def test_two_quiz_starts_at_once_share_the_open_session(clean_db, atma_db):
+    """The second start arrives before the first commits: it joins that session, not a unique violation."""
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+
+    def start(connection):
+        with connection, connection.cursor() as cur:
+            return mastery_quiz.start(cur, 1, "ja.hiragana.vowels")
+
+    try:
+        with first.cursor() as cur:
+            opened = mastery_quiz.start(cur, 1, "ja.hiragana.vowels")
+        with ThreadPoolExecutor(1) as pool:
+            joining = pool.submit(start, second)
+            try:
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not joining.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                first.commit()
+            assert joining.result(timeout=10)["id"] == opened["id"]
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
