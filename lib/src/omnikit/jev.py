@@ -371,7 +371,9 @@ class JevClient:
         def post(url, headers, payload):
             if ua:
                 headers = dict(headers, **{"User-Agent": ua})
-            resp = requests_mod.post(url, headers=headers, json=payload, timeout=self.timeout)
+            # No redirects: a 307 or 308 would resend the body, and any 3xx would let another host answer.
+            resp = requests_mod.post(url, headers=headers, json=payload, timeout=self.timeout,
+                                     allow_redirects=False)
             return resp.status_code, (lambda: resp.text), resp.json
 
         return post
