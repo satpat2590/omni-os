@@ -49,7 +49,7 @@ registerHooks({{
 const mod = await import({json.dumps(str(GARDENER_EXT))});
 {js_body}
 """
-    env = dict(os.environ)
+    env = dict(os.environ, OMNI_GARDENER_PYTHON=sys.executable, OMNI_GARDENER_HOME=str(REPO_ROOT))
     if env_overrides:
         env.update(env_overrides)
     proc = subprocess.run([node, "--input-type=module", "-e", wrapper], env=env, capture_output=True, text=True, check=False)
@@ -818,6 +818,78 @@ def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
     headless = subprocess.run([str(GARDENER_SCRIPT), "-p", "hi"], env=env, capture_output=True, text=True, check=False)
     assert headless.returncode == 0, headless.stderr
     assert "NO_MENU=1" in headless.stdout.splitlines()
+
+
+def _inspect_tree(root, mode, query):
+    return _run_gardener_node_ts(
+        f"""
+let inspect;
+mod.default({{
+  on() {{}},
+  registerTool(tool) {{ if (tool.name === "soul_tree_inspect") inspect = tool; }},
+}});
+const result = await inspect.execute("test", {json.dumps(dict(mode=mode, query=query))},
+  undefined, undefined, {{ cwd: {json.dumps(str(root))} }});
+console.log(result.content[0].text);
+""",
+        {"OMNI_GARDENER": "1", "OMNI_SCOPE": "gardener", "OMNI_GARDENER_SUBAGENT": "0"},
+    )
+
+
+def test_gardener_inspect_reads_multiline_yaml(tmp_path):
+    tree = tmp_path / "atma/soul_tree"
+    tree.mkdir(parents=True)
+    (tree / "omni_soul_tree.yaml").write_text("""shards: [branch.yaml]
+nodes:
+  - id: mental/art
+    description: Plain text
+      across lines
+""")
+    (tree / "branch.yaml").write_text("""nodes:
+  - id: mental/art/paint
+    name: Painting
+    category: mental
+    parent: mental/art
+    description: 'An artist''s study:
+      ultramarine and ochre.'
+    examples: [mix, paint]
+    tag_dependencies: [mental/art]
+  - id: mental/art/draw
+    description: >-
+      Pencil
+      shading
+  - id: mental/art/print
+    description: |-
+      First
+      second
+""")
+    nodes = _inspect_tree(tmp_path, "branch", "mental/art")["nodes"]
+    assert [n["description"] for n in nodes] == [
+        "Plain text across lines", "An artist's study: ultramarine and ochre.",
+        "Pencil shading", "First\nsecond",
+    ]
+    paint = nodes[1]
+    assert (paint["name"], paint["category"], paint["parent"]) == ("Painting", "mental", "mental/art")
+    assert paint["exampleCount"] == 2 and paint["hasDependencies"]
+    assert _inspect_tree(tmp_path, "search", "ULTRAMARINE")["nodes"] == [paint]
+
+
+def test_gardener_context_survives_unfinished_yaml(tmp_path):
+    tree = tmp_path / "atma/soul_tree"
+    tree.mkdir(parents=True)
+    (tree / "omni_soul_tree.yaml").write_text("nodes: [")
+    result = _run_gardener_node_ts(
+        f'console.log(JSON.stringify({{prompt: mod.formatGardenerContext({json.dumps(str(tmp_path))}, "Unaudited")}}));'
+    )
+    assert "Live Tree unavailable" in result["prompt"]
+
+
+def test_gardener_inspect_matches_current_shard():
+    shard = REPO_ROOT / "atma/soul_tree/tree/mental/arts-and-visual-craft.yaml"
+    node = yaml.safe_load(shard.read_text(encoding="utf-8"))["nodes"][0]
+    actual = _inspect_tree(REPO_ROOT, "node", node["id"])
+    assert actual["description"] == node["description"]
+    assert actual["exampleCount"] == len(node["examples"])
 
 
 def test_gardener_shows_the_proof_dokim_would_use():

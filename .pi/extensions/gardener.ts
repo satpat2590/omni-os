@@ -154,100 +154,18 @@ function stripQuotes(s: string): string {
   return s.trim().replace(/^['"]|['"]$/g, "");
 }
 
-function parseSoulTreeNodesText(text: string): TreeNodeSummary[] {
-  const nodes: TreeNodeSummary[] = [];
-  let inNodes = false;
-  let current: TreeNodeSummary | null = null;
-  let listSection: "examples" | "tag_dependencies" | null = null;
-
-  for (const raw of text.split(/\r?\n/)) {
-    if (!raw.trim() || raw.trim().startsWith("#")) continue;
-    if (!inNodes) {
-      if (raw.trim() === "nodes:") inNodes = true;
-      continue;
-    }
-    if (!raw.startsWith(" ") && !raw.startsWith("\t") && !raw.startsWith("- id:")) break;
-
-    if (raw.startsWith("- id:") || raw.startsWith("  - id:")) {
-      if (current) nodes.push(current);
-      current = {
-        id: stripQuotes(raw.slice(raw.indexOf("id:") + 3)),
-        name: "",
-        category: "",
-        parent: "",
-        description: "",
-        exampleCount: 0,
-        hasDependencies: false,
-      };
-      listSection = null;
-      continue;
-    }
-    if (!current) continue;
-
-    const trimmed = raw.trim();
-    if (trimmed.startsWith("name:")) {
-      current.name = stripQuotes(trimmed.slice(5));
-      listSection = null;
-    } else if (trimmed.startsWith("category:")) {
-      current.category = stripQuotes(trimmed.slice(9));
-      listSection = null;
-    } else if (trimmed.startsWith("parent:")) {
-      const val = stripQuotes(trimmed.slice(7));
-      current.parent = val === "null" ? "" : val;
-      listSection = null;
-    } else if (trimmed.startsWith("description:")) {
-      current.description = stripQuotes(trimmed.slice(12));
-      listSection = null;
-    } else if (trimmed === "examples:") {
-      listSection = "examples";
-    } else if (trimmed === "tag_dependencies:") {
-      listSection = "tag_dependencies";
-      current.hasDependencies = true;
-    } else if (trimmed.endsWith(":") && !trimmed.startsWith("-")) {
-      listSection = null;
-    } else if (trimmed.startsWith("- ")) {
-      if (listSection === "examples") current.exampleCount += 1;
-    }
-  }
-  if (current) nodes.push(current);
-  return nodes;
-}
-
-function parseSoulTreeShards(text: string): string[] {
-  const shards: string[] = [];
-  let inShards = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const indent = raw.length - raw.trimStart().length;
-    if (indent === 0) {
-      inShards = trimmed === "shards:";
-      continue;
-    }
-    if (inShards && trimmed.startsWith("- ")) {
-      const rel = stripQuotes(trimmed.slice(2));
-      if (rel) shards.push(rel);
-    }
-  }
-  return shards;
-}
-
 function parseSoulTreeSummary(treePath: string): TreeNodeSummary[] {
   if (!fs.existsSync(treePath)) return [];
-  const text = fs.readFileSync(treePath, "utf-8");
-  const nodes = parseSoulTreeNodesText(text);
-  const shards = parseSoulTreeShards(text);
-  if (shards.length > 0) {
-    const baseDir = path.dirname(treePath);
-    for (const rel of shards) {
-      const shardPath = path.resolve(baseDir, rel);
-      if (!shardPath.startsWith(path.resolve(baseDir) + path.sep)) continue;
-      if (fs.existsSync(shardPath)) {
-        nodes.push(...parseSoulTreeNodesText(fs.readFileSync(shardPath, "utf-8")));
-      }
-    }
-  }
-  return nodes;
+  const script = path.join(process.env.OMNI_GARDENER_HOME!, "scripts", "gardener_summary.py");
+  return JSON.parse(execFileSync(process.env.OMNI_GARDENER_PYTHON!, ["-I", script, treePath], {
+    encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+  }));
+}
+
+// A partially edited shard must not prevent the next turn from repairing it.
+// Explicit inspection still reports the loader error instead of an empty result.
+function displayNodes(treePath: string): TreeNodeSummary[] | null {
+  try { return parseSoulTreeSummary(treePath); } catch { return null; }
 }
 
 /** How each node is proved, from dokim_groups.yaml: a node's own group, else its nearest ancestor's. */
@@ -404,8 +322,9 @@ async function review(cwd: string, notes: string, probes: string[], signal?: Abo
 
 export function formatGardenerContext(repoRoot: string, auditState: string): string {
   const treePath = path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml");
-  const nodes = parseSoulTreeSummary(treePath);
-  const delta = computeSnapshotDelta(repoRoot, nodes);
+  const summary = displayNodes(treePath);
+  const nodes = summary ?? [];
+  const delta = summary && computeSnapshotDelta(repoRoot, nodes);
   const dirty = gitDirtyFiles(repoRoot);
   const packDir = path.join(repoRoot, "atma", "exams");
   const packs = fs.existsSync(packDir) ? fs.readdirSync(packDir).filter((f) => f.endsWith(".yaml")).sort() : [];
@@ -441,8 +360,9 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "Before shipping or syncing run soul_tree_audit_subagent with changed node IDs and representative probes. Stop on failure or stale evidence.",
     "- **Retraining & Odin sync:** For retraining or Odin sync ALWAYS use `gardener_sync_odin` (triggered by an explicit `sync Odin` request) with the claimed board card. NEVER run manual `scripts/atma-train`, `atma soul-tree snapshot --mark-trained`, or `pip`/`uv pip` install loops. Leave changes unstaged, never bypass the tool, merge, deploy, or manually edit release metadata, and report the PR URL or exact blocker.",
     "- **Preconfigured Python environments:** `ATMA_PYTHON`, `OMNI_GARDENER_PYTHON`, and `OMNI_PYTHON` are already exported and preconfigured with all required dependencies (including PyTorch, transformers, onnxscript, scikit-learn, and Omni core). NEVER install packages (`pip`/`uv pip`/`npm`/`brew`) or hunt for virtualenvs.",
-    `- **Live Tree (${nodes.length} nodes | ${deltaLine} | audit=${auditState}):**`,
-    `  - ${rootSummary}`,
+    summary
+      ? `- **Live Tree (${nodes.length} nodes | ${deltaLine} | audit=${auditState}):**\n  - ${rootSummary}`
+      : "- **Live Tree unavailable.** Run soul_tree_inspect to diagnose the load error.",
     `- **Question packs:** ${packs.join(", ") || "none"}`,
     dirty.length > 0 ? `- **Uncommitted batch files:** ${dirty.slice(0, 10).join(", ")}` : "- **Working tree:** clean",
   ].join("\n");
@@ -1350,7 +1270,12 @@ export default function (pi: ExtensionAPI) {
     const repoRoot = findRepoRoot(ctx.cwd || process.cwd());
     if (!repoRoot) return;
     invalidate(repoRoot);
-    const nodes = parseSoulTreeSummary(path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml"));
+    const nodes = displayNodes(path.join(repoRoot, "atma", "soul_tree", "omni_soul_tree.yaml"));
+    if (!nodes) {
+      headerInfo = { ...headerInfo, auditState, deltaTag: "tree unavailable" };
+      ctx.ui?.setStatus?.("gardener", "Gardener | Tree unavailable | Run soul_tree_inspect");
+      return;
+    }
     const roots = computeRootCounts(nodes);
     const delta = computeSnapshotDelta(repoRoot, nodes);
     const dirty = gitDirtyFiles(repoRoot);
