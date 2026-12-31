@@ -40,6 +40,8 @@
 | `033_mastery_objectives.sql` | Stores mastery projections per curriculum objective so objectives that share a Soul Tree node cannot overwrite each other. |
 | `034_verification_author.sql` | Leaves the author of a new verification unset unless the caller supplies one. Existing authors are preserved. |
 | `035_community_soul_trees.sql` | Adds multi-tree Dharma mapping and node identity (`tree_id`, `node_id`, `retired_at` on `tags`; `tree_id`, `tree_version`, `tree_content_hash`, `node_id` on `task_tags`; `tree_id`, `pack_version` on `dokim_subtree_rules`). |
+| `036_goals.sql` | Adds owner goals and the Soul Tree nodes each goal points at. |
+| `037_completions_recent_index.sql` | Indexes `task_completions` newest first, so a page of check-in history no longer sorts every row. No data changes. |
 
 ```bash
 python3 scripts/migrate.py --status        # applied and pending, change nothing
