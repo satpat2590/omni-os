@@ -292,6 +292,28 @@ def test_one_answer_on_a_sibling_objective_cannot_wipe_the_shared_node(clean_db,
         assert float(next_up["demonstrated_score"]) == 0  # the objective itself still reports it
 
 
+@pytest.mark.parametrize("history", [["ja.hiragana.vowels"], ["ja.hiragana.vowels", "ja.hiragana.basic"]])
+def test_an_old_result_reads_stale_even_for_objectives_the_overview_does_not_replay(clean_db, history):
+    """Vowels is on no required list, so its stored row still says fresh long after the fact."""
+    with clean_db.cursor() as cur:
+        for objective_id in history:
+            _master_objective(cur, objective_id, now=datetime.now(timezone.utc) - timedelta(days=200))
+        mastery.overview(cur, 1)
+        row = mastery.projection(cur, 1, "mental/languages/japanese/hiragana")
+        assert (row["freshness"], float(row["demonstrated_score"])) == ("stale", 100)
+        assert float(row["current_score"]) < 1
+
+
+def test_node_prefers_an_objective_that_meets_the_unlock_gate():
+    def row(objective_id, demonstrated, coverage):
+        return {"objective_id": objective_id, "rank": "developing", "freshness": "fresh", "coverage": coverage,
+                "demonstrated_score": demonstrated, "learned_score": demonstrated, "current_score": demonstrated}
+
+    rows = [row("ja.hiragana.basic", 80, 1.0), row("ja.hiragana.combinations", 86.67, 0.87)]
+    reduced, chosen = mastery._choose_assessed(rows, "mental/languages/japanese/hiragana")
+    assert (chosen, reduced["coverage"]) == ("ja.hiragana.basic", 1.0)
+
+
 def test_node_keeps_the_highest_learned_score_of_its_objectives():
     def row(objective_id, demonstrated, learned):
         return {"objective_id": objective_id, "rank": "developing", "freshness": "fresh", "coverage": 1,

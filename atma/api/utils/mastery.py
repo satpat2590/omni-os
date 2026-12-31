@@ -364,9 +364,9 @@ def _unassessed() -> Dict[str, Any]:
 def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[Dict[str, Any], str]:
     """A node's result from the objectives that share it.
 
-    The best one by demonstrated score, then freshness, coverage and curriculum order, with the
-    highest learned score any of them reached. Starting or failing one objective cannot take away
-    what another proved.
+    One that meets the unlock gate if any does, then the best demonstrated score, coverage and
+    curriculum order, with the highest learned score any of them reached. Starting or failing one
+    objective cannot take away what another proved.
     """
     assessed = [r for r in rows if r.get("rank") and r["rank"] != "unassessed"]
     if not assessed:
@@ -374,8 +374,9 @@ def _choose_assessed(rows: Sequence[Mapping[str, Any]], node_id: str) -> Tuple[D
         return _unassessed(), chosen_id
     refs = governance.curriculum_refs(node_id)
     order = {oid: idx for idx, oid in enumerate(refs)}
-    chosen = max(assessed, key=lambda r: (float(r["demonstrated_score"]), r["freshness"] == "fresh",
-                                          float(r["coverage"]), order.get(r["objective_id"], -1)))
+    chosen = max(assessed, key=lambda r: (
+        float(r["demonstrated_score"]) >= UNLOCK_SCORE and float(r["coverage"]) >= 1.0,
+        float(r["demonstrated_score"]), float(r["coverage"]), order.get(r["objective_id"], -1)))
     reduced = {
         "demonstrated_score": float(chosen["demonstrated_score"]),
         "learned_score": max(float(r["learned_score"]) for r in assessed),
@@ -403,19 +404,25 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
     )
     rows = [dict(r) for r in cur.fetchall()]
     mode = governance.progress_mode(node_id)
-    reduced, chosen_id = _choose_assessed(rows, node_id)
     practice_n = _practice_count(cur, owner_id, node_id)
-    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice_n, now, chosen_id)
 
     pack = curricula.load(curriculum_id)
     policy = curricula.policy(pack)
     objectives = curricula.objectives_for_node(pack, node_id)
+    attempts = {str(obj["id"]): _load_attempts(cur, owner_id, str(obj["id"])) for obj in objectives}
+    # Reduced as of now: a stored row keeps the freshness it had when it was last replayed.
+    by_id = {str(obj["id"]): obj for obj in objectives}
+    current = [{**_reduce_objective_attempts(attempts[r["objective_id"]], by_id[r["objective_id"]], now=now,
+                                             policy=policy), "objective_id": r["objective_id"]}
+               if r["objective_id"] in by_id else r for r in rows]
+    reduced, chosen_id = _choose_assessed(current, node_id)
+    _write_projection(cur, owner_id, node_id, "", mode, reduced, practice_n, now, chosen_id)
+
     modalities = list(governance.modalities(node_id))
     for obj in objectives:
         for modality in obj.get("modalities") or []:
             if modality not in modalities:
                 modalities.append(str(modality))
-    attempts = {str(obj["id"]): _load_attempts(cur, owner_id, str(obj["id"])) for obj in objectives}
     for modality in modalities:
         modality_rows = []
         for obj in objectives:
