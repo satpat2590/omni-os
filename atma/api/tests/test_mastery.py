@@ -481,3 +481,53 @@ def test_overview_cannot_deadlock_with_another_replay(clean_db, atma_db, monkeyp
     finally:
         for connection in (first, second, watch):
             connection.close()
+
+
+@pytest.mark.parametrize("held, later, read", [
+    ("_write_objective_projection", "ja.hiragana.basic",
+     lambda cur: mastery.objective_projection(cur, 1, "ja.hiragana.basic")),
+    ("_write_projection", "ja.hiragana.vowels",
+     lambda cur: mastery.projection(cur, 1, "mental/languages/japanese/hiragana")),
+], ids=["same objective", "sibling on the same node"])
+def test_a_slower_replay_cannot_overwrite_a_newer_one(clean_db, atma_db, monkeypatch, held, later, read):
+    """The first replay has read no attempts and not yet written when newer ones are recorded."""
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+    write, holding, release = getattr(mastery, held), threading.Event(), threading.Event()
+
+    def hold_then_write(cur, *args):
+        if cur.connection is first and not holding.is_set():
+            holding.set()
+            assert release.wait(10)
+        return write(cur, *args)
+
+    def in_one_transaction(connection, call):
+        with connection, connection.cursor() as cur:
+            return call(cur)
+
+    monkeypatch.setattr(mastery, held, hold_then_write)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            slower = pool.submit(in_one_transaction, first,
+                                 lambda cur: mastery.replay_objective(cur, 1, "ja.hiragana.basic"))
+            try:
+                assert holding.wait(10)
+                newer = pool.submit(in_one_transaction, second, lambda cur: _master_objective(cur, later))
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while not newer.done():  # Finished, or waiting for the slower replay to commit.
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                release.set()
+            slower.result(timeout=10)
+            newer.result(timeout=10)
+        with clean_db.cursor() as cur:
+            stored = read(cur)
+        assert stored["rank"] == "mastered" and float(stored["demonstrated_score"]) == 100
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
