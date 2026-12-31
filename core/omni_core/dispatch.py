@@ -281,10 +281,6 @@ def _load_profile_manifest(profile: str, repo_root: Optional[Path]) -> dict:
     return fallback
 
 
-def _load_soul_tree_manifest(repo_root: Optional[Path]) -> dict:
-    return _load_profile_manifest("soul-tree", repo_root)
-
-
 def _resolve_unfenced_folder_rules(domain: Optional[str], repo_root: Optional[Path]) -> Optional[str]:
     """Discover folder_rules for an unfenced domain from its manifest, falling back to _UNFENCED_FOLDER_RULES."""
     canon_dom = _canonical_domain(domain)

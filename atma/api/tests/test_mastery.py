@@ -104,6 +104,56 @@ def test_stale_mastery_keeps_history_and_decays_current_score():
     assert stale["current_score"] < 100
 
 
+def _mastering(item_id):
+    stamps = [NOW, NOW + timedelta(hours=25), NOW + timedelta(days=9)]
+    return [_attempt(item_id=item_id, event_at=stamp, session_id=f"{item_id}-{i}",
+                     attempt_id=f"{item_id}-{i}") for i, stamp in enumerate(stamps)]
+
+
+def test_learned_score_survives_a_later_miss_but_not_revoked_proof():
+    items = ["hira.a", "hira.i"]
+    proof = _mastering("hira.a") + _mastering("hira.i")
+    missed = _attempt(event_at=NOW + timedelta(days=10), session_id="miss", attempt_id="miss",
+                      response="x", correct=False)
+    after = mastery.reduce_attempts(proof + [missed], item_ids=items, modalities=["visual_reading"],
+                                    now=missed["event_at"])
+    assert after["demonstrated_score"] == 50 and after["learned_score"] == 100
+    revoked = mastery.reduce_attempts(_mastering("hira.a") + [missed], item_ids=items,
+                                      modalities=["visual_reading"], now=missed["event_at"])
+    assert revoked["demonstrated_score"] == 0 and revoked["learned_score"] == 50
+
+
+def test_placement_keeps_the_higher_learned_score():
+    items = ["hira.a"]
+    missed = _attempt(event_at=NOW + timedelta(days=10), session_id="miss", attempt_id="miss",
+                      response="x", correct=False)
+    learned = mastery.reduce_attempts(_mastering("hira.a") + [missed], item_ids=items,
+                                      modalities=["visual_reading"], now=missed["event_at"])
+    exam = [_attempt(item_id=f"exam.{i}", marking_tier="placement", correct=i == 0,
+                     attempt_id=f"p{i}", id=i) for i in range(2)]
+    merged = mastery.combine_placement(learned, mastery.reduce_placement(exam, now=NOW))
+    assert merged["demonstrated_score"] == 50 and merged["learned_score"] == 100
+
+
+def test_a_wrong_first_response_counts_toward_coverage():
+    missed = _attempt(response="x", correct=False)
+    reduced = mastery.reduce_attempts([missed], item_ids=["hira.a", "hira.i"],
+                                      modalities=["visual_reading"], now=NOW)
+    assert reduced["coverage"] == 0.5
+    assert reduced["demonstrated_score"] == 0
+
+
+def test_overview_uses_only_the_curriculum_that_covers_the_subtree(clean_db):
+    assert curriculum.for_subtree("mental/languages/japanese") == "ja"
+    assert curriculum.for_subtree("mental/languages/japanese/hiragana") == "ja"
+    assert curriculum.for_subtree("mental/languages") == "ja"
+    assert curriculum.for_subtree("mental/languages/japan") is None
+    with clean_db.cursor() as cur:
+        shown = mastery.overview(cur, 1, "physical")
+    assert shown["rollup"]["objectives"] == [] and shown["rollup"]["rank"] == "unassessed"
+    assert shown["milestone"] is None
+
+
 def test_client_supplied_score_is_not_trusted():
     forged = apply_trusted_metrics("wanikani", "study_session", {"passed": True, "score": 100, "correct": 10})
     assert forged["passed"] is False and forged["untrusted_score"] is True
@@ -216,6 +266,53 @@ def test_overview_does_not_wipe_hiragana_progress_shared_by_objectives(clean_db)
         assert stored["rank"] == "mastered" and float(stored["demonstrated_score"]) == 100
         assert after["rank"] == hiragana["projection"]["rank"] == "mastered"
         assert float(after["demonstrated_score"]) == float(hiragana["projection"]["demonstrated_score"]) == 100
+
+
+def _assessment_count(cur):
+    cur.execute("SELECT count(*) AS n FROM public.mastery_assessments")
+    return cur.fetchone()["n"]
+
+
+@pytest.mark.parametrize("history", [None, "ja.hiragana.basic"])
+def test_repeated_overview_reads_add_no_assessment_history(clean_db, history):
+    with clean_db.cursor() as cur:
+        if history:
+            _master_objective(cur, history)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        for _ in range(4):
+            again = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+    assert [n["projection"]["assessment_id"] for n in again["nodes"]] == [
+        n["projection"]["assessment_id"] for n in first["nodes"]]
+
+
+def test_a_changed_result_appends_one_superseding_assessment(clean_db):
+    node = "mental/languages/japanese/hiragana"
+    with clean_db.cursor() as cur:
+        mastery.overview(cur, 1)
+        before = mastery.projection(cur, 1, node)["assessment_id"]
+        _master_objective(cur, "ja.hiragana.basic")
+        after = mastery.projection(cur, 1, node)["assessment_id"]
+        cur.execute("SELECT supersedes FROM public.mastery_assessments WHERE id = %s", (after,))
+        assert after != before and cur.fetchone()["supersedes"] == before
+
+
+def test_clock_decay_alone_adds_no_assessment_history(clean_db, monkeypatch):
+    with clean_db.cursor() as cur:
+        stale_at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(days=20)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at + timedelta(days=1))
+        later = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+
+    def score(body):
+        return next(n["projection"]["current_score"] for n in body["nodes"]
+                    if n["node_id"] == "mental/languages/japanese/hiragana")
+
+    assert score(later) < score(first)
 
 
 def test_forged_grading_server_cannot_complete_a_quiz_task(clean_db):

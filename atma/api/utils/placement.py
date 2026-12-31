@@ -33,7 +33,7 @@ def status(cur, owner_id: int, subtree: str = DEFAULT_SUBTREE) -> Dict[str, Any]
         pack = None
     exam_id = None
     for candidate in exams.packs().values():
-        if candidate.node == subtree or subtree.startswith(candidate.node):
+        if subtree == candidate.node or subtree.startswith(candidate.node + "/"):
             exam_id = candidate.id
             pack = candidate
             break

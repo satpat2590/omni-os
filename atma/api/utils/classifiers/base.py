@@ -301,11 +301,6 @@ def _fallback_parse_soul_tree_yaml(text: str) -> dict[str, Any]:
     return data
 
 
-def load_yaml_document(path: str | Path) -> dict[str, Any]:
-    """Load a YAML mapping from disk using PyYAML when installed, else stdlib fallback."""
-    return _parse_yaml_document(Path(path).read_text(encoding="utf-8"), path)
-
-
 def _parse_yaml_document(raw: str, path: str | Path) -> dict[str, Any]:
     if _yaml is not None:
         # libyaml's safe loader when PyYAML was built with it: same result, about ten times faster.
