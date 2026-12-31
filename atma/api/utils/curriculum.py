@@ -96,6 +96,18 @@ def _validate(data: Mapping[str, Any]) -> None:
             dfs(oid, [])
 
 
+def for_subtree(subtree: str) -> Optional[str]:
+    """The first curriculum (by file name) with an objective in, or containing, ``subtree``."""
+    for path in sorted(curricula_dir().glob("*.yaml")):
+        curriculum_id = "ja" if path.stem == "japanese" else path.stem
+        for obj in load(curriculum_id).get("objectives") or []:
+            node = str(obj.get("node") or "")
+            below, above = f"{node}/".startswith(f"{subtree}/"), f"{subtree}/".startswith(f"{node}/")
+            if node and (below or above):
+                return curriculum_id
+    return None
+
+
 def content_hash(data: Mapping[str, Any]) -> str:
     blob = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str).encode()
     return hashlib.sha256(blob).hexdigest()
