@@ -20,6 +20,7 @@ Japanese nodes are `dual` with `mastery_requires_assessment: true`.
 - Stages: 0 → 1 on a correct first response; 2 after 24h; 3 after 7 more days. Hints do not advance or fail. An incorrect eligible response resets the pair.
 - `demonstrated_score = 100 * stage-3 pairs / required pairs`. Coverage is separate and counts every pair with an eligible response, right or wrong.
 - `learned_score` is the highest `demonstrated_score` reached during the replay. A later failed recall does not lower it; replaying without revoked evidence does.
+- A node shared by several objectives shows one that meets the unlock gate if any does, else the highest `demonstrated_score` (ties: coverage, then curriculum order), with the highest `learned_score` among them. Starting the next objective does not lower it.
 - After 14 days without a qualifying recall, freshness is `stale` and `current_score` decays. History is kept.
 - Assessment history gets a row only when a node's result changes. Reading mastery, or a stale score decaying, adds none.
 - Prerequisites use governance edges and an 80 / full-coverage unlock. Milestone gates also require freshness.
