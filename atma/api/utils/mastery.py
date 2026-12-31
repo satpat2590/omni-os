@@ -219,6 +219,14 @@ def _reduce_objective_attempts(attempts: Sequence[Mapping[str, Any]], obj: Mappi
     return reduced
 
 
+def _lock(cur, owner_id: int, kind: str, key: str) -> None:
+    """Make replays of one result take turns, until commit.
+
+    Taken before the attempts are read, so a later writer sees everything an earlier one recorded.
+    """
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"mastery_{kind}:{int(owner_id)}:{key}",))
+
+
 def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
                      now: Optional[datetime] = None, refresh_node: bool = True) -> Dict[str, Any]:
     """Rebuild one objective's projection from its valid event stream.
@@ -229,6 +237,7 @@ def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: st
     pack, obj = load_objective(objective_id, curriculum_id)
     policy = curricula.policy(pack)
     node_id = str(obj["node"])
+    _lock(cur, owner_id, "objective", objective_id)
     attempts = _load_attempts(cur, owner_id, objective_id)
     reduced = _reduce_objective_attempts(attempts, obj, now=now, policy=policy)
     mode = governance.progress_mode(node_id)
@@ -254,7 +263,7 @@ def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: st
 
 def replay_objectives(cur, owner_id: int, objective_ids: Sequence[str], *, curriculum_id: str = "ja",
                       now: Optional[datetime] = None) -> Dict[str, Dict[str, Any]]:
-    """Replay several objectives in one transaction, taking their row locks in one order.
+    """Replay several objectives in one transaction, taking their locks in one order.
 
     Objectives by id, then their nodes by id. Anything that replays more than one must keep this
     order, or two requests can deadlock.
@@ -412,6 +421,7 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
     """Aggregate assessed objectives that share ``node_id``. A sibling cannot wipe progress."""
     del practice  # Practice is always recomputed from stored attempts.
     now = now or utcnow()
+    _lock(cur, owner_id, "node", node_id)
     cur.execute(
         """SELECT * FROM public.mastery_objective_projections
             WHERE owner_id = %s AND node_id = %s
