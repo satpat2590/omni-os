@@ -124,10 +124,6 @@ def objectives_for_node(curriculum: Mapping[str, Any], node_id: str) -> List[Dic
     return [dict(o) for o in curriculum.get("objectives") or [] if o.get("node") == node_id]
 
 
-def item_map(obj: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
-    return {str(item["id"]): dict(item) for item in obj.get("items") or [] if item.get("id")}
-
-
 def policy(curriculum: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "policy_version": str(curriculum.get("policy_version") or "1"),

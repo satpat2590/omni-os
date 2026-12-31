@@ -513,32 +513,6 @@ def _evaluate_resolved_with_health(
     )
 
 
-def _evaluate_resolved(
-    cur,
-    *,
-    owner_id: int,
-    task: Mapping[str, Any],
-    resolved: dokim_rules.ResolvedRule,
-    window_start: datetime,
-    window_end: datetime,
-    exclude_completion_id: Optional[int] = None,
-) -> Tuple[bool, int, str, List[Dict[str, Any]], Optional[str], str]:
-    """Evaluate a resolved rule (declarative or legacy).
-
-    Returns ``(matched, quality, rationale, evidence_items, matched_provider_id, skill_name)``.
-    """
-    matched, quality, rationale, items, prov, skill, _ = _evaluate_resolved_with_health(
-        cur,
-        owner_id=owner_id,
-        task=task,
-        resolved=resolved,
-        window_start=window_start,
-        window_end=window_end,
-        exclude_completion_id=exclude_completion_id,
-    )
-    return matched, quality, rationale, items, prov, skill
-
-
 def _has_completion_in_window(
     cur,
     task_id: int,

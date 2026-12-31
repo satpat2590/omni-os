@@ -383,3 +383,51 @@ def test_live_classifier_meets_the_dharma_gate(monkeypatch, tmp_path):
     assert report["errand_precision"] >= 0.95
     assert report["errand_recall"] >= 0.75
     assert report["schedule_accuracy"] == 1.0
+
+
+class _CountingEncoder(HashingTextEncoder):
+    encoded = 0
+
+    def encode(self, texts, **kwargs):
+        self.encoded += len(texts)
+        return super().encode(texts, **kwargs)
+
+
+def test_detector_reuses_its_bank_vectors_from_the_disk_cache(tmp_path):
+    bank = dict(prototypes=["Wash the dishes", "Take out the trash"], growth=["Barbell back squat", "Practice guitar"])
+    first = errand_mod.ErrandDetector(_CountingEncoder(), cache_dir=tmp_path, **bank)
+    warm = _CountingEncoder()
+    second = errand_mod.ErrandDetector(warm, cache_dir=tmp_path, **bank)
+    assert warm.encoded == 0, "a warm cache re-encoded the bank"
+    plain = errand_mod.ErrandDetector(_CountingEncoder(), **bank)  # no cache directory
+    for det in (first, second):
+        assert det.score("wash the dishes").snapshot() == plain.score("wash the dishes").snapshot()
+    # Titles being scored and owner corrections are never written to disk.
+    files = sorted(tmp_path.iterdir())
+    second.score("a private title")
+    second.add_prototypes(["Defrost the freezer"])
+    assert sorted(tmp_path.iterdir()) == files
+    # A changed bank is re-encoded, not served stale.
+    changed = _CountingEncoder()
+    errand_mod.ErrandDetector(changed, cache_dir=tmp_path, prototypes=["Mow the lawn"], growth=bank["growth"])
+    assert changed.encoded == 1
+
+
+@pytest.mark.parametrize("damaged", [b"", b"not a numpy file", b"PK\x03\x04 not a zip"])
+def test_detector_replaces_a_damaged_cache_file(tmp_path, damaged):
+    bank = dict(prototypes=["Wash the dishes"], growth=["Practice guitar"])
+    errand_mod.ErrandDetector(_CountingEncoder(), cache_dir=tmp_path, **bank)
+    files = sorted(tmp_path.iterdir())
+    for path in files:
+        path.write_bytes(damaged)
+    encoder = _CountingEncoder()
+    detector = errand_mod.ErrandDetector(encoder, cache_dir=tmp_path, **bank)
+    assert encoder.encoded == 2 and detector.score("wash the dishes").margin > 0
+    assert sorted(tmp_path.iterdir()) == files and all(path.stat().st_size > 100 for path in files)
+
+
+def test_router_keeps_the_errand_bank_in_the_index_cache(offline_router, monkeypatch, tmp_path):
+    monkeypatch.setenv("ATMA_CLASSIFIER_INDEX_CACHE_DIR", str(tmp_path))
+    router.reset()
+    assert router.errand_detector() is not None
+    assert len(list(tmp_path.glob("errand-*.npy"))) == 2
