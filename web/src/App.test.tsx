@@ -87,9 +87,13 @@ describe("App", () => {
     setPlatformForTest({ ...createWebPlatformBridge(), loadConnection: async () => connection });
     vi.stubGlobal("fetch", async () => Response.json([]));
     const list = vi.spyOn(api, "listExams").mockResolvedValue([]);
+    const load = vi.spyOn(api, "getSkillTree").mockResolvedValue(EMPTY_SKILL_TREE);
     render(<App />);
-    if (connection) await waitFor(() => expect(list).toHaveBeenCalled());
-    else {
+    if (connection) {
+      await waitFor(() => expect(list).toHaveBeenCalled());
+      // The app's first load reads the tree last. Unfinished, it would take a later test's mock.
+      await waitFor(() => expect(load).toHaveBeenCalled());
+    } else {
       await screen.findByRole("heading", { level: 1 });
       expect(list).not.toHaveBeenCalled();
     }
