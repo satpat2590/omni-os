@@ -1,5 +1,6 @@
 """The bridge side of the Atma app (web/): owner confirmation of needs_owner completions, completion
 history with Dokim's verdict, and serving the built app at /app/. CORS is covered in test_rest_parity."""
+import os
 from pathlib import Path
 
 import httpx
@@ -170,6 +171,21 @@ async def test_discovery_reports_the_served_build_id(clean_db, bridge, tmp_path)
         document = (await http.get("/api/openapi.json")).json()
         assert document["info"]["version"] == "1.0.0"
         _conforms(bridge, "Discovery", body)
+
+
+def test_build_status_is_reused_briefly_and_a_rebuild_shows_at_once(bridge, tmp_path, monkeypatch):
+    asked, clock = [], [1000.0]
+    monkeypatch.setattr(bridge.web_build, "bundle_status", lambda root, dist: asked.append(dist) or len(asked))
+    monkeypatch.setattr(bridge.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(bridge, "_build_status", None)
+    index = tmp_path / "index.html"
+    index.write_text("first build")
+    assert [bridge.build_status(tmp_path), bridge.build_status(tmp_path)] == [1, 1]
+    os.utime(index, ns=(1, 1))  # a rebuild replaces index.html
+    assert bridge.build_status(tmp_path) == 2
+    clock[0] += bridge._BUILD_STATUS_SECONDS
+    assert bridge.build_status(tmp_path) == 3
+    assert bridge.build_status(None) == 4  # nothing served is its own answer
 
 
 def test_app_dir(bridge, tmp_path):

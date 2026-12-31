@@ -1223,6 +1223,30 @@ def _base_url(request: Request):
     return f"{request.url.scheme}://{host}"
 
 
+# Asking git takes about 20 ms, and every client asks when it connects.
+_BUILD_STATUS_SECONDS = 10.0
+_build_status = None  # (key, asked at, status)
+
+
+def build_status(directory):
+    """``web_build.bundle_status`` for the served app, reused for a few seconds.
+
+    A rebuild replaces index.html, so it shows up at once. A moved HEAD or an edited source shows
+    up within ``_BUILD_STATUS_SECONDS``.
+    """
+    global _build_status
+    try:
+        written = (directory / "index.html").stat().st_mtime_ns if directory else None
+    except OSError:
+        written = None
+    key, now, held = (directory, written), time.monotonic(), _build_status
+    if held and held[0] == key and now - held[1] < _BUILD_STATUS_SECONDS:
+        return held[2]
+    status = web_build.bundle_status(ROOT, directory)
+    _build_status = (key, now, status)
+    return status
+
+
 def discovery_body(base, env=None):
     """The public discovery document. ``version`` stays 1; build identity is added beside it.
 
@@ -1233,7 +1257,7 @@ def discovery_body(base, env=None):
     if env is None:
         env = os.environ
     directory = app_dir(env)
-    status = web_build.bundle_status(ROOT, directory)
+    status = build_status(directory)
     ca = ca_file()
     return {"service": "atma", "version": DISCOVERY_VERSION, "release": RELEASE,
             "commit": status.commit, "web_build": status.web_build, "web_stale": status.web_stale,
@@ -2155,7 +2179,7 @@ def rest_routes():
             require_owner_fn=_require_owner_permissions,
             not_found_cls=NotFound,
             release=RELEASE,
-            bundle_status_fn=lambda env: web_build.bundle_status(ROOT, app_dir(env)),
+            bundle_status_fn=lambda env: build_status(app_dir(env)),
         ),
     ]
 
