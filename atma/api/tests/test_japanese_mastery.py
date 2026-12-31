@@ -5,11 +5,13 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg2
 import pytest
+import yaml
 from psycopg2.extras import RealDictCursor
 
-from utils import agent_quiz, exams, japanese_evidence, mastery, mastery_quiz, placement
+from utils import agent_quiz, curriculum, exams, japanese_evidence, mastery, mastery_quiz, placement
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
+from utils.trusted_grade import grade_response
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -245,3 +247,24 @@ def test_two_quiz_starts_at_once_share_the_open_session(clean_db, atma_db):
     finally:
         for connection in (first, second, watch):
             connection.close()
+
+
+def test_every_accepted_answer_in_a_shipped_curriculum_is_text():
+    """YAML reads an unquoted yes or no as true or false, and the typed word is then marked wrong."""
+    for path in sorted(curriculum.CURRICULA_DIR.glob("*.yaml")):
+        pack = yaml.load(path.read_text(encoding="utf-8"), Loader=curriculum.SAFE_LOADER)
+        for objective in pack["objectives"]:
+            for item in objective.get("items") or []:
+                assert all(isinstance(a, str) for a in item.get("accepted") or []), (path.name, item["id"])
+
+
+@pytest.mark.parametrize("objective_id, item_id, typed", [
+    ("ja.grammar.basic-1", "gram.no", "no"),
+    ("ja.listening.beginner-1", "listen.hai", "Yes"),
+    ("ja.listening.beginner-1", "listen.iie", "no"),
+])
+def test_a_typed_yes_or_no_is_marked_right(objective_id, item_id, typed):
+    items = curriculum.objective(curriculum.load("ja"), objective_id)["items"]
+    accepted = next(item["accepted"] for item in items if item["id"] == item_id)
+    assert grade_response(accepted, typed)
+    assert not grade_response(accepted, "true") and not grade_response(accepted, "false")
