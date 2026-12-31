@@ -1,10 +1,16 @@
 """Mastery reducer, replay, decay, prerequisites, claims and trusted grading (OMNI-176)."""
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
 import pytest
+from psycopg2.extras import RealDictCursor
 
-from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, session_claims
+from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, mastery_quiz
+from utils import session_claims
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
 from utils.trusted_grade import apply_trusted_metrics, derive_from_graded
@@ -353,3 +359,48 @@ def test_untrusted_plugin_score_does_not_match_passed_rule(clean_db):
     study = [s for s in signals if s.signal_type == "study_session"]
     assert study and study[0].metrics["passed"] is False
     assert study[0].metrics["untrusted_score"] is True
+
+
+def test_overview_and_quiz_start_cannot_deadlock(clean_db, atma_db, monkeypatch):
+    """Both replay the reading prerequisites, grammar and vocabulary, in one transaction each.
+
+    The quiz start is held after its first replay until the overview is waiting on it.
+    """
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+    replay, holding, waiting = mastery.replay_objective, threading.Event(), threading.Event()
+
+    def replay_then_hold(cur, *args, **kwargs):
+        out = replay(cur, *args, **kwargs)
+        if cur.connection is first and not holding.is_set():
+            holding.set()
+            assert waiting.wait(10)
+        return out
+
+    def in_one_transaction(connection, call):
+        with connection, connection.cursor() as cur:
+            return call(cur)
+
+    monkeypatch.setattr(mastery, "replay_objective", replay_then_hold)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            quiz = pool.submit(in_one_transaction, first,
+                               lambda cur: mastery_quiz.start(cur, 1, "ja.reading.beginner-1"))
+            try:
+                assert holding.wait(10)
+                shown = pool.submit(in_one_transaction, second, lambda cur: mastery.overview(cur, 1))
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not shown.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                waiting.set()
+            assert quiz.result(timeout=10)["objective_id"] == "ja.reading.beginner-1"
+            assert shown.result(timeout=10)["nodes"]
+    finally:
+        for connection in (first, second, watch):
+            connection.close()

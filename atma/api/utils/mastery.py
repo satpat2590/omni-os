@@ -252,6 +252,22 @@ def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: st
             "freshness": stored["freshness"]}
 
 
+def replay_objectives(cur, owner_id: int, objective_ids: Sequence[str], *, curriculum_id: str = "ja",
+                      now: Optional[datetime] = None) -> Dict[str, Dict[str, Any]]:
+    """Replay several objectives in one transaction, taking their row locks in one order.
+
+    Objectives by id, then their nodes by id. Anything that replays more than one must keep this
+    order, or two requests can deadlock.
+    """
+    now = now or utcnow()
+    replayed = {oid: replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id, now=now,
+                                      refresh_node=False)
+                for oid in sorted(set(objective_ids))}
+    for node_id in sorted({r["node_id"] for r in replayed.values()}):
+        refresh_node_projection(cur, owner_id, node_id, now=now, curriculum_id=curriculum_id)
+    return replayed
+
+
 def reduce_placement(attempts: Sequence[Mapping[str, Any]], *, now: Optional[datetime] = None,
                      policy: Optional[Mapping[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Score placement attempts even when exam item IDs are not curriculum item IDs."""
@@ -529,10 +545,11 @@ def objective_unlocked(cur, owner_id: int, objective_id: str, *, curriculum_id: 
                        replayed: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     pack, obj = load_objective(objective_id, curriculum_id)
     missing = []
-    for prereq in obj.get("prerequisites") or []:
+    prerequisites = obj.get("prerequisites") or []
+    replay_objectives(cur, owner_id, [p["objective"] for p in prerequisites if p["objective"] not in (replayed or {})],
+                      curriculum_id=curriculum_id, now=now)
+    for prereq in prerequisites:
         target = prereq["objective"]
-        if target not in (replayed or {}):
-            replay_objective(cur, owner_id, target, curriculum_id=curriculum_id, now=now)
         proj = objective_projection(cur, owner_id, target)
         score = float(proj["demonstrated_score"]) if proj else 0.0
         coverage = float(proj["coverage"]) if proj else 0.0
@@ -622,12 +639,12 @@ def overview(cur, owner_id: int, subtree: str = "mental/languages/japanese") -> 
     wanted = _required_objectives(pack) + [p["objective"] for p in milestone_obj.get("prerequisites") or []]
     replayed = {oid: replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id, now=now,
                                       refresh_node=False)
-                for oid in dict.fromkeys(wanted)}
+                for oid in sorted(set(wanted))}  # The lock order replay_objectives() documents.
     node_ids = governance.subtree_ids(subtree)
     # Replayed objectives can sit outside the subtree, and unlocks read their nodes.
     projections = {
         nid: refresh_node_projection(cur, owner_id, nid, now=now, curriculum_id=curriculum_id or "ja")
-        for nid in dict.fromkeys(node_ids + [r["node_id"] for r in replayed.values()])
+        for nid in sorted(set(node_ids + [r["node_id"] for r in replayed.values()]))
     }
     rollup = subtree_rollup(cur, owner_id, subtree, curriculum_id=curriculum_id, now=now, replayed=replayed)
     milestone = (milestone_ready(cur, owner_id, curriculum_id=curriculum_id, now=now, replayed=replayed)
