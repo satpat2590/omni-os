@@ -510,11 +510,15 @@ def _close(cur, session, rows, now, status, result) -> Dict[str, Any]:
                 (status, now, Json(result), str(session["id"])))
     closed = dict(cur.fetchone())
     _record_evidence(cur, closed, rows)
+    # A failed statement aborts the transaction, so catching the error alone would still lose the close.
+    cur.execute("SAVEPOINT exam_mastery")
     try:
         from . import placement
         placement.apply_exam_close(cur, closed, rows)
     except Exception as exc:  # noqa: BLE001
+        cur.execute("ROLLBACK TO SAVEPOINT exam_mastery")
         print(f"[WARN] mastery not updated from exam: {type(exc).__name__}: {exc}")
+    cur.execute("RELEASE SAVEPOINT exam_mastery")
     return closed
 
 
