@@ -102,5 +102,10 @@ Set `OMNI_GARDENER_PYTHON` to use another interpreter. Set `ATMA_NLP_DIR` to the
 local encoder, verifier and tokenizer directory. Tier 2 uses the trainer's default
 backbone unless `GARDENER_ENCODER_MODEL` specifies another model ID or local directory.
 The first run may download weights. A failed candidate never authorizes publication.
+The independent Pi reviewer inherits only basic path, identity and locale settings,
+`OMNI_SCOPE`, and `OPENROUTER_API_KEY` for the project's configured provider. It runs
+with `OMNI_GARDENER_SUBAGENT=1`. Other providers must use Pi's own authentication
+store. Database URLs and unrelated credentials stay out of the reviewer's environment.
+
 Pi's shell runs with the local account's permissions. Scope checks do not provide
 an operating system sandbox.
